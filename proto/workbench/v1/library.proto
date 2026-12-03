@@ -1,0 +1,227 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/approvals.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// LibraryService is the Library (ADR 0012): one registry of agents, skills,
+// MCP servers, workflows and app views, with one lifecycle (draft, in review,
+// published, deprecated, retired) and one review gate. Publishing opens a
+// library_publish approval; installing opens a merge request into a crew's
+// GitOps path. Nothing here applies anything to a cluster.
+service LibraryService {
+  rpc CreateLibraryEntry(CreateLibraryEntryRequest) returns (CreateLibraryEntryResponse);
+  rpc GetLibraryEntry(GetLibraryEntryRequest) returns (GetLibraryEntryResponse);
+  // ListLibraryEntries lists and searches the entries the caller may see.
+  rpc ListLibraryEntries(ListLibraryEntriesRequest) returns (ListLibraryEntriesResponse);
+  // CreateLibraryVersion adds a draft version. Versions never change.
+  rpc CreateLibraryVersion(CreateLibraryVersionRequest) returns (CreateLibraryVersionResponse);
+  // SubmitLibraryVersion pushes a draft as a digest-pinned OCI artifact and
+  // opens its publish approval. It is published when that is approved.
+  rpc SubmitLibraryVersion(SubmitLibraryVersionRequest) returns (SubmitLibraryVersionResponse);
+  rpc DeprecateLibraryVersion(DeprecateLibraryVersionRequest) returns (DeprecateLibraryVersionResponse);
+  rpc RetireLibraryVersion(RetireLibraryVersionRequest) returns (RetireLibraryVersionResponse);
+  // InstallLibraryVersion opens a merge request into a crew's GitOps path.
+  rpc InstallLibraryVersion(InstallLibraryVersionRequest) returns (InstallLibraryVersionResponse);
+  rpc ListLibraryInstalls(ListLibraryInstallsRequest) returns (ListLibraryInstallsResponse);
+}
+
+enum LibraryEntryKind {
+  LIBRARY_ENTRY_KIND_UNSPECIFIED = 0;
+  LIBRARY_ENTRY_KIND_AGENT = 1;
+  LIBRARY_ENTRY_KIND_SKILL = 2;
+  LIBRARY_ENTRY_KIND_MCP_SERVER = 3;
+  LIBRARY_ENTRY_KIND_WORKFLOW = 4;
+  LIBRARY_ENTRY_KIND_APP_VIEW = 5;
+}
+
+enum LibraryScope {
+  LIBRARY_SCOPE_UNSPECIFIED = 0;
+  LIBRARY_SCOPE_PERSONAL = 1;
+  LIBRARY_SCOPE_CREW = 2;
+  // Publishing to the organisation is reviewed by the platform group.
+  LIBRARY_SCOPE_ORGANISATION = 3;
+}
+
+enum LibraryVersionStatus {
+  LIBRARY_VERSION_STATUS_UNSPECIFIED = 0;
+  LIBRARY_VERSION_STATUS_DRAFT = 1;
+  LIBRARY_VERSION_STATUS_IN_REVIEW = 2;
+  LIBRARY_VERSION_STATUS_PUBLISHED = 3;
+  LIBRARY_VERSION_STATUS_DEPRECATED = 4;
+  LIBRARY_VERSION_STATUS_RETIRED = 5;
+}
+
+enum LibraryInstallStatus {
+  LIBRARY_INSTALL_STATUS_UNSPECIFIED = 0;
+  LIBRARY_INSTALL_STATUS_OPENED = 1;
+  LIBRARY_INSTALL_STATUS_MERGED = 2;
+  LIBRARY_INSTALL_STATUS_CLOSED = 3;
+  LIBRARY_INSTALL_STATUS_FAILED = 4;
+}
+
+message LibraryEntry {
+  string id = 1;
+  LibraryEntryKind kind = 2;
+  string name = 3;
+  string description = 4;
+  LibraryScope scope = 5;
+  // The person (personal) or crew (crew); empty for the organisation.
+  string scope_id = 6;
+  Person owner = 7;
+  // Provenance.
+  Person author = 8;
+  string promoted_from_lesson_id = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  // The most recently published version, if any.
+  LibraryVersion latest_published = 12;
+  // Every version, newest first; only in GetLibraryEntry.
+  repeated LibraryVersion versions = 13;
+}
+
+message LibraryVersion {
+  string id = 1;
+  string entry_id = 2;
+  string semver = 3;
+  // repository@sha256:…, set on submission and never changed.
+  string oci_ref = 4;
+  string digest = 5;
+  // The kind's manifest (see server/internal/library/manifest.go).
+  google.protobuf.Struct manifest = 6;
+  // The bundle's files, path to content; only in GetLibraryEntry.
+  map<string, string> files = 7;
+  LibraryVersionStatus status = 8;
+  // The library_publish approval for the current or last review.
+  string approval_id = 9;
+  Person author = 10;
+  Person submitted_by = 11;
+  Person published_by = 12;
+  // Why a review returned it to draft, or a deprecation note.
+  string review_note = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp submitted_at = 15;
+  google.protobuf.Timestamp published_at = 16;
+  google.protobuf.Timestamp deprecated_at = 17;
+  google.protobuf.Timestamp retired_at = 18;
+}
+
+message LibraryInstall {
+  string id = 1;
+  string version_id = 2;
+  string entry_id = 3;
+  string crew_id = 4;
+  string namespace = 5;
+  string target = 6;
+  Person requested_by = 7;
+  string branch = 8;
+  string merge_request_url = 9;
+  LibraryInstallStatus status = 10;
+  string error = 11;
+  google.protobuf.Timestamp created_at = 12;
+}
+
+message CreateLibraryEntryRequest {
+  LibraryEntryKind kind = 1;
+  string name = 2;
+  string description = 3;
+  LibraryScope scope = 4;
+  // The crew, for crew scope.
+  string scope_id = 5;
+}
+
+message CreateLibraryEntryResponse {
+  LibraryEntry entry = 1;
+}
+
+message GetLibraryEntryRequest {
+  string id = 1;
+}
+
+message GetLibraryEntryResponse {
+  LibraryEntry entry = 1;
+}
+
+message ListLibraryEntriesRequest {
+  LibraryEntryKind kind = 1;
+  LibraryScope scope = 2;
+  string scope_id = 3;
+  // Matches name and description.
+  string query = 4;
+  // Only entries with a published version.
+  bool published_only = 5;
+  PageRequest page = 6;
+}
+
+message ListLibraryEntriesResponse {
+  repeated LibraryEntry entries = 1;
+  PageResponse page = 2;
+}
+
+message CreateLibraryVersionRequest {
+  string entry_id = 1;
+  string semver = 2;
+  google.protobuf.Struct manifest = 3;
+  map<string, string> files = 4;
+}
+
+message CreateLibraryVersionResponse {
+  LibraryVersion version = 1;
+}
+
+message SubmitLibraryVersionRequest {
+  string version_id = 1;
+  // For the reviewer.
+  string note = 2;
+}
+
+message SubmitLibraryVersionResponse {
+  LibraryVersion version = 1;
+  // The publish approval to show in an ApprovalCard.
+  Approval approval = 2;
+}
+
+message DeprecateLibraryVersionRequest {
+  string version_id = 1;
+  string note = 2;
+}
+
+message DeprecateLibraryVersionResponse {
+  LibraryVersion version = 1;
+}
+
+message RetireLibraryVersionRequest {
+  string version_id = 1;
+  string note = 2;
+}
+
+message RetireLibraryVersionResponse {
+  LibraryVersion version = 1;
+}
+
+message InstallLibraryVersionRequest {
+  string version_id = 1;
+  string crew_id = 2;
+  // What the install attaches to: for a skill, the AgentTemplate that gains it.
+  string target = 3;
+}
+
+message InstallLibraryVersionResponse {
+  LibraryInstall install = 1;
+}
+
+message ListLibraryInstallsRequest {
+  string crew_id = 1;
+  string entry_id = 2;
+  PageRequest page = 3;
+}
+
+message ListLibraryInstallsResponse {
+  repeated LibraryInstall installs = 1;
+  PageResponse page = 2;
+}

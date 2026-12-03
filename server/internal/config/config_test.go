@@ -84,3 +84,20 @@ func TestMessagingTeamsNeedsLinkedIssuerPerTenant(t *testing.T) {
 		t.Fatalf("two Teams notification paths accepted: %v", err)
 	}
 }
+
+func TestLibraryConfig(t *testing.T) {
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Library == nil || c.Library.GitOps.GitLab == nil || c.Library.Repository == "" {
+		t.Fatalf("example library: %+v", c.Library)
+	}
+	b, _ := os.ReadFile("../../../deploy/workbench.example.yaml")
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	bad := strings.Replace(string(b), "repository: europe-docker.pkg.dev/acme-platform/workbench-library", "repository: https://x", 1)
+	_ = os.WriteFile(p, []byte(bad), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "library.repository") {
+		t.Fatalf("bad repository accepted: %v", err)
+	}
+}

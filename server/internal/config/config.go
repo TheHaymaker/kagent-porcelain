@@ -18,6 +18,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
@@ -93,6 +94,8 @@ type Config struct {
 	// Messaging carries conversations over chat channels (ADR 0015). Omitted,
 	// no channel is served.
 	Messaging Messaging `json:"messaging,omitempty"`
+	// Library is the definitions registry (ADR 0012); omitted, it is off.
+	Library *library.Config `json:"library,omitempty"`
 }
 
 // CrewsConfig says which of a crew's resources Workbench provisions.
@@ -299,6 +302,9 @@ func (c *Config) Validate() error {
 	}
 	errs = append(errs, c.WriteBack.Validate()...)
 	c.validateMessaging(add)
+	if c.Library != nil {
+		errs = append(errs, c.Library.Validate()...)
+	}
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)
 	}

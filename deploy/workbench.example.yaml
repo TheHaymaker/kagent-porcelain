@@ -135,3 +135,20 @@ messaging:
     # Only these tenants' people may talk to the bot. Each needs the linked
     # Microsoft issuer above.
     tenants: ["00000000-0000-0000-0000-000000000000"]
+
+# The Library (ADR 0012): agents, skills, MCP servers, workflows and app
+# views, versioned as digest-pinned OCI artifacts. Publishing is a
+# library_publish approval (organisation scope: the platform groups);
+# installing opens a merge request into the crew's GitOps path. Omit to turn
+# the Library off; `inMemory: true` is for development only.
+library:
+  repository: europe-docker.pkg.dev/acme-platform/workbench-library
+  reviewerGroups: [workbench-approvers]
+  gitops:
+    gitlab:
+      baseUrl: https://gitlab.example.com
+      project: platform/crews-gitops
+      targetBranch: main
+      tokenFile: /var/run/secrets/workbench/gitops-token
+    pathTemplate: "crews/{crew}"
+  reconcileInterval: 30s

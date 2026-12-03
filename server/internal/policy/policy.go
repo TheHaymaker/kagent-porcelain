@@ -19,11 +19,19 @@ const (
 	IAMChange        Kind = "iam_change"
 	DataDeletion     Kind = "data_deletion"
 	NewSpend         Kind = "new_spend"
+	// LibraryPublish is publishing a Library entry version (ADR 0012). It is
+	// never matched against tool calls: the Library opens it directly, so a
+	// policy may name its approver groups but gives it no rules.
+	LibraryPublish Kind = "library_publish"
 )
 
 // severity orders kinds from least to most restrictive. An approval covering
 // several calls takes its most restrictive call's kind.
-var severity = map[Kind]int{Ordinary: 0, NewSpend: 1, DataDeletion: 2, IAMChange: 3, ProductionDeploy: 4}
+var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, DataDeletion: 2, IAMChange: 3, ProductionDeploy: 4}
+
+// Direct reports whether the kind is opened by Workbench itself rather than
+// classified from a paused tool call.
+func (k Kind) Direct() bool { return k == LibraryPublish }
 
 // AlwaysAsk reports whether answers for this kind may never be remembered.
 func (k Kind) AlwaysAsk() bool { return k != Ordinary }
@@ -114,6 +122,15 @@ func (p Policy) Validate() error {
 			return fmt.Errorf("policy: kind %s listed twice", k.Kind)
 		}
 		seen[k.Kind] = true
+		if k.Kind.Direct() {
+			if len(k.Rules) > 0 {
+				return fmt.Errorf("policy: kind %s is opened by Workbench, not matched against tool calls; give it no rules", k.Kind)
+			}
+			if k.RequesterMayDecide {
+				return fmt.Errorf("policy: kind %s may never be decided by its requester", k.Kind)
+			}
+			continue
+		}
 		if len(k.Rules) == 0 {
 			return fmt.Errorf("policy: kind %s has no rules", k.Kind)
 		}
