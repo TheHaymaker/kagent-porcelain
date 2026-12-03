@@ -562,7 +562,7 @@ function seedOps(ops: OpsWorld, world: World): void {
       id: "apr_bot_deps_tools",
       sessionId: sDeps,
       agent: "crew-finance-apps/dependency-maintainer",
-      kind: ActionKind.UNSPECIFIED,
+      kind: ActionKind.BOT_CHANGE,
       hint: "dependency-maintainer asks to add jira_create_issue, to raise a ticket when an upgrade needs a person",
       calls: [
         {
@@ -576,7 +576,7 @@ function seedOps(ops: OpsWorld, world: World): void {
             change: { tool_grants: [{ server: "jira-mcp", tools: ["jira_create_issue"] }] },
             reason: "Major upgrades (Django 5) need a person to decide; I'd like to open a FIN ticket instead of only mentioning it in the merge request.",
           },
-          kind: ActionKind.UNSPECIFIED,
+          kind: ActionKind.BOT_CHANGE,
         },
       ],
       approverGroups: ["platform-approvers"],
