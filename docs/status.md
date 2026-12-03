@@ -187,17 +187,23 @@ Known gaps in the addendum's work, most important first:
 
 ## Web app
 
-All four checks pass (typecheck, lint, 50 tests, build). Every screen was
+All four checks pass (typecheck, lint, 136 tests, build). Every screen was
 run in a browser in mock mode at desktop and phone widths; screenshots are in
-`web/docs/screenshots/`. Mock mode replaces only the transport, so it runs
+`web/docs/screenshots/`. Addendum screens: work board (`/work`, also in the
+conversation and on the app page), bots (`/bots`), work items
+(`/work-items`), crews (`/crews`, plus sharing a conversation with a crew),
+lessons (`/lessons`), Library (`/library`), the preview panel with the
+Verifier's live view, and "Verify integrity" on the audit page. In mock mode
+`?as=platform` or `?as=auditor` adds that role. Mock mode replaces only the transport, so it runs
 the same code as live above the wire, including the real A2A client.
 
 Not built in the web app yet:
 
 - linking a Teams identity from Settings (listing and unlinking work);
 - reassigning an approval, and a page that shows the approval policy;
-- setting spend limits (platform engineers);
-- attachments, renaming or deleting a conversation, and schedule run history;
+- setting spend limits for people and teams (crew budgets can be set);
+- attachments, renaming or deleting a conversation, and run history for
+  personal schedules;
 - kagent's resend-and-reattach retry for interrupted chat streams.
 
 The container image (`web/Dockerfile`, nginx) has not been built, and its
