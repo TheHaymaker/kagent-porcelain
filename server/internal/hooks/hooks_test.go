@@ -100,7 +100,7 @@ func TestUsage(t *testing.T) {
 	ctx := context.Background()
 	_ = s.WatchSession(ctx, store.WatchedSession{SessionID: "ctx", Agent: "a", RequesterID: "alice"})
 	h := &Handler{Approvals: &approval.Service{Store: s}, Meter: &usage.Meter{Store: s}, UsageSecret: []byte("secret")}
-	body := []byte(`[{"sessionId":"ctx","model":"claude","inputTokens":10,"outputTokens":5,"costMicros":2500,"requestId":"r1"}]`)
+	body := []byte(`[{"sessionId":"ctx","model":"claude","inputTokens":10,"outputTokens":5,"costMicros":2500,"requestId":"r1","crewId":"crew_x"}]`)
 	req := httptest.NewRequest(http.MethodPost, UsagePath, bytes.NewReader(body))
 	req.Header.Set(UsageSignatureHeader, notify.Sign([]byte("wrong"), body))
 	rec := httptest.NewRecorder()
@@ -118,5 +118,8 @@ func TestUsage(t *testing.T) {
 	spent, _ := s.SpentMicros(ctx, []string{"alice"}, time.Now().Add(-time.Hour))
 	if spent != 2500 {
 		t.Fatalf("usage must be attributed to the session's requester: %d", spent)
+	}
+	if crew, _ := s.CrewSpentMicros(ctx, "crew_x", time.Now().Add(-time.Hour)); crew != 2500 {
+		t.Fatalf("usage made with a crew's key counts against the crew: %d", crew)
 	}
 }

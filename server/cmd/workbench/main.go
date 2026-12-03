@@ -31,6 +31,8 @@ import (
 	"github.com/kagent-dev/kagent/go/core/pkg/postgres"
 	"golang.org/x/oauth2/google"
 	"golang.org/x/sync/errgroup"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/api"
@@ -39,6 +41,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
@@ -162,8 +165,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	meter := &usage.Meter{Store: db, Notify: notifier}
+	provisioner, err := crewProvisioner(cfg.Crews, googleClient)
+	if err != nil {
+		return err
+	}
+	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner, Log: log}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
-		Links: authn, Kagent: kc, Audit: recorder, Policy: pol}
+		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder}
 
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
@@ -200,6 +208,34 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	group.Go(func() error { return app.Run(ctx, kcfg, opts) })
 	group.Go(func() error { return serveHooks(ctx, cfg.Hooks.BindAddress, hookHandler.ServeMux()) })
 	return group.Wait()
+}
+
+// crewProvisioner builds crew provisioning from configuration. Each part is
+// optional; with Kubernetes off, crews are records only and stay pending.
+func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*crew.Provisioner, error) {
+	if !c.Kubernetes {
+		return nil, nil
+	}
+	rc, err := ctrlconfig.GetConfig()
+	if err != nil {
+		return nil, fmt.Errorf("crews.kubernetes: %w", err)
+	}
+	kube, err := client.New(rc, client.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("crews.kubernetes: %w", err)
+	}
+	p := &crew.Provisioner{Kube: crew.Kube{Client: kube}, Project: c.GCPProject}
+	if c.GCPProject != "" {
+		p.IAM = crew.GCPIAM{Client: googleClient(), Project: c.GCPProject}
+	}
+	if l := c.LiteLLM; l != nil {
+		master, err := readSecret(l.MasterKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("crews.liteLLM.masterKeyFile: %w", err)
+		}
+		p.Keys = crew.LiteLLM{Client: &http.Client{Timeout: 30 * time.Second}, URL: l.URL, MasterKey: string(master)}
+	}
+	return p, nil
 }
 
 func serveHooks(ctx context.Context, addr string, h http.Handler) error {

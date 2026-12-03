@@ -8,10 +8,13 @@ import (
 
 // UsageRecord is one model call as the gateway reported it.
 type UsageRecord struct {
-	Time         time.Time
-	PersonID     string
-	SessionID    string
-	AppID        string
+	Time      time.Time
+	PersonID  string
+	SessionID string
+	AppID     string
+	// CrewID is set when the call was made with a crew's gateway key; the
+	// crew is then a budget holder for it (ADR 0007).
+	CrewID       string
 	Model        string
 	InputTokens  int64
 	OutputTokens int64
@@ -25,9 +28,9 @@ func (s *Store) RecordUsage(ctx context.Context, u UsageRecord) error {
 	if u.Time.IsZero() {
 		u.Time = s.now()
 	}
-	_, err := s.pool.Exec(ctx, `INSERT INTO usage_record (time, person_id, session_id, app_id, model, input_tokens, output_tokens, cost_micros, request_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (request_id) WHERE request_id <> '' DO NOTHING`,
-		u.Time, u.PersonID, u.SessionID, u.AppID, u.Model, u.InputTokens, u.OutputTokens, u.CostMicros, u.RequestID)
+	_, err := s.pool.Exec(ctx, `INSERT INTO usage_record (time, person_id, session_id, app_id, model, input_tokens, output_tokens, cost_micros, request_id, crew_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (request_id) WHERE request_id <> '' DO NOTHING`,
+		u.Time, u.PersonID, u.SessionID, u.AppID, u.Model, u.InputTokens, u.OutputTokens, u.CostMicros, u.RequestID, u.CrewID)
 	return mapErr(err)
 }
 
@@ -108,7 +111,7 @@ func (s *Store) AppSpentMicros(ctx context.Context, appIDs []string, since time.
 
 // Limit is a monthly spend limit.
 type Limit struct {
-	Subject      string // "person" or "team"
+	Subject      string // "person", "team" or "crew"
 	SubjectID    string
 	MonthlyCents int64
 }

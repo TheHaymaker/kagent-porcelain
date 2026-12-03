@@ -20,6 +20,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
@@ -42,6 +43,7 @@ type Server struct {
 	wb.UnimplementedNotificationServiceServer
 	wb.UnimplementedUsageServiceServer
 	wb.UnimplementedComponentServiceServer
+	wb.UnimplementedCrewServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -53,6 +55,8 @@ type Server struct {
 	Kagent     kagent.Client
 	Audit      audit.Recorder
 	Policy     policy.Policy
+	// Crews is nil when crews are not wired; CrewService then answers Unimplemented.
+	Crews *crew.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -66,6 +70,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterNotificationServiceServer(r, s)
 	wb.RegisterUsageServiceServer(r, s)
 	wb.RegisterComponentServiceServer(r, s)
+	wb.RegisterCrewServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -75,7 +80,8 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 func MethodPolicies() map[string]auth.AccessMode {
 	out := map[string]auth.AccessMode{}
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
-		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc} {
+		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
+		wb.CrewService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}

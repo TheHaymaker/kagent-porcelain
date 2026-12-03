@@ -1,0 +1,708 @@
+// Package crew holds crews (requirement 24, ADR 0007): shared workspaces
+// with members by directory group or person, their own namespace, service
+// identity, model gateway key, budget and tool grants, a policy ceiling that
+// can only narrow the organisation's approval policy (requirement 41), and
+// the sessions their members share with them.
+//
+// Crew roles (member, maintainer) decide who may see, steer and manage a
+// crew. They are never approval roles: approvals still route by the
+// organisation's policy and directory groups, with separation of duties.
+package crew
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+)
+
+// Errors the API layer maps to status codes.
+var (
+	ErrPermission = errors.New("permission denied")
+	ErrInvalid    = errors.New("invalid")
+	ErrArchived   = errors.New("the crew is archived")
+	ErrNotFound   = store.ErrNotFound
+)
+
+// Audit event types. Clients filter on the "crew." prefix.
+const (
+	EventCreated         = "crew.created"
+	EventUpdated         = "crew.updated"
+	EventArchived        = "crew.archived"
+	EventProvisioned     = "crew.provisioned"
+	EventProvisionFailed = "crew.provision_failed"
+	EventMemberAdded     = "crew.member_added"
+	EventMemberRemoved   = "crew.member_removed"
+	EventGrantsSet       = "crew.grants_set"
+	EventBudgetSet       = "crew.budget_set"
+	EventCeilingSet      = "crew.ceiling_set"
+	EventSessionShared   = "crew.session_shared"
+	EventSessionUnshared = "crew.session_unshared"
+	EventSessionSteered  = "crew.session_steered"
+)
+
+// Role is a role within one crew. The zero value means not a member.
+type Role string
+
+const (
+	None       Role = ""
+	Member     Role = store.CrewRoleMember
+	Maintainer Role = store.CrewRoleMaint
+)
+
+func (r Role) atLeast(o Role) bool { return rank[r] >= rank[o] }
+
+var rank = map[Role]int{None: 0, Member: 1, Maintainer: 2}
+
+// Actor is the signed-in person acting, with what their Workbench roles
+// allow. The API layer fills it from the caller and authz.
+type Actor struct {
+	ID       string
+	Groups   []string
+	Surface  string
+	Platform bool
+	Auditor  bool
+}
+
+// Sessions is the part of kagent crews use.
+type Sessions interface {
+	Session(ctx context.Context, asPrincipal, sessionID string) (kagent.SessionInfo, error)
+	Send(ctx context.Context, asPrincipal, actorID, agent string, msg hitl.Message) error
+}
+
+// Service is the crew domain.
+type Service struct {
+	Store       *store.Store
+	Audit       audit.Recorder
+	Org         policy.Policy
+	Kagent      Sessions
+	Provisioner *Provisioner
+	Log         *slog.Logger
+}
+
+func (s *Service) log() *slog.Logger {
+	if s.Log != nil {
+		return s.Log
+	}
+	return slog.Default()
+}
+
+var slugRE = regexp.MustCompile(`^[a-z][a-z0-9-]{0,38}[a-z0-9]$`)
+
+// Namespace is a crew's Kubernetes namespace.
+func Namespace(slug string) string { return "crew-" + slug }
+
+// RoleOf resolves a person's role in a crew from their own membership and
+// their directory groups. The highest role wins.
+func (s *Service) RoleOf(ctx context.Context, personID string, groups []string, crewID string) (Role, error) {
+	roles, err := s.roles(ctx, personID, groups)
+	if err != nil {
+		return None, err
+	}
+	return roles[crewID], nil
+}
+
+func (s *Service) roles(ctx context.Context, personID string, groups []string) (map[string]Role, error) {
+	rows, err := s.Store.MembershipsFor(ctx, personID, groups)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]Role{}
+	for _, m := range rows {
+		if r := Role(m.Role); !out[m.CrewID].atLeast(r) {
+			out[m.CrewID] = r
+		}
+	}
+	return out, nil
+}
+
+// load returns a crew and the actor's role in it, refusing people who may
+// not see it. Platform engineers and auditors see every crew.
+func (s *Service) load(ctx context.Context, a Actor, id string) (store.Crew, Role, error) {
+	c, err := s.Store.GetCrew(ctx, id)
+	if err != nil {
+		return c, None, err
+	}
+	role, err := s.RoleOf(ctx, a.ID, a.Groups, id)
+	if err != nil {
+		return c, None, err
+	}
+	if role == None && !a.Platform && !a.Auditor {
+		return c, None, ErrNotFound
+	}
+	return c, role, nil
+}
+
+// manage loads a live crew the actor may manage: a maintainer or a platform engineer.
+func (s *Service) manage(ctx context.Context, a Actor, id string) (store.Crew, Role, error) {
+	c, role, err := s.load(ctx, a, id)
+	if err != nil {
+		return c, role, err
+	}
+	if !role.atLeast(Maintainer) && !a.Platform {
+		return c, role, fmt.Errorf("%w: only the crew's maintainers manage it", ErrPermission)
+	}
+	if c.Archived {
+		return c, role, ErrArchived
+	}
+	return c, role, nil
+}
+
+// platform loads a live crew for a platform-only change.
+func (s *Service) platform(ctx context.Context, a Actor, id, what string) (store.Crew, Role, error) {
+	if !a.Platform {
+		return store.Crew{}, None, fmt.Errorf("%w: only platform engineers %s", ErrPermission, what)
+	}
+	c, role, err := s.load(ctx, a, id)
+	if err == nil && c.Archived {
+		err = ErrArchived
+	}
+	return c, role, err
+}
+
+func (s *Service) record(ctx context.Context, a Actor, typ string, c store.Crew, summary string, detail map[string]any) {
+	if detail == nil {
+		detail = map[string]any{}
+	}
+	detail["crewId"] = c.ID
+	detail["crewSlug"] = c.Slug
+	s.Audit.Record(ctx, store.AuditEvent{Type: typ, ActorID: a.ID, Surface: a.Surface, Summary: summary, Detail: detail})
+}
+
+// NewCrew is what Create needs.
+type NewCrew struct {
+	Slug        string
+	Name        string
+	Description string
+	Members     []store.CrewMember
+}
+
+// Create makes a crew and runs its provisioning plan. Only platform
+// engineers create crews; the creator becomes a maintainer. A crew whose
+// provisioning fails is still created, marked failed, and can be
+// provisioned again.
+func (s *Service) Create(ctx context.Context, a Actor, n NewCrew) (store.Crew, []string, error) {
+	if !a.Platform {
+		return store.Crew{}, nil, fmt.Errorf("%w: only platform engineers create crews", ErrPermission)
+	}
+	n.Slug = strings.TrimSpace(n.Slug)
+	n.Name = strings.TrimSpace(n.Name)
+	if !slugRE.MatchString(n.Slug) {
+		return store.Crew{}, nil, fmt.Errorf("%w: a crew's slug is 2 to 40 lowercase letters, digits and dashes, starting with a letter", ErrInvalid)
+	}
+	if n.Name == "" {
+		return store.Crew{}, nil, fmt.Errorf("%w: a crew needs a name", ErrInvalid)
+	}
+	members := []store.CrewMember{{Kind: store.CrewMemberPerson, Subject: a.ID, Role: store.CrewRoleMaint, AddedBy: a.ID}}
+	for _, m := range n.Members {
+		m.AddedBy = a.ID
+		if err := checkMember(m); err != nil {
+			return store.Crew{}, nil, err
+		}
+		if m.Kind == store.CrewMemberPerson && m.Subject == a.ID {
+			continue
+		}
+		members = append(members, m)
+	}
+	c, err := s.Store.CreateCrew(ctx, store.Crew{Slug: n.Slug, Name: n.Name, Description: n.Description, Namespace: Namespace(n.Slug), CreatedBy: a.ID}, members)
+	if err != nil {
+		return c, nil, err
+	}
+	s.record(ctx, a, EventCreated, c, "Created crew "+c.Name, map[string]any{"namespace": c.Namespace, "members": len(members)})
+	c, steps := s.provision(ctx, a, c)
+	return c, steps, nil
+}
+
+// Provision (re)runs a crew's provisioning plan. Platform engineers only.
+func (s *Service) Provision(ctx context.Context, a Actor, id string) (store.Crew, []string, error) {
+	c, _, err := s.platform(ctx, a, id, "provision crews")
+	if err != nil {
+		return c, nil, err
+	}
+	c, steps := s.provision(ctx, a, c)
+	return c, steps, nil
+}
+
+func (s *Service) provision(ctx context.Context, a Actor, c store.Crew) (store.Crew, []string) {
+	res, err := s.Provisioner.Provision(ctx, c)
+	if errors.Is(err, ErrNotConfigured) {
+		// Left pending: the record is usable, and the platform team can
+		// provision once the cluster side is configured.
+		return c, []string{"Provisioning is not configured; the crew stays pending"}
+	}
+	state, errText, typ, summary := store.CrewReady, "", EventProvisioned, "Provisioned crew "+c.Name
+	if err != nil {
+		state, errText, typ, summary = store.CrewFailed, err.Error(), EventProvisionFailed, "Provisioning crew "+c.Name+" failed"
+		s.log().WarnContext(ctx, "crew provisioning failed", "crew", c.ID, "error", err)
+		res.Steps = append(res.Steps, "Failed: "+errText)
+	}
+	updated, uerr := s.Store.SetCrewProvisioning(ctx, c.ID, state, errText, res.ServiceAccount, res.KeyRef)
+	if uerr == nil {
+		c = updated
+	}
+	s.record(ctx, a, typ, c, summary, map[string]any{"steps": res.Steps, "error": errText,
+		"gcpServiceAccount": res.ServiceAccount, "litellmKeyRef": res.KeyRef})
+	return c, res.Steps
+}
+
+// View is a crew as one actor sees it.
+type View struct {
+	Crew    store.Crew
+	Role    Role
+	Members []store.CrewMember
+	Grants  []store.CrewToolGrant
+}
+
+// Get returns a crew with its members and grants.
+func (s *Service) Get(ctx context.Context, a Actor, id string) (View, error) {
+	c, role, err := s.load(ctx, a, id)
+	if err != nil {
+		return View{}, err
+	}
+	members, err := s.Store.CrewMembers(ctx, id)
+	if err != nil {
+		return View{}, err
+	}
+	grants, err := s.Store.CrewToolGrants(ctx, id)
+	if err != nil {
+		return View{}, err
+	}
+	return View{Crew: c, Role: role, Members: members, Grants: grants}, nil
+}
+
+// List returns crews the actor belongs to, or every crew for platform
+// engineers and auditors unless mine is set, with the actor's role in each.
+func (s *Service) List(ctx context.Context, a Actor, mine, includeArchived bool, p store.Page) ([]store.Crew, map[string]Role, error) {
+	roles, err := s.roles(ctx, a.ID, a.Groups)
+	if err != nil {
+		return nil, nil, err
+	}
+	f := store.CrewFilter{IncludeArchived: includeArchived}
+	if mine || (!a.Platform && !a.Auditor) {
+		f.IDs = make([]string, 0, len(roles))
+		for id := range roles {
+			f.IDs = append(f.IDs, id)
+		}
+	}
+	crews, err := s.Store.ListCrews(ctx, f, p)
+	return crews, roles, err
+}
+
+// Update renames or redescribes a crew. Maintainers and platform engineers.
+func (s *Service) Update(ctx context.Context, a Actor, id, name, description string) (store.Crew, error) {
+	c, _, err := s.manage(ctx, a, id)
+	if err != nil {
+		return c, err
+	}
+	if name = strings.TrimSpace(name); name == "" {
+		name = c.Name
+	}
+	updated, err := s.Store.UpdateCrew(ctx, id, name, description)
+	if err != nil {
+		return c, err
+	}
+	s.record(ctx, a, EventUpdated, updated, "Updated crew "+updated.Name, map[string]any{"name": name, "description": description})
+	return updated, nil
+}
+
+// Archive archives a crew. Its namespace, service account and key are left
+// for the platform team to remove through GitOps; Workbench stops granting
+// access through it at once.
+func (s *Service) Archive(ctx context.Context, a Actor, id string) (store.Crew, error) {
+	c, _, err := s.platform(ctx, a, id, "archive crews")
+	if err != nil {
+		return c, err
+	}
+	c, err = s.Store.ArchiveCrew(ctx, id)
+	if err != nil {
+		return c, err
+	}
+	s.record(ctx, a, EventArchived, c, "Archived crew "+c.Name, nil)
+	return c, nil
+}
+
+func checkMember(m store.CrewMember) error {
+	if m.Kind != store.CrewMemberGroup && m.Kind != store.CrewMemberPerson {
+		return fmt.Errorf("%w: a member is a directory group or a person", ErrInvalid)
+	}
+	if strings.TrimSpace(m.Subject) == "" {
+		return fmt.Errorf("%w: a member needs a group name or a person", ErrInvalid)
+	}
+	if m.Role != store.CrewRoleMember && m.Role != store.CrewRoleMaint {
+		return fmt.Errorf("%w: a member's role is member or maintainer", ErrInvalid)
+	}
+	return nil
+}
+
+// AddMember adds a group or person, or changes their role. Maintainers and
+// platform engineers.
+func (s *Service) AddMember(ctx context.Context, a Actor, crewID string, m store.CrewMember) ([]store.CrewMember, error) {
+	c, _, err := s.manage(ctx, a, crewID)
+	if err != nil {
+		return nil, err
+	}
+	m.AddedBy = a.ID
+	if err := checkMember(m); err != nil {
+		return nil, err
+	}
+	if err := s.Store.AddCrewMember(ctx, crewID, m); err != nil {
+		return nil, err
+	}
+	s.record(ctx, a, EventMemberAdded, c, fmt.Sprintf("Added %s %s to crew %s as %s", m.Kind, m.Subject, c.Name, m.Role),
+		map[string]any{"kind": m.Kind, "subject": m.Subject, "role": m.Role})
+	return s.Store.CrewMembers(ctx, crewID)
+}
+
+// RemoveMember removes a group or person. A crew keeps at least one
+// maintainer row, so someone besides the platform team can manage it.
+func (s *Service) RemoveMember(ctx context.Context, a Actor, crewID, kind, subject string) ([]store.CrewMember, error) {
+	c, _, err := s.manage(ctx, a, crewID)
+	if err != nil {
+		return nil, err
+	}
+	members, err := s.Store.CrewMembers(ctx, crewID)
+	if err != nil {
+		return nil, err
+	}
+	maintainers := 0
+	removingMaintainer := false
+	for _, m := range members {
+		if m.Role == store.CrewRoleMaint {
+			maintainers++
+			if m.Kind == kind && m.Subject == subject {
+				removingMaintainer = true
+			}
+		}
+	}
+	if removingMaintainer && maintainers == 1 {
+		return nil, fmt.Errorf("%w: a crew needs at least one maintainer; add another first", ErrInvalid)
+	}
+	if err := s.Store.RemoveCrewMember(ctx, crewID, kind, subject); err != nil {
+		return nil, err
+	}
+	s.record(ctx, a, EventMemberRemoved, c, fmt.Sprintf("Removed %s %s from crew %s", kind, subject, c.Name),
+		map[string]any{"kind": kind, "subject": subject})
+	return s.Store.CrewMembers(ctx, crewID)
+}
+
+// SetGrants replaces which tool servers and tools the crew's bots may use.
+// Granting tools widens what bots can do, so it is for platform engineers.
+func (s *Service) SetGrants(ctx context.Context, a Actor, crewID string, grants []store.CrewToolGrant) ([]store.CrewToolGrant, error) {
+	c, _, err := s.platform(ctx, a, crewID, "grant tools to crews")
+	if err != nil {
+		return nil, err
+	}
+	for i, g := range grants {
+		g.Server, g.Tool = strings.TrimSpace(g.Server), strings.TrimSpace(g.Tool)
+		if g.Tool == "" {
+			g.Tool = "*"
+		}
+		if g.Server == "" {
+			return nil, fmt.Errorf("%w: a grant names a tool server", ErrInvalid)
+		}
+		grants[i] = g
+	}
+	if err := s.Store.SetCrewToolGrants(ctx, crewID, a.ID, grants); err != nil {
+		return nil, err
+	}
+	list := make([]string, len(grants))
+	for i, g := range grants {
+		list[i] = g.Server + "/" + g.Tool
+	}
+	s.record(ctx, a, EventGrantsSet, c, "Set the tools crew "+c.Name+" may use", map[string]any{"grants": list})
+	return s.Store.CrewToolGrants(ctx, crewID)
+}
+
+// Allowed reports whether a crew's bots may call a tool on a server: it
+// must be granted and not denied by the crew's ceiling.
+func (s *Service) Allowed(ctx context.Context, crewID, server, tool string) (bool, error) {
+	grants, err := s.Store.CrewToolGrants(ctx, crewID)
+	if err != nil {
+		return false, err
+	}
+	if !slices.ContainsFunc(grants, func(g store.CrewToolGrant) bool { return g.Server == server && (g.Tool == "*" || g.Tool == tool) }) {
+		return false, nil
+	}
+	eff, err := s.EffectivePolicy(ctx, crewID)
+	if err != nil {
+		return false, err
+	}
+	return !eff.Denied(tool), nil
+}
+
+// SetBudget sets the crew's monthly budget. Zero removes it.
+func (s *Service) SetBudget(ctx context.Context, a Actor, crewID string, cents int64) (store.Crew, error) {
+	c, _, err := s.platform(ctx, a, crewID, "set crew budgets")
+	if err != nil {
+		return c, err
+	}
+	if cents < 0 {
+		return c, fmt.Errorf("%w: a budget cannot be negative", ErrInvalid)
+	}
+	if cents == 0 {
+		err = s.Store.DeleteLimit(ctx, "crew", crewID)
+		if errors.Is(err, store.ErrNotFound) {
+			err = nil
+		}
+	} else {
+		err = s.Store.SetLimit(ctx, store.Limit{Subject: "crew", SubjectID: crewID, MonthlyCents: cents})
+	}
+	if err != nil {
+		return c, err
+	}
+	s.record(ctx, a, EventBudgetSet, c, fmt.Sprintf("Set crew %s's monthly budget to $%.2f", c.Name, float64(cents)/100),
+		map[string]any{"monthlyCents": cents})
+	return c, nil
+}
+
+// Budget returns a crew's monthly budget in cents, zero for none.
+func (s *Service) Budget(ctx context.Context, crewID string) (int64, error) {
+	limits, err := s.Store.Limits(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for _, l := range limits {
+		if l.Subject == "crew" && l.SubjectID == crewID {
+			return l.MonthlyCents, nil
+		}
+	}
+	return 0, nil
+}
+
+// StoredCeiling is a ceiling with who last set it.
+type StoredCeiling struct {
+	Ceiling Ceiling
+	store.StoredCeiling
+}
+
+// GetCeiling returns a crew's policy ceiling.
+func (s *Service) GetCeiling(ctx context.Context, a Actor, crewID string) (StoredCeiling, error) {
+	if _, _, err := s.load(ctx, a, crewID); err != nil {
+		return StoredCeiling{}, err
+	}
+	return s.ceiling(ctx, crewID)
+}
+
+func (s *Service) ceiling(ctx context.Context, crewID string) (StoredCeiling, error) {
+	raw, err := s.Store.CrewPolicyCeiling(ctx, crewID)
+	if err != nil {
+		return StoredCeiling{}, err
+	}
+	out := StoredCeiling{StoredCeiling: raw}
+	if err := json.Unmarshal(raw.Ceiling, &out.Ceiling); err != nil {
+		return out, fmt.Errorf("crew %s: stored ceiling: %w", crewID, err)
+	}
+	return out, nil
+}
+
+// SetCeiling validates and stores a crew's ceiling. Maintainers and
+// platform engineers; a ceiling that would widen the organisation's policy
+// is refused with ErrWidens.
+func (s *Service) SetCeiling(ctx context.Context, a Actor, crewID string, c Ceiling) (StoredCeiling, error) {
+	cr, _, err := s.manage(ctx, a, crewID)
+	if err != nil {
+		return StoredCeiling{}, err
+	}
+	if err := c.Validate(s.Org); err != nil {
+		return StoredCeiling{}, err
+	}
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return StoredCeiling{}, err
+	}
+	stored, err := s.Store.SetCrewPolicyCeiling(ctx, crewID, a.ID, raw)
+	if err != nil {
+		return StoredCeiling{}, err
+	}
+	var detail map[string]any
+	_ = json.Unmarshal(raw, &detail)
+	s.record(ctx, a, EventCeilingSet, cr, "Set crew "+cr.Name+"'s policy ceiling", detail)
+	return StoredCeiling{Ceiling: c, StoredCeiling: stored}, nil
+}
+
+// EffectivePolicy is the organisation's policy narrowed by the crew's
+// ceiling: what the crew's bots run under.
+func (s *Service) EffectivePolicy(ctx context.Context, crewID string) (Effective, error) {
+	c, err := s.ceiling(ctx, crewID)
+	if err != nil {
+		return Effective{}, err
+	}
+	return c.Ceiling.Effective(s.Org), nil
+}
+
+// ShareSession shares one of the actor's own sessions with a crew they
+// belong to. Sessions are personal until shared: nothing is visible to the
+// crew by default. shareToken, if given, is a read-only kagent share token
+// members use to read the transcript.
+func (s *Service) ShareSession(ctx context.Context, a Actor, crewID, sessionID, shareToken string) (store.CrewSession, error) {
+	c, role, err := s.load(ctx, a, crewID)
+	if err != nil {
+		return store.CrewSession{}, err
+	}
+	if c.Archived {
+		return store.CrewSession{}, ErrArchived
+	}
+	if !role.atLeast(Member) {
+		return store.CrewSession{}, fmt.Errorf("%w: only members share sessions with a crew", ErrPermission)
+	}
+	if sessionID == "" {
+		return store.CrewSession{}, fmt.Errorf("%w: which session?", ErrInvalid)
+	}
+	info, err := s.Kagent.Session(ctx, a.ID, sessionID)
+	if err != nil {
+		return store.CrewSession{}, fmt.Errorf("%w: session %s not found", ErrNotFound, sessionID)
+	}
+	if info.Creator != a.ID {
+		return store.CrewSession{}, fmt.Errorf("%w: only a session's creator shares it with a crew", ErrPermission)
+	}
+	cs, err := s.Store.ShareCrewSession(ctx, store.CrewSession{CrewID: crewID, SessionID: sessionID, Agent: info.Agent,
+		CreatorID: info.Creator, AddedBy: a.ID, ShareToken: shareToken})
+	if err != nil {
+		return cs, err
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: EventSessionShared, ActorID: a.ID, Surface: a.Surface, SessionID: sessionID,
+		Summary: "Shared a conversation with crew " + c.Name, Detail: map[string]any{"crewId": c.ID, "crewSlug": c.Slug, "agent": info.Agent}})
+	return cs, nil
+}
+
+// UnshareSession takes a session back out of a crew. Its creator, the
+// crew's maintainers and platform engineers may.
+func (s *Service) UnshareSession(ctx context.Context, a Actor, crewID, sessionID string) error {
+	c, role, err := s.load(ctx, a, crewID)
+	if err != nil {
+		return err
+	}
+	shared, err := s.sharedIn(ctx, crewID, sessionID)
+	if err != nil {
+		return err
+	}
+	if shared.CreatorID != a.ID && !role.atLeast(Maintainer) && !a.Platform {
+		return fmt.Errorf("%w: only the session's creator or a maintainer unshares it", ErrPermission)
+	}
+	if err := s.Store.UnshareCrewSession(ctx, crewID, sessionID); err != nil {
+		return err
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: EventSessionUnshared, ActorID: a.ID, Surface: a.Surface, SessionID: sessionID,
+		OnBehalfOfID: shared.CreatorID, Summary: "Took a conversation out of crew " + c.Name, Detail: map[string]any{"crewId": c.ID, "crewSlug": c.Slug}})
+	return nil
+}
+
+func (s *Service) sharedIn(ctx context.Context, crewID, sessionID string) (store.CrewSession, error) {
+	list, err := s.Store.SessionCrews(ctx, sessionID)
+	if err != nil {
+		return store.CrewSession{}, err
+	}
+	for _, cs := range list {
+		if cs.CrewID == crewID {
+			return cs, nil
+		}
+	}
+	return store.CrewSession{}, ErrNotFound
+}
+
+// ListSessions lists the sessions shared with a crew. Share tokens are
+// returned only to members.
+func (s *Service) ListSessions(ctx context.Context, a Actor, crewID string, p store.Page) ([]store.CrewSession, error) {
+	_, role, err := s.load(ctx, a, crewID)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.Store.CrewSessions(ctx, crewID, p)
+	if err != nil {
+		return nil, err
+	}
+	if role == None {
+		for i := range list {
+			list[i].ShareToken = ""
+		}
+	}
+	return list, nil
+}
+
+// CanSee reports whether a person may read a session through a crew: it is
+// shared with a crew they belong to. Archived crews still count, so their
+// history stays readable to their members. The creator's own access does
+// not come through here.
+func (s *Service) CanSee(ctx context.Context, personID string, groups []string, sessionID string) (bool, error) {
+	_, ok, err := s.crewFor(ctx, personID, groups, sessionID, Member, true)
+	return ok, err
+}
+
+// CanSteer reports whether a person may send messages into a session
+// through a crew: it is shared with a live crew they belong to.
+func (s *Service) CanSteer(ctx context.Context, personID string, groups []string, sessionID string) (bool, error) {
+	_, ok, err := s.crewFor(ctx, personID, groups, sessionID, Member, false)
+	return ok, err
+}
+
+func (s *Service) crewFor(ctx context.Context, personID string, groups []string, sessionID string, min Role, archivedOK bool) (store.CrewSession, bool, error) {
+	shared, err := s.Store.SessionCrews(ctx, sessionID)
+	if err != nil || len(shared) == 0 {
+		return store.CrewSession{}, false, err
+	}
+	roles, err := s.roles(ctx, personID, groups)
+	if err != nil {
+		return store.CrewSession{}, false, err
+	}
+	for _, cs := range shared {
+		if !roles[cs.CrewID].atLeast(min) {
+			continue
+		}
+		if !archivedOK {
+			c, err := s.Store.GetCrew(ctx, cs.CrewID)
+			if err != nil {
+				return store.CrewSession{}, false, err
+			}
+			if c.Archived {
+				continue
+			}
+		}
+		return cs, true, nil
+	}
+	return store.CrewSession{}, false, nil
+}
+
+// Steer sends a member's message into a crew session. kagent sees the
+// session's creator as the principal, since kagent partitions sessions by
+// creator, and the member as the actor; the audit trail records both.
+// Steering never decides an approval: a paused call is still decided only
+// through ApprovalService, by whoever the policy routes it to.
+func (s *Service) Steer(ctx context.Context, a Actor, crewID, sessionID, taskID, text string) error {
+	c, role, err := s.load(ctx, a, crewID)
+	if err != nil {
+		return err
+	}
+	if c.Archived {
+		return ErrArchived
+	}
+	if !role.atLeast(Member) {
+		return fmt.Errorf("%w: only the crew's members steer its sessions", ErrPermission)
+	}
+	if strings.TrimSpace(text) == "" {
+		return fmt.Errorf("%w: say something", ErrInvalid)
+	}
+	cs, err := s.sharedIn(ctx, crewID, sessionID)
+	if err != nil {
+		return err
+	}
+	msg := hitl.Message{MessageID: store.NewID("msg"), ContextID: sessionID, TaskID: taskID, Role: "user",
+		Parts:    []hitl.Part{{Text: text}},
+		Metadata: map[string]any{"workbench.dev/crew": c.ID, "workbench.dev/sent-by": a.ID}}
+	if err := s.Kagent.Send(ctx, cs.CreatorID, a.ID, cs.Agent, msg); err != nil {
+		return fmt.Errorf("send to the session: %w", err)
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: EventSessionSteered, ActorID: a.ID, OnBehalfOfID: cs.CreatorID, Surface: a.Surface,
+		SessionID: sessionID, TaskID: taskID, Summary: "Sent a message into a crew " + c.Name + " conversation",
+		Detail: map[string]any{"crewId": c.ID, "crewSlug": c.Slug, "agent": cs.Agent, "chars": len(text)}})
+	return nil
+}

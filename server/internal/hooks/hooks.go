@@ -140,9 +140,11 @@ func (h *Handler) verifyPush(r *http.Request, taskID string) error {
 
 // UsageReport is what the model gateway posts per model call.
 type UsageReport struct {
-	PersonID     string    `json:"personId"`
-	SessionID    string    `json:"sessionId"`
-	AppID        string    `json:"appId"`
+	PersonID  string `json:"personId"`
+	SessionID string `json:"sessionId"`
+	AppID     string `json:"appId"`
+	// CrewID comes from the crew's gateway key metadata (ADR 0007).
+	CrewID       string    `json:"crewId"`
 	Model        string    `json:"model"`
 	InputTokens  int64     `json:"inputTokens"`
 	OutputTokens int64     `json:"outputTokens"`
@@ -181,7 +183,7 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 				u.PersonID = ws.RequesterID
 			}
 		}
-		if err := h.Meter.Record(r.Context(), store.UsageRecord{Time: u.Time, PersonID: u.PersonID, SessionID: u.SessionID, AppID: u.AppID,
+		if err := h.Meter.Record(r.Context(), store.UsageRecord{Time: u.Time, PersonID: u.PersonID, SessionID: u.SessionID, AppID: u.AppID, CrewID: u.CrewID,
 			Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CostMicros: u.CostMicros, RequestID: u.RequestID}); err != nil {
 			h.log().WarnContext(r.Context(), "usage report refused", "request", u.RequestID, "error", err)
 			http.Error(w, err.Error(), http.StatusBadRequest)

@@ -57,3 +57,14 @@ notifications:
     url: http://workbench-teams-bot.workbench.svc.cluster.local/api/notify
     secretFile: /var/run/secrets/workbench/teams-secret
   fcmProject: acme-workbench-mobile
+
+# Crews (ADR 0007). Omit to keep crews as records only (they stay pending).
+# With kubernetes: true the server creates crew-<slug> namespaces, a "crew"
+# service account and the key secret in each; its ServiceAccount needs RBAC
+# for namespaces, and for serviceaccounts and secrets in crew-* namespaces.
+crews:
+  kubernetes: true
+  gcpProject: acme-workbench
+  liteLLM:
+    url: http://litellm.workbench-gateway.svc.cluster.local:4000
+    masterKeyFile: /var/run/secrets/workbench/litellm-master-key
