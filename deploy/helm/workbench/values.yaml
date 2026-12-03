@@ -24,6 +24,17 @@ web:
     oidcClientId: workbench-web.apps.googleusercontent.com
     apiBaseUrl: /api
     defaultAgent: workbench-builders/workbench-builder
+    # Read by `wb login --server <host>` (ADR 0014). The client must offer
+    # the device authorization grant, and identity.issuers must list it
+    # among the issuer's audiences. Google's secret for such a client is
+    # not confidential; omit it for issuers that do not ask for one.
+    # cli:
+    #   issuer: https://accounts.google.com
+    #   clientId: workbench-cli.apps.googleusercontent.com
+    #   clientSecret: ""
+  # Proxy /mcp to the server so engineers' own coding agents reach the crew
+  # (ADR 0005 amendment). Authentication is the server's, as for /api/.
+  publicMCP: true
   ingress:
     enabled: true
     className: gce

@@ -77,6 +77,15 @@ spec:
             - name: WAKER_STARTING
               value: "rewrite ^ /starting break; proxy_pass http://127.0.0.1:8081;"
             {{- end }}
+            # Workbench's /mcp for engineers' own coding agents (ADR 0005
+            # amendment): same host, same Cloud Armor policy, and the server
+            # checks the bearer token exactly as for /api/.
+            - name: MCP_ROUTE
+              {{- if .Values.web.publicMCP }}
+              value: "proxy_pass http://{{ .Values.kagent.fullname }}-controller.{{ .Release.Namespace }}.svc:8083;"
+              {{- else }}
+              value: "return 404;"
+              {{- end }}
             {{- with .Values.web.authHandlerUpstream }}
             # Identity Platform's sign-in handler, proxied at /__/ (ADR 0005).
             - name: AUTH_HANDLER_UPSTREAM

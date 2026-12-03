@@ -22,6 +22,8 @@ ENV AUTH_HANDLER_UPSTREAM=https://firebaseapp.com
 # is a plain 502.
 ENV WAKER_ACTIVITY="return 204;"
 ENV WAKER_STARTING="return 502;"
+# /mcp is not published unless the deployment says so (ADR 0005 amendment).
+ENV MCP_ROUTE="return 404;"
 COPY web/nginx/templates/ /etc/nginx/templates/
 COPY --from=build /src/web/dist /usr/share/nginx/html
 EXPOSE 8080

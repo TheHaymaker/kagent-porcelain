@@ -167,6 +167,9 @@ Other binaries in `server/cmd`:
   covers sign-in, a HITL pause, approval routing, delivery, audit and push
   notification. It also has a `chat` mode that checks a real model.
 - `workbench-mockllm`: a scripted model for deterministic tests.
+- `wb`: the command-line client (ADR 0014, [cli.md](cli.md)). Device-code
+  sign-in, gRPC-Web through the public origin, approvals, apps, audit,
+  usage, A2A chat, and `wb call` for any `workbench.v1` method.
 
 The server is built with:
 
