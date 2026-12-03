@@ -57,3 +57,39 @@ notifications:
     url: http://workbench-teams-bot.workbench.svc.cluster.local/api/notify
     secretFile: /var/run/secrets/workbench/teams-secret
   fcmProject: acme-workbench-mobile
+
+# Work ingestion (ADR 0009): tickets, CI events, alerts and Teams mentions
+# become work items, routed to bots by deploy/routing/rules.yaml. Omit the
+# whole block to turn it off; omit a source to leave it unmounted.
+ingest:
+  routingRulesFile: /etc/workbench/routing/rules.yaml
+  queue: pubsub
+  pubsub:
+    project: acme-platform
+    topic: workbench-work-items
+    subscription: workbench-work-items-consumer
+  # The waker's activity endpoint: starts the paused workload pool first.
+  wakerUrl: http://workbench-waker.workbench.svc.cluster.local:8081/activity
+  gitlab:
+    tokenFile: /var/run/secrets/workbench/ingest/gitlab-token
+  jira:
+    secretFile: /var/run/secrets/workbench/ingest/jira-secret
+    pollJql: project = OPS
+    pollInterval: 5m
+    baseUrl: https://acme.atlassian.net
+    email: workbench-bot@example.com
+    tokenFile: /var/run/secrets/workbench/ingest/jira-token
+  cloudMonitoring:
+    tokenFile: /var/run/secrets/workbench/ingest/cloudmonitoring-token
+  grafana:
+    secretFile: /var/run/secrets/workbench/ingest/grafana-secret
+
+# Write-back: bots reply where the work came from, with attribution.
+writeBack:
+  gitlab:
+    baseUrl: https://gitlab.com
+    tokenFile: /var/run/secrets/workbench/writeback/gitlab-token
+  jira:
+    baseUrl: https://acme.atlassian.net
+    email: workbench-bot@example.com
+    tokenFile: /var/run/secrets/workbench/writeback/jira-token

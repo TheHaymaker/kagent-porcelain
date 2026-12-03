@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// WorkItemService shows the work that arrived on its own (tickets, CI
+// events, alerts, Teams mentions), how it was routed, and lets platform
+// engineers replay an item after fixing a rule or a bot (ADR 0009).
+service WorkItemService {
+  rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
+  rpc GetWorkItem(GetWorkItemRequest) returns (GetWorkItemResponse);
+  rpc ListRoutingDecisions(ListRoutingDecisionsRequest) returns (ListRoutingDecisionsResponse);
+  // ReplayWorkItem routes the item again under the current rules and starts
+  // its bot, whatever happened to it before. Platform engineers only.
+  rpc ReplayWorkItem(ReplayWorkItemRequest) returns (ReplayWorkItemResponse);
+}
+
+message WorkItem {
+  string id = 1;
+  // gitlab, jira, cloudmonitoring, grafana or teams.
+  string source = 2;
+  // pipeline, merge_request, issue, alert or message.
+  string kind = 3;
+  // The source's own state: a pipeline's status, a merge request's action,
+  // an alert's open or closed.
+  string state = 4;
+  string external_id = 5;
+  string title = 6;
+  string body = 7;
+  repeated string links = 8;
+  // The source's name for who raised it.
+  string reporter = 9;
+  // The Workbench person who directed the work, when there is one.
+  Person directed_by = 10;
+  repeated string labels = 11;
+  string component = 12;
+  string project = 13;
+  string pipeline = 14;
+  string alert_name = 15;
+  string crew_id = 16;
+  string bot = 17;
+  string session_id = 18;
+  // received, routed, started, unrouted, ignored or failed.
+  string status = 19;
+  int32 attempts = 20;
+  string last_error = 21;
+  google.protobuf.Timestamp received_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+  string dedupe_key = 24;
+}
+
+message RoutingDecision {
+  string id = 1;
+  string work_item_id = 2;
+  google.protobuf.Timestamp decided_at = 3;
+  // Identifies the rules file that decided.
+  string rules_version = 4;
+  // The rule that matched; "default" for the default; empty when none did.
+  string rule = 5;
+  // routed, ignored or unrouted.
+  string outcome = 6;
+  string bot = 7;
+  string crew_id = 8;
+  string reason = 9;
+  bool replay = 10;
+}
+
+message ListWorkItemsRequest {
+  string source = 1;
+  string status = 2;
+  string crew_id = 3;
+  string bot = 4;
+  PageRequest page = 5;
+}
+
+message ListWorkItemsResponse {
+  repeated WorkItem items = 1;
+  PageResponse page = 2;
+}
+
+message GetWorkItemRequest {
+  string id = 1;
+}
+
+message GetWorkItemResponse {
+  WorkItem item = 1;
+  repeated RoutingDecision decisions = 2;
+  // The payload as received, as JSON. Only platform engineers see it.
+  string raw_payload = 3;
+}
+
+message ListRoutingDecisionsRequest {
+  string work_item_id = 1;
+  string crew_id = 2;
+  string outcome = 3;
+  PageRequest page = 4;
+}
+
+message ListRoutingDecisionsResponse {
+  repeated RoutingDecision decisions = 1;
+  PageResponse page = 2;
+}
+
+message ReplayWorkItemRequest {
+  string id = 1;
+}
+
+message ReplayWorkItemResponse {
+  WorkItem item = 1;
+}

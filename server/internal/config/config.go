@@ -16,8 +16,10 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // Config is the Workbench configuration file.
@@ -66,6 +68,12 @@ type Config struct {
 		FCMProject string `json:"fcmProject,omitempty"`
 	} `json:"notifications"`
 	RedeliverInterval duration.Duration `json:"redeliverInterval"`
+	// Ingest turns on work ingestion from GitLab, Jira, alerts and Teams
+	// (ADR 0009). Omitted, it is off.
+	Ingest *ingest.Config `json:"ingest,omitempty"`
+	// WriteBack lets bots reply where their work came from. Each source is
+	// optional.
+	WriteBack writeback.Config `json:"writeBack,omitempty"`
 }
 
 // Load reads and validates a configuration file.
@@ -145,6 +153,10 @@ func (c *Config) Validate() error {
 	default:
 		add("production.deployer must be cloudrun or log")
 	}
+	if c.Ingest != nil {
+		errs = append(errs, c.Ingest.Validate()...)
+	}
+	errs = append(errs, c.WriteBack.Validate()...)
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)
 	}

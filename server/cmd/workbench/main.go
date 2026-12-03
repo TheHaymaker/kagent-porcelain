@@ -162,8 +162,15 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	meter := &usage.Meter{Store: db, Notify: notifier}
+	ingestion, err := setupIngest(cfg, db, recorder, googleClient, log)
+	if err != nil {
+		return err
+	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol}
+	if ingestion != nil {
+		server.Ingest = ingestion.consumer
+	}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder}
 
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
@@ -175,6 +182,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		if hookHandler.UsageSecret, err = readSecret(cfg.Hooks.UsageSecretFile); err != nil {
 			return fmt.Errorf("hooks.usageSecretFile: %w", err)
 		}
+	}
+	if ingestion != nil {
+		hookHandler.Ingest = ingestion.receivers
 	}
 
 	opts := app.Options{
@@ -188,6 +198,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		SetupWithManager: func(m manager.Manager) error {
 			if err := m.Add(approval.Redeliver{Service: approvals, Interval: cfg.RedeliverInterval.D()}); err != nil {
 				return err
+			}
+			if ingestion != nil {
+				for _, w := range ingestion.workers {
+					if err := m.Add(w); err != nil {
+						return err
+					}
+				}
 			}
 			if bq := cfg.Audit.BigQuery; bq != nil {
 				return m.Add(&audit.BigQueryExporter{Store: db, Client: googleClient(), Config: *bq, Log: log})
