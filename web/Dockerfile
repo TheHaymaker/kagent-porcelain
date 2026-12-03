@@ -22,6 +22,8 @@ ENV AUTH_HANDLER_UPSTREAM=https://firebaseapp.com
 # is a plain 502.
 ENV WAKER_ACTIVITY="return 204;"
 ENV WAKER_STARTING="return 502;"
+# Without the Teams bot (ADR 0015), its endpoint does not exist.
+ENV TEAMS_BOT="return 404;"
 COPY web/nginx/templates/ /etc/nginx/templates/
 COPY --from=build /src/web/dist /usr/share/nginx/html
 EXPOSE 8080

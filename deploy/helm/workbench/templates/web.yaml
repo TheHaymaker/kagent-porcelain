@@ -77,6 +77,11 @@ spec:
             - name: WAKER_STARTING
               value: "rewrite ^ /starting break; proxy_pass http://127.0.0.1:8081;"
             {{- end }}
+            {{- if .Values.messaging.enabled }}
+            # The Teams bot endpoint goes to the messaging listener (ADR 0015).
+            - name: TEAMS_BOT
+              value: "proxy_pass http://workbench-messaging.{{ .Release.Namespace }}.svc:{{ .Values.messaging.port }};"
+            {{- end }}
             {{- with .Values.web.authHandlerUpstream }}
             # Identity Platform's sign-in handler, proxied at /__/ (ADR 0005).
             - name: AUTH_HANDLER_UPSTREAM

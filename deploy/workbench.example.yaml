@@ -53,7 +53,25 @@ notifications:
   smtp:
     addr: smtp-relay.gmail.com:587
     from: Workbench <workbench@example.com>
-  teams:
-    url: http://workbench-teams-bot.workbench.svc.cluster.local/api/notify
-    secretFile: /var/run/secrets/workbench/teams-secret
+  # Teams notifications go out through the built-in bot (messaging.teams
+  # below). notifications.teams is only for an external bot that receives
+  # signed webhooks; the two cannot both be set.
   fcmProject: acme-workbench-mobile
+
+# Full chat in Teams (ADR 0015). Register an Azure Bot with the messaging
+# endpoint https://<publicUrl host>/bot/teams/messages and install the app
+# from deploy/teams/manifest.json. People link their Microsoft account once
+# in Workbench's Settings; until then the bot only tells them how.
+messaging:
+  bindAddress: ":8091"
+  defaultAgent: workbench-builders/workbench-builder
+  # Redraw a growing reply every few seconds; 0 posts it when the agent stops.
+  streamInterval: 3s
+  teams:
+    appId: 11111111-2222-3333-4444-555555555555
+    appPasswordFile: /var/run/secrets/workbench/teams-app-password
+    # A single-tenant app registration; omit for multi-tenant.
+    appTenant: 00000000-0000-0000-0000-000000000000
+    # Only these tenants' people may talk to the bot. Each needs the linked
+    # Microsoft issuer above.
+    tenants: ["00000000-0000-0000-0000-000000000000"]
