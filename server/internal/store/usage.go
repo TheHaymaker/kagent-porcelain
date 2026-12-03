@@ -19,7 +19,8 @@ type UsageRecord struct {
 	// RequestID makes a repeated report of the same call a no-op.
 	RequestID string
 	// CrewID and BotID attribute the call to a crew and its bot, from the
-	// gateway's virtual key, for per-crew budgets. Empty for a person's own use.
+	// gateway's virtual key; the crew is then a budget holder for it (ADR
+	// 0007). Empty for a person's own use.
 	CrewID string
 	BotID  string
 }
@@ -112,7 +113,7 @@ func (s *Store) AppSpentMicros(ctx context.Context, appIDs []string, since time.
 
 // Limit is a monthly spend limit.
 type Limit struct {
-	Subject      string // "person" or "team"
+	Subject      string // "person", "team" or "crew"
 	SubjectID    string
 	MonthlyCents int64
 }

@@ -28,7 +28,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// UsageService reports spend and holds per-person and per-team limits. Usage
+// UsageService reports spend and holds per-person, per-team and per-crew limits. Usage
 // is metered at the model gateway, which sees every call whatever the runtime.
 type UsageServiceClient interface {
 	GetUsageSummary(ctx context.Context, in *GetUsageSummaryRequest, opts ...grpc.CallOption) (*GetUsageSummaryResponse, error)
@@ -78,7 +78,7 @@ func (c *usageServiceClient) SetLimit(ctx context.Context, in *SetLimitRequest, 
 // All implementations must embed UnimplementedUsageServiceServer
 // for forward compatibility.
 //
-// UsageService reports spend and holds per-person and per-team limits. Usage
+// UsageService reports spend and holds per-person, per-team and per-crew limits. Usage
 // is metered at the model gateway, which sees every call whatever the runtime.
 type UsageServiceServer interface {
 	GetUsageSummary(context.Context, *GetUsageSummaryRequest) (*GetUsageSummaryResponse, error)

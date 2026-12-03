@@ -101,16 +101,12 @@ ALTER TABLE audit_event ALTER COLUMN seq DROP DEFAULT;
 CREATE TRIGGER audit_event_no_truncate BEFORE TRUNCATE ON audit_event
     FOR EACH STATEMENT EXECUTE FUNCTION audit_event_immutable();
 
--- Model-gateway usage attributed to a crew or bot rather than (or as well as)
--- a person, for per-crew budgets. IF NOT EXISTS: the crews work may add the
--- same columns.
-ALTER TABLE usage_record ADD COLUMN IF NOT EXISTS crew_id TEXT NOT NULL DEFAULT '',
-    ADD COLUMN IF NOT EXISTS bot_id TEXT NOT NULL DEFAULT '';
-CREATE INDEX IF NOT EXISTS usage_record_crew_time_idx ON usage_record (crew_id, time) WHERE crew_id <> '';
+-- Model-gateway usage attributed to a bot as well as its crew (crew_id comes
+-- from 000002_crews).
+ALTER TABLE usage_record ADD COLUMN bot_id TEXT NOT NULL DEFAULT '';
 
 -- +goose Down
-DROP INDEX IF EXISTS usage_record_crew_time_idx;
-ALTER TABLE usage_record DROP COLUMN IF EXISTS bot_id, DROP COLUMN IF EXISTS crew_id;
+ALTER TABLE usage_record DROP COLUMN bot_id;
 DROP TRIGGER audit_event_no_truncate ON audit_event;
 ALTER TABLE audit_event ALTER COLUMN seq SET DEFAULT nextval(pg_get_serial_sequence('audit_event', 'seq')::regclass);
 DROP TRIGGER audit_event_chain ON audit_event;

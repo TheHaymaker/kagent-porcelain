@@ -60,7 +60,66 @@ func (m *Meter) Record(ctx context.Context, u store.UsageRecord) error {
 			Body: fmt.Sprintf("You have spent $%.2f of $%.2f this month.", float64(status.SpentCents)/100, float64(status.LimitCents)/100),
 			Link: "/usage", DedupeKey: "limit:" + MonthStart(m.now()).Format("2006-01")})
 	}
+	if u.CrewID != "" {
+		m.warnCrew(ctx, u.CrewID)
+	}
 	return nil
+}
+
+// CheckCrew returns where a crew stands against its own budget. A crew
+// without a budget is never over. A crew's budget is separate from its
+// members' personal and team limits: bots spend through the crew's key.
+func (m *Meter) CheckCrew(ctx context.Context, crewID string) (Status, error) {
+	limits, err := m.Store.Limits(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	for _, l := range limits {
+		if l.Subject != "crew" || l.SubjectID != crewID {
+			continue
+		}
+		spent, err := m.Store.CrewSpentMicros(ctx, crewID, MonthStart(m.now()))
+		if err != nil {
+			return Status{}, err
+		}
+		s := Status{SpentCents: spent / 10_000, LimitCents: l.MonthlyCents, Subject: "crew:" + crewID}
+		s.Over = s.SpentCents >= s.LimitCents
+		return s, nil
+	}
+	return Status{}, nil
+}
+
+// warnCrew tells a crew's maintainers when it reaches its budget.
+func (m *Meter) warnCrew(ctx context.Context, crewID string) {
+	st, err := m.CheckCrew(ctx, crewID)
+	if err != nil || !st.Over || m.Notify == nil {
+		return
+	}
+	members, err := m.Store.CrewMembers(ctx, crewID)
+	if err != nil {
+		return
+	}
+	var to []string
+	for _, mb := range members {
+		if mb.Role != store.CrewRoleMaint {
+			continue
+		}
+		if mb.Kind == store.CrewMemberPerson {
+			to = append(to, mb.Subject)
+			continue
+		}
+		people, _ := m.Store.PeopleInGroup(ctx, mb.Subject)
+		for _, p := range people {
+			to = append(to, p.ID)
+		}
+	}
+	if len(to) == 0 {
+		return
+	}
+	slices.Sort(to)
+	m.Notify.Notify(ctx, slices.Compact(to), notify.Notice{Kind: notify.LimitReached, Title: "Your crew has reached its budget",
+		Body: fmt.Sprintf("The crew has spent $%.2f of $%.2f this month.", float64(st.SpentCents)/100, float64(st.LimitCents)/100),
+		Link: "/crews/" + crewID, DedupeKey: "crew-limit:" + crewID + ":" + MonthStart(m.now()).Format("2006-01")})
 }
 
 // Status is where a person stands against their tightest limit.

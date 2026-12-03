@@ -6,7 +6,7 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
 
-// UsageService reports spend and holds per-person and per-team limits. Usage
+// UsageService reports spend and holds per-person, per-team and per-crew limits. Usage
 // is metered at the model gateway, which sees every call whatever the runtime.
 service UsageService {
   rpc GetUsageSummary(GetUsageSummaryRequest) returns (GetUsageSummaryResponse);
@@ -18,6 +18,9 @@ enum LimitSubject {
   LIMIT_SUBJECT_UNSPECIFIED = 0;
   LIMIT_SUBJECT_PERSON = 1;
   LIMIT_SUBJECT_TEAM = 2;
+  // A crew is its own budget holder: its bots' spend, through the crew's
+  // model gateway key, counts against it (ADR 0007).
+  LIMIT_SUBJECT_CREW = 3;
 }
 
 message UsageLine {
@@ -51,7 +54,7 @@ message GetUsageSummaryResponse {
 
 message Limit {
   LimitSubject subject = 1;
-  // Principal ID or group name.
+  // Principal ID, group name or crew ID.
   string subject_id = 2;
   int64 monthly_cents = 3;
   int64 spent_cents_mtd = 4;

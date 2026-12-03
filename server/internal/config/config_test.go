@@ -46,3 +46,19 @@ func TestPublicExposureRefusesTestIssuers(t *testing.T) {
 		t.Fatalf("real issuers refused: %v", err)
 	}
 }
+
+func TestCrewsConfig(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "  kubernetes: true\n", "", 1)), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "crews.kubernetes") {
+		t.Fatalf("GCP and LiteLLM provisioning need Kubernetes: %v", err)
+	}
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || !c.Crews.Kubernetes || c.Crews.LiteLLM == nil {
+		t.Fatalf("%v %+v", err, c.Crews)
+	}
+}

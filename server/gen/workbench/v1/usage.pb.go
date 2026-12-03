@@ -28,6 +28,9 @@ const (
 	LimitSubject_LIMIT_SUBJECT_UNSPECIFIED LimitSubject = 0
 	LimitSubject_LIMIT_SUBJECT_PERSON      LimitSubject = 1
 	LimitSubject_LIMIT_SUBJECT_TEAM        LimitSubject = 2
+	// A crew is its own budget holder: its bots' spend, through the crew's
+	// model gateway key, counts against it (ADR 0007).
+	LimitSubject_LIMIT_SUBJECT_CREW LimitSubject = 3
 )
 
 // Enum value maps for LimitSubject.
@@ -36,11 +39,13 @@ var (
 		0: "LIMIT_SUBJECT_UNSPECIFIED",
 		1: "LIMIT_SUBJECT_PERSON",
 		2: "LIMIT_SUBJECT_TEAM",
+		3: "LIMIT_SUBJECT_CREW",
 	}
 	LimitSubject_value = map[string]int32{
 		"LIMIT_SUBJECT_UNSPECIFIED": 0,
 		"LIMIT_SUBJECT_PERSON":      1,
 		"LIMIT_SUBJECT_TEAM":        2,
+		"LIMIT_SUBJECT_CREW":        3,
 	}
 )
 
@@ -319,7 +324,7 @@ func (x *GetUsageSummaryResponse) GetTotalCostCents() int64 {
 type Limit struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Subject LimitSubject           `protobuf:"varint,1,opt,name=subject,proto3,enum=workbench.v1.LimitSubject" json:"subject,omitempty"`
-	// Principal ID or group name.
+	// Principal ID, group name or crew ID.
 	SubjectId     string `protobuf:"bytes,2,opt,name=subject_id,json=subjectId,proto3" json:"subject_id,omitempty"`
 	MonthlyCents  int64  `protobuf:"varint,3,opt,name=monthly_cents,json=monthlyCents,proto3" json:"monthly_cents,omitempty"`
 	SpentCentsMtd int64  `protobuf:"varint,4,opt,name=spent_cents_mtd,json=spentCentsMtd,proto3" json:"spent_cents_mtd,omitempty"`
@@ -584,11 +589,12 @@ const file_workbench_v1_usage_proto_rawDesc = "" +
 	"\x0fSetLimitRequest\x12)\n" +
 	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit\"=\n" +
 	"\x10SetLimitResponse\x12)\n" +
-	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit*_\n" +
+	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit*w\n" +
 	"\fLimitSubject\x12\x1d\n" +
 	"\x19LIMIT_SUBJECT_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LIMIT_SUBJECT_PERSON\x10\x01\x12\x16\n" +
-	"\x12LIMIT_SUBJECT_TEAM\x10\x02*\x93\x01\n" +
+	"\x12LIMIT_SUBJECT_TEAM\x10\x02\x12\x16\n" +
+	"\x12LIMIT_SUBJECT_CREW\x10\x03*\x93\x01\n" +
 	"\fUsageGroupBy\x12\x1e\n" +
 	"\x1aUSAGE_GROUP_BY_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15USAGE_GROUP_BY_PERSON\x10\x01\x12\x16\n" +

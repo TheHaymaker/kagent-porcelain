@@ -66,6 +66,25 @@ type Config struct {
 		FCMProject string `json:"fcmProject,omitempty"`
 	} `json:"notifications"`
 	RedeliverInterval duration.Duration `json:"redeliverInterval"`
+	// Crews configures crew provisioning (ADR 0007). Omitted, crews still
+	// work as records, but stay pending: nothing is created in the cluster,
+	// GCP or the model gateway.
+	Crews CrewsConfig `json:"crews,omitempty"`
+}
+
+// CrewsConfig says which of a crew's resources Workbench provisions.
+type CrewsConfig struct {
+	// Kubernetes creates each crew's namespace (crew-<slug>), service
+	// account and key secret with the server's in-cluster credentials.
+	Kubernetes bool `json:"kubernetes,omitempty"`
+	// GCPProject, if set, gives each crew a GCP service account in this
+	// project, bound to its Kubernetes service account by Workload Identity.
+	GCPProject string `json:"gcpProject,omitempty"`
+	// LiteLLM, if set, issues each crew a virtual key on the model gateway.
+	LiteLLM *struct {
+		URL           string `json:"url"`
+		MasterKeyFile string `json:"masterKeyFile"`
+	} `json:"liteLLM,omitempty"`
 }
 
 // Load reads and validates a configuration file.
@@ -144,6 +163,12 @@ func (c *Config) Validate() error {
 		c.Production.Deployer = "log"
 	default:
 		add("production.deployer must be cloudrun or log")
+	}
+	if !c.Crews.Kubernetes && (c.Crews.GCPProject != "" || c.Crews.LiteLLM != nil) {
+		add("crews.gcpProject and crews.liteLLM need crews.kubernetes: the crew's identity and key live in its namespace")
+	}
+	if l := c.Crews.LiteLLM; l != nil && (l.URL == "" || l.MasterKeyFile == "") {
+		add("crews.liteLLM.url and crews.liteLLM.masterKeyFile are required")
 	}
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)
