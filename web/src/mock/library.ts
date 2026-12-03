@@ -103,7 +103,7 @@ function seed(state: LibraryState): void {
   };
 
   entry(
-    { id: "lib_fx_bot", kind: LibraryEntryKind.WORKFLOW, name: "fx-reconciliation-bot", description: "Watches the nightly reconciliation pipeline and fixes FX rounding failures with a reviewed merge request.", scope: LibraryScope.CREW, scopeId: "crew_finsys", author: ME },
+    { id: "lib_fx_bot", kind: LibraryEntryKind.WORKFLOW, name: "fx-reconciliation-bot", description: "Watches the nightly reconciliation pipeline and fixes FX rounding failures with a reviewed merge request.", scope: LibraryScope.CREW, scopeId: "crew_finance", author: ME },
     day * 10,
     [
       {
@@ -138,7 +138,7 @@ function seed(state: LibraryState): void {
     ],
   );
   entry(
-    { id: "lib_billing_guard", kind: LibraryEntryKind.SKILL, name: "billing-export-guardrails", description: "Drafted from a lesson Finance Systems confirmed in 5 conversations: never change the billing export's schema.", scope: LibraryScope.CREW, scopeId: "crew_finsys", author: CONSOLIDATOR, owner: ME, promotedFromLessonId: "les_schema" },
+    { id: "lib_billing_guard", kind: LibraryEntryKind.SKILL, name: "billing-export-guardrails", description: "Drafted from a lesson Finance Systems confirmed in 5 conversations: never change the billing export's schema.", scope: LibraryScope.CREW, scopeId: "crew_finance", author: CONSOLIDATOR, owner: ME, promotedFromLessonId: "les_schema" },
     day * 2,
     [
       {
@@ -242,18 +242,18 @@ function seed(state: LibraryState): void {
       entryId,
       versionId,
       crewId,
-      namespace: crewId === "crew_finsys" ? "crew-finance-systems" : "crew-payments",
+      namespace: crewId === "crew_finance" ? "crew-finance-systems" : "crew-payments",
       target,
-      requestedBy: crewId === "crew_finsys" ? PRIYA : LEO,
+      requestedBy: crewId === "crew_finance" ? PRIYA : LEO,
       branch: `library/install-${entryId.replace(/^lib_/, "").replace(/_/g, "-")}`,
       mergeRequestUrl: `https://gitlab.example.com/acme/crews-gitops/-/merge_requests/${mr}`,
       status,
       createdAt: ago(minutesAgo),
     });
   state.installs.push(
-    install("ins_1", "lib_jira_mcp", "lib_jira_mcp_v3", "crew_finsys", LibraryInstallStatus.MERGED, 37, day * 18),
-    install("ins_2", "lib_fx_bot", "lib_fx_bot_v1", "crew_finsys", LibraryInstallStatus.MERGED, 39, day * 9),
-    install("ins_3", "lib_ci_board", "lib_ci_board_v1", "crew_finsys", LibraryInstallStatus.OPENED, 41, 60 * 6),
+    install("ins_1", "lib_jira_mcp", "lib_jira_mcp_v3", "crew_finance", LibraryInstallStatus.MERGED, 37, day * 18),
+    install("ins_2", "lib_fx_bot", "lib_fx_bot_v1", "crew_finance", LibraryInstallStatus.MERGED, 39, day * 9),
+    install("ins_3", "lib_ci_board", "lib_ci_board_v1", "crew_finance", LibraryInstallStatus.OPENED, 41, 60 * 6),
     install("ins_4", "lib_jira_mcp", "lib_jira_mcp_v3", "crew_payments", LibraryInstallStatus.MERGED, 33, day * 30),
   );
 }
@@ -267,7 +267,7 @@ export function seedLibraryApprovals(world: World): void {
       id: "apr_lib_firestore",
       agent: "library",
       requester: PRIYA,
-      kind: ActionKind.UNSPECIFIED,
+      kind: ActionKind.LIBRARY_PUBLISH,
       hint: "Publish skill firestore-in-europe 0.1.0 to organisation scope",
       calls: [
         {
@@ -276,7 +276,7 @@ export function seedLibraryApprovals(world: World): void {
           callId: "publish",
           name: "library_publish",
           args: { entryId: "lib_firestore_eu", kind: "skill", name: "firestore-in-europe", scope: "organisation", semver: "0.1.0" },
-          kind: ActionKind.UNSPECIFIED,
+          kind: ActionKind.LIBRARY_PUBLISH,
         },
       ],
       approverGroups: ["platform-approvers"],
@@ -481,7 +481,7 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
         id,
         agent: "library",
         requester: world.me,
-        kind: ActionKind.UNSPECIFIED,
+        kind: ActionKind.LIBRARY_PUBLISH,
         hint: request.note.trim() || `Publish ${kind} ${entry.name} ${version.semver} to ${scope} scope`,
         calls: [
           {
@@ -490,7 +490,7 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
             callId: "publish",
             name: "library_publish",
             args: { versionId: version.id, entryId: entry.id, kind, name: entry.name, scope, scopeId: entry.scopeId, semver: version.semver, ociRef: version.ociRef, note: request.note },
-            kind: ActionKind.UNSPECIFIED,
+            kind: ActionKind.LIBRARY_PUBLISH,
           },
         ],
         approverGroups: ["platform-approvers"],

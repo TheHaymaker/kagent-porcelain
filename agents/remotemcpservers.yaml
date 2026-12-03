@@ -128,10 +128,11 @@ spec:
     expirationSeconds: 900
 ---
 # Jira (ADR 0016). Write-back for bots: comments and duplicate links carry
-# the bot and the directing person; fields are allowlisted; transitions are
-# always-ask (tools/policy class workflow_change), so bind this server with
-# requireApproval: true. Nothing is deleted. The Jira token stays in the
-# jira-mcp pod.
+# the bot and the directing person; fields are allowlisted; transitions and
+# reassignments are always-ask (workflow_change in tools/policy and in
+# Workbench's policy). Bind this server with requireApproval: true so calls
+# pause; Workbench asks every time for transitions and lets reads be
+# answered once. Nothing is deleted. The Jira token stays in the jira-mcp pod.
 apiVersion: api.kagent.dev/v1alpha3
 kind: RemoteMCPServer
 metadata:

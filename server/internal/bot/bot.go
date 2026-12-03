@@ -72,6 +72,11 @@ type Service struct {
 	// Schedules mirrors bot schedules into kagent's ScheduledRunService.
 	// Nil leaves schedules recorded but not run.
 	Schedules Schedules
+	// CrewTools, when set, refuses a grant of any tool the bot's crew may
+	// not use: one its crew was not granted, or one its policy ceiling
+	// denies. A ceiling can only refuse tools whose calls pause, so this is
+	// what keeps the rest from a crew's bots (ADR 0007).
+	CrewTools CrewTools
 	Now       func() time.Time
 	Log       *slog.Logger
 }
@@ -90,6 +95,30 @@ func (s *Service) log() *slog.Logger {
 	return slog.Default()
 }
 
+// CrewTools says whether a crew may use a tool; crew.Service implements it.
+type CrewTools interface {
+	Allowed(ctx context.Context, crewID, server, tool string) (bool, error)
+}
+
+// checkCrewTools refuses grants outside what the bot's crew may use.
+func (s *Service) checkCrewTools(ctx context.Context, b store.Bot) error {
+	if s.CrewTools == nil || b.CrewID == "" {
+		return nil
+	}
+	for _, g := range b.ToolGrants {
+		for _, tool := range g.Tools {
+			ok, err := s.CrewTools.Allowed(ctx, b.CrewID, g.Server, tool)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return fmt.Errorf("%w: the crew may not use %s on %s", ErrInvalid, tool, g.Server)
+			}
+		}
+	}
+	return nil
+}
+
 // botActor is how a bot appears in the audit trail.
 func botActor(b store.Bot) string { return "bot:" + b.ID }
 
@@ -104,6 +133,9 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 		b.MemoryScope = MemoryBot
 	}
 	if err := validate(b); err != nil {
+		return b, err
+	}
+	if err := s.checkCrewTools(ctx, b); err != nil {
 		return b, err
 	}
 	b, err := s.Store.CreateBot(ctx, b)
@@ -177,6 +209,11 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 	next := c.applyTo(b)
 	if err := validate(next); err != nil {
 		return b, err
+	}
+	if c.ToolGrants != nil {
+		if err := s.checkCrewTools(ctx, next); err != nil {
+			return b, err
+		}
 	}
 	updated, err := s.Store.UpdateBotDefinition(ctx, next)
 	if err != nil {

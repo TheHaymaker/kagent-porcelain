@@ -25,8 +25,8 @@ npm run gen          # regenerate src/gen/workbench/v1 from ../proto (needs ~/go
 
 Screenshots: `npm run build && npx vite preview --port 4173 &` then
 `node scripts/screenshots.cjs http://localhost:4173 docs/screenshots` (uses the machine's Playwright; drives the whole
-scripted conversation at desktop and phone widths, then Crews, Lessons, the Library and the preview panel; add
-`--crew-work` for only those).
+scripted conversation at desktop and phone widths, the work board, bots, work items and audit verify as a platform
+engineer, then Crews, Lessons, the Library and the preview panel; `--ops-only` or `--crew-work` shoot only those).
 
 ![Preview panel with the Verifier's run](docs/screenshots/desktop-conversation-preview.png)
 
@@ -52,7 +52,7 @@ access token). Tokens renew silently (`automaticSilentRenew`); session storage o
 ## Mock mode
 
 `mock: true` installs `src/mock/transport.ts` — a `createRouterTransport` implementing every service the app calls
-(A2A, Session, Checkpoint, ScheduledRun, and all seven Workbench services) — **underneath** the app's own transport
+(A2A, Session, Checkpoint, ScheduledRun, the Workbench services, and Work, Bot, WorkItem and Crew) — **underneath** the app's own transport
 (`setApiTransport`). Everything above the wire is the live code path: the generated clients, the interceptors, the A2A
 chat client, HITL parsing, the A2UI store and renderer.
 
@@ -75,11 +75,15 @@ reload starts it over.
 
 Crews, Lessons and the Library (`src/mock/crews.ts`, `lessons.ts`, `library.ts`) follow the server's rules: who may
 change what, that a ceiling may only narrow the organisation's policy, the Library's lifecycle and its manifest
-validation messages. The mock person maintains *Finance Systems*, is a member of *Payments* (through a group) and is not
-in *Data Platform*. Add `?as=platform` (platform engineer: create crews, budgets, tool grants, organisation lessons) or
-`?as=auditor` to the first URL to see the other roles. `src/mock/work.ts` serves the work ledger for two apps; on
-*invoice-reminders* a Verifier run reveals one step (with a screenshot) every 2.5 s and ends in a failed check. Without
-`previewOrigin` the preview panel frames a script-less stand-in page (`src/mock/previewDemo.ts`).
+validation messages. The mock person maintains *Finance Systems* (`crew_finance`), is a member of *Data Platform*
+(through a group) and is not in *Payments*; the work ledger, bots and work items (`src/mock/ops.ts`) read the same crews.
+`src/mock/work.ts` adds Verifier runs to the ledger: on *invoice-reminders* one reveals a step (with a screenshot) every
+2.5 s while a board is read, and ends in a failed check. Without `previewOrigin` the preview panel frames a script-less
+stand-in page (`src/mock/previewDemo.ts`).
+
+Add `?as=platform` (platform engineer: create crews, budgets, tool grants, organisation lessons, every bot) or
+`?as=auditor` to the address to try the other roles; it lasts for the tab, and `?as=requester` goes back
+(`src/mock/persona.ts`).
 
 ## Architecture
 
@@ -143,7 +147,15 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
 | Library (req 29): browse/search by kind and scope, versions and lifecycle, new entry/version with server validation, submit (shows approval), install (shows MR), deprecate/retire | `pages/library/*`, `library/logic.ts` (LibraryService) |
 | Preview panel (req 32): sandboxed frame from the preview origin, resizable, new tab, reload, device widths, drawer on phones | `preview/PreviewPanel.tsx`, `preview/previewUrl.ts`, `pages/conversation/ConversationPage.tsx` |
 | Verifier live view: steps and screenshots from the work ledger as timeline and overlay | `preview/verifier.ts`, `preview/PreviewPanel.tsx` (WorkService.GetBoard, polled every 2.5 s while running) |
-| Nav by role: Crews and Library for platform engineers, auditors and crew members; Lessons for everyone | `layout/AppShell.tsx`, `auth/roles.ts` |
+| Work board per goal / app / crew, columns by status, assignee, attempts, check kind and result with evidence, session link | `pages/WorkPage.tsx`, `work/Board.tsx` |
+| Start / Cancel / Retry / Record check (or Sign off) by role | `work/logic.ts` (`taskActions`), `work/Board.tsx` (`TaskActionBar`) |
+| Live board over `WatchBoard`, reconnecting | `work/useBoard.ts` |
+| Board in the conversation (replaces the `workbench_show` progress card) and on the app page | `pages/conversation/ConversationPage.tsx`, `a2ui/Renderer.tsx` (`progress` slot), `pages/AppDetailPage.tsx` |
+| Bots list (status, crew, last run) and import as a draft | `pages/BotsPage.tsx` |
+| Bot detail: goal, triggers, schedules, heartbeat, tool grants, milestones, runs with cost; pause/resume/retire/edit/export; pending bot changes | `pages/BotDetailPage.tsx` |
+| Work items with filters; detail with routing decisions and session; Replay for platform engineers | `pages/WorkItemsPage.tsx`, `pages/WorkItemDetailPage.tsx` |
+| Audit chain "Verify integrity" (auditors, platform engineers) | `pages/VerifyChain.tsx`, `pages/AuditPage.tsx` |
+| Nav by role: Crews, Library and Work items for platform engineers, auditors and crew members; everything else, Lessons included, for everyone | `layout/AppShell.tsx`, `auth/roles.ts` |
 | Mock mode on the same code path | `mock/*`, `main.tsx` |
 | Accessibility | skip link, landmarks, labelled controls, WAI-ARIA tabs, native `<dialog>`, `aria-live` timeline, focus rings, reduced motion, AA tokens |
 
@@ -172,6 +184,16 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
   without one it calls `CreateCheckpoint(expected_head_task_id)` and polls `GetCheckpoint` while `CREATING`.
 * Share links are `<origin>/c/<session>?share=<token>`; the token is stored per conversation in session storage and sent
   as `X-Share-Token` on A2A calls (kagent's header). The server must accept it for read access.
+The crew-era services (Work, Bot, WorkItem, Crew) live in `src/mock/ops.ts` (data) and `src/mock/opsTransport.ts`
+(handlers, including a streaming `WatchBoard`). Seed: a work ledger goal on *Invoice reminder emails* with a task in
+every column (Verifier evidence, a failed check, a sign-off), a crew goal driven by the CI bot, six bots in every status
+with run history and costs, a pending bot change approval, and seven work items from GitLab, Teams and Jira with routing
+decisions. The scripted build also plans and checks a goal, so its conversation shows the board in place of the
+progress card. The mock keeps the server's permission rules, so role gating is real.
+
+Pick who you are with `?as=`: `requester` (default; a crew maintainer), `platform` (platform engineer, also an auditor)
+or `auditor`. It is kept for the tab in `sessionStorage`.
+
 * `RequestPromotion` sets `App.pending_approval_id`, which the app page renders as a live ApprovalPanel.
 * Notification `link` values are in-app paths (`/c/…`, `/approvals/…`, `/apps/…`).
 * The Verifier's report is the JSON object ADR 0016 describes, on `WorkTask.report` (or the VERIFIER check's
@@ -201,8 +223,7 @@ framed from Workbench (third-party cookies, `X-Frame-Options`). The proxy needs:
 * **Reassign** (`ApprovalService.Reassign`) is not surfaced in the UI; **GetPolicy** is read only by the crew ceiling editor.
 * **APIs Crews/Lessons/Library would want**: `CrewSession` has no conversation title (the page calls `GetSession` per
   row); no "which crews is this conversation shared with" lookup (the Share dialog asks each crew); `Lesson` has no
-  `caller_may_edit` (the client mirrors the server's rule); nothing triggers skill drafting for a candidate; `ActionKind`
-  has no value for Library publishing (the approval shows an unspecified kind); the work ledger has no evidence fetch by
+  `caller_may_edit` (the client mirrors the server's rule); nothing triggers skill drafting for a candidate; the work ledger has no evidence fetch by
   `sha256:` ref, so screenshots must be inline in the report; `ListApps` has no `session_id` filter (the conversation
   finds its app by listing).
 * No file attachments in the composer; no conversation rename/delete.
@@ -212,3 +233,10 @@ framed from Workbench (third-party cookies, `X-Frame-Options`). The proxy needs:
 * Audit loads one page (100 events); no "load more".
 * The A2A client keeps kagent's core streaming rules but not its re-attach/resend-on-refusal retry machinery.
 * Mock state resets on full reload.
+* **Work board**: the conversation finds its app by listing apps (no lookup of a session's goal or app). Verifier
+  screenshots are shown as content refs; there is no image URL to open them. Crew boards are not checked against crew
+  membership on screen; the server decides.
+* **Bots**: bot change approvals are recognised by their call (`bot_request_change` with `botId`), since `ActionKind`
+  has no bot change kind. Edit covers name, goal, model, triggers, memory and tool grants; schedules, heartbeat and
+  milestones are shown but not edited. Export downloads the YAML document `ExportBot` returns.
+* **Work items**: one page (100); no "load more".

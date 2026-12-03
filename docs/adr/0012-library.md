@@ -85,9 +85,12 @@ recorded as a `failed` install.
 
 **Visibility.** Organisation entries are visible to everyone; crew entries to
 the crew's members; personal entries to their owner; platform engineers see
-all. Crew membership comes from a small `Crews` interface; until the crews
-service exists, `StaticCrews` derives `crew-<id>` and `crews/<id>` and treats
-everyone as a member (the merge request is still the gate).
+all. Crew membership comes from a small `Crews` interface. **Amended
+(integration):** the server uses `DirectoryCrews` over the crews service: a
+crew (named by ID or slug) has its own namespace `crew-<slug>`, its GitOps
+directory is `gitops.pathTemplate` with `{crew}` the slug, an archived crew
+takes no installs, and membership is the crew's. `StaticCrews` (everyone a
+member) remains for tests.
 
 **Agents search it.** `library_search` on Workbench's `/mcp` lists what the
 conversation's requester may see, with each entry's latest published version

@@ -6,7 +6,7 @@ import { api } from "@/api/clients";
 import { LessonSchema, LessonScope, LessonStatus } from "@/gen/workbench/v1/lessons_pb";
 import { LessonsPage } from "@/pages/LessonsPage";
 import { renderMockPage, useMockWorld } from "@/test/render";
-import { applyMockRole } from "@/mock/world";
+import { applyPersona } from "@/mock/persona";
 import { lessonActions, normaliseRepository, whyNotEditable, type LessonViewer } from "./logic";
 
 afterEach(() => setApiTransport(undefined));
@@ -53,8 +53,8 @@ describe("mock lesson service", () => {
     useMockWorld();
     await expect(api.lessons.updateLesson({ id: "les_firestore", text: "Anything" })).rejects.toThrow();
     await expect(api.lessons.updateLesson({ id: "les_dana", text: "Anything" })).rejects.toThrow();
-    const { lesson: exported } = await api.lessons.exportLessonToCrew({ id: "les_money", crewId: "crew_finsys" });
-    expect(exported).toMatchObject({ scope: LessonScope.CREW, scopeId: "crew_finsys", status: LessonStatus.PROPOSED, exportedFromId: "les_money" });
+    const { lesson: exported } = await api.lessons.exportLessonToCrew({ id: "les_money", crewId: "crew_finance" });
+    expect(exported).toMatchObject({ scope: LessonScope.CREW, scopeId: "crew_finance", status: LessonStatus.PROPOSED, exportedFromId: "les_money" });
     const { lessons } = await api.lessons.listPromotionCandidates({});
     expect(lessons.length).toBeGreaterThan(0);
   });
@@ -87,7 +87,7 @@ describe("LessonsPage", () => {
 
   it("lets a platform engineer put an organisation lesson into use", async () => {
     const world = useMockWorld();
-    applyMockRole(world, "platform");
+    applyPersona(world, "platform");
     renderMockPage(<LessonsPage />, "/lessons");
     const card = await screen.findByRole("article", { name: /Lesson: Start forms and trackers/ });
     fireEvent.click(within(card).getByRole("button", { name: "Put into use" }));

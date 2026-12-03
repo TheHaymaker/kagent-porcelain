@@ -533,3 +533,27 @@ func TestMilestones(t *testing.T) {
 		t.Fatal("new milestone needs a title")
 	}
 }
+
+type crewTools map[string]bool
+
+func (c crewTools) Allowed(_ context.Context, _, server, tool string) (bool, error) {
+	return c[server+"/"+tool], nil
+}
+
+func TestGrantsStayWithinTheCrew(t *testing.T) {
+	e := newEnv(t)
+	e.svc.CrewTools = crewTools{}
+	if _, err := e.svc.Create(context.Background(), alice, "crew_pilot", ciWatcher()); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a tool the crew may not use was granted: %v", err)
+	}
+	e.svc.CrewTools = crewTools{"build-mcp/build_get_status": true}
+	b := create(t, e)
+	more := []store.ToolGrant{{Server: "build-mcp", Tools: []string{"build_get_status", "build_run_checks"}}}
+	if _, err := e.svc.Update(context.Background(), alice, b.ID, b.Version, Change{ToolGrants: &more}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("widening grants past the crew was accepted: %v", err)
+	}
+	goal := "Keep main and release green"
+	if _, err := e.svc.Update(context.Background(), alice, b.ID, b.Version, Change{Goal: &goal}); err != nil {
+		t.Fatalf("a change that leaves grants alone: %v", err)
+	}
+}

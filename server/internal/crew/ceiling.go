@@ -213,6 +213,6 @@ func Narrows(org, eff policy.Policy) error {
 
 func sameRule(a, b policy.Rule) bool {
 	return slices.Equal(a.Tools, b.Tools) && slices.EqualFunc(a.When, b.When, func(x, y policy.Condition) bool {
-		return x.Arg == y.Arg && slices.Equal(x.Equals, y.Equals)
+		return x.Arg == y.Arg && slices.Equal(x.Equals, y.Equals) && x.NotEmpty == y.NotEmpty
 	})
 }

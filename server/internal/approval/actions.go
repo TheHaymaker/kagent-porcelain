@@ -51,7 +51,15 @@ func (s *Service) RequestAction(ctx context.Context, r ActionRequest) (store.App
 	if s.Policy.For(r.Kind).Kind != r.Kind {
 		return store.Approval{}, fmt.Errorf("%w: the approval policy does not say who decides a %s; add it to the policy", ErrInvalid, r.Kind)
 	}
-	route := s.Policy.Route(r.Kind, r.RequesterID)
+	// A crew's ceiling narrows who decides its bots' requests too.
+	var ceilings []sessionCeiling
+	if r.SessionID != "" {
+		var err error
+		if ceilings, err = s.ceilings(ctx, r.SessionID); err != nil {
+			return store.Approval{}, err
+		}
+	}
+	route := s.route(r.Kind, r.RequesterID, ceilings)
 	if r.Call.ID == "" {
 		r.Call.ID = string(r.Kind)
 	}

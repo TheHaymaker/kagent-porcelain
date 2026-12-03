@@ -51,6 +51,11 @@ spec:
             - { name: WAKER_POOL, value: {{ .pool | quote }} }
             - { name: WAKER_NODES, value: {{ .nodes | quote }} }
             - { name: WAKER_IDLE, value: {{ .idle | quote }} }
+            # nginx calls it on loopback; the server's ingest consumer and
+            # the ingest receivers through the workbench-waker Service.
+            - { name: WAKER_LISTEN, value: ":{{ .port }}" }
+          ports:
+            - { name: waker, containerPort: {{ .port }} }
           securityContext:
             runAsUser: 65532
             allowPrivilegeEscalation: false
@@ -154,6 +159,47 @@ metadata:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: workbench-waker}
 subjects:
   - {kind: ServiceAccount, name: workbench-web, namespace: {{ .Release.Namespace }}}
+---
+# The waker's activity endpoint for in-cluster callers (ingest.wakerUrl, ADR
+# 0009): work that arrives while the pool is paused starts it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: workbench-waker
+  labels:
+    app.kubernetes.io/name: workbench-waker
+spec:
+  selector:
+    app.kubernetes.io/name: workbench-web
+  ports:
+    - name: waker
+      port: {{ .Values.web.waker.port }}
+      targetPort: waker
+---
+# Only the server and the ingest receivers may call the waker; the web app's
+# own port stays open to the load balancer as before.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workbench-waker
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: workbench-web
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kagent
+              app.kubernetes.io/component: controller
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: workbench-ingest
+      ports:
+        - port: {{ .Values.web.waker.port }}
 {{- end }}
 ---
 apiVersion: v1
@@ -236,6 +282,16 @@ spec:
     - host: {{ .Values.web.host }}
       http:
         paths:
+          {{- if .Values.ingest.enabled }}
+          # Work-ingestion webhooks (ADR 0009) go straight to the receivers,
+          # which serve nothing else, behind their own Cloud Armor policy.
+          - path: /hooks/ingest/
+            pathType: Prefix
+            backend:
+              service:
+                name: workbench-ingest
+                port: { number: {{ .Values.ingest.port }} }
+          {{- end }}
           - path: /
             pathType: Prefix
             backend:

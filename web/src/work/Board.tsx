@@ -1,0 +1,557 @@
+/**
+ * The work board (ADR 0008): a goal's, an app's or a crew's tasks in columns
+ * by status, live over WatchBoard. A task is done only when its independent
+ * check passes, so each card shows who is doing it, which check finishes it
+ * and what that check found, with its evidence.
+ */
+import { useMemo, useState } from "react";
+import { Link } from "react-router";
+import { Bot as BotIcon, CheckCircle2, Circle, Cpu, ExternalLink, Image, Link2, MessageSquare, Play, RotateCcw, ShieldCheck, Square, XCircle } from "lucide-react";
+import type { JsonObject } from "@bufbuild/protobuf";
+import { api } from "@/api/clients";
+import { friendlyError } from "@/api/errors";
+import { useRpc } from "@/api/useRpc";
+import { useAuth } from "@/auth/AuthContext";
+import { abilities } from "@/auth/roles";
+import { AssigneeKind, TaskStatus, VerificationKind, VerificationOutcome, type Board, type Check, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
+import { fullTime, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
+import { Dialog } from "@/ui/Dialog";
+import { Field, Select, TextArea, TextInput } from "@/ui/Field";
+import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { useToast } from "@/ui/Toast";
+import {
+  actorLabel,
+  assigneeLabel,
+  CHECK_LABEL,
+  COLUMNS,
+  GOAL_STATUS_LABEL,
+  GOAL_STATUS_TONE,
+  OUTCOME_LABEL,
+  readEvidence,
+  TASK_STATUS_LABEL,
+  TASK_STATUS_TONE,
+  taskActions,
+  type TaskActor,
+} from "./logic";
+import { useBoard, type BoardScope, type BoardState } from "./useBoard";
+
+export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
+  const { board, error, loading, applyTask, reconnect } = useBoard(scope);
+  const { me } = useAuth();
+  const actor: TaskActor = { personId: me?.person?.id ?? "", platform: abilities(me).platform };
+  const hasBots = !!board?.columns.some((c) => c.tasks.some((t) => t.assigneeKind === AssigneeKind.BOT));
+  // Bot assignees are names; the bot screens are by ID.
+  const bots = useRpc(async (signal) => (await api.bots.listBots({ page: { pageSize: 200 } }, { signal })).bots, [], { enabled: hasBots });
+  const botIds = useMemo(() => new Map((bots.data ?? []).map((b) => [b.name, b.id])), [bots.data]);
+
+  if (error && !board) return <ErrorBanner message={error} onRetry={reconnect} />;
+  if (loading && !board) return <Skeleton lines={4} />;
+  if (!board || board.goals.length === 0) {
+    return (
+      <EmptyState icon={<ShieldCheck size={22} />} title="No work here yet">
+        {emptyHint ?? "Goals and their tasks show up here as soon as they are planned."}
+      </EmptyState>
+    );
+  }
+  return <BoardView board={board} actor={actor} botIds={botIds} compact={compact} onTask={applyTask} stale={error} />;
+}
+
+/**
+ * An app's board inside its conversation, where progress cards used to be:
+ * the plan's tasks and their checks, live, with a link to the full board.
+ */
+export function AppBoardCard({ appId, appName, state }: { appId: string; appName: string; state: BoardState }) {
+  const { me } = useAuth();
+  if (!state.board || state.board.goals.length === 0) return null;
+  const actor: TaskActor = { personId: me?.person?.id ?? "", platform: abilities(me).platform };
+  return (
+    <section className="board-card" aria-label={`Work on ${appName}`}>
+      <div className="board-card-head">
+        <h2 className="board-card-title">Work on {appName}</h2>
+        <Link to={`/work?app=${appId}`} className="small">
+          Full board
+        </Link>
+      </div>
+      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} stale={state.error} />
+    </section>
+  );
+}
+
+export function BoardView({
+  board,
+  actor,
+  botIds = new Map(),
+  compact = false,
+  onTask,
+  stale,
+}: {
+  board: Board;
+  actor: TaskActor;
+  botIds?: Map<string, string>;
+  compact?: boolean;
+  onTask: (task: WorkTask) => void;
+  /** Why live updates stopped, while the last board is still shown. */
+  stale?: string;
+}) {
+  const goals = useMemo(() => new Map(board.goals.map((g) => [g.id, g])), [board.goals]);
+  const titles = useMemo(() => new Map(board.columns.flatMap((c) => c.tasks.map((t) => [t.id, t.title] as const))), [board.columns]);
+  const columns = COLUMNS.map((status) => ({ status, tasks: board.columns.find((c) => c.status === status)?.tasks ?? [] }));
+  const total = columns.reduce((n, c) => n + c.tasks.length, 0);
+  const done = columns.find((c) => c.status === TaskStatus.DONE)?.tasks.length ?? 0;
+  return (
+    <div className={`board ${compact ? "board-compact" : ""}`}>
+      {stale && <p className="small muted" role="status">Live updates paused: {stale}</p>}
+      <ul className="goal-list" aria-label="Goals on this board">
+        {board.goals.map((g) => (
+          <GoalRow key={g.id} goal={g} />
+        ))}
+      </ul>
+      <p className="small muted" aria-live="polite">
+        {done} of {total} tasks done
+        {board.version && ` · updated ${relativeTime(board.version)}`}
+      </p>
+      {compact ? (
+        <ul className="task-rows" aria-label="Tasks">
+          {ATTENTION.flatMap((status) => board.columns.find((c) => c.status === status)?.tasks ?? []).map((t) => (
+            <TaskRow key={t.id} task={t} goal={goals.get(t.goalId)} actor={actor} botId={botIds.get(t.assignee)} onTask={onTask} />
+          ))}
+        </ul>
+      ) : (
+      <div className="board-columns" role="list" aria-label="Tasks by status">
+        {columns.map((col) => (
+          <section key={col.status} className="board-column" role="listitem" aria-labelledby={`col-${col.status}`}>
+            <h3 id={`col-${col.status}`} className="board-column-head">
+              <span>{TASK_STATUS_LABEL[col.status]}</span>
+              <span className="board-count">{col.tasks.length}</span>
+            </h3>
+            {col.tasks.length === 0 ? (
+              <p className="board-empty small muted">Nothing here</p>
+            ) : (
+              <ul className="board-tasks">
+                {col.tasks.map((t) => (
+                  <li key={t.id}>
+                    <TaskCard
+                      task={t}
+                      goal={goals.get(t.goalId)}
+                      showGoal={board.goals.length > 1}
+                      verifiesTitle={t.verifiesTaskId ? titles.get(t.verifiesTaskId) : undefined}
+                      actor={actor}
+                      botId={botIds.get(t.assignee)}
+                      onTask={onTask}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+      )}
+    </div>
+  );
+}
+
+function GoalRow({ goal }: { goal: Goal }) {
+  return (
+    <li className="goal-row">
+      <Badge tone={GOAL_STATUS_TONE[goal.status]}>{GOAL_STATUS_LABEL[goal.status]}</Badge>
+      <span className="goal-title">{goal.title}</span>
+      <span className="muted small">
+        for {personName(goal.requester)}
+        {goal.createdBy && goal.createdBy !== goal.requester?.id && ` · planned by ${actorLabel(goal.createdBy)}`}
+      </span>
+      {goal.sourceWorkItemId && (
+        <Link to={`/work-items/${goal.sourceWorkItemId}`} className="small">
+          Where it came from
+        </Link>
+      )}
+    </li>
+  );
+}
+
+export function TaskCard({
+  task,
+  goal,
+  showGoal,
+  verifiesTitle,
+  actor,
+  botId,
+  onTask,
+}: {
+  task: WorkTask;
+  goal: Goal | undefined;
+  showGoal?: boolean;
+  verifiesTitle?: string;
+  actor: TaskActor;
+  botId?: string;
+  onTask: (task: WorkTask) => void;
+}) {
+  const outcome = task.verification?.outcome ?? VerificationOutcome.UNSPECIFIED;
+  const checks = task.verification?.checks ?? [];
+  const report = typeof task.report?.summary === "string" ? task.report.summary : "";
+
+  return (
+    <article className={`card task-card task-${TaskStatus[task.status].toLowerCase()}`} aria-labelledby={`task-${task.id}`}>
+      <div className="task-head">
+        {task.phase && <span className="task-phase">{task.phase}</span>}
+        {task.attempts > 0 && (
+          <span className="muted small task-attempts">
+            Attempt {task.attempts}
+            {task.maxAttempts > 0 && ` of ${task.maxAttempts}`}
+          </span>
+        )}
+      </div>
+      <h4 id={`task-${task.id}`} className="task-title">
+        {task.title}
+      </h4>
+      {showGoal && goal && <p className="small muted">{goal.title}</p>}
+      <p className="task-line small">
+        <Assignee task={task} botId={botId} />
+      </p>
+      <p className="task-line small">
+        <ShieldCheck size={14} aria-hidden />
+        <span className="task-line-text">{verifiesTitle ? `${CHECK_LABEL[task.verificationKind]} for “${verifiesTitle}”` : CHECK_LABEL[task.verificationKind]}</span>
+        {!task.verifiesTaskId && <OutcomeBadge outcome={outcome} status={task.status} />}
+      </p>
+      {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED) && <p className="task-error small">{task.lastError}</p>}
+      {(checks.length > 0 || report || task.instructions) && (
+        <details className="task-more">
+          <summary className="small">Details{checks.length > 0 ? ` · ${checks.length === 1 ? "1 check" : `${checks.length} checks`}` : ""}</summary>
+          {report && (
+            <div className="task-section">
+              <p className="detail-label">What it reported</p>
+              <p className="small">{report}</p>
+            </div>
+          )}
+          {checks.map((c, i) => (
+            <CheckView key={i} check={c} />
+          ))}
+          {task.instructions && (
+            <div className="task-section">
+              <p className="detail-label">Instructions</p>
+              <p className="small muted">{task.instructions}</p>
+            </div>
+          )}
+        </details>
+      )}
+      <div className="task-foot">
+        {task.sessionId && (
+          <Link to={`/c/${task.sessionId}`} className="lift small">
+            <MessageSquare size={14} aria-hidden /> Open session
+          </Link>
+        )}
+        <TaskActionBar task={task} goal={goal} actor={actor} onTask={onTask} />
+      </div>
+    </article>
+  );
+}
+
+function Assignee({ task, botId }: { task: WorkTask; botId?: string }) {
+  const bot = task.assigneeKind === AssigneeKind.BOT;
+  return (
+    <>
+      {bot ? <BotIcon size={14} aria-hidden /> : <Cpu size={14} aria-hidden />}
+      <span className="sr-only">{bot ? "Bot:" : "Agent:"}</span>
+      {bot && botId ? <Link to={`/bots/${botId}`}>{assigneeLabel(task)}</Link> : <span>{assigneeLabel(task)}</span>}
+      <span className="muted">{bot ? "bot" : task.assignee ? "agent" : ""}</span>
+    </>
+  );
+}
+
+/** The buttons a task offers the viewer, and the check dialog behind Record check / Sign off. */
+function TaskActionBar({
+  task,
+  goal,
+  actor,
+  onTask,
+  withCancel = true,
+}: {
+  task: WorkTask;
+  goal: Goal | undefined;
+  actor: TaskActor;
+  onTask: (task: WorkTask) => void;
+  withCancel?: boolean;
+}) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<string>();
+  const [recordOpen, setRecordOpen] = useState(false);
+  const actions = taskActions(task, goal, actor);
+
+  const act = async (what: string, fn: () => Promise<{ task?: WorkTask }>, done: string) => {
+    setBusy(what);
+    try {
+      const res = await fn();
+      if (res.task) onTask(res.task);
+      toast(done, "success");
+    } catch (err) {
+      toast(friendlyError(err), "danger");
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  if (!actions.start && !actions.record && !actions.retry && !(withCancel && actions.cancel)) return null;
+  return (
+    <div className="task-actions">
+      {actions.start && (
+        <Button size="sm" variant="primary" icon={<Play size={14} />} busy={busy === "start"} onClick={() => void act("start", () => api.work.startTask({ taskId: task.id }), "Started.")}>
+          Start
+        </Button>
+      )}
+      {actions.record && (
+        <Button size="sm" variant={actions.record === "signoff" ? "primary" : "secondary"} icon={<ShieldCheck size={14} />} onClick={() => setRecordOpen(true)}>
+          {actions.record === "signoff" ? "Sign off" : "Record check"}
+        </Button>
+      )}
+      {actions.retry && (
+        <Button size="sm" icon={<RotateCcw size={14} />} busy={busy === "retry"} onClick={() => void act("retry", () => api.work.retryTask({ taskId: task.id }), "It will run again.")}>
+          Retry
+        </Button>
+      )}
+      {withCancel && actions.cancel && (
+        <Button
+          size="sm"
+          variant="ghost"
+          icon={<Square size={14} />}
+          busy={busy === "cancel"}
+          aria-label={`Cancel “${task.title}”`}
+          onClick={() => {
+            if (window.confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its session stops." : ""}`))
+              void act("cancel", () => api.work.cancelTask({ taskId: task.id, reason: "Cancelled from the board" }), "Cancelled.");
+          }}
+        >
+          Cancel
+        </Button>
+      )}
+      {actions.record && (
+        <RecordCheckDialog
+          open={recordOpen}
+          onClose={() => setRecordOpen(false)}
+          task={task}
+          mode={actions.record}
+          onRecorded={(t) => {
+            onTask(t);
+            setRecordOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What needs the viewer first, in the compact list. */
+const ATTENTION: TaskStatus[] = [
+  TaskStatus.AWAITING_VERIFICATION,
+  TaskStatus.FAILED,
+  TaskStatus.READY,
+  TaskStatus.RUNNING,
+  TaskStatus.PENDING,
+  TaskStatus.DONE,
+  TaskStatus.CANCELLED,
+];
+
+/** One line per task, for the conversation and the app page; the full board has the columns. */
+function TaskRow({ task, goal, actor, botId, onTask }: { task: WorkTask; goal: Goal | undefined; actor: TaskActor; botId?: string; onTask: (task: WorkTask) => void }) {
+  const outcome = task.verification?.outcome ?? VerificationOutcome.UNSPECIFIED;
+  return (
+    <li className={`task-row task-${TaskStatus[task.status].toLowerCase()}`}>
+      <Badge tone={TASK_STATUS_TONE[task.status]}>{TASK_STATUS_LABEL[task.status]}</Badge>
+      <div className="task-row-main">
+        <span className="task-title">{task.title}</span>
+        <span className="task-line small muted">
+          <Assignee task={task} botId={botId} />
+          <span aria-hidden>·</span>
+          <span>{CHECK_LABEL[task.verificationKind]}</span>
+          {!task.verifiesTaskId && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
+        </span>
+        {task.status === TaskStatus.FAILED && task.lastError && <span className="task-error small">{task.lastError}</span>}
+      </div>
+      <div className="task-row-side">
+        {task.sessionId && (
+          <Link to={`/c/${task.sessionId}`} className="small" aria-label={`Open the session for “${task.title}”`}>
+            Session
+          </Link>
+        )}
+        <TaskActionBar task={task} goal={goal} actor={actor} onTask={onTask} withCancel={false} />
+      </div>
+    </li>
+  );
+}
+
+function OutcomeBadge({ outcome, status }: { outcome: VerificationOutcome; status: TaskStatus }) {
+  if (outcome === VerificationOutcome.PASSED) return <Badge tone="success" icon={<CheckCircle2 size={12} aria-hidden />}>{OUTCOME_LABEL[outcome]}</Badge>;
+  if (outcome === VerificationOutcome.FAILED) return <Badge tone="danger" icon={<XCircle size={12} aria-hidden />}>{OUTCOME_LABEL[outcome]}</Badge>;
+  if (status === TaskStatus.AWAITING_VERIFICATION) return <Badge tone="warning" icon={<Circle size={12} aria-hidden />}>Waiting for the check</Badge>;
+  return null;
+}
+
+export function CheckView({ check }: { check: Check }) {
+  const ev = readEvidence(check.evidence);
+  return (
+    <div className={`task-section check ${check.passed ? "check-pass" : "check-fail"}`}>
+      <p className="check-head small">
+        {check.passed ? <CheckCircle2 size={14} aria-hidden className="tone-success" /> : <XCircle size={14} aria-hidden className="tone-danger" />}
+        <strong>
+          {CHECK_LABEL[check.kind]} {check.passed ? "passed" : "failed"}
+        </strong>
+      </p>
+      <p className="small muted">{[check.recordedBy && actorLabel(check.recordedBy), check.at && fullTime(check.at)].filter(Boolean).join(" · ")}</p>
+      {check.summary && <p className="small">{check.summary}</p>}
+      {ev.buildId && (
+        <p className="small muted">
+          Build <code>{ev.buildId}</code>
+        </p>
+      )}
+      {ev.steps.length > 0 && (
+        <ul className="check-steps small">
+          {ev.steps.map((s, i) => (
+            <li key={i}>
+              {s.result === "pass" ? <CheckCircle2 size={13} aria-hidden className="tone-success" /> : <XCircle size={13} aria-hidden className="tone-danger" />}
+              <span>
+                {s.step}
+                {s.observed && <span className="muted"> — {s.observed}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {ev.mustFix.length > 0 && (
+        <div>
+          <p className="detail-label">Must fix</p>
+          <ul className="check-mustfix small">
+            {ev.mustFix.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {ev.items.length > 0 && (
+        <ul className="evidence-list small" aria-label="Evidence">
+          {ev.items.map((item, i) => (
+            <li key={i}>
+              {item.kind === "screenshot" ? <Image size={13} aria-hidden /> : <Link2 size={13} aria-hidden />}
+              <span className="evidence-text">
+                {item.href ? (
+                  <a href={item.href} target="_blank" rel="noopener noreferrer">
+                    {item.caption} <ExternalLink size={12} aria-hidden />
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                ) : (
+                  <span>{item.caption}</span>
+                )}
+                {item.ref && (
+                  <code className="evidence-ref" title={item.ref}>
+                    {item.ref.slice(0, 19)}…
+                  </code>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const RECORD_KINDS = [VerificationKind.CHECKS, VerificationKind.REVIEWER, VerificationKind.VERIFIER, VerificationKind.NONE];
+
+function RecordCheckDialog({
+  open,
+  onClose,
+  task,
+  mode,
+  onRecorded,
+}: {
+  open: boolean;
+  onClose: () => void;
+  task: WorkTask;
+  mode: "any" | "signoff";
+  onRecorded: (task: WorkTask) => void;
+}) {
+  const toast = useToast();
+  const [kind, setKind] = useState<VerificationKind>(mode === "signoff" ? VerificationKind.NONE : task.verificationKind || VerificationKind.CHECKS);
+  const [passed, setPassed] = useState(true);
+  const [summary, setSummary] = useState("");
+  const [link, setLink] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const save = async () => {
+    if (link.trim() && !safeHttpsUrl(link.trim())) {
+      setError("Evidence links must start with https://");
+      return;
+    }
+    if (!passed && !summary.trim()) {
+      setError("Say what doesn't work, so the next attempt can fix it.");
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const evidence: JsonObject | undefined = link.trim() ? { links: [link.trim()] } : undefined;
+      const res = await api.work.recordVerification({ taskId: task.id, kind, passed, summary: summary.trim(), evidence });
+      if (res.task) onRecorded(res.task);
+      toast(passed ? "Recorded: it passed." : "Recorded: it failed.", "success");
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={mode === "signoff" ? "Sign off this task" : "Record a check"}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" busy={busy} onClick={() => void save()}>
+            {mode === "signoff" ? "Sign off" : "Record"}
+          </Button>
+        </>
+      }
+    >
+      <p>
+        <strong>{task.title}</strong>
+      </p>
+      {mode === "signoff" && <p className="muted small">No agent checks this task: it is done when you say it works.</p>}
+      {error && <ErrorBanner message={error} />}
+      {mode === "any" && (
+        <Field label="Kind of check">
+          {(id) => (
+            <Select id={id} value={kind} onChange={(e) => setKind(Number(e.target.value) as VerificationKind)}>
+              {RECORD_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {CHECK_LABEL[k]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      )}
+      <fieldset>
+        <legend className="field-label">Result</legend>
+        <label className="radio">
+          <input type="radio" name="check-result" checked={passed} onChange={() => setPassed(true)} /> It works
+        </label>
+        <label className="radio">
+          <input type="radio" name="check-result" checked={!passed} onChange={() => setPassed(false)} /> It doesn't work
+        </label>
+      </fieldset>
+      <Field label={passed ? "Note (optional)" : "What doesn't work"}>
+        {(id) => <TextArea id={id} rows={3} value={summary} onChange={(e) => setSummary(e.target.value)} />}
+      </Field>
+      {mode === "any" && (
+        <Field label="Evidence link (optional)" hint="A build, pipeline or screenshot, https only.">
+          {(id, hintId) => <TextInput id={id} value={link} onChange={(e) => setLink(e.target.value)} aria-describedby={hintId} placeholder="https://" />}
+        </Field>
+      )}
+    </Dialog>
+  );
+}

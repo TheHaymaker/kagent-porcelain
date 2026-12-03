@@ -11,7 +11,7 @@ import { A2AService, MessageSchema, Role, StreamResponseSchema, TaskState } from
 import { SessionService } from "@/gen/kagent/api/v1/sessions_pb";
 import { CheckpointService, CheckpointState } from "@/gen/kagent/api/v1/checkpoints_pb";
 import { ScheduledRunService, ScheduledRunExecutionState } from "@/gen/kagent/api/v1/scheduled_runs_pb";
-import { IdentityService } from "@/gen/workbench/v1/identity_pb";
+import { IdentityService, Role as WbRole } from "@/gen/workbench/v1/identity_pb";
 import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } from "@/gen/workbench/v1/approvals_pb";
 import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
@@ -26,7 +26,8 @@ import { makeApproval, ME, mockWorld, now, type World } from "./world";
 import { serveCrews } from "./crews";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
-import { serveWork } from "./work";
+import { attachPreviewVerifier } from "./work";
+import { opsServices } from "./opsTransport";
 import catalog from "../../../catalogue/catalog.json";
 
 function notFound(what: string): ConnectError {
@@ -485,6 +486,12 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         });
         return { events };
       },
+      async verifyChain() {
+        if (!world.roles.includes(WbRole.AUDITOR) && !world.roles.includes(WbRole.PLATFORM_ENGINEER)) {
+          throw new ConnectError("only auditors and platform engineers verify the audit trail", Code.PermissionDenied);
+        }
+        return world.ops.verifyChain();
+      },
     });
 
     service(NotificationService, {
@@ -565,6 +572,7 @@ export function createMockTransport(world: World = mockWorld()): Transport {
     serveCrews(router, world);
     serveLessons(router, world);
     serveLibrary(router, world);
-    serveWork(router, world);
+    attachPreviewVerifier(world);
+    opsServices(router, world);
   });
 }

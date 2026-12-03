@@ -2,6 +2,8 @@
 #   workbench          the Workbench server (default): kagent's controller
 #                      with Workbench compiled in
 #   workbench-mockllm  a scripted model for the end-to-end smoke test
+#   workbench-ingest   the work-ingestion webhook receivers alone, for the
+#                      always-on node pool (ADR 0009)
 # Build from the server/ directory:
 #   docker build -t workbench-server server
 #   docker build --build-arg CMD=workbench-mockllm -t workbench-mockllm server

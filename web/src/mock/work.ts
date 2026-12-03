@@ -1,27 +1,15 @@
 /**
- * The work ledger in mock mode, as far as the preview panel reads it: boards
- * for apps with builder-phase goals (planner, builder, tester, reviewer,
- * Verifier). invoice-reminders' Verifier is trying the test version "now":
- * each GetBoard reveals more of its steps, with a screenshot each, and its
- * last check fails, as a real run might.
+ * The preview panel's Verifier in mock mode. The work ledger itself is
+ * mock/ops.ts; this adds Verifier runs with screenshots to it: on
+ * invoice-reminders' goal a Verifier is trying the test version "now" (each
+ * board read reveals more of its steps, with a screenshot each, and its last
+ * step fails, as a real run might), and lunch-poll's goal has a finished,
+ * passing run.
  */
 import { create, type JsonObject, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
-import {
-  AssigneeKind,
-  BoardSchema,
-  GoalSchema,
-  GoalStatus,
-  TaskStatus,
-  VerificationKind,
-  VerificationOutcome,
-  WorkService,
-  WorkTaskSchema,
-  type Goal,
-  type WorkTask,
-} from "@/gen/workbench/v1/work_pb";
-import { ME, now, type World } from "./world";
+import { AssigneeKind, TaskStatus, VerificationKind, VerificationOutcome, WorkTaskSchema, type WorkTask } from "@/gen/workbench/v1/work_pb";
+import { now, type World } from "./world";
 
 const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
 
@@ -109,30 +97,18 @@ const INVOICE_STEPS: ScriptedStep[] = [
   },
 ];
 
-interface WorkState {
-  goals: Goal[];
-  tasks: WorkTask[];
-  /** When the invoice Verifier "started" (ms). */
-  verifierStart: number;
-}
 
-const states = new WeakMap<World, WorkState>();
+const LIVE_ID = "wt_inv_preview_verify";
+const LUNCH_URL = "https://wb-preview-lunch-poll-p3q9.europe-west1.run.app";
 
-function workState(world: World): WorkState {
-  let state = states.get(world);
-  if (!state) {
-    state = seed();
-    states.set(world, state);
-  }
-  return state;
-}
-
-function task(init: Omit<MessageInitShape<typeof WorkTaskSchema>, "$typeName"> & { id: string; goalId: string; phase: string; title: string; status: TaskStatus }, minutesAgo: number): WorkTask {
+function task(init: Omit<MessageInitShape<typeof WorkTaskSchema>, "$typeName"> & { id: string; goalId: string; title: string; status: TaskStatus }, minutesAgo: number): WorkTask {
   return create(WorkTaskSchema, {
+    phase: "verifier",
     assigneeKind: AssigneeKind.AGENT,
-    assignee: `workbench/${init.phase}`,
+    assignee: "workbench/verifier",
+    verificationKind: VerificationKind.VERIFIER,
     attempts: 1,
-    maxAttempts: 3,
+    maxAttempts: 2,
     createdAt: ago(minutesAgo + 5),
     updatedAt: ago(minutesAgo),
     startedAt: ago(minutesAgo + 4),
@@ -140,64 +116,65 @@ function task(init: Omit<MessageInitShape<typeof WorkTaskSchema>, "$typeName"> &
   });
 }
 
-function seed(): WorkState {
-  const invoiceGoal = create(GoalSchema, {
-    id: "goal_invoice_digest",
-    title: "Send overdue invoice reminders",
-    appId: "app_invoice",
-    requester: ME,
-    createdBy: ME.id,
-    status: GoalStatus.OPEN,
-    createdAt: ago(60 * 6),
-    updatedAt: ago(2),
-  });
-  const lunchGoal = create(GoalSchema, { id: "goal_lunch_winner", title: "Show last week's winner", appId: "app_lunch", requester: ME, createdBy: ME.id, status: GoalStatus.DONE, createdAt: ago(60 * 30), updatedAt: ago(60 * 29) });
-  const tasks = [
-    task({ id: "t_inv_plan", goalId: invoiceGoal.id, phase: "planner", title: "Plan the phases", status: TaskStatus.DONE, verificationKind: VerificationKind.NONE }, 60 * 5),
-    task({ id: "t_inv_build", goalId: invoiceGoal.id, phase: "builder", title: "Phase 2: send a reminder from the invoice page", status: TaskStatus.AWAITING_VERIFICATION, verificationKind: VerificationKind.VERIFIER }, 30),
-    task({ id: "t_inv_test", goalId: invoiceGoal.id, phase: "tester", title: "Run the tests", status: TaskStatus.DONE, verifiesTaskId: "t_inv_build", verificationKind: VerificationKind.CHECKS }, 20),
-    task(
-      { id: "t_inv_verify", goalId: invoiceGoal.id, phase: "verifier", title: "Try phase 2 in the test version", status: TaskStatus.RUNNING, verifiesTaskId: "t_inv_build", verificationKind: VerificationKind.VERIFIER, assignee: "workbench/verifier", sessionId: "verifier-session" },
-      1,
-    ),
-    task({ id: "t_lunch_build", goalId: lunchGoal.id, phase: "builder", title: "Show last week's winner", status: TaskStatus.DONE, verificationKind: VerificationKind.VERIFIER }, 60 * 29 + 20),
-    task(
-      {
-        id: "t_lunch_verify",
-        goalId: lunchGoal.id,
-        phase: "verifier",
-        title: "Try it in the test version",
-        status: TaskStatus.DONE,
-        verifiesTaskId: "t_lunch_build",
-        verificationKind: VerificationKind.VERIFIER,
-        report: {
-          verdict: "pass",
-          url: "https://wb-preview-lunch-poll-p3q9.europe-west1.run.app",
-          summary: "Last week's winner shows at the top of the poll, and voting still works.",
-          steps: [
-            { step: "Open the poll", expected: "Last week's winner is at the top", result: "pass", observed: "“Last week: Thai Garden (7 votes)”.", evidence: ["sha256:lunch1"] },
-            { step: "Vote for Pizza Place", expected: "The vote is counted", result: "pass", observed: "Pizza Place shows 4 votes.", evidence: ["sha256:lunch2"] },
-          ],
-          evidence: [
-            { ref: "sha256:lunch1", kind: "screenshot", caption: "Poll with last week's winner", image: mockScreenshot("https://wb-preview-lunch-poll-p3q9.europe-west1.run.app/", "Friday lunch", ["Last week: Thai Garden (7 votes)", "Pizza Place · 3", "Thai Garden · 2"], undefined, 0) },
-            { ref: "sha256:lunch2", kind: "screenshot", caption: "Vote counted", image: mockScreenshot("https://wb-preview-lunch-poll-p3q9.europe-west1.run.app/", "Friday lunch", ["Last week: Thai Garden (7 votes)", "Pizza Place · 4", "Thai Garden · 2"], { text: "Thanks — your vote is in.", ok: true }, 1) },
-          ],
+const attached = new WeakSet<World>();
+
+/** Adds the Verifier runs to the ledger's goals, once per world, and moves the live one along on every board read. */
+export function attachPreviewVerifier(world: World): void {
+  if (attached.has(world)) return;
+  attached.add(world);
+  const ops = world.ops;
+  const position = (goalId: string) => Math.max(0, ...ops.tasks.filter((t) => t.goalId === goalId).map((t) => t.position)) + 1;
+
+  if (ops.goals.some((g) => g.id === "goal_invoice_summary")) {
+    const live = task({ id: LIVE_ID, goalId: "goal_invoice_summary", position: position("goal_invoice_summary"), title: "Try sending a reminder in the test version", status: TaskStatus.RUNNING }, 1);
+    live.sessionId = ops.startSession(live, "Opening the test version to send a reminder for the oldest overdue invoice.");
+    ops.tasks.push(live);
+  }
+  if (ops.goals.some((g) => g.id === "goal_lunch_winner")) {
+    ops.tasks.push(
+      task(
+        {
+          id: "wt_lunch_verify",
+          goalId: "goal_lunch_winner",
+          position: position("goal_lunch_winner"),
+          title: "Try it in the test version",
+          status: TaskStatus.DONE,
+          verifiesTaskId: "wt_lunch_build",
+          report: {
+            verdict: "pass",
+            url: LUNCH_URL,
+            summary: "Last week's winner shows at the top of the poll, and voting still works.",
+            steps: [
+              { step: "Open the poll", expected: "Last week's winner is at the top", result: "pass", observed: "“Last week: Thai Garden (7 votes)”.", evidence: ["sha256:lunch1"] },
+              { step: "Vote for Pizza Place", expected: "The vote is counted", result: "pass", observed: "Pizza Place shows 4 votes.", evidence: ["sha256:lunch2"] },
+            ],
+            evidence: [
+              { ref: "sha256:lunch1", kind: "screenshot", caption: "Poll with last week's winner", image: mockScreenshot(LUNCH_URL + "/", "Friday lunch", ["Last week: Thai Garden (7 votes)", "Pizza Place · 3", "Thai Garden · 2"], undefined, 0) },
+              { ref: "sha256:lunch2", kind: "screenshot", caption: "Vote counted", image: mockScreenshot(LUNCH_URL + "/", "Friday lunch", ["Last week: Thai Garden (7 votes)", "Pizza Place · 4", "Thai Garden · 2"], { text: "Thanks — your vote is in.", ok: true }, 1) },
+            ],
+          },
+          verification: { attempt: 1, outcome: VerificationOutcome.PASSED, checks: [] },
+          finishedAt: ago(60 * 46),
         },
-        verification: { attempt: 1, outcome: VerificationOutcome.PASSED, checks: [] },
-        finishedAt: ago(60 * 29),
-      },
-      60 * 29,
-    ),
-  ];
-  return { goals: [invoiceGoal, lunchGoal], tasks, verifierStart: Date.now() };
+        60 * 46,
+      ),
+    );
+  }
+
+  const started = Date.now();
+  const previous = ops.beforeRead;
+  ops.beforeRead = () => {
+    previous?.();
+    advance(world, started);
+  };
 }
 
 /** Moves the scripted Verifier along: one more step every couple of seconds. */
-function advance(world: World, state: WorkState): void {
-  const t = state.tasks.find((x) => x.id === "t_inv_verify");
+function advance(world: World, started: number): void {
+  const t = world.ops.tasks.find((x) => x.id === LIVE_ID);
   if (!t || t.status !== TaskStatus.RUNNING) return;
   const every = 2500 * world.pace;
-  const shown = every === 0 ? INVOICE_STEPS.length : Math.min(INVOICE_STEPS.length, 1 + Math.floor((Date.now() - state.verifierStart) / every));
+  const shown = every === 0 ? INVOICE_STEPS.length : Math.min(INVOICE_STEPS.length, 1 + Math.floor((Date.now() - started) / every));
   const done = INVOICE_STEPS.slice(0, shown);
   const finished = shown === INVOICE_STEPS.length;
   const report: JsonObject = {
@@ -215,44 +192,9 @@ function advance(world: World, state: WorkState): void {
   t.report = report;
   t.updatedAt = now();
   if (finished) {
-    t.status = TaskStatus.DONE;
+    t.status = TaskStatus.FAILED;
     t.finishedAt = now();
+    t.lastError = "The reminder gives the due date as 11/03/2026 instead of 3 November 2026.";
     t.verification = { $typeName: "workbench.v1.Verification", attempt: 1, outcome: VerificationOutcome.FAILED, checks: [] };
-    const built = state.tasks.find((x) => x.id === "t_inv_build");
-    if (built) {
-      built.status = TaskStatus.FAILED;
-      built.lastError = "The Verifier found the reminder's date in the wrong format.";
-    }
   }
-}
-
-export function serveWork(router: ConnectRouter, world: World): void {
-  router.service(WorkService, {
-    async getBoard(request) {
-      const state = workState(world);
-      advance(world, state);
-      const goals = state.goals.filter((g) => (request.goalId ? g.id === request.goalId : request.appId ? g.appId === request.appId : request.crewId ? g.crewId === request.crewId : false));
-      const ids = new Set(goals.map((g) => g.id));
-      const tasks = state.tasks.filter((t) => ids.has(t.goalId));
-      const statuses = [TaskStatus.PENDING, TaskStatus.READY, TaskStatus.RUNNING, TaskStatus.AWAITING_VERIFICATION, TaskStatus.DONE, TaskStatus.FAILED, TaskStatus.CANCELLED];
-      return {
-        board: create(BoardSchema, {
-          goals,
-          columns: statuses.map((status) => ({ status, tasks: tasks.filter((t) => t.status === status) })),
-          version: now(),
-        }),
-      };
-    },
-    async listGoals(request) {
-      const goals = workState(world).goals.filter((g) => (!request.appId || g.appId === request.appId) && (!request.crewId || g.crewId === request.crewId));
-      return { goals };
-    },
-    async getGoal(request) {
-      const state = workState(world);
-      advance(world, state);
-      const goal = state.goals.find((g) => g.id === request.id);
-      if (!goal) throw new ConnectError("goal not found", Code.NotFound);
-      return { goal, tasks: state.tasks.filter((t) => t.goalId === goal.id) };
-    },
-  });
 }

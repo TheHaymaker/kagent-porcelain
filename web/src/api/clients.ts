@@ -16,6 +16,8 @@ import { CrewService } from "@/gen/workbench/v1/crews_pb";
 import { LessonService } from "@/gen/workbench/v1/lessons_pb";
 import { LibraryService } from "@/gen/workbench/v1/library_pb";
 import { WorkService } from "@/gen/workbench/v1/work_pb";
+import { WorkItemService } from "@/gen/workbench/v1/ingest_pb";
+import { BotService } from "@/gen/workbench/v1/bots_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
@@ -34,4 +36,6 @@ export const api = {
   get lessons() { return serviceClient(LessonService); },
   get library() { return serviceClient(LibraryService); },
   get work() { return serviceClient(WorkService); },
+  get workItems() { return serviceClient(WorkItemService); },
+  get bots() { return serviceClient(BotService); },
 };

@@ -1,0 +1,204 @@
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { Bot as BotIcon, Upload } from "lucide-react";
+import { api } from "@/api/clients";
+import { friendlyError } from "@/api/errors";
+import { useRpc } from "@/api/useRpc";
+import { BotStatus } from "@/gen/workbench/v1/bots_pb";
+import type { Crew } from "@/gen/workbench/v1/crews_pb";
+import { personName, relativeTime } from "@/lib/format";
+import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
+import { Dialog } from "@/ui/Dialog";
+import { Field, Select, TextArea } from "@/ui/Field";
+import { PageHeader } from "@/ui/PageHeader";
+import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { useToast } from "@/ui/Toast";
+import { BOT_STATUS_LABEL, BOT_STATUS_TONE } from "@/work/logic";
+
+const STATUSES = [BotStatus.ACTIVE, BotStatus.PAUSED, BotStatus.DRAFT, BotStatus.RETIRED];
+
+export function BotsPage() {
+  const [status, setStatus] = useState<BotStatus>(BotStatus.UNSPECIFIED);
+  const [crew, setCrew] = useState("");
+  const [mine, setMine] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
+  const bots = useRpc(async (signal) => (await api.bots.listBots({ status, crewId: crew, mine, page: { pageSize: 200 } }, { signal })).bots, [status, crew, mine], {
+    pollMs: 30000,
+  });
+  const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? id;
+
+  return (
+    <div className="page">
+      <PageHeader
+        title="Bots"
+        description="Bots own a responsibility over time: they watch for work, run on a schedule or heartbeat, and ask before changing their own goal, tools, model or schedule."
+        actions={
+          <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>
+            Import a bot
+          </Button>
+        }
+      />
+      <div className="filters" role="search" aria-label="Filter bots">
+        <Field label="Status">
+          {(id) => (
+            <Select id={id} value={status} onChange={(e) => setStatus(Number(e.target.value) as BotStatus)}>
+              <option value={BotStatus.UNSPECIFIED}>Any status</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {BOT_STATUS_LABEL[s]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label="Crew">
+          {(id) => (
+            <Select id={id} value={crew} onChange={(e) => setCrew(e.target.value)}>
+              <option value="">All crews</option>
+              {crews.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <label className="radio filters-check">
+          <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only bots I own
+        </label>
+      </div>
+      {bots.error && <ErrorBanner message={bots.error} onRetry={bots.reload} />}
+      {bots.loading && !bots.data && <Skeleton lines={5} />}
+      {bots.data && bots.data.length === 0 && (
+        <EmptyState icon={<BotIcon size={22} />} title="No bots match">
+          Import one from an exported definition, or change the filters.
+        </EmptyState>
+      )}
+      {bots.data && bots.data.length > 0 && (
+        <div className="table-wrap">
+          <table className="table bots-table">
+            <thead>
+              <tr>
+                <th scope="col">Bot</th>
+                <th scope="col">Status</th>
+                <th scope="col">Crew</th>
+                <th scope="col">Last heartbeat</th>
+                <th scope="col">Last run</th>
+                <th scope="col">Owner</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bots.data.map((b) => (
+                <tr key={b.id}>
+                  <td>
+                    <Link to={`/bots/${b.id}`} className="table-title">
+                      {b.spec?.displayName || b.name}
+                    </Link>
+                    <span className="muted small table-sub">{b.spec?.goal}</span>
+                  </td>
+                  <td>
+                    <Badge tone={BOT_STATUS_TONE[b.status]}>{BOT_STATUS_LABEL[b.status]}</Badge>
+                  </td>
+                  <td>{b.crewId ? crewName(b.crewId) : <span className="muted">—</span>}</td>
+                  <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "No heartbeat"}</span>}</td>
+                  <td>{b.lastRunAt ? relativeTime(b.lastRunAt) : <span className="muted">Never</span>}</td>
+                  <td>{personName(b.owner)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <ImportBotDialog open={importOpen} onClose={() => setImportOpen(false)} crews={crews.data ?? []} />
+    </div>
+  );
+}
+
+function ImportBotDialog({ open, onClose, crews }: { open: boolean; onClose: () => void; crews: Crew[] }) {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [document, setDocument] = useState("");
+  const [crewId, setCrewId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const submit = async () => {
+    if (!document.trim()) {
+      setError("Paste an exported bot, or choose its file.");
+      return;
+    }
+    setBusy(true);
+    setError(undefined);
+    try {
+      const res = await api.bots.importBot({ crewId, document });
+      toast("Imported as a draft. Check it, then activate it.", "success");
+      onClose();
+      setDocument("");
+      if (res.bot) navigate(`/bots/${res.bot.id}`);
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Import a bot"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" busy={busy} onClick={() => void submit()}>
+            Import as draft
+          </Button>
+        </>
+      }
+    >
+      <p className="muted small">
+        An exported bot carries its definition and lesson references, never memory, transcripts or credentials. It arrives as a draft you own; nothing runs until
+        you activate it.
+      </p>
+      {error && <ErrorBanner message={error} />}
+      <Field label="Crew">
+        {(id) => (
+          <Select id={id} value={crewId} onChange={(e) => setCrewId(e.target.value)}>
+            <option value="">The crew in the document</option>
+            {crews.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      <Field label="Exported bot" hint="YAML or JSON, as Export produces it.">
+        {(id, hintId) => (
+          <TextArea id={id} rows={8} value={document} onChange={(e) => setDocument(e.target.value)} aria-describedby={hintId} className="mono" spellCheck={false} />
+        )}
+      </Field>
+      <div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".yaml,.yml,.json,text/yaml,application/json"
+          className="sr-only"
+          aria-label="Choose an exported bot file"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void file.text().then(setDocument);
+          }}
+        />
+        <Button size="sm" variant="ghost" icon={<Upload size={14} />} onClick={() => fileRef.current?.click()}>
+          Choose a file
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

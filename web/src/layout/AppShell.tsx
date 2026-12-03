@@ -1,34 +1,30 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { AppWindow, BookOpen, CalendarClock, CheckSquare, Gauge, History, Lightbulb, Menu, Plus, Settings, Users, X } from "lucide-react";
+import { AppWindow, BookOpen, Bot, CalendarClock, CheckSquare, Gauge, History, Inbox, KanbanSquare, Lightbulb, Menu, Plus, Settings, Users, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
+import { abilities } from "@/auth/roles";
 import { InboxView } from "@/gen/workbench/v1/approvals_pb";
-import { Role } from "@/gen/workbench/v1/identity_pb";
-import { hasRole } from "@/auth/roles";
 import { personName } from "@/lib/format";
 import { IconButton } from "@/ui/Button";
 import { NotificationsBell } from "./NotificationsBell";
 
-interface NavItem {
-  to: string;
-  label: string;
-  icon: typeof Plus;
-  badge?: boolean;
-  /**
-   * Who sees the entry. Crews and the Library are for engineering crews
-   * (track A): platform engineers and auditors always, anyone else once
-   * they are in a crew. Everyone sees the lessons that apply to them.
-   */
-  crewWork?: boolean;
-}
+/**
+ * Who sees an entry: everyone, or crew members, platform engineers and
+ * auditors (crews, the Library, work items). Everyone sees the lessons that
+ * apply to them.
+ */
+type Audience = "all" | "crews";
 
-const NAV: NavItem[] = [
+const NAV: { to: string; label: string; icon: typeof AppWindow; badge?: boolean; audience?: Audience }[] = [
   { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: true },
   { to: "/apps", label: "Apps", icon: AppWindow },
-  { to: "/crews", label: "Crews", icon: Users, crewWork: true },
-  { to: "/library", label: "Library", icon: BookOpen, crewWork: true },
+  { to: "/work", label: "Work", icon: KanbanSquare },
+  { to: "/bots", label: "Bots", icon: Bot },
+  { to: "/work-items", label: "Work items", icon: Inbox, audience: "crews" },
+  { to: "/crews", label: "Crews", icon: Users, audience: "crews" },
+  { to: "/library", label: "Library", icon: BookOpen, audience: "crews" },
   { to: "/lessons", label: "Lessons", icon: Lightbulb },
   { to: "/schedules", label: "Schedules", icon: CalendarClock },
   { to: "/audit", label: "Activity", icon: History },
@@ -45,10 +41,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     [location.pathname],
     { pollMs: 30000 },
   );
-
-  const inCrew = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews.length > 0, [], { enabled: !!me });
-  const seesCrewWork = hasRole(me, Role.PLATFORM_ENGINEER, Role.AUDITOR) || inCrew.data === true;
-  const items = NAV.filter((item) => !item.crewWork || seesCrewWork);
+  const { auditor } = abilities(me);
+  // Crew members see their crews' work items; the server enforces it either way.
+  const inCrew = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews.length > 0, [], { enabled: !!me && !auditor });
+  const shown = NAV.filter((item) => item.audience !== "crews" || auditor || inCrew.data);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
@@ -59,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <span>New request</span>
       </NavLink>
       <ul>
-        {items.map((item) => (
+        {shown.map((item) => (
           <li key={item.to}>
             <NavLink to={item.to} className="nav-link">
               <item.icon size={18} aria-hidden />

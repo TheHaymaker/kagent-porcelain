@@ -15,8 +15,9 @@ async function boot() {
       // Fixtures are served under the real transport chain, so mock and live
       // share every code path above the wire.
       const { createMockTransport } = await import("./mock/transport");
-      const { applyMockRole, mockWorld } = await import("./mock/world");
-      applyMockRole(mockWorld(), new URLSearchParams(window.location.search).get("as"));
+      const { mockWorld } = await import("./mock/world");
+      const { applyPersona, readPersona } = await import("./mock/persona");
+      applyPersona(mockWorld(), readPersona(window.location.search, window.sessionStorage));
       setApiTransport(createMockTransport());
     }
     root.render(

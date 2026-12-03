@@ -7,7 +7,7 @@ import { api } from "@/api/clients";
 import { ActionKind, KindPolicySchema } from "@/gen/workbench/v1/approvals_pb";
 import { CrewMemberKind, CrewRole, CrewService, PolicyCeilingSchema } from "@/gen/workbench/v1/crews_pb";
 import { checkCeiling } from "@/mock/crews";
-import { applyMockRole } from "@/mock/world";
+import { applyPersona } from "@/mock/persona";
 import { CrewDetailPage } from "@/pages/crews/CrewDetailPage";
 import { CeilingDialog } from "@/pages/crews/CrewPolicy";
 import { renderMockPage, useMockWorld, useServices } from "@/test/render";
@@ -62,7 +62,7 @@ describe("policy ceiling", () => {
 describe("CrewDetailPage", () => {
   it("lets a maintainer add members, and shows budget and shared conversations", async () => {
     useMockWorld();
-    renderMockPage(<CrewDetailPage />, "/crews/crew_finsys", "/crews/:crewId");
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finance", "/crews/:crewId");
     expect(await screen.findByRole("heading", { name: "Finance Systems" })).toBeInTheDocument();
     expect(screen.getByText("$612.40")).toBeInTheDocument();
     expect(await screen.findByText(/Nightly ledger reconciliation fails on FX rows/)).toBeInTheDocument();
@@ -76,24 +76,24 @@ describe("CrewDetailPage", () => {
     fireEvent.change(within(dialog).getByLabelText("Their Workbench ID or email"), { target: { value: "dana.lee@example.com" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     expect(await screen.findByText("dana.lee@example.com")).toBeInTheDocument();
-    const { members } = await api.crews.getCrew({ id: "crew_finsys" });
+    const { members } = await api.crews.getCrew({ id: "crew_finance" });
     expect(members.find((m) => m.subject === "dana.lee@example.com")).toMatchObject({ kind: CrewMemberKind.PERSON, role: CrewRole.MEMBER });
   });
 
   it("hides member management from an ordinary member", async () => {
     useMockWorld();
-    renderMockPage(<CrewDetailPage />, "/crews/crew_payments", "/crews/:crewId");
-    expect(await screen.findByRole("heading", { name: "Payments" })).toBeInTheDocument();
+    renderMockPage(<CrewDetailPage />, "/crews/crew_data", "/crews/:crewId");
+    expect(await screen.findByRole("heading", { name: "Data Platform" })).toBeInTheDocument();
     await screen.findByRole("heading", { name: "Policy ceiling" });
     expect(screen.queryByRole("button", { name: "Add member" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit ceiling" })).toBeNull();
-    await expect(api.crews.addCrewMember({ crewId: "crew_payments", member: { kind: CrewMemberKind.PERSON, subject: "x", role: CrewRole.MEMBER } })).rejects.toThrow(/maintainers/);
+    await expect(api.crews.addCrewMember({ crewId: "crew_data", member: { kind: CrewMemberKind.PERSON, subject: "x", role: CrewRole.MEMBER } })).rejects.toThrow(/maintainers/);
   });
 
   it("gives a platform engineer the budget and tool controls", async () => {
     const world = useMockWorld();
-    applyMockRole(world, "platform");
-    renderMockPage(<CrewDetailPage />, "/crews/crew_finsys", "/crews/:crewId");
+    applyPersona(world, "platform");
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finance", "/crews/:crewId");
     expect(await screen.findByRole("button", { name: "Change budget" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change tools" })).toBeInTheDocument();
   });
@@ -103,13 +103,13 @@ describe("mock crew service", () => {
   it("shares only the creator's own conversation, with crews they belong to", async () => {
     const world = useMockWorld();
     const mine = [...world.sessions.values()].find((s) => s.creator === world.me.id)!;
-    await api.crews.shareSessionToCrew({ crewId: "crew_finsys", sessionId: mine.id });
-    const { sessions } = await api.crews.listCrewSessions({ crewId: "crew_finsys" });
+    await api.crews.shareSessionToCrew({ crewId: "crew_finance", sessionId: mine.id });
+    const { sessions } = await api.crews.listCrewSessions({ crewId: "crew_finance" });
     expect(sessions.map((s) => s.sessionId)).toContain(mine.id);
     // A crew Ava isn't in is not even visible to her.
-    await expect(api.crews.shareSessionToCrew({ crewId: "crew_data", sessionId: mine.id })).rejects.toThrow(/not found/);
+    await expect(api.crews.shareSessionToCrew({ crewId: "crew_payments", sessionId: mine.id })).rejects.toThrow(/not found/);
     const sams = [...world.sessions.values()].find((s) => s.creator !== world.me.id)!;
-    await expect(api.crews.shareSessionToCrew({ crewId: "crew_finsys", sessionId: sams.id })).rejects.toThrow(/started a conversation/);
-    await waitFor(async () => expect((await api.crews.listCrews({ mine: true })).crews.map((c) => c.id).sort()).toEqual(["crew_finsys", "crew_payments"]));
+    await expect(api.crews.shareSessionToCrew({ crewId: "crew_finance", sessionId: sams.id })).rejects.toThrow(/started a conversation/);
+    await waitFor(async () => expect((await api.crews.listCrews({ mine: true })).crews.map((c) => c.id).sort()).toEqual(["crew_data", "crew_finance"]));
   });
 });

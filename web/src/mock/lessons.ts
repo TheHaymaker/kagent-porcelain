@@ -88,12 +88,12 @@ function seed(world: World, state: Map<string, Lesson>): void {
   add("les_uv", { text: "Run `uv run pytest -q` before committing; the CI image has no pip.", scope: LessonScope.REPOSITORY, scopeId: "github.example.com/workbench-apps/invoice-reminders", sourceSessionId: invoice, correctedBy: ME.id, recurrenceCount: 3 }, day * 3);
   add(
     "les_halfeven",
-    { text: "Reconciliation compares amounts rounded half-even to 2 decimals on both sides, after currency conversion.", scope: LessonScope.CREW, scopeId: "crew_finsys", status: LessonStatus.PROPOSED, sourceSessionId: recon, correctedBy: SAM.id, authorId: SAM.id, exportedFromId: "les_sam_round" },
+    { text: "Reconciliation compares amounts rounded half-even to 2 decimals on both sides, after currency conversion.", scope: LessonScope.CREW, scopeId: "crew_finance", status: LessonStatus.PROPOSED, sourceSessionId: recon, correctedBy: SAM.id, authorId: SAM.id, exportedFromId: "les_sam_round" },
     60 * 18,
   );
   add(
     "les_schema",
-    { text: "Never change the billing export's schema; open a Jira ticket for Data Platform instead.", scope: LessonScope.CREW, scopeId: "crew_finsys", correctedBy: PRIYA.id, recurrenceCount: 5, promotionRef: "lib_billing_guard" },
+    { text: "Never change the billing export's schema; open a Jira ticket for Data Platform instead.", scope: LessonScope.CREW, scopeId: "crew_finance", correctedBy: PRIYA.id, recurrenceCount: 5, promotionRef: "lib_billing_guard" },
     day * 14,
   );
   add("les_page", { text: "Page the payments on-call through incident.io for P1 alerts, not a Teams message.", scope: LessonScope.CREW, scopeId: "crew_payments", correctedBy: DANA.id, recurrenceCount: 2 }, day * 6);

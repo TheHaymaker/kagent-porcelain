@@ -1,6 +1,7 @@
 /**
  * Crews in mock mode (requirement 24): three crews the signed-in person sees
- * differently (maintainer of one, member of another, outside the third), with
+ * differently (maintainer of Finance Systems, member of Data Platform, outside
+ * Payments, whose work the ledger and work items show), with
  * members by group and by person, tool grants, budgets, a policy ceiling and
  * shared conversations. The rules follow server/internal/crew: platform
  * engineers create, provision, grant and budget; maintainers manage members
@@ -31,7 +32,7 @@ import { DANA, ME, now, SAM, seedTurn, type World } from "./world";
 
 const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
 const person = (id: string, displayName: string, email: string): Person => ({ $typeName: "workbench.v1.Person", id, displayName, email });
-export const PRIYA = person("u-priya", "Priya Natarajan", "priya.natarajan@example.com");
+export const PRIYA = person("u-priya", "Priya Shah", "priya.shah@example.com");
 export const LEO = person("u-leo", "Leo Brandt", "leo.brandt@example.com");
 const PEOPLE = new Map([ME, SAM, DANA, PRIYA, LEO].map((p) => [p.id, p]));
 
@@ -117,10 +118,10 @@ function makeCrew(init: { id: string; slug: string; name: string; description: s
 function seed(world: World, state: CrewState): void {
   const day = 60 * 24;
   const fin = makeCrew({
-    id: "crew_finsys",
+    id: "crew_finance",
     slug: "finance-systems",
     name: "Finance Systems",
-    description: "Billing exports, invoice tooling and the month-end reconciliation jobs.",
+    description: "Billing exports, the small apps finance runs (reminders, polls) and the month-end reconciliation jobs.",
     budget: 150_000n,
     spent: 61_240n,
     minutesAgo: day * 40,
@@ -154,10 +155,14 @@ function seed(world: World, state: CrewState): void {
   ]);
   state.members.set(pay.id, [
     member(CrewMemberKind.PERSON, DANA.id, CrewRole.MAINTAINER, LEO, day * 75),
+    member(CrewMemberKind.PERSON, SAM.id, CrewRole.MAINTAINER, LEO, day * 75),
     member(CrewMemberKind.GROUP, "payments-oncall", CrewRole.MEMBER, LEO, day * 75),
-    member(CrewMemberKind.GROUP, "finance-leads", CrewRole.MEMBER, DANA, day * 20),
   ]);
-  state.members.set(data.id, [member(CrewMemberKind.PERSON, LEO.id, CrewRole.MAINTAINER, LEO, 90), member(CrewMemberKind.GROUP, "data-engineering", CrewRole.MEMBER, LEO, 90)]);
+  state.members.set(data.id, [
+    member(CrewMemberKind.PERSON, LEO.id, CrewRole.MAINTAINER, LEO, 90),
+    member(CrewMemberKind.GROUP, "data-engineering", CrewRole.MEMBER, LEO, 90),
+    member(CrewMemberKind.GROUP, "finance-team", CrewRole.MEMBER, LEO, 80),
+  ]);
 
   const grant = (server: string, tool = "*"): CrewToolGrant => ({ $typeName: "workbench.v1.CrewToolGrant", server, tool });
   state.grants.set(fin.id, [grant("gitlab-mcp"), grant("build-mcp"), grant("jira-mcp", "jira_get_issue"), grant("jira-mcp", "jira_add_comment"), grant("bigquery-mcp", "bigquery_query")]);
@@ -236,6 +241,8 @@ export function checkCeiling(ceiling: PolicyCeiling): void {
 
 export function serveCrews(router: ConnectRouter, world: World): void {
   const state = () => crewState(world);
+  // The work ledger, bots and work items (mock/ops.ts) read the same crews.
+  world.ops.crewSource = () => [...state().crews.values()].map((c) => view(world, c));
   router.service(CrewService, {
     async createCrew(request) {
       platformOnly(world, "create crews");

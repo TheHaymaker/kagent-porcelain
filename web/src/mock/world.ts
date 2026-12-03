@@ -20,6 +20,7 @@ import type { Limit } from "@/gen/workbench/v1/usage_pb";
 import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { a2uiPart, agentMessage, MockTask, nextPosition, textPart, uuid } from "./runtime";
+import { OpsWorld } from "./ops";
 
 export const AGENT = "workbench/builder";
 
@@ -30,7 +31,7 @@ export const ME = person("u-ava", "Ava Chen", "ava.chen@example.com");
 export const SAM = person("u-sam", "Sam Ortiz", "sam.ortiz@example.com");
 export const DANA = person("u-dana", "Dana Lee", "dana.lee@example.com");
 
-const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
+export const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
 export const now = (): Timestamp => timestampFromDate(new Date());
 
 export interface StoredSurface {
@@ -47,7 +48,7 @@ export class World {
   pace = 1;
   me = ME;
   groups = ["finance-team", "finance-leads"];
-  /** The signed-in person's roles; `?as=platform` in mock mode adds the platform role. */
+  /** What GetMe answers; the mock persona (?as=platform) widens it. */
   roles: WbRole[] = [...ROLES_ME];
   sessions = new Map<string, Session>();
   tasks = new Map<string, MockTask>();
@@ -66,9 +67,12 @@ export class World {
   preferences: Preference[] = [];
   identities: LinkedIdentity[] = [];
   limits: Limit[] = [];
+  /** Crews, bots, work items and the work ledger. */
+  ops: OpsWorld;
 
   constructor() {
     seed(this);
+    this.ops = new OpsWorld(this);
   }
 
   addSession(name: string, minutesAgo = 0, creator = ME.id): Session {
@@ -538,12 +542,6 @@ function nextMonday9(): Date {
 }
 
 export const ROLES_ME = [WbRole.REQUESTER, WbRole.APPROVER];
-
-/** Mock mode only: `?as=platform` or `?as=auditor` adds that role, to see what those people see. */
-export function applyMockRole(world: World, as: string | null): void {
-  if (as === "platform" && !world.roles.includes(WbRole.PLATFORM_ENGINEER)) world.roles.push(WbRole.PLATFORM_ENGINEER);
-  if (as === "auditor" && !world.roles.includes(WbRole.AUDITOR)) world.roles.push(WbRole.AUDITOR);
-}
 
 let world: World | undefined;
 export function mockWorld(): World {

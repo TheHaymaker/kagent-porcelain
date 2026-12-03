@@ -79,7 +79,7 @@ describe("Verifier report", () => {
     useMockWorld();
     const { board } = await api.work.getBoard({ appId: "app_invoice" });
     const run = latestVerifierRun(board)!;
-    expect(run.task.id).toBe("t_inv_verify");
+    expect(run.task.id).toBe("wt_inv_preview_verify");
     expect(run.steps.length).toBe(5);
     expect(run.verdict).toBe("fail");
     expect(run.steps.every((s) => s.evidence.some((e) => e.image?.startsWith("data:image/svg+xml;base64,")))).toBe(true);

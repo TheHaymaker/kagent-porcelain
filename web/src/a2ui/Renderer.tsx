@@ -48,6 +48,11 @@ export interface RenderOptions {
   sendAction?: (event: ActionEvent) => Promise<void>;
   /** Told when an ApprovalCard's approval is decided. */
   onApprovalSettled?: (approvalId: string) => void;
+  /**
+   * Drawn instead of Progress components when set (null hides them): the work
+   * board replaces progress cards once the app has one (ADR 0008).
+   */
+  progress?: ReactNode;
 }
 
 interface Ctx extends RenderOptions {
@@ -147,7 +152,7 @@ function Children({ ids, depth, trail }: { ids: unknown; depth: number; trail: s
 }
 
 function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth: number; trail: string[] }) {
-  const { surface } = useSurface();
+  const { surface, progress } = useSurface();
   const dm = surface.dataModel;
   const c = component;
   switch (c.component) {
@@ -181,7 +186,7 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
       if (typeof c.approvalId !== "string" || c.approvalId === "") return <Fallback reason="An approval card is missing its approval." />;
       return <ApprovalCardView approvalId={c.approvalId} title={resolveString(c.title, dm)} summary={resolveString(c.summary, dm)} />;
     case "Progress":
-      return <ProgressView component={c} />;
+      return progress !== undefined ? progress : <ProgressView component={c} />;
     case "DeployPreview":
       return <DeployPreviewView component={c} />;
     case "AppCard":

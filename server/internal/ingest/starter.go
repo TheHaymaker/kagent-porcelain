@@ -27,6 +27,10 @@ type StartRequest struct {
 type StartResult struct {
 	SessionID string
 	Resumed   bool
+	// BotID identifies the bot that took the item, so the audit trail names
+	// it the way the bots component does (bot:<id>); names are only unique
+	// within a crew.
+	BotID string
 }
 
 // BotStarter starts or resumes a bot session for a work item. The bots

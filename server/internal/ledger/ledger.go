@@ -40,10 +40,11 @@ type Sessions interface {
 	Watch(ctx context.Context, asPrincipal, agent, taskID, callbackURL string) error
 }
 
-// Bots resolves a bot to the agent (namespace/name) that runs it. Bots are
-// another workstream's records; without them, only agents can be assigned.
+// Bots resolves a bot to the agent (namespace/name) that runs it. A goal for
+// a crew names the crew's bot; crewID is empty for other goals. bot.Service
+// implements it; without one, only agents can be assigned.
 type Bots interface {
-	Agent(ctx context.Context, bot string) (string, error)
+	Agent(ctx context.Context, crewID, bot string) (string, error)
 }
 
 // ChecksReader confirms a build_run_checks run by its build ID, so a
@@ -394,7 +395,7 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 			return t, fmt.Errorf("%w: bots cannot be assigned on this server yet", ErrInvalid)
 		}
 		var err error
-		if agent, err = c.Bots.Agent(ctx, t.Assignee); err != nil {
+		if agent, err = c.Bots.Agent(ctx, g.CrewID, t.Assignee); err != nil {
 			return t, fmt.Errorf("%w: bot %s: %v", ErrInvalid, t.Assignee, err)
 		}
 	}
