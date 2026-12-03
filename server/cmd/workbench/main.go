@@ -42,6 +42,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
@@ -162,9 +163,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	meter := &usage.Meter{Store: db, Notify: notifier}
+	lessons, consolidator, err := newLessons(cfg.Lessons, db, recorder, log)
+	if err != nil {
+		return err
+	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
-		Links: authn, Kagent: kc, Audit: recorder, Policy: pol}
-	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder}
+		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Lessons: lessons}
+	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Lessons: lessons}
 
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
 		Log: log, Ready: func(ctx context.Context) error { return pool.Ping(ctx) }}
@@ -189,6 +194,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			if err := m.Add(approval.Redeliver{Service: approvals, Interval: cfg.RedeliverInterval.D()}); err != nil {
 				return err
 			}
+			if err := m.Add(consolidator); err != nil {
+				return err
+			}
 			if bq := cfg.Audit.BigQuery; bq != nil {
 				return m.Add(&audit.BigQueryExporter{Store: db, Client: googleClient(), Config: *bq, Log: log})
 			}
@@ -200,6 +208,32 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	group.Go(func() error { return app.Run(ctx, kcfg, opts) })
 	group.Go(func() error { return serveHooks(ctx, cfg.Hooks.BindAddress, hookHandler.ServeMux()) })
 	return group.Wait()
+}
+
+// newLessons builds the learning loop. Without a model gateway lessons are
+// recalled by text search and consolidation only backfills; the Library
+// submitter is wired by the Library (ADR 0012) and is absent until then, so
+// promotion candidates are listed but not submitted.
+func newLessons(cfg config.Lessons, db *store.Store, rec audit.Recorder, log *slog.Logger) (*lesson.Service, *lesson.Consolidator, error) {
+	svc := &lesson.Service{Store: db, Audit: rec, PromoteAfter: cfg.PromoteAfter, Log: log}
+	con := &lesson.Consolidator{Service: svc, Interval: cfg.ConsolidateInterval.D(), Similarity: cfg.Similarity}
+	if g := cfg.Gateway; g != nil {
+		gw := &lesson.Gateway{BaseURL: g.URL, EmbeddingModel: g.EmbeddingModel, ChatModel: g.ChatModel}
+		if g.APIKeyFile != "" {
+			key, err := readSecret(g.APIKeyFile)
+			if err != nil {
+				return nil, nil, fmt.Errorf("lessons.gateway.apiKeyFile: %w", err)
+			}
+			gw.APIKey = string(key)
+		}
+		if g.EmbeddingModel != "" {
+			svc.Embedder = gw.Embedder()
+		}
+		if g.ChatModel != "" {
+			con.Summarizer = gw.Summarizer()
+		}
+	}
+	return svc, con, nil
 }
 
 func serveHooks(ctx context.Context, addr string, h http.Handler) error {

@@ -66,6 +66,32 @@ type Config struct {
 		FCMProject string `json:"fcmProject,omitempty"`
 	} `json:"notifications"`
 	RedeliverInterval duration.Duration `json:"redeliverInterval"`
+	// Lessons configures the learning loop (ADR 0011). Omitted, lessons
+	// still work, recalled by text search and never merged by a model.
+	Lessons Lessons `json:"lessons,omitempty"`
+}
+
+// Lessons configures the learning loop.
+type Lessons struct {
+	// Gateway is the model gateway's OpenAI-compatible API, used for
+	// embeddings and for the cheap model that consolidates lessons.
+	Gateway *struct {
+		// URL is the API root, e.g. http://model-gateway:4000/v1.
+		URL string `json:"url"`
+		// APIKeyFile holds the gateway's virtual key for Workbench, if any.
+		APIKeyFile     string `json:"apiKeyFile,omitempty"`
+		EmbeddingModel string `json:"embeddingModel,omitempty"`
+		ChatModel      string `json:"chatModel,omitempty"`
+	} `json:"gateway,omitempty"`
+	// ConsolidateInterval is how often duplicates are merged and recurring
+	// lessons drafted into skills. Default one hour.
+	ConsolidateInterval duration.Duration `json:"consolidateInterval,omitempty"`
+	// PromoteAfter is how many sessions a lesson must recur in before a
+	// skill is drafted from it. Default 3.
+	PromoteAfter int `json:"promoteAfter,omitempty"`
+	// Similarity is the cosine similarity above which consolidation asks
+	// the model whether two lessons are duplicates. Default 0.85.
+	Similarity float64 `json:"similarity,omitempty"`
 }
 
 // Load reads and validates a configuration file.
@@ -144,6 +170,20 @@ func (c *Config) Validate() error {
 		c.Production.Deployer = "log"
 	default:
 		add("production.deployer must be cloudrun or log")
+	}
+	if g := c.Lessons.Gateway; g != nil {
+		if u, err := url.Parse(g.URL); err != nil || u.Scheme == "" || u.Host == "" {
+			add("lessons.gateway.url must be an absolute URL")
+		}
+		if g.EmbeddingModel == "" && g.ChatModel == "" {
+			add("lessons.gateway needs embeddingModel, chatModel or both")
+		}
+	}
+	if c.Lessons.PromoteAfter < 0 || c.Lessons.Similarity < 0 || c.Lessons.Similarity > 1 {
+		add("lessons.promoteAfter must be positive and lessons.similarity between 0 and 1")
+	}
+	if c.Lessons.ConsolidateInterval == 0 {
+		c.Lessons.ConsolidateInterval = duration.Duration(time.Hour)
 	}
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)

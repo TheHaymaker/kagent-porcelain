@@ -30,6 +30,27 @@ func TestRejectsUnknownFieldsAndGaps(t *testing.T) {
 	}
 }
 
+func TestLessonsConfig(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || c.Lessons.Gateway == nil || c.Lessons.PromoteAfter != 3 {
+		t.Fatalf("example lessons: %v %+v", err, c.Lessons)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	without := strings.Split(string(b), "\nlessons:")[0]
+	_ = os.WriteFile(p, []byte(without), 0o600)
+	if c, err = Load(p); err != nil || c.Lessons.Gateway != nil || c.Lessons.ConsolidateInterval.D().Hours() != 1 {
+		t.Fatalf("lessons are optional: %v %+v", err, c.Lessons)
+	}
+	_ = os.WriteFile(p, []byte(without+"\nlessons:\n  gateway: {url: model-gateway}\n"), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "lessons.gateway") {
+		t.Fatalf("bad gateway accepted: %v", err)
+	}
+}
+
 func TestPublicExposureRefusesTestIssuers(t *testing.T) {
 	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
 	if err != nil {

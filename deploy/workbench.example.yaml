@@ -57,3 +57,14 @@ notifications:
     url: http://workbench-teams-bot.workbench.svc.cluster.local/api/notify
     secretFile: /var/run/secrets/workbench/teams-secret
   fcmProject: acme-workbench-mobile
+
+# The learning loop (ADR 0011). Omit gateway to recall lessons by text search
+# with no model; the models named must be served by the model gateway.
+lessons:
+  gateway:
+    url: http://model-gateway.workbench-system.svc.cluster.local:4000/v1
+    apiKeyFile: /var/run/secrets/workbench/gateway-key
+    embeddingModel: text-embedding-005
+    chatModel: gemini-2.5-flash
+  consolidateInterval: 1h
+  promoteAfter: 3
