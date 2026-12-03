@@ -46,6 +46,11 @@ func (s *Service) RequestAction(ctx context.Context, r ActionRequest) (store.App
 	if s.Appliers[r.Kind] == nil {
 		return store.Approval{}, fmt.Errorf("%w: nothing can carry out a %s", ErrInvalid, r.Kind)
 	}
+	// A configured policy that does not mention the kind would route it as
+	// ordinary, for the requester alone. Refuse instead: closed, not open.
+	if s.Policy.For(r.Kind).Kind != r.Kind {
+		return store.Approval{}, fmt.Errorf("%w: the approval policy does not say who decides a %s; add it to the policy", ErrInvalid, r.Kind)
+	}
 	route := s.Policy.Route(r.Kind, r.RequesterID)
 	if r.Call.ID == "" {
 		r.Call.ID = string(r.Kind)

@@ -256,6 +256,18 @@ func TestBotAsksBeforeChangingItself(t *testing.T) {
 	}
 }
 
+func TestPolicyWithoutBotChangeRefusesRequests(t *testing.T) {
+	e := newEnv(t)
+	b := activate(t, e, create(t, e))
+	p := policy.Default("approvers")
+	p.Kinds = slices.DeleteFunc(p.Kinds, func(k policy.KindPolicy) bool { return k.Kind == policy.BotChange })
+	e.approvals.Policy = p
+	goal := "anything"
+	if _, err := e.svc.RequestChange(context.Background(), BotCaller{Bot: b, PersonID: "alice"}, Change{Goal: &goal}, "why not"); !errors.Is(err, approval.ErrInvalid) {
+		t.Fatalf("a policy that does not route bot_change must not let the requester decide alone: %v", err)
+	}
+}
+
 func TestExportCarriesNoMemoryTranscriptsOrCredentials(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
