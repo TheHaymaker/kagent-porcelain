@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"google.golang.org/protobuf/encoding/protojson"
-
 	workbenchv1 "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 )
 
@@ -121,7 +119,7 @@ func (a *app) showApproval(ap *workbenchv1.Approval) error {
 	for _, call := range ap.GetCalls() {
 		args := "{}"
 		if call.GetArgs() != nil {
-			if b, err := (protojson.MarshalOptions{Indent: "  "}).Marshal(call.GetArgs()); err == nil {
+			if b, err := marshalJSON(call.GetArgs(), true); err == nil {
 				args = string(b)
 			}
 		}

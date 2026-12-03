@@ -90,7 +90,7 @@ func (a *app) call(ctx context.Context, args []string) error {
 			}
 			return err
 		}
-		b, err := protojson.Marshal(out)
+		b, err := marshalJSON(out, false)
 		if err != nil {
 			return err
 		}

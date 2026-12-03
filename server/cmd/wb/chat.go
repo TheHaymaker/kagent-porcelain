@@ -12,7 +12,6 @@ import (
 	a2apb "github.com/a2aproject/a2a-go/v2/a2apb/v1"
 	kagentv1 "github.com/kagent-dev/kagent/go/api/gen/kagent/api/v1"
 	"google.golang.org/grpc/metadata"
-	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // A2A headers, as the web app sends them (web/src/api/transport.ts and
@@ -128,7 +127,7 @@ type replyPrinter struct {
 
 func (r *replyPrinter) frame(f *a2apb.StreamResponse) error {
 	if r.json {
-		b, err := protojson.Marshal(f)
+		b, err := marshalJSON(f, false)
 		if err != nil {
 			return err
 		}

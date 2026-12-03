@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,10 +16,27 @@ import (
 	workbenchv1 "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 )
 
-var jsonOptions = protojson.MarshalOptions{Multiline: true, Indent: "  ", EmitUnpopulated: false}
+// marshalJSON renders m as JSON with stable formatting. protojson
+// deliberately varies its whitespace from run to run so nobody depends on
+// it; scripts reading wb's output should be able to, so the result is
+// re-formatted with encoding/json: indented when indent is set, compact
+// (one line) otherwise.
+func marshalJSON(m proto.Message, indent bool) ([]byte, error) {
+	raw, err := protojson.Marshal(m)
+	if err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	if indent {
+		err = json.Indent(&buf, raw, "", "  ")
+	} else {
+		err = json.Compact(&buf, raw)
+	}
+	return buf.Bytes(), err
+}
 
 func (a *app) printJSON(m proto.Message) error {
-	b, err := jsonOptions.Marshal(m)
+	b, err := marshalJSON(m, true)
 	if err != nil {
 		return err
 	}

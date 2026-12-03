@@ -16,6 +16,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 )
@@ -70,6 +71,17 @@ type Config struct {
 	// work as records, but stay pending: nothing is created in the cluster,
 	// GCP or the model gateway.
 	Crews CrewsConfig `json:"crews,omitempty"`
+	// Work configures the work ledger (ADR 0008). It runs without any of
+	// this; PhaseAgents enables the builder phase template.
+	Work struct {
+		// PhaseAgents names the template's agents as namespace/name.
+		PhaseAgents ledger.PhaseAgents `json:"phaseAgents"`
+		// MaxAttempts bounds automatic retries per task (default 3).
+		MaxAttempts int `json:"maxAttempts,omitempty"`
+		// SweepInterval is how often running tasks are read back from
+		// kagent, in case a push notification was lost (default 30s).
+		SweepInterval duration.Duration `json:"sweepInterval,omitempty"`
+	} `json:"work"`
 }
 
 // CrewsConfig says which of a crew's resources Workbench provisions.
@@ -169,6 +181,18 @@ func (c *Config) Validate() error {
 	}
 	if l := c.Crews.LiteLLM; l != nil && (l.URL == "" || l.MasterKeyFile == "") {
 		add("crews.liteLLM.url and crews.liteLLM.masterKeyFile are required")
+	}
+	pa := c.Work.PhaseAgents
+	for name, agent := range map[string]string{"planner": pa.Planner, "builder": pa.Builder, "tester": pa.Tester, "reviewer": pa.Reviewer, "verifier": pa.Verifier} {
+		if ns, n, ok := strings.Cut(agent, "/"); agent != "" && (!ok || ns == "" || n == "") {
+			add("work.phaseAgents.%s must be namespace/name", name)
+		}
+	}
+	if (pa.Planner == "") != (pa.Builder == "") {
+		add("work.phaseAgents needs both planner and builder, or neither")
+	}
+	if c.Work.MaxAttempts < 0 {
+		add("work.maxAttempts must not be negative")
 	}
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)

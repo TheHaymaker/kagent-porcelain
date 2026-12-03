@@ -1,0 +1,279 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// WorkService is the work ledger (ADR 0008): goals split into tasks, each run
+// as its own agent session that Workbench starts. A task is done only when an
+// independent check passes (tests, a reviewer, the Verifier, or the
+// requester's sign-off); what its assignee reports never finishes it alone.
+// The board replaces progress cards in the conversation.
+service WorkService {
+  rpc CreateGoal(CreateGoalRequest) returns (CreateGoalResponse);
+  rpc GetGoal(GetGoalRequest) returns (GetGoalResponse);
+  rpc ListGoals(ListGoalsRequest) returns (ListGoalsResponse);
+  // GetBoard returns one board: a goal's, an app's or a crew's.
+  rpc GetBoard(GetBoardRequest) returns (GetBoardResponse);
+  // StartTask starts a ready task's session.
+  rpc StartTask(StartTaskRequest) returns (StartTaskResponse);
+  // CancelTask stops a task, and its session if one is running.
+  rpc CancelTask(CancelTaskRequest) returns (CancelTaskResponse);
+  // RecordVerification records an independent check from outside a task
+  // session: the requester signing off a task with no check, or a platform
+  // engineer recording a check result.
+  rpc RecordVerification(RecordVerificationRequest) returns (RecordVerificationResponse);
+  // RetryTask sends a failed or cancelled task back to be run again.
+  rpc RetryTask(RetryTaskRequest) returns (RetryTaskResponse);
+  // WatchBoard sends the board now and again whenever it changes.
+  rpc WatchBoard(WatchBoardRequest) returns (stream WatchBoardResponse);
+}
+
+enum GoalStatus {
+  GOAL_STATUS_UNSPECIFIED = 0;
+  GOAL_STATUS_OPEN = 1;
+  GOAL_STATUS_DONE = 2;
+  GOAL_STATUS_FAILED = 3;
+  GOAL_STATUS_CANCELLED = 4;
+}
+
+// TaskStatus values are also the board's columns, in this order.
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  // Waiting for the tasks it depends on.
+  TASK_STATUS_PENDING = 1;
+  TASK_STATUS_READY = 2;
+  TASK_STATUS_RUNNING = 3;
+  // The assignee has reported (or its session ended); waiting for the
+  // independent check.
+  TASK_STATUS_AWAITING_VERIFICATION = 4;
+  TASK_STATUS_DONE = 5;
+  TASK_STATUS_FAILED = 6;
+  TASK_STATUS_CANCELLED = 7;
+}
+
+enum AssigneeKind {
+  ASSIGNEE_KIND_UNSPECIFIED = 0;
+  ASSIGNEE_KIND_BOT = 1;
+  ASSIGNEE_KIND_AGENT = 2;
+}
+
+enum VerificationKind {
+  VERIFICATION_KIND_UNSPECIFIED = 0;
+  // A build_run_checks run passed.
+  VERIFICATION_KIND_CHECKS = 1;
+  // A reviewer, in its own session, passed it.
+  VERIFICATION_KIND_REVIEWER = 2;
+  // The Verifier tried the running app and it worked.
+  VERIFICATION_KIND_VERIFIER = 3;
+  // No agent check: the person the goal is for signs it off.
+  VERIFICATION_KIND_NONE = 4;
+}
+
+enum VerificationOutcome {
+  // Not decided yet.
+  VERIFICATION_OUTCOME_UNSPECIFIED = 0;
+  VERIFICATION_OUTCOME_PASSED = 1;
+  VERIFICATION_OUTCOME_FAILED = 2;
+}
+
+message Goal {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+  string crew_id = 4;
+  string app_id = 5;
+  // The person the work is for; task sessions run as them.
+  Person requester = 6;
+  // A person's ID, agent:<namespace/name> or bot:<name>.
+  string created_by = 7;
+  GoalStatus status = 8;
+  // The work item (ticket, alert, CI failure) the goal came from.
+  string source_work_item_id = 9;
+  bool auto_start = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+// Check is one independent result recorded on a task.
+message Check {
+  VerificationKind kind = 1;
+  bool passed = 2;
+  string summary = 3;
+  // Build ID, screenshots, must-fix list.
+  google.protobuf.Struct evidence = 4;
+  // Who recorded it: a person, or the check task's assignee.
+  string recorded_by = 5;
+  // The check task whose session produced it, if any.
+  string source_task_id = 6;
+  google.protobuf.Timestamp at = 7;
+}
+
+// Verification is what the checks found for the task's current attempt.
+message Verification {
+  int32 attempt = 1;
+  repeated Check checks = 2;
+  VerificationOutcome outcome = 3;
+}
+
+message WorkTask {
+  string id = 1;
+  string goal_id = 2;
+  string parent_id = 3;
+  int32 position = 4;
+  // planner, builder, tester, reviewer or verifier, for the phase template.
+  string phase = 5;
+  string title = 6;
+  string instructions = 7;
+  AssigneeKind assignee_kind = 8;
+  // A bot name, or an agent as namespace/name.
+  string assignee = 9;
+  // The current attempt's session: open it to watch or take part.
+  string session_id = 10;
+  string a2a_task_id = 11;
+  TaskStatus status = 12;
+  // The assignee's structured report.
+  google.protobuf.Struct report = 13;
+  // The check that finishes this task. For a check task (verifies_task_id
+  // set), the kind of check it performs on that task.
+  VerificationKind verification_kind = 14;
+  Verification verification = 15;
+  string verifies_task_id = 16;
+  repeated string depends_on = 17;
+  int32 attempts = 18;
+  int32 max_attempts = 19;
+  string last_error = 20;
+  google.protobuf.Timestamp created_at = 21;
+  google.protobuf.Timestamp updated_at = 22;
+  google.protobuf.Timestamp started_at = 23;
+  google.protobuf.Timestamp finished_at = 24;
+}
+
+// TaskSpec proposes a task. key names it within one request so depends_on
+// and verifies can refer to it; they may also name existing task IDs.
+message TaskSpec {
+  string key = 1;
+  string title = 2;
+  string instructions = 3;
+  string phase = 4;
+  AssigneeKind assignee_kind = 5;
+  string assignee = 6;
+  repeated string depends_on = 7;
+  VerificationKind verification_kind = 8;
+  // Makes this a check task for the named task.
+  string verifies = 9;
+  int32 max_attempts = 10;
+}
+
+message CreateGoalRequest {
+  string title = 1;
+  string description = 2;
+  string crew_id = 3;
+  string app_id = 4;
+  string source_work_item_id = 5;
+  bool auto_start = 6;
+  // Expand into the builder phase template: planner, then builder, tester,
+  // reviewer and Verifier as separate task sessions.
+  bool builder_phases = 7;
+  repeated TaskSpec tasks = 8;
+}
+
+message CreateGoalResponse {
+  Goal goal = 1;
+  repeated WorkTask tasks = 2;
+}
+
+message GetGoalRequest {
+  string id = 1;
+}
+
+message GetGoalResponse {
+  Goal goal = 1;
+  repeated WorkTask tasks = 2;
+}
+
+message ListGoalsRequest {
+  string app_id = 1;
+  string crew_id = 2;
+  GoalStatus status = 3;
+  PageRequest page = 4;
+}
+
+message ListGoalsResponse {
+  repeated Goal goals = 1;
+  PageResponse page = 2;
+}
+
+message BoardColumn {
+  TaskStatus status = 1;
+  repeated WorkTask tasks = 2;
+}
+
+message Board {
+  repeated Goal goals = 1;
+  repeated BoardColumn columns = 2;
+  // Changes whenever anything on the board does.
+  google.protobuf.Timestamp version = 3;
+}
+
+// One of goal_id, app_id or crew_id.
+message GetBoardRequest {
+  string goal_id = 1;
+  string app_id = 2;
+  string crew_id = 3;
+}
+
+message GetBoardResponse {
+  Board board = 1;
+}
+
+message StartTaskRequest {
+  string task_id = 1;
+}
+
+message StartTaskResponse {
+  WorkTask task = 1;
+}
+
+message CancelTaskRequest {
+  string task_id = 1;
+  string reason = 2;
+}
+
+message CancelTaskResponse {
+  WorkTask task = 1;
+}
+
+message RecordVerificationRequest {
+  string task_id = 1;
+  VerificationKind kind = 2;
+  bool passed = 3;
+  string summary = 4;
+  google.protobuf.Struct evidence = 5;
+}
+
+message RecordVerificationResponse {
+  WorkTask task = 1;
+}
+
+message RetryTaskRequest {
+  string task_id = 1;
+}
+
+message RetryTaskResponse {
+  WorkTask task = 1;
+}
+
+message WatchBoardRequest {
+  string goal_id = 1;
+  string app_id = 2;
+  string crew_id = 3;
+}
+
+message WatchBoardResponse {
+  Board board = 1;
+}
