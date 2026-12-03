@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowUp, ChevronRight, Clock, ListChecks, RotateCcw, Share2, Square } from "lucide-react";
 import { config } from "@/config";
@@ -22,6 +22,11 @@ import { takeFirstMessage } from "./firstMessage";
 import { QuestionCard } from "./QuestionCard";
 import { ShareDialog } from "./ShareDialog";
 import { forkFromTurn } from "./tryAgain";
+import { api } from "@/api/clients";
+import { useRpc } from "@/api/useRpc";
+import type { SurfaceStore } from "@/a2ui/store";
+import { AppBoardCard } from "@/work/Board";
+import { useBoard } from "@/work/useBoard";
 
 function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
@@ -103,6 +108,23 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const cardApprovals = store.approvalIds();
   const tools = useMemo(() => Object.values(state.tools), [state.tools]);
   const groups = useMemo(() => groupEntries(state.entries), [state.entries]);
+
+  // The app this conversation builds, and its work board: the board replaces
+  // progress cards (ADR 0008). Until the app is registered, look again now and then.
+  const [appFound, setAppFound] = useState(false);
+  const app = useRpc(
+    async (signal) => {
+      const found = (await api.apps.listApps({}, { signal })).apps.find((a) => a.sessionId === sessionId) ?? null;
+      setAppFound(!!found);
+      return found;
+    },
+    [sessionId],
+    { pollMs: appFound ? undefined : 5000 },
+  );
+  const appId = app.data?.id ?? "";
+  const appBoard = useBoard({ appId }, !!appId);
+  const boardCard = appBoard.board?.goals.length ? <AppBoardCard appId={appId} appName={app.data?.name ?? ""} state={appBoard} /> : undefined;
+  const boardSurface = boardCard ? firstProgressSurface(store, state.entries) : undefined;
   const pendingApproval =
     awaiting?.kind === "tool_approval"
       ? Object.values(convo.approvals).find((a) => a.taskId === awaiting.taskId && a.state === ApprovalState.PENDING)
@@ -216,6 +238,8 @@ function Conversation({ sessionId }: { sessionId: string }) {
                       convo.onApprovalSettled(approval);
                     },
                     openActivity: () => (isNarrow ? setDrawerOpen(true) : setActivityOpen(true)),
+                    boardCard,
+                    boardSurface,
                   })}
                   {end && !busy && (
                     <div className="turn-end">
@@ -227,6 +251,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
                 </div>
               );
             })}
+            {boardCard && !boardSurface && <div className="timeline-item surface-wrap">{boardCard}</div>}
             {busy && !awaiting && (
               <div className="thinking" role="status">
                 <span className="dots" aria-hidden>
@@ -339,6 +364,20 @@ interface RenderCtx {
   onAnswer: ReturnType<typeof useConversation>["answer"];
   onApprovalSettled: ReturnType<typeof useConversation>["onApprovalSettled"];
   openActivity: () => void;
+  /** The app's work board, when it has one. */
+  boardCard?: ReactNode;
+  /** The surface whose progress card the board takes the place of. */
+  boardSurface?: string;
+}
+
+/** The first surface in the timeline that draws a Progress card. */
+function firstProgressSurface(store: SurfaceStore, entries: Entry[]): string | undefined {
+  for (const e of entries) {
+    if (e.kind !== "surface") continue;
+    const surface = store.get(e.surfaceId);
+    if (surface && !surface.deleted && Object.values(surface.components).some((c) => c.component === "Progress")) return e.surfaceId;
+  }
+  return undefined;
 }
 
 function renderGroup(group: Group, ctx: RenderCtx) {
@@ -356,7 +395,12 @@ function renderGroup(group: Group, ctx: RenderCtx) {
     case "surface":
       return (
         <div className="surface-wrap">
-          <A2uiSurface store={ctx.store} surfaceId={entry.surfaceId} onApprovalSettled={ctx.onApprovalSettled} />
+          <A2uiSurface
+            store={ctx.store}
+            surfaceId={entry.surfaceId}
+            onApprovalSettled={ctx.onApprovalSettled}
+            {...(ctx.boardCard ? { progress: entry.surfaceId === ctx.boardSurface ? ctx.boardCard : null } : {})}
+          />
         </div>
       );
     case "approval": {

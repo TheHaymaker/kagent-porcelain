@@ -226,6 +226,8 @@ export async function buildScript(s: ScriptCtx, prompt: string): Promise<void> {
   world.recordAudit("app.registered", "Registered expense-tracker", { appId, sessionId: s.sessionId });
 
   await s.tool("scaffold_app", { scaffold: "python-cloudrun", name: "expense-tracker" }, { content: [{ type: "text", text: "Created 14 files from python-cloudrun." }], isError: false }, 700);
+  // The work ledger plans the build as tasks; the board takes the progress card's place.
+  world.ops.scriptStage("planned", appId, s.sessionId);
 
   await s.show("deploy-1", [
     { version: "v0.9.1", createSurface: { surfaceId: "deploy-1", catalogId: CATALOG } },
@@ -249,11 +251,13 @@ export async function buildScript(s: ScriptCtx, prompt: string): Promise<void> {
   s.a2ui([{ version: "v0.9.1", updateDataModel: { surfaceId: "deploy-1", path: "/build/percent", value: 50 } }]);
   await s.tool("write_file", { path: "tests/test_expenses.py", bytes: 1710 }, { content: [{ type: "text", text: "Saved tests/test_expenses.py" }], isError: false }, 400);
   await s.tool("run_tests", { command: "pytest -q" }, { content: [{ type: "text", text: "12 passed in 1.84s" }], isError: false }, 900);
+  world.ops.scriptStage("tested", appId, s.sessionId);
   // An agent polling a build: the conversation shows it as one row with a count.
   await s.tool("build_start_image", { project: "expense-tracker" }, { content: [{ type: "text", text: '{"build_id":"b-1"}' }], isError: false }, 300);
   for (let i = 0; i < 5; i++) {
     await s.tool("build_get_status", { build_id: "b-1" }, { content: [{ type: "text", text: '{"status":"WORKING"}' }], isError: false }, 250);
   }
+  world.ops.scriptStage("checked", appId, s.sessionId);
   s.a2ui([
     {
       version: "v0.9.1",
@@ -323,6 +327,7 @@ export async function buildScript(s: ScriptCtx, prompt: string): Promise<void> {
     },
     { version: "v0.9.1", updateDataModel: { surfaceId: "deploy-1", path: "/build/percent", value: 100 } },
   ]);
+  world.ops.scriptStage("verified", appId, s.sessionId);
   await s.say("Your preview is ready to try. Have a play — add an expense and attach a receipt.");
 
   await s.show("done-1", [

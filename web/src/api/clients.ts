@@ -12,6 +12,10 @@ import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService } from "@/gen/workbench/v1/notifications_pb";
 import { UsageService } from "@/gen/workbench/v1/usage_pb";
 import { ComponentService } from "@/gen/workbench/v1/components_pb";
+import { WorkService } from "@/gen/workbench/v1/work_pb";
+import { WorkItemService } from "@/gen/workbench/v1/ingest_pb";
+import { BotService } from "@/gen/workbench/v1/bots_pb";
+import { CrewService } from "@/gen/workbench/v1/crews_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
@@ -26,4 +30,8 @@ export const api = {
   get notifications() { return serviceClient(NotificationService); },
   get usage() { return serviceClient(UsageService); },
   get components() { return serviceClient(ComponentService); },
+  get work() { return serviceClient(WorkService); },
+  get workItems() { return serviceClient(WorkItemService); },
+  get bots() { return serviceClient(BotService); },
+  get crews() { return serviceClient(CrewService); },
 };

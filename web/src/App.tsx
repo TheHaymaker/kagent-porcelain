@@ -15,6 +15,11 @@ import { AuditPage } from "./pages/AuditPage";
 import { UsagePage } from "./pages/UsagePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { WorkPage } from "./pages/WorkPage";
+import { BotsPage } from "./pages/BotsPage";
+import { BotDetailPage } from "./pages/BotDetailPage";
+import { WorkItemsPage } from "./pages/WorkItemsPage";
+import { WorkItemDetailPage } from "./pages/WorkItemDetailPage";
 
 function Protected() {
   const { status } = useAuth();
@@ -30,6 +35,11 @@ function Protected() {
         <Route path="/approvals/:approvalId" element={<ApprovalsPage />} />
         <Route path="/apps" element={<AppsPage />} />
         <Route path="/apps/:appId" element={<AppDetailPage />} />
+        <Route path="/work" element={<WorkPage />} />
+        <Route path="/bots" element={<BotsPage />} />
+        <Route path="/bots/:botId" element={<BotDetailPage />} />
+        <Route path="/work-items" element={<WorkItemsPage />} />
+        <Route path="/work-items/:itemId" element={<WorkItemDetailPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/usage" element={<UsagePage />} />

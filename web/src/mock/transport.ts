@@ -11,7 +11,7 @@ import { A2AService, MessageSchema, Role, StreamResponseSchema, TaskState } from
 import { SessionService } from "@/gen/kagent/api/v1/sessions_pb";
 import { CheckpointService, CheckpointState } from "@/gen/kagent/api/v1/checkpoints_pb";
 import { ScheduledRunService, ScheduledRunExecutionState } from "@/gen/kagent/api/v1/scheduled_runs_pb";
-import { IdentityService } from "@/gen/workbench/v1/identity_pb";
+import { IdentityService, Role as WbRole } from "@/gen/workbench/v1/identity_pb";
 import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } from "@/gen/workbench/v1/approvals_pb";
 import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
@@ -22,7 +22,8 @@ import { HITL_EXTENSION_URI, readAskUserResponse } from "@/api/chat/hitl";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
-import { makeApproval, ME, mockWorld, now, ROLES_ME, type World } from "./world";
+import { makeApproval, ME, mockWorld, now, type World } from "./world";
+import { opsServices } from "./opsTransport";
 import catalog from "../../../catalogue/catalog.json";
 
 function notFound(what: string): ConnectError {
@@ -36,7 +37,8 @@ function textOf(message: { parts: { content: { case?: string; value?: unknown } 
 }
 
 export function createMockTransport(world: World = mockWorld()): Transport {
-  return createRouterTransport(({ service }) => {
+  return createRouterTransport((router) => {
+    const { service } = router;
     service(A2AService, {
       async *sendStreamingMessage(request, context) {
         const message = request.message;
@@ -281,7 +283,7 @@ export function createMockTransport(world: World = mockWorld()): Transport {
 
     service(IdentityService, {
       async getMe() {
-        return { person: world.me, groups: world.groups, roles: ROLES_ME, surface: "web" };
+        return { person: world.me, groups: world.groups, roles: world.roles, surface: "web" };
       },
       async listLinkedIdentities() {
         return { identities: world.identities };
@@ -480,6 +482,12 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         });
         return { events };
       },
+      async verifyChain() {
+        if (!world.roles.includes(WbRole.AUDITOR) && !world.roles.includes(WbRole.PLATFORM_ENGINEER)) {
+          throw new ConnectError("only auditors and platform engineers verify the audit trail", Code.PermissionDenied);
+        }
+        return world.ops.verifyChain();
+      },
     });
 
     service(NotificationService, {
@@ -556,5 +564,7 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         return {};
       },
     });
+
+    opsServices(router, world);
   });
 }

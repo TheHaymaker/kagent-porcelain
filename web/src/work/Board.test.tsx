@@ -1,0 +1,135 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { create } from "@bufbuild/protobuf";
+import { setApiTransport } from "@/api/transport";
+import { StaticAuthProvider } from "@/auth/AuthContext";
+import { BotService } from "@/gen/workbench/v1/bots_pb";
+import { GetMeResponseSchema, Role } from "@/gen/workbench/v1/identity_pb";
+import {
+  AssigneeKind,
+  BoardColumnSchema,
+  BoardSchema,
+  CheckSchema,
+  GoalSchema,
+  TaskStatus,
+  VerificationKind,
+  VerificationOutcome,
+  WorkService,
+  WorkTaskSchema,
+  type Board,
+  type RecordVerificationRequest,
+  type StartTaskRequest,
+} from "@/gen/workbench/v1/work_pb";
+import { ME, OTHER } from "@/test/fixtures";
+import { renderWithRouter, useServices } from "@/test/render";
+import { COLUMNS } from "./logic";
+import { WorkBoard } from "./Board";
+
+afterEach(() => setApiTransport(undefined));
+
+const goal = create(GoalSchema, { id: "g1", title: "Weekly summary", requester: ME, appId: "app1" });
+const ready = create(WorkTaskSchema, { id: "t-ready", goalId: "g1", title: "Post to Teams", status: TaskStatus.READY, verificationKind: VerificationKind.NONE, assignee: "workbench/builder", assigneeKind: AssigneeKind.AGENT });
+const signoff = create(WorkTaskSchema, { id: "t-sign", goalId: "g1", title: "Pick the colours", status: TaskStatus.AWAITING_VERIFICATION, verificationKind: VerificationKind.NONE, attempts: 1 });
+const failed = create(WorkTaskSchema, {
+  id: "t-failed",
+  goalId: "g1",
+  title: "Try it in preview",
+  status: TaskStatus.FAILED,
+  assignee: "ci-watcher",
+  assigneeKind: AssigneeKind.BOT,
+  verificationKind: VerificationKind.VERIFIER,
+  attempts: 2,
+  maxAttempts: 2,
+  sessionId: "sess-9",
+  lastError: "Totals show NaN",
+  verification: {
+    attempt: 2,
+    outcome: VerificationOutcome.FAILED,
+    checks: [
+      create(CheckSchema, {
+        kind: VerificationKind.VERIFIER,
+        passed: false,
+        summary: "Totals show NaN",
+        recordedBy: "agent:workbench/verifier",
+        evidence: { evidence: [{ ref: "sha256:aa", kind: "screenshot", caption: "Totals row", url: "https://preview.example.com/totals" }, { kind: "screenshot", caption: "Bad link", url: "javascript:alert(1)" }] },
+      }),
+    ],
+  },
+});
+
+function board(...tasks: (typeof ready)[]): Board {
+  return create(BoardSchema, { goals: [goal], columns: COLUMNS.map((status) => create(BoardColumnSchema, { status, tasks: tasks.filter((t) => t.status === status) })) });
+}
+
+function renderBoard(roles: Role[], person = ME) {
+  const me = create(GetMeResponseSchema, { person, roles });
+  return renderWithRouter(
+    <StaticAuthProvider me={me}>
+      <WorkBoard scope={{ appId: "app1" }} />
+    </StaticAuthProvider>,
+  );
+}
+
+describe("WorkBoard", () => {
+  it("draws tasks in status columns, with the check, its outcome and its https evidence only", async () => {
+    useServices((r) => {
+      r.service(WorkService, { async *watchBoard() { yield { board: board(ready, failed) }; } });
+      r.service(BotService, { listBots: async () => ({ bots: [{ id: "bot_ci", name: "ci-watcher" }] }) });
+    });
+    renderBoard([Role.REQUESTER]);
+    const failedCol = await screen.findByRole("listitem", { name: /Failed/ });
+    const card = within(failedCol).getByRole("article", { name: "Try it in preview" });
+    expect(within(card).getByText("Attempt 2 of 2")).toBeInTheDocument();
+    expect(within(card).getByText("Failed")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Open session" })).toHaveAttribute("href", "/c/sess-9");
+    expect(await within(card).findByRole("link", { name: "ci-watcher" })).toHaveAttribute("href", "/bots/bot_ci");
+    fireEvent.click(within(card).getByText(/Details/));
+    expect(within(card).getByRole("link", { name: /Totals row/ })).toHaveAttribute("href", "https://preview.example.com/totals");
+    expect(within(card).getByText("Bad link").closest("a")).toBeNull();
+    expect(within(card).getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("starts a ready task and moves it to Running without waiting for the next push", async () => {
+    const startTask = vi.fn(async (req: StartTaskRequest) => ({ task: { ...ready, id: req.taskId, status: TaskStatus.RUNNING, sessionId: "s-new" } }));
+    useServices((r) =>
+      r.service(WorkService, {
+        async *watchBoard() {
+          yield { board: board(ready) };
+          await new Promise(() => {});
+        },
+        startTask,
+      }),
+    );
+    renderBoard([Role.REQUESTER]);
+    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+    await waitFor(() => expect(startTask).toHaveBeenCalled());
+    expect(startTask.mock.calls[0]![0]).toMatchObject({ taskId: "t-ready" });
+    const running = await screen.findByRole("listitem", { name: /Running/ });
+    expect(await within(running).findByRole("article", { name: "Post to Teams" })).toBeInTheDocument();
+  });
+
+  it("lets the requester sign off a task with no agent check", async () => {
+    const record = vi.fn(async (req: RecordVerificationRequest) => ({ task: { ...signoff, status: req.passed ? TaskStatus.DONE : TaskStatus.FAILED } }));
+    useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: board(signoff) }; }, recordVerification: record }));
+    renderBoard([Role.REQUESTER]);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign off" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByLabelText("Kind of check")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sign off" }));
+    await waitFor(() => expect(record).toHaveBeenCalled());
+    expect(record.mock.calls[0]![0]).toMatchObject({ taskId: "t-sign", kind: VerificationKind.NONE, passed: true });
+  });
+
+  it("offers no actions to someone the goal is not for, and every action to a platform engineer", async () => {
+    useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: board(ready, signoff) }; } }));
+    const { unmount } = renderBoard([Role.REQUESTER], OTHER);
+    await screen.findByRole("article", { name: "Post to Teams" });
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Sign off|Record check/ })).toBeNull();
+    unmount();
+
+    renderBoard([Role.REQUESTER, Role.PLATFORM_ENGINEER], OTHER);
+    expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record check" })).toBeInTheDocument();
+  });
+});
