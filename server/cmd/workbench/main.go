@@ -43,6 +43,8 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/messaging"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/messaging/teams"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -166,6 +168,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder}
 
+	var hookExtras []route
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
 		Log: log, Ready: func(ctx context.Context) error { return pool.Ping(ctx) }}
 	if cfg.Hooks.CallbackURL != "" {
@@ -174,6 +177,41 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if cfg.Hooks.UsageSecretFile != "" {
 		if hookHandler.UsageSecret, err = readSecret(cfg.Hooks.UsageSecretFile); err != nil {
 			return fmt.Errorf("hooks.usageSecretFile: %w", err)
+		}
+	}
+
+	// Chat over Teams (ADR 0015): a channel-neutral driver, the Bot
+	// Framework transport on its own listener, and Teams notifications
+	// through the same bot.
+	var messagingMux *http.ServeMux
+	if t := cfg.Messaging.Teams; t != nil {
+		password, err := readSecret(t.AppPasswordFile)
+		if err != nil {
+			return fmt.Errorf("messaging.teams.appPasswordFile: %w", err)
+		}
+		driver := &messaging.Driver{Store: db, Agent: kc, Approvals: approvals, Audit: recorder, Components: validator,
+			Work: messaging.NoWork{}, DefaultAgent: cfg.Messaging.DefaultAgent, PublicURL: cfg.PublicURL,
+			StreamInterval: cfg.Messaging.StreamInterval.D(), Log: log}
+		transport := &teams.Transport{
+			Verifier:     &teams.Verifier{AppID: t.AppID, Issuers: t.Issuers, Keys: teams.NewOpenIDKeys(ctx, t.OpenIDMetadataURL, nil)},
+			Connector:    &teams.RESTConnector{Client: teams.TokenClient(ctx, t.AppID, string(password), t.AppTenant), ServiceHosts: t.ServiceHosts},
+			Driver:       driver,
+			LinkedIssuer: t.LinkedIssuer,
+			Tenants:      t.Tenants,
+			Log:          log,
+		}
+		driver.AddChannel(messaging.Channel{Transport: transport, Renderer: teams.Renderer{BaseURL: cfg.PublicURL}})
+		teamsNotifier := messaging.Notifier{Driver: driver, Name: notify.Teams, Transport: teams.ChannelName}
+		notifier.Deliverers = append(notifier.Deliverers, teamsNotifier)
+		messagingMux = http.NewServeMux()
+		messagingMux.Handle("POST "+teams.MessagesPath, transport)
+		messagingMux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+		if t.NotifySecretFile != "" {
+			secret, err := readSecret(t.NotifySecretFile)
+			if err != nil {
+				return fmt.Errorf("messaging.teams.notifySecretFile: %w", err)
+			}
+			hookExtras = append(hookExtras, route{"POST /hooks/teams/notify", messaging.WebhookReceiver{Notifier: teamsNotifier, Store: db, Secret: secret}})
 		}
 	}
 
@@ -198,7 +236,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error { return app.Run(ctx, kcfg, opts) })
-	group.Go(func() error { return serveHooks(ctx, cfg.Hooks.BindAddress, hookHandler.ServeMux()) })
+	hookMux := hookHandler.ServeMux()
+	for _, r := range hookExtras {
+		hookMux.Handle(r.pattern, r.handler)
+	}
+	group.Go(func() error { return serveHooks(ctx, cfg.Hooks.BindAddress, hookMux) })
+	if messagingMux != nil {
+		group.Go(func() error { return serveMessaging(ctx, cfg.Messaging.BindAddress, messagingMux) })
+	}
 	return group.Wait()
 }
 
@@ -212,6 +257,29 @@ func serveHooks(ctx context.Context, addr string, h http.Handler) error {
 	}()
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("hooks listener: %w", err)
+	}
+	return nil
+}
+
+// route is an extra handler on the internal hooks listener.
+type route struct {
+	pattern string
+	handler http.Handler
+}
+
+// serveMessaging runs the channel webhook listener. It is the one Workbench
+// listener the web app's public host proxies to (ADR 0015), and it serves
+// nothing but channel endpoints.
+func serveMessaging(ctx context.Context, addr string, h http.Handler) error {
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("messaging listener: %w", err)
 	}
 	return nil
 }

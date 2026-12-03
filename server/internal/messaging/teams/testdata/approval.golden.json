@@ -1,0 +1,41 @@
+{
+  "attachments": [
+    {
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "body": [
+          {
+            "items": [
+              {
+                "text": "Promote expense-tracker to production",
+                "type": "TextBlock",
+                "weight": "Bolder",
+                "wrap": true
+              },
+              {
+                "text": "Revision expense-tracker-00007 has passed its checks in preview.",
+                "type": "TextBlock",
+                "wrap": true
+              },
+              {
+                "isSubtle": true,
+                "text": "Open Workbench to see this approval (apr_01).",
+                "type": "TextBlock",
+                "wrap": true
+              }
+            ],
+            "style": "emphasis",
+            "type": "Container"
+          }
+        ],
+        "msteams": {
+          "width": "Full"
+        },
+        "type": "AdaptiveCard",
+        "version": "1.5"
+      },
+      "contentType": "application/vnd.microsoft.card.adaptive"
+    }
+  ],
+  "type": "message"
+}

@@ -1,0 +1,88 @@
+{
+  "attachments": [
+    {
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "body": [
+          {
+            "items": [
+              {
+                "items": [
+                  {
+                    "text": "Building expense-tracker",
+                    "type": "TextBlock",
+                    "weight": "Bolder",
+                    "wrap": true
+                  },
+                  {
+                    "color": "Good",
+                    "spacing": "Small",
+                    "text": "✓ Scaffold from python-cloudrun",
+                    "type": "TextBlock",
+                    "wrap": true
+                  },
+                  {
+                    "color": "Good",
+                    "spacing": "Small",
+                    "text": "✓ Write the app",
+                    "type": "TextBlock",
+                    "wrap": true
+                  },
+                  {
+                    "color": "Good",
+                    "spacing": "Small",
+                    "text": "✓ Tests",
+                    "type": "TextBlock",
+                    "wrap": true
+                  },
+                  {
+                    "spacing": "Small",
+                    "text": "◐ Deploy preview",
+                    "type": "TextBlock",
+                    "wrap": true
+                  },
+                  {
+                    "isSubtle": true,
+                    "text": "80% done",
+                    "type": "TextBlock",
+                    "wrap": true
+                  }
+                ],
+                "type": "Container"
+              },
+              {
+                "items": [
+                  {
+                    "text": "expense-tracker in preview",
+                    "type": "TextBlock",
+                    "weight": "Bolder",
+                    "wrap": true
+                  },
+                  {
+                    "facts": [
+                      {
+                        "title": "Status",
+                        "value": "deploying"
+                      }
+                    ],
+                    "type": "FactSet"
+                  }
+                ],
+                "style": "emphasis",
+                "type": "Container"
+              }
+            ],
+            "type": "Container"
+          }
+        ],
+        "msteams": {
+          "width": "Full"
+        },
+        "type": "AdaptiveCard",
+        "version": "1.5"
+      },
+      "contentType": "application/vnd.microsoft.card.adaptive"
+    }
+  ],
+  "type": "message"
+}
