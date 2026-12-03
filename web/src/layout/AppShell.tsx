@@ -1,17 +1,24 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { AppWindow, CalendarClock, CheckSquare, Gauge, History, Menu, Plus, Settings, X } from "lucide-react";
+import { AppWindow, Bot, CalendarClock, CheckSquare, Gauge, History, Inbox, KanbanSquare, Menu, Plus, Settings, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
+import { abilities } from "@/auth/roles";
 import { InboxView } from "@/gen/workbench/v1/approvals_pb";
 import { personName } from "@/lib/format";
 import { IconButton } from "@/ui/Button";
 import { NotificationsBell } from "./NotificationsBell";
 
-const NAV = [
+/** Who sees an entry: everyone, or crew members, platform engineers and auditors (work items). */
+type Audience = "all" | "crews";
+
+const NAV: { to: string; label: string; icon: typeof AppWindow; badge?: boolean; audience?: Audience }[] = [
   { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: true },
   { to: "/apps", label: "Apps", icon: AppWindow },
+  { to: "/work", label: "Work", icon: KanbanSquare },
+  { to: "/bots", label: "Bots", icon: Bot },
+  { to: "/work-items", label: "Work items", icon: Inbox, audience: "crews" },
   { to: "/schedules", label: "Schedules", icon: CalendarClock },
   { to: "/audit", label: "Activity", icon: History },
   { to: "/usage", label: "Usage", icon: Gauge },
@@ -27,6 +34,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     [location.pathname],
     { pollMs: 30000 },
   );
+  const { auditor } = abilities(me);
+  // Crew members see their crews' work items; the server enforces it either way.
+  const inCrew = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews.length > 0, [], { enabled: !!me && !auditor });
+  const shown = NAV.filter((item) => item.audience !== "crews" || auditor || inCrew.data);
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
@@ -37,7 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <span>New request</span>
       </NavLink>
       <ul>
-        {NAV.map((item) => (
+        {shown.map((item) => (
           <li key={item.to}>
             <NavLink to={item.to} className="nav-link">
               <item.icon size={18} aria-hidden />

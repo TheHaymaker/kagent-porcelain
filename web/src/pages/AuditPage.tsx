@@ -4,6 +4,9 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { History } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
+import { useAuth } from "@/auth/AuthContext";
+import { abilities } from "@/auth/roles";
+import { VerifyChain } from "./VerifyChain";
 import { fullTime, personName } from "@/lib/format";
 import { Field, Select } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
@@ -16,6 +19,8 @@ const TYPES = [
   { value: "app.", label: "Apps and deploys" },
   { value: "conversation.", label: "Conversations" },
   { value: "schedule.", label: "Schedules" },
+  { value: "work.", label: "Work board" },
+  { value: "bot.", label: "Bots" },
 ];
 const RANGES = [
   { value: "1", label: "Last 24 hours" },
@@ -25,6 +30,8 @@ const RANGES = [
 ];
 
 export function AuditPage() {
+  const { me } = useAuth();
+  const { auditor } = abilities(me);
   const [type, setType] = useState("");
   const [range, setRange] = useState("7");
   const [app, setApp] = useState("");
@@ -46,7 +53,11 @@ export function AuditPage() {
   );
   return (
     <div className="page">
-      <PageHeader title="Activity" description="A permanent record of what was asked, approved, refused and done in your conversations." />
+      <PageHeader
+        title="Activity"
+        description="A permanent record of what was asked, approved, refused and done in your conversations."
+        actions={auditor && <VerifyChain />}
+      />
       <div className="filters" role="search" aria-label="Filter activity">
         <Field label="What">
           {(id) => (

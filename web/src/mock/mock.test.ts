@@ -11,6 +11,7 @@ import { conversationReducer, initialConversation, type ConversationState } from
 import { SurfaceStore } from "@/a2ui/store";
 import { a2uiFromPart, a2uiFromSurface } from "@/a2ui/extract";
 import { ApprovalState, InboxView } from "@/gen/workbench/v1/approvals_pb";
+import { TaskStatus } from "@/gen/workbench/v1/work_pb";
 import { createMockTransport } from "./transport";
 import { resetMockWorld } from "./world";
 
@@ -78,5 +79,11 @@ describe("mock world", () => {
 
     const mine = await api.approvals.listInbox({ view: InboxView.MY_REQUESTS });
     expect(mine.approvals.map((a) => a.id)).toContain(prod.id);
+
+    // The work ledger planned the build too: its board replaces the progress card.
+    const { board } = await api.work.getBoard({ appId: "app_expense" });
+    const done = board!.columns.find((c) => c.status === TaskStatus.DONE)!.tasks;
+    expect(done.map((t) => t.title)).toEqual(["Plan the app", "Write the app and its tests", "Try the preview like you would"]);
+    expect(done[1]!.verification?.checks.map((c) => c.passed)).toEqual([true, true]);
   });
 });

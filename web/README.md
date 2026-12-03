@@ -48,7 +48,7 @@ access token). Tokens renew silently (`automaticSilentRenew`); session storage o
 ## Mock mode
 
 `mock: true` installs `src/mock/transport.ts` — a `createRouterTransport` implementing every service the app calls
-(A2A, Session, Checkpoint, ScheduledRun, and all seven Workbench services) — **underneath** the app's own transport
+(A2A, Session, Checkpoint, ScheduledRun, the Workbench services, and Work, Bot, WorkItem and Crew) — **underneath** the app's own transport
 (`setApiTransport`). Everything above the wire is the live code path: the generated clients, the interceptors, the A2A
 chat client, HITL parsing, the A2UI store and renderer.
 
@@ -124,6 +124,15 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
 | Usage summary + limits | `pages/UsagePage.tsx` |
 | Notifications bell | `layout/NotificationsBell.tsx` |
 | Settings: linked identities, remembered answers, notification preferences | `pages/SettingsPage.tsx` |
+| Work board per goal / app / crew, columns by status, assignee, attempts, check kind and result with evidence, session link | `pages/WorkPage.tsx`, `work/Board.tsx` |
+| Start / Cancel / Retry / Record check (or Sign off) by role | `work/logic.ts` (`taskActions`), `work/Board.tsx` (`TaskActionBar`) |
+| Live board over `WatchBoard`, reconnecting | `work/useBoard.ts` |
+| Board in the conversation (replaces the `workbench_show` progress card) and on the app page | `pages/conversation/ConversationPage.tsx`, `a2ui/Renderer.tsx` (`progress` slot), `pages/AppDetailPage.tsx` |
+| Bots list (status, crew, last run) and import as a draft | `pages/BotsPage.tsx` |
+| Bot detail: goal, triggers, schedules, heartbeat, tool grants, milestones, runs with cost; pause/resume/retire/edit/export; pending bot changes | `pages/BotDetailPage.tsx` |
+| Work items with filters; detail with routing decisions and session; Replay for platform engineers | `pages/WorkItemsPage.tsx`, `pages/WorkItemDetailPage.tsx` |
+| Audit chain "Verify integrity" (auditors, platform engineers) | `pages/VerifyChain.tsx`, `pages/AuditPage.tsx` |
+| Nav by role | `layout/AppShell.tsx`, `auth/roles.ts` |
 | Mock mode on the same code path | `mock/*`, `main.tsx` |
 | Accessibility | skip link, landmarks, labelled controls, WAI-ARIA tabs, native `<dialog>`, `aria-live` timeline, focus rings, reduced motion, AA tokens |
 
@@ -152,6 +161,16 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
   without one it calls `CreateCheckpoint(expected_head_task_id)` and polls `GetCheckpoint` while `CREATING`.
 * Share links are `<origin>/c/<session>?share=<token>`; the token is stored per conversation in session storage and sent
   as `X-Share-Token` on A2A calls (kagent's header). The server must accept it for read access.
+The crew-era services (Work, Bot, WorkItem, Crew) live in `src/mock/ops.ts` (data) and `src/mock/opsTransport.ts`
+(handlers, including a streaming `WatchBoard`). Seed: a work ledger goal on *Invoice reminder emails* with a task in
+every column (Verifier evidence, a failed check, a sign-off), a crew goal driven by the CI bot, six bots in every status
+with run history and costs, a pending bot change approval, and seven work items from GitLab, Teams and Jira with routing
+decisions. The scripted build also plans and checks a goal, so its conversation shows the board in place of the
+progress card. The mock keeps the server's permission rules, so role gating is real.
+
+Pick who you are with `?as=`: `requester` (default; a crew maintainer), `platform` (platform engineer, also an auditor)
+or `auditor`. It is kept for the tab in `sessionStorage`.
+
 * `RequestPromotion` sets `App.pending_approval_id`, which the app page renders as a live ApprovalPanel.
 * Notification `link` values are in-app paths (`/c/…`, `/approvals/…`, `/apps/…`).
 
@@ -167,3 +186,10 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
 * Audit loads one page (100 events); no "load more".
 * The A2A client keeps kagent's core streaming rules but not its re-attach/resend-on-refusal retry machinery.
 * Mock state resets on full reload.
+* **Work board**: the conversation finds its app by listing apps (no lookup of a session's goal or app). Verifier
+  screenshots are shown as content refs; there is no image URL to open them. Crew boards are not checked against crew
+  membership on screen; the server decides.
+* **Bots**: bot change approvals are recognised by their call (`bot_request_change` with `botId`), since `ActionKind`
+  has no bot change kind. Edit covers name, goal, model, triggers, memory and tool grants; schedules, heartbeat and
+  milestones are shown but not edited. Export downloads the YAML document `ExportBot` returns.
+* **Work items**: one page (100); no "load more".
