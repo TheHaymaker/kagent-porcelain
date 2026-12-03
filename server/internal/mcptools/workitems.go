@@ -68,6 +68,7 @@ func (t *Tools) replyToWorkItem(ctx context.Context, _ *mcp.CallToolRequest, in 
 	}
 	msg := writeback.ForWorkItem(item, in.Text, name)
 	msg.SessionID = bc.SessionID
+	msg.By.BotID = bc.Bot.ID
 	if c, err := t.Store.GetCrew(ctx, item.CrewID); err == nil {
 		msg.By.Crew = c.Slug // readers know a crew by its handle
 	}

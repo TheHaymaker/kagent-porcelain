@@ -187,7 +187,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	lessons.Crews = crews
-	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, Log: log}
+	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, CrewTools: crews, Log: log}
 	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
 	crews.BotCrew = botCrew(bots)
 	// The conductor starts task sessions as the goal's requester over

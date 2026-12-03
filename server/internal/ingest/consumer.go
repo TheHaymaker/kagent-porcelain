@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -219,7 +220,7 @@ func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, r
 		if res.Resumed {
 			verb = "resumed with"
 		}
-		c.record(ctx, store.AuditEvent{Type: ItemStarted, ActorID: writeback.BotPrincipal(rec.Bot), OnBehalfOfID: rec.DirectedBy,
+		c.record(ctx, store.AuditEvent{Type: ItemStarted, ActorID: writeback.BotPrincipal(cmp.Or(res.BotID, rec.Bot)), OnBehalfOfID: rec.DirectedBy,
 			SessionID: res.SessionID, Surface: rec.Source, Summary: fmt.Sprintf("%s %s %s %s: %s", rec.Bot, verb, rec.Source, rec.Kind, rec.Title),
 			Detail: c.detail(rec, map[string]any{"resumed": res.Resumed})})
 	}

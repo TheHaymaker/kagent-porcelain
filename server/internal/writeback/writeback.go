@@ -9,6 +9,7 @@
 package writeback
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -34,8 +35,11 @@ func BotPrincipal(bot string) string { return "bot:" + bot }
 
 // Attribution says who acted and for whom.
 type Attribution struct {
-	Bot  string
-	Crew string
+	Bot string
+	// BotID, when known, is how the audit trail names the bot (bot:<id>),
+	// matching the bots component; Bot (the name) is what readers see.
+	BotID string
+	Crew  string
 	// PersonID is the Workbench person who directed the work; empty when it
 	// arrived on its own (a pipeline failed, an alert fired).
 	PersonID string
@@ -121,7 +125,7 @@ func (w *Writer) Write(ctx context.Context, m Message) (string, error) {
 	} else {
 		ref, err = a.Post(ctx, m.Target.Ref, Compose(m))
 	}
-	ev := store.AuditEvent{ActorID: BotPrincipal(m.By.Bot), OnBehalfOfID: m.By.PersonID, SessionID: m.SessionID, Surface: m.Target.Source,
+	ev := store.AuditEvent{ActorID: BotPrincipal(cmp.Or(m.By.BotID, m.By.Bot)), OnBehalfOfID: m.By.PersonID, SessionID: m.SessionID, Surface: m.Target.Source,
 		Detail: map[string]any{"workItemId": m.WorkItemID, "crew": m.By.Crew, "target": m.Target.Ref, "attribution": m.By.Line()}}
 	if err != nil {
 		ev.Type, ev.Summary = Failed, fmt.Sprintf("%s could not reply on %s", m.By.Bot, m.Target.Source)
