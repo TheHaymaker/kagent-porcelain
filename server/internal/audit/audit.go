@@ -32,6 +32,7 @@ const (
 	LimitSet              = "usage.limit_set"
 	ComponentShown        = "component.shown"
 	ComponentAction       = "component.action"
+	ChainBroken           = "audit.chain_broken"
 )
 
 // Recorder appends audit events. A failure to record is logged loudly but does

@@ -14,7 +14,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/audit.proto.
  */
 export const file_workbench_v1_audit: GenFile = /*@__PURE__*/
-  fileDesc("Chh3b3JrYmVuY2gvdjEvYXVkaXQucHJvdG8SDHdvcmtiZW5jaC52MSK2AgoKQXVkaXRFdmVudBIKCgJpZBgBIAEoCRIoCgR0aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgR0eXBlGAMgASgJEiMKBWFjdG9yGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIqCgxvbl9iZWhhbGZfb2YYBSABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEhIKCnNlc3Npb25faWQYBiABKAkSDwoHdGFza19pZBgHIAEoCRIOCgZhcHBfaWQYCCABKAkSEwoLYXBwcm92YWxfaWQYCSABKAkSDwoHc3VtbWFyeRgKIAEoCRInCgZkZXRhaWwYCyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg8KB3N1cmZhY2UYDCABKAki4gEKFkxpc3RBdWRpdEV2ZW50c1JlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIOCgZhcHBfaWQYAiABKAkSEAoIYWN0b3JfaWQYAyABKAkSEwoLdHlwZV9wcmVmaXgYBCABKAkSKQoFc2luY2UYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBInCgRwYWdlGAcgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0Im0KF0xpc3RBdWRpdEV2ZW50c1Jlc3BvbnNlEigKBmV2ZW50cxgBIAMoCzIYLndvcmtiZW5jaC52MS5BdWRpdEV2ZW50EigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlMm4KDEF1ZGl0U2VydmljZRJeCg9MaXN0QXVkaXRFdmVudHMSJC53b3JrYmVuY2gudjEuTGlzdEF1ZGl0RXZlbnRzUmVxdWVzdBolLndvcmtiZW5jaC52MS5MaXN0QXVkaXRFdmVudHNSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chh3b3JrYmVuY2gvdjEvYXVkaXQucHJvdG8SDHdvcmtiZW5jaC52MSLXAgoKQXVkaXRFdmVudBIKCgJpZBgBIAEoCRIoCgR0aW1lGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgR0eXBlGAMgASgJEiMKBWFjdG9yGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIqCgxvbl9iZWhhbGZfb2YYBSABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEhIKCnNlc3Npb25faWQYBiABKAkSDwoHdGFza19pZBgHIAEoCRIOCgZhcHBfaWQYCCABKAkSEwoLYXBwcm92YWxfaWQYCSABKAkSDwoHc3VtbWFyeRgKIAEoCRInCgZkZXRhaWwYCyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg8KB3N1cmZhY2UYDCABKAkSEQoJcHJldl9oYXNoGA0gASgJEgwKBGhhc2gYDiABKAkiKAoLQ2hhaW5BbmNob3ISCwoDc2VxGAEgASgDEgwKBGhhc2gYAiABKAkiQAoSVmVyaWZ5Q2hhaW5SZXF1ZXN0EioKB2FuY2hvcnMYASADKAsyGS53b3JrYmVuY2gudjEuQ2hhaW5BbmNob3IilwEKE1ZlcmlmeUNoYWluUmVzcG9uc2USCgoCb2sYASABKAgSDwoHY2hlY2tlZBgCIAEoAxIQCghoZWFkX3NlcRgDIAEoAxIRCgloZWFkX2hhc2gYBCABKAkSFQoNYnJva2VuX2F0X3NlcRgFIAEoAxIXCg9icm9rZW5fZXZlbnRfaWQYBiABKAkSDgoGcmVhc29uGAcgASgJIuIBChZMaXN0QXVkaXRFdmVudHNSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSDgoGYXBwX2lkGAIgASgJEhAKCGFjdG9yX2lkGAMgASgJEhMKC3R5cGVfcHJlZml4GAQgASgJEikKBXNpbmNlGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIpCgV1bnRpbBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJwoEcGFnZRgHIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJtChdMaXN0QXVkaXRFdmVudHNSZXNwb25zZRIoCgZldmVudHMYASADKAsyGC53b3JrYmVuY2gudjEuQXVkaXRFdmVudBIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZTLCAQoMQXVkaXRTZXJ2aWNlEl4KD0xpc3RBdWRpdEV2ZW50cxIkLndvcmtiZW5jaC52MS5MaXN0QXVkaXRFdmVudHNSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkxpc3RBdWRpdEV2ZW50c1Jlc3BvbnNlElIKC1ZlcmlmeUNoYWluEiAud29ya2JlbmNoLnYxLlZlcmlmeUNoYWluUmVxdWVzdBohLndvcmtiZW5jaC52MS5WZXJpZnlDaGFpblJlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.AuditEvent
@@ -83,6 +83,19 @@ export type AuditEvent = Message<"workbench.v1.AuditEvent"> & {
    * @generated from field: string surface = 12;
    */
   surface: string;
+
+  /**
+   * This event's link in the tamper-evident chain, hex-encoded SHA-256:
+   * the hash of the event before it, and this event's own hash.
+   *
+   * @generated from field: string prev_hash = 13;
+   */
+  prevHash: string;
+
+  /**
+   * @generated from field: string hash = 14;
+   */
+  hash: string;
 };
 
 /**
@@ -91,6 +104,109 @@ export type AuditEvent = Message<"workbench.v1.AuditEvent"> & {
  */
 export const AuditEventSchema: GenMessage<AuditEvent> = /*@__PURE__*/
   messageDesc(file_workbench_v1_audit, 0);
+
+/**
+ * A link whose hash was kept outside Workbench's database, such as the hash
+ * column of the BigQuery export.
+ *
+ * @generated from message workbench.v1.ChainAnchor
+ */
+export type ChainAnchor = Message<"workbench.v1.ChainAnchor"> & {
+  /**
+   * @generated from field: int64 seq = 1;
+   */
+  seq: bigint;
+
+  /**
+   * Hex-encoded SHA-256.
+   *
+   * @generated from field: string hash = 2;
+   */
+  hash: string;
+};
+
+/**
+ * Describes the message workbench.v1.ChainAnchor.
+ * Use `create(ChainAnchorSchema)` to create a new message.
+ */
+export const ChainAnchorSchema: GenMessage<ChainAnchor> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_audit, 1);
+
+/**
+ * @generated from message workbench.v1.VerifyChainRequest
+ */
+export type VerifyChainRequest = Message<"workbench.v1.VerifyChainRequest"> & {
+  /**
+   * Optional. Hashes recorded elsewhere to compare against; without them the
+   * check proves the chain is self-consistent, not that it was never rewritten
+   * as a whole.
+   *
+   * @generated from field: repeated workbench.v1.ChainAnchor anchors = 1;
+   */
+  anchors: ChainAnchor[];
+};
+
+/**
+ * Describes the message workbench.v1.VerifyChainRequest.
+ * Use `create(VerifyChainRequestSchema)` to create a new message.
+ */
+export const VerifyChainRequestSchema: GenMessage<VerifyChainRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_audit, 2);
+
+/**
+ * @generated from message workbench.v1.VerifyChainResponse
+ */
+export type VerifyChainResponse = Message<"workbench.v1.VerifyChainResponse"> & {
+  /**
+   * True when every link, the recorded head and every anchor checked out.
+   *
+   * @generated from field: bool ok = 1;
+   */
+  ok: boolean;
+
+  /**
+   * @generated from field: int64 checked = 2;
+   */
+  checked: bigint;
+
+  /**
+   * The last event walked.
+   *
+   * @generated from field: int64 head_seq = 3;
+   */
+  headSeq: bigint;
+
+  /**
+   * @generated from field: string head_hash = 4;
+   */
+  headHash: string;
+
+  /**
+   * The first event that failed, when the break is at an event.
+   *
+   * @generated from field: int64 broken_at_seq = 5;
+   */
+  brokenAtSeq: bigint;
+
+  /**
+   * @generated from field: string broken_event_id = 6;
+   */
+  brokenEventId: string;
+
+  /**
+   * What failed, in words.
+   *
+   * @generated from field: string reason = 7;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message workbench.v1.VerifyChainResponse.
+ * Use `create(VerifyChainResponseSchema)` to create a new message.
+ */
+export const VerifyChainResponseSchema: GenMessage<VerifyChainResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_audit, 3);
 
 /**
  * @generated from message workbench.v1.ListAuditEventsRequest
@@ -137,7 +253,7 @@ export type ListAuditEventsRequest = Message<"workbench.v1.ListAuditEventsReques
  * Use `create(ListAuditEventsRequestSchema)` to create a new message.
  */
 export const ListAuditEventsRequestSchema: GenMessage<ListAuditEventsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_audit, 1);
+  messageDesc(file_workbench_v1_audit, 4);
 
 /**
  * @generated from message workbench.v1.ListAuditEventsResponse
@@ -159,7 +275,7 @@ export type ListAuditEventsResponse = Message<"workbench.v1.ListAuditEventsRespo
  * Use `create(ListAuditEventsResponseSchema)` to create a new message.
  */
 export const ListAuditEventsResponseSchema: GenMessage<ListAuditEventsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_audit, 2);
+  messageDesc(file_workbench_v1_audit, 5);
 
 /**
  * AuditService reads the record of what was asked, allowed, refused and done.
@@ -175,6 +291,17 @@ export const AuditService: GenService<{
     methodKind: "unary";
     input: typeof ListAuditEventsRequestSchema;
     output: typeof ListAuditEventsResponseSchema;
+  },
+  /**
+   * Walks the whole hash chain over the audit trail (ADR 0013) and reports
+   * the first break. Auditors and platform engineers only.
+   *
+   * @generated from rpc workbench.v1.AuditService.VerifyChain
+   */
+  verifyChain: {
+    methodKind: "unary";
+    input: typeof VerifyChainRequestSchema;
+    output: typeof VerifyChainResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_audit, 0);

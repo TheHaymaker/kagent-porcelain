@@ -18,6 +18,10 @@ type UsageRecord struct {
 	CostMicros   int64
 	// RequestID makes a repeated report of the same call a no-op.
 	RequestID string
+	// CrewID and BotID attribute the call to a crew and its bot, from the
+	// gateway's virtual key, for per-crew budgets. Empty for a person's own use.
+	CrewID string
+	BotID  string
 }
 
 // RecordUsage stores a usage record. A repeated request ID is ignored.
@@ -25,9 +29,9 @@ func (s *Store) RecordUsage(ctx context.Context, u UsageRecord) error {
 	if u.Time.IsZero() {
 		u.Time = s.now()
 	}
-	_, err := s.pool.Exec(ctx, `INSERT INTO usage_record (time, person_id, session_id, app_id, model, input_tokens, output_tokens, cost_micros, request_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (request_id) WHERE request_id <> '' DO NOTHING`,
-		u.Time, u.PersonID, u.SessionID, u.AppID, u.Model, u.InputTokens, u.OutputTokens, u.CostMicros, u.RequestID)
+	_, err := s.pool.Exec(ctx, `INSERT INTO usage_record (time, person_id, session_id, app_id, model, input_tokens, output_tokens, cost_micros, request_id, crew_id, bot_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (request_id) WHERE request_id <> '' DO NOTHING`,
+		u.Time, u.PersonID, u.SessionID, u.AppID, u.Model, u.InputTokens, u.OutputTokens, u.CostMicros, u.RequestID, u.CrewID, u.BotID)
 	return mapErr(err)
 }
 

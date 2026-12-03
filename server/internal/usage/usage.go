@@ -39,16 +39,20 @@ func MonthStart(t time.Time) time.Time {
 }
 
 // Record stores one call's usage and warns the person if it took them over
-// a limit.
+// a limit. A crew's bot may spend with no person behind the call; that usage
+// is the crew's, and person limits do not apply to it.
 func (m *Meter) Record(ctx context.Context, u store.UsageRecord) error {
-	if u.PersonID == "" || u.Model == "" {
-		return fmt.Errorf("usage needs a person and a model")
+	if (u.PersonID == "" && u.CrewID == "") || u.Model == "" {
+		return fmt.Errorf("usage needs a person or a crew, and a model")
 	}
 	if u.InputTokens < 0 || u.OutputTokens < 0 || u.CostMicros < 0 {
 		return fmt.Errorf("usage cannot be negative")
 	}
 	if err := m.Store.RecordUsage(ctx, u); err != nil {
 		return err
+	}
+	if u.PersonID == "" {
+		return nil
 	}
 	status, err := m.Check(ctx, u.PersonID, nil)
 	if err == nil && status.Over && m.Notify != nil {

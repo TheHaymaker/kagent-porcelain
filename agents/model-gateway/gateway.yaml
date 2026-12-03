@@ -76,6 +76,12 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: {name: model-gateway, key: database-url}
+            # Usage reporter (workbench_usage.py). The secret is the same
+            # value as Workbench's hooks.usageSecretFile.
+            - name: WORKBENCH_USAGE_URL
+              value: http://workbench-hooks.workbench.svc.cluster.local:8090/hooks/usage
+            - name: WORKBENCH_USAGE_SECRET_FILE
+              value: /var/run/secrets/workbench/usage-secret
           readinessProbe:
             httpGet: {path: /health/readiness, port: http}
             periodSeconds: 10
@@ -92,10 +98,20 @@ spec:
             - name: config
               mountPath: /etc/litellm
               readOnly: true
+            - name: usage-secret
+              mountPath: /var/run/secrets/workbench
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: model-gateway-config
+        - name: usage-secret
+          secret:
+            secretName: model-gateway
+            items:
+              - {key: usage-secret, path: usage-secret}
+            # Without the key the reporter stays off and says so; the gateway still serves.
+            optional: true
 ---
 # Only kagent Actors' egress (through Substrate's egress gateway) and platform
 # operators may call the gateway. Adjust the namespace labels to where your
