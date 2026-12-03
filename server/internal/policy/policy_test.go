@@ -111,3 +111,29 @@ func TestGCPToolServerCatalog(t *testing.T) {
 		t.Error("creating a preview service is new spend")
 	}
 }
+
+func TestLibraryPublishIsOpenedDirectly(t *testing.T) {
+	p := Default("approvers")
+	p.Kinds = append(p.Kinds, KindPolicy{Kind: LibraryPublish, ApproverGroups: []string{"reviewers"}})
+	if err := p.Validate(); err != nil {
+		t.Fatalf("library_publish without rules: %v", err)
+	}
+	if !LibraryPublish.Valid() || !LibraryPublish.AlwaysAsk() || !LibraryPublish.Direct() || ProductionDeploy.Direct() {
+		t.Fatal("library_publish is a valid, always-ask, direct kind")
+	}
+	if p.Classify("library_publish", nil) != Ordinary {
+		t.Fatal("no tool call is classified as a library publish")
+	}
+	if r := p.Route(LibraryPublish, "alice"); r.MayDecide(Decider{ID: "alice", Groups: []string{"reviewers"}}) {
+		t.Fatal("the submitter decided their own publish")
+	}
+	bad := Default("approvers")
+	bad.Kinds = append(bad.Kinds, KindPolicy{Kind: LibraryPublish, Rules: []Rule{{Tools: []string{"*"}}}, ApproverGroups: []string{"x"}})
+	if bad.Validate() == nil {
+		t.Fatal("library_publish with rules accepted")
+	}
+	bad.Kinds[len(bad.Kinds)-1] = KindPolicy{Kind: LibraryPublish, RequesterMayDecide: true}
+	if bad.Validate() == nil {
+		t.Fatal("self-decided library_publish accepted")
+	}
+}

@@ -42,8 +42,10 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
@@ -165,6 +167,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder}
+	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, recorder, googleClient, log)
+	if err != nil {
+		return err
+	}
+	if lib != nil {
+		server.Library, tools.Library = lib, lib
+		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
+	}
 
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
 		Log: log, Ready: func(ctx context.Context) error { return pool.Ping(ctx) }}
@@ -189,6 +199,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			if err := m.Add(approval.Redeliver{Service: approvals, Interval: cfg.RedeliverInterval.D()}); err != nil {
 				return err
 			}
+			if lib != nil {
+				if err := m.Add(library.Reconciler{Service: lib, Interval: cfg.Library.ReconcileInterval.D()}); err != nil {
+					return err
+				}
+			}
 			if bq := cfg.Audit.BigQuery; bq != nil {
 				return m.Add(&audit.BigQueryExporter{Store: db, Client: googleClient(), Config: *bq, Log: log})
 			}
@@ -200,6 +215,46 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	group.Go(func() error { return app.Run(ctx, kcfg, opts) })
 	group.Go(func() error { return serveHooks(ctx, cfg.Hooks.BindAddress, hookHandler.ServeMux()) })
 	return group.Wait()
+}
+
+// newLibrary builds the Library from its configuration, or returns nil when
+// it is not configured.
+func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approvals *approval.Service, authorizer *authz.Authorizer,
+	validator *components.Validator, recorder audit.Recorder, googleClient func() *http.Client, log *slog.Logger) (*library.Service, error) {
+	lc := cfg.Library
+	if lc == nil {
+		return nil, nil
+	}
+	reviewers := lc.ReviewerGroups
+	if len(reviewers) == 0 {
+		reviewers = pol.For(policy.LibraryPublish).ApproverGroups
+	}
+	if len(reviewers) == 0 && cfg.DefaultApproverGroup != "" {
+		reviewers = []string{cfg.DefaultApproverGroup}
+	}
+	lib := &library.Service{Store: db, Approvals: approvals, Repository: lc.Repository, Audit: recorder,
+		IsPlatform:     func(groups []string) bool { return authorizer.Has(groups, authz.PlatformEngineer) },
+		Crews:          library.StaticCrews{PathTemplate: lc.GitOps.PathTemplate},
+		PlatformGroups: cfg.Authorization.PlatformGroups, ReviewerGroups: reviewers,
+		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}},
+		Log:   log}
+	if lc.InMemory {
+		log.Warn("library is in memory: versions are not pushed and installs open no merge requests")
+		lib.Pusher, lib.GitOps = &library.MemoryPusher{}, &library.MemoryGitOps{}
+		if lib.Repository == "" {
+			lib.Repository = "memory.invalid/workbench-library"
+		}
+		return lib, nil
+	}
+	lib.Pusher = &library.Registry{Client: googleClient()}
+	g := lc.GitOps.GitLab
+	token, err := readSecret(g.TokenFile)
+	if err != nil {
+		return nil, fmt.Errorf("library.gitops.gitlab.tokenFile: %w", err)
+	}
+	lib.GitOps = &library.GitLab{BaseURL: g.BaseURL, Project: g.Project, TargetBranch: g.TargetBranch, Token: token,
+		Client: &http.Client{Timeout: 30 * time.Second}}
+	return lib, nil
 }
 
 func serveHooks(ctx context.Context, addr string, h http.Handler) error {

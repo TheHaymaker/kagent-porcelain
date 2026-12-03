@@ -16,6 +16,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 )
@@ -66,6 +67,8 @@ type Config struct {
 		FCMProject string `json:"fcmProject,omitempty"`
 	} `json:"notifications"`
 	RedeliverInterval duration.Duration `json:"redeliverInterval"`
+	// Library is the definitions registry (ADR 0012); omitted, it is off.
+	Library *library.Config `json:"library,omitempty"`
 }
 
 // Load reads and validates a configuration file.
@@ -144,6 +147,9 @@ func (c *Config) Validate() error {
 		c.Production.Deployer = "log"
 	default:
 		add("production.deployer must be cloudrun or log")
+	}
+	if c.Library != nil {
+		errs = append(errs, c.Library.Validate()...)
 	}
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)

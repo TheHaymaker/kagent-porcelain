@@ -47,6 +47,10 @@ type Service struct {
 	Audit    audit.Recorder
 	Notify   Notifier
 	Promoter Promoter
+	// Decided are told about every decision once it is recorded, for
+	// approvals whose effect lives elsewhere (a Library publish). Each must
+	// also catch up on its own, since a crash can come between the two.
+	Decided []func(ctx context.Context, a store.Approval)
 	// CallbackURL is where kagent posts push notifications for watched tasks.
 	CallbackURL string
 	Log         *slog.Logger
@@ -405,6 +409,9 @@ func (s *Service) Decide(ctx context.Context, c identity.Caller, d Decision) (st
 		if _, err := s.Promoter.Promote(ctx, decided); err != nil {
 			s.log().ErrorContext(ctx, "promotion after approval failed", "approval", a.ID, "error", err)
 		}
+	}
+	for _, f := range s.Decided {
+		f(ctx, decided)
 	}
 	if onBehalf != "" {
 		s.Notify.Notify(ctx, []string{a.RequesterID}, notify.Notice{Kind: notify.ApprovalDecided,

@@ -1,0 +1,98 @@
+package api
+
+import (
+	"context"
+	"testing"
+
+	"github.com/kagent-dev/kagent/go/core/pkg/auth"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/protobuf/types/known/structpb"
+
+	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
+)
+
+func TestLibraryMethodsHavePolicies(t *testing.T) {
+	p := MethodPolicies()
+	for m, want := range map[string]auth.AccessMode{
+		"CreateLibraryEntry": auth.AccessCreate, "ListLibraryEntries": auth.AccessRead, "GetLibraryEntry": auth.AccessRead,
+		"SubmitLibraryVersion": auth.AccessUpdate, "InstallLibraryVersion": auth.AccessUpdate, "RetireLibraryVersion": auth.AccessUpdate,
+	} {
+		if got := p["/workbench.v1.LibraryService/"+m]; got != want {
+			t.Errorf("%s: %v", m, got)
+		}
+	}
+}
+
+func TestLibraryOverAPI(t *testing.T) {
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	if _, err := srv.ListLibraryEntries(ctx, &wb.ListLibraryEntriesRequest{}); code(err) != codes.Unimplemented {
+		t.Fatalf("unconfigured library: %v", err)
+	}
+	gitops := &library.MemoryGitOps{}
+	srv.Library = &library.Service{Store: s, Approvals: srv.Approvals, Pusher: &library.MemoryPusher{}, GitOps: gitops, Audit: srv.Audit,
+		Repository: "registry.example.com/library", Crews: library.StaticCrews{}, PlatformGroups: []string{"platform"},
+		ReviewerGroups: []string{"approvers"}, IsPlatform: func(g []string) bool { return srv.Authz.Has(g, "platform") }}
+	srv.Approvals.Decided = append(srv.Approvals.Decided, srv.Library.ApprovalDecided)
+
+	e, err := srv.CreateLibraryEntry(ctx, &wb.CreateLibraryEntryRequest{Kind: wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_WORKFLOW, Name: "ci-watcher",
+		Description: "Watches CI", Scope: wb.LibraryScope_LIBRARY_SCOPE_CREW, ScopeId: "payments"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Entry.Owner.GetId() != "alice" || e.Entry.Scope != wb.LibraryScope_LIBRARY_SCOPE_CREW {
+		t.Fatalf("entry: %v", e.Entry)
+	}
+	if _, err := srv.CreateLibraryEntry(ctx, &wb.CreateLibraryEntryRequest{Kind: wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_UNSPECIFIED, Name: "x",
+		Scope: wb.LibraryScope_LIBRARY_SCOPE_PERSONAL}); code(err) != codes.InvalidArgument {
+		t.Fatalf("no kind: %v", err)
+	}
+	manifest, _ := structpb.NewStruct(map[string]any{"description": "Classify failed pipelines", "bot": "ci-watcher", "agent": "ci-watcher",
+		"trigger": map[string]any{"source": "gitlab", "events": []any{"pipeline_failed"}}, "steps": []any{map[string]any{"name": "read", "instruction": "Read the log"}},
+		"verification": map[string]any{"kind": "reviewer"}, "writeBack": map[string]any{"target": "merge_request_note"}})
+	v, err := srv.CreateLibraryVersion(ctx, &wb.CreateLibraryVersionRequest{EntryId: e.Entry.Id, Semver: "1.0.0", Manifest: manifest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := srv.SubmitLibraryVersion(ctx, &wb.SubmitLibraryVersionRequest{VersionId: v.Version.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sub.Version.Status != wb.LibraryVersionStatus_LIBRARY_VERSION_STATUS_IN_REVIEW || sub.Approval.CallerMayDecide || sub.Approval.Id == "" {
+		t.Fatalf("submit: %v", sub)
+	}
+	if _, err := srv.Decide(ctx, &wb.DecideRequest{ApprovalId: sub.Approval.Id, Approved: true}); code(err) != codes.PermissionDenied {
+		t.Fatalf("author approved own publish: %v", err)
+	}
+	*as = identity.Caller{ID: "bob", Groups: []string{"requesters", "approvers"}}
+	if _, err := srv.Decide(ctx, &wb.DecideRequest{ApprovalId: sub.Approval.Id, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := srv.GetLibraryEntry(ctx, &wb.GetLibraryEntryRequest{Id: e.Entry.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Entry.LatestPublished.GetPublishedBy().GetId() != "bob" || got.Entry.LatestPublished.Manifest.AsMap()["bot"] != "ci-watcher" {
+		t.Fatalf("published: %v", got.Entry.LatestPublished)
+	}
+	inst, err := srv.InstallLibraryVersion(ctx, &wb.InstallLibraryVersionRequest{VersionId: v.Version.Id, CrewId: "payments"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inst.Install.MergeRequestUrl == "" || inst.Install.Status != wb.LibraryInstallStatus_LIBRARY_INSTALL_STATUS_OPENED {
+		t.Fatalf("install: %v", inst)
+	}
+	if _, err := srv.InstallLibraryVersion(ctx, &wb.InstallLibraryVersionRequest{VersionId: v.Version.Id, CrewId: "other"}); code(err) != codes.PermissionDenied {
+		t.Fatalf("crew entry installed into another crew: %v", err)
+	}
+	list, err := srv.ListLibraryInstalls(ctx, &wb.ListLibraryInstallsRequest{CrewId: "payments"})
+	if err != nil || len(list.Installs) != 1 {
+		t.Fatalf("installs: %v %v", err, list)
+	}
+	if _, err := srv.RetireLibraryVersion(ctx, &wb.RetireLibraryVersionRequest{VersionId: v.Version.Id}); code(err) != codes.PermissionDenied {
+		t.Fatalf("bob retired alice's version: %v", err)
+	}
+}
