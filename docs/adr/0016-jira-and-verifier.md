@@ -168,7 +168,9 @@ screenshot per result, and answers with one JSON object:
   ledger's job.
 - browser-mcp is one replica with in-memory sessions; a restart drops open
   sessions, and the Verifier starts again from `browser_open_page`.
-- Not done: `up.sh` does not yet build or deploy jira-mcp and browser-mcp or
-  create `wb-verifier`; the IAP audience for Cloud Run's direct IAP
+- `up.sh images` builds jira-mcp and browser-mcp; `up.sh tools` deploys
+  browser-mcp as `wb-verifier` (created there, with Workload Identity),
+  passes it to cloudrun-mcp, and deploys jira-mcp when Jira is configured.
+- Not done: the IAP audience for Cloud Run's direct IAP
   integration is assumed to be the preview origin and is configurable if
   not; nothing here ran against real Jira, IAP or a cluster.

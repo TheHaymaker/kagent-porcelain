@@ -29,12 +29,22 @@ controller:
     - name: workbench-secrets
       secret:
         secretName: workbench-secrets
+    # The work-ingestion receivers' secrets (ADR 0009). The server reads the
+    # same ingest configuration as the always-on receivers, so it mounts
+    # them at the same path.
+    - name: workbench-ingest
+      secret:
+        secretName: workbench-ingest
+        optional: true
   volumeMounts:
     - name: workbench-config
       mountPath: /etc/workbench
       readOnly: true
     - name: workbench-secrets
       mountPath: /var/run/secrets/workbench
+      readOnly: true
+    - name: workbench-ingest
+      mountPath: /var/run/secrets/workbench-ingest
       readOnly: true
   envFrom:
     - secretRef:

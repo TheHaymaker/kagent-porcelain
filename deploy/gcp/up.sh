@@ -17,13 +17,25 @@
 #                    the web app signs in with Google's own button; with
 #                    WORKBENCH_CLI_CLIENT_ID (a "TVs and Limited Input"
 #                    OAuth client) `wb login` works too (ADR 0014)
+#                    With TEAMS_BOT_APP_ID, TEAMS_TENANT_ID and TEAMS_APP_PASSWORD
+#                    (workbench or expose) the Teams bot is on (ADR 0015);
+#                    WORKBENCH_INGEST_RANGES narrows who may post webhooks
 #   up.sh unexpose   back to private (port-forward) with the smoke test's issuer
 #   up.sh gitlab-find  list GitLab connections Google Cloud holds (read-only)
 #   up.sh gitlab-check what GITLAB_TOKEN acts as and can reach (read-only)
 #   up.sh gitlab-setup GitLab group, apps/templates subgroups, scaffolds
 #   up.sh gitlab-republish  the same, replacing the template projects' files with scaffolds/
 #   up.sh tools      builds repo, buckets, service accounts and the builder's
-#                    tool servers (needs gitlab-setup)
+#                    tool servers, browser-mcp for the Verifier, and jira-mcp
+#                    with JIRA_BASE_URL/JIRA_USER/JIRA_TOKEN/JIRA_ALLOWED_PROJECTS
+#                    (needs gitlab-setup)
+#   up.sh platform   Google Cloud resources for crews, work ingestion, the
+#                    audit export, the Library and lessons: the server's own
+#                    service account, Pub/Sub, BigQuery (and its schema
+#                    migration), Artifact Registry (ADRs 0007-0013); run
+#                    workbench afterwards
+#   up.sh gateway    the model gateway (LiteLLM) for crews' keys and lessons'
+#                    embeddings; run workbench afterwards
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
@@ -42,6 +54,8 @@
 #   MODEL_PROVIDER / its API key, for kagent's default model (optional; the
 #   smoke test brings its own scripted model)
 #   GEMINI_MODEL=<first of GEMINI_CANDIDATES that answers>
+#   CREW_PROJECT=<PROJECT_ID>, where crews' service accounts live
+#   BUNDLED_POSTGRES_IMAGE (pgvector), LITELLM_IMAGE (pin by digest)
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -51,6 +65,9 @@ STATE="$ROOT/deploy/gcp/.state"
 KAGENT_COMMIT=558e3d761d8ed2b0d23bfef1867a9d1915210121
 KAGENT_CHART_VERSION=1.0.1
 SUBSTRATE_CHART_VERSION=1.0.0
+# kagent's bundled PostgreSQL with pgvector (the image kagent's own database
+# tests use). PostgreSQL 18, as kagent's default image.
+BUNDLED_POSTGRES_IMAGE=${BUNDLED_POSTGRES_IMAGE:-pgvector/pgvector:pg18-trixie}
 
 : "${PROJECT_ID:?set PROJECT_ID to the GCP test project}"
 REGION=${REGION:-us-central1}
@@ -215,6 +232,10 @@ connection:
   namespace: $NAMESPACE
 install:
   defaultModelProvider: $provider
+  # kagent's default (postgres:18-alpine) has no pgvector, which lessons
+  # need (ADR 0011). Same major version, so an existing data directory
+  # carries over.
+  bundledPostgresImage: $BUNDLED_POSTGRES_IMAGE
   kagent:
     version: $KAGENT_CHART_VERSION
     valuesFiles: [$1]
@@ -272,22 +293,33 @@ phase_workbench() {
     mkdir -p "$secrets/smoke"
     (cd "$ROOT/server" && go run ./cmd/workbench-smoke keys -dir "$secrets/smoke")
   fi
+  load_platform
+  load_teams
+  # Credentials up.sh does not keep in its state directory (they come from
+  # the deploy environment) pass through a temporary directory.
+  CARRY=$(mktemp -d "$STATE/carry.XXXXXX"); chmod 700 "$CARRY"
+  trap 'rm -rf "$CARRY"' RETURN
+  platform_secrets
   kubectl -n "$NAMESPACE" create secret generic workbench-secrets --dry-run=client -o yaml \
     --from-file=internal-key="$secrets/internal-key" --from-file=usage-secret="$secrets/usage-secret" \
-    --from-file=smoke-jwks.json="$secrets/smoke/jwks.json" | kubectl apply -f -
+    --from-file=smoke-jwks.json="$secrets/smoke/jwks.json" ${SECRET_ARGS[@]+"${SECRET_ARGS[@]}"} | kubectl apply -f -
   kubectl -n "$NAMESPACE" create secret generic workbench-push-signing --dry-run=client -o yaml \
     --from-file=private-key.pem="$secrets/push-private-key.pem" | kubectl apply -f -
 
   say "Workbench configuration"
   load_exposure
+  WAKER_ON=
+  has_pool "$SYSTEM_POOL" && has_pool "$WORKLOAD_POOL" && WAKER_ON=1
   cat > "$STATE/workbench-values.yaml" <<V
 kagent: {release: kagent, fullname: kagent}
 web:
   image: $REGISTRY/workbench-web:$TAG
 $(web_values)
 $(waker_values)
+$(chart_platform_values)
 config:
 $(identity_values)
+$(teams_issuer)
     internalKeyFile: /var/run/secrets/workbench/internal-key
   authorization:
     platformGroups: [workbench-platform]
@@ -304,11 +336,28 @@ $(identity_values)
     # Promotions are recorded but nothing is deployed until a production
     # project is configured.
     deployer: log
+$(platform_config)
 V
-  helm upgrade --install workbench "$ROOT/deploy/helm/workbench" -n "$NAMESPACE" -f "$STATE/workbench-values.yaml"
+  helm upgrade --install workbench "$ROOT/deploy/helm/workbench" -n "$NAMESPACE" -f "$STATE/workbench-values.yaml" \
+    --set-file routingRules="$ROOT/deploy/routing/rules.yaml"
+
+  say "pgvector in kagent's bundled PostgreSQL (lessons, ADR 0011)"
+  # A cluster installed before the pgvector image: move the database to it
+  # now (the same PostgreSQL major version, so the data directory carries
+  # over), before the grants install the extension. kagent install sets the
+  # same image from now on.
+  local dbimage
+  dbimage=$(kubectl -n "$NAMESPACE" get deploy kagent-postgresql -o jsonpath='{.spec.template.spec.containers[?(@.name=="postgresql")].image}' 2>/dev/null || true)
+  if [[ -n $dbimage && $dbimage != "$BUNDLED_POSTGRES_IMAGE" ]]; then
+    echo "  $dbimage -> $BUNDLED_POSTGRES_IMAGE"
+    kubectl -n "$NAMESPACE" set image deploy/kagent-postgresql "*=$BUNDLED_POSTGRES_IMAGE" >/dev/null
+    kubectl -n "$NAMESPACE" rollout status deploy/kagent-postgresql --timeout 5m
+  else
+    echo "  ${dbimage:-no bundled database found}"
+  fi
 
   say "Database grants for Workbench's schema"
-  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=postgresql -o name 2>/dev/null | head -1)
+  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name 2>/dev/null | head -1)
   [[ -n $pg ]] || pg=$(kubectl -n "$NAMESPACE" get pod -o name | grep postgresql | head -1)
   [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
   kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
@@ -318,15 +367,25 @@ V
   cat > "$STATE/kagent-workbench.yaml" <<V
 controller:
   image: {registry: "${REGION}-docker.pkg.dev", repository: "${PROJECT_ID}/workbench/workbench-server", tag: "$TAG"}
-  serviceAccount: {annotations: {}}
+  serviceAccount: {annotations: {$( [[ -n $PLATFORM ]] && printf 'iam.gke.io/gcp-service-account: %s' "$SERVER_GSA" )}}
 config:
   push: {issuer: $PUSH_ISSUER, allowHttp: true, allowPrivateNetworks: true}
 ui: {externalUrl: ""}
 V
   kagent_install "$ROOT/deploy/helm/values-workbench.yaml,$STATE/kagent-workbench.yaml"
+  # The server reads its configuration at start, and kagent's chart does not
+  # restart it when Workbench's ConfigMap changes; do that here.
+  local sum
+  sum=$(kubectl -n "$NAMESPACE" get configmap workbench-config -o jsonpath='{.data}' | openssl dgst -sha256 | awk '{print $NF}')
+  if [[ -s $STATE/workbench-config.sha256 && $(<"$STATE/workbench-config.sha256") != "$sum" ]]; then
+    kubectl -n "$NAMESPACE" rollout restart deploy/kagent-controller
+  fi
+  echo "$sum" > "$STATE/workbench-config.sha256"
   kubectl -n "$NAMESPACE" rollout status deploy -l app.kubernetes.io/component=controller --timeout 10m
   kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "REVOKE UPDATE, DELETE, TRUNCATE ON workbench.audit_event FROM kagent_readwrite"' || true
+  [[ -z $PLATFORM ]] || kubectl -n "$NAMESPACE" rollout status deploy/workbench-ingest --timeout 5m
   echo "Workbench is running in place of kagent's controller."
+  [[ -z $PLATFORM ]] || platform_notes
 }
 
 phase_smoke() {
@@ -517,6 +576,467 @@ phase_model() {
   fi
 }
 
+# --- Crews, ingestion, audit export, Library, lessons, Teams (ADRs 0007-0016)
+# up.sh platform makes the Google Cloud resources the server's newer parts
+# use, and up.sh gateway runs the model gateway. Each records what it made
+# in the private state directory; up.sh workbench then configures exactly
+# what exists, so a cluster without them keeps working as before.
+SERVER_GSA="workbench-server@${PROJECT_ID}.iam.gserviceaccount.com"
+VERIFIER_GSA="wb-verifier@${PROJECT_ID}.iam.gserviceaccount.com"
+WORK_TOPIC=workbench-work-items
+WORK_SUBSCRIPTION=workbench-work-items-consumer
+WORK_DEAD_LETTER=workbench-work-items-dead
+AUDIT_DATASET=${AUDIT_DATASET:-workbench_audit}
+AUDIT_TABLE=${AUDIT_TABLE:-events}
+LIBRARY_REPOSITORY=workbench-library
+PLATFORM_ENV="$STATE/secrets/platform.env"
+TEAMS_ENV="$STATE/secrets/teams.env"
+GATEWAY_URL="http://model-gateway.workbench-system.svc.cluster.local:4000"
+# LiteLLM's image that runs as a non-root user. Pin a tested digest with
+# LITELLM_IMAGE=ghcr.io/berriai/litellm-non_root@sha256:...
+LITELLM_IMAGE=${LITELLM_IMAGE:-ghcr.io/berriai/litellm-non_root:main-stable}
+LESSONS_EMBEDDING_MODEL=text-embedding-005
+LESSONS_CHAT_MODEL=gemini-2.5-flash
+INGEST_SECRETS=(gitlab-token jira-secret cloudmonitoring-token grafana-secret)
+PLATFORM=
+TEAMS=
+
+# wi_principal names a Kubernetes service account's own Workload Identity
+# principal, for granting Google roles to it directly.
+wi_principal() {
+  local number
+  number=$(gc projects describe "$PROJECT_ID" --format 'value(projectNumber)')
+  echo "principal://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/$PROJECT_ID.svc.id.goog/subject/ns/$1/sa/$2"
+}
+
+# controller_ksa is the Kubernetes service account kagent's controller, and
+# so the Workbench server, runs as.
+controller_ksa() {
+  local sa
+  sa=$(kubectl -n "$NAMESPACE" get deploy kagent-controller -o jsonpath='{.spec.template.spec.serviceAccountName}' 2>/dev/null || true)
+  echo "${sa:-kagent-controller}"
+}
+
+load_platform() {
+  PLATFORM=
+  local given=${CREW_PROJECT:-}
+  if [[ -s $PLATFORM_ENV ]]; then
+    # shellcheck disable=SC1090
+    source "$PLATFORM_ENV"
+    PLATFORM=1
+  fi
+  # A project given now wins over the one recorded by an earlier run.
+  CREW_PROJECT=${given:-${CREW_PROJECT:-$PROJECT_ID}}
+  if [[ -s $STATE/secrets/gitlab.env ]]; then
+    # shellcheck disable=SC1091
+    source "$STATE/secrets/gitlab.env"
+  fi
+}
+
+# load_teams keeps the Teams bot's IDs (not secret) given once, as
+# TEAMS_BOT_APP_ID and TEAMS_TENANT_ID; its password comes from the deploy
+# environment (TEAMS_APP_PASSWORD) or stays in the cluster.
+load_teams() {
+  TEAMS=
+  if [[ -n ${TEAMS_BOT_APP_ID:-} && -n ${TEAMS_TENANT_ID:-} ]]; then
+    mkdir -p "$STATE/secrets"
+    (umask 077; printf 'TEAMS_BOT_APP_ID=%q\nTEAMS_TENANT_ID=%q\n' "$TEAMS_BOT_APP_ID" "$TEAMS_TENANT_ID" > "$TEAMS_ENV")
+  fi
+  if [[ -s $TEAMS_ENV ]]; then
+    # shellcheck disable=SC1090
+    source "$TEAMS_ENV"
+    TEAMS=1
+  fi
+}
+
+# carry_secret writes a credential up.sh does not keep to $CARRY/$1: from
+# the environment variable named $2 if it is set, otherwise from the same
+# key of the cluster's workbench-secrets. It fails when neither has it.
+carry_secret() {
+  local key=$1 var=$2 out="$CARRY/$1"
+  if [[ -n ${!var:-} ]]; then
+    [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::${!var}"
+    (umask 077; printf '%s' "${!var}" > "$out")
+  else
+    (umask 077; kubectl -n "$NAMESPACE" get secret workbench-secrets -o go-template="{{index .data \"$key\" | base64decode}}" \
+      > "$out" 2>/dev/null) || true
+    [[ $(<"$out") != "<no value>" ]] || : > "$out"
+  fi
+  [[ -s $out ]]
+}
+
+# platform_secrets adds the newer parts' credentials to SECRET_ARGS (for
+# workbench-secrets) and writes the ingest receivers' own Secret.
+platform_secrets() {
+  local secrets="$STATE/secrets"
+  SECRET_ARGS=()
+  HAVE_GATEWAY='' HAVE_LESSONS_KEY='' HAVE_GITOPS='' HAVE_TEAMS_PASSWORD='' HAVE_JIRA_POLL=''
+  if [[ -s $secrets/litellm-master-key ]]; then
+    SECRET_ARGS+=(--from-file=litellm-master-key="$secrets/litellm-master-key"); HAVE_GATEWAY=1
+  fi
+  if [[ -s $secrets/gateway-key ]]; then
+    SECRET_ARGS+=(--from-file=gateway-key="$secrets/gateway-key"); HAVE_LESSONS_KEY=1
+  fi
+  if [[ -n $PLATFORM && -n ${GITLAB_GITOPS_PROJECT:-} ]] && carry_secret gitops-token GITLAB_TOKEN; then
+    SECRET_ARGS+=(--from-file=gitops-token="$CARRY/gitops-token"); HAVE_GITOPS=1
+  fi
+  if [[ -n $TEAMS ]] && carry_secret teams-app-password TEAMS_APP_PASSWORD; then
+    SECRET_ARGS+=(--from-file=teams-app-password="$CARRY/teams-app-password"); HAVE_TEAMS_PASSWORD=1
+  fi
+  [[ -z $TEAMS || -n $HAVE_TEAMS_PASSWORD ]] || die "the Teams bot needs TEAMS_APP_PASSWORD (its client secret) once"
+  if [[ -n $PLATFORM && -n ${JIRA_BASE_URL:-} && -n ${JIRA_USER:-} && -n ${JIRA_POLL_JQL:-} ]] &&
+    carry_secret ingest-jira-token JIRA_TOKEN; then
+    SECRET_ARGS+=(--from-file=ingest-jira-token="$CARRY/ingest-jira-token"); HAVE_JIRA_POLL=1
+  fi
+  [[ -n $PLATFORM ]] || return 0
+  # Each source's webhook secret, generated once; configure them at the
+  # sources (up.sh prints where).
+  local name args=()
+  mkdir -p "$secrets/ingest"; chmod 700 "$secrets/ingest"
+  for name in "${INGEST_SECRETS[@]}"; do
+    [[ -s $secrets/ingest/$name ]] || (umask 077; printf '%s' "$(openssl rand -hex 32)" > "$secrets/ingest/$name")
+    args+=(--from-file="$name=$secrets/ingest/$name")
+  done
+  kubectl -n "$NAMESPACE" create secret generic workbench-ingest --dry-run=client -o yaml "${args[@]}" | kubectl apply -f -
+}
+
+# chart_platform_values are the Workbench chart's values for the newer parts.
+chart_platform_values() {
+  if [[ -n $PLATFORM ]]; then
+    cat <<W
+ingest:
+  enabled: true
+  image: $REGISTRY/workbench-ingest:$TAG
+$( [[ -n $EXPOSED ]] && printf '  gke: {securityPolicy: workbench-ingest}\n' )
+crews: {rbac: true}
+W
+  fi
+  [[ -z $TEAMS ]] || printf 'messaging: {enabled: true}\n'
+}
+
+# teams_issuer adds the linked Microsoft issuer Teams users present
+# (deploy/teams/README.md), under config.identity.issuers.
+teams_issuer() {
+  [[ -n $TEAMS ]] || return 0
+  cat <<W
+      - kind: linked
+        url: https://login.microsoftonline.com/$TEAMS_TENANT_ID/v2.0
+        audiences: ["${TEAMS_LINK_AUDIENCE:-$TEAMS_BOT_APP_ID}"]
+        subjectClaim: oid
+        surface: teams
+W
+}
+
+# platform_config is the Workbench configuration for what platform and
+# gateway made, under config.
+platform_config() {
+  if [[ -n $PLATFORM ]]; then
+    cat <<W
+  # Crews (ADR 0007): crew-<slug> namespaces, service accounts, keys.
+  crews:
+    kubernetes: true
+    gcpProject: $CREW_PROJECT
+$( [[ -n $HAVE_GATEWAY ]] && printf '    liteLLM:\n      url: %s\n      masterKeyFile: /var/run/secrets/workbench/litellm-master-key\n' "$GATEWAY_URL" )
+  # Work ingestion (ADR 0009). The receivers also run on their own on the
+  # always-on pool (workbench-ingest); public webhooks reach only those.
+  ingest:
+    routingRulesFile: /etc/workbench/routing-rules.yaml
+    queue: pubsub
+    pubsub:
+      project: $PROJECT_ID
+      topic: $WORK_TOPIC
+      subscription: $WORK_SUBSCRIPTION
+$( [[ -n $WAKER_ON ]] && printf '    wakerUrl: http://workbench-waker.%s.svc.cluster.local:8081/activity\n' "$NAMESPACE" )
+    gitlab: {tokenFile: /var/run/secrets/workbench-ingest/gitlab-token}
+    jira:
+      secretFile: /var/run/secrets/workbench-ingest/jira-secret
+$( [[ -n $HAVE_JIRA_POLL ]] && printf '      pollJql: %s\n      pollInterval: 5m\n      baseUrl: %s\n      email: %s\n      tokenFile: /var/run/secrets/workbench/ingest-jira-token\n' \
+  "$(printf '%s' "$JIRA_POLL_JQL" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')" "$JIRA_BASE_URL" "$JIRA_USER" )
+    cloudMonitoring: {tokenFile: /var/run/secrets/workbench-ingest/cloudmonitoring-token}
+    grafana: {secretFile: /var/run/secrets/workbench-ingest/grafana-secret}
+  # Every audit event, with its hash-chain link, copied to BigQuery (ADR 0013).
+  audit:
+    bigQuery:
+      project: $PROJECT_ID
+      dataset: $AUDIT_DATASET
+      table: $AUDIT_TABLE
+      interval: 30s
+W
+    if [[ -n $HAVE_GITOPS ]]; then
+      cat <<W
+  # The Library (ADR 0012): organisation entries reviewed by the platform group.
+  library:
+    repository: ${REGION}-docker.pkg.dev/$PROJECT_ID/$LIBRARY_REPOSITORY
+    reviewerGroups: [workbench-platform]
+    gitops:
+      gitlab:
+        baseUrl: $GITLAB_BASE_URL
+        project: $GITLAB_GITOPS_PROJECT
+        targetBranch: main
+        tokenFile: /var/run/secrets/workbench/gitops-token
+      pathTemplate: "crews/{crew}"
+    reconcileInterval: 30s
+W
+    fi
+  fi
+  if [[ -n $HAVE_LESSONS_KEY ]]; then
+    cat <<W
+  # Lessons (ADR 0011): embeddings and merges through the model gateway.
+  lessons:
+    gateway:
+      url: $GATEWAY_URL/v1
+      apiKeyFile: /var/run/secrets/workbench/gateway-key
+      embeddingModel: $LESSONS_EMBEDDING_MODEL
+      chatModel: $LESSONS_CHAT_MODEL
+W
+  fi
+  if [[ -n $TEAMS ]]; then
+    cat <<W
+  # Full chat in Teams (ADR 0015), at /bot/teams/messages on the public host.
+  messaging:
+    bindAddress: ":8091"
+    defaultAgent: $NAMESPACE/workbench-builder
+    streamInterval: 3s
+    teams:
+      appId: $TEAMS_BOT_APP_ID
+      appPasswordFile: /var/run/secrets/workbench/teams-app-password
+      appTenant: $TEAMS_TENANT_ID
+      tenants: ["$TEAMS_TENANT_ID"]
+W
+  fi
+}
+
+# platform_notes says what is left for a person: pointing the sources at
+# the receivers, with the secrets up.sh generated.
+platform_notes() {
+  load_exposure
+  local base="https://${EXPOSE_HOST:-<public host after up.sh expose>}"
+  local s="$STATE/secrets/ingest"
+  cat <<M
+
+Work ingestion receivers (ADR 0009) are up. Point the sources at them; the
+secrets are in $s:
+  GitLab group webhook   $base/hooks/ingest/gitlab
+                         secret token: $s/gitlab-token (pipeline and merge request events)
+  Jira webhook           $base/hooks/ingest/jira
+                         secret: $s/jira-secret
+  Cloud Monitoring       webhook (token auth) channel:
+                         $base/hooks/ingest/cloudmonitoring?auth_token=<$s/cloudmonitoring-token>
+  Grafana contact point  $base/hooks/ingest/grafana, HMAC secret $s/grafana-secret
+$( [[ -z $HAVE_GITOPS ]] && printf '\nThe Library is off until gitlab-setup has made the crews-gitops project and\nGITLAB_TOKEN is set for one workbench run.\n' )
+$( [[ -z $HAVE_LESSONS_KEY ]] && printf '\nLessons recall by text search until up.sh gateway has run (then workbench again).\n' )
+M
+}
+
+phase_platform() {
+  kubeconfig
+  need bq "it comes with the Google Cloud SDK"
+  mkdir -p "$STATE/secrets"
+  load_platform
+  local number ksa server ingest
+  number=$(gc projects describe "$PROJECT_ID" --format 'value(projectNumber)')
+  gc services enable pubsub.googleapis.com bigquery.googleapis.com iam.googleapis.com artifactregistry.googleapis.com >/dev/null
+
+  say "The server's Google service account (Workload Identity for kagent's controller)"
+  gc iam service-accounts describe "$SERVER_GSA" >/dev/null 2>&1 ||
+    gc iam service-accounts create workbench-server --display-name "Workbench server" >/dev/null
+  ksa=$(controller_ksa)
+  retry gc iam service-accounts add-iam-policy-binding "$SERVER_GSA" --role roles/iam.workloadIdentityUser \
+    --member "serviceAccount:$PROJECT_ID.svc.id.goog[$NAMESPACE/$ksa]"
+  server="serviceAccount:$SERVER_GSA"
+  ingest=$(wi_principal "$NAMESPACE" workbench-ingest)
+  echo "  $SERVER_GSA acts for $NAMESPACE/$ksa"
+
+  say "Pub/Sub for work ingestion (ADR 0009)"
+  local t
+  for t in "$WORK_TOPIC" "$WORK_DEAD_LETTER"; do
+    gc pubsub topics describe "$t" >/dev/null 2>&1 || gc pubsub topics create "$t" >/dev/null
+  done
+  # Redelivery outlasts a paused pool's start (3 to 5 minutes) many times
+  # over. The consumer marks an item failed after its own attempts (10), so
+  # the dead-letter topic is the second stop. Never expire for idleness: a
+  # paused cluster is idle by design.
+  local subargs=(--ack-deadline 60 --message-retention-duration 7d --expiration-period never
+    --min-retry-delay 10s --max-retry-delay 600s
+    --dead-letter-topic "projects/$PROJECT_ID/topics/$WORK_DEAD_LETTER" --max-delivery-attempts 20)
+  if gc pubsub subscriptions describe "$WORK_SUBSCRIPTION" >/dev/null 2>&1; then
+    gc pubsub subscriptions update "$WORK_SUBSCRIPTION" "${subargs[@]}" >/dev/null
+  else
+    gc pubsub subscriptions create "$WORK_SUBSCRIPTION" --topic "$WORK_TOPIC" "${subargs[@]}" >/dev/null
+  fi
+  # A topic with no subscription drops what it gets; this one keeps dead
+  # letters for a person to read and replay.
+  gc pubsub subscriptions describe "$WORK_DEAD_LETTER-hold" >/dev/null 2>&1 ||
+    gc pubsub subscriptions create "$WORK_DEAD_LETTER-hold" --topic "$WORK_DEAD_LETTER" \
+      --message-retention-duration 31d --expiration-period never >/dev/null
+  # Pub/Sub moves dead letters as its own service agent.
+  local agent="serviceAccount:service-$number@gcp-sa-pubsub.iam.gserviceaccount.com"
+  retry gc pubsub topics add-iam-policy-binding "$WORK_DEAD_LETTER" --member "$agent" --role roles/pubsub.publisher
+  retry gc pubsub subscriptions add-iam-policy-binding "$WORK_SUBSCRIPTION" --member "$agent" --role roles/pubsub.subscriber
+  # The server consumes, and publishes what its Jira poll and Teams mentions
+  # find; the receivers only publish.
+  retry gc pubsub topics add-iam-policy-binding "$WORK_TOPIC" --member "$server" --role roles/pubsub.publisher
+  retry gc pubsub subscriptions add-iam-policy-binding "$WORK_SUBSCRIPTION" --member "$server" --role roles/pubsub.subscriber
+  retry gc pubsub topics add-iam-policy-binding "$WORK_TOPIC" --member "$ingest" --role roles/pubsub.publisher
+  echo "  topic $WORK_TOPIC, subscription $WORK_SUBSCRIPTION, dead letters $WORK_DEAD_LETTER (kept in $WORK_DEAD_LETTER-hold)"
+
+  say "BigQuery audit export (ADR 0013)"
+  local schema="$ROOT/deploy/gcp/audit-schema.json" table="$PROJECT_ID:$AUDIT_DATASET.$AUDIT_TABLE" rc
+  bq --project_id "$PROJECT_ID" show --dataset "$PROJECT_ID:$AUDIT_DATASET" >/dev/null 2>&1 ||
+    bq --project_id "$PROJECT_ID" --location "$REGION" mk --dataset --description "Workbench audit trail" \
+      "$PROJECT_ID:$AUDIT_DATASET" >/dev/null
+  if ! bq --project_id "$PROJECT_ID" show "$table" >/dev/null 2>&1; then
+    bq --project_id "$PROJECT_ID" mk --table --time_partitioning_field time --time_partitioning_type DAY \
+      --description "Workbench audit events (server/internal/audit)" "$table" "$schema" >/dev/null
+    echo "  created $table"
+  else
+    # Migration: add the columns a newer server writes, such as prev_hash
+    # and hash for the hash chain. BigQuery adds NULLABLE columns in place.
+    bq --project_id "$PROJECT_ID" show --schema --format=json "$table" > "$STATE/audit-schema-current.json"
+    rc=0
+    python3 - "$STATE/audit-schema-current.json" "$schema" "$STATE/audit-schema-merged.json" <<'PY' || rc=$?
+import json, sys
+cur = json.load(open(sys.argv[1]))
+want = json.load(open(sys.argv[2]))
+have = {f["name"] for f in cur}
+add = [f for f in want if f["name"] not in have]
+for f in add:
+    if f.get("mode", "NULLABLE") != "NULLABLE":
+        sys.exit("cannot add REQUIRED column %s to an existing table" % f["name"])
+if not add:
+    print("  schema is current")
+    sys.exit(3)
+json.dump(cur + add, open(sys.argv[3], "w"))
+print("  adding columns: " + ", ".join(f["name"] for f in add))
+PY
+    case $rc in
+      0) bq --project_id "$PROJECT_ID" update "$table" "$STATE/audit-schema-merged.json" >/dev/null ;;
+      3) ;;
+      *) die "cannot migrate $table's schema" ;;
+    esac
+    rm -f "$STATE/audit-schema-current.json" "$STATE/audit-schema-merged.json"
+  fi
+  # Dataset access is BigQuery's own list; WRITER is BigQuery Data Editor.
+  bq --project_id "$PROJECT_ID" show --format=prettyjson "$PROJECT_ID:$AUDIT_DATASET" > "$STATE/audit-dataset.json"
+  rc=0
+  python3 - "$STATE/audit-dataset.json" "$SERVER_GSA" <<'PY' || rc=$?
+import json, sys
+path, email = sys.argv[1], sys.argv[2]
+d = json.load(open(path))
+acc = d.setdefault("access", [])
+if any(a.get("userByEmail") == email and a.get("role") in ("WRITER", "OWNER") for a in acc):
+    sys.exit(3)
+acc.append({"role": "WRITER", "userByEmail": email})
+json.dump(d, open(path, "w"))
+PY
+  case $rc in
+    0) retry bq --project_id "$PROJECT_ID" update --source "$STATE/audit-dataset.json" "$PROJECT_ID:$AUDIT_DATASET" ;;
+    3) ;;
+    *) die "cannot read $AUDIT_DATASET's access list" ;;
+  esac
+  rm -f "$STATE/audit-dataset.json"
+  echo "  $table, written by $SERVER_GSA"
+
+  say "Artifact Registry for the Library (ADR 0012)"
+  gc artifacts repositories describe "$LIBRARY_REPOSITORY" --location "$REGION" >/dev/null 2>&1 ||
+    gc artifacts repositories create "$LIBRARY_REPOSITORY" --location "$REGION" --repository-format docker \
+      --description "Workbench Library: digest-pinned agents, skills, MCP servers, workflows and app views" >/dev/null
+  retry gc artifacts repositories add-iam-policy-binding "$LIBRARY_REPOSITORY" --location "$REGION" \
+    --member "$server" --role roles/artifactregistry.writer
+  echo "  ${REGION}-docker.pkg.dev/$PROJECT_ID/$LIBRARY_REPOSITORY"
+
+  say "Crew identities (ADR 0007) in $CREW_PROJECT"
+  # Each crew gets a service account its Kubernetes service account acts as:
+  # the server creates service accounts and sets their IAM policy. That is
+  # Service Account Admin on the whole project, so keep crews in a project of
+  # their own (CREW_PROJECT) when the platform's own accounts matter.
+  retry gc projects add-iam-policy-binding "$CREW_PROJECT" --condition None \
+    --member "$server" --role roles/iam.serviceAccountAdmin
+  [[ $CREW_PROJECT == "$PROJECT_ID" ]] &&
+    echo "  note: crews share $PROJECT_ID with the platform; set CREW_PROJECT to a separate project to contain them"
+
+  (umask 077; printf 'CREW_PROJECT=%q\n' "$CREW_PROJECT" > "$PLATFORM_ENV")
+  echo
+  echo "Next: up.sh gateway (the model gateway, for crews' keys and lessons), then up.sh workbench."
+}
+
+phase_gateway() {
+  kubeconfig
+  local secrets="$STATE/secrets"
+  [[ -s $secrets/usage-secret ]] || die "run up.sh workbench first (it makes the usage secret the gateway signs its reports with)"
+  gc services enable aiplatform.googleapis.com >/dev/null
+
+  say "Model gateway (LiteLLM) in workbench-system"
+  [[ -s $secrets/litellm-master-key ]] || (umask 077; printf 'sk-%s' "$(openssl rand -hex 24)" > "$secrets/litellm-master-key")
+  [[ -s $secrets/gateway-db-password ]] || (umask 077; printf '%s' "$(openssl rand -hex 24)" > "$secrets/gateway-db-password")
+  kubectl create namespace workbench-system --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n workbench-system create secret generic model-gateway-db --dry-run=client -o yaml \
+    --from-file=password="$secrets/gateway-db-password" | kubectl apply -f - >/dev/null
+  local dburl
+  dburl=$(mktemp "$STATE/carry.XXXXXX")
+  printf 'postgresql://litellm:%s@model-gateway-db.workbench-system.svc.cluster.local:5432/litellm' \
+    "$(<"$secrets/gateway-db-password")" > "$dburl"
+  # The master key is also the server's (crews.liteLLM.masterKeyFile): it
+  # mints each crew's virtual key.
+  kubectl -n workbench-system create secret generic model-gateway --dry-run=client -o yaml \
+    --from-file=master-key="$secrets/litellm-master-key" --from-file=database-url="$dburl" \
+    --from-file=usage-secret="$secrets/usage-secret" | kubectl apply -f - >/dev/null
+  rm -f "$dburl"
+
+  say "Vertex AI for the gateway (its own Workload Identity principal)"
+  retry gc projects add-iam-policy-binding "$PROJECT_ID" --condition None --role roles/aiplatform.user \
+    --member "$(wi_principal workbench-system model-gateway)"
+
+  kubectl kustomize "$ROOT/deploy/gateway" |
+    LITELLM_IMAGE=$LITELLM_IMAGE PROJECT_ID=$PROJECT_ID REGION=$REGION NAMESPACE=$NAMESPACE python3 -c '
+import os, re, sys
+print(re.sub(r"\$\{(LITELLM_IMAGE|PROJECT_ID|REGION|NAMESPACE)\}", lambda m: os.environ[m.group(1)], sys.stdin.read()))' |
+    kubectl apply -f -
+  kubectl -n workbench-system rollout status statefulset/model-gateway-db --timeout 5m
+  if ! kubectl -n workbench-system rollout status deploy/model-gateway --timeout 10m; then
+    kubectl -n workbench-system logs deploy/model-gateway --tail=60 >&2 || true
+    die "the model gateway did not start (logs above)"
+  fi
+
+  say "Workbench's own gateway key (lessons' embeddings and merges)"
+  # Minted inside the gateway's pod with its master key, so neither key
+  # appears in a command line or a log.
+  local key
+  if [[ ! -s $secrets/gateway-key ]]; then
+    key=$(kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 - \
+      "$LESSONS_EMBEDDING_MODEL" "$LESSONS_CHAT_MODEL" <<'PY'
+import json, os, sys, urllib.request
+def call(path, body):
+    req = urllib.request.Request("http://127.0.0.1:4000" + path, json.dumps(body).encode(), method="POST",
+        headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+try:
+    call("/key/delete", {"key_aliases": ["workbench:lessons"]})
+except Exception:
+    pass
+print(call("/key/generate", {"key_alias": "workbench:lessons", "models": sys.argv[1:],
+                             "metadata": {"workbench": "lessons"}})["key"])
+PY
+    ) || die "cannot mint the lessons key on the gateway"
+    (umask 077; printf '%s' "$key" > "$secrets/gateway-key")
+  fi
+  # A quick embedding through the key proves the key, the model and Vertex
+  # AI. The key goes in on stdin, never on a command line.
+  local check='
+import json, sys, urllib.request
+key = sys.stdin.read().strip()
+req = urllib.request.Request("http://127.0.0.1:4000/v1/embeddings",
+    json.dumps({"model": sys.argv[1], "input": ["workbench"]}).encode(), method="POST",
+    headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+with urllib.request.urlopen(req, timeout=60) as r:
+    print("  %s: %d dimensions" % (sys.argv[1], len(json.load(r)["data"][0]["embedding"])))'
+  kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c "$check" "$LESSONS_EMBEDDING_MODEL" \
+    < "$secrets/gateway-key" ||
+    echo "  warning: the embedding check failed; lessons fall back to text search until it works" >&2
+  echo "Next: up.sh workbench, so the server uses the gateway for crews' keys and lessons."
+}
+
 # --- Public exposure (ADR 0005) -------------------------------------------
 # Settings persist in the private state directory so every later phase
 # renders the same public configuration. up.sh unexpose removes them.
@@ -697,6 +1217,48 @@ phase_expose() {
       --src-ip-ranges "$WORKBENCH_ALLOWED_RANGES" --action allow >/dev/null
   fi
   echo "  allowing $(tr ',' '\n' <<<"$WORKBENCH_ALLOWED_RANGES" | wc -l | tr -d ' ') source range(s); everything else gets 403"
+  load_platform
+  load_teams
+  # The Teams bot's endpoint (ADR 0015): the Bot Framework posts from
+  # Azure's addresses, which no people's allowlist holds. The messaging
+  # listener refuses anything without a valid Bot Framework signature, and
+  # nginx answers 404 there while the bot is off.
+  local teams_rule="request.path == '/bot/teams/messages' && request.method == 'POST'"
+  if [[ -n $TEAMS ]]; then
+    if gc compute security-policies rules describe 900 --security-policy workbench-allowlist >/dev/null 2>&1; then
+      gc compute security-policies rules update 900 --security-policy workbench-allowlist \
+        --expression "$teams_rule" --action allow >/dev/null
+    else
+      gc compute security-policies rules create 900 --security-policy workbench-allowlist \
+        --expression "$teams_rule" --action allow --description "Teams bot (ADR 0015)" >/dev/null
+    fi
+    echo "  allowing POST /bot/teams/messages from anywhere (signature-checked by the server)"
+  elif gc compute security-policies rules describe 900 --security-policy workbench-allowlist >/dev/null 2>&1; then
+    gc compute security-policies rules delete 900 --security-policy workbench-allowlist >/dev/null
+  fi
+  if [[ -n $PLATFORM ]]; then
+    # Work-ingestion webhooks (ADR 0009) reach only the receivers, through
+    # their own backend and policy. With WORKBENCH_INGEST_RANGES (the
+    # sources' published egress ranges) only those may post; without it any
+    # source may, and each delivery is still authenticated by its secret.
+    say "Cloud Armor for work-ingestion webhooks"
+    gc compute security-policies describe workbench-ingest >/dev/null 2>&1 ||
+      gc compute security-policies create workbench-ingest --description "Workbench: webhook sources (ADR 0009)" >/dev/null
+    if [[ -n ${WORKBENCH_INGEST_RANGES:-} ]]; then
+      gc compute security-policies rules update 2147483647 --security-policy workbench-ingest --action deny-403 >/dev/null
+      if gc compute security-policies rules describe 1000 --security-policy workbench-ingest >/dev/null 2>&1; then
+        gc compute security-policies rules update 1000 --security-policy workbench-ingest \
+          --src-ip-ranges "$WORKBENCH_INGEST_RANGES" --action allow >/dev/null
+      else
+        gc compute security-policies rules create 1000 --security-policy workbench-ingest \
+          --src-ip-ranges "$WORKBENCH_INGEST_RANGES" --action allow >/dev/null
+      fi
+      echo "  /hooks/ingest/* from $(tr ',' '\n' <<<"$WORKBENCH_INGEST_RANGES" | wc -l | tr -d ' ') source range(s)"
+    else
+      gc compute security-policies rules update 2147483647 --security-policy workbench-ingest --action allow >/dev/null
+      echo "  /hooks/ingest/* from any address (set WORKBENCH_INGEST_RANGES to narrow it)"
+    fi
+  fi
 
   say "Identity Platform"
   local code
@@ -893,8 +1455,9 @@ phase_gitlab_setup() {
 }
 
 # phase_tools creates the Google Cloud resources the builder's tools use and
-# deploys the tool servers (gitlab, build, cloudrun, artifactregistry) with
-# their RemoteMCPServers in the agents' namespace. Needs gitlab-setup first.
+# deploys the tool servers (gitlab, build, cloudrun, artifactregistry, browser
+# and, when configured, jira) with their RemoteMCPServers in the agents'
+# namespace. Needs gitlab-setup first.
 phase_tools() {
   kubeconfig
   [[ -s $STATE/secrets/gitlab.env ]] || die "run up.sh gitlab-setup first"
@@ -953,6 +1516,14 @@ phase_tools() {
   # artifactregistry-mcp: read the builds repository.
   retry gc artifacts repositories add-iam-policy-binding builds --location "$REGION" \
     --member "$pool/artifactregistry-mcp" --role roles/artifactregistry.reader
+  # The Verifier (ADR 0016) opens test versions in browser-mcp as its own
+  # Google identity. It needs no role: cloudrun-mcp grants it IAP access on
+  # each test version, and it acts through Workload Identity (a GSA, since
+  # passing IAP takes an ID token, which the metadata server mints for one).
+  gc iam service-accounts describe "$VERIFIER_GSA" >/dev/null 2>&1 ||
+    gc iam service-accounts create wb-verifier --display-name "Workbench Verifier (opens test versions)" >/dev/null
+  retry gc iam service-accounts add-iam-policy-binding "$VERIFIER_GSA" --role roles/iam.workloadIdentityUser \
+    --member "serviceAccount:$PROJECT_ID.svc.id.goog[workbench-tools/browser-mcp]"
   echo "  granted"
 
   # Test versions that keep data use Firestore (Native mode): one shared
@@ -1007,11 +1578,25 @@ phase_tools() {
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   NAMESPACE=$NAMESPACE REGISTRY=$REGISTRY TAG=$TAG PROJECT_ID=$PROJECT_ID REGION=$REGION \
     GITLAB_BASE_URL=$GITLAB_BASE_URL GITLAB_ALLOWED_GROUP=$GITLAB_ALLOWED_GROUP GITLAB_TEMPLATE_GROUP=$GITLAB_TEMPLATE_GROUP \
-    BUILD_BUCKET=$bucket BUILD_SA=$build_sa PREVIEW_SA=$preview_sa \
+    BUILD_BUCKET=$bucket BUILD_SA=$build_sa PREVIEW_SA=$preview_sa VERIFIER_SA=$VERIFIER_GSA \
     python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
     < "$ROOT/deploy/tools/tools.yaml.tmpl" | kubectl apply -f -
+  local servers="gitlab-mcp build-mcp cloudrun-mcp artifactregistry-mcp browser-mcp"
+  # jira-mcp (ADR 0016) needs a Jira site and a bot account's API token.
+  if [[ -n ${JIRA_BASE_URL:-} && -n ${JIRA_USER:-} && -n ${JIRA_TOKEN:-} && -n ${JIRA_ALLOWED_PROJECTS:-} ]]; then
+    [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$JIRA_TOKEN"
+    kubectl -n workbench-tools create secret generic jira-mcp-token --from-literal=token="$JIRA_TOKEN" \
+      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    NAMESPACE=$NAMESPACE REGISTRY=$REGISTRY TAG=$TAG JIRA_BASE_URL=$JIRA_BASE_URL JIRA_FLAVOR=${JIRA_FLAVOR:-cloud} \
+      JIRA_USER=$JIRA_USER JIRA_ALLOWED_PROJECTS=$JIRA_ALLOWED_PROJECTS \
+      python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+      < "$ROOT/deploy/tools/jira.yaml.tmpl" | kubectl apply -f -
+    servers="$servers jira-mcp"
+  else
+    echo "  jira-mcp skipped: set JIRA_BASE_URL, JIRA_USER, JIRA_TOKEN and JIRA_ALLOWED_PROJECTS to deploy it"
+  fi
   local d ok=1
-  for d in gitlab-mcp build-mcp cloudrun-mcp artifactregistry-mcp; do
+  for d in $servers; do
     if ! kubectl -n workbench-tools rollout status "deploy/$d" --timeout 3m; then
       ok=
       kubectl -n workbench-tools logs "deploy/$d" --tail=30 >&2 || true
@@ -1083,7 +1668,7 @@ phase_web_check() {
 phase_tools_check() {
   kubeconfig
   local d
-  for d in cloudrun-mcp build-mcp gitlab-mcp artifactregistry-mcp; do
+  for d in cloudrun-mcp build-mcp gitlab-mcp artifactregistry-mcp browser-mcp jira-mcp; do
     say "$d: failed calls in the last 3 hours (newest last)"
     kubectl -n workbench-tools logs "deploy/$d" --since=3h 2>&1 |
       grep '"outcome":"error"' | python3 -c '
@@ -1308,6 +1893,8 @@ case ${1:-} in
   gitlab-setup) phase_gitlab_setup ;;
   gitlab-republish) GITLAB_REPUBLISH=1 phase_gitlab_setup ;;
   tools) phase_check; phase_tools ;;
+  platform) phase_check; phase_platform ;;
+  gateway) phase_check; phase_gateway ;;
   builder) phase_check; phase_builder ;;
   web-check) phase_web_check ;;
   tools-check) phase_check >/dev/null; phase_tools_check ;;
@@ -1319,5 +1906,5 @@ case ${1:-} in
   resume) phase_resume ;;
   status) phase_status ;;
   down) phase_down ;;
-  *) sed -n '2,37p' "$0"; exit 2 ;;
+  *) sed -n '2,58p' "$0"; exit 2 ;;
 esac

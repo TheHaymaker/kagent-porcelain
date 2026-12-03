@@ -12,6 +12,22 @@ model_list:
       model: vertex_ai/claude-opus-5-5
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_LOCATION
+  # Workbench's lessons (ADR 0011, config lessons.gateway): embeddings for
+  # recall and conflict detection, and a cheap chat model for merging. The
+  # names are the ones lessons.gateway.embeddingModel / chatModel use.
+  # Embedding models are regional, so they use VERTEX_REGION.
+  - model_name: text-embedding-005
+    litellm_params:
+      model: vertex_ai/text-embedding-005
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_REGION
+    model_info:
+      mode: embedding
+  - model_name: gemini-2.5-flash
+    litellm_params:
+      model: vertex_ai/gemini-2.5-flash
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_REGION
 
 litellm_settings:
   # Long agent turns stream for minutes.
