@@ -14,7 +14,9 @@
 #   up.sh expose     public HTTPS address behind Google sign-in and a Cloud
 #                    Armor allowlist (ADR 0005); needs WORKBENCH_ADMINS and
 #                    WORKBENCH_ALLOWED_RANGES; with WORKBENCH_GOOGLE_CLIENT_ID
-#                    the web app signs in with Google's own button
+#                    the web app signs in with Google's own button; with
+#                    WORKBENCH_CLI_CLIENT_ID (a "TVs and Limited Input"
+#                    OAuth client) `wb login` works too (ADR 0014)
 #   up.sh unexpose   back to private (port-forward) with the smoke test's issuer
 #   up.sh gitlab-find  list GitLab connections Google Cloud holds (read-only)
 #   up.sh gitlab-check what GITLAB_TOKEN acts as and can reach (read-only)
@@ -558,6 +560,12 @@ $(if [[ -n ${WORKBENCH_GOOGLE_CLIENT_ID:-} ]]; then
 else
   printf '    authProvider: identity-platform\n'
 fi)
+$(if [[ -n ${WORKBENCH_CLI_CLIENT_ID:-} ]]; then
+  # Read by `wb login --server`. Google calls this client's secret
+  # non-confidential: it ships in every installed app (ADR 0014).
+  printf '    cli:\n      issuer: https://accounts.google.com\n      clientId: %s\n' "$WORKBENCH_CLI_CLIENT_ID"
+  [[ -z ${WORKBENCH_CLI_CLIENT_SECRET:-} ]] || printf '      clientSecret: %s\n' "$WORKBENCH_CLI_CLIENT_SECRET"
+fi)
     identityPlatform:
       apiKey: $(<"$STATE/secrets/browser-api-key")
       # The app's own host: nginx proxies the sign-in handler at /__/.
@@ -635,13 +643,15 @@ W
   for email in ${WORKBENCH_ADMINS//,/ }; do
     printf '          "%s": [workbench-requesters, workbench-approvers, workbench-platform, workbench-audit]\n' "$email"
   done
-  [[ -n ${WORKBENCH_GOOGLE_CLIENT_ID:-} ]] || return 0
+  local google_audiences
+  google_audiences=$(printf '%s\n' "${WORKBENCH_GOOGLE_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_ID:-}" | sed '/^$/d' | paste -sd, -)
+  [[ -n $google_audiences ]] || return 0
   cat <<W
-      # Google Identity Services ("Sign in with Google"): Google ID tokens for
-      # the web app's OAuth client. Same roles by verified email.
+      # Google ID tokens for the web app's OAuth client ("Sign in with
+      # Google") and the CLI's device-flow client. Same roles by verified email.
       - kind: company
         url: https://accounts.google.com
-        audiences: [$WORKBENCH_GOOGLE_CLIENT_ID]
+        audiences: [$google_audiences]
         surface: web
         emailGroups:
 W
@@ -731,11 +741,14 @@ print(json.dumps({"authorizedDomains": d}))' "$STATE/idp.json" "$host" "${PROJEC
   rm -f "$STATE/apikey.err"
 
   # Keep a previously configured client ID if this run was not given one.
-  if [[ -z ${WORKBENCH_GOOGLE_CLIENT_ID:-} && -s $EXPOSE_ENV ]]; then
-    WORKBENCH_GOOGLE_CLIENT_ID=$(sed -n "s/^WORKBENCH_GOOGLE_CLIENT_ID=//p" "$EXPOSE_ENV")
-  fi
-  (umask 077; printf 'EXPOSE_HOST=%q\nWORKBENCH_ADMINS=%q\nWORKBENCH_GOOGLE_CLIENT_ID=%q\n' \
-    "$host" "$WORKBENCH_ADMINS" "${WORKBENCH_GOOGLE_CLIENT_ID:-}" > "$EXPOSE_ENV")
+  local v
+  for v in WORKBENCH_GOOGLE_CLIENT_ID WORKBENCH_CLI_CLIENT_ID WORKBENCH_CLI_CLIENT_SECRET; do
+    if [[ -z ${!v:-} && -s $EXPOSE_ENV ]]; then
+      printf -v "$v" '%s' "$(source "$EXPOSE_ENV"; printf '%s' "${!v:-}")"
+    fi
+  done
+  (umask 077; printf 'EXPOSE_HOST=%q\nWORKBENCH_ADMINS=%q\nWORKBENCH_GOOGLE_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_SECRET=%q\n' \
+    "$host" "$WORKBENCH_ADMINS" "${WORKBENCH_GOOGLE_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_SECRET:-}" > "$EXPOSE_ENV")
   phase_workbench
 
   say "Load balancer"
