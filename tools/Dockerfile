@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # One image per tool server, selected with --build-arg SERVER=<name>:
 #   docker build --build-arg SERVER=gitlab-mcp -t .../gitlab-mcp:TAG tools/
-# SERVER is one of the commands in cmd/ (the tool servers, and waker).
+# SERVER is one of the commands in cmd/ (the tool servers, and waker);
+# browser-mcp also needs --target browser (below).
 ARG GO_VERSION=1.26
 
 FROM golang:${GO_VERSION} AS build
@@ -15,6 +16,18 @@ RUN test -n "${SERVER}" && test -d "cmd/${SERVER}" || (echo "set --build-arg SER
 RUN CGO_ENABLED=0 go build -trimpath \
       -ldflags "-s -w -X github.com/thehaymaker/kagent-porcelain/tools/internal/app.Version=${VERSION}" \
       -o /out/server ./cmd/${SERVER}
+
+# browser-mcp needs Chromium, which distroless does not have. Build it with
+#   docker build --build-arg SERVER=browser-mcp --target browser -t .../browser-mcp:TAG tools/
+# chromedp's headless-shell image is Chromium's headless build and its
+# libraries, nothing else. Pin it by digest in your overlay or registry mirror.
+FROM docker.io/chromedp/headless-shell:stable AS browser
+COPY --from=build /out/server /server
+ENV BROWSER_CHROME_PATH=/headless-shell/headless-shell \
+    HOME=/tmp
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/server"]
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/server /server

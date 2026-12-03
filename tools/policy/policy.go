@@ -20,6 +20,10 @@ const (
 	IAMChange Class = "iam_change"
 	// NewSpend: creates a billable resource.
 	NewSpend Class = "new_spend"
+	// WorkflowChange: changes the state of work people track outside
+	// Workbench (a Jira transition, or a reassignment), which other people
+	// see and act on at once.
+	WorkflowChange Class = "workflow_change"
 )
 
 // Patterns maps tool-name glob patterns (path.Match syntax) to classes.
@@ -31,6 +35,7 @@ var Patterns = []struct {
 	{"*_iam_*", IAMChange},
 	{"*_share_*", IAMChange},
 	{"*_create_dataset", NewSpend},
+	{"*_transition_*", WorkflowChange},
 }
 
 // ConditionalSpend lists tools that are NewSpend only when a boolean
@@ -38,6 +43,18 @@ var Patterns = []struct {
 // service only with allow_create=true; without it the server refuses to create.
 var ConditionalSpend = map[string]string{
 	"cloudrun_deploy_preview": "allow_create",
+}
+
+// ConditionalPresent lists tools that take a class only when a string
+// argument is non-empty. jira_update_fields reassigns an issue only when
+// given an assignee and the server allows reassigning (otherwise it posts the
+// suggestion as a comment); a policy that cannot see the server's setting
+// asks whenever an assignee is given.
+var ConditionalPresent = map[string]struct {
+	Arg   string
+	Class Class
+}{
+	"jira_update_fields": {"assignee", WorkflowChange},
 }
 
 // Classify returns the always-ask classes of a tool call. args may be nil
@@ -51,6 +68,11 @@ func Classify(tool string, args map[string]any) []Class {
 	}
 	if arg, ok := ConditionalSpend[tool]; ok && (args == nil || args[arg] == true) {
 		out = append(out, NewSpend)
+	}
+	if c, ok := ConditionalPresent[tool]; ok && !slices.Contains(out, c.Class) {
+		if v, _ := args[c.Arg].(string); args == nil || v != "" {
+			out = append(out, c.Class)
+		}
 	}
 	return out
 }
@@ -74,6 +96,14 @@ var Tools = map[string][]string{
 	},
 	"artifactregistry-mcp": {
 		"artifactregistry_list_images", "artifactregistry_list_tags", "artifactregistry_get_digest",
+	},
+	"jira-mcp": {
+		"jira_get_issue", "jira_search_issues", "jira_add_comment", "jira_link_issues",
+		"jira_update_fields", "jira_transition_issue",
+	},
+	"browser-mcp": {
+		"browser_open_page", "browser_click_element", "browser_fill_field", "browser_read_text",
+		"browser_take_screenshot", "browser_wait_for", "browser_close_session",
 	},
 	"bigquery-mcp": {
 		"bigquery_list_datasets", "bigquery_list_tables", "bigquery_get_schema", "bigquery_dry_run_query",

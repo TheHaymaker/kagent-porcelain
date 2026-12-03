@@ -7,6 +7,8 @@ resources:
   - cloudrun-mcp.yaml
   - artifactregistry-mcp.yaml
   - bigquery-mcp.yaml
+  - jira-mcp.yaml
+  - browser-mcp.yaml
 # Pin images by digest in your overlay, e.g.:
 # images:
 #   - name: REGISTRY/workbench/gitlab-mcp

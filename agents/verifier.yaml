@@ -1,0 +1,65 @@
+# The Verifier (requirement 31, ADR 0016): uses a deployed test version the
+# way its requester would, following the current phase's "You can try" steps
+# from PLAN.md, and returns a verdict JSON with screenshots as evidence. The
+# work ledger records that verdict (RecordVerification: task_id, verdict,
+# steps[], evidence[]); a phase counts as done only when it passes.
+#
+# It is its own Agent, not a Shared subagent of the builder: under the Claude
+# harness a local subagent can have no tools of its own (ADR 0006), and the
+# ledger runs each check as a separate task Session anyway. Workbench starts a
+# Session of this Agent with the task_id, the project, the phase and the
+# preview URL in the first message.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-verifier
+  namespace: workbench-builders
+  labels:
+    app.kubernetes.io/part-of: workbench
+spec:
+  description: >-
+    Uses an app's deployed test version in a browser, following the current
+    phase's "You can try" steps from PLAN.md, and reports pass or fail per
+    step with screenshots as evidence. Changes nothing.
+  modelConfig:
+    name: workbench-claude
+  systemPromptFrom:
+    name: workbench-builder-prompts
+    key: verifier.md
+  tools:
+    # The browser: preview origins only, IAP passed as wb-verifier. Not gated:
+    # it changes nothing outside the requester's own test version, and a
+    # pause per click would make verification unusable.
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: browser-mcp
+        requireApproval: false
+    # PLAN.md. The Verifier needs gitlab_get_file only. The Claude harness
+    # does not enforce `tools:` selection (agents/README.md), so the prompt
+    # forbids writes as well; on the ADK harness the list below is enforced.
+    # Either way gitlab-mcp writes only to branches in the apps group, and a
+    # branch reaches main only through a merge request.
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: gitlab-mcp
+        tools: [gitlab_get_project, gitlab_get_file]
+        requireApproval: false
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-verifier
+  namespace: workbench-builders
+  labels:
+    app.kubernetes.io/part-of: workbench
+spec:
+  template:
+    ref:
+      name: workbench-verifier
+  harnessRef:
+    name: workbench-claude
+  # No extra egress: the Actor reaches the model gateway and its two bound
+  # tool servers (inferred). The browser's own network is browser-mcp's.

@@ -56,6 +56,52 @@ offers with `kubectl api-resources --api-group certificates.k8s.io`, and see
 kagent's `scripts/kind/kind-config.yaml` for the feature gates its
 development clusters enable.
 
+## Letting the Verifier through IAP
+
+Test versions sit behind IAP, so the Verifier (requirement 31, ADR 0016)
+needs an identity IAP lets through. `up.sh` does not set this up yet; on the
+test cluster do it by hand once.
+
+The other tool servers get their Google roles as Kubernetes identities
+(`principal://…/sa/<name>`) with no Google service account. That is not
+enough here: IAP needs a Google-signed **ID token**, and the GKE metadata
+server issues one only for a pod whose Kubernetes service account is linked
+to a Google service account. So browser-mcp runs as `wb-verifier`:
+
+```sh
+gcloud iam service-accounts create wb-verifier --project "$PROJECT_ID" \
+  --display-name "Workbench Verifier (browser-mcp)"
+# browser-mcp's Kubernetes service account may act as it (Workload Identity):
+gcloud iam service-accounts add-iam-policy-binding \
+  "wb-verifier@$PROJECT_ID.iam.gserviceaccount.com" --project "$PROJECT_ID" \
+  --role roles/iam.workloadIdentityUser \
+  --member "serviceAccount:$PROJECT_ID.svc.id.goog[workbench-tools/browser-mcp]"
+kubectl -n workbench-tools annotate serviceaccount browser-mcp \
+  iam.gke.io/gcp-service-account="wb-verifier@$PROJECT_ID.iam.gserviceaccount.com"
+```
+
+`wb-verifier` needs no project role. Access is per test version, the same
+binding a requester gets: `roles/iap.httpsResourceAccessor` on the service's
+IAP resource. cloudrun-mcp adds it on every deploy when it runs with
+`CLOUDRUN_VERIFIER_SERVICE_ACCOUNT=wb-verifier@$PROJECT_ID.iam.gserviceaccount.com`
+(and `CLOUDRUN_IAP=true`), and `cloudrun_share_preview` can remove it or
+give it back; no other service account can be given browser access. For a
+test version deployed before that, grant it by hand:
+
+```sh
+gcloud iap web add-iam-policy-binding --project "$PROJECT_ID" \
+  --resource-type=cloud-run --service=wb-preview-<app> --region="$REGION" \
+  --member "serviceAccount:wb-verifier@$PROJECT_ID.iam.gserviceaccount.com" \
+  --role roles/iap.httpsResourceAccessor
+```
+
+browser-mcp sends the token only to the one preview origin a browser
+session opened (`BROWSER_IAP_ID_TOKEN=true`). The audience defaults to that
+origin; if IAP refuses it on your setup, set `BROWSER_IAP_AUDIENCE` to the
+audience IAP expects (the IAP OAuth client ID). The images for jira-mcp and
+browser-mcp (`--target browser`) and their manifests are in `tools/`; they
+are not yet part of `up.sh images`.
+
 ## Afterwards
 
 ```sh

@@ -11,6 +11,7 @@ resources:
   - agenttemplates.yaml
   - agent.yaml
   - sandboxtemplate.yaml
+  - verifier.yaml
 configMapGenerator:
   # AgentTemplate.spec.systemPromptFrom reads a key of a same-namespace
   # ConfigMap. Prompts stay as reviewable markdown in prompts/.
@@ -19,6 +20,7 @@ configMapGenerator:
     files:
       - builder.md=prompts/builder.md
       - reviewer.md=prompts/reviewer.md
+      - verifier.md=prompts/verifier.md
     options:
       # systemPromptFrom names the ConfigMap literally; kustomize does not
       # rewrite references inside custom resources, so no hash suffix.

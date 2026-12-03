@@ -125,3 +125,52 @@ spec:
   actorJwt:
     audiences: [bigquery-mcp]
     expirationSeconds: 900
+---
+# Jira (ADR 0016). Write-back for bots: comments and duplicate links carry
+# the bot and the directing person; fields are allowlisted; transitions are
+# always-ask (tools/policy class workflow_change), so bind this server with
+# requireApproval: true. Nothing is deleted. The Jira token stays in the
+# jira-mcp pod.
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: jira-mcp
+  namespace: workbench-builders
+  labels:
+    app.kubernetes.io/part-of: workbench
+spec:
+  description: >-
+    Jira (allowed projects only): read and search issues (jira_get_issue,
+    jira_search_issues), comment with attribution (jira_add_comment), mark
+    duplicates (jira_link_issues), set labels, components and estimates
+    (jira_update_fields), and move issues through their workflow after a
+    person approves (jira_transition_issue). Never deletes.
+  protocol: STREAMABLE_HTTP
+  url: http://jira-mcp.workbench-tools.svc.cluster.local:8080/mcp
+  sseReadTimeout: 5m0s
+  actorJwt:
+    audiences: [jira-mcp]
+    expirationSeconds: 900
+---
+# Browser for the Verifier (requirement 31, ADR 0016): a headless Chromium in
+# workbench-tools that opens only preview origins and passes IAP as the
+# wb-verifier service account.
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: browser-mcp
+  namespace: workbench-builders
+  labels:
+    app.kubernetes.io/part-of: workbench
+spec:
+  description: >-
+    Browser (app previews only): open the test version, click, type, wait,
+    read text and take screenshots as evidence (browser_open_page,
+    browser_click_element, browser_fill_field, browser_wait_for,
+    browser_read_text, browser_take_screenshot, browser_close_session).
+  protocol: STREAMABLE_HTTP
+  url: http://browser-mcp.workbench-tools.svc.cluster.local:8080/mcp
+  sseReadTimeout: 5m0s
+  actorJwt:
+    audiences: [browser-mcp]
+    expirationSeconds: 900
