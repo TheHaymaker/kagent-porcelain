@@ -87,7 +87,7 @@ func accessFor(method string) auth.AccessMode {
 	for _, p := range []struct {
 		prefix string
 		mode   auth.AccessMode
-	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}} {
+	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Verify", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}} {
 		if len(method) >= len(p.prefix) && method[:len(p.prefix)] == p.prefix {
 			return p.mode
 		}

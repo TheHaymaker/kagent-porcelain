@@ -136,6 +136,8 @@ export class World {
       approvalId: "",
       summary,
       surface: "web",
+      prevHash: "",
+      hash: "",
       ...extra,
     });
   }
@@ -438,6 +440,8 @@ function seed(world: World): void {
     approvalId: "",
     summary,
     surface: "web",
+    prevHash: "",
+    hash: "",
     ...extra,
   });
   world.audit.push(
