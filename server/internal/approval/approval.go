@@ -9,10 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
@@ -39,10 +42,20 @@ type Notifier interface {
 	Notify(ctx context.Context, personIDs []string, n notify.Notice)
 }
 
+// CrewCeilings finds the policy of each crew that owns a session (the crew
+// of the bot running it, or a crew it was shared with), by crew ID.
+// crew.Service implements it.
+type CrewCeilings interface {
+	SessionCeilings(ctx context.Context, sessionID string) (map[string]crew.Effective, error)
+}
+
 // Service is the approval service.
 type Service struct {
-	Store    *store.Store
-	Policy   policy.Policy
+	Store  *store.Store
+	Policy policy.Policy
+	// Crews narrows the policy for sessions a crew owns (ADR 0007). Nil
+	// means the organisation's policy applies to every session.
+	Crews    CrewCeilings
 	Kagent   kagent.Client
 	Audit    audit.Recorder
 	Notify   Notifier
@@ -108,18 +121,32 @@ func (s *Service) Observe(ctx context.Context, o Observation) error {
 }
 
 func (s *Service) observePause(ctx context.Context, ws store.WatchedSession, req hitl.Request) error {
+	ceilings, err := s.ceilings(ctx, ws.SessionID)
+	if err != nil {
+		return err
+	}
 	calls := make([]store.Call, len(req.Tools))
 	kinds := make([]policy.Kind, len(req.Tools))
+	deniedBy := map[string]string{} // call ID -> crew whose ceiling denies it
+	askEveryCall := false
 	appID := ""
 	for i, t := range req.Tools {
 		kinds[i] = s.Policy.Classify(t.Name, t.Args)
+		for _, c := range ceilings {
+			// The organisation's kind is the floor: a ceiling only adds.
+			kinds[i] = policy.Most(kinds[i], c.eff.Classify(t.Name, t.Args))
+			if c.eff.Denied(t.Name) && deniedBy[t.ID] == "" {
+				deniedBy[t.ID] = c.id
+			}
+			askEveryCall = askEveryCall || c.eff.AskEveryCall
+		}
 		calls[i] = store.Call{Tool: t, Kind: kinds[i]}
 		if v, ok := t.Args["appId"].(string); ok && kinds[i] == policy.ProductionDeploy && appID == "" {
 			appID = v
 		}
 	}
 	kind := policy.Most(kinds...)
-	route := s.Policy.Route(kind, ws.RequesterID)
+	route := s.route(kind, ws.RequesterID, ceilings)
 	fp := req.Fingerprint()
 	a, created, err := s.Store.CreateApproval(ctx, store.Approval{
 		Fingerprint: fp, SessionID: ws.SessionID, TaskID: req.TaskID, Agent: ws.Agent, RequesterID: ws.RequesterID,
@@ -137,11 +164,81 @@ func (s *Service) observePause(ctx context.Context, ws store.WatchedSession, req
 		SessionID: ws.SessionID, TaskID: req.TaskID, ApprovalID: a.ID, AppID: appID,
 		Summary: fmt.Sprintf("Agent asked to %s (%s)", toolNames(calls), kind), Detail: map[string]any{"calls": calls, "kind": kind}})
 
-	if kind == policy.Ordinary && s.applyRemembered(ctx, a) {
+	if len(deniedBy) > 0 {
+		s.refuseDenied(ctx, a, deniedBy)
+		return nil
+	}
+	if kind == policy.Ordinary && !askEveryCall && s.applyRemembered(ctx, a) {
 		return nil
 	}
 	s.announce(ctx, a)
 	return nil
+}
+
+// sessionCeiling is one crew's effective policy for a session.
+type sessionCeiling struct {
+	id  string
+	eff crew.Effective
+}
+
+// ceilings returns the policies of the crews that own a session, in crew
+// order. A failure is returned, not ignored: classifying a crew's call
+// under the organisation's policy alone could be looser than the crew's.
+func (s *Service) ceilings(ctx context.Context, sessionID string) ([]sessionCeiling, error) {
+	if s.Crews == nil {
+		return nil, nil
+	}
+	m, err := s.Crews.SessionCeilings(ctx, sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("crew policy for session %s: %w", sessionID, err)
+	}
+	out := make([]sessionCeiling, 0, len(m))
+	for _, id := range slices.Sorted(maps.Keys(m)) {
+		out = append(out, sessionCeiling{id: id, eff: m[id]})
+	}
+	return out, nil
+}
+
+// route is the organisation's routing for kind, narrowed by every crew
+// ceiling: the requester decides only if every policy lets them, and the
+// approver groups are those every policy names. A ceiling can never add a
+// decider, whatever it holds.
+func (s *Service) route(kind policy.Kind, requesterID string, ceilings []sessionCeiling) policy.Routing {
+	r := s.Policy.Route(kind, requesterID)
+	for _, c := range ceilings {
+		cr := c.eff.Route(kind, requesterID)
+		r.RequesterMayDecide = r.RequesterMayDecide && cr.RequesterMayDecide
+		narrowed := slices.DeleteFunc(slices.Clone(r.ApproverGroups), func(g string) bool { return !slices.Contains(cr.ApproverGroups, g) })
+		if len(narrowed) > 0 {
+			r.ApproverGroups = narrowed
+		}
+	}
+	return r
+}
+
+// refuseDenied refuses, at once and for everyone, a pause that includes a
+// tool a crew's ceiling denies: nobody may allow it, so nobody is asked.
+func (s *Service) refuseDenied(ctx context.Context, a store.Approval, deniedBy map[string]string) {
+	decisions := make([]hitl.Decision, 0, len(a.Calls))
+	var crews []string
+	for _, c := range a.Calls {
+		d := hitl.Decision{ID: c.ID, Reason: "Refused with a call the crew's policy denies."}
+		if id := deniedBy[c.ID]; id != "" {
+			d.Reason = "Crew " + id + "'s policy never allows " + c.Name + "."
+			crews = append(crews, id)
+		}
+		decisions = append(decisions, d)
+	}
+	const reason = "denied by crew policy ceiling"
+	decided, err := s.Store.Decide(ctx, a.ID, identity.SystemPrincipal, false, decisions, reason)
+	if err != nil {
+		s.log().ErrorContext(ctx, "refuse a denied tool", "approval", a.ID, "error", err)
+		return
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: audit.ApprovalAutoDecided, ActorID: identity.SystemPrincipal, OnBehalfOfID: a.RequesterID,
+		SessionID: a.SessionID, TaskID: a.TaskID, ApprovalID: a.ID,
+		Summary: "Refused by crew policy: " + toolNames(a.Calls), Detail: map[string]any{"crews": slices.Compact(crews), "reason": reason}})
+	s.deliver(ctx, decided)
 }
 
 // applyRemembered decides an ordinary approval from the requester's

@@ -126,13 +126,32 @@ needs to decide whether to act on a session for someone.
 
 - Wiring still to do outside this stream: the bots stream should create bot
   agents in the crew's namespace, run them as service account `crew`, and
-  point their ModelConfig at the crew's key secret; the approval service
-  should classify a crew-owned session's calls with
-  `crew.Service.EffectivePolicy` and refuse `Denied` tools; the gateway's
-  usage callback should send `crewId` from the key metadata; the web app
-  needs crew screens. Until the approval service consults the effective
-  policy, a ceiling is stored, validated and audited but not yet enforced on
-  calls.
+  point their ModelConfig at the crew's key secret; the web app needs crew
+  screens.
+- **Amended (integration): the ceiling is enforced.** The approval service
+  takes `approval.CrewCeilings`, which `crew.Service.SessionCeilings`
+  implements: the effective policy of every crew that owns a session (the
+  crew of the bot running it, through `Service.BotCrew`, which the bot
+  service answers, and any crew it was shared with). When a pause is
+  observed, each call is classified by the organisation's policy and by
+  every ceiling, and takes the most restrictive kind; routing keeps the
+  requester only if every policy lets them decide, and only approver groups
+  every policy names. The organisation's policy is the floor in code, not
+  only in `Ceiling.Validate`: a ceiling that somehow held a looser policy
+  still cannot lower a kind or add a decider (`TestCrewCeilingNeverLoosens`).
+  A pause with a tool a ceiling denies is refused at once by
+  Workbench (`workbench-system`), delivered to the task and audited
+  (`approval.auto_decided`), and nobody is asked. `askEveryCall` skips
+  remembered answers. A failure to read a ceiling fails the observation
+  (the push is retried) rather than fall back to the organisation's policy.
+  Tools that kagent does not pause on (a server bound without
+  `requireApproval`) never reach the approval service; a crew's bots should
+  bind servers whose tools their ceiling denies with `requireApproval:
+  true`, or not be granted them (`Service.Allowed`).
+- **Amended (integration): what others ask of crews** is in `crew/links.go`:
+  `Lookup` (by ID or slug, since routing rules and Teams mentions use
+  slugs), `CrewsOf` and `IsMember` (from the person's recorded groups, for
+  work items, lessons and the Library), and `SessionCeilings`.
 - The server's Kubernetes service account needs RBAC to create namespaces
   and to manage service accounts and secrets in `crew-*` namespaces; its GCP
   identity needs `iam.serviceAccountAdmin` on the crew project.

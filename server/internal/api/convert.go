@@ -44,7 +44,8 @@ func (p people) person(id string) *wb.Person {
 var kindToProto = map[policy.Kind]wb.ActionKind{
 	policy.Ordinary: wb.ActionKind_ACTION_KIND_ORDINARY, policy.ProductionDeploy: wb.ActionKind_ACTION_KIND_PRODUCTION_DEPLOY,
 	policy.IAMChange: wb.ActionKind_ACTION_KIND_IAM_CHANGE, policy.DataDeletion: wb.ActionKind_ACTION_KIND_DATA_DELETION,
-	policy.NewSpend: wb.ActionKind_ACTION_KIND_NEW_SPEND,
+	policy.NewSpend: wb.ActionKind_ACTION_KIND_NEW_SPEND, policy.LibraryPublish: wb.ActionKind_ACTION_KIND_LIBRARY_PUBLISH,
+	policy.BotChange: wb.ActionKind_ACTION_KIND_BOT_CHANGE, policy.WorkflowChange: wb.ActionKind_ACTION_KIND_WORKFLOW_CHANGE,
 }
 
 var stateToProto = map[string]wb.ApprovalState{

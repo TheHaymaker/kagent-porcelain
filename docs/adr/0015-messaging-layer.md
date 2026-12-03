@@ -64,8 +64,13 @@ edges, one shared middle.
   nothing is silently dropped. Golden files cover `catalogue/examples`.
 
 Crew mentions: a message that mentions someone other than the bot is also
-offered to ingestion through `messaging.WorkSink` (a no-op until ingestion
-is wired), without blocking the turn.
+offered to ingestion through `messaging.WorkSink`, without blocking the
+turn. **Amended (integration):** with ingestion on, `teams.WorkSink` is the
+sink: the first mention that names a live crew by slug makes the message
+that crew's work item (ADR 0009); mentions of people are not work. The
+transport is also write-back's `TeamsReplier` (`Transport.Reply`): a bot's
+reply is redacted like any other message and posted into the channel
+thread it answers, or into the chat.
 
 Notifications: with Teams on, `messaging.Notifier` is the `teams`
 notification deliverer. It posts to the personal chat a person last used

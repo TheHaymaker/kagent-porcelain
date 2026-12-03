@@ -185,6 +185,16 @@ func (s *Store) ThreadSession(ctx context.Context, threadKey, exceptID string) (
 	return id, err
 }
 
+// WorkItemForSession returns the latest item a bot session was started or
+// resumed for: the one its replies go to.
+func (s *Store) WorkItemForSession(ctx context.Context, sessionID string) (WorkItem, error) {
+	if sessionID == "" {
+		return WorkItem{}, ErrNotFound
+	}
+	return scanWorkItem(s.pool.QueryRow(ctx, `SELECT `+workItemColumns+` FROM work_item
+		WHERE session_id = $1 ORDER BY received_at DESC, id DESC LIMIT 1`, sessionID))
+}
+
 // WorkItemUpdate is the outcome of routing and starting an item.
 type WorkItemUpdate struct {
 	Status    string

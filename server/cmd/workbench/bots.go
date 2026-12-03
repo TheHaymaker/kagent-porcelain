@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,18 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 )
+
+// botCrew tells crews which crew's bot runs a session, so the crew's
+// policy ceiling applies to it. A session that is no bot's has none.
+func botCrew(bots *bot.Service) func(ctx context.Context, sessionID string) (string, error) {
+	return func(ctx context.Context, sessionID string) (string, error) {
+		b, err := bots.ForSession(ctx, sessionID)
+		if errors.Is(err, bot.ErrPermission) || errors.Is(err, bot.ErrNotFound) {
+			return "", nil
+		}
+		return b.CrewID, err
+	}
+}
 
 // botRunnables gives the bot service its kagent connection and returns the
 // leader-elected workers that run bots: the heartbeat scheduler and the run

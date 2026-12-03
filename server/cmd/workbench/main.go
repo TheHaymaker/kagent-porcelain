@@ -57,6 +57,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 	wbmigrations "github.com/thehaymaker/kagent-porcelain/server/migrations"
 )
 
@@ -172,48 +173,63 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	meter := &usage.Meter{Store: db, Notify: notifier}
-	lessons, consolidator, err := newLessons(cfg.Lessons, db, recorder, log)
-	if err != nil {
-		return err
-	}
 	provisioner, err := crewProvisioner(cfg.Crews, googleClient)
 	if err != nil {
 		return err
 	}
+	// Crews answer membership for work items, lessons, the Library and the
+	// work ledger, and their ceilings narrow approvals in the sessions they
+	// own (ADR 0007).
+	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner, Log: log}
+	approvals.Crews = crews
+	lessons, consolidator, err := newLessons(cfg.Lessons, db, recorder, log)
+	if err != nil {
+		return err
+	}
+	lessons.Crews = crews
+	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, Log: log}
+	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
+	crews.BotCrew = botCrew(bots)
 	// The conductor starts task sessions as the goal's requester over
-	// loopback A2A, like every other Workbench call into kagent.
-	conductor := &ledger.Conductor{Store: db, Sessions: kc, Audit: recorder, CallbackURL: cfg.Hooks.CallbackURL,
+	// loopback A2A, like every other Workbench call into kagent; a task
+	// assigned to a bot runs as the bot's agent.
+	conductor := &ledger.Conductor{Store: db, Sessions: kc, Bots: bots, Audit: recorder, CallbackURL: cfg.Hooks.CallbackURL,
 		Phases: cfg.Work.PhaseAgents, MaxAttempts: cfg.Work.MaxAttempts, Log: log}
 	ingestion, err := setupIngest(cfg, db, recorder, googleClient, log)
 	if err != nil {
 		return err
 	}
-	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner, Log: log}
-	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, Log: log}
-	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
 	botRunners, closeBots, err := botRunnables(ctx, cfg.Bots, bots, kcfg.GetServer().GetBindAddress(), authn, kc, log)
 	if err != nil {
 		return err
 	}
 	defer closeBots()
+	if ingestion != nil {
+		ingestion.consumer.Crews = crews
+		if botRunners != nil {
+			// Bots run: routed work starts them (ADR 0009, 0010).
+			ingestion.consumer.Starter = bots
+		}
+	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
-		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, Work: conductor, Lessons: lessons, Bots: bots}
+		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, WorkCrews: crews, Work: conductor, Lessons: lessons, Bots: bots}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
 	}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
-	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, recorder, googleClient, log)
+	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err
 	}
 	if lib != nil {
 		server.Library, tools.Library = lib, lib
 		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
+		consolidator.Library = library.LessonSkills{Library: lib}
 	}
 
 	var hookExtras []route
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, Work: conductor, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
-		Log: log, Ready: func(ctx context.Context) error { return pool.Ping(ctx) }}
+		Bots: bots, Log: log, Ready: func(ctx context.Context) error { return pool.Ping(ctx) }}
 	if cfg.Hooks.CallbackURL != "" {
 		hookHandler.PushKeys = hooks.RemoteKeys(ctx, "http://"+loopback(kcfg.GetServer().GetBindAddress())+"/.well-known/jwks.json")
 	}
@@ -230,13 +246,19 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	// Framework transport on its own listener, and Teams notifications
 	// through the same bot.
 	var messagingMux *http.ServeMux
+	var teamsReplier writeback.TeamsReplier
 	if t := cfg.Messaging.Teams; t != nil {
 		password, err := readSecret(t.AppPasswordFile)
 		if err != nil {
 			return fmt.Errorf("messaging.teams.appPasswordFile: %w", err)
 		}
+		var work messaging.WorkSink = messaging.NoWork{}
+		if ingestion != nil {
+			// A channel message that mentions a crew is that crew's work.
+			work = teams.WorkSink{Ingest: ingestion.receivers, Crews: crews}
+		}
 		driver := &messaging.Driver{Store: db, Agent: kc, Approvals: approvals, Audit: recorder, Components: validator,
-			Work: messaging.NoWork{}, DefaultAgent: cfg.Messaging.DefaultAgent, PublicURL: cfg.PublicURL,
+			Work: work, DefaultAgent: cfg.Messaging.DefaultAgent, PublicURL: cfg.PublicURL,
 			StreamInterval: cfg.Messaging.StreamInterval.D(), Log: log}
 		transport := &teams.Transport{
 			Verifier:     &teams.Verifier{AppID: t.AppID, Issuers: t.Issuers, Keys: teams.NewOpenIDKeys(ctx, t.OpenIDMetadataURL, nil)},
@@ -247,6 +269,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			Log:          log,
 		}
 		driver.AddChannel(messaging.Channel{Transport: transport, Renderer: teams.Renderer{BaseURL: cfg.PublicURL}})
+		teamsReplier = transport
 		teamsNotifier := messaging.Notifier{Driver: driver, Name: notify.Teams, Transport: teams.ChannelName}
 		notifier.Deliverers = append(notifier.Deliverers, teamsNotifier)
 		messagingMux = http.NewServeMux()
@@ -260,6 +283,10 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			hookExtras = append(hookExtras, route{"POST /hooks/teams/notify", messaging.WebhookReceiver{Notifier: teamsNotifier, Store: db, Secret: secret}})
 		}
 	}
+
+	// Bots reply where their work came from (requirement 28); Teams replies
+	// go through the messaging transport.
+	tools.WriteBack = writeback.New(cfg.WriteBack, &http.Client{Timeout: 30 * time.Second}, teamsReplier, recorder)
 
 	opts := app.Options{
 		Authenticator: authn,
@@ -347,7 +374,8 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 // newLibrary builds the Library from its configuration, or returns nil when
 // it is not configured.
 func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approvals *approval.Service, authorizer *authz.Authorizer,
-	validator *components.Validator, recorder audit.Recorder, googleClient func() *http.Client, log *slog.Logger) (*library.Service, error) {
+	validator *components.Validator, crews library.CrewRecords, recorder audit.Recorder, googleClient func() *http.Client,
+	log *slog.Logger) (*library.Service, error) {
 	lc := cfg.Library
 	if lc == nil {
 		return nil, nil
@@ -361,7 +389,7 @@ func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approval
 	}
 	lib := &library.Service{Store: db, Approvals: approvals, Repository: lc.Repository, Audit: recorder,
 		IsPlatform:     func(groups []string) bool { return authorizer.Has(groups, authz.PlatformEngineer) },
-		Crews:          library.StaticCrews{PathTemplate: lc.GitOps.PathTemplate},
+		Crews:          library.DirectoryCrews{Records: crews, PathTemplate: lc.GitOps.PathTemplate},
 		PlatformGroups: cfg.Authorization.PlatformGroups, ReviewerGroups: reviewers,
 		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}},
 		Log:   log}
@@ -385,9 +413,9 @@ func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approval
 }
 
 // newLessons builds the learning loop. Without a model gateway lessons are
-// recalled by text search and consolidation only backfills; the Library
-// submitter is wired by the Library (ADR 0012) and is absent until then, so
-// promotion candidates are listed but not submitted.
+// recalled by text search and consolidation only backfills. Without the
+// Library (ADR 0012), which run sets as the submitter, promotion candidates
+// are listed but not submitted.
 func newLessons(cfg config.Lessons, db *store.Store, rec audit.Recorder, log *slog.Logger) (*lesson.Service, *lesson.Consolidator, error) {
 	svc := &lesson.Service{Store: db, Audit: rec, PromoteAfter: cfg.PromoteAfter, Log: log}
 	con := &lesson.Consolidator{Service: svc, Interval: cfg.ConsolidateInterval.D(), Similarity: cfg.Similarity}

@@ -54,11 +54,16 @@ names must be `<server>_<verb>_<noun>`, so "search" and "transition" became
   not hold Delete permissions.
 - **Transitions ask.** `tools/policy` gains a class, `workflow_change`
   (`*_transition_*`, and `jira_update_fields` when it is given an
-  assignee). Workbench's server policy (`server/internal/policy`) has four
-  fixed kinds and none fits; until one is added, agents bind jira-mcp with
-  `requireApproval: true`, so every call pauses and Workbench's approval
-  flow decides it as an ordinary call. `JIRA_ALLOWED_TRANSITIONS` can
-  narrow transitions further.
+  assignee). **Amended (integration):** the server policy has the matching
+  kind, `workflow_change` (the same patterns; the assignee rule uses a
+  `notEmpty` condition), and `ACTION_KIND_WORKFLOW_CHANGE` on the wire. It
+  always asks, is never remembered, and by default the requester or an
+  approver decides. kagent's `requireApproval` is still what makes a call
+  pause at all, and it is per server, so agents bind jira-mcp with
+  `requireApproval: true`; what changed is that reads and comments are now
+  ordinary calls, which a person can answer once ("always"), while
+  transitions and reassignments are classified, routed and asked every
+  time. `JIRA_ALLOWED_TRANSITIONS` can narrow transitions further.
 
 Agents reach jira-mcp through its RemoteMCPServer, whose origin kagent
 infers; no EgressPolicy grants Jira itself to an agent, so the token never
@@ -151,9 +156,10 @@ screenshot per result, and answers with one JSON object:
   and cannot delete or rewrite arbitrary fields.
 - A phase can be checked against the running app, not only its code, and
   the board can show the screenshots.
-- New always-ask class (`workflow_change`) in `tools/policy` without a
-  matching Workbench kind: until the server policy gains one, the gating is
-  a per-server `requireApproval`, which also pauses reads.
+- New always-ask class (`workflow_change`) in `tools/policy`, matched by the
+  server's `workflow_change` kind (amended). The gating is still a
+  per-server `requireApproval`, which pauses reads too, but reads can be
+  answered once and remembered.
 - The Verifier binds gitlab-mcp for `PLAN.md`. The Claude harness does not
   enforce `tools:` selection, so its write tools are reachable; the prompt
   forbids writes, and gitlab-mcp reaches `main` only through a merge request.

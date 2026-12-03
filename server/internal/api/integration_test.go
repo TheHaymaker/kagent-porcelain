@@ -1,0 +1,105 @@
+package api
+
+import (
+	"context"
+	"testing"
+
+	"google.golang.org/grpc/codes"
+
+	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+)
+
+// TestCrewGoalsAndWork wires the ledger, bots and crews as the server does:
+// a crew's members set its goals and see its board and work items, a task
+// assigned to the crew's bot starts with the bot's agent, and outsiders
+// see nothing.
+func TestCrewGoalsAndWork(t *testing.T) {
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	_ = s.UpsertPerson(ctx, store.Person{ID: "dave", Groups: []string{"payments-team"}})
+	crews := &crew.Service{Store: s, Audit: srv.Audit, Org: srv.Policy}
+	srv.Crews, srv.WorkCrews = crews, crews
+	cr, err := s.CreateCrew(ctx, store.Crew{Slug: "payments", Name: "Payments", Namespace: crew.Namespace("payments"), CreatedBy: "pat"},
+		[]store.CrewMember{{Kind: store.CrewMemberPerson, Subject: "alice", Role: store.CrewRoleMaint},
+			{Kind: store.CrewMemberGroup, Subject: "payments-team", Role: store.CrewRoleMember}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bots := &bot.Service{Store: s, Audit: &audit.Memory{}}
+	owner := bot.Person{ID: "alice"}
+	b, err := bots.Create(ctx, owner, cr.ID, bot.Definition{APIVersion: bot.APIVersion, Kind: bot.KindBot,
+		Metadata: bot.Metadata{Name: "fixer"}, Spec: bot.Spec{Goal: "Fix failing pipelines", Agent: "crew-payments/fixer"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bots.SetStatus(ctx, owner, b.ID, store.BotActive, ""); err != nil {
+		t.Fatal(err)
+	}
+	srv.Bots = bots
+	srv.Work = &ledger.Conductor{Store: s, Sessions: &workSessions{}, Bots: bots, Audit: &audit.Memory{}}
+
+	goal := &wb.CreateGoalRequest{Title: "Green main", CrewId: cr.ID, AutoStart: true, Tasks: []*wb.TaskSpec{
+		{Key: "fix", Title: "Fix the pipeline", AssigneeKind: wb.AssigneeKind_ASSIGNEE_KIND_BOT, Assignee: "fixer",
+			VerificationKind: wb.VerificationKind_VERIFICATION_KIND_NONE}}}
+	*as = identity.Caller{ID: "bob", Groups: []string{"requesters"}}
+	if _, err := srv.CreateGoal(ctx, goal); code(err) != codes.PermissionDenied {
+		t.Fatalf("an outsider cannot set a crew's goal: %v", err)
+	}
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	created, err := srv.CreateGoal(ctx, goal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task := created.Tasks[0]; task.Status != wb.TaskStatus_TASK_STATUS_RUNNING || task.SessionId == "" {
+		t.Fatalf("the crew's bot takes its task: %+v", task)
+	}
+	if _, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "x", CrewId: cr.ID, AutoStart: true, Tasks: []*wb.TaskSpec{
+		{Key: "a", Title: "a", AssigneeKind: wb.AssigneeKind_ASSIGNEE_KIND_BOT, Assignee: "nobody"}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	// dave is in the crew through a group: he sees the goal and the board.
+	*as = identity.Caller{ID: "dave", Groups: []string{"payments-team"}}
+	if _, err := srv.GetGoal(ctx, &wb.GetGoalRequest{Id: created.Goal.Id}); err != nil {
+		t.Fatalf("a crew member sees the crew's goal: %v", err)
+	}
+	board, err := srv.GetBoard(ctx, &wb.GetBoardRequest{CrewId: cr.ID})
+	if err != nil || len(board.Board.Goals) != 2 {
+		t.Fatalf("a crew member sees the crew's whole board: %v %+v", err, board)
+	}
+	list, err := srv.ListGoals(ctx, &wb.ListGoalsRequest{CrewId: cr.ID})
+	if err != nil || len(list.Goals) != 2 {
+		t.Fatalf("%v %+v", err, list)
+	}
+
+	*as = identity.Caller{ID: "bob", Groups: []string{"requesters"}}
+	if _, err := srv.GetGoal(ctx, &wb.GetGoalRequest{Id: created.Goal.Id}); code(err) != codes.NotFound {
+		t.Fatalf("outsiders do not see a crew's goal: %v", err)
+	}
+	if board, _ := srv.GetBoard(ctx, &wb.GetBoardRequest{CrewId: cr.ID}); len(board.GetBoard().GetGoals()) != 0 {
+		t.Fatal("outsiders see none of a crew's board")
+	}
+
+	// Work items routed to the crew are its members' to see.
+	item, _, err := s.ReceiveWorkItem(ctx, store.WorkItem{Source: "gitlab", Kind: "pipeline", ExternalID: "p1", DedupeKey: "gitlab:p1",
+		Title: "main failed"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateWorkItem(ctx, item.ID, store.WorkItemUpdate{Status: store.WorkRouted, CrewID: cr.ID, Bot: "fixer"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := srv.ListWorkItems(ctx, &wb.ListWorkItemsRequest{}); err != nil || len(got.Items) != 0 {
+		t.Fatalf("outsiders see no crew work: %v %+v", err, got)
+	}
+	*as = identity.Caller{ID: "dave", Groups: []string{"payments-team"}}
+	if got, err := srv.ListWorkItems(ctx, &wb.ListWorkItemsRequest{}); err != nil || len(got.Items) != 1 {
+		t.Fatalf("members see their crew's work: %v %+v", err, got)
+	}
+}

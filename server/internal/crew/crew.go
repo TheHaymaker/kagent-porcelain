@@ -87,7 +87,11 @@ type Service struct {
 	Org         policy.Policy
 	Kagent      Sessions
 	Provisioner *Provisioner
-	Log         *slog.Logger
+	// BotCrew names the crew of the bot running a session, or "" when no
+	// bot is. The bots component provides it; nil means only sessions
+	// shared with a crew are the crew's (SessionCeilings).
+	BotCrew func(ctx context.Context, sessionID string) (string, error)
+	Log     *slog.Logger
 }
 
 func (s *Service) log() *slog.Logger {

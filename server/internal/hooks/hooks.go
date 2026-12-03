@@ -58,8 +58,16 @@ type Handler struct {
 	// Ingest adds the work ingestion receivers (GitLab, Jira, alerts), which
 	// authenticate each delivery themselves; nil when ingestion is off.
 	Ingest interface{ Mount(*http.ServeMux) }
-	Log    *slog.Logger
-	now    func() time.Time
+	// Bots, when set, names the bot behind a usage report's session if the
+	// gateway's key did not (a crew key is per crew, not per bot).
+	Bots BotSessions
+	Log  *slog.Logger
+	now  func() time.Time
+}
+
+// BotSessions finds the bot running a session. bot.Service implements it.
+type BotSessions interface {
+	ForSession(ctx context.Context, sessionID string) (store.Bot, error)
 }
 
 // ServeMux returns the routes.
@@ -206,6 +214,7 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 				u.PersonID = ws.RequesterID
 			}
 		}
+		u.BotID = h.botFor(r.Context(), u)
 		if err := h.Meter.Record(r.Context(), store.UsageRecord{Time: u.Time, PersonID: u.PersonID, SessionID: u.SessionID, AppID: u.AppID,
 			Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CostMicros: u.CostMicros, RequestID: u.RequestID,
 			CrewID: u.CrewID, BotID: u.BotID}); err != nil {
@@ -215,6 +224,21 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// botFor attributes a report to the bot whose session made the call, when
+// the key's metadata named no bot. The key decides the crew: the session is
+// the caller's hint, so it may name a bot only within the key's crew (or
+// with no crew key at all), and never moves spend onto a crew's budget.
+func (h *Handler) botFor(ctx context.Context, u UsageReport) string {
+	if u.BotID != "" || u.SessionID == "" || h.Bots == nil {
+		return u.BotID
+	}
+	b, err := h.Bots.ForSession(ctx, u.SessionID)
+	if err != nil || (u.CrewID != "" && b.CrewID != u.CrewID) {
+		return ""
+	}
+	return b.ID
 }
 
 // RemoteKeys fetches kagent's push JWKS from its own server.

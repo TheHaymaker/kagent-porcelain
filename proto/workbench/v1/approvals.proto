@@ -36,6 +36,12 @@ enum ActionKind {
   ACTION_KIND_IAM_CHANGE = 3;
   ACTION_KIND_DATA_DELETION = 4;
   ACTION_KIND_NEW_SPEND = 5;
+  // Publishing a Library version; opened by Workbench, never by a tool call.
+  ACTION_KIND_LIBRARY_PUBLISH = 6;
+  // A bot asking to change its own goal, tools, model or schedule.
+  ACTION_KIND_BOT_CHANGE = 7;
+  // Moving or reassigning work tracked outside Workbench (a Jira transition).
+  ACTION_KIND_WORKFLOW_CHANGE = 8;
 }
 
 enum ApprovalState {
