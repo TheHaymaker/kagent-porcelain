@@ -57,3 +57,16 @@ notifications:
     url: http://workbench-teams-bot.workbench.svc.cluster.local/api/notify
     secretFile: /var/run/secrets/workbench/teams-secret
   fcmProject: acme-workbench-mobile
+
+# The work ledger (ADR 0008) runs without this section. phaseAgents turns on
+# the builder phase template: planner, builder, tester, reviewer and Verifier
+# each run as their own task session. Leave tester, reviewer or verifier out
+# and that check is left out of each phase.
+work:
+  phaseAgents:
+    planner: workbench/planner
+    builder: workbench/builder
+    tester: workbench/tester
+    reviewer: workbench/reviewer
+  maxAttempts: 3
+  sweepInterval: 30s

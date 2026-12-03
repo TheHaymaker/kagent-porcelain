@@ -42,6 +42,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
@@ -162,11 +163,15 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	meter := &usage.Meter{Store: db, Notify: notifier}
+	// The conductor starts task sessions as the goal's requester over
+	// loopback A2A, like every other Workbench call into kagent.
+	conductor := &ledger.Conductor{Store: db, Sessions: kc, Audit: recorder, CallbackURL: cfg.Hooks.CallbackURL,
+		Phases: cfg.Work.PhaseAgents, MaxAttempts: cfg.Work.MaxAttempts, Log: log}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
-		Links: authn, Kagent: kc, Audit: recorder, Policy: pol}
-	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder}
+		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Work: conductor}
+	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor}
 
-	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
+	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, Work: conductor, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
 		Log: log, Ready: func(ctx context.Context) error { return pool.Ping(ctx) }}
 	if cfg.Hooks.CallbackURL != "" {
 		hookHandler.PushKeys = hooks.RemoteKeys(ctx, "http://"+loopback(kcfg.GetServer().GetBindAddress())+"/.well-known/jwks.json")
@@ -187,6 +192,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		MCPExtensions:  tools.Register,
 		SetupWithManager: func(m manager.Manager) error {
 			if err := m.Add(approval.Redeliver{Service: approvals, Interval: cfg.RedeliverInterval.D()}); err != nil {
+				return err
+			}
+			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {
 				return err
 			}
 			if bq := cfg.Audit.BigQuery; bq != nil {

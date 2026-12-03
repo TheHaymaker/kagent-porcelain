@@ -41,6 +41,13 @@ type n struct{ got []notify.Notice }
 
 func (x *n) Notify(_ context.Context, _ []string, no notify.Notice) { x.got = append(x.got, no) }
 
+type observed struct{ got []string }
+
+func (o *observed) ObserveSession(_ context.Context, session, task string) error {
+	o.got = append(o.got, session+"/"+task)
+	return nil
+}
+
 const callback = "http://workbench-hooks.workbench.svc:8090/hooks/a2a"
 
 func TestPush(t *testing.T) {
@@ -54,7 +61,8 @@ func TestPush(t *testing.T) {
 	set := jwk.NewSet()
 	set.Add(pk)
 	notes := &n{}
-	h := &Handler{
+	work := &observed{}
+	h := &Handler{Work: work,
 		Approvals: &approval.Service{Store: s, Policy: policy.Default("a"), Kagent: k{}, Audit: &audit.Memory{}, Notify: notes},
 		PushKeys:  func(context.Context) (jwk.Set, error) { return set, nil }, PushIssuer: "https://kagent.example", PushURL: callback,
 	}
@@ -92,6 +100,9 @@ func TestPush(t *testing.T) {
 	}
 	if len(notes.got) != 1 || notes.got[0].Kind != notify.TaskFinished {
 		t.Fatalf("finished task must notify: %+v", notes.got)
+	}
+	if len(work.got) != 1 || work.got[0] != "ctx/t1" {
+		t.Fatalf("only the verified push reaches the work ledger: %v", work.got)
 	}
 }
 

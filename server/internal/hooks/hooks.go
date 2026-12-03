@@ -35,10 +35,18 @@ const (
 // PushKeys returns kagent's push signing keys.
 type PushKeys func(ctx context.Context) (jwk.Set, error)
 
+// WorkObserver moves work-ledger tasks when their sessions change.
+// ledger.Conductor implements it.
+type WorkObserver interface {
+	ObserveSession(ctx context.Context, sessionID, taskID string) error
+}
+
 // Handler serves the hooks.
 type Handler struct {
 	Approvals *approval.Service
 	Meter     *usage.Meter
+	// Work, when set, also hears every verified push notification.
+	Work WorkObserver
 	// PushKeys and PushIssuer verify kagent's push JWTs. PushURL is the exact
 	// callback URL registered with kagent, which is the JWT audience.
 	PushKeys   PushKeys
@@ -103,6 +111,13 @@ func (h *Handler) push(w http.ResponseWriter, r *http.Request) {
 		// 5xx makes kagent retry, which is what we want for a transient failure.
 		http.Error(w, "retry", http.StatusServiceUnavailable)
 		return
+	}
+	if h.Work != nil {
+		if err := h.Work.ObserveSession(r.Context(), u.StatusUpdate.ContextID, u.StatusUpdate.TaskID); err != nil {
+			h.log().ErrorContext(r.Context(), "update work task", "task", u.StatusUpdate.TaskID, "error", err)
+			http.Error(w, "retry", http.StatusServiceUnavailable)
+			return
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
