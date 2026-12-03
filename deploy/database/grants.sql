@@ -9,14 +9,34 @@
 CREATE SCHEMA IF NOT EXISTS workbench AUTHORIZATION kagent_owner;
 
 -- Lessons embed text with pgvector (ADR 0011). Installing an extension needs
--- an administrator. The migration uses pgvector in whichever schema it was
--- installed in, and installs it in public only when it is missing (which
--- needs privileges the owner normally lacks). If kagent's own provisioning
--- installed it (in its vector schema, "extensions" by default), skip this;
--- otherwise install it where kagent would expect it:
---   CREATE SCHEMA IF NOT EXISTS extensions;
---   CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
---   GRANT USAGE ON SCHEMA extensions TO kagent_owner, kagent_readwrite;
+-- an administrator, so it is done here, before the server's migrations run:
+-- the migration uses pgvector in whichever schema it was installed in, and
+-- would otherwise try to install it in public as the owner, which fails.
+-- If kagent's own provisioning installed it (in its vector schema,
+-- "extensions" by default), this changes nothing. The server must have the
+-- package: kagent's bundled PostgreSQL needs a pgvector image (deploy/gcp/up.sh
+-- sets one); Cloud SQL for PostgreSQL ships pgvector, with no database flag,
+-- and CREATE EXTENSION works for cloudsqlsuperuser members.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector') THEN
+        IF NOT EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN
+            RAISE EXCEPTION 'pgvector is not installed on this server; lessons need it (ADR 0011). Use a PostgreSQL image or service with pgvector.';
+        END IF;
+        CREATE SCHEMA IF NOT EXISTS extensions;
+        CREATE EXTENSION vector WITH SCHEMA extensions;
+    END IF;
+END
+$$;
+DO $$
+DECLARE
+    s text;
+BEGIN
+    SELECT n.nspname INTO s FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+        WHERE e.extname = 'vector';
+    EXECUTE format('GRANT USAGE ON SCHEMA %I TO kagent_owner, kagent_readwrite', s);
+END
+$$;
 GRANT USAGE ON SCHEMA workbench TO kagent_readwrite;
 
 -- Tables the owner creates from now on are readable and writable by the

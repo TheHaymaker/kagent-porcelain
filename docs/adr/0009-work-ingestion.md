@@ -160,3 +160,17 @@ directing person, with the session), `work_item.failed`,
   label. Teams mentions carry the crew as `@<crew>`.
 - Pub/Sub's own dead-letter topic and retry policy belong on the
   subscription (deploy/gcp); the consumer's attempt count is a second stop.
+
+## Amendment: deployment (Dec 2026)
+
+The receivers run on the always-on pool as well, as their own process
+(`server/cmd/workbench-ingest`: the same `Receivers`, a Pub/Sub publisher,
+no database). After publishing it calls the waker, now reachable as Service
+`workbench-waker`, so work posted at night starts the pool and waits in
+Pub/Sub. Relaying sources to Pub/Sub directly was not chosen: GitLab and
+Jira cannot publish to it, and nothing would then wake the pool. The
+Ingress routes only `/hooks/ingest/` to that process, behind its own Cloud
+Armor policy (`workbench-ingest`, the sources' ranges); the hooks listener
+stays internal. `deploy/gcp/up.sh platform` makes the topic, subscription
+(retry 10 s to 10 min, 20 deliveries) and dead-letter topic. See
+deploy/gcp/README.md.

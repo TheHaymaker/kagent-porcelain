@@ -20,6 +20,42 @@ messaging:
   enabled: false
   port: 8091
 
+# deploy/routing/rules.yaml, as text (helm --set-file routingRules=...).
+# Mounted beside the configuration as /etc/workbench/routing-rules.yaml;
+# point config.ingest.routingRulesFile there.
+routingRules: ""
+
+# The work-ingestion webhook receivers on their own (ADR 0009), on the web
+# app's always-on pool unless placed otherwise. With web.ingress enabled the
+# Ingress routes /hooks/ingest/ (only) to them. config.ingest must use
+# queue: pubsub, and its secret files must live under
+# /var/run/secrets/workbench-ingest (the Secret below, which the server
+# mounts too: deploy/helm/values-workbench.yaml).
+ingest:
+  enabled: false
+  image: ""
+  replicas: 1
+  port: 8090
+  secretName: workbench-ingest
+  # e.g. iam.gke.io/gcp-service-account; up.sh grants this account's
+  # Workload Identity principal Pub/Sub publish on the topic directly.
+  serviceAccountAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  gke:
+    # Cloud Armor policy for /hooks/ingest/* (the sources' egress ranges).
+    securityPolicy: ""
+
+# Crew provisioning (ADR 0007): RBAC for the server's service account (kagent's
+# controller) to create crew-* namespaces and their service accounts and Secrets.
+crews:
+  rbac: false
+  # Default: <kagent.fullname>-controller.
+  serviceAccount: ""
+  # A ValidatingAdmissionPolicy (Kubernetes 1.30+) limiting the namespaces
+  # the server may create or change to crew-*.
+  restrictNamespaces: true
+
 web:
   enabled: true
   replicas: 2
@@ -73,3 +109,6 @@ web:
     pool: workload
     nodes: 2
     idle: 1h
+    # Served on the pod (Service workbench-waker) for the server's ingest
+    # consumer and the ingest receivers; nginx uses loopback.
+    port: 8081

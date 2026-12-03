@@ -17,6 +17,11 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: [build, --build-arg, CMD=workbench-mockllm, -t, "${_REGISTRY}/workbench-mockllm:${_TAG}", server]
     waitFor: ["-"]
+  - id: ingest
+    # The webhook receivers alone, for the always-on pool (ADR 0009).
+    name: gcr.io/cloud-builders/docker
+    args: [build, --build-arg, CMD=workbench-ingest, -t, "${_REGISTRY}/workbench-ingest:${_TAG}", server]
+    waitFor: ["-"]
   - id: web
     name: gcr.io/cloud-builders/docker
     args: [build, -f, web/Dockerfile, -t, "${_REGISTRY}/workbench-web:${_TAG}", "."]
@@ -41,6 +46,15 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: [build, --build-arg, SERVER=bigquery-mcp, -t, "${_REGISTRY}/bigquery-mcp:${_TAG}", tools]
     waitFor: ["-"]
+  - id: jira-mcp
+    name: gcr.io/cloud-builders/docker
+    args: [build, --build-arg, SERVER=jira-mcp, -t, "${_REGISTRY}/jira-mcp:${_TAG}", tools]
+    waitFor: ["-"]
+  - id: browser-mcp
+    # Chromium inside: the Dockerfile's browser target (ADR 0016).
+    name: gcr.io/cloud-builders/docker
+    args: [build, --build-arg, SERVER=browser-mcp, --target, browser, -t, "${_REGISTRY}/browser-mcp:${_TAG}", tools]
+    waitFor: ["-"]
   - id: waker
     name: gcr.io/cloud-builders/docker
     args: [build, --build-arg, SERVER=waker, -t, "${_REGISTRY}/waker:${_TAG}", tools]
@@ -48,10 +62,13 @@ steps:
 images:
   - "${_REGISTRY}/workbench-server:${_TAG}"
   - "${_REGISTRY}/workbench-mockllm:${_TAG}"
+  - "${_REGISTRY}/workbench-ingest:${_TAG}"
   - "${_REGISTRY}/workbench-web:${_TAG}"
   - "${_REGISTRY}/gitlab-mcp:${_TAG}"
   - "${_REGISTRY}/cloudrun-mcp:${_TAG}"
   - "${_REGISTRY}/artifactregistry-mcp:${_TAG}"
   - "${_REGISTRY}/bigquery-mcp:${_TAG}"
   - "${_REGISTRY}/build-mcp:${_TAG}"
+  - "${_REGISTRY}/jira-mcp:${_TAG}"
+  - "${_REGISTRY}/browser-mcp:${_TAG}"
   - "${_REGISTRY}/waker:${_TAG}"
