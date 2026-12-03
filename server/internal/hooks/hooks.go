@@ -138,7 +138,9 @@ func (h *Handler) verifyPush(r *http.Request, taskID string) error {
 	return nil
 }
 
-// UsageReport is what the model gateway posts per model call.
+// UsageReport is what the model gateway posts per model call. The gateway's
+// reporter (agents/model-gateway/workbench_usage.py) builds it from LiteLLM's
+// logging payload; crewId and botId come from the virtual key's metadata.
 type UsageReport struct {
 	PersonID     string    `json:"personId"`
 	SessionID    string    `json:"sessionId"`
@@ -149,6 +151,8 @@ type UsageReport struct {
 	CostMicros   int64     `json:"costMicros"`
 	RequestID    string    `json:"requestId"`
 	Time         time.Time `json:"time"`
+	CrewID       string    `json:"crewId,omitempty"`
+	BotID        string    `json:"botId,omitempty"`
 }
 
 // UsageSignatureHeader carries notify.Sign(secret, body).
@@ -182,7 +186,8 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if err := h.Meter.Record(r.Context(), store.UsageRecord{Time: u.Time, PersonID: u.PersonID, SessionID: u.SessionID, AppID: u.AppID,
-			Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CostMicros: u.CostMicros, RequestID: u.RequestID}); err != nil {
+			Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CostMicros: u.CostMicros, RequestID: u.RequestID,
+			CrewID: u.CrewID, BotID: u.BotID}); err != nil {
 			h.log().WarnContext(r.Context(), "usage report refused", "request", u.RequestID, "error", err)
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

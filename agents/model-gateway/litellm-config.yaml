@@ -20,6 +20,9 @@ litellm_settings:
   # Do not log prompts or completions; the builder sees requesters' data.
   turn_off_message_logging: true
   json_logs: true
+  # Report each call's usage to Workbench (POST /hooks/usage, HMAC-signed).
+  # workbench_usage.py is mounted beside this file; see its docstring.
+  callbacks: workbench_usage.usage_reporter
 
 general_settings:
   # Admin key, used only by platform operators to mint virtual keys.

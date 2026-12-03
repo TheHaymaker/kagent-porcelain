@@ -36,5 +36,12 @@ spec:
         - port: 8083
     - from:
         - podSelector: {}
+        # The model gateway's usage reporter (agents/model-gateway).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.hooks.gatewayNamespace | default "workbench-system" }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: model-gateway
       ports:
         - port: {{ .Values.hooks.port }}

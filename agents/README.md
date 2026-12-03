@@ -93,9 +93,12 @@ extension.
    `workbench-platform` project/registry names with yours.
 3. **Model gateway.** Create its Secret, apply, mint a key for the builders:
    ```sh
+   # usage-secret: the same value as Workbench's hooks.usageSecretFile, so
+   # the gateway's usage reporter can sign what it posts to /hooks/usage.
    kubectl -n workbench-system create secret generic model-gateway \
      --from-literal=master-key=sk-$(openssl rand -hex 24) \
-     --from-literal=database-url=postgresql://...
+     --from-literal=database-url=postgresql://... \
+     --from-file=usage-secret=workbench-usage-secret
    kubectl apply -k agents/model-gateway/
    # From an operator shell that can reach the service:
    curl -s http://model-gateway.workbench-system:4000/key/generate \
@@ -133,6 +136,15 @@ extension.
   per-team spend controls without writing a gateway.
 - Prompt/response logging is off (`turn_off_message_logging`), because builder
   conversations contain requesters' data.
+- **Usage reporting.** `workbench_usage.py` is a LiteLLM success callback
+  that posts each call's tokens and cost to Workbench's `POST /hooks/usage`,
+  HMAC-signed with the shared `usage-secret`, in batches from a background
+  thread with retry and backoff. Who pays comes only from the virtual key:
+  mint a crew's key with `"metadata": {"crew_id": "...", "bot_id": "..."}`
+  (or a person's with `person_id`), or alias it `crew:<id>`. Request tags
+  `session:<id>` and `app:<id>` only add hints. Tests (no network, no
+  LiteLLM): `cd agents/model-gateway && python3 -m unittest`. The signature
+  test vector in `testdata/` is also checked by the Go hook handler's tests.
 
 Not verified here: the proxy was not run against Vertex in this environment.
 Pin a LiteLLM release you have tested with Claude Code's request shapes

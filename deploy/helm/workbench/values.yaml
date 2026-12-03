@@ -10,6 +10,8 @@ config: {}
 
 hooks:
   port: 8090
+  # Where the model gateway runs; its usage reporter posts to the hooks port.
+  gatewayNamespace: workbench-system
 
 web:
   enabled: true

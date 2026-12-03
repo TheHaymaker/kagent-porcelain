@@ -5,8 +5,10 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -118,5 +120,52 @@ func TestUsage(t *testing.T) {
 	spent, _ := s.SpentMicros(ctx, []string{"alice"}, time.Now().Add(-time.Hour))
 	if spent != 2500 {
 		t.Fatalf("usage must be attributed to the session's requester: %d", spent)
+	}
+}
+
+// The gateway's Python reporter (agents/model-gateway/workbench_usage.py)
+// signs this vector in its own tests; the handler must accept it as sent.
+func TestUsageSignedByTheGatewayReporter(t *testing.T) {
+	raw, err := os.ReadFile("../../../agents/model-gateway/testdata/usage-signature-vector.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vec struct{ Secret, Body, Signature string }
+	if err := json.Unmarshal(raw, &vec); err != nil {
+		t.Fatal(err)
+	}
+	if got := notify.Sign([]byte(vec.Secret), []byte(vec.Body)); got != vec.Signature {
+		t.Fatalf("Go and Python sign differently: %s vs %s", got, vec.Signature)
+	}
+	s := testdb.New(t)
+	ctx := context.Background()
+	h := &Handler{Approvals: &approval.Service{Store: s}, Meter: &usage.Meter{Store: s}, UsageSecret: []byte(vec.Secret)}
+	post := func(sig string) int {
+		req := httptest.NewRequest(http.MethodPost, UsagePath, bytes.NewReader([]byte(vec.Body)))
+		req.Header.Set(UsageSignatureHeader, sig)
+		rec := httptest.NewRecorder()
+		h.ServeMux().ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if c := post(vec.Signature[:len(vec.Signature)-1] + "0"); c != http.StatusUnauthorized {
+		t.Fatalf("altered signature: %d", c)
+	}
+	if c := post(vec.Signature); c != http.StatusNoContent {
+		t.Fatalf("vector refused: %d", c)
+	}
+	if c := post(vec.Signature); c != http.StatusNoContent {
+		t.Fatalf("a retried batch is accepted and not counted twice: %d", c)
+	}
+	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	if spent, _ := s.SpentMicros(ctx, []string{"alice"}, since); spent != 27150 {
+		t.Fatalf("the person's call: %d", spent)
+	}
+	var crew, bot string
+	var cost int64
+	if err := s.Pool().QueryRow(ctx, `SELECT crew_id, bot_id, sum(cost_micros) FROM usage_record WHERE crew_id <> '' GROUP BY 1, 2`).Scan(&crew, &bot, &cost); err != nil {
+		t.Fatal(err)
+	}
+	if crew != "crew_payments" || bot != "bot_reviewer" || cost != 925 {
+		t.Fatalf("the bot's call is the crew's: %s %s %d", crew, bot, cost)
 	}
 }
