@@ -1,0 +1,115 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setApiTransport } from "@/api/transport";
+import { api } from "@/api/clients";
+import { ActionKind, KindPolicySchema } from "@/gen/workbench/v1/approvals_pb";
+import { CrewMemberKind, CrewRole, CrewService, PolicyCeilingSchema } from "@/gen/workbench/v1/crews_pb";
+import { checkCeiling } from "@/mock/crews";
+import { applyMockRole } from "@/mock/world";
+import { CrewDetailPage } from "@/pages/crews/CrewDetailPage";
+import { CeilingDialog } from "@/pages/crews/CrewPolicy";
+import { renderMockPage, useMockWorld, useServices } from "@/test/render";
+import { ToastProvider } from "@/ui/Toast";
+
+afterEach(() => setApiTransport(undefined));
+
+describe("policy ceiling", () => {
+  it("accepts a ceiling that only narrows the organisation's policy, and refuses one that widens it", () => {
+    expect(() =>
+      checkCeiling(
+        create(PolicyCeilingSchema, {
+          deniedTools: ["cloudrun_delete_*"],
+          extraRules: [{ kind: ActionKind.NEW_SPEND, tools: ["bigquery_create_*"] }],
+          overrides: [{ kind: ActionKind.PRODUCTION_DEPLOY, approverGroups: ["platform-approvers"], requesterMayDecide: false }],
+        }),
+      ),
+    ).not.toThrow();
+    expect(() => checkCeiling(create(PolicyCeilingSchema, { overrides: [{ kind: ActionKind.PRODUCTION_DEPLOY, approverGroups: ["finance-leads"] }] }))).toThrow(
+      /may only narrow/,
+    );
+    expect(() => checkCeiling(create(PolicyCeilingSchema, { overrides: [{ kind: ActionKind.PRODUCTION_DEPLOY, requesterMayDecide: true }] }))).toThrow(/may only narrow/);
+    expect(() => checkCeiling(create(PolicyCeilingSchema, { extraRules: [{ kind: ActionKind.ORDINARY, tools: ["x"] }] }))).toThrow();
+  });
+
+  it("shows the server's refusal in the editor", async () => {
+    const setCrewPolicyCeiling = vi.fn(async () => {
+      throw new ConnectError("A crew's policy may only narrow the organisation's: “finance-leads” is not an approver group for this kind.", Code.InvalidArgument);
+    });
+    useServices((r) => r.service(CrewService, { setCrewPolicyCeiling }));
+    const onSaved = vi.fn();
+    render(
+      <ToastProvider>
+        <CeilingDialog
+          crewId="crew_1"
+          ceiling={create(PolicyCeilingSchema, {})}
+          org={[create(KindPolicySchema, { kind: ActionKind.PRODUCTION_DEPLOY, approverGroups: ["platform-approvers"] })]}
+          open
+          onClose={() => undefined}
+          onSaved={onSaved}
+        />
+      </ToastProvider>,
+    );
+    fireEvent.change(screen.getByLabelText("Tools the crew's bots may never call"), { target: { value: "cloudrun_delete_*\n\n" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save ceiling" }));
+    expect(await screen.findByText(/may only narrow the organisation's/)).toBeInTheDocument();
+    expect((setCrewPolicyCeiling.mock.calls[0] as unknown[])[0]).toMatchObject({ crewId: "crew_1", ceiling: { deniedTools: ["cloudrun_delete_*"] } });
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe("CrewDetailPage", () => {
+  it("lets a maintainer add members, and shows budget and shared conversations", async () => {
+    useMockWorld();
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finsys", "/crews/:crewId");
+    expect(await screen.findByRole("heading", { name: "Finance Systems" })).toBeInTheDocument();
+    expect(screen.getByText("$612.40")).toBeInTheDocument();
+    expect(await screen.findByText(/Nightly ledger reconciliation fails on FX rows/)).toBeInTheDocument();
+    // Budgets and tool grants are the platform team's.
+    expect(screen.queryByRole("button", { name: "Change budget" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change tools" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a member" });
+    fireEvent.click(within(dialog).getByLabelText(/One person/));
+    fireEvent.change(within(dialog).getByLabelText("Their Workbench ID or email"), { target: { value: "dana.lee@example.com" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    expect(await screen.findByText("dana.lee@example.com")).toBeInTheDocument();
+    const { members } = await api.crews.getCrew({ id: "crew_finsys" });
+    expect(members.find((m) => m.subject === "dana.lee@example.com")).toMatchObject({ kind: CrewMemberKind.PERSON, role: CrewRole.MEMBER });
+  });
+
+  it("hides member management from an ordinary member", async () => {
+    useMockWorld();
+    renderMockPage(<CrewDetailPage />, "/crews/crew_payments", "/crews/:crewId");
+    expect(await screen.findByRole("heading", { name: "Payments" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Policy ceiling" });
+    expect(screen.queryByRole("button", { name: "Add member" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit ceiling" })).toBeNull();
+    await expect(api.crews.addCrewMember({ crewId: "crew_payments", member: { kind: CrewMemberKind.PERSON, subject: "x", role: CrewRole.MEMBER } })).rejects.toThrow(/maintainers/);
+  });
+
+  it("gives a platform engineer the budget and tool controls", async () => {
+    const world = useMockWorld();
+    applyMockRole(world, "platform");
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finsys", "/crews/:crewId");
+    expect(await screen.findByRole("button", { name: "Change budget" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change tools" })).toBeInTheDocument();
+  });
+});
+
+describe("mock crew service", () => {
+  it("shares only the creator's own conversation, with crews they belong to", async () => {
+    const world = useMockWorld();
+    const mine = [...world.sessions.values()].find((s) => s.creator === world.me.id)!;
+    await api.crews.shareSessionToCrew({ crewId: "crew_finsys", sessionId: mine.id });
+    const { sessions } = await api.crews.listCrewSessions({ crewId: "crew_finsys" });
+    expect(sessions.map((s) => s.sessionId)).toContain(mine.id);
+    // A crew Ava isn't in is not even visible to her.
+    await expect(api.crews.shareSessionToCrew({ crewId: "crew_data", sessionId: mine.id })).rejects.toThrow(/not found/);
+    const sams = [...world.sessions.values()].find((s) => s.creator !== world.me.id)!;
+    await expect(api.crews.shareSessionToCrew({ crewId: "crew_finsys", sessionId: sams.id })).rejects.toThrow(/started a conversation/);
+    await waitFor(async () => expect((await api.crews.listCrews({ mine: true })).crews.map((c) => c.id).sort()).toEqual(["crew_finsys", "crew_payments"]));
+  });
+});

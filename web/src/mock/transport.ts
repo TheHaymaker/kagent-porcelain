@@ -22,7 +22,11 @@ import { HITL_EXTENSION_URI, readAskUserResponse } from "@/api/chat/hitl";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
-import { makeApproval, ME, mockWorld, now, ROLES_ME, type World } from "./world";
+import { makeApproval, ME, mockWorld, now, type World } from "./world";
+import { serveCrews } from "./crews";
+import { serveLessons } from "./lessons";
+import { serveLibrary } from "./library";
+import { serveWork } from "./work";
 import catalog from "../../../catalogue/catalog.json";
 
 function notFound(what: string): ConnectError {
@@ -36,7 +40,8 @@ function textOf(message: { parts: { content: { case?: string; value?: unknown } 
 }
 
 export function createMockTransport(world: World = mockWorld()): Transport {
-  return createRouterTransport(({ service }) => {
+  return createRouterTransport((router) => {
+    const { service } = router;
     service(A2AService, {
       async *sendStreamingMessage(request, context) {
         const message = request.message;
@@ -281,7 +286,7 @@ export function createMockTransport(world: World = mockWorld()): Transport {
 
     service(IdentityService, {
       async getMe() {
-        return { person: world.me, groups: world.groups, roles: ROLES_ME, surface: "web" };
+        return { person: world.me, groups: world.groups, roles: world.roles, surface: "web" };
       },
       async listLinkedIdentities() {
         return { identities: world.identities };
@@ -556,5 +561,10 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         return {};
       },
     });
+
+    serveCrews(router, world);
+    serveLessons(router, world);
+    serveLibrary(router, world);
+    serveWork(router, world);
   });
 }

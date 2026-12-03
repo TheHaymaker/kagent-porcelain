@@ -47,6 +47,8 @@ export class World {
   pace = 1;
   me = ME;
   groups = ["finance-team", "finance-leads"];
+  /** The signed-in person's roles; `?as=platform` in mock mode adds the platform role. */
+  roles: WbRole[] = [...ROLES_ME];
   sessions = new Map<string, Session>();
   tasks = new Map<string, MockTask>();
   /** Task ids per session, in order. */
@@ -219,7 +221,7 @@ export function makeApp(init: Partial<App> & { id: string; name: string }): App 
 }
 
 /** A finished turn: the user's words, the agent's reply, and optionally a surface. */
-function seedTurn(world: World, sessionId: string, user: string, reply: string, a2ui?: JsonObject[]): MockTask {
+export function seedTurn(world: World, sessionId: string, user: string, reply: string, a2ui?: JsonObject[]): MockTask {
   const task = world.newTask(sessionId);
   task.addHistory(
     create(MessageSchema, {
@@ -536,6 +538,12 @@ function nextMonday9(): Date {
 }
 
 export const ROLES_ME = [WbRole.REQUESTER, WbRole.APPROVER];
+
+/** Mock mode only: `?as=platform` or `?as=auditor` adds that role, to see what those people see. */
+export function applyMockRole(world: World, as: string | null): void {
+  if (as === "platform" && !world.roles.includes(WbRole.PLATFORM_ENGINEER)) world.roles.push(WbRole.PLATFORM_ENGINEER);
+  if (as === "auditor" && !world.roles.includes(WbRole.AUDITOR)) world.roles.push(WbRole.AUDITOR);
+}
 
 let world: World | undefined;
 export function mockWorld(): World {

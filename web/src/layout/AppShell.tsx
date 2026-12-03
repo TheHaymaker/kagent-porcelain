@@ -1,17 +1,35 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { AppWindow, CalendarClock, CheckSquare, Gauge, History, Menu, Plus, Settings, X } from "lucide-react";
+import { AppWindow, BookOpen, CalendarClock, CheckSquare, Gauge, History, Lightbulb, Menu, Plus, Settings, Users, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { InboxView } from "@/gen/workbench/v1/approvals_pb";
+import { Role } from "@/gen/workbench/v1/identity_pb";
+import { hasRole } from "@/auth/roles";
 import { personName } from "@/lib/format";
 import { IconButton } from "@/ui/Button";
 import { NotificationsBell } from "./NotificationsBell";
 
-const NAV = [
+interface NavItem {
+  to: string;
+  label: string;
+  icon: typeof Plus;
+  badge?: boolean;
+  /**
+   * Who sees the entry. Crews and the Library are for engineering crews
+   * (track A): platform engineers and auditors always, anyone else once
+   * they are in a crew. Everyone sees the lessons that apply to them.
+   */
+  crewWork?: boolean;
+}
+
+const NAV: NavItem[] = [
   { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: true },
   { to: "/apps", label: "Apps", icon: AppWindow },
+  { to: "/crews", label: "Crews", icon: Users, crewWork: true },
+  { to: "/library", label: "Library", icon: BookOpen, crewWork: true },
+  { to: "/lessons", label: "Lessons", icon: Lightbulb },
   { to: "/schedules", label: "Schedules", icon: CalendarClock },
   { to: "/audit", label: "Activity", icon: History },
   { to: "/usage", label: "Usage", icon: Gauge },
@@ -28,6 +46,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     { pollMs: 30000 },
   );
 
+  const inCrew = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews.length > 0, [], { enabled: !!me });
+  const seesCrewWork = hasRole(me, Role.PLATFORM_ENGINEER, Role.AUDITOR) || inCrew.data === true;
+  const items = NAV.filter((item) => !item.crewWork || seesCrewWork);
+
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
   const nav = (
@@ -37,7 +59,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <span>New request</span>
       </NavLink>
       <ul>
-        {NAV.map((item) => (
+        {items.map((item) => (
           <li key={item.to}>
             <NavLink to={item.to} className="nav-link">
               <item.icon size={18} aria-hidden />
