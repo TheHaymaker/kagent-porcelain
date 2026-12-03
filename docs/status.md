@@ -1,6 +1,8 @@
 # Status against the PRD
 
-As of 14 Nov 2026, built against kagent v1.0.1 (558e3d7). "Tested" means automated
+As of 3 Dec 2026 (Kiro Crew addendum, requirements 24–41, below), built
+against kagent v1.0.1 (558e3d7). The cluster runs described next predate the
+addendum; none of the addendum's work has run on a cluster yet. "Tested" means automated
 tests in this repository pass.
 
 ## On a real cluster
@@ -94,32 +96,92 @@ build-mcp), and a read-only reviewer. The builder commits the plan as
 | 10 | Credentials out of transcript and sandbox | tool servers read secrets from files; production creds only in the server; egress injection in the agent pack | Built; untested on a cluster |
 | 11 | Native components on every surface | `catalogue/`, `server/internal/components`, `workbench_show`, web renderer | Built, tested; DataPart pass-through spike pending |
 | 12 | Reusable skills | `agents/skills` (six skills, OCI plugin) | Authored; not run |
-| 13 | Run on a schedule | kagent ScheduledRunService; web schedules screen | Built; no run history yet |
+| 13 | Run on a schedule | kagent ScheduledRunService; web schedules screen; bot schedules recorded as `bot_run` | Built; run history for bot schedules (tested against a fake kagent), not for personal schedules |
 | 14 | Share a conversation | kagent session shares (`X-Share-Token`, which kagent reads natively); web share dialog | Built; tested in mock mode |
-| 15 | Spend limits | `server/internal/usage`, `UsageService`, gateway usage hook; LiteLLM budgets | Built, tested; gateway → hook reporter not written |
-| 16 | Notifications | `server/internal/notify`: in-app, email, Teams webhook, FCM | Built, tested; Teams bot receiver not built |
+| 15 | Spend limits | `server/internal/usage`, `UsageService`, gateway usage hook; LiteLLM budgets; crews as budget holders | Built, tested; gateway reporter `agents/model-gateway/workbench_usage.py` built, not run against a live LiteLLM |
+| 16 | Notifications | `server/internal/notify`: in-app, email, Teams (via the Teams bot, `messaging.Notifier`), FCM; `notify.Webhook` receiver at `/hooks/teams/notify` | Built, tested |
 | 17 | Governed MCP | `tools/`: GitLab, Cloud Run (preview), Artifact Registry, BigQuery | Built, tested against fakes |
 | 18 | Bring your own agent | kagent | Not started (by design) |
 | 19 | App catalogue | `AppService`, registry, `workbench_register_app` | Built, tested |
 | 20 | Preview, then approved promotion | `workbench_record_deployment`, `RequestPromotion`, Cloud Run deployer | Built, tested (deployer against a fake API) |
 | 21 | Try again from an earlier point | kagent checkpoints/forks; web control | Built; tested in mock mode |
-| 22 | Teams | server is ready (linked identities, Teams notifications, same APIs) | Bot not started (phase 5) |
+| 22 | Teams | replaced by 39 | See 39 |
 | 23 | Mobile | server is ready (`RegisterDevice`, FCM) | Apps not started (phase 6) |
 
-## Not yet done, in order of importance
+## Kiro Crew addendum (requirements 24–41)
 
-1. **The rest of the agent roster** (ADR 0006): a Verifier that opens the
-   running test version, a Concierge (needs dedicated subagents or a web
-   agent picker), and the others listed there.
-2. **Preview panel inside Workbench** through a preview proxy on its own
-   origin; designed, not started.
-3. **Fix the builder's progress cards** (`workbench_show` rejections).
+Built on 3 Dec 2026 against the PRD addendum "bringing Kiro Crew capabilities
+in". Ten workstreams were built in parallel, then wired to each other. Every
+external system (GitLab, Jira, Pub/Sub, Teams/Bot Framework, LiteLLM,
+Artifact Registry, GCP IAM, kagent's A2A) is tested against fakes; nothing
+here has run on a cluster. Decisions taken on the addendum's open questions:
+each crew gets its own namespace (`crew-<slug>`); our own `jira-mcp`;
+Cloud Monitoring alerts first, then Grafana; ingestion wakes the paused
+pool, with receivers on the always-on pool publishing to Pub/Sub; the
+registry is called the Library; organisation-scope Library entries are
+reviewed by the platform group; the directory stays a configured OIDC issuer.
+
+| # | Requirement | Where | State |
+|---|---|---|---|
+| 24 | Crews: members, service identity, budget, tool grants, shared sessions | `internal/crew`, `CrewService`, migration 000002, ADR 0007; web `/crews` | Built, tested. Membership never grants approval rights (tested end to end). Provisioning (namespace, GSA with Workload Identity, LiteLLM key) tested against fakes |
+| 25 | Work ingestion from tickets, CI and alerts | `internal/ingest` (GitLab, Jira + JQL poll, Cloud Monitoring, Grafana, Teams mentions), routing rules `deploy/routing/rules.yaml`, Pub/Sub, `cmd/workbench-ingest` on the always-on pool, `WorkItemService`, migration 000004, ADR 0009; web `/work-items` | Built, tested against fakes; routed items start bots |
+| 26 | Bots that own a responsibility | `internal/bot` (+ `heartbeat`), `BotService`, migration 000005, ADR 0010, `agents/bots/` (CI watcher, MR reviewer, dependency maintainer, ticket triager, on-call investigator); web `/bots` | Built, tested. A bot's change to itself needs someone else's approval (`bot_change`); export never carries memory, transcripts or credentials; heartbeats call the model only on change; grants are refused outside the crew's; no bot may merge, approve or deploy |
+| 27 | Conductor and work ledger | `internal/ledger`, `WorkService`, `work_plan`/`work_report`/`work_board` tools, migration 000003, ADR 0008; web `/work` board (replaces progress cards) | Built, tested. A task is done only when an independent check passes. Not run against a real kagent |
+| 28 | Results written back with attribution | `internal/writeback` (GitLab, Jira, Teams), `workbench_reply_to_work_item`; `tools/cmd/jira-mcp` | Built, tested against fakes |
+| 29 | Library: agents, skills, MCP servers, workflows, app views | `internal/library`, `LibraryService`, `library_search`, `library_publish` approvals, install by merge request, `cmd/library-seed`, migration 000007, ADR 0012; web `/library` | Built, tested against fakes (OCI push, GitLab) |
+| 30 | App views SDK | `library/manifest.go` (`AppViewManifest`) | Manifest and validation only; renderers and the postMessage bridge not started |
+| 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `agents/verifier.yaml`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Not deployed |
+| 32 | Live preview panel | web preview panel with the Verifier's live view | Web built; the preview proxy on its own origin is not built (see below) |
+| 33 | Builder phases through the ledger | `ledger.BuilderPlan`: planner, builder, tester, reviewer, Verifier as separate task sessions | Built, tested; ADR 0006 helpers not yet redeployed as standalone agents |
+| 34 | Builder lessons across apps | lessons (37) plus builder prompts | Built; organisation lessons wait for platform activation |
+| 35 | Hand an app to an engineering crew | crews' session sharing and steering | Not built as a flow ("Ask an engineer"); the pieces exist |
+| 36 | Maintenance of live apps | dependency maintainer bot | Defined; not run |
+| 37 | Lessons and skill promotion | `internal/lesson` (pgvector, scope-aware recall, consolidation, skill drafts into the Library), `lesson_propose`/`memory_recall`, migration 000006, ADR 0011; web `/lessons` | Built, tested |
+| 38 | `wb` CLI | `server/cmd/wb`, device-code sign-in, `wb call` for any method, ADR 0014, `docs/cli.md` | Built, tested against a fake issuer and server |
+| 39 | Full chat in Teams through a messaging layer | `internal/messaging` (+ `teams`), migration 000009, ADR 0015, `deploy/teams/` | Built, tested against fakes; not run against a real Azure Bot |
+| 40 | Engineers' own coding agents reach the crew | public `/mcp` (nginx, `web.publicMCP`), ADR 0005 amendment | Built; server auth pinned by tests |
+| 41 | Tamper-evident audit; per-crew policy ceiling | hash-chained `audit_event` (migration 000008, ADR 0013, `VerifyChain`, web "Verify integrity"); crew ceiling enforced when calls pause | Built, tested |
+
+Deployment of all of the above is in `deploy/gcp/up.sh` (`platform` and
+`gateway` phases) and the chart's `ingest`, `crews` and messaging parts,
+checked with `helm template` and `kubectl kustomize` only.
+
+Known gaps in the addendum's work, most important first:
+
+1. **Nothing has run on a cluster.** The order on an existing cluster is
+   `images → tools → platform → workbench → gateway → workbench`; webhook
+   sources, the Azure Bot and the crews GitOps project are set up by hand
+   (`deploy/gcp/README.md`). kagent's bundled database moves to a pgvector
+   image; check that on a copy first.
+2. **The preview proxy** (32): an origin of its own (ideally a subdomain per
+   app), per-viewer sign-in with an ID token to `wb-preview-*`, never
+   forwarding Workbench's token, `frame-ancestors` CSP, partitioned cookies,
+   and `previewOrigin` in `/config.json`.
+3. **Hand-off to a crew** (35) as a single "Ask an engineer" action.
+4. **Verifier evidence storage**: screenshots are referenced by `sha256:`
+   but not stored anywhere a browser can load them.
+5. **jira-mcp needs `requireApproval: true`** (kagent pauses per server);
+   with it, transitions and reassignments always ask and reads are ordinary.
+6. **Crew membership uses the groups from a person's last sign-in**, not the
+   current token, outside the ledger API.
+7. App views (30): renderers and the micro-frontend bridge.
+8. Web: bot schedule/heartbeat/milestone editors; work item paging; a few
+   lookups the UI works around (session → app/goal, crews a session is
+   shared with, `caller_may_edit` on lessons).
+
+## Not yet done (PRD 1–23), in order of importance
+
+1. **The rest of the agent roster** (ADR 0006): the Verifier is now
+   specified and built (31, above); a Concierge can now be the root
+   conversation starting task sessions over A2A (27), not yet built.
+2. **Preview proxy** on its own origin (the panel is built; see 32 above).
+3. **Progress cards**: replaced by the work board (27).
 4. **The A2UI DataPart spike.** Does kagent pass an agent's DataParts through
    intact? The tool-result carrier works either way.
 5. **Approval proof for preview-level always-ask tools** (ADR 0002 known gap).
-6. **Gateway usage reporter.** LiteLLM callback → `POST /hooks/usage`, signed.
-7. **Teams bot receiver** for `notify.Webhook`, and then the bot itself.
-8. **Open PRD questions** still decide configuration: the directory (Entra or
+6. **Run the Teams bot against a real Azure Bot**, and the Cloud Armor rule
+   for `/bot/teams/messages` (scripted in `up.sh expose`, not run).
+7. **Open PRD questions** still decide configuration: the directory (Entra or
    Workspace), who approves production (the approver group), and the first
    three apps (which shape the scaffolds).
 
@@ -144,9 +206,11 @@ nginx configuration has not been syntax-checked.
 ## How to check
 
 ```
-# server (needs PostgreSQL for the database tests)
+# server (needs PostgreSQL with pgvector for the database tests, e.g.
+# pgvector/pgvector:pg16)
 cd server && WORKBENCH_TEST_DATABASE_URL=postgres://... go test -race ./...
 cd tools && go test -race ./...
+cd agents/model-gateway && python3 -m unittest
 cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run build
 cd scaffolds/<name> && make lint test
 ```
