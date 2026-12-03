@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowUp, ChevronRight, Clock, ListChecks, RotateCcw, Share2, Square } from "lucide-react";
+import { ArrowUp, ChevronRight, Clock, ListChecks, MonitorPlay, RotateCcw, Share2, Square } from "lucide-react";
 import { config } from "@/config";
+import { useAuth } from "@/auth/AuthContext";
+import { PreviewPanel, previewEnvironment, ResizeHandle, usePreviewWidth } from "@/preview/PreviewPanel";
 import { A2uiSurface } from "@/a2ui/Renderer";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { waitingOn } from "@/approvals/logic";
@@ -68,6 +70,10 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const [activityOpen, setActivityOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewDrawer, setPreviewDrawer] = useState(false);
+  const [previewWidth, setPreviewWidth] = usePreviewWidth();
+  const { me } = useAuth();
   const [forking, setForking] = useState<string>();
   const [draft, setDraft] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -122,6 +128,9 @@ function Conversation({ sessionId }: { sessionId: string }) {
     { pollMs: appFound ? undefined : 5000 },
   );
   const appId = app.data?.id ?? "";
+  // The same app's test version, for the preview panel.
+  const previewApp = app.data ?? undefined;
+  const hasPreview = !!previewEnvironment(previewApp);
   const appBoard = useBoard({ appId }, !!appId);
   const boardCard = appBoard.board?.goals.length ? <AppBoardCard appId={appId} appName={app.data?.name ?? ""} state={appBoard} /> : undefined;
   const boardSurface = boardCard ? firstProgressSurface(store, state.entries) : undefined;
@@ -173,11 +182,15 @@ function Conversation({ sessionId }: { sessionId: string }) {
   };
 
   const title = convo.session?.name || "New conversation";
-  const showPanel = !isNarrow && activityOpen;
+  const showPreview = !isNarrow && previewOpen && !!previewApp;
+  const showPanel = !isNarrow && activityOpen && !showPreview;
   const runningCount = tools.filter((t) => t.status === "running").length;
 
   return (
-    <div className={`convo ${showPanel ? "with-panel" : ""}`}>
+    <div
+      className={`convo ${showPanel ? "with-panel" : ""} ${showPreview ? "with-preview" : ""}`}
+      style={showPreview ? ({ "--preview-w": `${previewWidth}px` } as CSSProperties) : undefined}
+    >
       <div className="convo-main">
         <header className="convo-header">
           <nav aria-label="Breadcrumb" className="crumbs">
@@ -189,13 +202,31 @@ function Conversation({ sessionId }: { sessionId: string }) {
             <Button size="sm" variant="ghost" icon={<Share2 size={16} />} onClick={() => setShareOpen(true)}>
               Share
             </Button>
+            {previewApp && (hasPreview || previewOpen) && (
+              <Button
+                size="sm"
+                variant={showPreview ? "secondary" : "ghost"}
+                icon={<MonitorPlay size={16} />}
+                aria-expanded={isNarrow ? previewDrawer : previewOpen}
+                aria-controls="preview-panel"
+                onClick={() => (isNarrow ? setPreviewDrawer(true) : setPreviewOpen((o) => !o))}
+              >
+                Preview
+              </Button>
+            )}
             <Button
               size="sm"
               variant={showPanel ? "secondary" : "ghost"}
               icon={<ListChecks size={16} />}
-              aria-expanded={isNarrow ? drawerOpen : activityOpen}
+              aria-expanded={isNarrow ? drawerOpen : showPanel}
               aria-controls="activity-panel"
-              onClick={() => (isNarrow ? setDrawerOpen(true) : setActivityOpen((o) => !o))}
+              onClick={() => {
+                if (isNarrow) return setDrawerOpen(true);
+                if (showPreview) {
+                  setPreviewOpen(false);
+                  setActivityOpen(true);
+                } else setActivityOpen((o) => !o);
+              }}
             >
               Activity{runningCount > 0 ? ` (${runningCount})` : ""}
             </Button>
@@ -322,12 +353,28 @@ function Conversation({ sessionId }: { sessionId: string }) {
           <ActivityPanel tools={tools} />
         </aside>
       )}
+      {showPreview && previewApp && (
+        <aside id="preview-panel" className="preview-panel" aria-label="Preview">
+          <ResizeHandle width={previewWidth} onResize={setPreviewWidth} />
+          <PreviewPanel app={previewApp} onClose={() => setPreviewOpen(false)} />
+        </aside>
+      )}
       {isNarrow && (
         <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Activity" variant="drawer">
           <ActivityPanel tools={tools} />
         </Dialog>
       )}
-      <ShareDialog sessionId={sessionId} open={shareOpen} onClose={() => setShareOpen(false)} />
+      {isNarrow && previewApp && (
+        <Dialog open={previewDrawer} onClose={() => setPreviewDrawer(false)} title={`Preview · ${previewApp.name}`} variant="drawer">
+          <PreviewPanel app={previewApp} />
+        </Dialog>
+      )}
+      <ShareDialog
+        sessionId={sessionId}
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        canShareWithCrew={!!convo.session && convo.session.creator === me?.person?.id}
+      />
     </div>
   );
 }

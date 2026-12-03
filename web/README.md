@@ -25,7 +25,10 @@ npm run gen          # regenerate src/gen/workbench/v1 from ../proto (needs ~/go
 
 Screenshots: `npm run build && npx vite preview --port 4173 &` then
 `node scripts/screenshots.cjs http://localhost:4173 docs/screenshots` (uses the machine's Playwright; drives the whole
-scripted conversation at desktop and phone widths).
+scripted conversation at desktop and phone widths, the work board, bots, work items and audit verify as a platform
+engineer, then Crews, Lessons, the Library and the preview panel; `--ops-only` or `--crew-work` shoot only those).
+
+![Preview panel with the Verifier's run](docs/screenshots/desktop-conversation-preview.png)
 
 ## Configuration
 
@@ -41,6 +44,7 @@ The Workbench server (or the ingress in front of it) should serve its own `/conf
 | `defaultAgent` | `namespace/name` of the builder agent new conversations and schedules use.    |
 | `mock`         | `true` serves everything from in-process fixtures; no sign-in, no network.    |
 | `oidcScope`    | Optional; defaults to `openid profile email offline_access`.                  |
+| `previewOrigin` | Optional. The preview proxy's own origin, where the preview panel frames an app's test version. `{app}` becomes the app's name (`https://{app}.preview.example.com`); without it the name is appended as a path. Refused if it is Workbench's own origin, not HTTPS (http only on localhost), or carries credentials. Unset: the panel offers "open in a new tab". |
 
 The bearer token sent in `authorization` metadata is the OIDC access token (the ID token if the issuer issues no
 access token). Tokens renew silently (`automaticSilentRenew`); session storage only.
@@ -68,6 +72,18 @@ Later messages get a short follow-up turn. Seed data: two finished conversations
 "Try again from here"), three apps, a New-spend approval from a colleague in *To decide*, audit history, notifications,
 usage, limits, a schedule, a linked Teams identity and remembered answers. Mock state lives in memory: a full page
 reload starts it over.
+
+Crews, Lessons and the Library (`src/mock/crews.ts`, `lessons.ts`, `library.ts`) follow the server's rules: who may
+change what, that a ceiling may only narrow the organisation's policy, the Library's lifecycle and its manifest
+validation messages. The mock person maintains *Finance Systems* (`crew_finance`), is a member of *Data Platform*
+(through a group) and is not in *Payments*; the work ledger, bots and work items (`src/mock/ops.ts`) read the same crews.
+`src/mock/work.ts` adds Verifier runs to the ledger: on *invoice-reminders* one reveals a step (with a screenshot) every
+2.5 s while a board is read, and ends in a failed check. Without `previewOrigin` the preview panel frames a script-less
+stand-in page (`src/mock/previewDemo.ts`).
+
+Add `?as=platform` (platform engineer: create crews, budgets, tool grants, organisation lessons, every bot) or
+`?as=auditor` to the address to try the other roles; it lasts for the tab, and `?as=requester` goes back
+(`src/mock/persona.ts`).
 
 ## Architecture
 
@@ -124,6 +140,13 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
 | Usage summary + limits | `pages/UsagePage.tsx` |
 | Notifications bell | `layout/NotificationsBell.tsx` |
 | Settings: linked identities, remembered answers, notification preferences | `pages/SettingsPage.tsx` |
+| Crews (req 24): list, detail, members by group/person and role, tool grants, budget with month-to-date spend, create (platform), provision/archive | `pages/crews/CrewsPage.tsx`, `pages/crews/CrewDetailPage.tsx`, `crews/labels.ts` (CrewService) |
+| Crew policy ceiling viewer/editor that only narrows the org policy; server refusals shown | `pages/crews/CrewPolicy.tsx` (Get/SetCrewPolicyCeiling, ApprovalService.GetPolicy) |
+| Crew shared conversations (open, steer, unshare); share a conversation with a crew | `pages/crews/CrewSessions.tsx`, `pages/conversation/ShareDialog.tsx` (ShareSessionToCrew, SteerCrewSession) |
+| Lessons (req 37): filter by scope/status, edit, activate/retire by who may, export to a crew, skill candidates with Library draft link | `pages/LessonsPage.tsx`, `lessons/logic.ts` (LessonService) |
+| Library (req 29): browse/search by kind and scope, versions and lifecycle, new entry/version with server validation, submit (shows approval), install (shows MR), deprecate/retire | `pages/library/*`, `library/logic.ts` (LibraryService) |
+| Preview panel (req 32): sandboxed frame from the preview origin, resizable, new tab, reload, device widths, drawer on phones | `preview/PreviewPanel.tsx`, `preview/previewUrl.ts`, `pages/conversation/ConversationPage.tsx` |
+| Verifier live view: steps and screenshots from the work ledger as timeline and overlay | `preview/verifier.ts`, `preview/PreviewPanel.tsx` (WorkService.GetBoard, polled every 2.5 s while running) |
 | Work board per goal / app / crew, columns by status, assignee, attempts, check kind and result with evidence, session link | `pages/WorkPage.tsx`, `work/Board.tsx` |
 | Start / Cancel / Retry / Record check (or Sign off) by role | `work/logic.ts` (`taskActions`), `work/Board.tsx` (`TaskActionBar`) |
 | Live board over `WatchBoard`, reconnecting | `work/useBoard.ts` |
@@ -132,7 +155,7 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
 | Bot detail: goal, triggers, schedules, heartbeat, tool grants, milestones, runs with cost; pause/resume/retire/edit/export; pending bot changes | `pages/BotDetailPage.tsx` |
 | Work items with filters; detail with routing decisions and session; Replay for platform engineers | `pages/WorkItemsPage.tsx`, `pages/WorkItemDetailPage.tsx` |
 | Audit chain "Verify integrity" (auditors, platform engineers) | `pages/VerifyChain.tsx`, `pages/AuditPage.tsx` |
-| Nav by role | `layout/AppShell.tsx`, `auth/roles.ts` |
+| Nav by role: Crews, Library and Work items for platform engineers, auditors and crew members; everything else, Lessons included, for everyone | `layout/AppShell.tsx`, `auth/roles.ts` |
 | Mock mode on the same code path | `mock/*`, `main.tsx` |
 | Accessibility | skip link, landmarks, labelled controls, WAI-ARIA tabs, native `<dialog>`, `aria-live` timeline, focus rings, reduced motion, AA tokens |
 
@@ -173,12 +196,36 @@ or `auditor`. It is kept for the tab in `sessionStorage`.
 
 * `RequestPromotion` sets `App.pending_approval_id`, which the app page renders as a live ApprovalPanel.
 * Notification `link` values are in-app paths (`/c/…`, `/approvals/…`, `/apps/…`).
+* The Verifier's report is the JSON object ADR 0016 describes, on `WorkTask.report` (or the VERIFIER check's
+  `evidence` once finished): `{verdict, url, steps: [{step, expected, result, observed, evidence: [ref]}], evidence:
+  [{ref, kind, caption, url, image?}], summary}`. While the task runs, `steps` holds the steps done so far, the last
+  with `result: "running"`. Screenshots are shown only from `data:image/…;base64` or `https:` URLs.
+
+## Preview proxy: what the server side still needs
+
+The panel frames `previewOrigin`; nothing serves it yet. Test versions sit behind IAP on Cloud Run, which cannot be
+framed from Workbench (third-party cookies, `X-Frame-Options`). The proxy needs:
+
+* **Its own origin**, never Workbench's: the frame runs the app's scripts with `allow-same-origin`, so on Workbench's
+  origin it could read the person's token. Prefer one subdomain per app (`<app>.preview.example.com`, with wildcard DNS
+  and certificate) so apps cannot read each other's cookies or storage.
+* **Per-viewer auth**: sign the person in on the preview origin (its own session, not Workbench's token), check they may
+  see the app (owner, crew member, approver, platform), and call the `wb-preview-*` Cloud Run service with an ID token
+  for its audience (or as the viewer through IAP). Never forward the Workbench bearer token.
+* **Framing headers**: `Content-Security-Policy: frame-ancestors <workbench origin>` (and no `X-Frame-Options`);
+  cookies `SameSite=None; Secure; Partitioned` so they work inside the frame.
+* **Config**: `previewOrigin` in the served `/config.json` (Helm `runtimeConfig`).
 
 ## Gaps
 
 * **Linking identities**: Settings lists and unlinks; linking needs an ID token from the other issuer (Teams/mobile),
   which this web app does not obtain — the copy tells people to sign in from that app.
-* **Reassign** (`ApprovalService.Reassign`) and **GetPolicy** are not surfaced in the UI.
+* **Reassign** (`ApprovalService.Reassign`) is not surfaced in the UI; **GetPolicy** is read only by the crew ceiling editor.
+* **APIs Crews/Lessons/Library would want**: `CrewSession` has no conversation title (the page calls `GetSession` per
+  row); no "which crews is this conversation shared with" lookup (the Share dialog asks each crew); `Lesson` has no
+  `caller_may_edit` (the client mirrors the server's rule); nothing triggers skill drafting for a candidate; the work ledger has no evidence fetch by
+  `sha256:` ref, so screenshots must be inline in the report; `ListApps` has no `session_id` filter (the conversation
+  finds its app by listing).
 * No file attachments in the composer; no conversation rename/delete.
 * Schedules are created from the Schedules page with the default agent; there is no "schedule this" from a conversation,
   and execution history (`ListScheduledRunExecutions`) is not shown.

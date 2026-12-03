@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link2, Trash2 } from "lucide-react";
+import { Check, Link2, Trash2, Users } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -16,7 +16,7 @@ export function shareLink(sessionId: string, token: string): string {
   return `${window.location.origin}/c/${sessionId}?share=${encodeURIComponent(token)}`;
 }
 
-export function ShareDialog({ sessionId, open, onClose }: { sessionId: string; open: boolean; onClose: () => void }) {
+export function ShareDialog({ sessionId, open, onClose, canShareWithCrew = false }: { sessionId: string; open: boolean; onClose: () => void; canShareWithCrew?: boolean }) {
   const shares = useRpc(async (signal) => (await api.sessions.listSessionShares({ sessionId }, { signal })).shares, [sessionId], {
     enabled: open,
   });
@@ -54,6 +54,7 @@ export function ShareDialog({ sessionId, open, onClose }: { sessionId: string; o
           Create link
         </Button>
       )}
+      {canShareWithCrew && <CrewShare sessionId={sessionId} open={open} />}
       <h3 className="subhead">Active links</h3>
       {shares.loading && <Skeleton lines={2} />}
       {shares.error && <ErrorBanner message={shares.error} onRetry={shares.reload} />}
@@ -85,5 +86,71 @@ export function ShareDialog({ sessionId, open, onClose }: { sessionId: string; o
         ))}
       </ul>
     </Dialog>
+  );
+}
+
+const CREW_LINK_SECONDS = 30n * 24n * 3600n;
+
+/**
+ * Shares the conversation with a crew the person belongs to: every member can
+ * then see it and steer it. Only the person who started it may (the server
+ * checks). A read link lets members read the transcript through kagent.
+ */
+function CrewShare({ sessionId, open }: { sessionId: string; open: boolean }) {
+  const crews = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews, [], { enabled: open });
+  const [withLink, setWithLink] = useState(true);
+  if (!crews.data || crews.data.length === 0) return null;
+  return (
+    <section className="crew-share" aria-labelledby="crew-share-title">
+      <h3 id="crew-share-title" className="subhead">
+        Share with a crew
+      </h3>
+      <p className="muted small">Members of the crew can open this conversation and steer it. The agent still acts as you, and the activity log records who steered.</p>
+      <label className="radio">
+        <input type="checkbox" checked={withLink} onChange={(e) => setWithLink(e.target.checked)} /> Include a 30-day read link so members can read the whole conversation
+      </label>
+      <ul className="list compact">
+        {crews.data.map((crew) => (
+          <CrewShareRow key={crew.id} crewId={crew.id} name={crew.name} sessionId={sessionId} withLink={withLink} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function CrewShareRow({ crewId, name, sessionId, withLink }: { crewId: string; name: string; sessionId: string; withLink: boolean }) {
+  const shared = useRpc(async (signal) => (await api.crews.listCrewSessions({ crewId }, { signal })).sessions.some((s) => s.sessionId === sessionId), [crewId, sessionId]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const toggle = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      if (shared.data) {
+        await api.crews.unshareSessionFromCrew({ crewId, sessionId });
+      } else {
+        const token = withLink ? (await api.sessions.createSessionShare({ sessionId, ttl: { seconds: CREW_LINK_SECONDS, nanos: 0 } })).token : "";
+        await api.crews.shareSessionToCrew({ crewId, sessionId, shareToken: token });
+      }
+      shared.reload();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <li className="list-row static">
+      <Users size={16} className="muted" aria-hidden />
+      <span className="list-main">
+        <span className="list-title">{name}</span>
+        {error ? <span className="list-sub tone-danger">{error}</span> : shared.data && <span className="list-sub">Shared with the crew</span>}
+      </span>
+      {shared.data !== undefined && (
+        <Button size="sm" variant={shared.data ? "ghost" : "secondary"} icon={shared.data ? undefined : <Check size={16} />} busy={busy} onClick={() => void toggle()}>
+          {shared.data ? "Stop sharing" : "Share"}
+        </Button>
+      )}
+    </li>
   );
 }

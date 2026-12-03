@@ -75,6 +75,9 @@ web:
     #   issuer: https://accounts.google.com
     #   clientId: workbench-cli.apps.googleusercontent.com
     #   clientSecret: ""
+    # The preview proxy's own origin, never Workbench's; {app} becomes the
+    # app's name. Unset, the preview panel offers "open in a new tab".
+    # previewOrigin: https://{app}.preview.workbench.example.com
   # Proxy /mcp to the server so engineers' own coding agents reach the crew
   # (ADR 0005 amendment). Authentication is the server's, as for /api/.
   publicMCP: true

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { AppWindow, Bot, CalendarClock, CheckSquare, Gauge, History, Inbox, KanbanSquare, Menu, Plus, Settings, X } from "lucide-react";
+import { AppWindow, BookOpen, Bot, CalendarClock, CheckSquare, Gauge, History, Inbox, KanbanSquare, Lightbulb, Menu, Plus, Settings, Users, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
@@ -10,7 +10,11 @@ import { personName } from "@/lib/format";
 import { IconButton } from "@/ui/Button";
 import { NotificationsBell } from "./NotificationsBell";
 
-/** Who sees an entry: everyone, or crew members, platform engineers and auditors (work items). */
+/**
+ * Who sees an entry: everyone, or crew members, platform engineers and
+ * auditors (crews, the Library, work items). Everyone sees the lessons that
+ * apply to them.
+ */
 type Audience = "all" | "crews";
 
 const NAV: { to: string; label: string; icon: typeof AppWindow; badge?: boolean; audience?: Audience }[] = [
@@ -19,6 +23,9 @@ const NAV: { to: string; label: string; icon: typeof AppWindow; badge?: boolean;
   { to: "/work", label: "Work", icon: KanbanSquare },
   { to: "/bots", label: "Bots", icon: Bot },
   { to: "/work-items", label: "Work items", icon: Inbox, audience: "crews" },
+  { to: "/crews", label: "Crews", icon: Users, audience: "crews" },
+  { to: "/library", label: "Library", icon: BookOpen, audience: "crews" },
+  { to: "/lessons", label: "Lessons", icon: Lightbulb },
   { to: "/schedules", label: "Schedules", icon: CalendarClock },
   { to: "/audit", label: "Activity", icon: History },
   { to: "/usage", label: "Usage", icon: Gauge },

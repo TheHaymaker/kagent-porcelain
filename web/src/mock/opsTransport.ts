@@ -1,13 +1,12 @@
 /**
  * Mock handlers for the crew-era services: WorkService (with a streaming
- * WatchBoard), BotService, WorkItemService and the read side of CrewService.
+ * WatchBoard), BotService and WorkItemService (CrewService is mock/crews.ts).
  * They apply the server's permission rules, so role-gated buttons behave as
  * they would live.
  */
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { BotSchema, BotService, BotStatus, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
-import { CrewService } from "@/gen/workbench/v1/crews_pb";
 import { WorkItemService } from "@/gen/workbench/v1/ingest_pb";
 import { GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { check, failCheck, mayActOnGoal, passCheck } from "./ops";
@@ -257,17 +256,7 @@ export function opsServices(router: ConnectRouter, world: World): void {
       return { item };
     },
   });
-
-  router.service(CrewService, {
-    async listCrews(req) {
-      return { crews: req.mine ? ops.crews.filter((c) => ops.myCrews().includes(c.id)) : ops.crews };
-    },
-    async getCrew(req) {
-      const crew = ops.crews.find((c) => c.id === req.id);
-      if (!crew) throw notFound("crew");
-      return { crew, members: [] };
-    },
-  });
+  // CrewService is mock/crews.ts's; ops.crews reads the same crews.
 }
 
 export function exportDocument(b: Bot, crew: string): string {

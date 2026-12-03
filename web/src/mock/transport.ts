@@ -23,6 +23,10 @@ import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
 import { makeApproval, ME, mockWorld, now, type World } from "./world";
+import { serveCrews } from "./crews";
+import { serveLessons } from "./lessons";
+import { serveLibrary } from "./library";
+import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
 import catalog from "../../../catalogue/catalog.json";
 
@@ -565,6 +569,10 @@ export function createMockTransport(world: World = mockWorld()): Transport {
       },
     });
 
+    serveCrews(router, world);
+    serveLessons(router, world);
+    serveLibrary(router, world);
+    attachPreviewVerifier(world);
     opsServices(router, world);
   });
 }

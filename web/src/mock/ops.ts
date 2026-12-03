@@ -11,7 +11,7 @@ import { type Timestamp } from "@bufbuild/protobuf/wkt";
 import { ActionKind } from "@/gen/workbench/v1/approvals_pb";
 import { BotRunOutcome, BotRunTrigger, BotSchema, BotStatus, BotRunSchema, type Bot, type BotRun, type BotSpec } from "@/gen/workbench/v1/bots_pb";
 import type { Person } from "@/gen/workbench/v1/common_pb";
-import { CrewProvisionState, CrewRole, CrewSchema, type Crew } from "@/gen/workbench/v1/crews_pb";
+import { CrewRole, type Crew } from "@/gen/workbench/v1/crews_pb";
 import { RoutingDecisionSchema, WorkItemSchema, type RoutingDecision, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
 import {
   AssigneeKind,
@@ -47,7 +47,13 @@ export interface BoardScope {
 }
 
 export class OpsWorld {
-  crews: Crew[] = [];
+  /** The crews, as the crew mock (mock/crews.ts) serves them, with the caller's role. */
+  crewSource: () => Crew[] = () => [];
+  get crews(): Crew[] {
+    return this.crewSource();
+  }
+  /** Runs before every board read; the preview's Verifier (mock/work.ts) moves along here. */
+  beforeRead: (() => void) | undefined;
   bots: Bot[] = [];
   runs: BotRun[] = [];
   items: WorkItem[] = [];
@@ -95,6 +101,7 @@ export class OpsWorld {
   }
 
   board(scope: BoardScope): Board {
+    this.beforeRead?.();
     const goals = this.goals.filter(
       (g) => (scope.goalId && g.id === scope.goalId) || (scope.appId && g.appId === scope.appId) || (scope.crewId && g.crewId === scope.crewId),
     );
@@ -362,38 +369,7 @@ function spec(init: Partial<Omit<BotSpec, "$typeName" | "heartbeat" | "schedules
 
 function seedOps(ops: OpsWorld, world: World): void {
   const PRIYA = person("u-priya", "Priya Shah", "priya.shah@example.com");
-
-  // Crews
-  ops.crews.push(
-    create(CrewSchema, {
-      id: "crew_payments",
-      slug: "payments",
-      name: "Payments",
-      description: "The payments API and the checkout service.",
-      namespace: "crew-payments",
-      createdBy: SAM,
-      provisionState: CrewProvisionState.READY,
-      callerRole: CrewRole.UNSPECIFIED,
-      monthlyBudgetCents: 120000n,
-      spentCentsMtd: 48211n,
-      createdAt: ago(60 * 24 * 40),
-      updatedAt: ago(60 * 24 * 2),
-    }),
-    create(CrewSchema, {
-      id: "crew_finance",
-      slug: "finance-apps",
-      name: "Finance apps",
-      description: "Small apps the finance team runs: reminders, polls, dashboards.",
-      namespace: "crew-finance-apps",
-      createdBy: ME,
-      provisionState: CrewProvisionState.READY,
-      callerRole: CrewRole.MAINTAINER,
-      monthlyBudgetCents: 30000n,
-      spentCentsMtd: 9120n,
-      createdAt: ago(60 * 24 * 30),
-      updatedAt: ago(60 * 24 * 1),
-    }),
-  );
+  // The crews (crew_finance, crew_payments) are mock/crews.ts's, read through ops.crews.
 
   // Sessions bots and tasks ran in.
   const run = (title: string, ask: string, reply: string) => {
