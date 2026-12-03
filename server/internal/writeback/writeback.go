@@ -1,0 +1,137 @@
+// Package writeback posts a bot's results back where its work came from: a
+// GitLab merge request note or issue comment, a Jira comment, a Teams thread
+// reply (requirement 28).
+//
+// Every message ends with an attribution line naming the bot that acted and
+// the person who directed it, built from the same Attribution the audit
+// event records, so what a reader sees in GitLab or Jira and what an auditor
+// sees in Workbench never disagree.
+package writeback
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+)
+
+// Audit event types.
+const (
+	Posted = "writeback.posted"
+	Failed = "writeback.failed"
+)
+
+// ErrNoTarget is returned when a message has nowhere to go: its source has
+// no adapter configured, or the target lacks what the adapter needs.
+var ErrNoTarget = errors.New("writeback: no target")
+
+// BotPrincipal is the audit actor ID for a bot. A bot acts as itself, on
+// behalf of the person who directed it.
+func BotPrincipal(bot string) string { return "bot:" + bot }
+
+// Attribution says who acted and for whom.
+type Attribution struct {
+	Bot  string
+	Crew string
+	// PersonID is the Workbench person who directed the work; empty when it
+	// arrived on its own (a pipeline failed, an alert fired).
+	PersonID string
+	// PersonName is how the line shows PersonID; the ID is used when empty.
+	PersonName string
+	// Trigger describes what started unattended work, e.g. "GitLab pipeline
+	// 1234 failed". Used when there is no person.
+	Trigger string
+}
+
+// Line is the sentence appended to every message.
+func (a Attribution) Line() string {
+	bot := "Workbench bot " + a.Bot
+	if a.Crew != "" {
+		bot += " (crew " + a.Crew + ")"
+	}
+	switch {
+	case a.PersonID != "":
+		who := a.PersonName
+		if who == "" {
+			who = a.PersonID
+		}
+		return "Posted by " + bot + ", directed by " + who + "."
+	case a.Trigger != "":
+		return "Posted by " + bot + ", acting on its own on: " + a.Trigger + ". No person directed this."
+	}
+	return "Posted by " + bot + ", acting on its own. No person directed this."
+}
+
+// Target addresses a reply in the source's terms. Keys by source:
+//
+//	gitlab: project (ID or path), and one of mergeRequest (IID), issue (IID)
+//	        or commit (SHA)
+//	jira:   issue (key, e.g. OPS-12)
+//	teams:  conversation (ID), replyTo (activity ID, optional), serviceUrl
+type Target struct {
+	Source string
+	Ref    map[string]string
+}
+
+// Message is one reply.
+type Message struct {
+	Target Target
+	Body   string
+	By     Attribution
+	// WorkItemID and SessionID tie the reply to its work and conversation
+	// in the audit trail.
+	WorkItemID string
+	SessionID  string
+}
+
+// Adapter posts text to one source. It returns a reference to what it
+// created (a note ID, a comment URL), for the audit trail.
+type Adapter interface {
+	Post(ctx context.Context, ref map[string]string, text string) (string, error)
+}
+
+// Writer routes messages to adapters and audits them.
+type Writer struct {
+	// Adapters by source (ingest.SourceGitLab, ...).
+	Adapters map[string]Adapter
+	Audit    audit.Recorder
+}
+
+// Compose returns the text a message posts: its body, then the attribution.
+func Compose(m Message) string {
+	return strings.TrimRight(m.Body, "\n") + "\n\n---\n_" + m.By.Line() + "_"
+}
+
+// Write posts m and records the outcome either way.
+func (w *Writer) Write(ctx context.Context, m Message) (string, error) {
+	if m.By.Bot == "" {
+		return "", errors.New("writeback: a message must name the bot that acted")
+	}
+	if strings.TrimSpace(m.Body) == "" {
+		return "", errors.New("writeback: empty message")
+	}
+	a, ok := w.Adapters[m.Target.Source]
+	var ref string
+	var err error
+	if !ok {
+		err = fmt.Errorf("%w: no write-back for %q", ErrNoTarget, m.Target.Source)
+	} else {
+		ref, err = a.Post(ctx, m.Target.Ref, Compose(m))
+	}
+	ev := store.AuditEvent{ActorID: BotPrincipal(m.By.Bot), OnBehalfOfID: m.By.PersonID, SessionID: m.SessionID, Surface: m.Target.Source,
+		Detail: map[string]any{"workItemId": m.WorkItemID, "crew": m.By.Crew, "target": m.Target.Ref, "attribution": m.By.Line()}}
+	if err != nil {
+		ev.Type, ev.Summary = Failed, fmt.Sprintf("%s could not reply on %s", m.By.Bot, m.Target.Source)
+		ev.Detail["error"] = err.Error()
+	} else {
+		ev.Type, ev.Summary = Posted, fmt.Sprintf("%s replied on %s", m.By.Bot, m.Target.Source)
+		ev.Detail["ref"] = ref
+	}
+	if w.Audit != nil {
+		w.Audit.Record(ctx, ev)
+	}
+	return ref, err
+}

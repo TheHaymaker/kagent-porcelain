@@ -183,3 +183,19 @@ func TestUsageSignedByTheGatewayReporter(t *testing.T) {
 		t.Fatalf("the bot's call is the crew's: %s %s %d", crew, bot, cost)
 	}
 }
+
+type mounted struct{ hit bool }
+
+func (m *mounted) Mount(mux *http.ServeMux) {
+	mux.HandleFunc("POST /hooks/ingest/test", func(w http.ResponseWriter, _ *http.Request) { m.hit = true; w.WriteHeader(http.StatusAccepted) })
+}
+
+func TestIngestRoutesAreMounted(t *testing.T) {
+	m := &mounted{}
+	h := &Handler{Ingest: m}
+	rec := httptest.NewRecorder()
+	h.ServeMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/hooks/ingest/test", nil))
+	if rec.Code != http.StatusAccepted || !m.hit {
+		t.Fatalf("ingest route: %d", rec.Code)
+	}
+}

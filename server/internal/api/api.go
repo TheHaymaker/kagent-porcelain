@@ -22,6 +22,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
@@ -46,6 +47,7 @@ type Server struct {
 	wb.UnimplementedComponentServiceServer
 	wb.UnimplementedCrewServiceServer
 	wb.UnimplementedWorkServiceServer
+	wb.UnimplementedWorkItemServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -61,6 +63,10 @@ type Server struct {
 	Crews *crew.Service
 	// Work is the conductor behind WorkService (ADR 0008).
 	Work *ledger.Conductor
+	// Ingest replays work items; nil when ingestion is off.
+	Ingest *ingest.Consumer
+	// WorkCrews widens work item visibility to crew members; optional.
+	WorkCrews CrewMemberships
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -76,6 +82,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterComponentServiceServer(r, s)
 	wb.RegisterCrewServiceServer(r, s)
 	wb.RegisterWorkServiceServer(r, s)
+	wb.RegisterWorkItemServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -86,7 +93,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 	out := map[string]auth.AccessMode{}
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
-		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc} {
+		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}

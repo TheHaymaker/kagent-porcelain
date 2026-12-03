@@ -55,8 +55,11 @@ type Handler struct {
 	// UsageSecret verifies the gateway's HMAC signature.
 	UsageSecret []byte
 	Ready       func(context.Context) error
-	Log         *slog.Logger
-	now         func() time.Time
+	// Ingest adds the work ingestion receivers (GitLab, Jira, alerts), which
+	// authenticate each delivery themselves; nil when ingestion is off.
+	Ingest interface{ Mount(*http.ServeMux) }
+	Log    *slog.Logger
+	now    func() time.Time
 }
 
 // ServeMux returns the routes.
@@ -64,6 +67,9 @@ func (h *Handler) ServeMux() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+PushPath, h.push)
 	mux.HandleFunc("POST "+UsagePath, h.usage)
+	if h.Ingest != nil {
+		h.Ingest.Mount(mux)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if h.Ready != nil {

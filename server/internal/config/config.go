@@ -16,9 +16,11 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // Config is the Workbench configuration file.
@@ -82,6 +84,12 @@ type Config struct {
 		// kagent, in case a push notification was lost (default 30s).
 		SweepInterval duration.Duration `json:"sweepInterval,omitempty"`
 	} `json:"work"`
+	// Ingest turns on work ingestion from GitLab, Jira, alerts and Teams
+	// (ADR 0009). Omitted, it is off.
+	Ingest *ingest.Config `json:"ingest,omitempty"`
+	// WriteBack lets bots reply where their work came from. Each source is
+	// optional.
+	WriteBack writeback.Config `json:"writeBack,omitempty"`
 }
 
 // CrewsConfig says which of a crew's resources Workbench provisions.
@@ -194,6 +202,10 @@ func (c *Config) Validate() error {
 	if c.Work.MaxAttempts < 0 {
 		add("work.maxAttempts must not be negative")
 	}
+	if c.Ingest != nil {
+		errs = append(errs, c.Ingest.Validate()...)
+	}
+	errs = append(errs, c.WriteBack.Validate()...)
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)
 	}

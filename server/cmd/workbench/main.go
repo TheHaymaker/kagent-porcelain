@@ -174,9 +174,16 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	// loopback A2A, like every other Workbench call into kagent.
 	conductor := &ledger.Conductor{Store: db, Sessions: kc, Audit: recorder, CallbackURL: cfg.Hooks.CallbackURL,
 		Phases: cfg.Work.PhaseAgents, MaxAttempts: cfg.Work.MaxAttempts, Log: log}
+	ingestion, err := setupIngest(cfg, db, recorder, googleClient, log)
+	if err != nil {
+		return err
+	}
 	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner, Log: log}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, Work: conductor}
+	if ingestion != nil {
+		server.Ingest = ingestion.consumer
+	}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor}
 
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, Work: conductor, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
@@ -188,6 +195,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		if hookHandler.UsageSecret, err = readSecret(cfg.Hooks.UsageSecretFile); err != nil {
 			return fmt.Errorf("hooks.usageSecretFile: %w", err)
 		}
+	}
+	if ingestion != nil {
+		hookHandler.Ingest = ingestion.receivers
 	}
 
 	opts := app.Options{
@@ -204,6 +214,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			}
 			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {
 				return err
+			}
+			if ingestion != nil {
+				for _, w := range ingestion.workers {
+					if err := m.Add(w); err != nil {
+						return err
+					}
+				}
 			}
 			if bq := cfg.Audit.BigQuery; bq != nil {
 				return m.Add(&audit.BigQueryExporter{Store: db, Client: googleClient(), Config: *bq, Log: log})
