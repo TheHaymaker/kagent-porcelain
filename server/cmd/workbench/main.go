@@ -39,6 +39,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
@@ -188,12 +189,19 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner, Log: log}
+	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, Log: log}
+	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
+	botRunners, closeBots, err := botRunnables(ctx, cfg.Bots, bots, kcfg.GetServer().GetBindAddress(), authn, kc, log)
+	if err != nil {
+		return err
+	}
+	defer closeBots()
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
-		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, Work: conductor, Lessons: lessons}
+		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, Work: conductor, Lessons: lessons, Bots: bots}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
 	}
-	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons}
+	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, recorder, googleClient, log)
 	if err != nil {
 		return err
@@ -282,6 +290,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			}
 			if err := m.Add(consolidator); err != nil {
 				return err
+			}
+			for _, r := range botRunners {
+				if err := m.Add(r); err != nil {
+					return err
+				}
 			}
 			if bq := cfg.Audit.BigQuery; bq != nil {
 				return m.Add(&audit.BigQueryExporter{Store: db, Client: googleClient(), Config: *bq, Log: log})

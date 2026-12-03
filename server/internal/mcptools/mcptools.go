@@ -15,6 +15,7 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
@@ -50,6 +51,8 @@ type Tools struct {
 	Library *library.Service
 	// Lessons, when set, adds lesson_propose and memory_recall.
 	Lessons *lesson.Service
+	// Bots, if set, adds the bot tools (bots.go).
+	Bots *bot.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -83,6 +86,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerWork(s)
 	t.registerLibrary(s)
 	t.registerLessons(s)
+	t.registerBots(s)
 	return nil
 }
 

@@ -27,7 +27,7 @@ authorization:
   auditorGroups: [workbench-audit]
   agentNamespaces: [workbench]
 
-# Strict and narrow to start: four always-ask kinds, one approver group.
+# Strict and narrow to start: five always-ask kinds, one approver group.
 defaultApproverGroup: workbench-approvers
 
 hooks:
@@ -163,3 +163,18 @@ lessons:
     chatModel: gemini-2.5-flash
   consolidateInterval: 1h
   promoteAfter: 3
+
+# Bots (ADR 0010). Omit to define bots without running them. Heartbeat
+# watchers read GitLab and Jira with these read-only credentials; bot
+# definitions never hold credentials.
+bots:
+  run: true
+  heartbeatTick: 30s
+  trackInterval: 1m
+  gitlab:
+    baseUrl: https://gitlab.example.com
+    tokenFile: /var/run/secrets/workbench/bots-gitlab-token
+  jira:
+    baseUrl: https://example.atlassian.net
+    email: workbench-bots@example.com
+    tokenFile: /var/run/secrets/workbench/bots-jira-token

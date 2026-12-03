@@ -1,0 +1,33 @@
+# The first five bots (ADR 0010), for one crew's namespace.
+#
+#   kubectl apply -k agents/bots/
+#
+# Each crew has its own namespace (crew-<slug>); this pack targets the pilot
+# crew, crew-pilot. For another crew, overlay it with `namespace: crew-<slug>`
+# and change `agent:` in the seeds to match. The namespace must already hold
+# the ModelConfig workbench-gemini, the Harness kagent-default and the
+# RemoteMCPServers the templates bind (workbench-api, gitlab-mcp, build-mcp,
+# cloudrun-mcp, jira-mcp), as the crews workstream provisions them.
+#
+# The manifests only define the agents. A bot exists in Workbench once its
+# record is imported (BotService.ImportBot with seeds/<name>.bot.yaml), and
+# it does nothing until someone resumes the draft.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - agenttemplates.yaml
+  - agents.yaml
+configMapGenerator:
+  - name: workbench-bot-prompts
+    namespace: crew-pilot
+    files:
+      - ci-watcher.md=prompts/ci-watcher.md
+      - mr-reviewer.md=prompts/mr-reviewer.md
+      - dependency-maintainer.md=prompts/dependency-maintainer.md
+      - ticket-triager.md=prompts/ticket-triager.md
+      - oncall-investigator.md=prompts/oncall-investigator.md
+    options:
+      # systemPromptFrom names the ConfigMap literally.
+      disableNameSuffixHash: true
+      labels:
+        app.kubernetes.io/part-of: workbench

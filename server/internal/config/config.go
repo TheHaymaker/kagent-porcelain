@@ -99,6 +99,9 @@ type Config struct {
 	// Lessons configures the learning loop (ADR 0011). Omitted, lessons
 	// still work, recalled by text search and never merged by a model.
 	Lessons Lessons `json:"lessons,omitempty"`
+	// Bots configures bot runs (ADR 0010). Omitted, bots can be defined
+	// through BotService but none of them runs.
+	Bots *BotsConfig `json:"bots,omitempty"`
 }
 
 // CrewsConfig says which of a crew's resources Workbench provisions.
@@ -182,6 +185,28 @@ type Lessons struct {
 	// Similarity is the cosine similarity above which consolidation asks
 	// the model whether two lessons are duplicates. Default 0.85.
 	Similarity float64 `json:"similarity,omitempty"`
+}
+
+// BotsConfig turns on bot runs and gives heartbeat watchers the read-only
+// credentials they need. Credentials live here, never in a bot definition.
+type BotsConfig struct {
+	// Run lets active bots start sessions, keeps their schedules in kagent,
+	// and records their runs.
+	Run bool `json:"run"`
+	// HeartbeatTick is how often due heartbeats are looked for; default 30s.
+	HeartbeatTick duration.Duration `json:"heartbeatTick,omitempty"`
+	// TrackInterval is how often finished runs and schedule executions are
+	// recorded; default 1m.
+	TrackInterval duration.Duration `json:"trackInterval,omitempty"`
+	GitLab        *struct {
+		BaseURL   string `json:"baseUrl"`
+		TokenFile string `json:"tokenFile"`
+	} `json:"gitlab,omitempty"`
+	Jira *struct {
+		BaseURL   string `json:"baseUrl"`
+		Email     string `json:"email"`
+		TokenFile string `json:"tokenFile"`
+	} `json:"jira,omitempty"`
 }
 
 // Load reads and validates a configuration file.
@@ -344,6 +369,14 @@ func (c *Config) Validate() error {
 	}
 	if c.Lessons.ConsolidateInterval == 0 {
 		c.Lessons.ConsolidateInterval = duration.Duration(time.Hour)
+	}
+	if b := c.Bots; b != nil {
+		if g := b.GitLab; g != nil && (!strings.HasPrefix(g.BaseURL, "https://") || g.TokenFile == "") {
+			add("bots.gitlab needs an https baseUrl and a tokenFile")
+		}
+		if j := b.Jira; j != nil && (!strings.HasPrefix(j.BaseURL, "https://") || j.Email == "" || j.TokenFile == "") {
+			add("bots.jira needs an https baseUrl, email and tokenFile")
+		}
 	}
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)

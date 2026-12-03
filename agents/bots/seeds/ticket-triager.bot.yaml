@@ -1,0 +1,27 @@
+# Workbench bot record for the ticket triager.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: ticket-triager
+  displayName: Ticket triager
+spec:
+  goal: >-
+    Make every new ticket in the crew's queue ready to pick up: ask for
+    missing detail, link duplicates, and suggest an owner and an estimate.
+    Suggest only; never assign or close.
+  agent: crew-pilot/ticket-triager
+  triggers: [tickets]
+  # Backstop for missed Jira webhooks.
+  heartbeat:
+    interval: 15m
+    watcher: jira_jql
+    config:
+      jql: project = OPS AND status = "To Do" AND created >= -7d ORDER BY created DESC
+  milestones:
+    - {id: same-day, title: Every new ticket triaged the same working day}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose]
+    - server: jira-mcp
+      tools: [jira_search, jira_get_issue, jira_add_comment, jira_link_issues]

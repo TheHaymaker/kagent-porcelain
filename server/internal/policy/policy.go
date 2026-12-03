@@ -23,11 +23,14 @@ const (
 	// never matched against tool calls: the Library opens it directly, so a
 	// policy may name its approver groups but gives it no rules.
 	LibraryPublish Kind = "library_publish"
+	// BotChange is a bot asking to change its own goal, tools, model or
+	// schedule (ADR 0010). A bot never widens what it may do on its own say.
+	BotChange Kind = "bot_change"
 )
 
 // severity orders kinds from least to most restrictive. An approval covering
 // several calls takes its most restrictive call's kind.
-var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, DataDeletion: 2, IAMChange: 3, ProductionDeploy: 4}
+var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, DataDeletion: 2, BotChange: 3, IAMChange: 4, ProductionDeploy: 5}
 
 // Direct reports whether the kind is opened by Workbench itself rather than
 // classified from a paused tool call.
@@ -69,9 +72,9 @@ type Policy struct {
 	Kinds []KindPolicy `json:"kinds" yaml:"kinds"`
 }
 
-// Default is the strict, narrow starting policy: four always-ask kinds and
-// one approver group. Production deploys and IAM changes need someone other
-// than the requester.
+// Default is the strict, narrow starting policy: five always-ask kinds and
+// one approver group. Production deploys, IAM changes and bot changes need
+// someone other than the requester.
 func Default(approverGroup string) Policy {
 	return Policy{Kinds: []KindPolicy{
 		{
@@ -107,6 +110,15 @@ func Default(approverGroup string) Policy {
 			},
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: true,
+		},
+		{
+			// A bot runs as the person it works for, so that person is the
+			// requester here; someone else decides, as for an IAM change.
+			Kind:               BotChange,
+			Description:        "A bot changing its own goal, tools, model or schedule",
+			Rules:              []Rule{{Tools: []string{"bot_request_change"}}},
+			ApproverGroups:     []string{approverGroup},
+			RequesterMayDecide: false,
 		},
 	}}
 }

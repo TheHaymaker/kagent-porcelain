@@ -12,7 +12,7 @@ func TestExampleConfigLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Policy().Kinds) != 4 || c.Production.Deployer != "cloudrun" {
+	if len(c.Policy().Kinds) != 5 || c.Production.Deployer != "cloudrun" || c.Bots == nil || !c.Bots.Run {
 		t.Fatalf("%+v", c)
 	}
 }
