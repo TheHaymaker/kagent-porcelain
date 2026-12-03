@@ -90,6 +90,9 @@ type Config struct {
 	// WriteBack lets bots reply where their work came from. Each source is
 	// optional.
 	WriteBack writeback.Config `json:"writeBack,omitempty"`
+	// Messaging carries conversations over chat channels (ADR 0015). Omitted,
+	// no channel is served.
+	Messaging Messaging `json:"messaging,omitempty"`
 }
 
 // CrewsConfig says which of a crew's resources Workbench provisions.
@@ -105,6 +108,51 @@ type CrewsConfig struct {
 		URL           string `json:"url"`
 		MasterKeyFile string `json:"masterKeyFile"`
 	} `json:"liteLLM,omitempty"`
+}
+
+// Messaging configures the channel-neutral chat layer and its channels.
+type Messaging struct {
+	// BindAddress is the listener for channel webhooks (the Teams bot's
+	// messaging endpoint). Unlike the hooks listener it is reached from the
+	// channel's cloud, through the web app's public host (ADR 0015).
+	BindAddress string `json:"bindAddress,omitempty"`
+	// DefaultAgent (namespace/name) answers new channel conversations.
+	DefaultAgent string `json:"defaultAgent,omitempty"`
+	// StreamInterval is how often a growing reply is redrawn in place; zero
+	// posts each reply once, when the agent stops or shows a card.
+	StreamInterval duration.Duration `json:"streamInterval,omitempty"`
+	Teams          *TeamsBot         `json:"teams,omitempty"`
+}
+
+// TeamsBot configures the Microsoft Teams channel: an Azure Bot whose
+// messaging endpoint is https://<public host>/bot/teams/messages.
+type TeamsBot struct {
+	// AppID is the bot's Microsoft App ID; Bot Framework tokens must name it
+	// as their audience.
+	AppID string `json:"appId"`
+	// AppPasswordFile holds the app's client secret, for replying through
+	// the Bot Connector.
+	AppPasswordFile string `json:"appPasswordFile"`
+	// AppTenant is the bot's home tenant for a single-tenant app registration.
+	// Empty means a multi-tenant registration (botframework.com).
+	AppTenant string `json:"appTenant,omitempty"`
+	// Tenants are the Entra tenants whose people may use the bot. Activities
+	// from any other tenant are dropped.
+	Tenants []string `json:"tenants"`
+	// LinkedIssuer is the linked identity issuer Teams users resolve through;
+	// {tenant} is replaced. Defaults to
+	// https://login.microsoftonline.com/{tenant}/v2.0, which must then be a
+	// "linked" issuer under identity.issuers for every tenant.
+	LinkedIssuer string `json:"linkedIssuer,omitempty"`
+	// OpenIDMetadataURL and Issuers override the Bot Framework's (for a
+	// sovereign cloud). Rarely needed.
+	OpenIDMetadataURL string   `json:"openIdMetadataUrl,omitempty"`
+	Issuers           []string `json:"issuers,omitempty"`
+	// ServiceHosts are the Bot Connector hosts replies may go to.
+	ServiceHosts []string `json:"serviceHosts,omitempty"`
+	// NotifySecretFile, when set, also accepts notify.Webhook posts (from
+	// another process) on the hooks listener at /hooks/teams/notify.
+	NotifySecretFile string `json:"notifySecretFile,omitempty"`
 }
 
 // Load reads and validates a configuration file.
@@ -135,6 +183,50 @@ func (c *Config) ApproverGroups() []string {
 		out = append(out, k.ApproverGroups...)
 	}
 	return out
+}
+
+// DefaultLinkedIssuer is the Microsoft issuer Teams users link through.
+const DefaultLinkedIssuer = "https://login.microsoftonline.com/{tenant}/v2.0"
+
+func (c *Config) validateMessaging(add func(string, ...any)) {
+	m := &c.Messaging
+	t := m.Teams
+	if t == nil {
+		return
+	}
+	if m.BindAddress == "" {
+		m.BindAddress = ":8091"
+	}
+	if m.BindAddress == c.Hooks.BindAddress {
+		add("messaging.bindAddress must differ from hooks.bindAddress: the hooks listener is never public")
+	}
+	if ns, name, ok := strings.Cut(m.DefaultAgent, "/"); !ok || ns == "" || name == "" {
+		add("messaging.defaultAgent must be namespace/name")
+	}
+	if t.AppID == "" || t.AppPasswordFile == "" {
+		add("messaging.teams.appId and appPasswordFile are required")
+	}
+	if len(t.Tenants) == 0 {
+		add("messaging.teams.tenants: list the Entra tenants whose people may use the bot")
+	}
+	if c.Notifications.Teams != nil {
+		add("notifications.teams posts to an external bot; with messaging.teams the built-in bot delivers Teams notifications. Remove one")
+	}
+	if t.LinkedIssuer == "" {
+		t.LinkedIssuer = DefaultLinkedIssuer
+	}
+	for _, tenant := range t.Tenants {
+		want := strings.ReplaceAll(t.LinkedIssuer, "{tenant}", tenant)
+		found := false
+		for _, is := range c.Identity.Issuers {
+			if is.Kind == identity.Linked && strings.TrimRight(is.URL, "/") == strings.TrimRight(want, "/") {
+				found = true
+			}
+		}
+		if !found {
+			add("messaging.teams: tenant %s needs a linked issuer %s under identity.issuers, or nobody there can link an account", tenant, want)
+		}
+	}
 }
 
 // Validate checks the configuration.
@@ -206,6 +298,7 @@ func (c *Config) Validate() error {
 		errs = append(errs, c.Ingest.Validate()...)
 	}
 	errs = append(errs, c.WriteBack.Validate()...)
+	c.validateMessaging(add)
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)
 	}

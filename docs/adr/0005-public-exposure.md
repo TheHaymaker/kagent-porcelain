@@ -115,3 +115,16 @@ policy and identity are identical); OAuth discovery for MCP clients
 (`/.well-known/oauth-protected-resource`), which would let a client sign in
 by itself but needs an authorization server that issues tokens for
 Workbench's audience. Revisit when the directory is chosen.
+
+## Amendment (3 Dec 2026): the Teams bot endpoint
+
+- The Bot Framework must reach the Teams bot from the internet, so one more
+  path is public: `/bot/teams/messages` on the web app's host. nginx proxies
+  that path, and only that path, to a separate Workbench listener
+  (`messaging.bindAddress`) that serves nothing but channel endpoints. The
+  hooks listener, `/mcp` and Postgres stay internal.
+- The request is authenticated in the application, as every surface is: the
+  server checks the Bot Framework's signed token (issuer, audience, key
+  endorsement, service URL) and the tenant. A Cloud Armor allowlist must
+  allow this path from Microsoft's Bot Framework addresses or from anywhere.
+- Details in ADR 0015.

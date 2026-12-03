@@ -13,6 +13,13 @@ hooks:
   # Where the model gateway runs; its usage reporter posts to the hooks port.
   gatewayNamespace: workbench-system
 
+# The channel webhook listener (messaging.bindAddress): the Teams bot's
+# endpoint, proxied from the web app's public host at /bot/teams/messages
+# (ADR 0015). Enable with messaging.teams in config.
+messaging:
+  enabled: false
+  port: 8091
+
 web:
   enabled: true
   replicas: 2

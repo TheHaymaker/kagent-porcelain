@@ -62,3 +62,25 @@ func TestCrewsConfig(t *testing.T) {
 		t.Fatalf("%v %+v", err, c.Crews)
 	}
 }
+
+func TestMessagingTeamsNeedsLinkedIssuerPerTenant(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || c.Messaging.Teams == nil || c.Messaging.BindAddress != ":8091" || c.Messaging.StreamInterval.D().Seconds() != 3 {
+		t.Fatalf("%+v %v", c.Messaging, err)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	other := strings.Replace(string(b), `tenants: ["00000000-0000-0000-0000-000000000000"]`, `tenants: ["99999999-0000-0000-0000-000000000000"]`, 1)
+	_ = os.WriteFile(p, []byte(other), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "needs a linked issuer") {
+		t.Fatalf("a tenant nobody can link from was accepted: %v", err)
+	}
+	both := strings.Replace(string(b), "notifications:\n", "notifications:\n  teams: {url: http://bot, secretFile: /s}\n", 1)
+	_ = os.WriteFile(p, []byte(both), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "Remove one") {
+		t.Fatalf("two Teams notification paths accepted: %v", err)
+	}
+}
