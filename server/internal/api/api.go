@@ -25,6 +25,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
@@ -50,6 +51,7 @@ type Server struct {
 	wb.UnimplementedWorkServiceServer
 	wb.UnimplementedWorkItemServiceServer
 	wb.UnimplementedLibraryServiceServer
+	wb.UnimplementedLessonServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -72,6 +74,8 @@ type Server struct {
 	// Library is the definitions registry (ADR 0012); nil leaves
 	// LibraryService unimplemented.
 	Library *library.Service
+	// Lessons is the learning loop (requirement 37).
+	Lessons *lesson.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -89,6 +93,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterWorkServiceServer(r, s)
 	wb.RegisterWorkItemServiceServer(r, s)
 	wb.RegisterLibraryServiceServer(r, s)
+	wb.RegisterLessonServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -99,7 +104,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 	out := map[string]auth.AccessMode{}
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
-		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc} {
+		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}

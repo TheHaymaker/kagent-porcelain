@@ -37,7 +37,8 @@ spec:
   description: >-
     Workbench tools: show components to the requester (workbench_show), register
     apps, record preview deployments, request production promotion, read app
-    state; plus kagent session and sandbox tools.
+    state; recall and propose lessons (memory_recall, lesson_propose); plus
+    kagent session and sandbox tools.
   protocol: STREAMABLE_HTTP
   url: http://workbench.workbench-system.svc.cluster.local:8083/mcp
   sseReadTimeout: 5m0s

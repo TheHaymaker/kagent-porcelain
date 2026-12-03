@@ -46,6 +46,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/messaging"
@@ -170,6 +171,10 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	meter := &usage.Meter{Store: db, Notify: notifier}
+	lessons, consolidator, err := newLessons(cfg.Lessons, db, recorder, log)
+	if err != nil {
+		return err
+	}
 	provisioner, err := crewProvisioner(cfg.Crews, googleClient)
 	if err != nil {
 		return err
@@ -184,11 +189,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner, Log: log}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
-		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, Work: conductor}
+		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, Work: conductor, Lessons: lessons}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
 	}
-	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor}
+	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, recorder, googleClient, log)
 	if err != nil {
 		return err
@@ -274,6 +279,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 				if err := m.Add(library.Reconciler{Service: lib, Interval: cfg.Library.ReconcileInterval.D()}); err != nil {
 					return err
 				}
+			}
+			if err := m.Add(consolidator); err != nil {
+				return err
 			}
 			if bq := cfg.Audit.BigQuery; bq != nil {
 				return m.Add(&audit.BigQueryExporter{Store: db, Client: googleClient(), Config: *bq, Log: log})
@@ -361,6 +369,32 @@ func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approval
 	lib.GitOps = &library.GitLab{BaseURL: g.BaseURL, Project: g.Project, TargetBranch: g.TargetBranch, Token: token,
 		Client: &http.Client{Timeout: 30 * time.Second}}
 	return lib, nil
+}
+
+// newLessons builds the learning loop. Without a model gateway lessons are
+// recalled by text search and consolidation only backfills; the Library
+// submitter is wired by the Library (ADR 0012) and is absent until then, so
+// promotion candidates are listed but not submitted.
+func newLessons(cfg config.Lessons, db *store.Store, rec audit.Recorder, log *slog.Logger) (*lesson.Service, *lesson.Consolidator, error) {
+	svc := &lesson.Service{Store: db, Audit: rec, PromoteAfter: cfg.PromoteAfter, Log: log}
+	con := &lesson.Consolidator{Service: svc, Interval: cfg.ConsolidateInterval.D(), Similarity: cfg.Similarity}
+	if g := cfg.Gateway; g != nil {
+		gw := &lesson.Gateway{BaseURL: g.URL, EmbeddingModel: g.EmbeddingModel, ChatModel: g.ChatModel}
+		if g.APIKeyFile != "" {
+			key, err := readSecret(g.APIKeyFile)
+			if err != nil {
+				return nil, nil, fmt.Errorf("lessons.gateway.apiKeyFile: %w", err)
+			}
+			gw.APIKey = string(key)
+		}
+		if g.EmbeddingModel != "" {
+			svc.Embedder = gw.Embedder()
+		}
+		if g.ChatModel != "" {
+			con.Summarizer = gw.Summarizer()
+		}
+	}
+	return svc, con, nil
 }
 
 func serveHooks(ctx context.Context, addr string, h http.Handler) error {

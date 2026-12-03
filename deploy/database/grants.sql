@@ -7,6 +7,16 @@
 -- if you changed config.database.owner.role / readWrite.role.
 
 CREATE SCHEMA IF NOT EXISTS workbench AUTHORIZATION kagent_owner;
+
+-- Lessons embed text with pgvector (ADR 0011). Installing an extension needs
+-- an administrator. The migration uses pgvector in whichever schema it was
+-- installed in, and installs it in public only when it is missing (which
+-- needs privileges the owner normally lacks). If kagent's own provisioning
+-- installed it (in its vector schema, "extensions" by default), skip this;
+-- otherwise install it where kagent would expect it:
+--   CREATE SCHEMA IF NOT EXISTS extensions;
+--   CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+--   GRANT USAGE ON SCHEMA extensions TO kagent_owner, kagent_readwrite;
 GRANT USAGE ON SCHEMA workbench TO kagent_readwrite;
 
 -- Tables the owner creates from now on are readable and writable by the

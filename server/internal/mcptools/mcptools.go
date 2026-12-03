@@ -18,6 +18,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
@@ -47,6 +48,8 @@ type Tools struct {
 	Work *ledger.Conductor
 	// Library, when set, adds library_search.
 	Library *library.Service
+	// Lessons, when set, adds lesson_propose and memory_recall.
+	Lessons *lesson.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -79,6 +82,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.getRequester)
 	t.registerWork(s)
 	t.registerLibrary(s)
+	t.registerLessons(s)
 	return nil
 }
 
