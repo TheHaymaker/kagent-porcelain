@@ -28,6 +28,7 @@ func main() {
 	public := config.Bool(fs, "allow-public-invoker", "CLOUDRUN_ALLOW_PUBLIC_INVOKER", false, "allow allUsers/allAuthenticatedUsers invoker grants")
 	domains := config.String(fs, "invoker-domains", "CLOUDRUN_INVOKER_DOMAINS", "", "comma-separated email domains allowed as invokers (empty: any)")
 	iap := config.Bool(fs, "iap", "CLOUDRUN_IAP", false, "turn on Identity-Aware Proxy for preview services (browser access after Google sign-in)")
+	verifier := config.String(fs, "verifier-service-account", "CLOUDRUN_VERIFIER_SERVICE_ACCOUNT", "", "with -iap: email of the Verifier's service account, let through IAP on every deploy")
 	wait := config.Duration(fs, "deploy-wait", "CLOUDRUN_DEPLOY_WAIT", 3*time.Minute, "how long deploy waits for a rollout")
 	_ = fs.Parse(os.Args[1:])
 
@@ -35,6 +36,7 @@ func main() {
 		PreviewProject: *project, Region: *region, ProductionProjects: config.List(*prod),
 		ImagePrefix: *imagePrefix, RuntimeServiceAccount: *runtimeSA, MaxInstances: int(*maxInst),
 		AllowPublicInvoker: *public, InvokerDomains: config.List(*domains), DeployWait: *wait, IAP: *iap,
+		VerifierServiceAccount: *verifier,
 	}
 	if err := cfg.Validate(); err != nil {
 		app.Fatal(name, err)

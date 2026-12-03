@@ -71,7 +71,7 @@ builder the actual compiler or Docker error when an image build fails.
 | Agent | When | What it needs first |
 | --- | --- | --- |
 | Discovery / Definition | Folded into the planner for now. Split out when planning grows: finding existing apps that already do it, or reading the requester's spreadsheet. | Catalogue search tool (`AppService`); attachments in the web app |
-| Verifier | Opens the deployed test version and walks the phase's "You can try" steps. | A service identity allowed through IAP, and an HTTP or browser tool. Today the checks run against code, not the running app. |
+| Verifier | Opens the deployed test version and walks the phase's "You can try" steps; returns pass or fail per step with screenshots, for the work ledger. | Specified in ADR 0016: its own Agent (`agents/verifier.yaml`, `agents/prompts/verifier.md`), not a helper, using browser-mcp, which passes IAP as the `wb-verifier` service account that cloudrun-mcp lets through on each deploy. Not yet deployed. |
 | Concierge | Routes a conversation to the builder, an analyst, or "ask a person". Needs to be the root, but the builder already uses the one level of Shared subagents. | Dedicated subagents (kagent `agentRef`) or a web agent picker |
 | Access & sign-in | Grants preview access and explains IAP. | Today `cloudrun_share_preview` covers it. |
 | Data steward | Reviews any app that reads BigQuery or stores personal data. | A reviewer variant with BigQuery schema tools; a policy for what "personal" means |

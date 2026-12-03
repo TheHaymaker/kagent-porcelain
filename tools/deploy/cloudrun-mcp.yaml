@@ -63,6 +63,12 @@ spec:
               value: "false"
             - name: CLOUDRUN_DEPLOY_WAIT
               value: 3m
+            # Previews behind IAP, and the Verifier (browser-mcp's identity)
+            # let through on every deploy (ADR 0016):
+            # - name: CLOUDRUN_IAP
+            #   value: "true"
+            # - name: CLOUDRUN_VERIFIER_SERVICE_ACCOUNT
+            #   value: wb-verifier@WB_PLATFORM_PROJECT.iam.gserviceaccount.com
           readinessProbe:
             httpGet: {path: /healthz, port: http}
           livenessProbe:

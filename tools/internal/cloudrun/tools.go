@@ -274,6 +274,12 @@ func (c *Client) deployPreview(ctx context.Context, call mcpx.Call, in DeployIn)
 		}
 		out.Viewers = append(out.Viewers, m)
 	}
+	if v := c.verifierMember(); v != "" {
+		if _, err := c.editIAPAccess(ctx, name, v, "add"); err != nil {
+			return out, fmt.Errorf("deployed, but could not let the Verifier through IAP: %w", err)
+		}
+		out.Viewers = append(out.Viewers, v)
+	}
 	return out, nil
 }
 
@@ -719,8 +725,21 @@ func (c *Client) setIAMInvoker(ctx context.Context, _ mcpx.Call, in SetInvokerIn
 // IAPAccessorRole lets a member through IAP to a preview service.
 const IAPAccessorRole = "roles/iap.httpsResourceAccessor"
 
-// checkViewer allows people, groups and domains; never public access.
+// verifierMember is the IAM member of the Verifier's service account, or "".
+func (c *Client) verifierMember() string {
+	if !c.cfg.IAP || c.cfg.VerifierServiceAccount == "" {
+		return ""
+	}
+	return "serviceAccount:" + c.cfg.VerifierServiceAccount
+}
+
+// checkViewer allows people, groups and domains, and the configured
+// Verifier service account (so access can be removed and given back);
+// never public access or any other service account.
 func (c *Client) checkViewer(m string) error {
+	if m != "" && m == c.verifierMember() {
+		return nil
+	}
 	if m == "allUsers" || m == "allAuthenticatedUsers" || strings.HasPrefix(m, "serviceAccount:") {
 		return validate.Errorf("member", "%q cannot be given browser access; name people (user:), groups (group:) or a domain (domain:)", validate.Clip(m, 80))
 	}
