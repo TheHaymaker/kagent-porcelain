@@ -47,6 +47,9 @@ type Service struct {
 	Audit    audit.Recorder
 	Notify   Notifier
 	Promoter Promoter
+	// Appliers carry out approved actions that wrap no kagent pause, by
+	// kind (a bot's change to itself, say). See RequestAction.
+	Appliers map[policy.Kind]Applier
 	// CallbackURL is where kagent posts push notifications for watched tasks.
 	CallbackURL string
 	Log         *slog.Logger
@@ -406,6 +409,9 @@ func (s *Service) Decide(ctx context.Context, c identity.Caller, d Decision) (st
 			s.log().ErrorContext(ctx, "promotion after approval failed", "approval", a.ID, "error", err)
 		}
 	}
+	if approved && a.TaskID == "" {
+		s.apply(ctx, decided)
+	}
 	if onBehalf != "" {
 		s.Notify.Notify(ctx, []string{a.RequesterID}, notify.Notice{Kind: notify.ApprovalDecided,
 			Title: fmt.Sprintf("%s: %s", verdict(approved), describe(a)), Body: reasonOr(reason, approved),
@@ -618,6 +624,8 @@ func describe(a store.Approval) string {
 		return "data deletion (" + toolNames(a.Calls) + ")"
 	case policy.NewSpend:
 		return "new spend (" + toolNames(a.Calls) + ")"
+	case policy.BotChange:
+		return "bot change (" + firstNonEmpty(a.Hint, toolNames(a.Calls)) + ")"
 	}
 	return toolNames(a.Calls)
 }

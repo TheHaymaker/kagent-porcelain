@@ -15,6 +15,7 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
@@ -41,6 +42,8 @@ type Tools struct {
 	Approvals  *approval.Service
 	Components *components.Validator
 	Audit      audit.Recorder
+	// Bots, if set, adds the bot tools (bots.go).
+	Bots *bot.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -71,6 +74,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	mcp.AddTool(s, &mcp.Tool{Name: ToolGetRequester, Title: "Who asked",
 		Description: "The name and email address of the person this conversation is for, e.g. to give them access to their app's test version.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.getRequester)
+	t.registerBots(s)
 	return nil
 }
 

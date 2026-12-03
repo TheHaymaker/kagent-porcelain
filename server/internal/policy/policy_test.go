@@ -111,3 +111,23 @@ func TestGCPToolServerCatalog(t *testing.T) {
 		t.Error("creating a preview service is new spend")
 	}
 }
+
+func TestBotChangeNeedsSomeoneElse(t *testing.T) {
+	p := Default("approvers")
+	if got := p.Classify("workbench-api__bot_request_change", nil); got != BotChange {
+		t.Fatalf("bot_request_change classified as %s", got)
+	}
+	if !BotChange.AlwaysAsk() {
+		t.Fatal("a bot change must never be remembered")
+	}
+	r := p.Route(BotChange, "alice")
+	if r.MayDecide(Decider{ID: "alice", Groups: []string{"approvers"}}) {
+		t.Fatal("the person a bot works for must not approve its own change request")
+	}
+	if !r.MayDecide(Decider{ID: "bob", Groups: []string{"approvers"}}) {
+		t.Fatal("an approver must be able to decide a bot change")
+	}
+	if Most(BotChange, DataDeletion) != BotChange || Most(BotChange, IAMChange) != IAMChange {
+		t.Fatal("severity order")
+	}
+}

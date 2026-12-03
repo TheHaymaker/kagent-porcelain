@@ -1,0 +1,278 @@
+// Package bot is the bot service: a kagent Agent plus the responsibility it
+// owns over time (ADR 0010). A bot has a goal, the routing targets it takes
+// work from, schedules, an optional code-first heartbeat, milestones, a
+// memory scope and an explicit list of tools, and belongs to a crew.
+//
+// Two rules carry over from Kiro Crew. A bot asks before changing its own
+// goal, tools, model or schedule: RequestChange opens a bot_change approval
+// that the policy routes to someone other than the person it works for, and
+// only ApplyApproved writes the change. A person with rights changes a bot
+// directly with Update, and that is audited. And a bot's export carries its
+// definition and lesson references, never memory, transcripts or
+// credentials (DefinitionOf).
+package bot
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+)
+
+// Errors the API layer maps to status codes.
+var (
+	ErrInvalid    = errors.New("invalid")
+	ErrPermission = errors.New("permission denied")
+	ErrNotActive  = errors.New("bot is not active")
+	ErrNotFound   = store.ErrNotFound
+	ErrConflict   = store.ErrConflict
+)
+
+// Audit event types for bots.
+const (
+	AuditCreated         = "bot.created"
+	AuditUpdated         = "bot.updated"
+	AuditStatusChanged   = "bot.status_changed"
+	AuditChangeRequested = "bot.change_requested"
+	AuditChangeApplied   = "bot.change_applied"
+	AuditChangeFailed    = "bot.change_failed"
+	AuditMilestone       = "bot.milestone"
+	AuditRunStarted      = "bot.run_started"
+	AuditRunFinished     = "bot.run_finished"
+	AuditExported        = "bot.exported"
+	AuditImported        = "bot.imported"
+)
+
+// Approvals is the part of the approval service bots use.
+type Approvals interface {
+	RequestAction(ctx context.Context, r approval.ActionRequest) (store.Approval, error)
+}
+
+// Person is someone acting on a bot through the API.
+type Person struct {
+	ID      string
+	Surface string
+	// Platform is true for platform engineers, who may manage any bot.
+	Platform bool
+}
+
+// Service is the bot service.
+type Service struct {
+	Store     *store.Store
+	Audit     audit.Recorder
+	Approvals Approvals
+	// Sessions starts and resumes bot sessions in kagent. Nil disables runs.
+	Sessions SessionStarter
+	// Schedules mirrors bot schedules into kagent's ScheduledRunService.
+	// Nil leaves schedules recorded but not run.
+	Schedules Schedules
+	Now       func() time.Time
+	Log       *slog.Logger
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func (s *Service) log() *slog.Logger {
+	if s.Log != nil {
+		return s.Log
+	}
+	return slog.Default()
+}
+
+// botActor is how a bot appears in the audit trail.
+func botActor(b store.Bot) string { return "bot:" + b.ID }
+
+func mayManage(p Person, b store.Bot) bool { return p.Platform || (p.ID != "" && p.ID == b.OwnerID) }
+
+// Create adds a bot as a draft owned by the person creating it. A draft
+// does nothing until it is resumed (activated).
+func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definition) (store.Bot, error) {
+	b := store.Bot{CrewID: crewID, Status: store.BotDraft, OwnerID: p.ID}
+	d.apply(&b)
+	if b.MemoryScope == "" {
+		b.MemoryScope = MemoryBot
+	}
+	if err := validate(b); err != nil {
+		return b, err
+	}
+	b, err := s.Store.CreateBot(ctx, b)
+	if errors.Is(err, store.ErrConflict) {
+		return b, fmt.Errorf("%w: this crew already has a bot called %s", ErrConflict, d.Metadata.Name)
+	}
+	if err != nil {
+		return b, err
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: AuditCreated, ActorID: p.ID, Surface: p.Surface,
+		Summary: fmt.Sprintf("Created bot %s as a draft", b.Name), Detail: map[string]any{"bot": b.ID, "crew": crewID, "definition": DefinitionOf(b)}})
+	return b, nil
+}
+
+// Import creates a bot from an exported definition. It always arrives as a
+// draft owned by the importer: an imported bot starts nothing until someone
+// here reads it and turns it on.
+func (s *Service) Import(ctx context.Context, p Person, crewID string, raw []byte) (store.Bot, error) {
+	d, err := ParseDefinition(raw)
+	if err != nil {
+		return store.Bot{}, err
+	}
+	b, err := s.Create(ctx, p, crewID, d)
+	if err != nil {
+		return b, err
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: AuditImported, ActorID: p.ID, Surface: p.Surface,
+		Summary: fmt.Sprintf("Imported bot %s as a draft", b.Name), Detail: map[string]any{"bot": b.ID, "crew": crewID}})
+	return b, nil
+}
+
+// Export returns a bot's definition for sharing. See Definition for what it
+// leaves out.
+func (s *Service) Export(ctx context.Context, p Person, id string) (Definition, error) {
+	b, err := s.Store.GetBot(ctx, id)
+	if err != nil {
+		return Definition{}, err
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: AuditExported, ActorID: p.ID, Surface: p.Surface,
+		Summary: "Exported bot " + b.Name, Detail: map[string]any{"bot": b.ID}})
+	return DefinitionOf(b), nil
+}
+
+// Update is a direct change by a person with rights over the bot: its
+// owner or a platform engineer. It applies at once and is audited with
+// what changed. version must be the version the person read.
+func (s *Service) Update(ctx context.Context, p Person, id string, version int, c Change) (store.Bot, error) {
+	b, err := s.Store.GetBot(ctx, id)
+	if err != nil {
+		return b, err
+	}
+	if !mayManage(p, b) {
+		return b, fmt.Errorf("%w: only the bot's owner or a platform engineer can change it", ErrPermission)
+	}
+	if version != 0 && version != b.Version {
+		return b, fmt.Errorf("%w: the bot changed since you read it; reload and try again", ErrConflict)
+	}
+	return s.applyChange(ctx, b, c, store.AuditEvent{Type: AuditUpdated, ActorID: p.ID, Surface: p.Surface})
+}
+
+// applyChange validates and writes a change, keeps kagent's schedules in
+// step, and records it with the given attribution.
+func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev store.AuditEvent) (store.Bot, error) {
+	if c.Empty() {
+		return b, fmt.Errorf("%w: nothing to change", ErrInvalid)
+	}
+	if b.Status == store.BotRetired {
+		return b, fmt.Errorf("%w: bot %s is retired", ErrConflict, b.Name)
+	}
+	before := b
+	next := c.applyTo(b)
+	if err := validate(next); err != nil {
+		return b, err
+	}
+	updated, err := s.Store.UpdateBotDefinition(ctx, next)
+	if err != nil {
+		return b, err
+	}
+	if c.Schedules != nil {
+		updated = s.syncSchedules(ctx, updated, before.Schedules)
+	}
+	ev.Summary = fmt.Sprintf("Changed bot %s: %s", b.Name, c.Fields())
+	ev.Detail = map[string]any{"bot": b.ID, "fields": c.Fields(), "before": c.pick(before), "after": c.pick(updated), "version": updated.Version}
+	if ev.OnBehalfOfID == "" && ev.ActorID != b.OwnerID {
+		ev.OnBehalfOfID = b.OwnerID
+	}
+	s.Audit.Record(ctx, ev)
+	return updated, nil
+}
+
+// Lifecycle transitions: draft and paused bots resume to active; any bot
+// not yet retired can be paused (from active) or retired.
+var transitions = map[string][]string{
+	store.BotActive:  {store.BotDraft, store.BotPaused},
+	store.BotPaused:  {store.BotActive},
+	store.BotRetired: {store.BotDraft, store.BotActive, store.BotPaused},
+}
+
+// SetStatus pauses, resumes (activates) or retires a bot.
+func (s *Service) SetStatus(ctx context.Context, p Person, id, to, reason string) (store.Bot, error) {
+	b, err := s.Store.GetBot(ctx, id)
+	if err != nil {
+		return b, err
+	}
+	if !mayManage(p, b) {
+		return b, fmt.Errorf("%w: only the bot's owner or a platform engineer can do that", ErrPermission)
+	}
+	from, ok := transitions[to]
+	if !ok {
+		return b, fmt.Errorf("%w: unknown status %q", ErrInvalid, to)
+	}
+	if !slices.Contains(from, b.Status) {
+		return b, fmt.Errorf("%w: a %s bot cannot become %s", ErrConflict, b.Status, to)
+	}
+	if to == store.BotActive {
+		// A bot is checked again before it acts, in case the rules moved.
+		if err := validate(b); err != nil {
+			return b, err
+		}
+	}
+	updated, err := s.Store.SetBotStatus(ctx, id, from, to)
+	if err != nil {
+		return b, err
+	}
+	updated = s.syncSchedules(ctx, updated, updated.Schedules)
+	s.Audit.Record(ctx, store.AuditEvent{Type: AuditStatusChanged, ActorID: p.ID, Surface: p.Surface,
+		Summary: fmt.Sprintf("Bot %s: %s → %s", b.Name, b.Status, to), Detail: map[string]any{"bot": b.ID, "from": b.Status, "to": to, "reason": reason}})
+	return updated, nil
+}
+
+// Get returns a bot.
+func (s *Service) Get(ctx context.Context, id string) (store.Bot, error) {
+	return s.Store.GetBot(ctx, id)
+}
+
+// List lists bots.
+func (s *Service) List(ctx context.Context, f store.BotFilter, p store.Page) ([]store.Bot, error) {
+	return s.Store.ListBots(ctx, f, p)
+}
+
+// ForSession finds the bot a session belongs to: the bot whose run started
+// it, or else the one working bot that uses the session's agent. Tool
+// arguments never name the bot; the session decides.
+func (s *Service) ForSession(ctx context.Context, sessionID string) (store.Bot, error) {
+	if r, err := s.Store.BotRunForSession(ctx, sessionID); err == nil {
+		return s.Store.GetBot(ctx, r.BotID)
+	}
+	ws, err := s.Store.GetWatchedSession(ctx, sessionID)
+	if err != nil {
+		return store.Bot{}, fmt.Errorf("%w: this conversation is not a bot's", ErrPermission)
+	}
+	var found []store.Bot
+	for _, st := range []string{store.BotActive, store.BotPaused} {
+		bots, err := s.Store.ListBots(ctx, store.BotFilter{AgentRef: ws.Agent, Status: st}, store.Page{Size: 2})
+		if err != nil {
+			return store.Bot{}, err
+		}
+		found = append(found, bots...)
+	}
+	if len(found) != 1 {
+		return store.Bot{}, fmt.Errorf("%w: this conversation is not a bot's", ErrPermission)
+	}
+	return found[0], nil
+}
+
+// ListRuns lists a bot's runs, newest first.
+func (s *Service) ListRuns(ctx context.Context, botID string, p store.Page) ([]store.BotRun, error) {
+	if _, err := s.Store.GetBot(ctx, botID); err != nil {
+		return nil, err
+	}
+	return s.Store.ListBotRuns(ctx, botID, p)
+}
