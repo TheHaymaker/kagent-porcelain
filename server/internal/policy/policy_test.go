@@ -157,3 +157,30 @@ func TestBotChangeNeedsSomeoneElse(t *testing.T) {
 		t.Fatal("severity order")
 	}
 }
+
+// TestWorkflowChange mirrors tools/policy's workflow_change class: Jira
+// transitions always ask, and so does a reassignment, but not a label edit.
+func TestWorkflowChange(t *testing.T) {
+	p := Default("approvers")
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+		want Kind
+	}{
+		{"jira-mcp__jira_transition_issue", map[string]any{"transition": "Done"}, WorkflowChange},
+		{"jira_update_fields", map[string]any{"issue": "OPS-1", "assignee": "bob"}, WorkflowChange},
+		{"jira_update_fields", map[string]any{"issue": "OPS-1", "assignee": ""}, Ordinary},
+		{"jira_update_fields", map[string]any{"issue": "OPS-1", "labels": []any{"x"}}, Ordinary},
+		{"jira_get_issue", nil, Ordinary},
+	} {
+		if got := p.Classify(c.tool, c.args); got != c.want {
+			t.Errorf("%s %v: %s, want %s", c.tool, c.args, got, c.want)
+		}
+	}
+	if !WorkflowChange.AlwaysAsk() || WorkflowChange.Direct() {
+		t.Fatal("workflow_change is an always-ask kind matched against calls")
+	}
+	if !p.Route(WorkflowChange, "alice").MayDecide(Decider{ID: "alice"}) {
+		t.Fatal("the person directing the work may move their own ticket")
+	}
+}

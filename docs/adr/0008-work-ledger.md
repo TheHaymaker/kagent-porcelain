@@ -103,9 +103,15 @@ the requester it was for.
 - The ADR 0006 helpers stay as they are until the agents are re-deployed as
   standalone Agents for the template. Running both at once would check
   everything twice.
-- Bots are assignable once the bots workstream provides `ledger.Bots`;
-  until then a bot task waits in *ready*. Crew membership is not checked
-  yet: crew boards show only goals the viewer may see.
+- **Amended (integration):** `bot.Service` is `ledger.Bots`. `Agent` takes
+  the goal's crew: a crew's goal names the crew's bot by name (an active bot
+  only), any goal may name a bot by ID, and a bot of another crew is
+  refused. Without bots a bot task still waits in *ready*.
+- **Amended (integration): crew membership is checked.** Creating a goal
+  for a crew needs membership (or the platform role) and a live crew;
+  members see the crew's goals (`GetGoal`, `ListGoals` with the crew), and
+  its whole board, as auditors do. Membership is the crew's (person or
+  directory group, from the caller's token); it grants no approval rights.
 - `ChecksReader` (confirming a build ID with build-mcp) is an interface
   without a real client yet; until then the tester's reported result, from
   its own session and with a build ID, is used.

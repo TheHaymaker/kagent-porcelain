@@ -98,10 +98,16 @@ acting principal, the person it acted for, and the session.
   agents recall.
 - Without a gateway configured, everything works except merging and
   conflict detection; recall falls back to text search.
-- Crew membership comes from the crews workstream through a small `Crews`
-  interface; until it is wired, crew lessons are reachable by the platform
-  team only. The Library submitter is likewise wired when the Library lands;
-  until then promotion candidates are listed but not submitted.
+- Crew membership comes from the crews service (`crew.Service.CrewsOf`).
+  **Amended (integration):** the Library submitter is
+  `library.LessonSkills`: a drafted skill becomes a draft version, never a
+  publish. A person's lesson becomes their personal draft, a crew's a crew
+  draft owned by the lesson's author (who must be in the crew), an
+  organisation lesson an organisation draft; app and repository lessons,
+  which have no Library scope, become a personal draft of their author. A
+  second lesson drafting the same skill name adds a pre-release
+  (`0.1.0-<lesson>`), since versions never change. Without the Library,
+  promotion candidates are listed but not submitted.
 - Repository lessons are recalled by anyone whose agent names the
   repository. They should hold engineering rules, not personal data; the
   tool description says so.

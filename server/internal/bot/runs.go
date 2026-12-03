@@ -10,6 +10,7 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot/heartbeat"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -59,12 +60,20 @@ type SessionStarter interface {
 // the conversation it already has about the same thing if there is one, and
 // records the run. It is the BotStarter ingestion calls.
 func (s *Service) StartOrResume(ctx context.Context, botName, crewID string, item WorkItemRef) (string, error) {
+	id, _, err := s.startWorkItem(ctx, botName, crewID, item, "")
+	return id, err
+}
+
+// startWorkItem is StartOrResume, continuing resume if given and the bot
+// has no conversation of its own about the item yet. It reports whether a
+// session was continued.
+func (s *Service) startWorkItem(ctx context.Context, botName, crewID string, item WorkItemRef, resume string) (string, bool, error) {
 	b, err := s.Store.FindBot(ctx, crewID, botName)
 	if errors.Is(err, store.ErrNotFound) {
-		return "", fmt.Errorf("%w: crew %q has no bot called %q", ErrNotFound, crewID, botName)
+		return "", false, fmt.Errorf("%w: crew %q has no bot called %q", ErrNotFound, crewID, botName)
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	ref := item.DedupeKey
 	if ref == "" {
@@ -73,11 +82,54 @@ func (s *Service) StartOrResume(ctx context.Context, botName, crewID string, ite
 	if ref == ":" {
 		ref = item.ID
 	}
-	resume := ""
-	if prev, err := s.Store.LatestBotRun(ctx, b.ID, store.RunWorkItem, ref); err == nil {
+	if prev, err := s.Store.LatestBotRun(ctx, b.ID, store.RunWorkItem, ref); err == nil && prev.SessionID != "" {
 		resume = prev.SessionID
 	}
-	return s.startRun(ctx, b, store.RunWorkItem, ref, item.Title, resume, workItemPrompt(b, item, resume != ""))
+	id, err := s.startRun(ctx, b, store.RunWorkItem, ref, item.Title, resume, workItemPrompt(b, item, resume != ""))
+	return id, resume != "" && id == resume, err
+}
+
+// StartWork implements ingest.BotStarter: ingestion routed a work item to
+// one of a crew's bots. Ingestion's thread key (the merge request, issue or
+// incident the event is about) is what a bot resumes its conversation by.
+func (s *Service) StartWork(ctx context.Context, r ingest.StartRequest) (ingest.StartResult, error) {
+	ref := WorkItemRef{ID: r.WorkItemID, Source: r.Item.Source, ExternalID: r.Item.ExternalID, Title: r.Item.Title,
+		DedupeKey: r.Item.ThreadKey, Body: r.Item.Body}
+	if ref.DedupeKey == "" {
+		ref.DedupeKey = r.Item.DedupeKey
+	}
+	if len(r.Item.Links) > 0 {
+		ref.URL = r.Item.Links[0]
+	}
+	id, resumed, err := s.startWorkItem(ctx, r.Bot, r.Crew, ref, r.ResumeSessionID)
+	if err != nil {
+		return ingest.StartResult{}, err
+	}
+	return ingest.StartResult{SessionID: id, Resumed: resumed}, nil
+}
+
+// Agent implements ledger.Bots: the agent a bot runs as, for a task
+// assigned to it. A goal for a crew names the crew's bot by name; a bot may
+// also be named by ID. Only an active bot takes tasks.
+func (s *Service) Agent(ctx context.Context, crewID, ref string) (string, error) {
+	var b store.Bot
+	var err error
+	if crewID != "" {
+		b, err = s.Store.FindBot(ctx, crewID, ref)
+	}
+	if crewID == "" || errors.Is(err, store.ErrNotFound) {
+		b, err = s.Store.GetBot(ctx, ref)
+		if err == nil && crewID != "" && b.CrewID != crewID {
+			err = fmt.Errorf("%w: bot %s is not in crew %s", ErrPermission, ref, crewID)
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	if b.Status != store.BotActive {
+		return "", fmt.Errorf("%w: %s is %s", ErrNotActive, b.Name, b.Status)
+	}
+	return b.AgentRef, nil
 }
 
 // StartHeartbeatSession implements heartbeat.SessionStarter: a watched thing

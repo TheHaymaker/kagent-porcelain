@@ -110,6 +110,12 @@ func (s *Store) GetCrew(ctx context.Context, id string) (Crew, error) {
 	return scanCrew(s.pool.QueryRow(ctx, `SELECT `+crewCols+` FROM crew WHERE id = $1`, id))
 }
 
+// GetCrewBySlug returns a crew by its slug, which never changes and is never
+// reused, so routing rules and Teams mentions can name crews by it.
+func (s *Store) GetCrewBySlug(ctx context.Context, slug string) (Crew, error) {
+	return scanCrew(s.pool.QueryRow(ctx, `SELECT `+crewCols+` FROM crew WHERE slug = $1`, slug))
+}
+
 // CrewFilter narrows ListCrews.
 type CrewFilter struct {
 	// IDs, if non-nil, limits the listing to these crews.

@@ -33,6 +33,12 @@ const (
 	ActionKind_ACTION_KIND_IAM_CHANGE        ActionKind = 3
 	ActionKind_ACTION_KIND_DATA_DELETION     ActionKind = 4
 	ActionKind_ACTION_KIND_NEW_SPEND         ActionKind = 5
+	// Publishing a Library version; opened by Workbench, never by a tool call.
+	ActionKind_ACTION_KIND_LIBRARY_PUBLISH ActionKind = 6
+	// A bot asking to change its own goal, tools, model or schedule.
+	ActionKind_ACTION_KIND_BOT_CHANGE ActionKind = 7
+	// Moving or reassigning work tracked outside Workbench (a Jira transition).
+	ActionKind_ACTION_KIND_WORKFLOW_CHANGE ActionKind = 8
 )
 
 // Enum value maps for ActionKind.
@@ -44,6 +50,9 @@ var (
 		3: "ACTION_KIND_IAM_CHANGE",
 		4: "ACTION_KIND_DATA_DELETION",
 		5: "ACTION_KIND_NEW_SPEND",
+		6: "ACTION_KIND_LIBRARY_PUBLISH",
+		7: "ACTION_KIND_BOT_CHANGE",
+		8: "ACTION_KIND_WORKFLOW_CHANGE",
 	}
 	ActionKind_value = map[string]int32{
 		"ACTION_KIND_UNSPECIFIED":       0,
@@ -52,6 +61,9 @@ var (
 		"ACTION_KIND_IAM_CHANGE":        3,
 		"ACTION_KIND_DATA_DELETION":     4,
 		"ACTION_KIND_NEW_SPEND":         5,
+		"ACTION_KIND_LIBRARY_PUBLISH":   6,
+		"ACTION_KIND_BOT_CHANGE":        7,
+		"ACTION_KIND_WORKFLOW_CHANGE":   8,
 	}
 )
 
@@ -1570,7 +1582,7 @@ const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\x0fapprover_groups\x18\x03 \x03(\tR\x0eapproverGroups\x120\n" +
 	"\x14requester_may_decide\x18\x04 \x01(\bR\x12requesterMayDecide\"C\n" +
 	"\x11GetPolicyResponse\x12.\n" +
-	"\x05kinds\x18\x01 \x03(\v2\x18.workbench.v1.KindPolicyR\x05kinds*\xbc\x01\n" +
+	"\x05kinds\x18\x01 \x03(\v2\x18.workbench.v1.KindPolicyR\x05kinds*\x9a\x02\n" +
 	"\n" +
 	"ActionKind\x12\x1b\n" +
 	"\x17ACTION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -1578,7 +1590,10 @@ const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\x1dACTION_KIND_PRODUCTION_DEPLOY\x10\x02\x12\x1a\n" +
 	"\x16ACTION_KIND_IAM_CHANGE\x10\x03\x12\x1d\n" +
 	"\x19ACTION_KIND_DATA_DELETION\x10\x04\x12\x19\n" +
-	"\x15ACTION_KIND_NEW_SPEND\x10\x05*\xa4\x01\n" +
+	"\x15ACTION_KIND_NEW_SPEND\x10\x05\x12\x1f\n" +
+	"\x1bACTION_KIND_LIBRARY_PUBLISH\x10\x06\x12\x1a\n" +
+	"\x16ACTION_KIND_BOT_CHANGE\x10\a\x12\x1f\n" +
+	"\x1bACTION_KIND_WORKFLOW_CHANGE\x10\b*\xa4\x01\n" +
 	"\rApprovalState\x12\x1e\n" +
 	"\x1aAPPROVAL_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16APPROVAL_STATE_PENDING\x10\x01\x12\x1b\n" +

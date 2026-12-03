@@ -26,11 +26,16 @@ const (
 	// BotChange is a bot asking to change its own goal, tools, model or
 	// schedule (ADR 0010). A bot never widens what it may do on its own say.
 	BotChange Kind = "bot_change"
+	// WorkflowChange is moving or reassigning work people track outside
+	// Workbench (a Jira transition, an assignee change): other people see
+	// and act on it at once. It mirrors tools/policy's workflow_change class.
+	WorkflowChange Kind = "workflow_change"
 )
 
 // severity orders kinds from least to most restrictive. An approval covering
 // several calls takes its most restrictive call's kind.
-var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, DataDeletion: 2, BotChange: 3, IAMChange: 4, ProductionDeploy: 5}
+var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, WorkflowChange: 1, DataDeletion: 2, BotChange: 3, IAMChange: 4,
+	ProductionDeploy: 5}
 
 // Direct reports whether the kind is opened by Workbench itself rather than
 // classified from a paused tool call.
@@ -42,10 +47,15 @@ func (k Kind) AlwaysAsk() bool { return k != Ordinary }
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool { _, ok := severity[k]; return ok }
 
-// Condition narrows a rule to calls whose argument has a given value.
+// Condition narrows a rule to calls whose argument has a given value, or,
+// with NotEmpty, any value at all.
 type Condition struct {
 	Arg    string   `json:"arg" yaml:"arg"`
 	Equals []string `json:"equals" yaml:"equals"`
+	// NotEmpty matches when the argument is given and not empty; Equals,
+	// if also set, must hold too. jira_update_fields reassigns only when
+	// given an assignee.
+	NotEmpty bool `json:"notEmpty,omitempty" yaml:"notEmpty,omitempty"`
 }
 
 // Rule maps tool names to a kind.
@@ -72,7 +82,7 @@ type Policy struct {
 	Kinds []KindPolicy `json:"kinds" yaml:"kinds"`
 }
 
-// Default is the strict, narrow starting policy: five always-ask kinds and
+// Default is the strict, narrow starting policy: six always-ask kinds and
 // one approver group. Production deploys, IAM changes and bot changes need
 // someone other than the requester.
 func Default(approverGroup string) Policy {
@@ -119,6 +129,17 @@ func Default(approverGroup string) Policy {
 			Rules:              []Rule{{Tools: []string{"bot_request_change"}}},
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: false,
+		},
+		{
+			// The patterns are tools/policy's workflow_change class.
+			Kind:        WorkflowChange,
+			Description: "Moving or reassigning work other people track (a Jira transition or assignee)",
+			Rules: []Rule{
+				{Tools: []string{"*_transition_*"}},
+				{Tools: []string{"jira_update_fields"}, When: []Condition{{Arg: "assignee", NotEmpty: true}}},
+			},
+			ApproverGroups:     []string{approverGroup},
+			RequesterMayDecide: true,
 		},
 	}}
 }
@@ -210,7 +231,10 @@ func (r Rule) matches(name string, args map[string]any) bool {
 			return false
 		}
 		s := strings.ToLower(fmt.Sprint(v))
-		if !slices.ContainsFunc(c.Equals, func(e string) bool { return strings.ToLower(e) == s }) {
+		if c.NotEmpty && (v == nil || s == "") {
+			return false
+		}
+		if (!c.NotEmpty || len(c.Equals) > 0) && !slices.ContainsFunc(c.Equals, func(e string) bool { return strings.ToLower(e) == s }) {
 			return false
 		}
 	}

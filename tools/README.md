@@ -55,9 +55,12 @@ annotations match the classes.
 | Workflow change (conditional) | `jira_update_fields` with a non-empty `assignee` | `jira_update_fields` |
 
 Workflow change is new with jira-mcp: moving or reassigning a ticket changes
-what other people see and act on at once, outside Workbench. Workbench's own
-approval policy (`server/internal/policy`) has no such kind yet, so bind
-jira-mcp with `requireApproval: true` until it does (ADR 0016).
+what other people see and act on at once, outside Workbench. Workbench's
+approval policy (`server/internal/policy`) has the matching `workflow_change`
+kind. Bind jira-mcp with `requireApproval: true` so its calls pause at all
+(kagent gates per server); Workbench then asks every time for transitions and
+reassignments, and treats reads and comments as ordinary calls a person can
+answer once (ADR 0016).
 
 `cloudrun_deploy_preview` updates an existing preview service without any
 flag. It refuses to create a service unless `allow_create` is `true`. A policy

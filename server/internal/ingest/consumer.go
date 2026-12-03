@@ -26,13 +26,23 @@ const (
 // ErrInvalid is returned for a work item that cannot be processed.
 var ErrInvalid = errors.New("invalid work item")
 
+// CrewResolver turns the crew a routing rule names (by slug, as rules in
+// Git do, or by ID) into the crew's ID. crew.Service implements it.
+type CrewResolver interface {
+	CrewID(ctx context.Context, ref string) (string, error)
+}
+
 // Consumer takes work items off the queue: it drops duplicates, routes,
 // wakes the pool and starts a bot.
 type Consumer struct {
 	Store   *store.Store
 	Starter BotStarter
-	Waker   Waker
-	Audit   audit.Recorder
+	// Crews, when set, records routed items under the crew's ID, which is
+	// what bots, crew membership and the work ledger use. Without it the
+	// rule's name for the crew is recorded as is.
+	Crews CrewResolver
+	Waker Waker
+	Audit audit.Recorder
 	// Queue is what Start subscribes to.
 	Queue Subscriber
 	// MaxAttempts marks an item failed after this many failed starts, and
@@ -118,6 +128,18 @@ func (c *Consumer) Replay(ctx context.Context, by identity.Caller, id string) (s
 
 func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay bool) (store.WorkItem, error) {
 	d := c.Rules().Route(FromRecord(rec))
+	if d.Crew != "" && c.Crews != nil {
+		id, err := c.Crews.CrewID(ctx, d.Crew)
+		switch {
+		case err == nil:
+			d.Crew = id
+		case errors.Is(err, store.ErrNotFound):
+			// Recorded as named; the bot start fails and says so.
+			c.log().WarnContext(ctx, "routing rule names an unknown crew", "rule", d.Rule, "crew", d.Crew)
+		default:
+			return rec, err
+		}
+	}
 	if _, err := c.Store.AddRoutingDecision(ctx, store.RoutingDecision{WorkItemID: rec.ID, RulesVersion: d.Version, Rule: d.Rule,
 		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay}); err != nil {
 		return rec, err

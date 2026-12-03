@@ -25,6 +25,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // Tool names. The approval policy matches production deploys on
@@ -53,6 +54,8 @@ type Tools struct {
 	Lessons *lesson.Service
 	// Bots, if set, adds the bot tools (bots.go).
 	Bots *bot.Service
+	// WriteBack, with Bots, adds workbench_reply_to_work_item (workitems.go).
+	WriteBack *writeback.Writer
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -87,6 +90,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerLibrary(s)
 	t.registerLessons(s)
 	t.registerBots(s)
+	t.registerWorkItems(s)
 	return nil
 }
 

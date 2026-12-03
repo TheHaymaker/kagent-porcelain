@@ -11,6 +11,7 @@ import (
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -74,10 +75,24 @@ func (s *Server) workActor(c identity.Caller) ledger.Actor {
 	return ledger.Actor{ID: c.ID, Platform: s.has(c, authz.PlatformEngineer)}
 }
 
+// crewMember reports whether c belongs to a crew, by their membership or
+// the groups in their token. Without crews nobody does.
+func (s *Server) crewMember(ctx context.Context, c identity.Caller, crewID string) bool {
+	if s.Crews == nil || crewID == "" {
+		return false
+	}
+	role, err := s.Crews.RoleOf(ctx, c.ID, c.Groups, crewID)
+	return err == nil && role != crew.None
+}
+
 // mayViewGoal: the person it is for, whoever created it, the owner of its
-// app, and auditors (which includes platform engineers).
+// app, the members of its crew, and auditors (which includes platform
+// engineers).
 func (s *Server) mayViewGoal(ctx context.Context, c identity.Caller, g store.WorkGoal) bool {
 	if c.ID == g.RequesterID || c.ID == g.CreatedBy || s.has(c, authz.Auditor) {
+		return true
+	}
+	if s.crewMember(ctx, c, g.CrewID) {
 		return true
 	}
 	if g.AppID != "" {
@@ -125,6 +140,23 @@ func (s *Server) CreateGoal(ctx context.Context, req *wb.CreateGoalRequest) (*wb
 			return nil, err
 		}
 	}
+	if id := req.GetCrewId(); id != "" {
+		// A crew's goal is its members' to set (platform engineers may set
+		// any crew's), and its bots take the tasks.
+		if s.Crews == nil {
+			return nil, status.Error(codes.FailedPrecondition, "crews are not running on this server")
+		}
+		cr, err := s.Store.GetCrew(ctx, id)
+		if err != nil {
+			return nil, workStatus(err)
+		}
+		if cr.Archived {
+			return nil, status.Error(codes.FailedPrecondition, "the crew is archived")
+		}
+		if !s.crewMember(ctx, c, id) && !s.has(c, authz.PlatformEngineer) {
+			return nil, status.Error(codes.PermissionDenied, "only the crew's members set its goals")
+		}
+	}
 	g, tasks, err := w.CreateGoal(ctx, s.workActor(c), ledger.GoalSpec{Title: req.GetTitle(), Description: req.GetDescription(),
 		CrewID: req.GetCrewId(), AppID: req.GetAppId(), RequesterID: c.ID, SourceWorkItemID: req.GetSourceWorkItemId(),
 		AutoStart: req.GetAutoStart(), BuilderPhases: req.GetBuilderPhases(), Tasks: specsFromProto(req.GetTasks())})
@@ -152,15 +184,16 @@ func (s *Server) GetGoal(ctx context.Context, req *wb.GetGoalRequest) (*wb.GetGo
 	return &wb.GetGoalResponse{Goal: s.people(ctx, g.RequesterID).goal(g), Tasks: tasksOut(tasks)}, nil
 }
 
-// ListGoals implements WorkService. Auditors see every goal; everyone else
-// the goals they asked for or created, and their apps' goals.
+// ListGoals implements WorkService. Auditors see every goal, and a crew's
+// members every goal of that crew; everyone else the goals they asked for
+// or created, and their apps' goals.
 func (s *Server) ListGoals(ctx context.Context, req *wb.ListGoalsRequest) (*wb.ListGoalsResponse, error) {
 	c, err := s.caller(ctx)
 	if err != nil {
 		return nil, err
 	}
 	f := store.GoalFilter{AppID: req.GetAppId(), CrewID: req.GetCrewId(), Status: goalStatusNames[req.GetStatus()]}
-	if !s.has(c, authz.Auditor) {
+	if !s.has(c, authz.Auditor) && !s.crewMember(ctx, c, f.CrewID) {
 		f.VisibleTo = c.ID
 	}
 	pg := page(req.GetPage())
@@ -199,7 +232,8 @@ func (s *Server) boardScope(ctx context.Context, c identity.Caller, goalID, appI
 		}
 		scope.CrewID = ""
 	case crewID != "":
-		if !s.has(c, authz.Auditor) {
+		// A crew's members see its whole board, like auditors.
+		if !s.has(c, authz.Auditor) && !s.crewMember(ctx, c, crewID) {
 			scope.VisibleTo = c.ID
 		}
 	default:

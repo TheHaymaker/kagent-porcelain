@@ -24,8 +24,8 @@ type ingestion struct {
 }
 
 // setupIngest builds ingestion from the configuration; nil when it is off.
-// Until the bots component provides a BotStarter, routed work is logged and
-// stays routed, to be replayed once bots exist.
+// run makes bots the BotStarter when they run; until then routed work is
+// logged and stays routed, to be replayed once bots run.
 func setupIngest(cfg *config.Config, db *store.Store, rec audit.Recorder, google func() *http.Client, log *slog.Logger) (*ingestion, error) {
 	ic := cfg.Ingest
 	if ic == nil {

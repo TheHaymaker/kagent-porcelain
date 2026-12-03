@@ -92,6 +92,21 @@ The consumer, for each message:
 `BotStarter` is an interface: the bots component implements it against
 kagent. Until then `LogStarter` leaves routed items routed, ready to replay.
 
+**Amended (integration).** When bots run (`bots.run`), `bot.Service` is the
+`BotStarter` (`StartWork`): the item's thread key is the reference a bot
+resumes its own conversation by, falling back to the thread's session the
+consumer found. Routing rules name crews by slug; the consumer's
+`CrewResolver` (the crews service) records the crew's ID on the item, which
+is what bots, membership and the ledger use. A Teams message that mentions a
+crew (`@payments`, or a tag "Payments Crew") reaches `Receivers.Teams`
+through `teams.WorkSink`, labelled `@<slug>`, with the thread's root as the
+thread key. A bot replies with `workbench_reply_to_work_item`: the session
+decides which item (the latest one started or resumed in it, which must be
+routed to that bot in its crew), never the arguments; the `Writer` posts
+with the attribution line and audits `writeback.posted`. Teams replies go
+through the messaging transport (`Transport.Reply`), into the thread for a
+channel message.
+
 ### Routing rules in Git
 
 `deploy/routing/rules.yaml`, mounted from a ConfigMap and changed by merge
@@ -129,8 +144,7 @@ same policy as any other tool.
 the raw payload for platform engineers only), `ListRoutingDecisions`, and
 `ReplayWorkItem` (platform engineers; routes again under the current rules
 and starts the bot). Platform engineers and auditors see every crew's
-work; others see their crews' work once the crews component provides
-`CrewMemberships`, and nothing before that.
+work; others see their crews' work (`crew.Service.CrewsOf`).
 
 ### Audit
 
