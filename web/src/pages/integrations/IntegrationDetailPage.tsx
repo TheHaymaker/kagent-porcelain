@@ -186,7 +186,7 @@ export function IntegrationDetailPage() {
           </span>
         </p>
       )}
-      {!i.canManage && <p className="small muted">You can see this integration because you're in its crew. Its maintainers and platform engineers change it.</p>}
+      {!i.canManage && <p className="small muted">You can see this integration but not change it. Its crew's maintainers and platform engineers change it.</p>}
 
       <div className="detail-grid">
         <section aria-labelledby="details-title" className="section">

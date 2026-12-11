@@ -212,7 +212,7 @@ describe("integration detail", () => {
   it("shows a crew member a read-only view", async () => {
     renderPage("/integrations/int_data_gitlab");
     expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
-    expect(screen.getByText(/Its maintainers and platform engineers change it/)).toBeInTheDocument();
+    expect(screen.getByText(/maintainers and platform engineers change it/)).toBeInTheDocument();
     for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Add credential"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
