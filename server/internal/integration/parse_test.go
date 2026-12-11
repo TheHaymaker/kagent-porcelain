@@ -88,5 +88,10 @@ func TestParseURL(t *testing.T) {
 		if got.CredentialHelp == "" || got.SuggestedName == "" {
 			t.Errorf("%s: help and name are always given: %+v", name, got)
 		}
+		// The add dialog says once that a credential is optional; the help
+		// is also shown when adding one later, so it does not say so.
+		if strings.HasPrefix(got.CredentialHelp, "Optional") {
+			t.Errorf("%s: help repeats that a credential is optional: %q", name, got.CredentialHelp)
+		}
 	}
 }
