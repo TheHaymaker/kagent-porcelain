@@ -81,6 +81,8 @@
 #   helpers, check agent), CREW_DEFAULT_BUDGET_USD=20 for a crew with no
 #   budget of its own, LESSONS_BUDGET_USD=none for Workbench's lessons key.
 #   ROTATE_GATEWAY_KEYS=1 issues new platform keys (model, builder, gateway).
+#   REVOKE_DIRECT_KEYS=1 makes the model phase revoke the agents' old direct
+#   Vertex AI key and delete its Secrets (kept by default for a rollback).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -550,15 +552,22 @@ phase_model() {
     return 1
   fi
 
-  say "The direct Vertex AI keys agents used before (revoked: provider keys stay in the gateway)"
   # An earlier version created a Gemini API key, whose gcloud output put the
   # key in a job log; a later one bound a Vertex AI API key to the
   # workbench-vertex service account for the agents. Neither is used now.
-  gc services enable apikeys.googleapis.com >/dev/null
-  revoke_keys workbench-gemini
-  revoke_keys "$VERTEX_KEY_NAME"
-  rm -f "$STATE/secrets/gemini-api-key" "$STATE/secrets/vertex-api-key"
-  kubectl -n "$NAMESPACE" delete secret workbench-gemini workbench-vertex --ignore-not-found >/dev/null
+  # They are kept until REVOKE_DIRECT_KEYS=1, so a rollback to the direct
+  # ModelConfig still works; revoke them once the gateway has run for a while.
+  if [[ ${REVOKE_DIRECT_KEYS:-} == 1 ]]; then
+    say "The direct Vertex AI keys agents used before (revoked: provider keys stay in the gateway)"
+    gc services enable apikeys.googleapis.com >/dev/null
+    revoke_keys workbench-gemini
+    revoke_keys "$VERTEX_KEY_NAME"
+    rm -f "$STATE/secrets/gemini-api-key" "$STATE/secrets/vertex-api-key"
+    kubectl -n "$NAMESPACE" delete secret workbench-gemini workbench-vertex --ignore-not-found >/dev/null
+  else
+    say "The direct Vertex AI keys agents used before"
+    echo "  kept for a rollback; nothing uses them now. Run the model phase with REVOKE_DIRECT_KEYS=1 to revoke them."
+  fi
 
   load_exposure
   if [[ -n $EXPOSED ]]; then

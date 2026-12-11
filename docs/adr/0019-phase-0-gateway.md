@@ -63,8 +63,10 @@ crew defaults, per-agent overrides) can wait.
      `LESSONS_BUDGET_USD` (default none). The keys also get a models list:
      the Gemini candidates for the agents' key, the embedding and chat
      models for lessons.
-4. **Provider keys only in the gateway.** `up.sh model` revokes the Vertex
-   AI API key agents used (`workbench-vertex-key`) and deletes its Secret.
+4. **Provider keys only in the gateway.** Agents no longer use the Vertex
+   AI API key (`workbench-vertex-key`). It is kept until
+   `REVOKE_DIRECT_KEYS=1 up.sh model` revokes it and deletes its Secret, so
+   the first rollout can still be rolled back.
 5. **Idempotent keys.** The deploy keeps a key and updates its metadata,
    models and budget; it issues a new one only when there is none, the
    gateway lost it, or `ROTATE_GATEWAY_KEYS=1`. Keys are issued inside the

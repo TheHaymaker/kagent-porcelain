@@ -34,7 +34,7 @@ deploy/gcp/up.sh smoke       # end-to-end smoke test
 | `workbench` | generated secrets (in `.state/secrets`, git-ignored); the Workbench chart (config, hooks Service, web app); database grants; kagent's chart again with `deploy/helm/values-workbench.yaml` | the Workbench controller rolls out, migrations apply |
 | `platform` | see [below](#crews-ingestion-audit-library-lessons-and-teams) | |
 | `gateway` | the model gateway (LiteLLM and its database) in `workbench-system`; Workbench's own keys (lessons, and the platform agents' once `model` made it), attributed to Workbench, with their budgets | an embedding through the gateway |
-| `model` | the platform agents' gateway key and ModelConfig `workbench-gemini` through the gateway; revokes the direct Vertex AI key ([Usage and limits](#usage-and-limits)) | a model answers through the gateway; a real-model chat |
+| `model` | the platform agents' gateway key and ModelConfig `workbench-gemini` through the gateway; keeps the old direct key unused until `REVOKE_DIRECT_KEYS=1` ([Usage and limits](#usage-and-limits)) | a model answers through the gateway; a real-model chat |
 | `smoke` | the scripted model and smoke agent (`deploy/smoke`) | the eight checks in `server/cmd/workbench-smoke` |
 
 ## The smoke test
@@ -174,10 +174,11 @@ agent's model calls go through the gateway with such a key:
   issue a key only when there is none, the gateway no longer knows it, or
   `ROTATE_GATEWAY_KEYS=1`. Keys are issued inside the gateway's pod with its
   master key, never on a command line, and masked in Actions logs.
-- **Provider keys stay in the gateway.** `model` revokes the Vertex AI API
-  key the agents used before (`workbench-vertex-key`) and deletes the
-  `workbench-gemini` Secret. Vertex AI is reached only by the gateway's own
-  Workload Identity.
+- **Provider keys stay in the gateway.** Agents reach Vertex AI only through
+  the gateway's own Workload Identity. The Vertex AI API key the agents used
+  before (`workbench-vertex-key`) and the `workbench-gemini` Secret are kept,
+  unused, so a rollback still works; `REVOKE_DIRECT_KEYS=1 up.sh model`
+  revokes the key and deletes the Secrets once the gateway has proved itself.
 - Person and team limits (`UsageService.SetLimit`) are still checked by
   Workbench only: it warns the person, but nothing refuses their calls,
   because builds run on the platform agents' key, which is Workbench's.
@@ -209,7 +210,7 @@ names the key's alias in the warning.
 
 To roll out on an existing cluster: `images`, `workbench` (server, RBAC),
 `gateway` (new aliases, lessons key fixed), `model` (agents through the
-gateway, old key revoked), `builder`, then `workbench` once more so crews
+gateway, old key kept for a rollback), `builder`, then `workbench` once more so crews
 get `crews.liteLLM.agentModel` with the agents' model.
 
 ### By hand
