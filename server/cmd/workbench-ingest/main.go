@@ -136,6 +136,13 @@ func receivers(ic *ingest.Config, pub ingest.Publisher, log *slog.Logger) (*inge
 	if g := ic.Grafana; g != nil {
 		r.GrafanaSecret, r.GrafanaToken = secret("grafana.secretFile", g.SecretFile), secret("grafana.tokenFile", g.TokenFile)
 	}
+	// Integrations' own addresses (ADR 0017): their secrets are derived
+	// from this key, so no database is needed to check them.
+	if err == nil && ic.IntegrationKeyFile != "" {
+		if r.IntegrationKey, err = ingest.LoadIntegrationKey(ic.IntegrationKeyFile); err != nil {
+			err = fmt.Errorf("ingest.integrationKeyFile: %w", err)
+		}
+	}
 	return r, err
 }
 
