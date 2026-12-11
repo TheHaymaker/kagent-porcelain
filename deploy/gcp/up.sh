@@ -19,7 +19,11 @@
 #                    OAuth client) `wb login` works too (ADR 0014)
 #                    With TEAMS_BOT_APP_ID, TEAMS_TENANT_ID and TEAMS_APP_PASSWORD
 #                    (workbench or expose) the Teams bot is on (ADR 0015);
-#                    WORKBENCH_INGEST_RANGES narrows who may post webhooks
+#                    WORKBENCH_INGEST_RANGES narrows who may post webhooks;
+#                    WORKBENCH_USERS lists more people who may sign in and
+#                    open deployed apps (docs/access.md)
+#   up.sh access     apply WORKBENCH_ADMINS and WORKBENCH_USERS: Workbench
+#                    roles and browser access to every deployed app
 #   up.sh unexpose   back to private (port-forward) with the smoke test's issuer
 #   up.sh gitlab-find  list GitLab connections Google Cloud holds (read-only)
 #   up.sh gitlab-check what GITLAB_TOKEN acts as and can reach (read-only)
@@ -322,6 +326,10 @@ phase_workbench() {
 
   say "Workbench configuration"
   load_exposure
+  # Check the access lists here: a bad entry inside the generated values
+  # below would otherwise only be reported, not stop the run.
+  access_list "${WORKBENCH_ADMINS:-}" >/dev/null
+  access_list "${WORKBENCH_USERS:-}" >/dev/null
   WAKER_ON=
   has_pool "$SYSTEM_POOL" && has_pool "$WORKLOAD_POOL" && WAKER_ON=1
   cat > "$STATE/workbench-values.yaml" <<V
@@ -1243,11 +1251,113 @@ EXPOSE_ENV="$STATE/secrets/expose.env"
 EXPOSED=
 load_exposure() {
   EXPOSED=
+  # The access lists given to this run (the workflow's secrets) win over the
+  # ones saved at the last expose, so changing a secret and running
+  # `access` or `workbench` is enough.
+  local admins=${WORKBENCH_ADMINS:-} users=${WORKBENCH_USERS:-}
   if [[ -s $EXPOSE_ENV ]]; then
     # shellcheck disable=SC1090
     source "$EXPOSE_ENV"
     EXPOSED=1
   fi
+  [[ -n $admins ]] && WORKBENCH_ADMINS=$admins
+  [[ -n $users ]] && WORKBENCH_USERS=$users
+  # The Actions log is public: hide each listed address if an error prints it.
+  if [[ -n ${GITHUB_ACTIONS:-} ]]; then
+    local e
+    for e in ${WORKBENCH_ADMINS//,/ } ${WORKBENCH_USERS//,/ }; do echo "::add-mask::${e,,}"; done
+  fi
+  return 0
+}
+
+# access_list prints one normalised entry per line from comma- or
+# space-separated accounts: alice@example.com, or a whole domain written
+# @example.com (domain:example.com is accepted too). "none" stands for an
+# empty list, so WORKBENCH_USERS=none removes everyone. Anything else stops the run.
+access_list() {
+  local e out=()
+  for e in ${1//,/ }; do
+    e=${e,,}
+    [[ $e == none ]] && continue   # "none" clears a saved list
+    [[ $e == domain:* ]] && e="@${e#domain:}"
+    [[ $e =~ ^([a-z0-9._%+-]+)?@[a-z0-9-]+(\.[a-z0-9-]+)+$ ]] ||
+      die "not an email address or @domain: '$e' (in WORKBENCH_ADMINS or WORKBENCH_USERS)"
+    out+=("$e")
+  done
+  ((${#out[@]})) || return 0
+  printf '%s\n' "${out[@]}" | sort -u
+}
+
+# access_email_groups prints the emailGroups lines: admins get every role,
+# other users are requesters. An entry in both lists counts as an admin.
+access_email_groups() {
+  local e admins
+  admins=$(access_list "${WORKBENCH_ADMINS:-}")
+  for e in $admins; do
+    printf '          "%s": [workbench-requesters, workbench-approvers, workbench-platform, workbench-audit]\n' "$e"
+  done
+  for e in $(access_list "${WORKBENCH_USERS:-}"); do
+    grep -qxF -- "$e" <<<"$admins" && continue
+    printf '          "%s": [workbench-requesters]\n' "$e"
+  done
+}
+
+# iam_member turns an access entry into an IAM member.
+iam_member() { [[ $1 == @* ]] && printf 'domain:%s' "${1#@}" || printf 'user:%s' "$1"; }
+
+# app_access lets everyone in WORKBENCH_ADMINS and WORKBENCH_USERS through IAP
+# to every deployed app (test versions), with one project-level binding of
+# roles/iap.httpsResourceAccessor, and removes people and domains an earlier
+# run added that are no longer listed. Per-app shares (cloudrun_share_preview)
+# and members granted by hand are untouched.
+app_access() {
+  gc services list --enabled --filter 'config.name=iap.googleapis.com' --format 'value(config.name)' | grep -q . || {
+    echo "  IAP is not enabled yet (run the tools phase); skipping app access"
+    return 0
+  }
+  local role=roles/iap.httpsResourceAccessor want have m
+  want=$( { access_list "${WORKBENCH_ADMINS:-}"; access_list "${WORKBENCH_USERS:-}"; } | sort -u |
+    while read -r m; do iam_member "$m"; echo; done)
+  have=$(gc projects get-iam-policy "$PROJECT_ID" --flatten 'bindings[].members' \
+    --filter "bindings.role=$role AND -bindings.condition:*" --format 'value(bindings.members)' |
+    grep -E '^(user|domain):' || true)
+  for m in $want; do
+    grep -qxF -- "$m" <<<"$have" && continue
+    retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "$m" --role "$role" --condition None --format none
+  done
+  # Remove only members an earlier run added (kept in the state bucket with
+  # the other secrets), never ones someone granted by hand.
+  local managed="$STATE/secrets/app-access.members" before=
+  [[ -s $managed ]] && before=$(cat "$managed")
+  for m in $have; do
+    grep -qxF -- "$m" <<<"$want" && continue
+    grep -qxF -- "$m" <<<"$before" || continue
+    retry gc projects remove-iam-policy-binding "$PROJECT_ID" --member "$m" --role "$role" --condition None --format none
+  done
+  (umask 077; printf '%s\n' "$want" > "$managed")
+  echo "  $(grep -c . <<<"$want") accounts or domains may open deployed apps through IAP"
+}
+
+phase_access() {
+  kubeconfig
+  load_exposure
+  [[ -n $EXPOSED ]] || die "Workbench is not exposed; run expose first (access lists apply to the public sign-in)"
+  [[ -n ${WORKBENCH_ADMINS:-} ]] || die "set WORKBENCH_ADMINS"
+  access_list "${WORKBENCH_ADMINS}" >/dev/null
+  access_list "${WORKBENCH_USERS:-}" >/dev/null
+  say "Who may open deployed apps"
+  app_access
+  # Persist the lists, so a later workbench run without them keeps them.
+  python3 - "$EXPOSE_ENV" "$WORKBENCH_ADMINS" "${WORKBENCH_USERS:-}" <<'PY'
+import shlex, sys
+path, admins, users = sys.argv[1:]
+lines = [l for l in open(path).read().splitlines() if not l.startswith(("WORKBENCH_ADMINS=", "WORKBENCH_USERS="))]
+lines += ["WORKBENCH_ADMINS=" + shlex.quote(admins), "WORKBENCH_USERS=" + shlex.quote(users)]
+open(path, "w").write("\n".join(lines) + "\n")
+PY
+  say "Who may sign in to Workbench"
+  phase_workbench
+  echo "  $(access_list "$WORKBENCH_ADMINS" | grep -c .) admin entries, $(access_list "${WORKBENCH_USERS:-}" | grep -c .) user entries"
 }
 
 web_values() {
@@ -1344,14 +1454,14 @@ $( [[ -n ${OIDC_CLIENT_ID:-} ]] && printf '      - kind: company\n        url: %
 W
     return
   fi
-  local email
   cat <<W
   publicUrl: https://$EXPOSE_HOST
   publicExposure: true
   identity:
     issuers:
-      # Google Identity Platform. Its tokens carry no groups, so the admins
-      # listed at expose time get every Workbench role by verified email.
+      # Google Identity Platform. Its tokens carry no groups, so roles come
+      # by verified email: WORKBENCH_ADMINS get every role, WORKBENCH_USERS
+      # are requesters ("@example.com" means everyone at that domain).
       - kind: company
         url: https://securetoken.google.com/$PROJECT_ID
         audiences: [$PROJECT_ID]
@@ -1359,9 +1469,7 @@ W
         surface: web
         emailGroups:
 W
-  for email in ${WORKBENCH_ADMINS//,/ }; do
-    printf '          "%s": [workbench-requesters, workbench-approvers, workbench-platform, workbench-audit]\n' "$email"
-  done
+  access_email_groups
   local google_audiences
   google_audiences=$(printf '%s\n' "${WORKBENCH_GOOGLE_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_ID:-}" | sed '/^$/d' | paste -sd, -)
   [[ -n $google_audiences ]] || return 0
@@ -1374,9 +1482,7 @@ W
         surface: web
         emailGroups:
 W
-  for email in ${WORKBENCH_ADMINS//,/ }; do
-    printf '          "%s": [workbench-requesters, workbench-approvers, workbench-platform, workbench-audit]\n' "$email"
-  done
+  access_email_groups
 }
 
 # idp calls the Identity Platform admin API as the deploying account.
@@ -1391,6 +1497,8 @@ idp() {
 phase_expose() {
   kubeconfig
   [[ -n ${WORKBENCH_ADMINS:-} ]] || die "set WORKBENCH_ADMINS to the comma-separated Google accounts that may sign in"
+  access_list "$WORKBENCH_ADMINS" >/dev/null
+  access_list "${WORKBENCH_USERS:-}" >/dev/null
   [[ -n ${WORKBENCH_ALLOWED_RANGES:-} ]] || die "set WORKBENCH_ALLOWED_RANGES to the comma-separated source CIDRs allowed through Cloud Armor
   (your public IP as a.b.c.d/32; 0.0.0.0/0 deliberately opens it to everyone)"
   mkdir -p "$STATE/secrets"
@@ -1505,14 +1613,16 @@ print(json.dumps({"authorizedDomains": d}))' "$STATE/idp.json" "$host" "${PROJEC
   # (unexpose keeps the last settings as expose.env.off.)
   local v prev=$EXPOSE_ENV
   [[ -s $prev ]] || prev=$EXPOSE_ENV.off
-  for v in WORKBENCH_GOOGLE_CLIENT_ID WORKBENCH_CLI_CLIENT_ID WORKBENCH_CLI_CLIENT_SECRET; do
+  for v in WORKBENCH_USERS WORKBENCH_GOOGLE_CLIENT_ID WORKBENCH_CLI_CLIENT_ID WORKBENCH_CLI_CLIENT_SECRET; do
     if [[ -z ${!v:-} && -s $prev ]]; then
       printf -v "$v" '%s' "$(source "$prev"; printf '%s' "${!v:-}")"
     fi
   done
-  (umask 077; printf 'EXPOSE_HOST=%q\nWORKBENCH_ADMINS=%q\nWORKBENCH_GOOGLE_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_SECRET=%q\n' \
-    "$host" "$WORKBENCH_ADMINS" "${WORKBENCH_GOOGLE_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_SECRET:-}" > "$EXPOSE_ENV")
+  (umask 077; printf 'EXPOSE_HOST=%q\nWORKBENCH_ADMINS=%q\nWORKBENCH_USERS=%q\nWORKBENCH_GOOGLE_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_SECRET=%q\n' \
+    "$host" "$WORKBENCH_ADMINS" "${WORKBENCH_USERS:-}" "${WORKBENCH_GOOGLE_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_ID:-}" "${WORKBENCH_CLI_CLIENT_SECRET:-}" > "$EXPOSE_ENV")
   phase_workbench
+  say "Who may open deployed apps"
+  app_access
 
   say "Load balancer"
   local addr=
@@ -1531,7 +1641,8 @@ print(json.dumps({"authorizedDomains": d}))' "$STATE/idp.json" "$host" "${PROJEC
     cat <<M
 
 Sign-in needs one step in the console before it works:
-  1. APIs & Services > OAuth consent screen: set it up (External, add yourself as a test user).
+  1. APIs & Services > OAuth consent screen: set it up (External, add yourself as a test user;
+     to let WORKBENCH_USERS in, add them as test users or publish the app: docs/access.md).
   2. APIs & Services > Credentials > Create OAuth client ID > Web application, with redirect URIs
        https://$host/__/auth/handler and https://${PROJECT_ID}.firebaseapp.com/__/auth/handler
   3. Identity Platform > Providers > Add a provider > Google: paste that client ID and secret, enable it.
@@ -2179,6 +2290,7 @@ case ${1:-} in
   web-check) phase_web_check ;;
   tools-check) phase_check >/dev/null; phase_tools_check ;;
   expose) phase_check; phase_expose ;;
+  access) phase_check; phase_access ;;
   unexpose) phase_check; phase_unexpose ;;
   all) phase_check; phase_infra; phase_images; phase_kagent; phase_workbench; phase_smoke ;;
   resize) phase_check; phase_resize ;;
@@ -2187,5 +2299,5 @@ case ${1:-} in
   status) phase_status ;;
   backup) phase_backup ;;
   down) phase_down ;;
-  *) sed -n '2,58p' "$0"; exit 2 ;;
+  *) sed -n '2,62p' "$0"; exit 2 ;;
 esac

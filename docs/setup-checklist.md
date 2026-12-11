@@ -41,6 +41,11 @@ sign-in still gates everything).
 - Webhooks are not affected: `/hooks/ingest/*` has its own policy
   (`workbench-ingest`, see step 6), and the Teams endpoint its own rule.
 
+**Letting other people in.** Put them in the `WORKBENCH_USERS` secret, as
+emails or whole `@domains`, and run the `access` phase. Then, once, publish
+the OAuth consent screen or add them as test users: while it is in Testing,
+Google lets only its test users sign in. See `docs/access.md`.
+
 ## 2. GitLab webhook (pipelines and merge requests)
 
 - **Where:** GitLab, group `thehaymaker-workbench` > Settings > Webhooks >

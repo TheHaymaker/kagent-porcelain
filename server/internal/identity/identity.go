@@ -63,8 +63,11 @@ type Issuer struct {
 	// A "surface" claim or X-Workbench-Surface header overrides it.
 	Surface string `json:"surface,omitempty" yaml:"surface,omitempty"`
 	// EmailGroups grants groups by email address, for issuers whose tokens
-	// carry none (Google Identity Platform). It applies only when the token's
-	// email_verified claim is true; groups from the token are kept.
+	// carry none (Google Identity Platform). A key is an address
+	// (alice@example.com) or a whole domain written "@example.com", which
+	// matches every address at exactly that domain (not its subdomains). It
+	// applies only when the token's email_verified claim is true; groups
+	// from the token are kept, and the groups of every matching key are added.
 	EmailGroups map[string][]string `json:"emailGroups,omitempty" yaml:"emailGroups,omitempty"`
 }
 
@@ -76,8 +79,13 @@ func (is Issuer) groupsFor(claims map[string]any, email string, groups []string)
 	if verified, _ := claims["email_verified"].(bool); !verified {
 		return groups
 	}
+	at := strings.LastIndexByte(email, '@')
+	if at <= 0 || at == len(email)-1 {
+		return groups
+	}
+	domain := email[at:]
 	for addr, extra := range is.EmailGroups {
-		if strings.EqualFold(addr, email) {
+		if strings.EqualFold(addr, email) || (strings.HasPrefix(addr, "@") && strings.EqualFold(addr, domain)) {
 			for _, g := range extra {
 				if !slices.Contains(groups, g) {
 					groups = append(groups, g)
