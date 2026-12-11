@@ -31,14 +31,22 @@ const (
 
 // Instructions is advertised to MCP clients.
 const Instructions = `GitLab tools for Workbench apps. Projects live in one fixed group; pass a project as its bare name or full path.
-Typical flow: gitlab_create_project (from a scaffold template) -> gitlab_create_branch -> gitlab_commit_files -> gitlab_create_merge_request -> gitlab_get_pipeline_status.
+Templates live in a separate template group: gitlab_list_templates lists their exact names; pass one as gitlab_create_project's template.
+Typical flow: gitlab_list_templates -> gitlab_create_project (from a scaffold template) -> gitlab_create_branch -> gitlab_commit_files -> gitlab_create_merge_request -> gitlab_get_pipeline_status.
 Never commit secrets; credentials are configured outside the repository.`
 
 // Register adds all GitLab tools to s.
 func Register(s *mcpx.Server, c *Client) {
 	mcpx.AddTool(s, &mcp.Tool{
+		Name: "gitlab_list_templates",
+		Description: "List the scaffold templates an app can be created from: their exact names (pass one as gitlab_create_project's template), " +
+			"descriptions and whether they are published (have files).",
+		Annotations: mcpx.ReadOnly("List scaffold templates", false),
+	}, c.listTemplates)
+	mcpx.AddTool(s, &mcp.Tool{
 		Name: "gitlab_create_project",
 		Description: "Create a new private Workbench project by forking a scaffold template into the Workbench group. " +
+			"template is a name from gitlab_list_templates (e.g. python-fastapi-cloudrun); name is the new project's bare name (e.g. team-gift-list). " +
 			"The fork is asynchronous: poll gitlab_get_project until import_status is 'finished' before committing.",
 		Annotations: mcpx.Mutating("Create GitLab project from template", false, false, false),
 	}, c.createProject)
@@ -97,16 +105,28 @@ func Register(s *mcpx.Server, c *Client) {
 
 // CreateProjectIn are the arguments of gitlab_create_project.
 type CreateProjectIn struct {
-	Name        string `json:"name" jsonschema:"new project name and path: lowercase letters, digits, hyphens; starts with a letter"`
-	Template    string `json:"template" jsonschema:"scaffold template project name in the template group"`
+	Name        string `json:"name" jsonschema:"new project name and path: lowercase letters, digits, hyphens; starts with a letter (a full path inside the Workbench group is accepted too)"`
+	Template    string `json:"template" jsonschema:"scaffold template name, exactly as gitlab_list_templates returns it, e.g. python-fastapi-cloudrun"`
 	Description string `json:"description,omitempty" jsonschema:"short project description"`
 }
 
+// trimGroup turns "<group>/<name>" into "<name>"; anything else is returned
+// unchanged, for the slug check to judge.
+func trimGroup(arg, group string) string {
+	arg = strings.TrimSpace(arg)
+	if len(arg) > len(group)+1 && strings.EqualFold(arg[:len(group)+1], group+"/") {
+		return arg[len(group)+1:]
+	}
+	return arg
+}
+
 func (c *Client) createProject(ctx context.Context, call mcpx.Call, in CreateProjectIn) (Project, error) {
+	in.Name = trimGroup(in.Name, c.cfg.AllowedGroup)
+	in.Template = trimGroup(in.Template, c.cfg.TemplateGroup)
 	if err := validate.Match("name", in.Name, validate.Slug, "lowercase letters, digits and hyphens, starting with a letter, at most 63 characters"); err != nil {
 		return Project{}, err
 	}
-	if err := validate.Match("template", in.Template, validate.Slug, "a template name (lowercase letters, digits, hyphens)"); err != nil {
+	if err := validate.Match("template", in.Template, validate.Slug, "a template name from gitlab_list_templates (lowercase letters, digits, hyphens)"); err != nil {
 		return Project{}, err
 	}
 	if err := validate.Text("description", in.Description, false, 1000); err != nil {
@@ -115,10 +135,16 @@ func (c *Client) createProject(ctx context.Context, call mcpx.Call, in CreatePro
 	tmplPath := c.cfg.TemplateGroup + "/" + in.Template
 	var tmpl apiProject
 	if _, err := c.do(ctx, http.MethodGet, "/projects/"+url.PathEscape(tmplPath), nil, nil, &tmpl); err != nil {
+		if httpx.IsNotFound(err) {
+			return Project{}, c.unknownTemplate(ctx, in.Template)
+		}
 		return Project{}, fmt.Errorf("template %q: %w", in.Template, err)
 	}
 	if !strings.EqualFold(tmpl.PathWithNamespace, tmplPath) {
 		return Project{}, fmt.Errorf("template %q resolves outside the template group", in.Template)
+	}
+	if tmpl.EmptyRepo || tmpl.DefaultBranch == "" {
+		return Project{}, fmt.Errorf("template %q has no files yet: the platform team needs to publish the templates (up.sh gitlab-setup)", in.Template)
 	}
 	desc := strings.TrimSpace(in.Description)
 	if desc != "" {
@@ -141,6 +167,68 @@ func (c *Client) createProject(ctx context.Context, call mcpx.Call, in CreatePro
 		return Project{}, fmt.Errorf("fork landed at %q, outside the Workbench group", p.PathWithNamespace)
 	}
 	return p.summary(), nil
+}
+
+// unknownTemplate explains a template name that is not in the template group,
+// naming the ones that are, so the caller can correct itself in one step.
+func (c *Client) unknownTemplate(ctx context.Context, name string) error {
+	out, err := c.listTemplates(ctx, mcpx.Call{}, struct{}{})
+	if err != nil {
+		return fmt.Errorf("template %q not found in %s (listing the templates failed too: %w)", name, c.cfg.TemplateGroup, err)
+	}
+	if len(out.Templates) == 0 {
+		return fmt.Errorf("template %q not found: %s has no templates (or the Workbench bot cannot see them); the platform team needs to run up.sh gitlab-setup", name, c.cfg.TemplateGroup)
+	}
+	names := make([]string, 0, len(out.Templates))
+	for _, t := range out.Templates {
+		names = append(names, t.Name)
+	}
+	return fmt.Errorf("template %q not found in %s; use one of: %s", name, c.cfg.TemplateGroup, strings.Join(names, ", "))
+}
+
+// ---- list templates ----
+
+// Template is a scaffold template summary.
+type Template struct {
+	Name        string `json:"name" jsonschema:"the name to pass as gitlab_create_project's template"`
+	Path        string `json:"path" jsonschema:"full path in the template group"`
+	Description string `json:"description,omitempty"`
+	WebURL      string `json:"web_url,omitempty"`
+	Published   bool   `json:"published" jsonschema:"false when the template project has no files yet (it cannot be used until the platform team publishes it)"`
+}
+
+// ListTemplatesOut is the result of gitlab_list_templates.
+type ListTemplatesOut struct {
+	Group     string     `json:"group" jsonschema:"the template group"`
+	Templates []Template `json:"templates"`
+}
+
+// MaxTemplates bounds gitlab_list_templates (one page).
+const MaxTemplates = 100
+
+func (c *Client) listTemplates(ctx context.Context, _ mcpx.Call, _ struct{}) (ListTemplatesOut, error) {
+	q := url.Values{"per_page": {strconv.Itoa(MaxTemplates)}, "order_by": {"path"}, "sort": {"asc"}, "archived": {"false"}}
+	var ps []apiProject
+	if _, err := c.do(ctx, http.MethodGet, "/groups/"+url.PathEscape(c.cfg.TemplateGroup)+"/projects", q, nil, &ps); err != nil {
+		if httpx.IsNotFound(err) {
+			return ListTemplatesOut{}, fmt.Errorf("template group %s not found (or the Workbench bot has no access); the platform team needs to run up.sh gitlab-setup", c.cfg.TemplateGroup)
+		}
+		return ListTemplatesOut{}, err
+	}
+	out := ListTemplatesOut{Group: c.cfg.TemplateGroup, Templates: []Template{}}
+	prefix := strings.ToLower(c.cfg.TemplateGroup) + "/"
+	for _, p := range ps {
+		lower := strings.ToLower(p.PathWithNamespace)
+		// Direct children only: a template name is one path segment.
+		if !strings.HasPrefix(lower, prefix) || strings.Contains(lower[len(prefix):], "/") {
+			continue
+		}
+		out.Templates = append(out.Templates, Template{
+			Name: p.PathWithNamespace[len(prefix):], Path: p.PathWithNamespace, Description: p.Description,
+			WebURL: p.WebURL, Published: !p.EmptyRepo && p.DefaultBranch != "",
+		})
+	}
+	return out, nil
 }
 
 // ---- get project ----

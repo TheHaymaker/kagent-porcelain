@@ -143,7 +143,8 @@ the group. Writes then use the numeric id.
 
 | Tool | Does | readOnly | destructive | idempotent | openWorld | Always-ask |
 | --- | --- | --- | --- | --- | --- | --- |
-| `gitlab_create_project` | Fork `<template-group>/<template>` into the group as a private project (`mr_default_target_self`); returns `import_status` | no | no | no | no | no |
+| `gitlab_list_templates` | the template group's direct projects: exact names to pass as `template`, descriptions, and `published` (false while a template has no files) | yes | no | yes | no | no |
+| `gitlab_create_project` | Fork `<template-group>/<template>` into the group as a private project (`mr_default_target_self`); returns `import_status`. `name` and `template` may also be full paths inside their groups; an unknown template's error lists the real ones; an unpublished template is refused | no | no | no | no | no |
 | `gitlab_get_project` | id, path, URL, default branch, import status, fork origin | yes | no | yes | no | no |
 | `gitlab_list_branches` | branches with `next_page` pagination (max 100/page) | yes | no | yes | no | no |
 | `gitlab_list_files` | file paths at a ref, recursive, optionally under a directory, paginated | yes | no | yes | no | no |
