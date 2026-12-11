@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync/atomic"
+	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
@@ -22,6 +23,9 @@ const (
 	ItemStarted  = "work_item.started"
 	ItemFailed   = "work_item.failed"
 	ItemReplayed = "work_item.replayed"
+	// ItemRefused records a delivery on an integration's address that the
+	// integration no longer accepts (ADR 0017).
+	ItemRefused = "work_item.refused"
 )
 
 // ErrInvalid is returned for a work item that cannot be processed.
@@ -81,6 +85,12 @@ func (c *Consumer) Handle(ctx context.Context, w WorkItem) error {
 		c.log().ErrorContext(ctx, "work item dropped", "dedupe", w.DedupeKey, "error", err)
 		return nil
 	}
+	if w.IntegrationID != "" {
+		ok, err := c.acceptIntegration(ctx, w)
+		if err != nil || !ok {
+			return err
+		}
+	}
 	rec, created, err := c.Store.ReceiveWorkItem(ctx, w.record(), w.Raw)
 	if err != nil {
 		return err
@@ -103,6 +113,63 @@ func (c *Consumer) Handle(ctx context.Context, w WorkItem) error {
 	}
 	c.log().DebugContext(ctx, "duplicate work item", "item", rec.ID, "dedupe", rec.DedupeKey, "status", rec.Status)
 	return nil
+}
+
+// acceptIntegration checks the integration an item arrived through: an
+// unknown, deleted or disabled one, or an old generation (the address was
+// rotated), means the item is dropped and recorded. Otherwise the delivery
+// is stamped, which is what turns the integration connected.
+func (c *Consumer) acceptIntegration(ctx context.Context, w WorkItem) (bool, error) {
+	ig, err := c.Store.GetIntegration(ctx, w.IntegrationID)
+	reason := ""
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		reason = "the integration does not exist (it may have been deleted)"
+	case err != nil:
+		return false, err
+	case !ig.Enabled:
+		reason = "the integration is turned off"
+	case ig.Generation != w.IntegrationGeneration:
+		reason = fmt.Sprintf("the webhook address was rotated (generation %d, now %d)", w.IntegrationGeneration, ig.Generation)
+	case ig.Kind != w.Source:
+		reason = fmt.Sprintf("the integration is for %s, not %s", ig.Kind, w.Source)
+	}
+	if reason != "" {
+		c.log().WarnContext(ctx, "work item refused", "integration", w.IntegrationID, "dedupe", w.DedupeKey, "reason", reason)
+		c.record(ctx, store.AuditEvent{Type: ItemRefused, ActorID: identity.SystemPrincipal, Surface: w.Source,
+			Summary: fmt.Sprintf("%s %s refused: %s", w.Source, w.Kind, reason),
+			Detail: map[string]any{"integrationId": w.IntegrationID, "generation": w.IntegrationGeneration, "source": w.Source,
+				"kind": w.Kind, "externalId": w.ExternalID, "dedupeKey": w.DedupeKey, "reason": reason}})
+		return false, nil
+	}
+	at := w.ReceivedAt
+	if at.IsZero() {
+		at = time.Now()
+	}
+	if err := c.Store.IntegrationDelivered(ctx, ig.ID, at); err != nil && !errors.Is(err, store.ErrNotFound) {
+		return false, err
+	}
+	return true, nil
+}
+
+// integrationRoute sends work no rule routed to its integration's crew and
+// default bot, when it has both.
+func (c *Consumer) integrationRoute(ctx context.Context, rec store.WorkItem, d Decision) (Decision, error) {
+	if d.Outcome != store.RouteUnrouted || rec.IntegrationID == "" {
+		return d, nil
+	}
+	ig, err := c.Store.GetIntegration(ctx, rec.IntegrationID)
+	if errors.Is(err, store.ErrNotFound) {
+		return d, nil
+	}
+	if err != nil {
+		return d, err
+	}
+	if ig.CrewID == "" || ig.DefaultBot == "" {
+		return d, nil
+	}
+	return Decision{Outcome: store.RouteRouted, Rule: "integration:" + ig.ID, Bot: ig.DefaultBot, Crew: ig.CrewID, Version: d.Version,
+		Reason: "no rule matched; the default bot of integration " + ig.Name}, nil
 }
 
 func (w WorkItem) validate() error {
@@ -128,7 +195,10 @@ func (c *Consumer) Replay(ctx context.Context, by identity.Caller, id string) (s
 }
 
 func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay bool) (store.WorkItem, error) {
-	d := c.Rules().Route(FromRecord(rec))
+	d, err := c.integrationRoute(ctx, rec, c.Rules().Route(FromRecord(rec)))
+	if err != nil {
+		return rec, err
+	}
 	if d.Crew != "" && c.Crews != nil {
 		id, err := c.Crews.CrewID(ctx, d.Crew)
 		switch {
@@ -146,7 +216,7 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay bool)
 		return rec, err
 	}
 	status := map[string]string{store.RouteRouted: store.WorkRouted, store.RouteIgnored: store.WorkIgnored, store.RouteUnrouted: store.WorkUnrouted}[d.Outcome]
-	rec, err := c.Store.UpdateWorkItem(ctx, rec.ID, store.WorkItemUpdate{Status: status, CrewID: d.Crew, Bot: d.Bot})
+	rec, err = c.Store.UpdateWorkItem(ctx, rec.ID, store.WorkItemUpdate{Status: status, CrewID: d.Crew, Bot: d.Bot})
 	if err != nil {
 		return rec, err
 	}
@@ -230,6 +300,9 @@ func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, r
 func (c *Consumer) detail(rec store.WorkItem, extra map[string]any) map[string]any {
 	d := map[string]any{"workItemId": rec.ID, "source": rec.Source, "kind": rec.Kind, "externalId": rec.ExternalID,
 		"crew": rec.CrewID, "bot": rec.Bot, "reporter": rec.Reporter}
+	if rec.IntegrationID != "" {
+		d["integrationId"] = rec.IntegrationID
+	}
 	for k, v := range extra {
 		d[k] = v
 	}
