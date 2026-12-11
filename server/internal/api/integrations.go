@@ -72,7 +72,7 @@ func (p people) integrationOut(v integration.View) *wb.Integration {
 		CrewId: v.CrewID, DefaultBot: v.DefaultBot, HasCredential: v.Credential != nil, CredentialHint: v.CredentialHint,
 		WebhookMode: webhookModeToProto[v.WebhookMode], Status: st, StatusDetail: v.StatusDetail, WebhookUrl: v.WebhookURL,
 		LastDeliveryAt: tsp(v.LastDeliveryAt), CreatedBy: p.person(v.CreatedBy), CreatedAt: tsp(v.CreatedAt), UpdatedAt: tsp(v.UpdatedAt),
-		CanManage: v.CanManage}
+		CanManage: v.CanManage, HandoffComments: v.HandoffComments, LabelFilter: v.LabelFilter}
 }
 
 func (s *Server) integrationOut(ctx context.Context, v integration.View) *wb.Integration {
@@ -159,7 +159,8 @@ func (s *Server) UpdateIntegration(ctx context.Context, req *wb.UpdateIntegratio
 		return nil, err
 	}
 	v, err := s.Integrations.Update(ctx, a, req.GetId(), req.GetUpdateMask(), integration.Update{Name: req.GetName(), CrewID: req.GetCrewId(),
-		DefaultBot: req.GetDefaultBot(), Enabled: req.GetEnabled(), Credential: credentialIn(req.GetCredential())})
+		DefaultBot: req.GetDefaultBot(), Enabled: req.GetEnabled(), Credential: credentialIn(req.GetCredential()),
+		HandoffComments: req.GetHandoffComments(), LabelFilter: req.GetLabelFilter()})
 	if err != nil {
 		return nil, integrationStatus(err)
 	}

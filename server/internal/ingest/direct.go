@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +23,12 @@ const (
 	ItemQueued = "work_item.queued"
 	// ItemBulk records one bulk action over many items.
 	ItemBulk = "work_item.bulk_action"
+	// ItemHandedOff records a bot (Triage) handing its item to another bot
+	// of the crew (ADR 0020 section 8).
+	ItemHandedOff = "work_item.handed_off"
+	// ItemLeftForPerson records a bot leaving its item for a person to
+	// decide (ADR 0021 decision 14).
+	ItemLeftForPerson = "work_item.left_for_person"
 )
 
 // Routing decision codes of people's actions.
@@ -31,10 +38,24 @@ const (
 	CodeManualIgnore   = "manual.ignore"
 	CodeManualUnignore = "manual.unignore"
 	CodeBulkStart      = "manual.bulk_start"
+	// CodeHandoff: a bot handed the item on, with its reason.
+	CodeHandoff = "bot.handoff"
+	// CodeBotIgnore: a bot (Triage) set the item aside, with its reason.
+	CodeBotIgnore = "bot.ignore"
+	// CodeBotUndecided: a bot could not tell who should take the item; a
+	// person decides.
+	CodeBotUndecided = "bot.undecided"
 )
 
 // RuleManual is the rule a person's decision records.
 const RuleManual = "manual"
+
+// Rules of decisions bots make: "handoff:<bot>" for a handoff, which is
+// also how one hop per item is counted, and "bot:<bot>" for the rest.
+const (
+	RuleHandoff = "handoff:"
+	RuleBot     = "bot:"
+)
 
 // Errors Direct returns; the API maps them to status codes. A work item the
 // actor may not see is store.ErrNotFound.
@@ -52,6 +73,11 @@ const (
 	DirectAssign   = "assign"
 	DirectIgnore   = "ignore"
 	DirectUnignore = "unignore"
+	// DirectHandoff hands the item to another bot of the crew. Only a bot
+	// acts so, from its own session, and only once per item.
+	DirectHandoff = "handoff"
+	// DirectWait leaves the item for a person, with the bot's reason.
+	DirectWait = "wait"
 )
 
 // Actor is the person acting on work items.
@@ -63,9 +89,31 @@ type Actor struct {
 	// Platform is true for platform engineers, who may act on every crew's
 	// work.
 	Platform bool
+	// Bot, when set, is a bot acting from its own session rather than a
+	// person: it may act only on the item it holds (ID is then the bot's
+	// audit principal).
+	Bot *ActingBot
 }
 
+// ActingBot is the bot behind an Actor, as its session identifies it.
+type ActingBot struct {
+	ID          string
+	Name        string
+	DisplayName string
+	CrewID      string
+	OwnerID     string
+	SessionID   string
+	// Handoff is the bot's spec.handoff: only such a bot may hand work on
+	// or ignore it (ADR 0021 decisions 12 and 13).
+	Handoff bool
+}
+
+func (b ActingBot) label() string { return cmp.Or(b.DisplayName, b.Name) }
+
 func (a Actor) label() string {
+	if a.Bot != nil {
+		return a.Bot.label()
+	}
 	if a.Name != "" {
 		return a.Name
 	}
@@ -74,11 +122,12 @@ func (a Actor) label() string {
 
 // Action is what a person asks for one item.
 type Action struct {
-	Kind string // DirectStart, DirectAssign, DirectIgnore or DirectUnignore
-	// Bot names a bot of the item's crew, for start and assign. Empty means
-	// the default bot of the integration the item came through.
+	Kind string // DirectStart, DirectAssign, DirectIgnore, DirectUnignore, DirectHandoff or DirectWait
+	// Bot names a bot of the item's crew, for start, assign and handoff.
+	// Empty means the default bot of the integration the item came through
+	// (not for a handoff).
 	Bot string
-	// Reason is required to ignore.
+	// Reason is required to ignore, hand off and wait.
 	Reason string
 }
 
@@ -111,6 +160,12 @@ func (c *Consumer) Direct(ctx context.Context, a Actor, id string, act Action) (
 	rec, err := c.Store.GetWorkItem(ctx, id)
 	if err != nil {
 		return rec, err
+	}
+	if a.Bot != nil {
+		return c.botDirect(ctx, a, rec, act)
+	}
+	if act.Kind == DirectHandoff || act.Kind == DirectWait {
+		return rec, fmt.Errorf("%w: only a bot hands off or leaves an item for a person; people start or assign it", ErrPermission)
 	}
 	roles, err := c.roles(ctx, a)
 	if err != nil {
@@ -176,20 +231,24 @@ func (c *Consumer) direct(ctx context.Context, a Actor, rec store.WorkItem, act 
 		if len([]rune(reason)) > 500 {
 			return rec, invalidf("keep the reason under 500 characters")
 		}
-		if rec.Status == store.WorkStarted && rec.SessionID != "" {
+		if rec.Status == store.WorkStarted && rec.SessionID != "" && a.Bot == nil {
 			return rec, fmt.Errorf("%w: a bot session is working on it; ignoring would not stop it", ErrConflict)
 		}
 		if rec.Status == store.WorkIgnored {
 			return rec, fmt.Errorf("%w: it is already ignored", ErrConflict)
 		}
-		if err := c.decide(ctx, rec, store.RouteIgnored, "", CodeManualIgnore, fmt.Sprintf("ignored by %s: %s", a.label(), reason)); err != nil {
+		rule, code := RuleManual, CodeManualIgnore
+		if a.Bot != nil {
+			rule, code = RuleBot+a.Bot.Name, CodeBotIgnore
+		}
+		if err := c.decideBy(ctx, rec, rule, store.RouteIgnored, "", code, fmt.Sprintf("ignored by %s: %s", a.label(), reason)); err != nil {
 			return rec, err
 		}
 		rec, err := c.Store.DirectWorkItem(ctx, rec.ID, store.WorkItemDirection{Status: store.WorkIgnored, CrewID: rec.CrewID, Bot: rec.Bot})
 		if err != nil {
 			return rec, err
 		}
-		c.record(ctx, store.AuditEvent{Type: ItemIgnored, ActorID: a.ID, Surface: a.Surface,
+		c.record(ctx, store.AuditEvent{Type: ItemIgnored, ActorID: a.ID, OnBehalfOfID: a.onBehalfOf(rec), Surface: a.Surface,
 			Summary: fmt.Sprintf("%s ignored %s %s: %s", a.label(), rec.Source, rec.ExternalID, reason),
 			Detail:  c.detail(rec, map[string]any{"reason": reason})})
 		return rec, nil
@@ -252,7 +311,11 @@ func (c *Consumer) chooseBot(ctx context.Context, rec store.WorkItem, name strin
 }
 
 func (c *Consumer) decide(ctx context.Context, rec store.WorkItem, outcome, bot, code, reason string) error {
-	_, err := c.Store.AddRoutingDecision(ctx, store.RoutingDecision{WorkItemID: rec.ID, Rule: RuleManual, Outcome: outcome, Bot: bot,
+	return c.decideBy(ctx, rec, RuleManual, outcome, bot, code, reason)
+}
+
+func (c *Consumer) decideBy(ctx context.Context, rec store.WorkItem, rule, outcome, bot, code, reason string) error {
+	_, err := c.Store.AddRoutingDecision(ctx, store.RoutingDecision{WorkItemID: rec.ID, Rule: rule, Outcome: outcome, Bot: bot,
 		CrewID: rec.CrewID, Reason: reason, Code: code})
 	return err
 }

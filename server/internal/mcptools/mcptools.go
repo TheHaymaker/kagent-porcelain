@@ -18,6 +18,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
@@ -56,6 +57,9 @@ type Tools struct {
 	Bots *bot.Service
 	// WriteBack, with Bots, adds workbench_reply_to_work_item (workitems.go).
 	WriteBack *writeback.Writer
+	// Ingest, with Bots, adds work_item_handoff and work_item_ignore
+	// (handoff.go).
+	Ingest *ingest.Consumer
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -91,6 +95,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerLessons(s)
 	t.registerBots(s)
 	t.registerWorkItems(s)
+	t.registerHandoff(s)
 	return nil
 }
 

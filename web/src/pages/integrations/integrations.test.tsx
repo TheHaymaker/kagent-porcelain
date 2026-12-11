@@ -21,7 +21,7 @@ import { useServices } from "@/test/render";
 import { ToastProvider } from "@/ui/Toast";
 import { describeImport, describeParse, summarizeTest } from "@/integrations/logic";
 import { IntegrationsPage } from "./IntegrationsPage";
-import { IntegrationDetailPage } from "./IntegrationDetailPage";
+import { IntegrationDetailPage, parseLabels } from "./IntegrationDetailPage";
 
 afterEach(() => {
   setApiTransport(undefined);
@@ -371,5 +371,43 @@ describe("default bot (ADR 0020 build step 2)", () => {
     expect(waiting.every((w) => w.status === "unrouted")).toBe(true);
     const { decisions } = await api.workItems.getWorkItem({ id: waiting[0]!.id });
     expect(decisions[0]?.code).toBe("integration.no_default_bot");
+  });
+});
+
+describe("label filter and handoff comments (ADR 0021 decisions 15 and 17)", () => {
+  it("reads a comma-separated label list", () => {
+    expect(parseLabels(" workbench, ,Bug, bug ,docs")).toEqual(["workbench", "Bug", "docs"]);
+    expect(parseLabels("")).toEqual([]);
+  });
+
+  it("lets a maintainer filter issues by label and turn handoff comments off", async () => {
+    renderPage("/integrations/int_fin_gitlab");
+    expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
+    expect(screen.getByText("Every issue")).toBeInTheDocument();
+    expect(screen.getByText("Triage comments on each issue it hands off")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit finance/invoice-reminders", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("Only issues with these labels (optional)"), { target: { value: "workbench, bug" } });
+    const comments = within(dialog).getByRole("checkbox", { name: "Triage comments on the issue when it hands it to a bot", hidden: true });
+    expect(comments).toBeChecked();
+    fireEvent.click(comments);
+    const update = vi.spyOn(api.integrations, "updateIntegration");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save", hidden: true }));
+    expect(await screen.findByText("Only those labelled workbench, bug")).toBeInTheDocument();
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ updateMask: ["label_filter", "handoff_comments"], labelFilter: ["workbench", "bug"], handoffComments: false }),
+    );
+    const { integration } = await api.integrations.getIntegration({ id: "int_fin_gitlab" });
+    expect(integration?.labelFilter).toEqual(["workbench", "bug"]);
+    expect(integration?.handoffComments).toBe(false);
+  });
+
+  it("offers neither for an alert source", async () => {
+    renderPage("/integrations/int_pay_alerts", "platform");
+    expect(await screen.findByRole("heading", { name: "Payments alerts" })).toBeInTheDocument();
+    expect(screen.queryByText("Handoff comments")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect(within(dialog).queryByLabelText("Only issues with these labels (optional)")).not.toBeInTheDocument();
   });
 });

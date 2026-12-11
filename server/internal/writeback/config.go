@@ -63,10 +63,11 @@ func New(c Config, client *http.Client, teams TeamsReplier, rec audit.Recorder) 
 func ForWorkItem(item store.WorkItem, body, personName string) Message {
 	trigger := strings.TrimSpace(fmt.Sprintf("%s %s %s %s", item.Source, strings.ReplaceAll(item.Kind, "_", " "), item.ExternalID, item.State))
 	return Message{
-		Target:     Target{Source: item.Source, Ref: item.ReplyTo},
-		Body:       body,
-		By:         Attribution{Bot: item.Bot, Crew: item.CrewID, PersonID: item.DirectedBy, PersonName: personName, Trigger: trigger},
-		WorkItemID: item.ID,
-		SessionID:  item.SessionID,
+		Target:        Target{Source: item.Source, Ref: item.ReplyTo},
+		Body:          body,
+		By:            Attribution{Bot: item.Bot, Crew: item.CrewID, PersonID: item.DirectedBy, PersonName: personName, Trigger: trigger},
+		WorkItemID:    item.ID,
+		SessionID:     item.SessionID,
+		IntegrationID: item.IntegrationID,
 	}
 }

@@ -128,6 +128,14 @@ message Integration {
   google.protobuf.Timestamp updated_at = 18;
   // Whether the caller may change it and see its webhook secret.
   bool can_manage = 19;
+  // Whether Triage posts its one-line reason on the issue each time it
+  // hands one to a bot (ADR 0021 decision 15). On for a new integration.
+  bool handoff_comments = 20;
+  // Only issues with at least one of these labels are routed; the rest are
+  // stored, unrouted, with the code integration.filtered_by_label (ADR 0021
+  // decision 17). Empty routes every issue. Merge requests and pipelines
+  // are not filtered.
+  repeated string label_filter = 21;
 }
 
 // WebhookSetup is what to configure at the source.
@@ -221,7 +229,9 @@ message ListIntegrationsResponse {
 message UpdateIntegrationRequest {
   string id = 1;
   // Fields to change; the rest stay. Use the field names of Integration
-  // ("name", "crew_id", "default_bot", "enabled") and "credential".
+  // ("name", "crew_id", "default_bot", "enabled", "handoff_comments",
+  // "label_filter") and "credential". Only the crew's maintainers and
+  // platform engineers change an integration.
   repeated string update_mask = 2;
   string name = 3;
   string crew_id = 4;
@@ -229,6 +239,10 @@ message UpdateIntegrationRequest {
   bool enabled = 6;
   // Replaces the stored credential; an empty token forgets it.
   IntegrationCredential credential = 7;
+  bool handoff_comments = 8;
+  // Replaces the label filter; empty routes every issue. At most 20
+  // labels; GitLab and Jira only.
+  repeated string label_filter = 9;
 }
 
 message UpdateIntegrationResponse {

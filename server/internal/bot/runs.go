@@ -84,6 +84,13 @@ func (s *Service) startWorkItem(ctx context.Context, botName, crewID string, ite
 	}
 	if prev, err := s.Store.LatestBotRun(ctx, b.ID, store.RunWorkItem, ref); err == nil && prev.SessionID != "" {
 		resume = prev.SessionID
+	} else if resume != "" {
+		// A thread's session is continued only by the bot whose it is:
+		// after a handoff the target starts afresh, and Triage never
+		// continues the target's conversation (ADR 0020 section 8).
+		if r, err := s.Store.BotRunForSession(ctx, resume); err != nil || r.BotID != b.ID {
+			resume = ""
+		}
 	}
 	limit := 0
 	if IsMergeRequestThread(ref) {
@@ -360,6 +367,10 @@ type Tracker struct {
 	// MaxAge is how long a run without a task may stay running before it
 	// is recorded as timed out; default 24h.
 	MaxAge time.Duration
+	// RunFinished, when set, is told about each run that finished: a
+	// Triage run that ended without handing its item on leaves it for a
+	// person (ingest.Consumer.RunFinished).
+	RunFinished func(ctx context.Context, b store.Bot, r store.BotRun, outcome string)
 }
 
 // Start implements controller-runtime's Runnable.
@@ -437,6 +448,9 @@ func (t Tracker) finish(ctx context.Context, b store.Bot, r store.BotRun, outcom
 	s.Audit.Record(ctx, store.AuditEvent{Type: AuditRunFinished, ActorID: botActor(b), OnBehalfOfID: b.OwnerID, SessionID: r.SessionID,
 		TaskID: r.TaskID, Summary: fmt.Sprintf("%s's %s run %s", b.Name, r.Trigger, outcome),
 		Detail: map[string]any{"bot": b.ID, "run": r.ID, "costMicros": done.CostMicros}})
+	if t.RunFinished != nil {
+		t.RunFinished(ctx, b, r, outcome)
+	}
 }
 
 func (t Tracker) importExecutions(ctx context.Context) {

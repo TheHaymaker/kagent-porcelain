@@ -222,16 +222,26 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if err != nil {
 		return err
 	}
-	botRunners, closeBots, err := botRunnables(ctx, cfg.Bots, bots, kcfg.GetServer().GetBindAddress(), authn, kc, log)
+	var runFinished func(context.Context, store.Bot, store.BotRun, string)
+	if ingestion != nil {
+		runFinished = triageFinished(ingestion.consumer, log)
+	}
+	botRunners, closeBots, err := botRunnables(ctx, cfg.Bots, bots, kcfg.GetServer().GetBindAddress(), authn, kc, runFinished, log)
 	if err != nil {
 		return err
 	}
 	defer closeBots()
 	if ingestion != nil {
 		ingestion.consumer.Crews = crews
+		// A crew's maintainers hear about items Triage leaves for a person.
+		ingestion.consumer.Notify = notifier
 		if botRunners != nil {
 			// Bots run: routed work starts them (ADR 0009, 0010).
 			ingestion.consumer.Starter = bots
+			// A bot that used its runs on a merge request is a refusal, not
+			// trouble that may pass: the item waits for a person at once
+			// instead of being retried.
+			ingestion.consumer.Refused = func(err error) bool { return errors.Is(err, bot.ErrRunLimit) }
 		}
 	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
@@ -312,6 +322,17 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	// Bots reply where their work came from (requirement 28); Teams replies
 	// go through the messaging transport.
 	tools.WriteBack = writeback.New(cfg.WriteBack, &http.Client{Timeout: 30 * time.Second}, teamsReplier, recorder)
+	if integrations != nil {
+		// A GitLab integration with a stored credential posts with it; the
+		// server-wide writeBack.gitlab token covers the rest.
+		tools.WriteBack.Integrations = integrations
+	}
+	if ingestion != nil {
+		// Triage hands off through the consumer and posts its reason on
+		// the issue (ADR 0020 section 8).
+		tools.Ingest = ingestion.consumer
+		ingestion.consumer.WriteBack = tools.WriteBack
+	}
 
 	opts := app.Options{
 		Authenticator: authn,

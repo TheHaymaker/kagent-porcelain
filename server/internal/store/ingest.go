@@ -178,19 +178,59 @@ func (s *Store) ListWorkItems(ctx context.Context, f WorkItemFilter, page Page) 
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (WorkItem, error) { return scanWorkItem(r) })
 }
 
-// ThreadSession returns the most recent bot session that worked on another
-// item in the same thread, so a new event can resume it. Empty if none.
-func (s *Store) ThreadSession(ctx context.Context, threadKey, exceptID string) (string, error) {
-	if threadKey == "" {
+// ThreadSession returns the most recent session that the same bot of the
+// same crew had on another item in the thread, so a new event can resume
+// it. Empty if none. Another bot's session is never offered: after a
+// handoff, the bot that holds the thread must not continue the triage
+// bot's conversation, nor the other way round (ADR 0020 section 8).
+func (s *Store) ThreadSession(ctx context.Context, threadKey, exceptID, crewID, bot string) (string, error) {
+	if threadKey == "" || bot == "" {
 		return "", nil
 	}
 	var id string
 	err := s.pool.QueryRow(ctx, `SELECT session_id FROM work_item
-		WHERE thread_key = $1 AND id <> $2 AND session_id <> '' ORDER BY received_at DESC LIMIT 1`, threadKey, exceptID).Scan(&id)
+		WHERE thread_key = $1 AND id <> $2 AND session_id <> '' AND crew_id = $3 AND bot = $4
+		ORDER BY received_at DESC LIMIT 1`, threadKey, exceptID, crewID, bot).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
 	return id, err
+}
+
+// ThreadHandedOff returns the latest other item in the thread when it was
+// handed off by a bot (a routing decision whose rule starts "handoff:") or
+// followed such a handoff ("thread:"), so a later event in the thread goes
+// to the bot that holds it. ErrNotFound when the thread's latest item was
+// never handed off.
+func (s *Store) ThreadHandedOff(ctx context.Context, threadKey, exceptID string) (WorkItem, error) {
+	if threadKey == "" {
+		return WorkItem{}, ErrNotFound
+	}
+	latest, err := scanWorkItem(s.pool.QueryRow(ctx, `SELECT `+workItemColumns+` FROM work_item
+		WHERE thread_key = $1 AND id <> $2 AND status <> 'received' ORDER BY received_at DESC, id DESC LIMIT 1`, threadKey, exceptID))
+	if err != nil {
+		return latest, err
+	}
+	// The latest item holds the thread when it was handed off, or was
+	// itself routed to the thread's holder (rule thread:<item>).
+	var held bool
+	err = s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM routing_decision WHERE work_item_id = $1
+		AND (rule LIKE 'handoff:%' OR rule LIKE 'thread:%'))`, latest.ID).Scan(&held)
+	if err != nil {
+		return latest, err
+	}
+	if !held {
+		return WorkItem{}, ErrNotFound
+	}
+	return latest, nil
+}
+
+// WorkItemHandedOff reports whether an item was ever handed off by a bot:
+// one hop per item (ADR 0021 decision 12).
+func (s *Store) WorkItemHandedOff(ctx context.Context, id string) (bool, error) {
+	var ok bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM routing_decision WHERE work_item_id = $1 AND rule LIKE 'handoff:%')`, id).Scan(&ok)
+	return ok, err
 }
 
 // ThreadsWithWork returns which of the thread keys already have a work

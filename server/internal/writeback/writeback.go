@@ -89,6 +89,10 @@ type Message struct {
 	// in the audit trail.
 	WorkItemID string
 	SessionID  string
+	// IntegrationID is the integration the work item came through, if any:
+	// its own credential posts the reply when it has one (see
+	// Writer.Integrations).
+	IntegrationID string
 }
 
 // Adapter posts text to one source. It returns a reference to what it
@@ -97,11 +101,48 @@ type Adapter interface {
 	Post(ctx context.Context, ref map[string]string, text string) (string, error)
 }
 
+// IntegrationAdapters gives the adapter that posts with an integration's own
+// credential. ok is false when the integration has none for the source, and
+// the server-wide adapter is used instead.
+type IntegrationAdapters interface {
+	WriteBackAdapter(ctx context.Context, integrationID, source string) (a Adapter, ok bool, err error)
+}
+
 // Writer routes messages to adapters and audits them.
 type Writer struct {
-	// Adapters by source (ingest.SourceGitLab, ...).
+	// Adapters by source (ingest.SourceGitLab, ...), with the server-wide
+	// credentials.
 	Adapters map[string]Adapter
-	Audit    audit.Recorder
+	// Integrations, when set, lets a message from an integration's work
+	// item post with that integration's credential (ADR 0017), so a crew's
+	// own GitLab project needs no server-wide token.
+	Integrations IntegrationAdapters
+	Audit        audit.Recorder
+}
+
+// Which credential posted a message, for the audit trail.
+const (
+	ViaIntegration = "integration"
+	ViaServer      = "server"
+)
+
+// adapter picks the adapter for m: its integration's, or the server-wide
+// one, and says which.
+func (w *Writer) adapter(ctx context.Context, m Message) (Adapter, string, error) {
+	if m.IntegrationID != "" && w.Integrations != nil {
+		a, ok, err := w.Integrations.WriteBackAdapter(ctx, m.IntegrationID, m.Target.Source)
+		if err != nil {
+			return nil, ViaIntegration, fmt.Errorf("writeback: the integration's credential: %w", err)
+		}
+		if ok {
+			return a, ViaIntegration, nil
+		}
+	}
+	a, ok := w.Adapters[m.Target.Source]
+	if !ok {
+		return nil, ViaServer, fmt.Errorf("%w: no write-back for %q", ErrNoTarget, m.Target.Source)
+	}
+	return a, ViaServer, nil
 }
 
 // Compose returns the text a message posts: its body, then the attribution.
@@ -117,16 +158,13 @@ func (w *Writer) Write(ctx context.Context, m Message) (string, error) {
 	if strings.TrimSpace(m.Body) == "" {
 		return "", errors.New("writeback: empty message")
 	}
-	a, ok := w.Adapters[m.Target.Source]
 	var ref string
-	var err error
-	if !ok {
-		err = fmt.Errorf("%w: no write-back for %q", ErrNoTarget, m.Target.Source)
-	} else {
+	a, via, err := w.adapter(ctx, m)
+	if err == nil {
 		ref, err = a.Post(ctx, m.Target.Ref, Compose(m))
 	}
 	ev := store.AuditEvent{ActorID: BotPrincipal(cmp.Or(m.By.BotID, m.By.Bot)), OnBehalfOfID: m.By.PersonID, SessionID: m.SessionID, Surface: m.Target.Source,
-		Detail: map[string]any{"workItemId": m.WorkItemID, "crew": m.By.Crew, "target": m.Target.Ref, "attribution": m.By.Line()}}
+		Detail: map[string]any{"workItemId": m.WorkItemID, "crew": m.By.Crew, "target": m.Target.Ref, "attribution": m.By.Line(), "credential": via}}
 	if err != nil {
 		ev.Type, ev.Summary = Failed, fmt.Sprintf("%s could not reply on %s", m.By.Bot, m.Target.Source)
 		ev.Detail["error"] = err.Error()
