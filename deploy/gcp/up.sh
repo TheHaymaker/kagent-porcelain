@@ -36,6 +36,7 @@
 #                    workbench afterwards
 #   up.sh gateway    the model gateway (LiteLLM) for crews' keys and lessons'
 #                    embeddings; run workbench afterwards
+#   up.sh gateway-check  why the model gateway is not Ready (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
@@ -963,6 +964,24 @@ PY
   (umask 077; printf 'CREW_PROJECT=%q\n' "$CREW_PROJECT" > "$PLATFORM_ENV")
   echo
   echo "Next: up.sh gateway (the model gateway, for crews' keys and lessons), then up.sh workbench."
+}
+
+# phase_gateway_check shows why the model gateway is or is not Ready: its
+# pods, restarts, events (probe failures, kills) and the previous
+# container's last logs. Read-only.
+phase_gateway_check() {
+  kubeconfig
+  say "Model gateway pods"
+  kubectl -n workbench-system get pods -o wide || true
+  say "Gateway pod (describe)"
+  kubectl -n workbench-system describe pod -l app.kubernetes.io/name=model-gateway \
+    | sed -n '/^Containers:/,$p' | grep -vE '^\s+(master-key|database-url|usage-secret)' || true
+  say "Events in workbench-system"
+  kubectl -n workbench-system get events --sort-by=.lastTimestamp | tail -40 || true
+  say "Previous container's last logs"
+  kubectl -n workbench-system logs deploy/model-gateway -c litellm --previous --tail=40 2>&1 | cut -c1-400 || true
+  say "Current container's last logs"
+  kubectl -n workbench-system logs deploy/model-gateway -c litellm --tail=20 2>&1 | cut -c1-400 || true
 }
 
 phase_gateway() {
@@ -1970,6 +1989,7 @@ case ${1:-} in
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
+  gateway-check) phase_check >/dev/null; phase_gateway_check ;;
   builder) phase_check; phase_builder ;;
   web-check) phase_web_check ;;
   tools-check) phase_check >/dev/null; phase_tools_check ;;
