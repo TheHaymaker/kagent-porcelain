@@ -48,8 +48,10 @@ whether Workbench added the webhook itself.
    platform engineers) and optionally a default bot in it. Routing rules
    in Git still come first; the default bot takes what no rule claims.
 3. **Access** (optional): a token. The page says what it is used for and
-   what it must allow: GitLab, a project or group access token with `api`
-   scope and Maintainer role, to check the project and add the webhook;
+   what it must allow: GitLab, a personal, project or group access token
+   (all three are sent the same way, as `PRIVATE-TOKEN`), with `api` scope
+   and Maintainer role to check the project and add the webhook, or
+   `read_api` (any role) to check the project and import its open issues;
    Jira, an account email and API token (Cloud) or a personal access token
    (Data Center), to check the project, add the webhook (Jira
    administrators only) and look for missed events every five minutes.
@@ -115,6 +117,8 @@ Workbench uses a credential to:
   deleted, JQL `project = KEY`, the derived HMAC secret). The hook's ID is
   kept so rotating updates it and deleting removes it;
 - **send a test**: GitLab `POST /projects/:id/hooks/:hook/test/pipeline_events`;
+- **import open issues**: GitLab `GET /projects/:id/issues?state=opened`
+  (below);
 - **find missed Jira events**: every five minutes, the same poll backstop
   as ADR 0009, per integration, with JQL `project = KEY`.
 
@@ -136,7 +140,7 @@ crew's maintainers manage integrations whose crew is theirs, and may only
 create integrations for crews they maintain. Members see their crews'
 integrations (no secret). Every change is audited (`integration.created`,
 `.updated`, `.rotated`, `.secret_shown`, `.tested`, `.sample_sent`,
-`.deleted`).
+`.imported`, `.deleted`).
 
 ### Testing without the source
 
@@ -159,6 +163,48 @@ The consumer checks the integration, routes it by the rules and then the
 default bot, and starts the bot, like a delivery; it does not stamp the
 integration's last delivery, so a sample never turns it **Connected**. A
 turned-off integration sends none. `integration.sample_sent` records it.
+
+### Importing open issues
+
+**Amended.** A webhook only delivers what happens after it is added, so a
+GitLab project's existing backlog never arrives by itself. **Import open
+issues** (managers; on a GitLab integration's page and on the result page
+after adding one) brings it in.
+
+- **Same path as the webhook.** For each open issue Workbench builds the
+  webhook's event for its opening (`object_kind: issue`, action `open`, the
+  same project, user, labels and URL) and normalises it with the webhook
+  parser, so the work item's fields, dedupe key and thread key are the ones
+  that delivery would have. It is published on the ingest queue stamped
+  with the integration's ID and current generation, and the consumer
+  checks, routes (rules, then the default bot; the integration's crew for
+  what no rule takes) and starts it like a delivery. It is marked
+  `imported` (and `workbenchImport: true` in its raw payload) only so that,
+  like a sample, it does not stamp the last delivery: only the webhook
+  turns an integration **Connected**.
+- **No duplicates.** An issue that already has a work item in its thread
+  (from the webhook, its Test, the deploy-wide address or an earlier
+  import) is counted as already there and not queued. An opening happens
+  once per issue, so its dedupe key is now the project and issue alone
+  (`gitlab:issue:<project id>:<iid>:open`), without the update time, which
+  GitLab writes differently in webhooks and its API: a later redelivery or
+  test of the same opening, or an import racing another, finds the existing
+  row. A reopen keeps the update time and is new work on the same thread,
+  as before. (Work items recorded before this change keep their old keys;
+  the thread check covers them.)
+- **Which issues.** Open ones, oldest first, 100 a page; up to 5,000 are
+  listed and at most 500 new ones queued per import, and importing again
+  queues the next (the result says how many remain). Confidential issues
+  are skipped, as the webhook Workbench adds does not send them; the issues
+  API never lists merge requests.
+- **Credential.** The stored token, through the same guarded client;
+  `read_api` is enough. Without one Workbench reads the project anonymously,
+  which GitLab allows for a public project; for a private or internal one
+  the import says a token with `read_api` is needed.
+- **Not automatic.** With a default bot every imported issue starts a bot
+  session, so Workbench asks (and says which bot) rather than importing on
+  create. `integration.imported` records the counts: found, queued,
+  already there, skipped, remaining.
 
 ### Configuration
 

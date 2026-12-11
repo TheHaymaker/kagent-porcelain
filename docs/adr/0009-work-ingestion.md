@@ -31,7 +31,8 @@ project, pipeline, alert name, and two keys:
 
 - **dedupe key**: the same for every delivery of the same event, whichever
   path it took. GitLab: project, pipeline and status (or merge request,
-  action, last commit and update time; or issue, action and update time).
+  action, last commit and update time; or issue and action, plus the update
+  time for a reopen: an issue opens once, ADR 0017).
   Jira: issue key and `updated`, so
   the webhook and the JQL poll agree. Cloud Monitoring: incident and state.
   Grafana: fingerprint, status and start. Teams: conversation and message.
