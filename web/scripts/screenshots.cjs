@@ -3,7 +3,8 @@
  *   npm run build && npx vite preview --port 4173 &
  *   node scripts/screenshots.cjs [baseUrl] [outDir] [--desktop-only|--phone-only] [--ops-only|--crew-work]
  * --ops-only shoots only the work board, bots, work items and audit verify;
- * --crew-work only Crews, Lessons, the Library and the preview panel.
+ * --crew-work only Crews, Lessons, the Library and the preview panel;
+ * --integrations only Integrations (ADR 0017).
  * Uses the Playwright already on the machine (require('playwright')).
  */
 const path = require("node:path");
@@ -276,15 +277,87 @@ async function runOps(kind) {
   await browser.close();
 }
 
+/** Integrations (ADR 0017): the list, the add flow in both webhook modes, and the detail page. */
+async function runIntegrations(kind) {
+  const browser = await playwright.chromium.launch();
+  const context = await browser.newContext({ viewport: VIEWPORTS[kind], deviceScaleFactor: 1 });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+
+  await page.goto(base + "/?as=requester");
+  await page.getByRole("heading", { name: "What do you want to build?" }).waitFor();
+  await nav(page, kind, "Integrations");
+  await page.waitForSelector("table tbody tr");
+  await shoot(page, `${kind}-integrations`, true);
+
+  const dialog = page.getByRole("dialog", { name: "Add integration" });
+  const add = async (url, found) => {
+    await page.getByRole("button", { name: "Add integration" }).first().click();
+    await dialog.getByLabel("Project address").fill(url);
+    await dialog.getByText(found).waitFor();
+  };
+  await add("https://acme.atlassian.net/browse/OPS-12", "Jira Cloud site acme.atlassian.net, project OPS");
+  await shoot(page, `${kind}-integration-add-url`);
+  await dialog.getByLabel("Project address").fill("https://code.acme.dev/platform/api");
+  await dialog.getByText("Which is it?").waitFor();
+  await shoot(page, `${kind}-integration-add-kind`);
+  await page.keyboard.press("Escape");
+
+  await add("https://gitlab.com/acme/finance/ledger", "GitLab project acme/finance/ledger on gitlab.com");
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByLabel("Default bot (optional)").selectOption("dependency-maintainer");
+  await shoot(page, `${kind}-integration-add-crew`);
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByLabel("Access token").fill("glpat-abcd1234");
+  await shoot(page, `${kind}-integration-add-access`);
+  await dialog.getByRole("button", { name: "Add integration" }).click();
+  await dialog.getByText("Webhook added in GitLab").waitFor();
+  await dialog.getByRole("button", { name: "Send a test" }).click();
+  await dialog.getByText("GitLab sent a test pipeline event").waitFor();
+  await shoot(page, `${kind}-integration-added-automatic`);
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await add("https://gitlab.com/acme/finance/payroll-export", "GitLab project acme/finance/payroll-export on gitlab.com");
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  await dialog.getByRole("button", { name: "Add integration" }).click();
+  await dialog.getByRole("heading", { name: "Add the webhook in GitLab" }).waitFor();
+  await shoot(page, `${kind}-integration-added-manual`);
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await page.getByRole("link", { name: "FIN board" }).click();
+  await page.getByRole("heading", { name: "FIN board" }).waitFor();
+  await page.getByRole("button", { name: "Show webhook setup" }).click();
+  await page.getByRole("button", { name: "Copy secret" }).waitFor();
+  await page.locator(".toast").first().waitFor({ state: "detached", timeout: 8000 }).catch(() => undefined);
+  await shoot(page, `${kind}-integration-detail`, true);
+
+  await nav(page, kind, "Integrations");
+  await page.getByRole("link", { name: "data/pipelines" }).click();
+  await page.getByRole("heading", { name: "data/pipelines" }).waitFor();
+  await shoot(page, `${kind}-integration-detail-member`);
+
+  if (errors.length) console.log("page errors:", errors);
+  await browser.close();
+}
+
 (async () => {
   const kinds = process.argv.includes("--phone-only") ? ["phone"] : process.argv.includes("--desktop-only") ? ["desktop"] : ["desktop", "phone"];
   const opsOnly = process.argv.includes("--ops-only");
   const crewWorkOnly = process.argv.includes("--crew-work");
+  const integrationsOnly = process.argv.includes("--integrations");
   for (const kind of kinds) {
+    if (integrationsOnly) {
+      await runIntegrations(kind);
+      continue;
+    }
     if (!crewWorkOnly) await runOps(kind);
     if (opsOnly) continue;
     if (!crewWorkOnly) await run(kind);
     await runCrewWork(kind);
+    if (!crewWorkOnly) await runIntegrations(kind);
   }
 })().catch((e) => {
   console.error(e);

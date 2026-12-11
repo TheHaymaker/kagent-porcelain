@@ -251,7 +251,7 @@ export function IntegrationDetailPage() {
             <p className="small">
               {i.hasCredential ? (
                 <>
-                  <KeyRound size={14} aria-hidden /> {i.credentialHint || "A credential is stored."} Workbench uses it to check access
+                  <KeyRound size={14} aria-hidden /> {i.credentialHint ? `Stored: ${i.credentialHint}.` : "A credential is stored."} Workbench uses it to check access
                   {i.kind === IntegrationKind.JIRA ? ", manage the webhook and look for missed events every five minutes." : " and manage the webhook."}
                 </>
               ) : (

@@ -52,7 +52,7 @@ async function openAdd() {
 }
 
 function typeUrl(dialog: HTMLElement, url: string) {
-  fireEvent.change(within(dialog).getByLabelText("Address"), { target: { value: url } });
+  fireEvent.change(within(dialog).getByLabelText("Project address"), { target: { value: url } });
 }
 
 describe("reading a pasted URL", () => {

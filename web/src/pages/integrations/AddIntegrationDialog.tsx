@@ -180,7 +180,7 @@ function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => voi
           {source === "url" ? (
             <>
               <Field
-                label="Address"
+                label="Project address"
                 hint="An issue, board, project or filter in Jira; a GitLab project's page or clone URL."
               >
                 {(id, hintId) => (
