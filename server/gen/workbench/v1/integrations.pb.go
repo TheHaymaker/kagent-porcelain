@@ -283,7 +283,15 @@ type Integration struct {
 	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt      *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// Whether the caller may change it and see its webhook secret.
-	CanManage     bool `protobuf:"varint,19,opt,name=can_manage,json=canManage,proto3" json:"can_manage,omitempty"`
+	CanManage bool `protobuf:"varint,19,opt,name=can_manage,json=canManage,proto3" json:"can_manage,omitempty"`
+	// Whether Triage posts its one-line reason on the issue each time it
+	// hands one to a bot (ADR 0021 decision 15). On for a new integration.
+	HandoffComments bool `protobuf:"varint,20,opt,name=handoff_comments,json=handoffComments,proto3" json:"handoff_comments,omitempty"`
+	// Only issues with at least one of these labels are routed; the rest are
+	// stored, unrouted, with the code integration.filtered_by_label (ADR 0021
+	// decision 17). Empty routes every issue. Merge requests and pipelines
+	// are not filtered.
+	LabelFilter   []string `protobuf:"bytes,21,rep,name=label_filter,json=labelFilter,proto3" json:"label_filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -449,6 +457,20 @@ func (x *Integration) GetCanManage() bool {
 		return x.CanManage
 	}
 	return false
+}
+
+func (x *Integration) GetHandoffComments() bool {
+	if x != nil {
+		return x.HandoffComments
+	}
+	return false
+}
+
+func (x *Integration) GetLabelFilter() []string {
+	if x != nil {
+		return x.LabelFilter
+	}
+	return nil
 }
 
 // WebhookSetup is what to configure at the source.
@@ -1090,14 +1112,20 @@ type UpdateIntegrationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Fields to change; the rest stay. Use the field names of Integration
-	// ("name", "crew_id", "default_bot", "enabled") and "credential".
+	// ("name", "crew_id", "default_bot", "enabled", "handoff_comments",
+	// "label_filter") and "credential". Only the crew's maintainers and
+	// platform engineers change an integration.
 	UpdateMask []string `protobuf:"bytes,2,rep,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
 	Name       string   `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	CrewId     string   `protobuf:"bytes,4,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
 	DefaultBot string   `protobuf:"bytes,5,opt,name=default_bot,json=defaultBot,proto3" json:"default_bot,omitempty"`
 	Enabled    bool     `protobuf:"varint,6,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// Replaces the stored credential; an empty token forgets it.
-	Credential    *IntegrationCredential `protobuf:"bytes,7,opt,name=credential,proto3" json:"credential,omitempty"`
+	Credential      *IntegrationCredential `protobuf:"bytes,7,opt,name=credential,proto3" json:"credential,omitempty"`
+	HandoffComments bool                   `protobuf:"varint,8,opt,name=handoff_comments,json=handoffComments,proto3" json:"handoff_comments,omitempty"`
+	// Replaces the label filter; empty routes every issue. At most 20
+	// labels; GitLab and Jira only.
+	LabelFilter   []string `protobuf:"bytes,9,rep,name=label_filter,json=labelFilter,proto3" json:"label_filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1177,6 +1205,20 @@ func (x *UpdateIntegrationRequest) GetEnabled() bool {
 func (x *UpdateIntegrationRequest) GetCredential() *IntegrationCredential {
 	if x != nil {
 		return x.Credential
+	}
+	return nil
+}
+
+func (x *UpdateIntegrationRequest) GetHandoffComments() bool {
+	if x != nil {
+		return x.HandoffComments
+	}
+	return false
+}
+
+func (x *UpdateIntegrationRequest) GetLabelFilter() []string {
+	if x != nil {
+		return x.LabelFilter
 	}
 	return nil
 }
@@ -1953,7 +1995,7 @@ var File_workbench_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\n" +
-	"\x1fworkbench/v1/integrations.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\x80\x06\n" +
+	"\x1fworkbench/v1/integrations.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xce\x06\n" +
 	"\vIntegration\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.workbench.v1.IntegrationKindR\x04kind\x12\x12\n" +
@@ -1980,7 +2022,9 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1d\n" +
 	"\n" +
-	"can_manage\x18\x13 \x01(\bR\tcanManage\"\xaf\x01\n" +
+	"can_manage\x18\x13 \x01(\bR\tcanManage\x12)\n" +
+	"\x10handoff_comments\x18\x14 \x01(\bR\x0fhandoffComments\x12!\n" +
+	"\flabel_filter\x18\x15 \x03(\tR\vlabelFilter\"\xaf\x01\n" +
 	"\fWebhookSetup\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06secret\x18\x02 \x01(\tR\x06secret\x12.\n" +
@@ -2025,7 +2069,7 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"\x89\x01\n" +
 	"\x18ListIntegrationsResponse\x12=\n" +
 	"\fintegrations\x18\x01 \x03(\v2\x19.workbench.v1.IntegrationR\fintegrations\x12.\n" +
-	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page\"\xf8\x01\n" +
+	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page\"\xc6\x02\n" +
 	"\x18UpdateIntegrationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vupdate_mask\x18\x02 \x03(\tR\n" +
@@ -2037,7 +2081,9 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\aenabled\x18\x06 \x01(\bR\aenabled\x12C\n" +
 	"\n" +
 	"credential\x18\a \x01(\v2#.workbench.v1.IntegrationCredentialR\n" +
-	"credential\"X\n" +
+	"credential\x12)\n" +
+	"\x10handoff_comments\x18\b \x01(\bR\x0fhandoffComments\x12!\n" +
+	"\flabel_filter\x18\t \x03(\tR\vlabelFilter\"X\n" +
 	"\x19UpdateIntegrationResponse\x12;\n" +
 	"\vintegration\x18\x01 \x01(\v2\x19.workbench.v1.IntegrationR\vintegration\",\n" +
 	"\x1aRotateWebhookSecretRequest\x12\x0e\n" +

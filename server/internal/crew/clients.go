@@ -24,8 +24,10 @@ import (
 
 // Kube implements Kubernetes with a controller-runtime client. The
 // server's Kubernetes service account needs create, get and update on
-// namespaces, and on service accounts, secrets and kagent ModelConfigs in
-// crew-* namespaces.
+// namespaces, and on service accounts, secrets, kagent ModelConfigs,
+// Harnesses and RemoteMCPServers and Substrate WorkerPools in crew-*
+// namespaces, and get on the last three in the platform namespace
+// (deploy/helm/workbench/templates/crews-rbac.yaml).
 type Kube struct {
 	Client client.Client
 }
@@ -127,22 +129,43 @@ var ModelConfigGVK = schema.GroupVersionKind{Group: "api.kagent.dev", Version: "
 // ModelConfig of the same name that called a provider directly is pointed
 // at the gateway; other labels and annotations are kept.
 func (k Kube) EnsureModelConfig(ctx context.Context, namespace, name string, spec map[string]any, labels map[string]string) error {
-	mc := &unstructured.Unstructured{}
-	mc.SetGroupVersionKind(ModelConfigGVK)
-	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, mc)
+	return k.EnsureObject(ctx, ModelConfigGVK, namespace, name, spec, labels)
+}
+
+// GetObject implements Kubernetes.
+func (k Kube) GetObject(ctx context.Context, gvk schema.GroupVersionKind, namespace, name string) (Object, bool, error) {
+	u := &unstructured.Unstructured{}
+	u.SetGroupVersionKind(gvk)
+	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, u)
 	if apierrors.IsNotFound(err) {
-		mc = &unstructured.Unstructured{Object: map[string]any{"spec": runtime.DeepCopyJSON(spec)}}
-		mc.SetGroupVersionKind(ModelConfigGVK)
-		mc.SetNamespace(namespace)
-		mc.SetName(name)
-		mc.SetLabels(maps.Clone(labels))
-		return k.Client.Create(ctx, mc)
+		return Object{}, false, nil
+	}
+	if err != nil {
+		return Object{}, false, err
+	}
+	spec, _, _ := unstructured.NestedMap(u.Object, "spec")
+	return Object{Spec: spec, Labels: u.GetLabels()}, true, nil
+}
+
+// EnsureObject implements Kubernetes. The spec is replaced whole when it
+// differs; other labels and annotations are kept.
+func (k Kube) EnsureObject(ctx context.Context, gvk schema.GroupVersionKind, namespace, name string, spec map[string]any, labels map[string]string) error {
+	u := &unstructured.Unstructured{}
+	u.SetGroupVersionKind(gvk)
+	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, u)
+	if apierrors.IsNotFound(err) {
+		u = &unstructured.Unstructured{Object: map[string]any{"spec": runtime.DeepCopyJSON(spec)}}
+		u.SetGroupVersionKind(gvk)
+		u.SetNamespace(namespace)
+		u.SetName(name)
+		u.SetLabels(maps.Clone(labels))
+		return k.Client.Create(ctx, u)
 	}
 	if err != nil {
 		return err
 	}
-	have, _, _ := unstructured.NestedMap(mc.Object, "spec")
-	merged := mc.GetLabels()
+	have, _, _ := unstructured.NestedMap(u.Object, "spec")
+	merged := u.GetLabels()
 	if merged == nil {
 		merged = map[string]string{}
 	}
@@ -156,9 +179,9 @@ func (k Kube) EnsureModelConfig(ctx context.Context, namespace, name string, spe
 	if !changed {
 		return nil
 	}
-	mc.Object["spec"] = runtime.DeepCopyJSON(spec)
-	mc.SetLabels(merged)
-	return k.Client.Update(ctx, mc)
+	u.Object["spec"] = runtime.DeepCopyJSON(spec)
+	u.SetLabels(merged)
+	return k.Client.Update(ctx, u)
 }
 
 // PutSecret implements Kubernetes.

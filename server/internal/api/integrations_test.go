@@ -155,6 +155,18 @@ func TestIntegrationsOverAPI(t *testing.T) {
 	if _, err := srv.UpdateIntegration(ctx, &wb.UpdateIntegrationRequest{Id: cm.Integration.Id, UpdateMask: []string{"kind"}}); code(err) != codes.InvalidArgument {
 		t.Fatalf("bad mask: %v", err)
 	}
+	if !ig.HandoffComments {
+		t.Fatal("handoff comments are on for a new integration")
+	}
+	lf, err := srv.UpdateIntegration(ctx, &wb.UpdateIntegrationRequest{Id: ig.Id, UpdateMask: []string{"label_filter", "handoff_comments"},
+		LabelFilter: []string{"workbench"}, HandoffComments: false})
+	if err != nil || lf.Integration.HandoffComments || len(lf.Integration.LabelFilter) != 1 || lf.Integration.LabelFilter[0] != "workbench" {
+		t.Fatalf("label filter %v %v", lf, err)
+	}
+	if _, err := srv.UpdateIntegration(ctx, &wb.UpdateIntegrationRequest{Id: cm.Integration.Id, UpdateMask: []string{"label_filter"},
+		LabelFilter: []string{"x"}}); code(err) != codes.InvalidArgument {
+		t.Fatalf("alerts have no label filter: %v", err)
+	}
 	rot, err := srv.RotateWebhookSecret(ctx, &wb.RotateWebhookSecretRequest{Id: ig.Id})
 	if err != nil || !strings.HasSuffix(rot.Integration.WebhookUrl, ".2") || rot.Setup.Secret == created.Setup.Secret {
 		t.Fatalf("rotate %v %v", rot, err)

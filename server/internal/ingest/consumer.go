@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -63,7 +64,13 @@ type Consumer struct {
 	// MaxSessions is how many sessions queued starts may run at a time per
 	// integration; default DefaultMaxSessions.
 	MaxSessions int
-	Log         *slog.Logger
+	// Notify, when set, tells a crew's maintainers about an item a bot left
+	// for a person (ADR 0021 decision 14).
+	Notify Notifier
+	// WriteBack, when set, posts a handoff's reason on the item's source
+	// (decision 15).
+	WriteBack Writer
+	Log       *slog.Logger
 
 	rules      atomic.Pointer[Rules]
 	kickOnce   sync.Once
@@ -179,7 +186,67 @@ const (
 	CodeNoDefaultBot       = "integration.no_default_bot"
 	CodeDefaultBotInactive = "integration.default_bot_inactive"
 	CodeDefaultBot         = "integration.default_bot"
+	// CodeFilteredByLabel: the issue has none of the labels its
+	// integration routes (ADR 0021 decision 17). It is stored, not routed.
+	CodeFilteredByLabel = "integration.filtered_by_label"
+	// CodeThread: a later event in a thread whose item was handed off goes
+	// to the bot that holds it (ADR 0020 section 8).
+	CodeThread = "thread.held"
 )
+
+// RuleThread prefixes the rule of a decision that follows a thread's holder.
+const RuleThread = "thread:"
+
+// route decides where an item goes: its integration's label filter first,
+// then the routing rules, then the bot that holds the thread after a
+// handoff, then the integration's default bot.
+func (c *Consumer) route(ctx context.Context, rec store.WorkItem) (Decision, error) {
+	d := c.Rules().Route(FromRecord(rec))
+	if rec.IntegrationID != "" {
+		ig, err := c.Store.GetIntegration(ctx, rec.IntegrationID)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+		case err != nil:
+			return d, err
+		case !labelsMatch(ig.LabelFilter, rec):
+			return Decision{Outcome: store.RouteUnrouted, Rule: "integration:" + ig.ID, Version: d.Version, Code: CodeFilteredByLabel,
+				Reason: fmt.Sprintf("filtered by label: integration %s routes only issues labelled %s", ig.Name, strings.Join(ig.LabelFilter, ", "))}, nil
+		}
+	}
+	// A rule that drops the event (a quiet pipeline) still drops it; any
+	// other event in a handed-off thread goes to the bot holding it.
+	if d.Outcome != store.RouteIgnored {
+		held, err := c.Store.ThreadHandedOff(ctx, rec.ThreadKey, rec.ID)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+		case err != nil:
+			return d, err
+		case held.Bot != "" && held.CrewID != "" && (held.Status == store.WorkRouted || held.Status == store.WorkStarted):
+			b, err := c.Store.FindBot(ctx, held.CrewID, held.Bot)
+			if err != nil && !errors.Is(err, store.ErrNotFound) {
+				return d, err
+			}
+			if err == nil && b.Status == store.BotActive {
+				return Decision{Outcome: store.RouteRouted, Rule: RuleThread + held.ID, Bot: held.Bot, Crew: held.CrewID, Version: d.Version,
+					Code: CodeThread, Reason: fmt.Sprintf("%s holds this thread since it was handed work item %s", held.Bot, held.ID)}, nil
+			}
+		}
+	}
+	return c.integrationRoute(ctx, rec, d)
+}
+
+// labelsMatch reports whether an issue passes an integration's label filter:
+// the filter is empty, the item is not an issue (pipelines and merge
+// requests are not filtered), or the issue has one of the labels, in any
+// letter case.
+func labelsMatch(filter []string, rec store.WorkItem) bool {
+	if len(filter) == 0 || rec.Kind != KindIssue {
+		return true
+	}
+	return slices.ContainsFunc(rec.Labels, func(l string) bool {
+		return slices.ContainsFunc(filter, func(f string) bool { return strings.EqualFold(strings.TrimSpace(f), strings.TrimSpace(l)) })
+	})
+}
 
 // integrationRoute sends work no rule routed to its integration's crew and
 // default bot, when it has both and the bot is active. Otherwise the item
@@ -261,7 +328,7 @@ func (c *Consumer) Replay(ctx context.Context, by identity.Caller, id string) (s
 // process routes an item and starts its bot. With queue, a routed item
 // waits for a start slot instead of starting now.
 func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queue bool) (store.WorkItem, error) {
-	d, err := c.integrationRoute(ctx, rec, c.Rules().Route(FromRecord(rec)))
+	d, err := c.route(ctx, rec)
 	if err != nil {
 		return rec, err
 	}
@@ -309,7 +376,7 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 // Start) a failure marks the item failed at once, for the person to see;
 // otherwise the queue retries until MaxAttempts.
 func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, giveUp bool) (store.WorkItem, error) {
-	resume, err := c.Store.ThreadSession(ctx, rec.ThreadKey, rec.ID)
+	resume, err := c.Store.ThreadSession(ctx, rec.ThreadKey, rec.ID, rec.CrewID, rec.Bot)
 	if err != nil {
 		return rec, err
 	}

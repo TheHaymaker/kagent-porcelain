@@ -86,6 +86,13 @@ func TestCrewsConfig(t *testing.T) {
 	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "defaultMonthlyBudgetCents") {
 		t.Fatalf("a negative default budget: %v", err)
 	}
+	if b := c.Crews.BotPrerequisites; b == nil || b.From != "kagent" {
+		t.Fatalf("bot prerequisites: %+v", b)
+	}
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "    from: kagent\n", "    from: crew-pilot\n", 1)), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "botPrerequisites.from") {
+		t.Fatalf("copying from a crew's namespace: %v", err)
+	}
 }
 
 func TestMessagingTeamsNeedsLinkedIssuerPerTenant(t *testing.T) {

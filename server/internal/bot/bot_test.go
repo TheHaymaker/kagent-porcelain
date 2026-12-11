@@ -16,6 +16,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
@@ -724,5 +725,47 @@ func TestHandoffBotIsToldTheCrewsBots(t *testing.T) {
 	}
 	if p := e.sessions.starts[len(e.sessions.starts)-1].Prompt; strings.Contains(p, "hand this item to") {
 		t.Fatalf("a bot without handoff was offered bots:\n%s", p)
+	}
+}
+
+// A thread's session is continued only by the bot whose session it is:
+// after a handoff the target starts afresh instead of continuing Triage's
+// conversation, and a bot still continues its own.
+func TestStartWorkResumesOnlyTheBotsOwnSession(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	triage := Definition{APIVersion: APIVersion, Kind: KindBot, Metadata: Metadata{Name: "triage"},
+		Spec: Spec{Goal: "Hand each item to the right bot", Agent: "crew-pilot/triage", Handoff: true}}
+	tb, err := e.svc.Create(ctx, alice, "crew_pilot", triage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, tb)
+	impl, err := e.svc.Create(ctx, alice, "crew_pilot", implementer(store.AutonomyDraft, "gitlab_create_draft_merge_request"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, impl)
+	item := ingest.WorkItem{Source: "gitlab", Kind: "issue", ExternalID: "g/p#12", DedupeKey: "gitlab:issue:42:12:open", ThreadKey: "gitlab:issue:42:12",
+		Title: "Export drops rows"}
+	first, err := e.svc.StartWork(ctx, ingest.StartRequest{WorkItemID: "wi_1", Item: item, Bot: "triage", Crew: "crew_pilot"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := e.svc.StartWork(ctx, ingest.StartRequest{WorkItemID: "wi_1", Item: item, Bot: "implementer", Crew: "crew_pilot",
+		ResumeSessionID: first.SessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Resumed || second.SessionID == first.SessionID {
+		t.Fatalf("the implementer must not continue Triage's session: %+v", second)
+	}
+	again, err := e.svc.StartWork(ctx, ingest.StartRequest{WorkItemID: "wi_2", Item: item, Bot: "implementer", Crew: "crew_pilot",
+		ResumeSessionID: second.SessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !again.Resumed || again.SessionID != second.SessionID {
+		t.Fatalf("the implementer continues its own session: %+v", again)
 	}
 }

@@ -224,6 +224,18 @@ export function IntegrationDetailPage() {
               <dt>Default bot</dt>
               <dd>{i.defaultBot || <span className="muted">None</span>}</dd>
             </div>
+            {(i.kind === IntegrationKind.GITLAB || i.kind === IntegrationKind.JIRA) && (
+              <>
+                <div>
+                  <dt>Issues sent to bots</dt>
+                  <dd className="wrap">{i.labelFilter.length ? `Only those labelled ${i.labelFilter.join(", ")}` : <span className="muted">Every issue</span>}</dd>
+                </div>
+                <div>
+                  <dt>Handoff comments</dt>
+                  <dd>{i.handoffComments ? "Triage comments on each issue it hands off" : <span className="muted">Off</span>}</dd>
+                </div>
+              </>
+            )}
             <div>
               <dt>Last delivery</dt>
               <dd title={fullTime(i.lastDeliveryAt)}>{i.lastDeliveryAt ? relativeTime(i.lastDeliveryAt) : <span className="muted">None yet</span>}</dd>
@@ -331,6 +343,9 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
   const [name, setName] = useState(integration.name);
   const [crewId, setCrewId] = useState(integration.crewId);
   const [defaultBot, setDefaultBot] = useState(integration.defaultBot);
+  const issues = integration.kind === IntegrationKind.GITLAB || integration.kind === IntegrationKind.JIRA;
+  const [labels, setLabels] = useState(integration.labelFilter.join(", "));
+  const [handoffComments, setHandoffComments] = useState(integration.handoffComments);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const crews = useManagedCrews(platform);
@@ -342,11 +357,22 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
     if (name.trim() !== integration.name) mask.push("name");
     if (crewId !== integration.crewId) mask.push("crew_id");
     if (defaultBot !== integration.defaultBot || crewId !== integration.crewId) mask.push("default_bot");
+    const labelFilter = parseLabels(labels);
+    if (issues && labelFilter.join("\n") !== integration.labelFilter.join("\n")) mask.push("label_filter");
+    if (issues && handoffComments !== integration.handoffComments) mask.push("handoff_comments");
     if (!mask.length) return onClose();
     setBusy(true);
     setError(undefined);
     try {
-      const { integration: next } = await api.integrations.updateIntegration({ id: integration.id, updateMask: mask, name: name.trim(), crewId, defaultBot });
+      const { integration: next } = await api.integrations.updateIntegration({
+        id: integration.id,
+        updateMask: mask,
+        name: name.trim(),
+        crewId,
+        defaultBot,
+        labelFilter,
+        handoffComments,
+      });
       if (next) onSaved(next);
       toast("Saved.", "success");
       onClose();
@@ -391,6 +417,19 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
           hint="Takes the work no routing rule claims."
           kept={crewId === integration.crewId ? integration.defaultBot : ""}
         />
+      )}
+      {issues && (
+        <>
+          <Field
+            label="Only issues with these labels (optional)"
+            hint="Separate labels with commas. Issues without one of them stay in the Inbox but go to no bot. Leave empty to send every issue."
+          >
+            {(id, hintId) => <TextInput id={id} aria-describedby={hintId} value={labels} placeholder="e.g. workbench, bug" onChange={(e) => setLabels(e.target.value)} />}
+          </Field>
+          <label className="radio">
+            <input type="checkbox" checked={handoffComments} onChange={(e) => setHandoffComments(e.target.checked)} /> Triage comments on the issue when it hands it to a bot
+          </label>
+        </>
       )}
       <footer className="wizard-footer">
         <Button variant="ghost" onClick={onClose}>
@@ -456,4 +495,14 @@ function CredentialForm({ onClose, integration, onSaved }: { onClose: () => void
       </footer>
     </div>
   );
+}
+
+/** parseLabels reads a comma-separated list of labels: trimmed, without empties or repeats in any letter case. */
+export function parseLabels(text: string): string[] {
+  const out: string[] = [];
+  for (const raw of text.split(",")) {
+    const l = raw.trim();
+    if (l && !out.some((o) => o.toLowerCase() === l.toLowerCase())) out.push(l);
+  }
+  return out;
 }

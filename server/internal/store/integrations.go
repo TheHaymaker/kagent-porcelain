@@ -52,16 +52,24 @@ type Integration struct {
 	CreatedBy      string
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	// HandoffComments says whether Triage posts its one-line reason on the
+	// issue when it hands one off (ADR 0021 decision 15). On by default.
+	HandoffComments bool
+	// LabelFilter routes only issues with at least one of these labels
+	// (decision 17); empty routes every issue.
+	LabelFilter []string
 }
 
 const integrationColumns = `id, kind, name, url, base_url, target, COALESCE(crew_id, ''), default_bot, credential, credential_hint,
-	webhook_mode, external_hook_id, generation, enabled, status, status_detail, last_delivery_at, created_by, created_at, updated_at`
+	webhook_mode, external_hook_id, generation, enabled, status, status_detail, last_delivery_at, created_by, created_at, updated_at,
+	handoff_comments, label_filter`
 
 func scanIntegration(row pgx.Row) (Integration, error) {
 	var i Integration
 	var last *time.Time
 	err := row.Scan(&i.ID, &i.Kind, &i.Name, &i.URL, &i.BaseURL, &i.Target, &i.CrewID, &i.DefaultBot, &i.Credential, &i.CredentialHint,
-		&i.WebhookMode, &i.ExternalHookID, &i.Generation, &i.Enabled, &i.Status, &i.StatusDetail, &last, &i.CreatedBy, &i.CreatedAt, &i.UpdatedAt)
+		&i.WebhookMode, &i.ExternalHookID, &i.Generation, &i.Enabled, &i.Status, &i.StatusDetail, &last, &i.CreatedBy, &i.CreatedAt, &i.UpdatedAt,
+		&i.HandoffComments, &i.LabelFilter)
 	if last != nil {
 		i.LastDeliveryAt = *last
 	}
@@ -135,15 +143,20 @@ func (s *Store) ListIntegrations(ctx context.Context, f IntegrationFilter, p Pag
 }
 
 // UpdateIntegration writes an integration's changeable fields: name,
-// routing, credential, webhook, enabled and status. Kind, URL, generation,
-// creator and last delivery are not changed here.
+// routing, credential, webhook, enabled, status, handoff comments and label
+// filter. Kind, URL, generation, creator and last delivery are not changed
+// here.
 func (s *Store) UpdateIntegration(ctx context.Context, i Integration) (Integration, error) {
+	if i.LabelFilter == nil {
+		i.LabelFilter = []string{}
+	}
 	return scanIntegration(s.pool.QueryRow(ctx, `
 		UPDATE integration SET name = $2, crew_id = $3, default_bot = $4, credential = $5, credential_hint = $6, webhook_mode = $7,
-			external_hook_id = $8, enabled = $9, status = $10, status_detail = $11, updated_at = $12
+			external_hook_id = $8, enabled = $9, status = $10, status_detail = $11, updated_at = $12, handoff_comments = $13,
+			label_filter = $14
 		WHERE id = $1 RETURNING `+integrationColumns,
 		i.ID, i.Name, nullable(i.CrewID), i.DefaultBot, i.Credential, i.CredentialHint, i.WebhookMode, i.ExternalHookID, i.Enabled,
-		i.Status, i.StatusDetail, s.now()))
+		i.Status, i.StatusDetail, s.now(), i.HandoffComments, i.LabelFilter))
 }
 
 // RotateIntegration bumps the generation, which changes the webhook address

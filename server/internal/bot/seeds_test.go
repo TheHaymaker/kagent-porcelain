@@ -70,7 +70,6 @@ var seedAutonomy = map[string]string{
 	"ci-watcher":            store.AutonomyDraft,
 	"mr-reviewer":           store.AutonomySuggest,
 	"dependency-maintainer": store.AutonomyDraft,
-	"ticket-triager":        store.AutonomySuggest,
 	"oncall-investigator":   store.AutonomySuggest,
 	"triage":                store.AutonomySuggest,
 	"implementer":           store.AutonomyDraft,
@@ -176,7 +175,7 @@ func TestSeedsMatchTheirAgents(t *testing.T) {
 		// it hands work on.
 		for _, g := range d.Spec.ToolGrants {
 			for _, tool := range g.Tools {
-				changes := slices.Contains(draftTools, tool) || slices.Contains(readyTools, tool) || tool == "work_item_handoff"
+				changes := slices.Contains(draftTools, tool) || slices.Contains(readyTools, tool) || tool == "work_item_handoff" || tool == "work_item_ignore"
 				if changes && !strings.Contains(string(prompt), tool) {
 					t.Errorf("%s: the prompt never mentions %s", name, tool)
 				}

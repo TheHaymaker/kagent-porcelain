@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
@@ -147,15 +148,74 @@ func botActor(b store.Bot) string { return "bot:" + b.ID }
 
 func mayManage(p Person, b store.Bot) bool { return p.Platform || (p.ID != "" && p.ID == b.OwnerID) }
 
+// PackNamespace is the namespace the bot pack (agents/bots) and its seeds
+// name as a placeholder for a crew's own.
+const PackNamespace = "crew-pilot"
+
+// AgentInCrew places a bot's agent in its crew's namespace ns (P1.18): a
+// bare name, an empty namespace or the pack's placeholder (crew-pilot)
+// becomes ns, so a seed imports into any crew as written. An agent in any
+// other namespace is refused with a problem for spec.agent: a crew's bots
+// run as its own Agents, with its key, budget and tools. With no crew
+// namespace the agent is kept as written.
+func AgentInCrew(agent, ns string) (string, string) {
+	if ns == "" || agent == "" {
+		return agent, ""
+	}
+	agentNS, name, ok := strings.Cut(agent, "/")
+	if !ok {
+		agentNS, name = "", agent
+	}
+	switch agentNS {
+	case ns:
+		return agent, ""
+	case "", PackNamespace:
+		return ns + "/" + name, ""
+	}
+	return agent, fmt.Sprintf("spec.agent: %q is in namespace %s, but this crew's bots run in its namespace %s", agent, agentNS, ns)
+}
+
+// crewNamespace is the namespace of a bot's crew, or empty when the crew
+// has no record.
+func (s *Service) crewNamespace(ctx context.Context, crewID string) (string, error) {
+	if crewID == "" || s.Store == nil {
+		return "", nil
+	}
+	c, err := s.Store.GetCrew(ctx, crewID)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", nil
+	}
+	return c.Namespace, err
+}
+
+// placeAgent applies AgentInCrew to a bot, returning its problem, if any.
+func (s *Service) placeAgent(ctx context.Context, b *store.Bot) ([]string, error) {
+	ns, err := s.crewNamespace(ctx, b.CrewID)
+	if err != nil {
+		return nil, err
+	}
+	agent, problem := AgentInCrew(b.AgentRef, ns)
+	b.AgentRef = agent
+	if problem == "" {
+		return nil, nil
+	}
+	return []string{problem}, nil
+}
+
 // Create adds a bot as a draft owned by the person creating it. A draft
-// does nothing until it is resumed (activated).
+// does nothing until it is resumed (activated). Its agent is placed in
+// its crew's namespace (AgentInCrew).
 func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definition) (store.Bot, error) {
 	b := store.Bot{CrewID: crewID, Status: store.BotDraft, OwnerID: p.ID}
 	d.apply(&b)
 	if b.MemoryScope == "" {
 		b.MemoryScope = MemoryBot
 	}
-	if err := validate(b); err != nil {
+	placement, err := s.placeAgent(ctx, &b)
+	if err != nil {
+		return b, err
+	}
+	if err := invalidDefinition(append(placement, problemsOf(b)...)); err != nil {
 		return b, err
 	}
 	if err := s.checkCrewTools(ctx, b); err != nil {
@@ -164,7 +224,7 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 	if err := s.checkCeiling(ctx, b); err != nil {
 		return b, err
 	}
-	b, err := s.Store.CreateBot(ctx, b)
+	b, err = s.Store.CreateBot(ctx, b)
 	if errors.Is(err, store.ErrConflict) {
 		return b, fmt.Errorf("%w: this crew already has a bot called %s", ErrConflict, d.Metadata.Name)
 	}
@@ -187,12 +247,16 @@ func (s *Service) Import(ctx context.Context, p Person, crewID string, raw []byt
 	d, problems, read := parseDefinition(raw)
 	if len(problems) > 0 {
 		if read {
-			b := store.Bot{MemoryScope: MemoryBot}
+			b := store.Bot{CrewID: crewID, MemoryScope: MemoryBot}
 			d.apply(&b)
 			if b.MemoryScope == "" {
 				b.MemoryScope = MemoryBot
 			}
-			problems = append(problems, problemsOf(b)...)
+			placement, err := s.placeAgent(ctx, &b)
+			if err != nil {
+				return store.Bot{}, err
+			}
+			problems = append(append(problems, placement...), problemsOf(b)...)
 		}
 		return store.Bot{}, invalidDefinition(problems)
 	}
@@ -245,7 +309,14 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 	}
 	before := b
 	next := c.applyTo(b)
-	if err := validate(next); err != nil {
+	var placement []string
+	if c.Agent != nil {
+		var err error
+		if placement, err = s.placeAgent(ctx, &next); err != nil {
+			return b, err
+		}
+	}
+	if err := invalidDefinition(append(placement, problemsOf(next)...)); err != nil {
 		return b, err
 	}
 	if c.ToolGrants != nil {

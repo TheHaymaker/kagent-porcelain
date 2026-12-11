@@ -539,12 +539,25 @@ func (s *Service) syncGateway(ctx context.Context, c store.Crew) error {
 	return err
 }
 
+// syncBots copies the bot pack's prerequisites into a provisioned crew's
+// namespace (Provisioner.SyncBots).
+func (s *Service) syncBots(ctx context.Context, c store.Crew) error {
+	if s.Provisioner == nil || s.Provisioner.Bots == nil || c.ProvisionState != store.CrewReady {
+		return nil
+	}
+	_, err := s.Provisioner.SyncBots(ctx, c)
+	return err
+}
+
 // SyncGateways runs SyncKey for every provisioned crew, archived ones
 // included, so budgets changed outside the crew page, a gateway whose
 // database was replaced, and crews provisioned before phase 0 all come
-// into line. It returns how many crews failed.
+// into line. It also copies the bot pack's prerequisites into every
+// provisioned crew's namespace (P1.18), so crews made before the platform
+// had them, and platform changes, reach every crew. It returns how many
+// crews failed.
 func (s *Service) SyncGateways(ctx context.Context) int {
-	if s.Provisioner == nil || s.Provisioner.Keys == nil {
+	if s.Provisioner == nil || (s.Provisioner.Keys == nil && s.Provisioner.Bots == nil) {
 		return 0
 	}
 	failed := 0
@@ -555,9 +568,16 @@ func (s *Service) SyncGateways(ctx context.Context) int {
 			return failed + 1
 		}
 		for _, c := range crews {
-			if err := s.syncGateway(ctx, c); err != nil {
+			gerr := s.syncGateway(ctx, c)
+			if gerr != nil {
+				s.log().WarnContext(ctx, "crew model gateway key not in line", "crew", c.ID, "error", gerr)
+			}
+			berr := s.syncBots(ctx, c)
+			if berr != nil {
+				s.log().WarnContext(ctx, "crew bot prerequisites not in line", "crew", c.ID, "namespace", c.Namespace, "error", berr)
+			}
+			if gerr != nil || berr != nil {
 				failed++
-				s.log().WarnContext(ctx, "crew model gateway key not in line", "crew", c.ID, "error", err)
 			}
 		}
 		if len(crews) < page.Size {
@@ -567,7 +587,8 @@ func (s *Service) SyncGateways(ctx context.Context) int {
 }
 
 // GatewayReconciler runs SyncGateways at start and then every Interval
-// (default 10 minutes), as a controller-runtime Runnable.
+// (default 10 minutes), as a controller-runtime Runnable: crews' gateway
+// keys and ModelConfigs, and their copies of the bot pack's prerequisites.
 type GatewayReconciler struct {
 	Service  *Service
 	Interval time.Duration
