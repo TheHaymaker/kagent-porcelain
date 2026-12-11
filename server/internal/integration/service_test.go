@@ -95,7 +95,7 @@ func TestGitLabIntegration(t *testing.T) {
 		t.Fatalf("setup %+v", setup)
 	}
 	h := gl.hook(v.ExternalHookID)
-	if h["url"] != wantURL || h["token"] != setup.Secret || h["pipeline_events"] != true || h["merge_requests_events"] != true ||
+	if h["url"] != wantURL || h["token"] != setup.Secret || h["pipeline_events"] != true || h["merge_requests_events"] != true || h["issues_events"] != true ||
 		h["push_events"] != false || h["enable_ssl_verification"] != true {
 		t.Fatalf("hook at GitLab %+v", h)
 	}

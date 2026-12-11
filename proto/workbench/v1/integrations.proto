@@ -44,8 +44,8 @@ service IntegrationService {
 
 enum IntegrationKind {
   INTEGRATION_KIND_UNSPECIFIED = 0;
-  // A GitLab project (gitlab.com or self-managed): pipeline and merge
-  // request events.
+  // A GitLab project (gitlab.com or self-managed): pipeline, merge request
+  // and issue events.
   INTEGRATION_KIND_GITLAB = 1;
   // A Jira project (Cloud or Data Center): issue events.
   INTEGRATION_KIND_JIRA = 2;

@@ -109,8 +109,8 @@ Workbench uses a credential to:
 
 - **check access**: GitLab `GET /api/v4/projects/:path`; Jira
   `GET /rest/api/2/myself` and `GET /rest/api/2/project/:key`;
-- **add the webhook**: GitLab `POST /projects/:id/hooks` (pipeline and
-  merge request events, the derived secret token, SSL verification on);
+- **add the webhook**: GitLab `POST /projects/:id/hooks` (pipeline, merge
+  request and issue events, the derived secret token, SSL verification on);
   Jira `POST /rest/webhooks/1.0/webhook` (issue created, updated and
   deleted, JQL `project = KEY`, the derived HMAC secret). The hook's ID is
   kept so rotating updates it and deleting removes it;

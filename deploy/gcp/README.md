@@ -143,7 +143,7 @@ it is not set (each delivery is still authenticated by its secret).
 
 - Point each source at `https://<host>/hooks/ingest/<source>` with the
   secret `up.sh workbench` prints the path of: a GitLab group webhook
-  (pipeline and merge request events, secret token), a Jira webhook (HMAC
+  (pipeline, merge request and issue events, secret token), a Jira webhook (HMAC
   secret), a Cloud Monitoring webhook channel (`?auth_token=`), a Grafana
   contact point (HMAC secret).
 - The Teams bot: register the Azure Bot and package the app

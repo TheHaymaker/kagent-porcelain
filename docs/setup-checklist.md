@@ -46,14 +46,15 @@ emails or whole `@domains`, and run the `access` phase. Then, once, publish
 the OAuth consent screen or add them as test users: while it is in Testing,
 Google lets only its test users sign in. See `docs/access.md`.
 
-## 2. GitLab webhook (pipelines and merge requests)
+## 2. GitLab webhook (pipelines, merge requests and issues)
 
 - **Where:** GitLab, group `thehaymaker-workbench` > Settings > Webhooks >
   Add new webhook (a group webhook covers every project in it; a project
   webhook works the same for one project).
 - **URL:** `https://34-149-99-9.sslip.io/hooks/ingest/gitlab`
 - **Secret token:** the contents of `gitlab-token`.
-- **Trigger:** Pipeline events, Merge request events. SSL verification on.
+- **Trigger:** Pipeline events, Merge request events, Issues events. SSL
+  verification on.
 - **Check:** in the webhook's list, Test > Pipeline events: GitLab shows
   `HTTP 202`. The test delivery appears on `/work-items` (unrouted, as a
   test pipeline's project is the group's). A wrong token shows `401`.

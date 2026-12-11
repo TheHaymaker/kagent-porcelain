@@ -174,7 +174,7 @@ function setup(s: Stored): WebhookSetup {
           `In GitLab, open ${i.target} and go to Settings > Webhooks.`,
           "Select Add new webhook.",
           "Paste the URL, and paste the secret into Secret token.",
-          "Under Trigger, select Pipeline events and Merge request events.",
+          "Under Trigger, select Pipeline events, Merge request events and Issues events.",
           "Keep Enable SSL verification on, then select Add webhook.",
         ],
       });
