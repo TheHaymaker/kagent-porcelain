@@ -31,6 +31,7 @@ import (
 	"github.com/kagent-dev/kagent/go/core/pkg/postgres"
 	"golang.org/x/oauth2/google"
 	"golang.org/x/sync/errgroup"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
@@ -75,11 +76,26 @@ func main() {
 	}
 }
 
+// keepConversations turns kagent's idle-session expiry off unless the
+// configuration sets it. kagent deletes a session a week after its last turn
+// by default, but Workbench keeps pointing at sessions long after: an app's
+// "Open the conversation", work items, approvals and the audit log. An
+// explicit sessions.idleTtl is respected.
+func keepConversations(cfg *configv1.ControllerConfig) {
+	if cfg.Sessions == nil {
+		cfg.Sessions = &configv1.SessionsConfig{}
+	}
+	if cfg.Sessions.IdleTtl == nil {
+		cfg.Sessions.IdleTtl = durationpb.New(0)
+	}
+}
+
 func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	kcfg := &configv1.ControllerConfig{}
 	if err := kconfig.Load(kagentPath, kcfg); err != nil {
 		return err
 	}
+	keepConversations(kcfg)
 	kconfig.DefaultController(kcfg)
 	if err := kconfig.Validate(kcfg); err != nil {
 		return err

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { ArrowLeft, ExternalLink, GitBranch, MessageSquare, Rocket } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
+import { useMyId } from "@/auth/AuthContext";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, ENV_LABEL, fullTime, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
@@ -20,6 +22,23 @@ export function AppDetailPage() {
   const toast = useToast();
   const app = useRpc(async (signal) => (await api.apps.getApp({ id: appId }, { signal })).app, [appId], { pollMs: 15000 });
   const deployments = useRpc(async (signal) => (await api.apps.listDeployments({ appId }, { signal })).deployments, [appId]);
+  const myId = useMyId();
+  const sessionId = app.data?.sessionId ?? "";
+  // Whether the build conversation still opens for this person: it may have
+  // been removed, and someone else's conversation is private to them.
+  const conversation = useRpc(
+    async (signal) => {
+      try {
+        await api.sessions.getSession({ sessionId }, { signal });
+        return true;
+      } catch (err) {
+        if (err instanceof ConnectError && (err.code === Code.NotFound || err.code === Code.PermissionDenied)) return false;
+        throw err;
+      }
+    },
+    [sessionId],
+    { enabled: !!sessionId },
+  );
   const [askOpen, setAskOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -125,7 +144,7 @@ export function AppDetailPage() {
             </div>
           </dl>
           <div className="link-row">
-            {a.sessionId && (
+            {a.sessionId && conversation.data !== false && (
               <Link to={`/c/${a.sessionId}`} className="lift">
                 <MessageSquare size={16} aria-hidden /> Open the conversation
               </Link>
@@ -137,6 +156,13 @@ export function AppDetailPage() {
               </a>
             )}
           </div>
+          {a.sessionId && conversation.data === false && (
+            <p className="muted small">
+              {a.owner?.id && a.owner.id !== myId
+                ? `The conversation that built this app is private to ${personName(a.owner)}, or has been removed.`
+                : "The conversation that built this app has been removed."}
+            </p>
+          )}
         </section>
       </div>
 
