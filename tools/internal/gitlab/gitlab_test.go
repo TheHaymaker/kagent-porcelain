@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -118,17 +119,22 @@ func TestToolsAndAnnotations(t *testing.T) {
 	_, cs := setup(t)
 	tools := mcpxtest.ToolMap(t, cs)
 	want := map[string]mcpxtest.Hints{
-		"gitlab_list_templates":        {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
-		"gitlab_create_project":        {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
-		"gitlab_get_project":           {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
-		"gitlab_list_branches":         {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
-		"gitlab_list_files":            {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
-		"gitlab_get_file":              {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
-		"gitlab_create_branch":         {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
-		"gitlab_commit_files":          {ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false},
-		"gitlab_create_merge_request":  {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
-		"gitlab_restore_from_template": {ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false},
-		"gitlab_get_pipeline_status":   {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_list_templates":             {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_create_project":             {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
+		"gitlab_get_project":                {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_list_branches":              {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_list_files":                 {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_get_file":                   {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_create_branch":              {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
+		"gitlab_commit_files":               {ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false},
+		"gitlab_create_merge_request":       {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
+		"gitlab_create_draft_merge_request": {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
+		"gitlab_list_merge_requests":        {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_get_merge_request":          {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_comment_merge_request":      {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
+		"gitlab_mark_merge_request_ready":   {ReadOnly: false, Destructive: false, Idempotent: true, OpenWorld: false},
+		"gitlab_restore_from_template":      {ReadOnly: false, Destructive: true, Idempotent: false, OpenWorld: false},
+		"gitlab_get_pipeline_status":        {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
 	}
 	if len(tools) != len(want) {
 		t.Fatalf("got %d tools, want %d", len(tools), len(want))
@@ -601,4 +607,178 @@ func TestRestoreFromTemplate(t *testing.T) {
 	mcpxtest.MustErr(t, cs, "gitlab_restore_from_template", map[string]any{"project": "my-app", "paths": []string{"uv.lock"}}, "not a Workbench template")
 	delete(f.projects["/api/v4/projects/workbench%2Fapps%2Fmy-app"], "forked_from_project")
 	mcpxtest.MustErr(t, cs, "gitlab_restore_from_template", map[string]any{"project": "my-app", "paths": []string{"uv.lock"}}, "not created from a template")
+}
+
+func TestCreateDraftMergeRequestIsAlwaysADraftAndLinksTheIssue(t *testing.T) {
+	f, cs := setup(t)
+	f.handlers["POST /api/v4/projects/42/merge_requests"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"iid": 4, "project_id": 42, "title": "Draft: Fix export", "state": "opened", "draft": true,
+			"source_branch": "wb/fix-export", "target_branch": "main"})
+	}
+	var out MergeRequest
+	mcpxtest.MustOK(t, cs, "gitlab_create_draft_merge_request", map[string]any{"project": "my-app", "source_branch": "wb/fix-export",
+		"title": "Fix export", "description": "Fixes the CSV export.", "issue_iid": 12}, &out)
+	if out.IID != 4 || !out.Draft {
+		t.Fatalf("unexpected %+v", out)
+	}
+	b := f.last().Body
+	if b["title"] != "Draft: Fix export" || b["target_project_id"] != float64(42) {
+		t.Fatalf("body %+v", b)
+	}
+	if d := b["description"].(string); !strings.Contains(d, "Closes #12") || !strings.Contains(d, "Opened via Workbench for alice@example.com.") {
+		t.Fatalf("description %q", d)
+	}
+	// There is no way to ask for a non-draft: an unknown argument is refused.
+	mcpxtest.MustErr(t, cs, "gitlab_create_draft_merge_request", map[string]any{"project": "my-app", "source_branch": "wb/x", "title": "x", "draft": false})
+	mcpxtest.MustErr(t, cs, "gitlab_create_draft_merge_request", map[string]any{"project": "other/group/app", "source_branch": "wb/x", "title": "x"}, "outside the Workbench group")
+}
+
+func TestListMergeRequests(t *testing.T) {
+	f, cs := setup(t)
+	f.handlers["GET /api/v4/projects/42/merge_requests"] = func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Next-Page", "2")
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{"iid": 7, "project_id": 42, "title": "Draft: Bump deps", "state": "opened", "draft": true, "source_branch": "wb/deps",
+				"target_branch": "main", "author": map[string]any{"id": 5, "username": "workbench-bot"}},
+			{"iid": 8, "project_id": 99, "title": "from elsewhere", "state": "opened"},
+		})
+	}
+	var out ListMergeRequestsOut
+	mcpxtest.MustOK(t, cs, "gitlab_list_merge_requests", map[string]any{"project": "my-app", "source_branch": "wb/deps", "per_page": 500}, &out)
+	if len(out.MergeRequests) != 1 || out.NextPage != 2 || !out.MergeRequests[0].Draft || out.MergeRequests[0].Author != "workbench-bot" {
+		t.Fatalf("unexpected %+v", out)
+	}
+	q := f.last().Query
+	for _, want := range []string{"state=opened", "source_branch=wb%2Fdeps", "per_page=100", "page=1"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("query %q lacks %s", q, want)
+		}
+	}
+	mcpxtest.MustOK(t, cs, "gitlab_list_merge_requests", map[string]any{"project": "my-app", "state": "merged"}, &out)
+	if !strings.Contains(f.last().Query, "state=merged") {
+		t.Fatalf("query %q", f.last().Query)
+	}
+	n := f.count()
+	mcpxtest.MustErr(t, cs, "gitlab_list_merge_requests", map[string]any{"project": "my-app", "state": "deleted"}, "invalid argument")
+	mcpxtest.MustErr(t, cs, "gitlab_list_merge_requests", map[string]any{"project": "workbench/templates/node-app"}, "invalid argument")
+	if f.count() != n {
+		t.Fatal("bad arguments and out-of-group projects must be refused before calling GitLab")
+	}
+}
+
+func TestGetMergeRequest(t *testing.T) {
+	f, cs := setup(t)
+	f.handlers["GET /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"iid": 7, "project_id": 42, "title": "Fix", "description": "Why", "state": "opened",
+			"sha": "abc", "labels": []string{"bug"}, "head_pipeline": map[string]any{"id": 900, "status": "failed"}})
+	}
+	f.handlers["GET /api/v4/projects/42/merge_requests/7/diffs"] = func(w http.ResponseWriter, r *http.Request) {
+		diffs := make([]map[string]any, MaxDiffFiles+1)
+		for i := range diffs {
+			diffs[i] = map[string]any{"old_path": fmt.Sprintf("f%d", i), "new_path": fmt.Sprintf("f%d", i), "diff": "+x\n"}
+		}
+		diffs[0]["diff"] = strings.Repeat("é", MaxDiffBytes) // two bytes each: cut, on a character boundary
+		_ = json.NewEncoder(w).Encode(diffs)
+	}
+	f.handlers["GET /api/v4/projects/42/merge_requests/8"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"iid": 8, "project_id": 7, "title": "elsewhere"})
+	}
+	var out MergeRequestDetail
+	mcpxtest.MustOK(t, cs, "gitlab_get_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 7}, &out)
+	if out.IID != 7 || out.Description != "Why" || out.PipelineStatus != "failed" || out.PipelineID != 900 || len(out.Diffs) != 0 {
+		t.Fatalf("unexpected %+v", out)
+	}
+	mcpxtest.MustOK(t, cs, "gitlab_get_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 7, "include_diffs": true}, &out)
+	if len(out.Diffs) != MaxDiffFiles || !out.DiffsTruncated || !out.Diffs[0].Truncated || len(out.Diffs[0].Diff) > MaxDiffBytes ||
+		!utf8.ValidString(out.Diffs[0].Diff) || out.Diffs[1].Truncated {
+		t.Fatalf("diffs: %d truncated=%v first=%d", len(out.Diffs), out.DiffsTruncated, len(out.Diffs[0].Diff))
+	}
+	mcpxtest.MustErr(t, cs, "gitlab_get_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 8}, "another project")
+	mcpxtest.MustErr(t, cs, "gitlab_get_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 9}, "not found")
+	mcpxtest.MustErr(t, cs, "gitlab_get_merge_request", map[string]any{"project": "my-app"}, "merge_request_iid")
+}
+
+func TestCommentMergeRequest(t *testing.T) {
+	f, cs := setup(t)
+	f.handlers["GET /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"iid": 7, "project_id": 42, "state": "opened", "web_url": "https://gitlab.example.com/x/-/merge_requests/7"})
+	}
+	f.handlers["POST /api/v4/projects/42/merge_requests/7/notes"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 55})
+	}
+	var out Comment
+	mcpxtest.MustOK(t, cs, "gitlab_comment_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 7, "body": "The export test is flaky."}, &out)
+	if out.ID != 55 || out.WebURL != "https://gitlab.example.com/x/-/merge_requests/7#note_55" {
+		t.Fatalf("unexpected %+v", out)
+	}
+	if body := f.last().Body["body"].(string); !strings.HasPrefix(body, "The export test is flaky.") || !strings.Contains(body, "Workbench for alice@example.com") {
+		t.Fatalf("body %q", body)
+	}
+	n := f.count()
+	mcpxtest.MustErr(t, cs, "gitlab_comment_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 7, "body": "  "}, "body")
+	mcpxtest.MustErr(t, cs, "gitlab_comment_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 7, "body": strings.Repeat("x", MaxCommentBytes+1)}, "body")
+	mcpxtest.MustErr(t, cs, "gitlab_comment_merge_request", map[string]any{"project": "other/app", "merge_request_iid": 7, "body": "x"}, "invalid argument")
+	if f.count() != n {
+		t.Fatal("bad comments must be refused before calling GitLab")
+	}
+}
+
+func TestMarkMergeRequestReady(t *testing.T) {
+	f, cs := setup(t)
+	mr := map[string]any{"iid": 7, "project_id": 42, "title": "Draft: Fix export", "state": "opened", "draft": true,
+		"description": "Fix.\n\n---\nOpened via Workbench for alice@example.com.", "author": map[string]any{"id": 5},
+		"head_pipeline": map[string]any{"id": 900, "status": "success"}}
+	f.handlers["GET /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) { _ = json.NewEncoder(w).Encode(mr) }
+	f.handlers["GET /api/v4/user"] = func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{"id":5}`)) }
+	f.handlers["PUT /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"iid": 7, "project_id": 42, "title": f.last().Body["title"], "state": "opened", "draft": false})
+	}
+	set := func(k string, v any) func() {
+		old := mr[k]
+		mr[k] = v
+		return func() { mr[k] = old }
+	}
+	puts := func() int {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		n := 0
+		for _, r := range f.reqs {
+			if r.Method == http.MethodPut {
+				n++
+			}
+		}
+		return n
+	}
+	args := map[string]any{"project": "my-app", "merge_request_iid": 7}
+
+	undo := set("head_pipeline", map[string]any{"id": 901, "status": "failed"})
+	mcpxtest.MustErr(t, cs, "gitlab_mark_merge_request_ready", args, "is failed")
+	undo()
+	undo = set("head_pipeline", nil)
+	mcpxtest.MustErr(t, cs, "gitlab_mark_merge_request_ready", args, "no pipeline")
+	undo()
+	undo = set("author", map[string]any{"id": 6})
+	mcpxtest.MustErr(t, cs, "gitlab_mark_merge_request_ready", args, "only its own")
+	undo()
+	undo = set("description", "Opened via Workbench for bob@example.com.")
+	mcpxtest.MustErr(t, cs, "gitlab_mark_merge_request_ready", args, "only its own")
+	undo()
+	undo = set("state", "merged")
+	mcpxtest.MustErr(t, cs, "gitlab_mark_merge_request_ready", args, "not open")
+	undo()
+	if puts() != 0 {
+		t.Fatal("a refused call changed the merge request")
+	}
+
+	var out MergeRequest
+	mcpxtest.MustOK(t, cs, "gitlab_mark_merge_request_ready", args, &out)
+	if f.last().Body["title"] != "Fix export" || out.Draft || out.Title != "Fix export" {
+		t.Fatalf("unexpected %+v, body %+v", out, f.last().Body)
+	}
+	undo = set("draft", false)
+	mcpxtest.MustOK(t, cs, "gitlab_mark_merge_request_ready", args, &out)
+	undo()
+	if puts() != 1 {
+		t.Fatal("an already-ready merge request is left alone")
+	}
 }

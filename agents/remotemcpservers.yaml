@@ -64,7 +64,10 @@ metadata:
 spec:
   description: >-
     GitLab: create projects in the workbench-apps group, open merge requests
-    (gitlab_create_merge_request), read pipeline status and job logs.
+    (gitlab_create_merge_request; gitlab_create_draft_merge_request for
+    bots), list, read and comment on merge requests, mark a bot's own draft
+    ready once checks pass, read pipeline status and job logs. Nothing
+    approves or merges.
   protocol: STREAMABLE_HTTP
   url: http://gitlab-mcp.workbench-tools.svc.cluster.local:8080/mcp
   sseReadTimeout: 5m0s

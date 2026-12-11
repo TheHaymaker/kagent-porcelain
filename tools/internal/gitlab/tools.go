@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -33,6 +35,7 @@ const (
 const Instructions = `GitLab tools for Workbench apps. Projects live in one fixed group; pass a project as its bare name or full path.
 Templates live in a separate template group: gitlab_list_templates lists their exact names; pass one as gitlab_create_project's template.
 Typical flow: gitlab_list_templates -> gitlab_create_project (from a scaffold template) -> gitlab_create_branch -> gitlab_commit_files -> gitlab_create_merge_request -> gitlab_get_pipeline_status.
+Merge requests: gitlab_list_merge_requests, gitlab_get_merge_request and gitlab_comment_merge_request read and comment; no tool here approves or merges.
 Never commit secrets; credentials are configured outside the repository.`
 
 // Register adds all GitLab tools to s.
@@ -94,6 +97,34 @@ func Register(s *mcpx.Server, c *Client) {
 		Description: "Open a merge request within the same Workbench project (source branch -> target branch, default: the project's default branch).",
 		Annotations: mcpx.Mutating("Create GitLab merge request", false, false, false),
 	}, c.createMergeRequest)
+	mcpx.AddTool(s, &mcp.Tool{
+		Name: "gitlab_create_draft_merge_request",
+		Description: "Open a draft merge request within the same Workbench project (source branch -> target branch, default: the project's default branch). " +
+			"It is always a draft: a person decides when it is ready and merges it. Pass issue_iid to link the issue it resolves.",
+		Annotations: mcpx.Mutating("Create GitLab draft merge request", false, false, false),
+	}, c.createDraftMergeRequest)
+	mcpx.AddTool(s, &mcp.Tool{
+		Name:        "gitlab_list_merge_requests",
+		Description: "List a Workbench project's merge requests, newest activity first (default: open ones; paginated, pass next_page back as page).",
+		Annotations: mcpx.ReadOnly("List GitLab merge requests", false),
+	}, c.listMergeRequests)
+	mcpx.AddTool(s, &mcp.Tool{
+		Name: "gitlab_get_merge_request",
+		Description: fmt.Sprintf("Get one merge request of a Workbench project: title, description, branches, draft state, head pipeline status, "+
+			"and with include_diffs the changed files (up to %d files, each diff cut at %d bytes).", MaxDiffFiles, MaxDiffBytes),
+		Annotations: mcpx.ReadOnly("Get GitLab merge request", false),
+	}, c.getMergeRequestTool)
+	mcpx.AddTool(s, &mcp.Tool{
+		Name:        "gitlab_comment_merge_request",
+		Description: "Add a comment to a merge request of a Workbench project. It comments only: it never approves, merges or changes the merge request.",
+		Annotations: mcpx.Mutating("Comment on GitLab merge request", false, false, false),
+	}, c.commentMergeRequest)
+	mcpx.AddTool(s, &mcp.Tool{
+		Name: "gitlab_mark_merge_request_ready",
+		Description: "Mark a draft merge request that Workbench opened for you as ready for review, once its head pipeline has passed. " +
+			"Refused for merge requests opened by anyone else, and while checks are missing, running or failed. It never merges.",
+		Annotations: mcpx.Mutating("Mark GitLab merge request ready", false, true, false),
+	}, c.markMergeRequestReady)
 	mcpx.AddTool(s, &mcp.Tool{
 		Name:        "gitlab_get_pipeline_status",
 		Description: fmt.Sprintf("Get the latest pipeline for a ref (or a pipeline by id) with up to %d of its jobs.", MaxJobs),
@@ -483,6 +514,18 @@ func (c *Client) commitFiles(ctx context.Context, call mcpx.Call, in CommitFiles
 
 // ---- merge requests ----
 
+// Merge request limits.
+const (
+	// MaxDiffFiles bounds the file diffs gitlab_get_merge_request returns.
+	MaxDiffFiles = 50
+	// MaxDiffBytes bounds one file's diff; longer diffs are cut.
+	MaxDiffBytes = 32 << 10
+	// MaxDiffTotalBytes bounds all the diffs of one call together.
+	MaxDiffTotalBytes = 256 << 10
+	// MaxCommentBytes bounds a merge request comment.
+	MaxCommentBytes = 20000
+)
+
 // CreateMergeRequestIn are the arguments of gitlab_create_merge_request.
 type CreateMergeRequestIn struct {
 	Project      string `json:"project" jsonschema:"project name or full path"`
@@ -493,18 +536,76 @@ type CreateMergeRequestIn struct {
 	Draft        bool   `json:"draft,omitempty" jsonschema:"open as a draft"`
 }
 
+// CreateDraftMergeRequestIn are the arguments of
+// gitlab_create_draft_merge_request. It has no draft switch: the merge
+// request is always a draft.
+type CreateDraftMergeRequestIn struct {
+	Project      string `json:"project" jsonschema:"project name or full path"`
+	SourceBranch string `json:"source_branch"`
+	TargetBranch string `json:"target_branch,omitempty" jsonschema:"default: the project's default branch"`
+	Title        string `json:"title"`
+	Description  string `json:"description,omitempty" jsonschema:"markdown description"`
+	IssueIID     int    `json:"issue_iid,omitempty" jsonschema:"the project's issue this change resolves; adds 'Closes #<iid>' so the issue closes when a person merges"`
+}
+
 // MergeRequest is a merge request summary.
 type MergeRequest struct {
 	IID          int    `json:"iid"`
 	Title        string `json:"title"`
-	State        string `json:"state"`
+	State        string `json:"state" jsonschema:"opened, closed, locked or merged"`
+	Draft        bool   `json:"draft"`
 	WebURL       string `json:"web_url"`
 	SourceBranch string `json:"source_branch"`
 	TargetBranch string `json:"target_branch"`
 	MergeStatus  string `json:"merge_status,omitempty"`
+	Author       string `json:"author,omitempty" jsonschema:"username of who opened it"`
+	UpdatedAt    string `json:"updated_at,omitempty"`
+}
+
+type apiMergeRequest struct {
+	IID                 int      `json:"iid"`
+	ProjectID           int      `json:"project_id"`
+	Title               string   `json:"title"`
+	Description         string   `json:"description"`
+	State               string   `json:"state"`
+	Draft               bool     `json:"draft"`
+	WorkInProgress      bool     `json:"work_in_progress"`
+	WebURL              string   `json:"web_url"`
+	SourceBranch        string   `json:"source_branch"`
+	TargetBranch        string   `json:"target_branch"`
+	DetailedMergeStatus string   `json:"detailed_merge_status"`
+	SHA                 string   `json:"sha"`
+	Labels              []string `json:"labels"`
+	UpdatedAt           string   `json:"updated_at"`
+	Author              struct {
+		ID       int    `json:"id"`
+		Username string `json:"username"`
+	} `json:"author"`
+	HeadPipeline *apiPipeline `json:"head_pipeline"`
+}
+
+func (m apiMergeRequest) summary() MergeRequest {
+	return MergeRequest{IID: m.IID, Title: m.Title, State: m.State, Draft: m.Draft || m.WorkInProgress, WebURL: m.WebURL,
+		SourceBranch: m.SourceBranch, TargetBranch: m.TargetBranch, MergeStatus: m.DetailedMergeStatus,
+		Author: m.Author.Username, UpdatedAt: m.UpdatedAt}
 }
 
 func (c *Client) createMergeRequest(ctx context.Context, call mcpx.Call, in CreateMergeRequestIn) (MergeRequest, error) {
+	return c.openMergeRequest(ctx, call, in, 0)
+}
+
+func (c *Client) createDraftMergeRequest(ctx context.Context, call mcpx.Call, in CreateDraftMergeRequestIn) (MergeRequest, error) {
+	if in.IssueIID < 0 {
+		return MergeRequest{}, validate.Errorf("issue_iid", "must be positive")
+	}
+	return c.openMergeRequest(ctx, call, CreateMergeRequestIn{Project: in.Project, SourceBranch: in.SourceBranch,
+		TargetBranch: in.TargetBranch, Title: in.Title, Description: in.Description, Draft: true}, in.IssueIID)
+}
+
+// openMergeRequest opens a merge request inside the project, never toward
+// the template it was forked from. issueIID, when set, links the project's
+// issue the change resolves.
+func (c *Client) openMergeRequest(ctx context.Context, call mcpx.Call, in CreateMergeRequestIn, issueIID int) (MergeRequest, error) {
 	if err := validate.GitRefName("source_branch", in.SourceBranch); err != nil {
 		return MergeRequest{}, err
 	}
@@ -534,7 +635,11 @@ func (c *Client) createMergeRequest(ctx context.Context, call mcpx.Call, in Crea
 	if in.Draft && !strings.HasPrefix(strings.ToLower(title), "draft:") {
 		title = "Draft: " + title
 	}
-	desc := strings.TrimRight(in.Description, "\n") + "\n\n---\nOpened via Workbench for " + call.Requester + "."
+	desc := strings.TrimRight(in.Description, "\n")
+	if issueIID > 0 {
+		desc += "\n\nCloses #" + strconv.Itoa(issueIID)
+	}
+	desc += "\n\n---\n" + openedVia + call.Requester + "."
 	body := map[string]any{
 		"source_branch":        in.SourceBranch,
 		"target_branch":        target,
@@ -543,20 +648,312 @@ func (c *Client) createMergeRequest(ctx context.Context, call mcpx.Call, in Crea
 		"description":          strings.TrimLeft(desc, "\n"),
 		"remove_source_branch": true,
 	}
-	var mr struct {
-		IID                 int    `json:"iid"`
-		Title               string `json:"title"`
-		State               string `json:"state"`
-		WebURL              string `json:"web_url"`
-		SourceBranch        string `json:"source_branch"`
-		TargetBranch        string `json:"target_branch"`
-		DetailedMergeStatus string `json:"detailed_merge_status"`
-	}
+	var mr apiMergeRequest
 	if _, err := c.do(ctx, http.MethodPost, "/projects/"+pid(p)+"/merge_requests", nil, body, &mr); err != nil {
 		return MergeRequest{}, err
 	}
-	return MergeRequest{IID: mr.IID, Title: mr.Title, State: mr.State, WebURL: mr.WebURL,
-		SourceBranch: mr.SourceBranch, TargetBranch: mr.TargetBranch, MergeStatus: mr.DetailedMergeStatus}, nil
+	return mr.summary(), nil
+}
+
+// openedVia starts the line every merge request Workbench opens ends with,
+// followed by the requester.
+const openedVia = "Opened via Workbench for "
+
+// getMergeRequest fetches one of a project's merge requests and checks that
+// GitLab answered for that project.
+func (c *Client) getMergeRequest(ctx context.Context, p apiProject, iid int) (apiMergeRequest, error) {
+	var mr apiMergeRequest
+	if _, err := c.do(ctx, http.MethodGet, "/projects/"+pid(p)+"/merge_requests/"+strconv.Itoa(iid), nil, nil, &mr); err != nil {
+		if httpx.IsNotFound(err) {
+			return mr, fmt.Errorf("merge request !%d not found in %s", iid, p.PathWithNamespace)
+		}
+		return mr, err
+	}
+	if mr.ProjectID != p.ID {
+		return mr, fmt.Errorf("merge request !%d belongs to another project, outside %s", iid, p.PathWithNamespace)
+	}
+	return mr, nil
+}
+
+func checkIID(iid int) error {
+	if iid <= 0 {
+		return validate.Errorf("merge_request_iid", "is required: the merge request's number in the project (the 7 in !7)")
+	}
+	return nil
+}
+
+// ListMergeRequestsIn are the arguments of gitlab_list_merge_requests.
+type ListMergeRequestsIn struct {
+	Project      string `json:"project" jsonschema:"project name or full path"`
+	State        string `json:"state,omitempty" jsonschema:"opened (default), closed, merged or all"`
+	SourceBranch string `json:"source_branch,omitempty" jsonschema:"only merge requests from this branch"`
+	TargetBranch string `json:"target_branch,omitempty" jsonschema:"only merge requests into this branch"`
+	Search       string `json:"search,omitempty" jsonschema:"only merge requests whose title or description contains this"`
+	Page         int    `json:"page,omitempty" jsonschema:"page number, starting at 1"`
+	PerPage      int    `json:"per_page,omitempty" jsonschema:"results per page (default 20, max 100)"`
+}
+
+// ListMergeRequestsOut is the result of gitlab_list_merge_requests.
+type ListMergeRequestsOut struct {
+	MergeRequests []MergeRequest `json:"merge_requests"`
+	NextPage      int            `json:"next_page,omitempty" jsonschema:"pass as page to get more; absent when this is the last page"`
+}
+
+func (c *Client) listMergeRequests(ctx context.Context, _ mcpx.Call, in ListMergeRequestsIn) (ListMergeRequestsOut, error) {
+	state := in.State
+	switch state {
+	case "":
+		state = "opened"
+	case "opened", "closed", "merged", "all":
+	default:
+		return ListMergeRequestsOut{}, validate.Errorf("state", "must be opened, closed, merged or all")
+	}
+	for f, v := range map[string]string{"source_branch": in.SourceBranch, "target_branch": in.TargetBranch} {
+		if v != "" {
+			if err := validate.GitRefName(f, v); err != nil {
+				return ListMergeRequestsOut{}, err
+			}
+		}
+	}
+	if err := validate.Text("search", in.Search, false, 200); err != nil {
+		return ListMergeRequestsOut{}, err
+	}
+	p, err := c.resolve(ctx, in.Project)
+	if err != nil {
+		return ListMergeRequestsOut{}, err
+	}
+	q := url.Values{}
+	q.Set("state", state)
+	q.Set("order_by", "updated_at")
+	q.Set("sort", "desc")
+	q.Set("per_page", strconv.Itoa(validate.Bounded(in.PerPage, 20, MaxPerPage)))
+	q.Set("page", strconv.Itoa(max(in.Page, 1)))
+	if in.SourceBranch != "" {
+		q.Set("source_branch", in.SourceBranch)
+	}
+	if in.TargetBranch != "" {
+		q.Set("target_branch", in.TargetBranch)
+	}
+	if in.Search != "" {
+		q.Set("search", in.Search)
+	}
+	var mrs []apiMergeRequest
+	h, err := c.do(ctx, http.MethodGet, "/projects/"+pid(p)+"/merge_requests", q, nil, &mrs)
+	if err != nil {
+		return ListMergeRequestsOut{}, err
+	}
+	out := ListMergeRequestsOut{MergeRequests: make([]MergeRequest, 0, len(mrs)), NextPage: nextPage(h)}
+	for _, m := range mrs {
+		if m.ProjectID != 0 && m.ProjectID != p.ID {
+			continue // only the project's own merge requests
+		}
+		out.MergeRequests = append(out.MergeRequests, m.summary())
+	}
+	return out, nil
+}
+
+// MergeRequestIn identifies one merge request.
+type MergeRequestIn struct {
+	Project         string `json:"project" jsonschema:"project name or full path"`
+	MergeRequestIID int    `json:"merge_request_iid" jsonschema:"the merge request's number in the project (the 7 in !7)"`
+}
+
+// GetMergeRequestIn are the arguments of gitlab_get_merge_request.
+type GetMergeRequestIn struct {
+	Project         string `json:"project" jsonschema:"project name or full path"`
+	MergeRequestIID int    `json:"merge_request_iid" jsonschema:"the merge request's number in the project (the 7 in !7)"`
+	IncludeDiffs    bool   `json:"include_diffs,omitempty" jsonschema:"also return the changed files and their diffs (bounded)"`
+}
+
+// FileDiff is one changed file of a merge request.
+type FileDiff struct {
+	OldPath   string `json:"old_path"`
+	NewPath   string `json:"new_path"`
+	NewFile   bool   `json:"new_file,omitempty"`
+	Deleted   bool   `json:"deleted_file,omitempty"`
+	Renamed   bool   `json:"renamed_file,omitempty"`
+	Diff      string `json:"diff"`
+	Truncated bool   `json:"truncated,omitempty" jsonschema:"the diff was cut; read the file with gitlab_get_file at source_branch"`
+}
+
+// MergeRequestDetail is the result of gitlab_get_merge_request.
+type MergeRequestDetail struct {
+	MergeRequest
+	Description    string     `json:"description,omitempty"`
+	SHA            string     `json:"sha,omitempty" jsonschema:"the source branch's head commit"`
+	Labels         []string   `json:"labels,omitempty"`
+	PipelineID     int        `json:"pipeline_id,omitempty"`
+	PipelineStatus string     `json:"pipeline_status,omitempty" jsonschema:"the head pipeline's status, if it has one"`
+	Diffs          []FileDiff `json:"diffs,omitempty"`
+	DiffsTruncated bool       `json:"diffs_truncated,omitempty" jsonschema:"more files changed than are listed"`
+}
+
+func (c *Client) getMergeRequestTool(ctx context.Context, _ mcpx.Call, in GetMergeRequestIn) (MergeRequestDetail, error) {
+	if err := checkIID(in.MergeRequestIID); err != nil {
+		return MergeRequestDetail{}, err
+	}
+	p, err := c.resolve(ctx, in.Project)
+	if err != nil {
+		return MergeRequestDetail{}, err
+	}
+	mr, err := c.getMergeRequest(ctx, p, in.MergeRequestIID)
+	if err != nil {
+		return MergeRequestDetail{}, err
+	}
+	out := MergeRequestDetail{MergeRequest: mr.summary(), Description: mr.Description, SHA: mr.SHA, Labels: mr.Labels}
+	if hp := mr.HeadPipeline; hp != nil {
+		out.PipelineID, out.PipelineStatus = hp.ID, hp.Status
+	}
+	if !in.IncludeDiffs {
+		return out, nil
+	}
+	var diffs []struct {
+		OldPath     string `json:"old_path"`
+		NewPath     string `json:"new_path"`
+		NewFile     bool   `json:"new_file"`
+		DeletedFile bool   `json:"deleted_file"`
+		RenamedFile bool   `json:"renamed_file"`
+		Diff        string `json:"diff"`
+	}
+	q := url.Values{"per_page": {strconv.Itoa(MaxDiffFiles + 1)}}
+	if _, err := c.do(ctx, http.MethodGet, "/projects/"+pid(p)+"/merge_requests/"+strconv.Itoa(mr.IID)+"/diffs", q, nil, &diffs); err != nil {
+		return MergeRequestDetail{}, err
+	}
+	total := 0
+	for i, d := range diffs {
+		if i >= MaxDiffFiles || total >= MaxDiffTotalBytes {
+			out.DiffsTruncated = true
+			break
+		}
+		fd := FileDiff{OldPath: d.OldPath, NewPath: d.NewPath, NewFile: d.NewFile, Deleted: d.DeletedFile, Renamed: d.RenamedFile, Diff: d.Diff}
+		limit := min(MaxDiffBytes, MaxDiffTotalBytes-total)
+		if len(fd.Diff) > limit {
+			fd.Diff = clipUTF8(fd.Diff, limit)
+			fd.Truncated = true
+		}
+		total += len(fd.Diff)
+		out.Diffs = append(out.Diffs, fd)
+	}
+	return out, nil
+}
+
+// clipUTF8 cuts s to at most n bytes without splitting a character.
+func clipUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
+}
+
+// CommentMergeRequestIn are the arguments of gitlab_comment_merge_request.
+type CommentMergeRequestIn struct {
+	Project         string `json:"project" jsonschema:"project name or full path"`
+	MergeRequestIID int    `json:"merge_request_iid" jsonschema:"the merge request's number in the project (the 7 in !7)"`
+	Body            string `json:"body" jsonschema:"the comment, in markdown"`
+}
+
+// Comment is a posted comment.
+type Comment struct {
+	ID              int    `json:"id"`
+	MergeRequestIID int    `json:"merge_request_iid"`
+	WebURL          string `json:"web_url,omitempty"`
+}
+
+func (c *Client) commentMergeRequest(ctx context.Context, call mcpx.Call, in CommentMergeRequestIn) (Comment, error) {
+	if err := checkIID(in.MergeRequestIID); err != nil {
+		return Comment{}, err
+	}
+	if err := validate.Text("body", strings.TrimSpace(in.Body), true, MaxCommentBytes); err != nil {
+		return Comment{}, err
+	}
+	p, err := c.resolve(ctx, in.Project)
+	if err != nil {
+		return Comment{}, err
+	}
+	mr, err := c.getMergeRequest(ctx, p, in.MergeRequestIID)
+	if err != nil {
+		return Comment{}, err
+	}
+	body := strings.TrimRight(in.Body, "\n") + "\n\n<sub>Posted via Workbench for " + call.Requester + ".</sub>"
+	var note struct {
+		ID int `json:"id"`
+	}
+	if _, err := c.do(ctx, http.MethodPost, "/projects/"+pid(p)+"/merge_requests/"+strconv.Itoa(mr.IID)+"/notes", nil,
+		map[string]any{"body": body}, &note); err != nil {
+		return Comment{}, err
+	}
+	out := Comment{ID: note.ID, MergeRequestIID: mr.IID}
+	if mr.WebURL != "" && note.ID != 0 {
+		out.WebURL = mr.WebURL + "#note_" + strconv.Itoa(note.ID)
+	}
+	return out, nil
+}
+
+// draftPrefix matches the draft markers GitLab recognises at the start of a
+// title.
+var draftPrefix = regexp.MustCompile(`(?i)^\s*(\[draft\]|\(draft\)|draft:|draft\s+-|\[wip\]|wip:)\s*`)
+
+func (c *Client) markMergeRequestReady(ctx context.Context, call mcpx.Call, in MergeRequestIn) (MergeRequest, error) {
+	if err := checkIID(in.MergeRequestIID); err != nil {
+		return MergeRequest{}, err
+	}
+	p, err := c.resolve(ctx, in.Project)
+	if err != nil {
+		return MergeRequest{}, err
+	}
+	mr, err := c.getMergeRequest(ctx, p, in.MergeRequestIID)
+	if err != nil {
+		return MergeRequest{}, err
+	}
+	if mr.State != "opened" {
+		return MergeRequest{}, fmt.Errorf("merge request !%d is %s, not open", mr.IID, mr.State)
+	}
+	if !mr.Draft && !mr.WorkInProgress {
+		return mr.summary(), nil // already ready: nothing to do
+	}
+	// Only a merge request Workbench opened, for the same requester: a bot
+	// marks its own work ready, never someone else's.
+	self, err := c.self(ctx)
+	if err != nil {
+		return MergeRequest{}, err
+	}
+	if mr.Author.ID != self || !strings.Contains(mr.Description, openedVia+call.Requester+".") {
+		return MergeRequest{}, fmt.Errorf("merge request !%d was not opened through Workbench for %s; only its own merge requests can be marked ready", mr.IID, call.Requester)
+	}
+	// Ready means checks passed: the head pipeline must have succeeded.
+	if mr.HeadPipeline == nil {
+		return MergeRequest{}, fmt.Errorf("merge request !%d has no pipeline yet; mark it ready once its checks pass", mr.IID)
+	}
+	if mr.HeadPipeline.Status != "success" {
+		return MergeRequest{}, fmt.Errorf("merge request !%d's pipeline %d is %s; mark it ready once its checks pass", mr.IID, mr.HeadPipeline.ID, mr.HeadPipeline.Status)
+	}
+	title := draftPrefix.ReplaceAllString(mr.Title, "")
+	if strings.TrimSpace(title) == "" {
+		return MergeRequest{}, fmt.Errorf("merge request !%d has no title besides its draft marker", mr.IID)
+	}
+	var out apiMergeRequest
+	if _, err := c.do(ctx, http.MethodPut, "/projects/"+pid(p)+"/merge_requests/"+strconv.Itoa(mr.IID), nil,
+		map[string]any{"title": title}, &out); err != nil {
+		return MergeRequest{}, err
+	}
+	return out.summary(), nil
+}
+
+// self returns the GitLab user the token belongs to.
+func (c *Client) self(ctx context.Context) (int, error) {
+	var u struct {
+		ID int `json:"id"`
+	}
+	if _, err := c.do(ctx, http.MethodGet, "/user", nil, nil, &u); err != nil {
+		return 0, fmt.Errorf("reading Workbench's GitLab user: %w", err)
+	}
+	if u.ID == 0 {
+		return 0, errors.New("reading Workbench's GitLab user: no id")
+	}
+	return u.ID, nil
 }
 
 // ---- pipelines ----
