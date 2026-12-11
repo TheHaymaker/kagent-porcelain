@@ -37,6 +37,7 @@
 #   up.sh gateway    the model gateway (LiteLLM) for crews' keys and lessons'
 #                    embeddings; run workbench afterwards
 #   up.sh gateway-check  why the model gateway is not Ready (read-only)
+#   up.sh db-check   kagent's bundled PostgreSQL: pods, events, logs (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
@@ -964,6 +965,31 @@ PY
   (umask 077; printf 'CREW_PROJECT=%q\n' "$CREW_PROJECT" > "$PLATFORM_ENV")
   echo
   echo "Next: up.sh gateway (the model gateway, for crews' keys and lessons), then up.sh workbench."
+}
+
+# phase_db_check shows kagent's bundled PostgreSQL: its deployment's image,
+# pods, the newest pod's state and events, and its containers' last logs.
+# Read-only.
+phase_db_check() {
+  kubeconfig
+  say "kagent-postgresql deployment"
+  kubectl -n "$NAMESPACE" get deploy kagent-postgresql -o wide || true
+  kubectl -n "$NAMESPACE" get rs -l app.kubernetes.io/component=database -o wide 2>/dev/null || true
+  say "Database pods"
+  kubectl -n "$NAMESPACE" get pods -o wide | grep -E '^NAME|postgresql' || true
+  local pod
+  for pod in $(kubectl -n "$NAMESPACE" get pods -o name | grep postgresql); do
+    say "$pod"
+    kubectl -n "$NAMESPACE" describe "$pod" | sed -n '/^Init Containers:\|^Containers:/,$p' \
+      | grep -viE '^\s+(POSTGRES_PASSWORD|PGPASSWORD)' || true
+    local c
+    for c in $(kubectl -n "$NAMESPACE" get "$pod" -o jsonpath='{.spec.initContainers[*].name} {.spec.containers[*].name}'); do
+      echo "--- logs: $c"
+      kubectl -n "$NAMESPACE" logs "$pod" -c "$c" --tail=30 2>&1 | cut -c1-300 || true
+      echo "--- previous logs: $c"
+      kubectl -n "$NAMESPACE" logs "$pod" -c "$c" --previous --tail=30 2>&1 | cut -c1-300 || true
+    done
+  done
 }
 
 # phase_gateway_check shows why the model gateway is or is not Ready: its
@@ -1990,6 +2016,7 @@ case ${1:-} in
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
+  db-check) phase_check >/dev/null; phase_db_check ;;
   builder) phase_check; phase_builder ;;
   web-check) phase_web_check ;;
   tools-check) phase_check >/dev/null; phase_tools_check ;;
