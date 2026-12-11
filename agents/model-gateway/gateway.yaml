@@ -85,15 +85,24 @@ spec:
               value: http://workbench-hooks.workbench.svc.cluster.local:8090/hooks/usage
             - name: WORKBENCH_USAGE_SECRET_FILE
               value: /var/run/secrets/workbench/usage-secret
+          # Startup (Prisma's migration check, then each worker importing
+          # LiteLLM) takes minutes on a small CPU request: liveness waits
+          # until the server first answers, up to 10 minutes.
+          startupProbe:
+            httpGet: {path: /health/liveliness, port: http}
+            periodSeconds: 10
+            failureThreshold: 60
           readinessProbe:
             httpGet: {path: /health/readiness, port: http}
             periodSeconds: 10
           livenessProbe:
             httpGet: {path: /health/liveliness, port: http}
             periodSeconds: 20
+          # Each worker is a full LiteLLM process (about 400 MiB once
+          # loaded); 4 workers were OOM-killed at 1 GiB.
           resources:
-            requests: {cpu: 250m, memory: 512Mi}
-            limits: {memory: 1Gi}
+            requests: {cpu: 250m, memory: 1Gi}
+            limits: {memory: 3Gi}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}

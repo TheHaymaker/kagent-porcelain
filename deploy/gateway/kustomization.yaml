@@ -30,6 +30,12 @@ patches:
             containers:
               - name: litellm
                 image: ${LITELLM_IMAGE}
+                # One worker on the small test cluster: it fits the workload
+                # pool and starts faster.
+                args: ["--config", "/etc/litellm/config.yaml", "--port", "4000", "--num_workers", "1"]
+                resources:
+                  requests: {cpu: 250m, memory: 768Mi}
+                  limits: {memory: 1536Mi}
                 env:
                   - {name: VERTEX_PROJECT, value: "${PROJECT_ID}"}
                   - {name: VERTEX_REGION, value: "${REGION}"}
