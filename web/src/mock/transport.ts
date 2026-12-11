@@ -28,6 +28,7 @@ import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
+import { serveIntegrations } from "./integrations";
 import catalog from "../../../catalogue/catalog.json";
 
 function notFound(what: string): ConnectError {
@@ -574,5 +575,6 @@ export function createMockTransport(world: World = mockWorld()): Transport {
     serveLibrary(router, world);
     attachPreviewVerifier(world);
     opsServices(router, world);
+    serveIntegrations(router, world);
   });
 }

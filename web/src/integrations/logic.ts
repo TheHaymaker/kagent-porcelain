@@ -1,0 +1,95 @@
+/**
+ * Labels and small helpers for integrations (ADR 0017): what each kind and
+ * status is called on screen, and how a parsed URL is described.
+ */
+import { Code, ConnectError } from "@connectrpc/connect";
+import { IntegrationKind, IntegrationStatus, type ParseIntegrationURLResponse } from "@/gen/workbench/v1/integrations_pb";
+import type { Tone } from "@/lib/format";
+
+export const KIND_LABEL: Record<IntegrationKind, string> = {
+  [IntegrationKind.UNSPECIFIED]: "Unknown",
+  [IntegrationKind.GITLAB]: "GitLab",
+  [IntegrationKind.JIRA]: "Jira",
+  [IntegrationKind.CLOUD_MONITORING]: "Cloud Monitoring",
+  [IntegrationKind.GRAFANA]: "Grafana",
+};
+
+export const STATUS_LABEL: Record<IntegrationStatus, string> = {
+  [IntegrationStatus.UNSPECIFIED]: "Unknown",
+  [IntegrationStatus.WAITING]: "Waiting for first delivery",
+  [IntegrationStatus.CONNECTED]: "Connected",
+  [IntegrationStatus.NEEDS_ATTENTION]: "Needs attention",
+  [IntegrationStatus.DISABLED]: "Off",
+};
+
+export const STATUS_TONE: Record<IntegrationStatus, Tone> = {
+  [IntegrationStatus.UNSPECIFIED]: "neutral",
+  [IntegrationStatus.WAITING]: "info",
+  [IntegrationStatus.CONNECTED]: "success",
+  [IntegrationStatus.NEEDS_ATTENTION]: "warning",
+  [IntegrationStatus.DISABLED]: "neutral",
+};
+
+/** Kinds that have a URL to paste. */
+export function hasUrl(kind: IntegrationKind): boolean {
+  return kind === IntegrationKind.GITLAB || kind === IntegrationKind.JIRA;
+}
+
+/** Alert sources: Workbench holds no credential for them and never adds their webhook. */
+export function isAlertSource(kind: IntegrationKind): boolean {
+  return kind === IntegrationKind.CLOUD_MONITORING || kind === IntegrationKind.GRAFANA;
+}
+
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/** Whether a string is an http(s) address or an SSH clone URL, worth asking which kind it is. */
+export function looksLikeAddress(url: string): boolean {
+  const u = url.trim();
+  if (/^[\w.-]+@[\w.-]+:[\w./-]+$/.test(u)) return true;
+  try {
+    const parsed = new URL(u);
+    return (parsed.protocol === "https:" || parsed.protocol === "http:") && !!parsed.host;
+  } catch {
+    return false;
+  }
+}
+
+export function isJiraCloud(baseUrl: string): boolean {
+  return hostOf(baseUrl).endsWith(".atlassian.net");
+}
+
+/** "Jira Cloud site acme.atlassian.net, project OPS" or "GitLab project platform/api on gitlab.com". */
+export function describeParse(p: Pick<ParseIntegrationURLResponse, "kind" | "baseUrl" | "target">): string {
+  const host = hostOf(p.baseUrl);
+  if (p.kind === IntegrationKind.JIRA) return `${isJiraCloud(p.baseUrl) ? "Jira Cloud" : "Jira"} site ${host}, project ${p.target}`;
+  if (p.kind === IntegrationKind.GITLAB) return `GitLab project ${p.target} on ${host}`;
+  return KIND_LABEL[p.kind];
+}
+
+/** What an integration points at, in one line. */
+export function targetLabel(i: { kind: IntegrationKind; baseUrl: string; target: string }): string {
+  if (i.kind === IntegrationKind.JIRA) return `${i.target} on ${hostOf(i.baseUrl)}`;
+  if (i.kind === IntegrationKind.GITLAB) return `${i.target} on ${hostOf(i.baseUrl)}`;
+  return "Alerts";
+}
+
+/** Where a webhook is added, in the source's own word: "GitLab", "Jira". */
+export function sourceName(kind: IntegrationKind): string {
+  return KIND_LABEL[kind];
+}
+
+/** The service answers Unimplemented when the deployment has no `integrations` configuration. */
+export function isNotSetUp(err: unknown): boolean {
+  return err instanceof ConnectError && err.code === Code.Unimplemented;
+}
+
+/** Shows a secret as dots, keeping nothing of it. */
+export function masked(secret: string): string {
+  return "•".repeat(Math.min(Math.max(secret.length, 8), 24));
+}
