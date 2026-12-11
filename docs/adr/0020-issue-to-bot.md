@@ -16,7 +16,11 @@ is a draft with no tools. From the owner's side:
 - the chat cannot see the work items, and its `work_board` call failed;
 - nothing picked the issues up, and a work item has no way to start one.
 
-This note traces each of those through the code, corrects an earlier
+After reading a first draft, Brett added two requirements: "A triage bot
+should assess tickets and assign to proper bot. A user should also be able
+to create Goals directly" (sections 8 and 9).
+
+This note traces these problems and requirements through the code, corrects an earlier
 review where the code disagrees with it, and proposes changes in PR-sized
 steps. **Current** marks what the code does today; **Proposed** marks
 changes.
@@ -184,6 +188,55 @@ one.
 - The import result links to `/work-items?source=gitlab`, which shows every
   GitLab item, not this integration's items.
 
+### Handing work between bots, today
+
+- A bot has no way to pass an item to another bot. Its Workbench tools are
+  `bot_request_change`, `bot_milestone` (`mcptools/bots.go:24-37`) and
+  `workbench_reply_to_work_item` (`mcptools/workitems.go:18-28`). The reply
+  tool already shows the pattern a handoff tool would follow: the session,
+  not the arguments, picks the item, and the item must belong to the calling
+  bot in its crew (`workitems.go:53-62`). `Tools` has no handle on the
+  ingest consumer (`mcptools.go:42-61`), so a handoff tool needs one added.
+- `Consumer.Direct` does not exist yet. It is this note's proposal
+  (section 2). Today the only ways an item gets a bot are routing
+  (`consumer.go:218-258`) and Replay.
+- Each route writes a `routing_decision` row (`rule`, `outcome`, `bot`,
+  `crew_id`, `reason`, `replay`; `migrations/000004_ingestion.sql:55-66`)
+  and a `work_item.routed` audit event. A started bot also writes
+  `work_item.started` (`consumer.go:19-29, 252-253, 318-320`). Nothing
+  records which bot made a decision, because only rules make them today.
+- The ticket-triager seed is written to *not* hand off: "Suggest only;
+  never assign or close" (`agents/bots/seeds/ticket-triager.bot.yaml:8-11`).
+  Its `triggers: [tickets]` has no effect, as described above.
+- A later event on the same issue (reopened, say) is routed from scratch.
+  It would go to the default bot again, and `Consumer.start` passes the
+  thread's latest session as the one to resume (`consumer.go:261`,
+  `store/ingest.go:177-183`). `startWorkItem` uses that session when the
+  chosen bot has no run of its own for the thread (`bot/runs.go:78-89`).
+  After a handoff, a triage bot could therefore be asked to resume the
+  target bot's conversation.
+- Bot sessions spend from the crew's model key, which counts against the
+  crew's budget (`crew/clients.go:184-186`). Each bot can have its own
+  `model` (`bot` table, `000005_bots.sql:16`).
+
+### Creating goals, today
+
+- **The `CreateGoal` RPC exists** (`api/work.go:129-167`) and takes a
+  title, description, app or crew, source work item, auto-start, builder
+  phases and tasks. Who may call it:
+  - for an app, only the app's owner (`api/work.go:138-141`);
+  - for a crew, its members or a platform engineer
+    (`api/work.go:143-158`);
+  - with neither, anyone, and the goal is theirs.
+- **The web never calls it.** The Work page has a scope picker and a board,
+  but no "New goal" button (`WorkPage.tsx`). Goals appear only when a
+  builder chat plans one.
+- **The chat can already create a goal.** `work_plan` without `goalId`
+  creates one for the requester, optionally for an app the requester owns
+  (`mcptools/ledger.go:128-153`). It has no `crewId` field
+  (`ledger.go:74-82`), so a chat cannot set a crew's goal, and like
+  `work_board` it needs an app ID, not a name.
+
 ### Corrections to the earlier review
 
 | Claim | Verdict |
@@ -331,6 +384,101 @@ everything is green.
 - The pages are renamed: **Work items** becomes **Inbox**, and **Work**
   becomes **Board**. Each links to the other for the same app or crew.
 
+### 8. A triage bot that hands each item to the right bot
+
+Brett: "A triage bot should assess tickets and assign to proper bot."
+
+- **Where it sits.** Rules still come first. An item a rule claims goes
+  straight to that rule's bot. The triage bot is the integration's
+  **default bot**, so it gets everything no rule claims
+  (`consumer.go:159-177`, unchanged). A person can also choose it with
+  **Start with bot** (section 2). Triage is an ordinary bot with one more
+  tool, not a new kind of routing.
+- **The tool.** `work_item_handoff` in `mcptools/workitems.go`, registered
+  next to the reply tool. Input: `to` (a bot name, or empty for "a person
+  should decide"), `reason` (required, shown to people), and optionally
+  `ignore: true` (see open questions). Like the reply tool, the session
+  picks the item (`WorkItemForSession`). The tool calls
+  `Consumer.Direct(action = handoff)`, which means `Tools` gains an
+  `Ingest` field.
+- **What it may do.** Each rule below is checked on the server, not left
+  to the prompt:
+  - Only the item currently held by the calling bot
+    (`item.Bot == caller && item.CrewID == caller.CrewID`, as the reply
+    tool checks).
+  - Only to a bot in the **same crew** that is **active**. Draft, paused,
+    retired or unknown targets are refused, and the error names them.
+  - Only bots whose definition allows handoff: a new `spec.handoff: true`
+    flag, set by the triage template. A plain bot cannot pass work along.
+  - **Hop limit**: at most two handoffs per item, counted from
+    `routing_decision` rows whose rule starts `handoff:`. A bot cannot hand
+    to itself or to a bot that already held the item. This blocks
+    ping-pong without a new column.
+  - Handing off ends the triage bot's hold. Its later calls to
+    `work_item_handoff` or `workbench_reply_to_work_item` on the item are
+    refused.
+- **How it shows on the item.** `Direct` writes a `routing_decision` with
+  `rule = "handoff:<triage bot>"`, `bot = <target>`, and the triage bot's
+  `reason`. The item page already lists decisions and reasons
+  (`WorkItemDetailPage.tsx:164-195`), so this shows as "Routed to
+  fix-bot: looks like a regression in the export job (rule
+  handoff:triage)". The audit trail gets a new `work_item.handed_off`
+  event, with actor `bot:<triage id>` and on-behalf-of the bot owner or
+  `directed_by`, followed by the usual `work_item.started` for the target.
+  The target starts a **new** session of its own and is not given the
+  triage session.
+- **When it can't decide.** Calling it with `to` empty (or ending the
+  session without calling it) leaves the item **waiting for a person**.
+  The status goes back to `unrouted`, the crew is kept, the bot is
+  cleared, and the decision reason is the triage bot's own ("can't tell
+  whether this is docs or code; needs a person"). The item's "Why it is
+  waiting" box (section 1) shows that reason, with Start/Assign. A
+  triage run that finishes without a handoff is noticed when its
+  `bot_run` finishes. A named **fallback bot** (a field on the
+  integration) is an option, left as an open question. Waiting for a
+  person is the default because it spends nothing.
+- **Later events in the thread** go to the bot that holds the item, not
+  back to triage. Before routing a new item, the consumer checks whether
+  the thread's latest item was handed off. If it was, it routes to that
+  bot with `rule = "thread:<item id>"` and resumes only that bot's own
+  session. This also fixes the cross-bot resume described above.
+- **Budget.** Triage spends from the crew's budget like any bot. The
+  template sets a smaller model and a short prompt ("read, decide, hand
+  off, reply at most once"). The readiness check (section 3) adds
+  `crew.budget_spent` for triage as well. One import of 20 issues means 20
+  short triage sessions plus whatever the targets do, and the import
+  confirmation says so.
+- **The template** (step 7): "Triage", with `spec.handoff: true`, the
+  `work_item_handoff`, `workbench_reply_to_work_item` and `memory_recall`
+  grants, and a goal saying how it describes the crew's other bots. The
+  prompt includes each active bot's name and goal, generated when the
+  session starts so it is never stale. This is a new template. The
+  existing ticket-triager seed is suggest-only, and changing that is a
+  decision, not a fix.
+
+### 9. People create goals directly
+
+Brett: "A user should also be able to create Goals directly."
+
+- **"New goal" on the Work board.** It takes a title, a description, and
+  the board's current scope (app or crew) prefilled. Options: "Plan it
+  with the builder" (builder phases), or one task for a chosen active bot
+  in the crew, or start empty and add tasks later. Auto-start is off by
+  default. This calls the existing `CreateGoal`, so no server change is
+  needed for the first version.
+- **Who may create.** The same rules `CreateGoal` already applies: an
+  app's goals by its owner, a crew's goals by its members (and platform
+  engineers), and personal goals by anyone. For linked apps (section 5),
+  the owner question is open question 3.
+- **From chat.** Extend `work_plan` instead of adding a second create
+  tool. Add `crewId`, accept an app name as well as an ID, and say in the
+  tool description that it is how a person's request becomes a goal. The
+  same checks apply as in `CreateGoal` (crew membership is checked against
+  the requester, `c.CreatorID`).
+- **Plan as a goal** (section 7, step 11) becomes the same form, opened
+  from a work item, with `source_work_item_id`, the item's crew and app
+  prefilled. The board then links back to the item.
+
 ### What stays the same
 
 - Routing rules stay in Git and reviewed (ADR 0009). The in-app controls
@@ -354,44 +502,62 @@ Each step is about one PR. "After" says what a person can do once it lands.
    "Activate" inline when the person owns the bot. *After:* a default bot
    that cannot run can no longer be chosen without warning. No
    dependencies.
-3. **Start / Assign / Ignore on one item.** `Consumer.Direct`, three RPCs,
+3. **New goal on the Work board.** A form over the existing `CreateGoal`,
+   scoped to the board's app or crew, with builder phases, one bot task,
+   or an empty goal. Permissions are the ones `CreateGoal` already checks.
+   *After:* Brett creates a goal for an app or a crew from the board
+   without starting a chat. No dependencies (web only).
+4. **Start / Assign / Ignore on one item.** `Consumer.Direct`, three RPCs,
    buttons for crew maintainers, and audit events. *After:* a maintainer
    starts any waiting item with an active bot from the item page. Depends
    on 2 for the active-only picker (or ships its own filter).
-4. **Bulk actions.** Multi-select on Work items, plus "Start all waiting
+5. **Bulk actions.** Multi-select on Work items, plus "Start all waiting
    items from this integration". *After:* the 20 imported issues start in
-   one action. Depends on 3.
-5. **Readiness checklist.** The `GetReadiness` RPC and panels on the
+   one action. Depends on 4.
+6. **Readiness checklist.** The `GetReadiness` RPC and panels on the
    integration, crew and bot pages. The item page reuses it from step 1.
    The `bot.agent_missing` check needs a kagent Agent lookup. *After:*
    every page says what is blocking and how to fix it. Depends on 1.
-6. **New bot from a template.** Template picker over `CreateBot`, a Tools
+7. **New bot from a template.** Template picker over `CreateBot`, a Tools
    picker from crew grants, and the Triggers text box replaced by the
-   computed "Takes work from" line. *After:* a working triage bot is a
-   form, not a YAML paste. No hard dependency. Best after 5, so the
-   checklist can link to it.
-7. **Link a project as an app.** The migration (`app.origin`,
+   computed "Takes work from" line. Templates: triage (with
+   `spec.handoff: true`, though it can't hand off until step 8), fix,
+   docs, CI watcher, MR reviewer, dependency maintainer, on-call.
+   *After:* a working bot is a form, not a YAML paste. No hard dependency.
+   Best after 6, so the checklist can link to it.
+8. **Triage hands off.** The `work_item_handoff` tool, `Direct(handoff)`
+   with the same-crew, active-only, `spec.handoff` and hop-limit checks,
+   the `work_item.handed_off` audit event, the "waiting for a person" path,
+   and thread stickiness (later events go to the bot that holds the item).
+   Triage gets the crew's active bots in its prompt. *After:* Brett sets
+   the triage bot as the integration's default. Each new or imported
+   issue is assessed and passed to the right bot, or left waiting with
+   the triage bot's reason. Depends on 4 (`Direct`) and 7 (template).
+9. **Link a project as an app.** The migration (`app.origin`,
    `integration.app_id`, `work_item.app_id` + backfill), `registry.Link`,
    "Link a project" and "Make this an app", and the app Inbox tab.
    *After:* workbench-sample appears in Apps with its 20 issues as its
    inbox. Depends on 1 for the `integration_id` plumbing.
-8. **Chat tools.** `workbench_list_apps`, `work_items_list`, `work_board`
-   by name with a better error, then `work_item_start` and
-   `work_item_ignore`. *After:* "what's open on workbench-sample?" works in
-   chat, and so does "start the triage bot on #12". Read tools depend on
-   7. Action tools depend on 3.
-9. **Plan as a goal.** An item action that calls `CreateGoal` with
-   `source_work_item_id`, a `ListGoals` filter by source item, and
-   cross-links between Inbox and Board. *After:* a ticket that needs
-   building becomes a tracked goal on the app's board, and the item shows
-   its progress. Depends on 7 for `app_id`.
-10. **Read-only Routing page** with a dry run for one item. *After:*
-    people can see which rule or default would take an item before
-    replaying, without reading YAML. No dependencies.
-11. **One guided setup.** Connect project → crew → bot from template →
-    default bot → import, with the checklist as its last screen. This
-    combines 2, 5, 6 and 7. *After:* the setup takes one sitting from one
-    entry point.
+10. **Chat tools.** `workbench_list_apps`, `work_items_list`, `work_board`
+    by name with a better error, `work_plan` with `crewId` and app names,
+    then `work_item_start` and `work_item_ignore`. *After:* "what's open
+    on workbench-sample?", "start the triage bot on #12" and "make a goal
+    for the E2E crew to fix flaky tests" all work in chat. Read tools
+    depend on 9. Action tools depend on 4. `work_plan` changes have no
+    dependency.
+11. **Plan as a goal.** The step 3 form opened from a work item with
+    `source_work_item_id` prefilled, a `ListGoals` filter by source item,
+    and cross-links between Inbox and Board. *After:* a ticket that needs
+    building becomes a tracked goal on the app's board, and the item shows
+    its progress. Depends on 3, and on 9 for `app_id`.
+12. **Read-only Routing page** with a dry run for one item. It shows
+    handoffs as well as rules. *After:* people can see which rule, default
+    or triage bot would take an item, without reading YAML. Depends on 8
+    only for showing handoffs.
+13. **One guided setup.** Connect project → crew → triage bot and worker
+    bots from templates → triage as default → import, with the checklist
+    as its last screen. This combines 2, 6, 7, 8 and 9. *After:* the setup
+    takes one sitting from one entry point.
 
 ### What Brett can do today, with no code
 
@@ -399,7 +565,9 @@ Open the integration → **Edit** → choose a default bot. First make
 `e2e-triage-bot` work: set a real kagent Agent in its definition, check
 that the crew has tool grants and is provisioned, then **Activate** it. A
 platform engineer then replays each of the 20 items. Running the import
-again will not route them, because they already exist.
+again will not route them, because they already exist. Today the bot can
+only comment on the issues. It cannot pass them to another bot until step
+8 lands.
 
 ## Open questions for Brett
 
@@ -410,18 +578,30 @@ again will not route them, because they already exist.
 3. **Linked apps' owner:** one person (as today), or the crew? `work_board`
    and `CreateGoal` check `app.owner_id` (`mcptools.go:112`,
    `api/work.go:138-141`), so crew-owned apps would change those checks.
+   That also decides who may create goals for a linked app.
 4. **Should a linked app be able to deploy** through Workbench (preview,
    promotion) later, or stay an inbox and a board only?
-5. **Should a newly imported batch auto-start** when a default bot exists
-   (as today), or always land waiting and need a bulk Start? With 20 or
-   more issues, auto-start can mean many sessions at once.
-6. **Triggers:** drop the field from the bot definition, or give it a
-   meaning (for example, the integrations it is default for)?
-7. **Per-integration filters** (for example, "only issues labelled
-   `bot`") kept in the database and set by crew maintainers: acceptable
-   next to Git-reviewed rules, or do all filters belong in the rules file?
-8. **Naming:** do "Inbox" and "Board" read better than "Work items" and
-   "Work"?
+5. **Import with triage as default:** triage every imported issue at once,
+   or in batches (for example, five sessions at a time)? Your request means
+   imports should start triage automatically. The open part is how fast.
+6. **Hop limit:** is two handoffs per item right, or should triage → worker
+   be the only hop allowed (workers may not hand on)?
+7. **May triage ignore or close items**, or only assign them and leave
+   them waiting? Ignoring is cheaper. Closing changes GitLab, and the
+   ticket-triager seed currently forbids it.
+8. **When triage can't decide:** always wait for a person (as proposed),
+   or go to a named fallback bot set on the integration?
+9. **Triage's reply on the issue:** should it post a public "handed to X
+   because ..." comment in GitLab, or record the reason only in
+   Workbench?
+10. **Triggers:** drop the field from the bot definition, or give it a
+    meaning (for example, the integrations it is default for, or the
+    bots a triage bot may hand to)?
+11. **Per-integration filters** (for example, "only issues labelled
+    `bot`") kept in the database and set by crew maintainers: acceptable
+    next to Git-reviewed rules, or does triage make them unnecessary?
+12. **Naming:** do "Inbox" and "Board" read better than "Work items" and
+    "Work"?
 
 ## Consequences
 
@@ -431,5 +611,8 @@ again will not route them, because they already exist.
 - `work_item` gets one column and `app` gets one. Apps are no longer always
   built by Workbench, so code that assumes a scaffold or builder session
   has to check `origin`.
+- Bots can now move work between themselves. That is limited to the same
+  crew, active bots, bots marked for handoff, and two hops, and each hop is
+  a routing decision that people can read.
 - The chat gets its first tools that act on work items as the requester.
   They need the same permission checks as the UI, tested on both paths.
