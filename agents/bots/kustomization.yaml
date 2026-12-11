@@ -2,17 +2,25 @@
 # software factory's Triage, Implementer and Docs writer (ADR 0021). The
 # ticket triager is retiring: Triage replaces it once Triage can hand off.
 #
-#   kubectl apply -k agents/bots/
+# deploy/gcp/up.sh bots (and builder) applies it to every active crew's
+# namespace (crew-<slug>): it renders this pack, moves every object into
+# that namespace and applies it, so the objects here name crew-pilot only as
+# a placeholder. Every reference inside the pack is by local name, and must
+# stay so. By hand, for one crew:
 #
-# Each crew has its own namespace (crew-<slug>); this pack targets the pilot
-# crew, crew-pilot. For another crew, overlay it with `namespace: crew-<slug>`
-# and change `agent:` in the seeds to match. The namespace must already hold
-# the ModelConfig workbench-gemini, the Harness kagent-default and the
-# RemoteMCPServers the templates bind (workbench-api, gitlab-mcp, build-mcp,
-# cloudrun-mcp, jira-mcp), as the crews workstream provisions them. The
-# server writes workbench-gemini (crews.liteLLM.agentModel): it calls the
-# model gateway with the crew's key, so the bots' calls are metered and stop
-# at the crew's budget (ADR 0019, phase 0).
+#   kubectl kustomize agents/bots | sed 's/namespace: crew-pilot$/namespace: crew-<slug>/' | kubectl apply -f -
+#
+# The seeds' `agent:` is a full namespace/name, which ImportBot keeps as
+# written: change crew-pilot/ to the crew's namespace before importing.
+#
+# The phase applies a bot only where the namespace holds what it names: the
+# ModelConfig workbench-gemini, the Harness kagent-default and the
+# RemoteMCPServers its template binds (workbench-api, gitlab-mcp, build-mcp,
+# cloudrun-mcp, jira-mcp); otherwise it says what is missing and goes on.
+# The server writes workbench-gemini (crews.liteLLM.agentModel): it calls
+# the model gateway with the crew's key, so the bots' calls are metered and
+# stop at the crew's budget (ADR 0019, phase 0). The crew provisioner does
+# not create the Harness or the RemoteMCPServers yet.
 #
 # The manifests only define the agents. A bot exists in Workbench once its
 # record is imported (BotService.ImportBot with seeds/<name>.bot.yaml), and
