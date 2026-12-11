@@ -1,0 +1,297 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// IntegrationService connects a ticket tracker, a GitLab project or an alert
+// source to Workbench from inside the app (ADR 0017): paste a Jira or GitLab
+// URL, choose the crew (and bot) its work goes to, and Workbench checks
+// access, adds the webhook where it can, and otherwise shows exactly what to
+// paste where.
+//
+// Each integration has its own webhook address and secret, so a source can
+// be added, rotated or removed without touching the deployment. Platform
+// engineers manage any integration; a crew's maintainers manage their crew's;
+// members see their crews' integrations without secrets.
+service IntegrationService {
+  // ParseIntegrationURL reads a pasted URL and says what it points at. It
+  // changes nothing and calls nothing; anyone signed in may use it.
+  rpc ParseIntegrationURL(ParseIntegrationURLRequest) returns (ParseIntegrationURLResponse);
+  rpc CreateIntegration(CreateIntegrationRequest) returns (CreateIntegrationResponse);
+  rpc GetIntegration(GetIntegrationRequest) returns (GetIntegrationResponse);
+  rpc ListIntegrations(ListIntegrationsRequest) returns (ListIntegrationsResponse);
+  // UpdateIntegration changes the name, routing, credential or whether it is
+  // enabled. The webhook address and secret stay the same.
+  rpc UpdateIntegration(UpdateIntegrationRequest) returns (UpdateIntegrationResponse);
+  // RotateWebhookSecret issues a new webhook address and secret; the old ones
+  // stop working at once. A webhook Workbench added is updated to match.
+  rpc RotateWebhookSecret(RotateWebhookSecretRequest) returns (RotateWebhookSecretResponse);
+  // GetWebhookSetup shows the webhook address and secret again, to managers,
+  // and records that it was shown.
+  rpc GetWebhookSetup(GetWebhookSetupRequest) returns (GetWebhookSetupResponse);
+  // TestIntegration checks the stored credential against the source and,
+  // where the source can, asks it to send a test delivery. Checks that do
+  // not apply (no token: manual setup) are skipped, not failed.
+  rpc TestIntegration(TestIntegrationRequest) returns (TestIntegrationResponse);
+  // SendSampleWorkItem publishes a synthetic work item, marked as a sample,
+  // through the same queue, routing rules and default bot as a real
+  // delivery on this integration's address, so the path can be tried
+  // without the source. Managers only; audited. It does not turn the
+  // integration Connected.
+  rpc SendSampleWorkItem(SendSampleWorkItemRequest) returns (SendSampleWorkItemResponse);
+  // DeleteIntegration stops accepting its deliveries, removes a webhook
+  // Workbench added (best effort) and forgets the credential. Work items it
+  // brought in stay.
+  rpc DeleteIntegration(DeleteIntegrationRequest) returns (DeleteIntegrationResponse);
+}
+
+enum IntegrationKind {
+  INTEGRATION_KIND_UNSPECIFIED = 0;
+  // A GitLab project (gitlab.com or self-managed): pipeline, merge request
+  // and issue events.
+  INTEGRATION_KIND_GITLAB = 1;
+  // A Jira project (Cloud or Data Center): issue events.
+  INTEGRATION_KIND_JIRA = 2;
+  // A Cloud Monitoring webhook notification channel.
+  INTEGRATION_KIND_CLOUD_MONITORING = 3;
+  // A Grafana webhook contact point.
+  INTEGRATION_KIND_GRAFANA = 4;
+}
+
+enum IntegrationStatus {
+  INTEGRATION_STATUS_UNSPECIFIED = 0;
+  // Created; no delivery has arrived yet.
+  INTEGRATION_STATUS_WAITING = 1;
+  // Deliveries arrive.
+  INTEGRATION_STATUS_CONNECTED = 2;
+  // Something needs a person: a credential stopped working, a webhook
+  // could not be added. status_detail says what.
+  INTEGRATION_STATUS_NEEDS_ATTENTION = 3;
+  // Turned off: deliveries are refused.
+  INTEGRATION_STATUS_DISABLED = 4;
+}
+
+enum WebhookMode {
+  WEBHOOK_MODE_UNSPECIFIED = 0;
+  // Workbench added the webhook at the source with the credential.
+  WEBHOOK_MODE_AUTOMATIC = 1;
+  // A person adds it, from the setup Workbench shows.
+  WEBHOOK_MODE_MANUAL = 2;
+}
+
+message Integration {
+  string id = 1;
+  IntegrationKind kind = 2;
+  string name = 3;
+  // The URL as pasted.
+  string url = 4;
+  // The source's base address: https://acme.atlassian.net, https://gitlab.com.
+  string base_url = 5;
+  // What in the source: a GitLab project path (group/sub/project) or a Jira
+  // project key. Empty for alert sources.
+  string target = 6;
+  // The crew whose bots take this integration's work; empty means routing
+  // rules alone decide.
+  string crew_id = 7;
+  // The bot in that crew that takes work no routing rule claims; empty
+  // leaves such work unrouted.
+  string default_bot = 8;
+  // Whether a credential is stored, and a hint of which (the account and
+  // the token's last four characters). The credential is never returned.
+  bool has_credential = 9;
+  string credential_hint = 10;
+  WebhookMode webhook_mode = 11;
+  IntegrationStatus status = 12;
+  string status_detail = 13;
+  // The address the source posts to (without any secret in it, except for
+  // Cloud Monitoring, whose token is part of the URL: see WebhookSetup).
+  string webhook_url = 14;
+  google.protobuf.Timestamp last_delivery_at = 15;
+  Person created_by = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+  // Whether the caller may change it and see its webhook secret.
+  bool can_manage = 19;
+}
+
+// WebhookSetup is what to configure at the source.
+message WebhookSetup {
+  // The full address to paste (for Cloud Monitoring it includes the
+  // auth_token).
+  string url = 1;
+  // The secret to paste: GitLab's secret token, Jira's and Grafana's HMAC
+  // secret, Cloud Monitoring's token.
+  string secret = 2;
+  // Where at the source to paste it, when Workbench knows: the project's
+  // webhooks page, Jira's WebHooks administration page.
+  string source_settings_url = 3;
+  // Short numbered steps for a person, in the source's own words.
+  repeated string steps = 4;
+  // Whether Workbench added the webhook itself (then the steps are only for
+  // reference).
+  bool added_automatically = 5;
+}
+
+// IntegrationCredential is write-only: it is used to check access, add the
+// webhook and (Jira) poll for missed events, stored encrypted, and never
+// returned.
+message IntegrationCredential {
+  // Jira Cloud: the account's email address (basic auth with an API
+  // token). Empty for a GitLab token or a Jira Data Center personal access
+  // token.
+  string username = 1;
+  // A GitLab project, group or personal access token (api scope, Maintainer
+  // to add webhooks), or a Jira API token / PAT.
+  string token = 2;
+}
+
+message ParseIntegrationURLRequest {
+  string url = 1;
+  // Optional: the kind the person chose, for addresses that do not say
+  // (a self-managed GitLab or Jira on a company domain).
+  IntegrationKind kind = 2;
+}
+
+message ParseIntegrationURLResponse {
+  IntegrationKind kind = 1;
+  string base_url = 2;
+  string target = 3;
+  // A suggested name: the project's path or key.
+  string suggested_name = 4;
+  // Why the URL cannot be used, for the person; empty when it can.
+  string problem = 5;
+  // What a credential is needed for with this kind, and what it must allow.
+  string credential_help = 6;
+}
+
+message CreateIntegrationRequest {
+  IntegrationKind kind = 1;
+  // The URL as pasted; required for GitLab and Jira.
+  string url = 2;
+  string name = 3;
+  string crew_id = 4;
+  string default_bot = 5;
+  IntegrationCredential credential = 6;
+  // Try to add the webhook at the source with the credential. When it
+  // cannot, the integration is still created, in manual mode.
+  bool add_webhook = 7;
+}
+
+message CreateIntegrationResponse {
+  Integration integration = 1;
+  WebhookSetup setup = 2;
+}
+
+message GetIntegrationRequest {
+  string id = 1;
+}
+
+message GetIntegrationResponse {
+  Integration integration = 1;
+}
+
+message ListIntegrationsRequest {
+  string crew_id = 1;
+  IntegrationKind kind = 2;
+  PageRequest page = 3;
+}
+
+message ListIntegrationsResponse {
+  repeated Integration integrations = 1;
+  PageResponse page = 2;
+}
+
+message UpdateIntegrationRequest {
+  string id = 1;
+  // Fields to change; the rest stay. Use the field names of Integration
+  // ("name", "crew_id", "default_bot", "enabled") and "credential".
+  repeated string update_mask = 2;
+  string name = 3;
+  string crew_id = 4;
+  string default_bot = 5;
+  bool enabled = 6;
+  // Replaces the stored credential; an empty token forgets it.
+  IntegrationCredential credential = 7;
+}
+
+message UpdateIntegrationResponse {
+  Integration integration = 1;
+}
+
+message RotateWebhookSecretRequest {
+  string id = 1;
+}
+
+message RotateWebhookSecretResponse {
+  Integration integration = 1;
+  WebhookSetup setup = 2;
+}
+
+message GetWebhookSetupRequest {
+  string id = 1;
+}
+
+message GetWebhookSetupResponse {
+  WebhookSetup setup = 1;
+}
+
+message TestIntegrationRequest {
+  string id = 1;
+}
+
+// IntegrationCheckState is how one check of a test ended, and how the test
+// as a whole did.
+enum IntegrationCheckState {
+  INTEGRATION_CHECK_STATE_UNSPECIFIED = 0;
+  INTEGRATION_CHECK_STATE_PASSED = 1;
+  INTEGRATION_CHECK_STATE_FAILED = 2;
+  // Not applicable: no token is stored (manual setup), or Workbench holds
+  // no credential for the source. Not a failure. As an outcome: every check
+  // was skipped.
+  INTEGRATION_CHECK_STATE_SKIPPED = 3;
+}
+
+message IntegrationCheck {
+  IntegrationCheckState state = 1;
+  // For the person: "Project OPS is visible", "Token checks skipped (no
+  // token: manual setup)".
+  string message = 2;
+}
+
+message TestIntegrationResponse {
+  // Whether no check failed. Skipped checks are not failures.
+  bool ok = 1;
+  // One line per check, for the person: "Signed in to Jira as ops-bot",
+  // "Project OPS is visible", "GitLab sent a test pipeline event". The same
+  // messages as checks, for older clients.
+  repeated string results = 2;
+  Integration integration = 3;
+  // The checks, each with whether it passed, failed or was skipped.
+  repeated IntegrationCheck checks = 4;
+  // Failed if any check failed; passed if none failed and one passed;
+  // skipped if every check was skipped.
+  IntegrationCheckState outcome = 5;
+}
+
+message SendSampleWorkItemRequest {
+  string id = 1;
+}
+
+message SendSampleWorkItemResponse {
+  // The sample's title, as it will appear on the Work items page.
+  string title = 1;
+  // The sample's dedupe key and external ID, to find it.
+  string dedupe_key = 2;
+  string external_id = 3;
+  Integration integration = 4;
+}
+
+message DeleteIntegrationRequest {
+  string id = 1;
+}
+
+message DeleteIntegrationResponse {}

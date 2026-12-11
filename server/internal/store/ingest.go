@@ -62,18 +62,20 @@ type WorkItem struct {
 	LastError     string
 	ReceivedAt    time.Time
 	UpdatedAt     time.Time
+	// IntegrationID is the integration it came through (ADR 0017), if any.
+	IntegrationID string
 }
 
 const workItemColumns = `id, source, kind, state, external_id, dedupe_key, thread_key, title, body, links, reporter, directed_by, labels,
 	component, project, pipeline, alert_name, reply_to, raw_payload_ref, crew_id, bot, session_id, status, attempts, last_error,
-	received_at, updated_at`
+	received_at, updated_at, integration_id`
 
 func scanWorkItem(row pgx.Row) (WorkItem, error) {
 	var w WorkItem
 	var reply []byte
 	err := row.Scan(&w.ID, &w.Source, &w.Kind, &w.State, &w.ExternalID, &w.DedupeKey, &w.ThreadKey, &w.Title, &w.Body, &w.Links, &w.Reporter,
 		&w.DirectedBy, &w.Labels, &w.Component, &w.Project, &w.Pipeline, &w.AlertName, &reply, &w.RawPayloadRef, &w.CrewID, &w.Bot,
-		&w.SessionID, &w.Status, &w.Attempts, &w.LastError, &w.ReceivedAt, &w.UpdatedAt)
+		&w.SessionID, &w.Status, &w.Attempts, &w.LastError, &w.ReceivedAt, &w.UpdatedAt, &w.IntegrationID)
 	if err == nil && len(reply) > 0 {
 		err = json.Unmarshal(reply, &w.ReplyTo)
 	}
@@ -114,11 +116,11 @@ func (s *Store) ReceiveWorkItem(ctx context.Context, w WorkItem, payload []byte)
 	err = s.tx(ctx, func(tx pgx.Tx) error {
 		out, err = scanWorkItem(tx.QueryRow(ctx, `
 			INSERT INTO work_item (id, source, kind, state, external_id, dedupe_key, thread_key, title, body, links, reporter, directed_by, labels,
-				component, project, pipeline, alert_name, reply_to, raw_payload_ref, crew_id, bot, status, received_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+				component, project, pipeline, alert_name, reply_to, raw_payload_ref, crew_id, bot, status, received_at, integration_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
 			ON CONFLICT (dedupe_key) DO NOTHING RETURNING `+workItemColumns,
 			w.ID, w.Source, w.Kind, w.State, w.ExternalID, w.DedupeKey, w.ThreadKey, w.Title, w.Body, w.Links, w.Reporter, w.DirectedBy, w.Labels,
-			w.Component, w.Project, w.Pipeline, w.AlertName, reply, w.RawPayloadRef, w.CrewID, w.Bot, w.Status, w.ReceivedAt))
+			w.Component, w.Project, w.Pipeline, w.AlertName, reply, w.RawPayloadRef, w.CrewID, w.Bot, w.Status, w.ReceivedAt, w.IntegrationID))
 		if errors.Is(err, ErrNotFound) {
 			out, err = scanWorkItem(tx.QueryRow(ctx, `SELECT `+workItemColumns+` FROM work_item WHERE dedupe_key = $1`, w.DedupeKey))
 			return err

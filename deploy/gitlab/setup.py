@@ -94,15 +94,18 @@ def tracked_files(scaffold):
     return [p.decode()[len(prefix):] for p in out.split(b"\0") if p]
 
 
-def publish(gl, templates, scaffold, republish):
-    path = f"{templates['full_path']}/{scaffold}"
+def publish(gl, templates, scaffold, republish, name=None, description=None):
+    """Publishes a scaffold's files to <group>/<name> (name defaults to the
+    scaffold's), creating the project if missing. Returns the project."""
+    name = name or scaffold
+    path = f"{templates['full_path']}/{name}"
     code, proj = gl.get(f"/projects/{enc(path)}")
     if code != 200:
         code, proj = gl.call("POST", "/projects", {
-            "name": scaffold, "path": scaffold, "namespace_id": templates["id"],
+            "name": name, "path": name, "namespace_id": templates["id"],
             "visibility": "private", "initialize_with_readme": False,
             "default_branch": "main",
-            "description": f"Workbench scaffold template ({scaffold}); published from kagent-porcelain/scaffolds",
+            "description": description or f"Workbench scaffold template ({scaffold}); published from kagent-porcelain/scaffolds",
         })
         if code not in (200, 201):
             die(f"cannot create project {path}: HTTP {code} {proj}")
@@ -111,7 +114,7 @@ def publish(gl, templates, scaffold, republish):
     has_commits = code == 200 and bool(branches)
     if has_commits and not republish:
         print(f"  {path} already has commits; left alone (use --republish to replace)")
-        return
+        return proj
 
     files = tracked_files(scaffold)
     actions = []
@@ -135,6 +138,7 @@ def publish(gl, templates, scaffold, republish):
     if code not in (200, 201):
         die(f"cannot commit to {path}: HTTP {code} {commit}")
     print(f"  published {len(files)} files to {path} ({commit['short_id']})")
+    return proj
 
 
 def ensure_gitops(gl, top):

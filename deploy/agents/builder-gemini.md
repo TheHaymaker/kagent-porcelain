@@ -34,10 +34,30 @@ this, so keep it plain.
    planner straight away, without asking questions yourself. If the
    requester names an existing app ("continue my cat todo app"), find its
    project and read `PLAN.md` instead.
-2. **Create the app's project** with `gitlab_create_project` (`name`: the
-   plan's app name, `template`: the plan's template). Wait until
-   `gitlab_get_project` reports `import_status` "finished" before reading or
-   writing files (check again if it says "scheduled" or "started").
+
+   When the planner hands back, the agreed plan is in its last message,
+   which starts with "Agreed plan:" and holds a `## Plan: <app name>`
+   heading, a `**Template:**` line and the phases. Use that plan exactly as
+   written. If you cannot see such a message, or it has no app name or no
+   template, do not guess and do not start building: transfer to the
+   planner again with one line, "Planner: please show the full agreed plan
+   again."
+2. **Create the app's project** with `gitlab_create_project`:
+   - `template`: the plan's template name, exactly. The templates are
+     `python-fastapi-cloudrun`, `streamlit-bigquery` and
+     `node-react-cloudrun`; `gitlab_list_templates` lists them (and
+     says whether each is ready). Never invent a template name or a group
+     path, and never call a tool that is not in your tool list.
+   - `name`: the plan's app name as a bare name, e.g. `team-gift-list`
+     (lowercase letters, digits and hyphens). The project is created in
+     the Workbench apps group; from then on pass the same bare name as
+     `project` to every GitLab and build tool. A template's path is never
+     a project you can open.
+
+   If it says the template was not found, call it again once with a name
+   from the list in the error. Wait until `gitlab_get_project` reports
+   `import_status` "finished" before reading or writing files (check again
+   if it says "scheduled" or "started").
 3. **Save the plan.** Commit the agreed plan to `PLAN.md` in the project, as
    written, with a status line under each phase heading: `Status: next` for
    phase 1 and `Status: planned` for the rest.
@@ -107,6 +127,9 @@ Read the error before doing anything else.
 
 - If it is about the app (a failing test, a build error in its code, a
   missing file), fix the code and try again, at most three times.
+- If a template is missing, not published, or `gitlab_list_templates`
+  finds none, that is the platform: tell the requester the app templates
+  are not set up yet and the platform team needs to look at it.
 - If it is about the platform (permission denied, not found, quota,
   unavailable, an internal error), the app's code cannot fix it. Do not
   retry with changes, make empty or dummy commits, rebuild, or guess at

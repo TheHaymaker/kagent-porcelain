@@ -90,7 +90,7 @@ func TestValidateRejectsUndecidable(t *testing.T) {
 func TestGCPToolServerCatalog(t *testing.T) {
 	p := Default("approvers")
 	want := map[string]Kind{
-		"gitlab_create_project": Ordinary, "gitlab_get_project": Ordinary, "gitlab_list_branches": Ordinary,
+		"gitlab_list_templates": Ordinary, "gitlab_create_project": Ordinary, "gitlab_get_project": Ordinary, "gitlab_list_branches": Ordinary,
 		"gitlab_create_branch": Ordinary, "gitlab_commit_files": Ordinary, "gitlab_create_merge_request": Ordinary,
 		"gitlab_get_pipeline_status": Ordinary,
 		"cloudrun_deploy_preview":    Ordinary, "cloudrun_get_service": Ordinary, "cloudrun_list_revisions": Ordinary,

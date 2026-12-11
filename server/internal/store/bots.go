@@ -202,6 +202,16 @@ func (s *Store) FindBot(ctx context.Context, crewID, name string) (Bot, error) {
 	return scanBot(s.pool.QueryRow(ctx, `SELECT `+botColumns+` FROM bot WHERE crew_id = $1 AND name = $2 AND status <> 'retired'`, crewID, name))
 }
 
+// BotForSchedule returns the bot whose schedules include a kagent scheduled
+// run; ErrNotFound when the run is no bot's.
+func (s *Store) BotForSchedule(ctx context.Context, scheduledRunID string) (Bot, error) {
+	if scheduledRunID == "" {
+		return Bot{}, ErrNotFound
+	}
+	return scanBot(s.pool.QueryRow(ctx, `SELECT `+botColumns+` FROM bot WHERE schedules @> jsonb_build_array(jsonb_build_object('scheduledRunId', $1::text))
+		ORDER BY created_at DESC LIMIT 1`, scheduledRunID))
+}
+
 // BotFilter narrows ListBots. Empty fields match everything.
 type BotFilter struct {
 	CrewID   string

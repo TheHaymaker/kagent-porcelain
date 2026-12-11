@@ -473,6 +473,7 @@ replaces an older queued one.
 | `expose` / `unexpose` | Static IP, Cloud Armor, Identity Platform domains, browser key, Ingress with managed certificate |
 | `gitlab-find`, `gitlab-check` | Read-only GitLab diagnostics |
 | `gitlab-setup`, `gitlab-republish` | GitLab groups and template projects |
+| `gitlab-sample` | A sample app project (`<group>/apps/workbench-sample`, from `python-fastapi-cloudrun`) with about twenty issues, for trying GitLab integration and ingestion (`deploy/gitlab/sample.py`) |
 | `tools` | Builds repository, staging bucket, service accounts, grants, Firestore, IAP, tool servers |
 | `builder` | Agent prompts ConfigMap, AgentTemplates and the builder Agent |
 | `web-check`, `tools-check` | Read-only diagnostics (§8) |

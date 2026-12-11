@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { Bot as BotIcon, Upload } from "lucide-react";
+import { AlertTriangle, Bot as BotIcon, Upload } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -116,6 +116,47 @@ export function BotsPage() {
   );
 }
 
+/** A minimal bot definition, shaped like the seeds in agents/bots/seeds. */
+const EXAMPLE_BOT = `apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: ticket-triager
+  displayName: Ticket triager
+spec:
+  goal: Triage new tickets, suggest a priority and an owner, and say why.
+  agent: crew-pilot/ticket-triager
+  memoryScope: bot
+`;
+
+/**
+ * Splits a definition error into its lead line and the problems the server
+ * lists under it, one per "- " line.
+ */
+function definitionProblems(message: string): { lead: string; problems: string[] } {
+  const [lead, ...rest] = message.split("\n- ");
+  return { lead: (lead ?? "").trim(), problems: rest.map((p) => p.trim()).filter(Boolean) };
+}
+
+function ImportProblems({ message }: { message: string }) {
+  const { lead, problems } = definitionProblems(message);
+  if (problems.length === 0) return <ErrorBanner message={message} />;
+  return (
+    <div className="banner banner-danger" role="alert">
+      <AlertTriangle size={18} aria-hidden />
+      <div>
+        <p>{lead.replace(/:$/, ".")} Fix these, then import again:</p>
+        <ul className="import-problems">
+          {problems.map((p) => (
+            <li key={p} className="mono small">
+              {p}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function ImportBotDialog({ open, onClose, crews }: { open: boolean; onClose: () => void; crews: Crew[] }) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -165,7 +206,7 @@ function ImportBotDialog({ open, onClose, crews }: { open: boolean; onClose: () 
         An exported bot carries its definition and lesson references, never memory, transcripts or credentials. It arrives as a draft you own; nothing runs until
         you activate it.
       </p>
-      {error && <ErrorBanner message={error} />}
+      {error && <ImportProblems message={error} />}
       <Field label="Crew">
         {(id) => (
           <Select id={id} value={crewId} onChange={(e) => setCrewId(e.target.value)}>
@@ -178,6 +219,17 @@ function ImportBotDialog({ open, onClose, crews }: { open: boolean; onClose: () 
           </Select>
         )}
       </Field>
+      <details className="import-example">
+        <summary>See an example</summary>
+        <p className="muted small">
+          The least a bot needs: <code>apiVersion</code> <code>workbench.dev/v1</code>, <code>kind</code> <code>Bot</code>, a <code>metadata.name</code>, a{" "}
+          <code>spec.goal</code> and the kagent Agent it runs as in <code>spec.agent</code>, as namespace/name.
+        </p>
+        <pre className="mono small">{EXAMPLE_BOT}</pre>
+        <Button size="sm" variant="ghost" onClick={() => setDocument(EXAMPLE_BOT)}>
+          Use this example
+        </Button>
+      </details>
       <Field label="Exported bot" hint="YAML or JSON, as Export produces it.">
         {(id, hintId) => (
           <TextArea id={id} rows={8} value={document} onChange={(e) => setDocument(e.target.value)} aria-describedby={hintId} className="mono" spellCheck={false} />

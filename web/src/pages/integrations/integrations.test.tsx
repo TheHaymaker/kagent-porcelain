@@ -1,0 +1,285 @@
+/**
+ * Integrations (ADR 0017) over the mock world: the URL step's live reading,
+ * the result in both webhook modes, what managers and members are offered,
+ * and the page when the deployment has no integrations configured.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { setApiTransport } from "@/api/transport";
+import { StaticAuthProvider } from "@/auth/AuthContext";
+import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
+import { IntegrationCheckSchema, IntegrationCheckState, IntegrationKind, IntegrationService } from "@/gen/workbench/v1/integrations_pb";
+import { createMockTransport } from "@/mock/transport";
+import { parseIntegrationUrl } from "@/mock/integrations";
+import { resetMockWorld } from "@/mock/world";
+import { applyPersona } from "@/mock/persona";
+import { useServices } from "@/test/render";
+import { ToastProvider } from "@/ui/Toast";
+import { describeParse, summarizeTest } from "@/integrations/logic";
+import { IntegrationsPage } from "./IntegrationsPage";
+import { IntegrationDetailPage } from "./IntegrationDetailPage";
+
+afterEach(() => {
+  setApiTransport(undefined);
+  vi.restoreAllMocks();
+});
+
+function renderPage(path: string, persona: "requester" | "platform" = "requester", mock = true) {
+  const world = resetMockWorld(0);
+  applyPersona(world, persona);
+  if (mock) setApiTransport(createMockTransport(world));
+  const me = create(GetMeResponseSchema, { person: world.me, roles: world.roles });
+  return render(
+    <StaticAuthProvider me={me}>
+      <ToastProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/integrations" element={<IntegrationsPage />} />
+            <Route path="/integrations/:integrationId" element={<IntegrationDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>
+    </StaticAuthProvider>,
+  );
+}
+
+async function openAdd() {
+  fireEvent.click(await screen.findByRole("button", { name: "Add integration" }));
+  return screen.getByRole("dialog", { hidden: true });
+}
+
+function typeUrl(dialog: HTMLElement, url: string) {
+  fireEvent.change(within(dialog).getByLabelText("Project address"), { target: { value: url } });
+}
+
+describe("reading a pasted URL", () => {
+  const found = (url: string, kind?: IntegrationKind) => {
+    const r = parseIntegrationUrl(url, kind);
+    return r.problem || describeParse(r);
+  };
+
+  it("finds Jira projects in issue, board, project and filter addresses", () => {
+    expect(found("https://acme.atlassian.net/browse/OPS-12")).toBe("Jira Cloud site acme.atlassian.net, project OPS");
+    expect(found("https://acme.atlassian.net/jira/software/projects/OPS/boards/3")).toBe("Jira Cloud site acme.atlassian.net, project OPS");
+    expect(found("https://acme.atlassian.net/issues/?jql=project%20%3D%20OPS%20ORDER%20BY%20created")).toBe("Jira Cloud site acme.atlassian.net, project OPS");
+    expect(found("https://jira.acme.dev/browse/FIN-7")).toBe("Jira site jira.acme.dev, project FIN");
+  });
+
+  it("finds GitLab projects in web, sub-page, HTTPS and SSH clone addresses", () => {
+    expect(found("https://gitlab.com/platform/api")).toBe("GitLab project platform/api on gitlab.com");
+    expect(found("https://gitlab.com/platform/sub/api/-/merge_requests/4")).toBe("GitLab project platform/sub/api on gitlab.com");
+    expect(found("https://gitlab.com/platform/api.git")).toBe("GitLab project platform/api on gitlab.com");
+    expect(found("git@gitlab.acme.dev:platform/api.git")).toBe("GitLab project platform/api on gitlab.acme.dev");
+  });
+
+  it("says what's wrong, and asks the kind when the address doesn't say", () => {
+    expect(found("https://acme.atlassian.net/jira/your-work")).toMatch(/no project in this address/);
+    expect(found("https://gitlab.com/explore")).toMatch(/not a project/);
+    expect(found("not a url")).toMatch(/isn't a web address/);
+    expect(found("https://code.acme.dev/platform/api")).toMatch(/Choose whether it's GitLab or Jira/);
+    expect(found("https://code.acme.dev/platform/api", IntegrationKind.GITLAB)).toBe("GitLab project platform/api on code.acme.dev");
+  });
+});
+
+describe("integrations list", () => {
+  it("shows the person's crews' integrations with status, crew and webhook mode, and the Teams card", async () => {
+    renderPage("/integrations");
+    const row = (await screen.findByRole("link", { name: "finance/invoice-reminders" })).closest("tr")!;
+    expect(within(row).getByText("Connected")).toBeInTheDocument();
+    expect(within(row).getByText("Finance Systems")).toBeInTheDocument();
+    expect(within(row).getByText("Added automatically")).toBeInTheDocument();
+    const jira = screen.getByRole("link", { name: "FIN board" }).closest("tr")!;
+    expect(within(jira).getByText("Needs attention")).toBeInTheDocument();
+    expect(within(jira).getByText(/Jira answered 401/)).toBeInTheDocument();
+    expect(screen.getByText("Waiting for first delivery")).toBeInTheDocument();
+    // Payments' alerts belong to a crew she's not in.
+    expect(screen.queryByRole("link", { name: "Payments alerts" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Teams setup steps" })).toHaveAttribute("href", expect.stringContaining("setup-checklist.md"));
+  });
+
+  it("says integrations aren't set up when the service is unimplemented", async () => {
+    useServices((r) =>
+      r.service(IntegrationService, {
+        listIntegrations: async () => {
+          throw new ConnectError("integrations are not configured", Code.Unimplemented);
+        },
+      }),
+    );
+    renderPage("/integrations", "platform", false);
+    expect(await screen.findByText("Integrations aren't set up on this deployment")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add integration" })).toBeNull();
+  });
+});
+
+describe("adding an integration", () => {
+  it("reads the URL as it's typed and says what it found or what's wrong", async () => {
+    renderPage("/integrations");
+    const dialog = await openAdd();
+    typeUrl(dialog, "https://acme.atlassian.net/browse/OPS-12");
+    expect(await within(dialog).findByText("Jira Cloud site acme.atlassian.net, project OPS")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Next" })).toBeEnabled();
+
+    typeUrl(dialog, "https://gitlab.com/explore");
+    expect(await within(dialog).findByText(/not a project/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Next" })).toBeDisabled();
+
+    typeUrl(dialog, "https://code.acme.dev/platform/api");
+    fireEvent.click(await within(dialog).findByLabelText("GitLab (self-managed)"));
+    expect(await within(dialog).findByText("GitLab project platform/api on code.acme.dev")).toBeInTheDocument();
+  });
+
+  it("adds the webhook with a token and offers a test", async () => {
+    renderPage("/integrations");
+    const dialog = await openAdd();
+    typeUrl(dialog, "https://gitlab.com/acme/finance/ledger");
+    await within(dialog).findByText("GitLab project acme/finance/ledger on gitlab.com");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    // Step 2: her maintained crew is chosen; pick a default bot.
+    await waitFor(() => expect(within(dialog).getByLabelText("Crew")).toHaveValue("crew_finance"));
+    fireEvent.change(await within(dialog).findByLabelText("Default bot (optional)"), { target: { value: "dependency-maintainer" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    // Step 3: the token turns "Add the webhook for me" on.
+    expect(within(dialog).getByText(/api scope and the Maintainer role/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Access token"), { target: { value: "glpat-abcd1234" } });
+    expect(within(dialog).getByLabelText("Add the webhook for me")).toBeChecked();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add integration" }));
+
+    expect(await within(dialog).findByText("Webhook added in GitLab")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send a test" }));
+    expect(await within(dialog).findByText("GitLab sent a test pipeline event")).toBeInTheDocument();
+  });
+
+  it("shows what to paste where without a token", async () => {
+    renderPage("/integrations");
+    const dialog = await openAdd();
+    typeUrl(dialog, "https://gitlab.com/acme/finance/ledger");
+    await within(dialog).findByText("GitLab project acme/finance/ledger on gitlab.com");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(within(dialog).getByLabelText("Crew")).toHaveValue("crew_finance"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    expect(within(dialog).getByLabelText("Add the webhook for me")).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add integration" }));
+
+    expect(await within(dialog).findByRole("heading", { name: "Add the webhook in GitLab" })).toBeInTheDocument();
+    expect(within(dialog).getByText(/\/hooks\/ingest\/gitlab\/int_/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Copy address" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Copy secret" })).toBeInTheDocument();
+    expect(within(dialog).queryByText(/^[0-9a-f]{64}$/)).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Show" }));
+    expect(within(dialog).getByText(/^[0-9a-f]{64}$/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: /Open the webhook settings in GitLab/ })).toHaveAttribute("href", "https://gitlab.com/acme/finance/ledger/-/hooks");
+    expect(within(dialog).getByText(/Settings > Webhooks/)).toBeInTheDocument();
+  });
+
+  it("falls back to the manual setup when Jira refuses to add the webhook", async () => {
+    renderPage("/integrations");
+    const dialog = await openAdd();
+    typeUrl(dialog, "https://acme.atlassian.net/browse/OPS-12");
+    await within(dialog).findByText("Jira Cloud site acme.atlassian.net, project OPS");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(within(dialog).getByLabelText("Crew")).toHaveValue("crew_finance"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    fireEvent.change(within(dialog).getByLabelText("Account email"), { target: { value: "ava.chen@example.com" } });
+    fireEvent.change(within(dialog).getByLabelText("API token"), { target: { value: "ATATT-token-9876" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add integration" }));
+    expect(await within(dialog).findByText(/only Jira administrators can/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Add the webhook in Jira" })).toBeInTheDocument();
+  });
+});
+
+describe("test results", () => {
+  const check = (state: IntegrationCheckState, message: string) => create(IntegrationCheckSchema, { state, message });
+  it("treats skipped checks as not failed", () => {
+    expect(
+      summarizeTest({ ok: true, results: [], outcome: IntegrationCheckState.SKIPPED, checks: [check(IntegrationCheckState.SKIPPED, "Token checks skipped (no token: manual setup).")] }),
+    ).toMatchObject({ tone: "info", title: "Nothing to check: checks skipped" });
+    expect(
+      summarizeTest({
+        ok: true,
+        results: [],
+        outcome: IntegrationCheckState.PASSED,
+        checks: [check(IntegrationCheckState.PASSED, "Project a/b is visible"), check(IntegrationCheckState.SKIPPED, "Test delivery skipped")],
+      }),
+    ).toMatchObject({ tone: "success", title: "Every check that applies passed" });
+    expect(
+      summarizeTest({ ok: false, results: [], outcome: IntegrationCheckState.FAILED, checks: [check(IntegrationCheckState.FAILED, "401")] }),
+    ).toMatchObject({ tone: "danger", title: "A check failed" });
+  });
+  it("reads a server that sends only ok and results", () => {
+    const s = summarizeTest({ ok: false, results: ["Project a/b is not visible"], outcome: IntegrationCheckState.UNSPECIFIED, checks: [] });
+    expect(s).toMatchObject({ tone: "danger", title: "A check failed" });
+    expect(s.checks).toEqual([{ state: IntegrationCheckState.FAILED, message: "Project a/b is not visible" }]);
+  });
+});
+
+describe("integration detail", () => {
+  it("offers a crew maintainer every action", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage("/integrations/int_fin_gitlab");
+    expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
+    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Replace credential", "Forget credential"])
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    expect(await screen.findByText("Project acme/finance/invoice-reminders is visible")).toBeInTheDocument();
+    expect(screen.getByText("Every check passed")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send a sample event" }));
+    expect(await screen.findByText(/Sample sent:/)).toBeInTheDocument();
+    expect(screen.getByText("[Sample] Test issue in acme/finance/invoice-reminders from Workbench")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?source=gitlab");
+
+    fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
+    expect(await screen.findByText(/\/hooks\/ingest\/gitlab\/int_fin_gitlab\.2/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    expect(await screen.findByRole("button", { name: "Turn on" })).toBeInTheDocument();
+    expect(screen.getByText("Off")).toBeInTheDocument();
+  });
+
+  it("shows a crew member a read-only view", async () => {
+    renderPage("/integrations/int_data_gitlab");
+    expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
+    expect(screen.getByText(/maintainers and platform engineers change it/)).toBeInTheDocument();
+    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Add credential"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("skips, rather than fails, the token checks of an integration set up by hand without a token", async () => {
+    renderPage("/integrations/int_data_gitlab", "platform");
+    expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    expect(await screen.findByText("Nothing to check: checks skipped")).toBeInTheDocument();
+    expect(screen.getByText(/skipped \(no token: manual setup\)/)).toBeInTheDocument();
+    expect(screen.queryByText("A check failed")).toBeNull();
+  });
+
+  it("doesn't send a sample through an integration that's off", async () => {
+    renderPage("/integrations/int_grafana", "platform");
+    expect(await screen.findByRole("heading", { name: "Shared Grafana" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send a sample event" })).toBeDisabled();
+  });
+
+  it("lets a platform engineer manage an integration with no crew", async () => {
+    renderPage("/integrations/int_grafana", "platform");
+    expect(await screen.findByRole("heading", { name: "Shared Grafana" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Turn on" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show webhook setup" }));
+    expect(await screen.findByText(/HMAC signature secret/)).toBeInTheDocument();
+  });
+
+  it("says integrations aren't set up when the service is unimplemented", async () => {
+    useServices((r) =>
+      r.service(IntegrationService, {
+        getIntegration: async () => {
+          throw new ConnectError("integrations are not configured", Code.Unimplemented);
+        },
+      }),
+    );
+    renderPage("/integrations/int_x", "requester", false);
+    expect(await screen.findByText("Integrations aren't set up on this deployment")).toBeInTheDocument();
+  });
+});

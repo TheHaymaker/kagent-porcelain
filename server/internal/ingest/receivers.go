@@ -43,23 +43,64 @@ type Receivers struct {
 	// GrafanaToken its Authorization credentials. Either suffices.
 	GrafanaSecret []byte
 	GrafanaToken  []byte
-	Log           *slog.Logger
-	now           func() time.Time
+	// IntegrationKey derives each integration's webhook secret (ADR 0017);
+	// without it no integration address is mounted.
+	IntegrationKey []byte
+	Log            *slog.Logger
+	now            func() time.Time
 }
 
-// Mount adds the configured receivers to mux.
+// Mount adds the configured receivers to mux. With an integration key, each
+// alert and CI source also gets an address per integration (ADR 0017).
 func (r *Receivers) Mount(mux *http.ServeMux) {
 	if len(r.GitLabToken) > 0 {
-		mux.HandleFunc("POST "+GitLabPath, r.receive(SourceGitLab, r.authGitLab, parseGitLab))
+		mux.HandleFunc("POST "+GitLabPath, r.receive(SourceGitLab, r.authGitLab, parseGitLab, nil))
 	}
 	if len(r.JiraSecret) > 0 {
-		mux.HandleFunc("POST "+JiraPath, r.receive(SourceJira, r.authJira, parseJira))
+		mux.HandleFunc("POST "+JiraPath, r.receive(SourceJira, r.authJira, parseJira, nil))
 	}
 	if len(r.CloudMonitoringToken) > 0 {
-		mux.HandleFunc("POST "+CloudMonitoringPath, r.receive(SourceCloudMonitoring, r.authCloudMonitoring, parseCloudMonitoring))
+		mux.HandleFunc("POST "+CloudMonitoringPath, r.receive(SourceCloudMonitoring, r.authCloudMonitoring, parseCloudMonitoring, nil))
 	}
 	if len(r.GrafanaSecret) > 0 || len(r.GrafanaToken) > 0 {
-		mux.HandleFunc("POST "+GrafanaPath, r.receive(SourceGrafana, r.authGrafana, parseGrafana))
+		mux.HandleFunc("POST "+GrafanaPath, r.receive(SourceGrafana, r.authGrafana, parseGrafana, nil))
+	}
+	if len(r.IntegrationKey) > 0 {
+		parsers := map[string]parser{SourceGitLab: parseGitLab, SourceJira: parseJira, SourceCloudMonitoring: parseCloudMonitoring,
+			SourceGrafana: parseGrafana}
+		for _, source := range HookSources {
+			mux.HandleFunc("POST /hooks/ingest/"+source+"/{key}", r.receiveIntegration(source, parsers[source]))
+		}
+	}
+}
+
+// receiveIntegration serves one integration's address: the path names the
+// integration and its generation, from which its secret is derived, and the
+// source's own scheme proves the sender knows it. The server checks the
+// integration itself when it takes the item off the queue.
+func (r *Receivers) receiveIntegration(source string, parse parser) http.HandlerFunc {
+	return func(w http.ResponseWriter, req *http.Request) {
+		id, gen, ok := ParseHookKey(req.PathValue("key"))
+		if !ok {
+			http.NotFound(w, req)
+			return
+		}
+		secret := []byte(HookSecret(r.IntegrationKey, source, HookKey(id, gen)))
+		var auth func(*http.Request, []byte) error
+		switch source {
+		case SourceGitLab:
+			auth = func(req *http.Request, _ []byte) error { return checkGitLab(req, secret) }
+		case SourceJira:
+			auth = func(req *http.Request, body []byte) error { return checkJira(req, body, secret) }
+		case SourceCloudMonitoring:
+			auth = func(req *http.Request, _ []byte) error { return checkCloudMonitoring(req, secret, "") }
+		case SourceGrafana:
+			auth = func(req *http.Request, body []byte) error { return checkGrafana(req, body, secret, secret, r.clock()) }
+		default:
+			http.NotFound(w, req)
+			return
+		}
+		r.receive(source, auth, parse, func(it *WorkItem) { it.IntegrationID, it.IntegrationGeneration = id, gen })(w, req)
 	}
 }
 
@@ -85,7 +126,7 @@ var errIgnored = errors.New("ignored")
 
 type parser func(body []byte, now time.Time) ([]WorkItem, error)
 
-func (r *Receivers) receive(source string, auth func(*http.Request, []byte) error, parse parser) http.HandlerFunc {
+func (r *Receivers) receive(source string, auth func(*http.Request, []byte) error, parse parser, stamp func(*WorkItem)) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
 		body, err := io.ReadAll(io.LimitReader(req.Body, maxBody+1))
 		if err != nil || len(body) > maxBody {
@@ -93,7 +134,7 @@ func (r *Receivers) receive(source string, auth func(*http.Request, []byte) erro
 			return
 		}
 		if err := auth(req, body); err != nil {
-			r.log().WarnContext(req.Context(), "ingest webhook refused", "source", source, "error", err)
+			r.log().WarnContext(req.Context(), "ingest webhook refused", "source", source, "path", req.URL.Path, "error", err)
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -106,6 +147,11 @@ func (r *Receivers) receive(source string, auth func(*http.Request, []byte) erro
 			r.log().WarnContext(req.Context(), "ingest webhook unreadable", "source", source, "error", err)
 			http.Error(w, "unreadable payload", http.StatusBadRequest)
 			return
+		}
+		if stamp != nil {
+			for i := range items {
+				stamp(&items[i])
+			}
 		}
 		if err := r.publish(req.Context(), items, body); err != nil {
 			r.log().ErrorContext(req.Context(), "ingest publish", "source", source, "error", err)
@@ -142,28 +188,40 @@ func sign(secret, body []byte) string {
 }
 
 func (r *Receivers) authGitLab(req *http.Request, _ []byte) error {
-	if !equal(req.Header.Get("X-Gitlab-Token"), r.GitLabToken) {
+	return checkGitLab(req, r.GitLabToken)
+}
+
+func checkGitLab(req *http.Request, token []byte) error {
+	if !equal(req.Header.Get("X-Gitlab-Token"), token) {
 		return errors.New("bad or missing X-Gitlab-Token")
 	}
 	return nil
 }
 
 func (r *Receivers) authJira(req *http.Request, body []byte) error {
+	return checkJira(req, body, r.JiraSecret)
+}
+
+func checkJira(req *http.Request, body, secret []byte) error {
 	got, ok := strings.CutPrefix(req.Header.Get("X-Hub-Signature"), "sha256=")
-	if !ok || !hmac.Equal([]byte(strings.ToLower(got)), []byte(sign(r.JiraSecret, body))) {
+	if !ok || len(secret) == 0 || !hmac.Equal([]byte(strings.ToLower(got)), []byte(sign(secret, body))) {
 		return errors.New("bad or missing X-Hub-Signature")
 	}
 	return nil
 }
 
 func (r *Receivers) authCloudMonitoring(req *http.Request, _ []byte) error {
+	return checkCloudMonitoring(req, r.CloudMonitoringToken, r.CloudMonitoringUser)
+}
+
+func checkCloudMonitoring(req *http.Request, token []byte, wantUser string) error {
 	if user, pass, ok := req.BasicAuth(); ok {
-		if equal(pass, r.CloudMonitoringToken) && (r.CloudMonitoringUser == "" || equal(user, []byte(r.CloudMonitoringUser))) {
+		if equal(pass, token) && (wantUser == "" || equal(user, []byte(wantUser))) {
 			return nil
 		}
 		return errors.New("bad basic credentials")
 	}
-	if equal(req.URL.Query().Get("auth_token"), r.CloudMonitoringToken) {
+	if equal(req.URL.Query().Get("auth_token"), token) {
 		return nil
 	}
 	return errors.New("bad or missing auth_token")
@@ -177,24 +235,28 @@ const (
 )
 
 func (r *Receivers) authGrafana(req *http.Request, body []byte) error {
-	if sig := req.Header.Get(GrafanaSignatureHeader); sig != "" && len(r.GrafanaSecret) > 0 {
+	return checkGrafana(req, body, r.GrafanaSecret, r.GrafanaToken, r.clock())
+}
+
+func checkGrafana(req *http.Request, body, secret, token []byte, now time.Time) error {
+	if sig := req.Header.Get(GrafanaSignatureHeader); sig != "" && len(secret) > 0 {
 		signed := body
 		if ts := req.Header.Get(GrafanaTimestampHeader); ts != "" {
 			sec, err := strconv.ParseInt(ts, 10, 64)
 			if err != nil {
 				return errors.New("bad signature timestamp")
 			}
-			if d := r.clock().Sub(time.Unix(sec, 0)); d > 5*time.Minute || d < -5*time.Minute {
+			if d := now.Sub(time.Unix(sec, 0)); d > 5*time.Minute || d < -5*time.Minute {
 				return errors.New("signature timestamp too far from now")
 			}
 			signed = append([]byte(ts+":"), body...)
 		}
-		if hmac.Equal([]byte(strings.ToLower(sig)), []byte(sign(r.GrafanaSecret, signed))) {
+		if hmac.Equal([]byte(strings.ToLower(sig)), []byte(sign(secret, signed))) {
 			return nil
 		}
 		return errors.New("bad signature")
 	}
-	if tok, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer "); ok && equal(tok, r.GrafanaToken) {
+	if tok, ok := strings.CutPrefix(req.Header.Get("Authorization"), "Bearer "); ok && equal(tok, token) {
 		return nil
 	}
 	return errors.New("no valid signature or token")

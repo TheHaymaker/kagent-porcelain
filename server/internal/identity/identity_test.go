@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -250,5 +251,47 @@ func TestEmailGroups(t *testing.T) {
 	}
 	if g := groups(map[string]any{"sub": "b", "email": "bob@example.com", "email_verified": true}); len(g) != 0 {
 		t.Fatalf("unlisted email: %v", g)
+	}
+}
+
+func TestEmailGroupsDomain(t *testing.T) {
+	c := newSigner(t)
+	a, err := New([]Issuer{{Kind: Company, URL: company, Audiences: []string{"workbench"},
+		EmailGroups: map[string][]string{
+			"@Partner.example":     {"requesters"},
+			"lead@partner.example": {"approvers"},
+		}}},
+		staticKeys{company: c.set}, &fakeLinks{}, []byte("0123456789abcdef0123456789abcdef"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups := func(email string, verified bool) []string {
+		claims := map[string]any{"sub": email, "email": email, "email_verified": verified,
+			"iss": company, "aud": "workbench", "exp": time.Now().Add(time.Hour).Unix()}
+		s, err := a.Authenticate(context.Background(), header(c.token(t, claims)), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := FromPrincipal(s.Principal()).Groups
+		slices.Sort(g)
+		return g
+	}
+	for _, tc := range []struct {
+		email    string
+		verified bool
+		want     []string
+	}{
+		{"bob@partner.example", true, []string{"requesters"}},
+		{"BOB@PARTNER.EXAMPLE", true, []string{"requesters"}},
+		{"lead@partner.example", true, []string{"approvers", "requesters"}},
+		{"bob@partner.example", false, nil},
+		{"bob@eu.partner.example", true, nil},
+		{"bob@notpartner.example", true, nil},
+		{"partner.example", true, nil},
+		{"bob@", true, nil},
+	} {
+		if g := groups(tc.email, tc.verified); !slices.Equal(g, tc.want) {
+			t.Errorf("%s (verified %v): groups %v, want %v", tc.email, tc.verified, g, tc.want)
+		}
 	}
 }

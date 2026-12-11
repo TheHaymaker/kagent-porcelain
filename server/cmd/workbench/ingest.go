@@ -10,6 +10,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
@@ -21,6 +22,11 @@ type ingestion struct {
 	consumer  *ingest.Consumer
 	receivers *ingest.Receivers
 	workers   []manager.Runnable
+	// queue is where receivers and pollers publish.
+	queue ingest.Publisher
+	// integrationKey derives integrations' webhook secrets (ADR 0017); nil
+	// when ingest.integrationKeyFile is not set.
+	integrationKey []byte
 }
 
 // setupIngest builds ingestion from the configuration; nil when it is off.
@@ -55,7 +61,7 @@ func setupIngest(cfg *config.Config, db *store.Store, rec audit.Recorder, google
 	} else {
 		log.Warn("no routing rules: every work item stays unrouted")
 	}
-	in := &ingestion{consumer: c, receivers: &ingest.Receivers{Publisher: queue, Log: log}, workers: []manager.Runnable{c}}
+	in := &ingestion{consumer: c, receivers: &ingest.Receivers{Publisher: queue, Log: log}, workers: []manager.Runnable{c}, queue: queue}
 	r := in.receivers
 	var err error
 	secret := func(field, path string) []byte {
@@ -84,5 +90,34 @@ func setupIngest(cfg *config.Config, db *store.Store, rec audit.Recorder, google
 				Search: ingest.JiraREST{BaseURL: j.BaseURL, Email: j.Email, Token: writeback.FileSecret(j.TokenFile)}})
 		}
 	}
+	if err == nil && ic.IntegrationKeyFile != "" {
+		if in.integrationKey, err = ingest.LoadIntegrationKey(ic.IntegrationKeyFile); err != nil {
+			err = fmt.Errorf("ingest.integrationKeyFile: %w", err)
+		}
+		r.IntegrationKey = in.integrationKey
+	}
 	return in, err
+}
+
+// setupIntegrations builds the integrations service (ADR 0017) and adds its
+// Jira poller to the ingestion workers; nil when integrations are off.
+func setupIntegrations(cfg *config.Config, in *ingestion, db *store.Store, rec audit.Recorder, log *slog.Logger) (*integration.Service, error) {
+	ic := cfg.Integrations
+	if ic == nil {
+		return nil, nil
+	}
+	if in == nil || len(in.integrationKey) == 0 {
+		return nil, fmt.Errorf("integrations need ingest with ingest.integrationKeyFile")
+	}
+	sealer, err := integration.LoadSealer(ic.CredentialKeyFile)
+	if err != nil {
+		return nil, fmt.Errorf("integrations.credentialKeyFile: %w", err)
+	}
+	if ic.AllowInsecure {
+		log.Warn("integrations.allowInsecure is on: Workbench may call http and private addresses (tests only)")
+	}
+	svc := &integration.Service{Store: db, Audit: rec, PublicURL: ic.PublicURL, IntegrationKey: in.integrationKey, Sealer: sealer,
+		Guard: integration.Guard{AllowedHosts: ic.AllowedHosts, AllowInsecure: ic.AllowInsecure}, Publisher: in.queue, Log: log}
+	in.workers = append(in.workers, &integration.Pollers{Service: svc, Publisher: in.queue, Log: log})
+	return svc, nil
 }

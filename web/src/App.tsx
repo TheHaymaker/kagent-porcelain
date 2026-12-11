@@ -25,6 +25,8 @@ import { BotsPage } from "./pages/BotsPage";
 import { BotDetailPage } from "./pages/BotDetailPage";
 import { WorkItemsPage } from "./pages/WorkItemsPage";
 import { WorkItemDetailPage } from "./pages/WorkItemDetailPage";
+import { IntegrationsPage } from "./pages/integrations/IntegrationsPage";
+import { IntegrationDetailPage } from "./pages/integrations/IntegrationDetailPage";
 
 function Protected() {
   const { status } = useAuth();
@@ -45,6 +47,8 @@ function Protected() {
         <Route path="/bots/:botId" element={<BotDetailPage />} />
         <Route path="/work-items" element={<WorkItemsPage />} />
         <Route path="/work-items/:itemId" element={<WorkItemDetailPage />} />
+        <Route path="/integrations" element={<IntegrationsPage />} />
+        <Route path="/integrations/:integrationId" element={<IntegrationDetailPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/usage" element={<UsagePage />} />

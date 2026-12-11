@@ -18,12 +18,17 @@ import { LibraryService } from "@/gen/workbench/v1/library_pb";
 import { WorkService } from "@/gen/workbench/v1/work_pb";
 import { WorkItemService } from "@/gen/workbench/v1/ingest_pb";
 import { BotService } from "@/gen/workbench/v1/bots_pb";
+import { IntegrationService } from "@/gen/workbench/v1/integrations_pb";
+import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
   get sessions() { return serviceClient(SessionService); },
   get checkpoints() { return serviceClient(CheckpointService); },
+  /** kagent's scheduled runs: reads, executions and Run now. */
   get schedules() { return serviceClient(ScheduledRunService); },
+  /** Workbench's: create, change, pause, resume and delete, each audited. */
+  get scheduleChanges() { return serviceClient(ScheduleService); },
   get agents() { return serviceClient(AgentService); },
   get identity() { return serviceClient(IdentityService); },
   get approvals() { return serviceClient(ApprovalService); },
@@ -38,4 +43,5 @@ export const api = {
   get work() { return serviceClient(WorkService); },
   get workItems() { return serviceClient(WorkItemService); },
   get bots() { return serviceClient(BotService); },
+  get integrations() { return serviceClient(IntegrationService); },
 };

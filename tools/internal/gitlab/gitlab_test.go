@@ -118,6 +118,7 @@ func TestToolsAndAnnotations(t *testing.T) {
 	_, cs := setup(t)
 	tools := mcpxtest.ToolMap(t, cs)
 	want := map[string]mcpxtest.Hints{
+		"gitlab_list_templates":        {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
 		"gitlab_create_project":        {ReadOnly: false, Destructive: false, Idempotent: false, OpenWorld: false},
 		"gitlab_get_project":           {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
 		"gitlab_list_branches":         {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
@@ -176,7 +177,82 @@ func TestCreateProjectValidation(t *testing.T) {
 	if f.count() != 0 {
 		t.Fatalf("validation errors must not reach GitLab (%d requests)", f.count())
 	}
-	mcpxtest.MustErr(t, cs, "gitlab_create_project", map[string]any{"name": "ok", "template": "missing"}, "template \"missing\"", "404")
+	// An unknown template names the ones there are.
+	f.handlers["GET /api/v4/groups/workbench%2Ftemplates/projects"] = templatesHandler([]map[string]any{
+		{"path_with_namespace": "workbench/templates/node-app", "default_branch": "main"},
+		{"path_with_namespace": "workbench/templates/python-app", "default_branch": "main"},
+	})
+	mcpxtest.MustErr(t, cs, "gitlab_create_project", map[string]any{"name": "ok", "template": "missing"}, "template \"missing\" not found", "node-app, python-app")
+	// No templates at all is a platform problem, and says so.
+	f.handlers["GET /api/v4/groups/workbench%2Ftemplates/projects"] = templatesHandler(nil)
+	mcpxtest.MustErr(t, cs, "gitlab_create_project", map[string]any{"name": "ok", "template": "missing"}, "has no templates", "gitlab-setup")
+	// A path outside the template group is still refused before GitLab.
+	n := f.count()
+	mcpxtest.MustErr(t, cs, "gitlab_create_project", map[string]any{"name": "ok", "template": "workbench/scaffolds/node-app"}, "invalid argument", "template")
+	mcpxtest.MustErr(t, cs, "gitlab_create_project", map[string]any{"name": "other/group/ok", "template": "node-app"}, "invalid argument", "name")
+	if f.count() != n {
+		t.Fatal("paths outside the groups must be rejected before calling GitLab")
+	}
+}
+
+func templatesHandler(ps []map[string]any) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if ps == nil {
+			ps = []map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(ps)
+	}
+}
+
+func TestCreateProjectAcceptsFullPaths(t *testing.T) {
+	f, cs := setup(t)
+	f.handlers["POST /api/v4/projects/10/fork"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 99, "path_with_namespace": "workbench/apps/new-app"})
+	}
+	var out Project
+	mcpxtest.MustOK(t, cs, "gitlab_create_project", map[string]any{"name": "workbench/apps/new-app", "template": "workbench/templates/node-app"}, &out)
+	if req := f.last(); req.Body["path"] != "new-app" || req.Body["namespace_path"] != "workbench/apps" {
+		t.Fatalf("fork body %+v", req.Body)
+	}
+}
+
+func TestCreateProjectRefusesUnpublishedTemplate(t *testing.T) {
+	f, cs := setup(t)
+	f.addProject(11, "workbench/templates/empty-app", "")
+	mcpxtest.MustErr(t, cs, "gitlab_create_project", map[string]any{"name": "x", "template": "empty-app"}, "has no files yet", "gitlab-setup")
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, r := range f.reqs {
+		if r.Method == http.MethodPost {
+			t.Fatalf("an unpublished template must not be forked: %+v", r)
+		}
+	}
+}
+
+func TestListTemplates(t *testing.T) {
+	f, cs := setup(t)
+	f.handlers["GET /api/v4/groups/workbench%2Ftemplates/projects"] = templatesHandler([]map[string]any{
+		{"name": "node-app", "path_with_namespace": "workbench/templates/node-app", "default_branch": "main", "description": "React"},
+		{"name": "empty", "path_with_namespace": "workbench/templates/empty", "empty_repo": true},
+		{"name": "nested", "path_with_namespace": "workbench/templates/sub/nested", "default_branch": "main"},
+		{"name": "other", "path_with_namespace": "elsewhere/other", "default_branch": "main"},
+	})
+	var out ListTemplatesOut
+	mcpxtest.MustOK(t, cs, "gitlab_list_templates", map[string]any{}, &out)
+	if out.Group != "workbench/templates" || len(out.Templates) != 2 {
+		t.Fatalf("unexpected %+v", out)
+	}
+	if got := out.Templates[0]; got.Name != "node-app" || !got.Published || got.Description != "React" {
+		t.Fatalf("unexpected %+v", got)
+	}
+	if got := out.Templates[1]; got.Name != "empty" || got.Published {
+		t.Fatalf("unexpected %+v", got)
+	}
+	if q := f.last().Query; !strings.Contains(q, "archived=false") || !strings.Contains(q, "per_page=100") {
+		t.Fatalf("query %s", q)
+	}
+	delete(f.handlers, "GET /api/v4/groups/workbench%2Ftemplates/projects")
+	mcpxtest.MustErr(t, cs, "gitlab_list_templates", map[string]any{}, "template group workbench/templates not found", "gitlab-setup")
 }
 
 func TestCreateProjectRejectsForkOutsideGroup(t *testing.T) {

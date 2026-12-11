@@ -24,12 +24,14 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 )
@@ -54,6 +56,8 @@ type Server struct {
 	wb.UnimplementedLibraryServiceServer
 	wb.UnimplementedLessonServiceServer
 	wb.UnimplementedBotServiceServer
+	wb.UnimplementedIntegrationServiceServer
+	wb.UnimplementedScheduleServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -79,6 +83,12 @@ type Server struct {
 	// Lessons is the learning loop (requirement 37).
 	Lessons *lesson.Service
 	Bots    *bot.Service
+	// Integrations connects sources from inside the app (ADR 0017); nil
+	// leaves IntegrationService unimplemented.
+	Integrations *integration.Service
+	// Schedules changes kagent scheduled runs and audits each change; nil
+	// leaves ScheduleService unimplemented.
+	Schedules *schedule.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -98,6 +108,8 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterLibraryServiceServer(r, s)
 	wb.RegisterLessonServiceServer(r, s)
 	wb.RegisterBotServiceServer(r, s)
+	wb.RegisterIntegrationServiceServer(r, s)
+	wb.RegisterScheduleServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -108,7 +120,8 @@ func MethodPolicies() map[string]auth.AccessMode {
 	out := map[string]auth.AccessMode{}
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
-		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc} {
+		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
+		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}
@@ -123,7 +136,7 @@ func accessFor(method string) auth.AccessMode {
 	for _, p := range []struct {
 		prefix string
 		mode   auth.AccessMode
-	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Verify", auth.AccessRead}, {"Watch", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}, {"Export", auth.AccessRead}, {"Import", auth.AccessCreate}} {
+	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Verify", auth.AccessRead}, {"Watch", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}, {"Export", auth.AccessRead}, {"Import", auth.AccessCreate}, {"Parse", auth.AccessRead}, {"Delete", auth.AccessDelete}} {
 		if len(method) >= len(p.prefix) && method[:len(p.prefix)] == p.prefix {
 			return p.mode
 		}

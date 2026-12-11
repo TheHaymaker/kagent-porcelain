@@ -68,6 +68,14 @@ type WorkItem struct {
 	// writeback).
 	ReplyTo    map[string]string `json:"replyTo,omitempty"`
 	ReceivedAt time.Time         `json:"receivedAt"`
+	// IntegrationID and IntegrationGeneration name the integration whose
+	// address the item arrived on (ADR 0017); the server checks both.
+	IntegrationID         string `json:"integrationId,omitempty"`
+	IntegrationGeneration int    `json:"integrationGeneration,omitempty"`
+	// Sample marks a synthetic item a person sent to try an integration's
+	// path (ADR 0017). It is checked, recorded, routed and started like any
+	// other, but does not count as a delivery from the source.
+	Sample bool `json:"sample,omitempty"`
 	// Raw is the payload as received, kept for audit and replay.
 	Raw json.RawMessage `json:"raw,omitempty"`
 }
@@ -76,7 +84,7 @@ func (w WorkItem) record() store.WorkItem {
 	return store.WorkItem{Source: w.Source, Kind: w.Kind, State: w.State, ExternalID: w.ExternalID, DedupeKey: w.DedupeKey,
 		ThreadKey: w.ThreadKey, Title: w.Title, Body: w.Body, Links: w.Links, Reporter: w.Reporter, DirectedBy: w.DirectedBy,
 		Labels: w.Labels, Component: w.Component, Project: w.Project, Pipeline: w.Pipeline, AlertName: w.AlertName,
-		ReplyTo: w.ReplyTo, ReceivedAt: w.ReceivedAt}
+		ReplyTo: w.ReplyTo, ReceivedAt: w.ReceivedAt, IntegrationID: w.IntegrationID}
 }
 
 // FromRecord rebuilds the queue form of a stored item, for replay.
@@ -84,7 +92,7 @@ func FromRecord(r store.WorkItem) WorkItem {
 	return WorkItem{Source: r.Source, Kind: r.Kind, State: r.State, ExternalID: r.ExternalID, DedupeKey: r.DedupeKey,
 		ThreadKey: r.ThreadKey, Title: r.Title, Body: r.Body, Links: r.Links, Reporter: r.Reporter, DirectedBy: r.DirectedBy,
 		Labels: r.Labels, Component: r.Component, Project: r.Project, Pipeline: r.Pipeline, AlertName: r.AlertName,
-		ReplyTo: r.ReplyTo, ReceivedAt: r.ReceivedAt}
+		ReplyTo: r.ReplyTo, ReceivedAt: r.ReceivedAt, IntegrationID: r.IntegrationID}
 }
 
 // truncate keeps titles and bodies a sensible size; the raw payload has the rest.
