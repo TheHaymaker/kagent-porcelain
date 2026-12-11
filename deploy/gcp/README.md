@@ -139,6 +139,28 @@ That backend has its own Cloud Armor policy, `workbench-ingest`: the
 sources' egress ranges from `WORKBENCH_INGEST_RANGES`, or any address when
 it is not set (each delivery is still authenticated by its secret).
 
+### By hand
+
+- Point each source at `https://<host>/hooks/ingest/<source>` with the
+  secret `up.sh workbench` prints the path of: a GitLab group webhook
+  (pipeline, merge request and issue events, secret token), a Jira webhook (HMAC
+  secret), a Cloud Monitoring webhook channel (`?auth_token=`), a Grafana
+  contact point (HMAC secret).
+- The Teams bot: register the Azure Bot and package the app
+  (`deploy/teams/README.md`).
+- Pin `LITELLM_IMAGE` by digest once a release has been tried.
+
+## Afterwards
+
+```sh
+export KUBECONFIG=deploy/gcp/.state/kubeconfig
+kubectl -n kagent port-forward svc/workbench-web 8080:80    # the web app
+kubectl -n kagent port-forward svc/kagent-ui 8081:8080      # kagent's own UI
+```
+
+The web app needs `OIDC_CLIENT_ID` (and `OIDC_ISSUER`, default Google) set
+before `up.sh workbench` for real sign-in.
+
 ### The waker and deploy runs
 
 A `backup` run once started 8 seconds before the waker began a pause. GKE
@@ -164,25 +186,3 @@ the platform and we leave them as they are; instead a run holds off pauses:
 - The waker also starts no pause while GKE reports the cluster or the pool
   busy (`RECONCILING`, an operation running), and logs why.
 - A waker image from before holds is only told about the run, as before.
-
-### By hand
-
-- Point each source at `https://<host>/hooks/ingest/<source>` with the
-  secret `up.sh workbench` prints the path of: a GitLab group webhook
-  (pipeline, merge request and issue events, secret token), a Jira webhook (HMAC
-  secret), a Cloud Monitoring webhook channel (`?auth_token=`), a Grafana
-  contact point (HMAC secret).
-- The Teams bot: register the Azure Bot and package the app
-  (`deploy/teams/README.md`).
-- Pin `LITELLM_IMAGE` by digest once a release has been tried.
-
-## Afterwards
-
-```sh
-export KUBECONFIG=deploy/gcp/.state/kubeconfig
-kubectl -n kagent port-forward svc/workbench-web 8080:80    # the web app
-kubectl -n kagent port-forward svc/kagent-ui 8081:8080      # kagent's own UI
-```
-
-The web app needs `OIDC_CLIENT_ID` (and `OIDC_ISSUER`, default Google) set
-before `up.sh workbench` for real sign-in.
