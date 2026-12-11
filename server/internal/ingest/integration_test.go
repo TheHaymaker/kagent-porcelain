@@ -189,6 +189,33 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Work no bot takes still belongs to the integration's crew, so its
+	// members see it: a sample through an integration with a crew and no
+	// default bot is unrouted, in that crew.
+	nobot, err := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationJira, Name: "DOCS", BaseURL: "https://acme.atlassian.net",
+		Target: "DOCS", CrewID: crew.ID, Enabled: true, CreatedBy: "pat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiet := WorkItem{Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "DOCS-SAMPLE", DedupeKey: "sample:" + nobot.ID + ":1",
+		ThreadKey: "sample:" + nobot.ID + ":1", Title: "[Sample] DOCS", ReceivedAt: fixed, IntegrationID: nobot.ID, IntegrationGeneration: 1, Sample: true}
+	if err := c.Handle(ctx, quiet); err != nil {
+		t.Fatal(err)
+	}
+	all, _ := s.ListWorkItems(ctx, store.WorkItemFilter{Source: SourceJira}, store.Page{})
+	var unrouted store.WorkItem
+	for _, it := range all {
+		if it.DedupeKey == quiet.DedupeKey {
+			unrouted = it
+		}
+	}
+	if unrouted.Status != store.WorkUnrouted || unrouted.CrewID != crew.ID || unrouted.Bot != "" {
+		t.Fatalf("unrouted item keeps its integration's crew: %+v", unrouted)
+	}
+	if err := s.DeleteIntegration(ctx, nobot.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	// A rule still comes first: GitLab work through an integration follows
 	// the ci rule, not the default bot.
 	gl, _ := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationGitLab, Name: "p", BaseURL: "https://gitlab.com", Target: "g/p",
@@ -232,7 +259,7 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 		keys = append(keys, it.ExternalID)
 	}
 	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"OPS-1", "OPS-3", "PLAT-SAMPLE"}) {
+	if !slices.Equal(keys, []string{"DOCS-SAMPLE", "OPS-1", "OPS-3", "PLAT-SAMPLE"}) {
 		t.Fatalf("accepted %v", keys)
 	}
 	var refused []string
