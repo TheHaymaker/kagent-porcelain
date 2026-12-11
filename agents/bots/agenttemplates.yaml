@@ -7,7 +7,12 @@
 # do not use it: a bot must never be able to reach a tool its Workbench
 # record does not grant. The tool lists here are exactly the toolGrants in
 # seeds/*.bot.yaml; server/internal/bot's tests check that they match and
-# that none merges, approves, deploys, changes access or deletes.
+# that none merges, approves, deploys, changes access or deletes, and that
+# each bot's tools fit its autonomy (suggest, draft or ready).
+#
+# Every template uses the ModelConfig workbench-gemini. Phase 0 of the
+# two-users plan (P0.4) moves them all, in one change, to the crew's gateway
+# ModelConfig.
 #
 # Tools marked "assumed" are added by other workstreams (GitLab write-back,
 # jira-mcp, lessons); rename them here and in the seeds if they land under
@@ -43,8 +48,8 @@ spec:
           - gitlab_list_branches
           - gitlab_create_branch
           - gitlab_commit_files
-          - gitlab_create_merge_request
-          - gitlab_comment_merge_request # assumed (write-back)
+          - gitlab_create_draft_merge_request
+          - gitlab_comment_merge_request
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -69,9 +74,9 @@ spec:
           - gitlab_list_files
           - gitlab_get_file
           - gitlab_get_pipeline_status
-          - gitlab_list_merge_requests # assumed (write-back)
-          - gitlab_get_merge_request # assumed (write-back)
-          - gitlab_comment_merge_request # assumed (write-back)
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -100,8 +105,8 @@ spec:
           - gitlab_list_branches
           - gitlab_create_branch
           - gitlab_commit_files
-          - gitlab_create_merge_request
-          - gitlab_list_merge_requests # assumed (write-back)
+          - gitlab_create_draft_merge_request
+          - gitlab_list_merge_requests
     - mcp:
         server: {kind: RemoteMCPServer, name: build-mcp}
         tools: [build_run_checks, build_get_status]

@@ -126,3 +126,19 @@ func TestServiceAccountID(t *testing.T) {
 		t.Fatalf("long slugs: %q", long)
 	}
 }
+
+// The autonomy ceiling is suggest, draft or ready; unset, it is draft, so
+// Ready stays off until a crew turns it on.
+func TestCeilingAutonomy(t *testing.T) {
+	if got := (Ceiling{}).Autonomy(); got != "draft" {
+		t.Fatalf("default %q", got)
+	}
+	for _, level := range []string{"", "suggest", "draft", "ready"} {
+		if err := (Ceiling{MaxAutonomy: level}).Validate(org()); err != nil {
+			t.Errorf("%q: %v", level, err)
+		}
+	}
+	if err := (Ceiling{MaxAutonomy: "merge"}).Validate(org()); !errors.Is(err, ErrInvalid) {
+		t.Errorf("an unknown level: %v", err)
+	}
+}

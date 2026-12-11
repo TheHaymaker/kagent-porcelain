@@ -220,6 +220,15 @@ func TestGrantsBudgetAndCeiling(t *testing.T) {
 	if err != nil || !got.Ceiling.AskEveryCall || got.UpdatedBy != "bob" {
 		t.Fatalf("%v %+v", err, got)
 	}
+	if level, err := r.svc.MaxAutonomy(ctx, c.ID); err != nil || level != "draft" {
+		t.Fatalf("default autonomy ceiling %q %v", level, err)
+	}
+	if _, err := r.svc.SetCeiling(ctx, bob, c.ID, Ceiling{DeniedTools: []string{"gitlab_merge_*"}, AskEveryCall: true, MaxAutonomy: "ready"}); err != nil {
+		t.Fatal(err)
+	}
+	if level, err := r.svc.MaxAutonomy(ctx, c.ID); err != nil || level != "ready" {
+		t.Fatalf("autonomy ceiling %q %v", level, err)
+	}
 	for _, tc := range []struct {
 		server, tool string
 		want         bool

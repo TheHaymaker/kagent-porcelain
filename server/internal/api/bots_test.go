@@ -83,3 +83,36 @@ func TestBotService(t *testing.T) {
 		t.Fatalf("retired is final: %v", err)
 	}
 }
+
+// The autonomy dial, handoff and the run cap travel over the API, and the
+// dial is checked against the tools granted and the crew's default ceiling.
+func TestBotServiceAutonomy(t *testing.T) {
+	srv, s, current := newServer(t)
+	srv.Bots = &bot.Service{Store: s, Audit: srv.Audit, Approvals: srv.Approvals}
+	ctx := context.Background()
+	*current = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	grants := []*wb.ToolGrant{{Server: "gitlab-mcp", Tools: []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_create_draft_merge_request"}}}
+
+	if _, err := srv.CreateBot(ctx, &wb.CreateBotRequest{CrewId: "crew_pilot", Name: "implementer", Spec: &wb.BotSpec{
+		Goal: "Fix issues", Agent: "crew-pilot/implementer", ToolGrants: grants}}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("code tools without autonomy (suggest): %v", err)
+	}
+	created, err := srv.CreateBot(ctx, &wb.CreateBotRequest{CrewId: "crew_pilot", Name: "implementer", Spec: &wb.BotSpec{
+		Goal: "Fix issues", Agent: "crew-pilot/implementer", ToolGrants: grants, Autonomy: "draft", MaxRunsPerMergeRequest: 2}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := created.GetBot()
+	if sp := b.GetSpec(); sp.GetAutonomy() != "draft" || sp.GetMaxRunsPerMergeRequest() != 2 || sp.GetHandoff() {
+		t.Fatalf("%v", sp)
+	}
+	if _, err := srv.UpdateBot(ctx, &wb.UpdateBotRequest{Id: b.GetId(), Version: b.GetVersion(), Spec: &wb.BotSpec{Autonomy: "ready"},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"autonomy"}}}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("ready above the default ceiling: %v", err)
+	}
+	upd, err := srv.UpdateBot(ctx, &wb.UpdateBotRequest{Id: b.GetId(), Version: b.GetVersion(), Spec: &wb.BotSpec{Handoff: true, MaxRunsPerMergeRequest: 3},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"spec.handoff", "max_runs_per_merge_request"}}})
+	if err != nil || !upd.GetBot().GetSpec().GetHandoff() || upd.GetBot().GetSpec().GetMaxRunsPerMergeRequest() != 3 {
+		t.Fatalf("%v %v", upd, err)
+	}
+}

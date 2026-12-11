@@ -21,6 +21,8 @@ spec:
     - {id: weekly-run, title: Weekly run completed}
     - {id: no-critical, title: No live app with a known critical advisory}
   memoryScope: crew
+  # Its own branches and draft merge requests (decision 5).
+  autonomy: draft
   toolGrants:
     - server: workbench-api
       tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose]
@@ -32,7 +34,7 @@ spec:
         - gitlab_list_branches
         - gitlab_create_branch
         - gitlab_commit_files
-        - gitlab_create_merge_request
+        - gitlab_create_draft_merge_request
         - gitlab_list_merge_requests
     - server: build-mcp
       tools: [build_run_checks, build_get_status]

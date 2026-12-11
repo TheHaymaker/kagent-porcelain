@@ -62,6 +62,19 @@ type Spec struct {
 	ToolGrants  []store.ToolGrant `json:"toolGrants,omitempty"`
 	// Lessons are references (IDs) into the lesson store, not lesson text.
 	Lessons []string `json:"lessons,omitempty"`
+	// Autonomy is how far the bot takes a change on its own: suggest
+	// (comments only, the default), draft (its own branch and draft merge
+	// requests) or ready (also marks its own merge request ready once checks
+	// pass). It must match the tools granted, and the crew's ceiling caps
+	// it.
+	Autonomy string `json:"autonomy,omitempty"`
+	// Handoff lets the bot pass a work item to another bot of its crew, once
+	// (ADR 0020 section 8). The Triage template sets it.
+	Handoff bool `json:"handoff,omitempty"`
+	// MaxRunsPerMergeRequest is how many times the bot may be set to work on
+	// one merge request; then the merge request waits for a person. 0 is no
+	// limit.
+	MaxRunsPerMergeRequest int `json:"maxRunsPerMergeRequest,omitempty"`
 }
 
 // Schedule is a schedule without kagent's bookkeeping.
@@ -251,7 +264,7 @@ func (d Definition) Marshal() ([]byte, error) { return yaml.Marshal(d) }
 func DefinitionOf(b store.Bot) Definition {
 	d := Definition{APIVersion: APIVersion, Kind: KindBot, Metadata: Metadata{Name: b.Name, DisplayName: b.DisplayName},
 		Spec: Spec{Goal: b.Goal, Agent: b.AgentRef, Model: b.Model, Triggers: slices.Clone(b.Triggers), MemoryScope: b.MemoryScope,
-			Lessons: slices.Clone(b.LessonRefs)}}
+			Lessons: slices.Clone(b.LessonRefs), Autonomy: b.Autonomy, Handoff: b.Handoff, MaxRunsPerMergeRequest: b.MaxRunsPerMergeRequest}}
 	for _, s := range b.Schedules {
 		d.Spec.Schedules = append(d.Spec.Schedules, Schedule{Name: s.Name, Cron: s.Cron, TimeZone: s.TimeZone, Prompt: s.Prompt})
 	}
@@ -296,6 +309,12 @@ func (d Definition) apply(b *store.Bot) {
 	b.MemoryScope = d.Spec.MemoryScope
 	b.ToolGrants = d.Spec.ToolGrants
 	b.LessonRefs = d.Spec.Lessons
+	b.Autonomy = d.Spec.Autonomy
+	if b.Autonomy == "" {
+		b.Autonomy = store.AutonomySuggest
+	}
+	b.Handoff = d.Spec.Handoff
+	b.MaxRunsPerMergeRequest = d.Spec.MaxRunsPerMergeRequest
 }
 
 // Milestone states.
@@ -324,6 +343,52 @@ var forbiddenTools = []string{
 func Forbidden(tool string) bool {
 	t := strings.ToLower(tool)
 	return slices.ContainsFunc(forbiddenTools, func(p string) bool { ok, _ := path.Match(p, t); return ok })
+}
+
+// Tools by the autonomy level they need. A tool not listed here needs none:
+// reading and commenting are open to every level.
+var (
+	// draftTools change code on the bot's own branch and open draft merge
+	// requests.
+	draftTools = []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_restore_from_template", "gitlab_create_draft_merge_request"}
+	// readyTools mark the bot's own merge request ready for review.
+	readyTools = []string{"gitlab_mark_merge_request_ready"}
+	// nonDraftTools could open a merge request that is not a draft. A bot
+	// is granted the always-draft tool instead, at every level.
+	nonDraftTools = map[string]string{"gitlab_create_merge_request": "gitlab_create_draft_merge_request"}
+)
+
+// MaxRunsPerMergeRequestLimit bounds spec.maxRunsPerMergeRequest.
+const MaxRunsPerMergeRequestLimit = 20
+
+// autonomyOf is the bot's level; a record without one only suggests.
+func autonomyOf(b store.Bot) string {
+	if b.Autonomy == "" {
+		return store.AutonomySuggest
+	}
+	return b.Autonomy
+}
+
+// CrewDefaultAutonomy is a crew's ceiling when it has set none: Ready stays
+// off until a crew turns it on (ADR 0021, decision 5).
+const CrewDefaultAutonomy = store.AutonomyDraft
+
+// WithinCeiling checks a bot's autonomy against its crew's ceiling. An
+// empty ceiling is CrewDefaultAutonomy.
+func WithinCeiling(autonomy, ceiling string) error {
+	if autonomy == "" {
+		autonomy = store.AutonomySuggest
+	}
+	if ceiling == "" {
+		ceiling = CrewDefaultAutonomy
+	}
+	if store.AutonomyRank(ceiling) == 0 {
+		return fmt.Errorf("%w: the crew's autonomy ceiling %q is not suggest, draft or ready", ErrInvalid, ceiling)
+	}
+	if store.AutonomyRank(autonomy) > store.AutonomyRank(ceiling) {
+		return invalidDefinition([]string{fmt.Sprintf("spec.autonomy: %s is above the crew's ceiling, %s: a crew maintainer raises the ceiling first", autonomy, ceiling)})
+	}
+	return nil
 }
 
 // validate checks a bot record's definition fields and reports every
@@ -403,6 +468,13 @@ func problemsOf(b store.Bot) []string {
 	default:
 		add("spec.memoryScope: %q must be bot, crew or none", b.MemoryScope)
 	}
+	level := autonomyOf(b)
+	if store.AutonomyRank(level) == 0 {
+		add("spec.autonomy: %q must be suggest, draft or ready", b.Autonomy)
+	}
+	if b.MaxRunsPerMergeRequest < 0 || b.MaxRunsPerMergeRequest > MaxRunsPerMergeRequestLimit {
+		add("spec.maxRunsPerMergeRequest: must be 0 (no limit) to %d", MaxRunsPerMergeRequestLimit)
+	}
 	servers := map[string]bool{}
 	for i, g := range b.ToolGrants {
 		if g.Server == "" || servers[g.Server] {
@@ -417,6 +489,12 @@ func problemsOf(b store.Bot) []string {
 				add("spec.toolGrants[%d].tools: %q must be an exact tool name", i, t)
 			} else if Forbidden(t) {
 				add("spec.toolGrants[%d].tools: bots may not hold %s: bots never merge, approve, deploy, change access or delete", i, t)
+			} else if instead, ok := nonDraftTools[t]; ok {
+				add("spec.toolGrants[%d].tools: bots open merge requests as drafts: grant %s instead of %s", i, instead, t)
+			} else if slices.Contains(readyTools, t) && store.AutonomyRank(level) < store.AutonomyRank(store.AutonomyReady) {
+				add("spec.toolGrants[%d].tools: %s marks merge requests ready, which needs spec.autonomy ready (it is %s)", i, t, level)
+			} else if slices.Contains(draftTools, t) && store.AutonomyRank(level) < store.AutonomyRank(store.AutonomyDraft) {
+				add("spec.toolGrants[%d].tools: %s changes code, which needs spec.autonomy draft or ready (it is %s: comments only)", i, t, level)
 			}
 		}
 	}

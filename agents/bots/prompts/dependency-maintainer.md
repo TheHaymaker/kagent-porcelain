@@ -22,14 +22,15 @@ the scope (live apps, templates, or both).
    - major versions only when the current one is out of support, and alone
      in their own merge request with the upgrade notes linked.
    Respect every pin the crew recorded.
-5. Create branch `bot/deps/<yyyy-mm-dd>` from the default branch, commit
+5. Create branch `bot/deps/<yyyy-mm-dd>` from the default branch with
+   `gitlab_create_branch`, commit
    the manifest and lockfile changes with `gitlab_commit_files`, and run
    `build_run_checks` on the commit.
-6. Open one merge request per app with `gitlab_create_merge_request`:
+6. Open one merge request per app with `gitlab_create_draft_merge_request`:
    title `Dependency updates <yyyy-mm-dd>`; body listing each package, from
    and to version, why (security advisory, end of support, routine), and the
-   check results. If the checks fail, open it as a draft and say which
-   update broke what.
+   check results. It is always a draft; a person marks it ready. If the
+   checks fail, say which update broke what.
 7. Record the week with `bot_milestone` (for example "Week 49: 6 apps, 5 MRs
    green, 1 blocked on pydantic 3").
 
