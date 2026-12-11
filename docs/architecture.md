@@ -568,6 +568,16 @@ first sizing used about 3% of its CPU and 5% of its memory:
     unlike evicting, does not wait for the budgets.
   - **Traffic during a pause in progress** asks for the full size at once;
     GKE accepts it as soon as the earlier resize ends.
+  - **Deploy holds.** A deploy run (`up.sh`) holds off pauses while it
+    uses the cluster: it takes a hold on the waker's loopback-only
+    listener (port 8082, through a port-forward), renews it while it runs
+    and releases it at the end; a hold expires by itself (90 minutes by
+    default, at most 4 hours). While one is current the waker starts no
+    pause and starts the pool if it is paused. Nor does it start a pause
+    while GKE reports the cluster or the pool busy with an operation. A
+    pause that began under a run once stalled for an hour on the
+    `ate-system` budgets above, which are the platform's and stay as they
+    are (`deploy/gcp/README.md`).
   - **Starting.** The next API request reaches nginx while the server is
     unreachable. nginx hands it to the waker, which sets the size back to 2
     and answers `503` with `X-Workbench-Starting: 1`. The web app shows

@@ -7,6 +7,11 @@
 // Pausing and starting is the GKE node pool's size: zero, or Nodes. Pods
 // stay defined and are rescheduled when the nodes come back; PostgreSQL's
 // data is on a persistent disk.
+//
+// A deploy run (deploy/gcp/up.sh) takes a hold on a separate, loopback-only
+// listener (HoldHandler): while any hold is current the waker starts no
+// pause and keeps the pool up. Holds expire by themselves, so a run that
+// dies cannot keep the pool up for good.
 package waker
 
 import (
@@ -68,6 +73,13 @@ func (c *Config) Validate() error {
 	return nil
 }
 
+// Hold limits: a hold asked for without a length lasts DefaultHold, and
+// none lasts longer than MaxHold (a run renews its hold while it runs).
+const (
+	DefaultHold = 90 * time.Minute
+	MaxHold     = 4 * time.Hour
+)
+
 // Waker tracks activity and resizes the pool.
 type Waker struct {
 	cfg  Config
@@ -79,14 +91,60 @@ type Waker struct {
 	mu         sync.Mutex
 	last       time.Time // last activity
 	lastResize time.Time
-	target     int       // the size last asked for, -1 if unknown
-	pausedAt   time.Time // when GKE accepted size 0; zero when not pausing
-	wantUp     bool      // a wake-up was asked for and GKE has not accepted it yet
+	target     int                  // the size last asked for, -1 if unknown
+	pausedAt   time.Time            // when GKE accepted size 0; zero when not pausing
+	wantUp     bool                 // a wake-up was asked for and GKE has not accepted it yet
+	holds      map[string]time.Time // deploy holds: holder -> expiry
 }
 
 // New builds a Waker. cfg must have been validated.
 func New(cfg Config, gcp, kube httpx.Doer, log *slog.Logger) *Waker {
-	return &Waker{cfg: cfg, gcp: gcp, kube: kube, log: log, now: time.Now, last: time.Now(), target: -1}
+	return &Waker{cfg: cfg, gcp: gcp, kube: kube, log: log, now: time.Now, last: time.Now(), target: -1, holds: map[string]time.Time{}}
+}
+
+// Hold keeps the pool up and holds off pauses for d (DefaultHold if 0, at
+// most MaxHold) on behalf of holder. Holding again renews or shortens the
+// holder's hold. It counts as activity, so it also starts a paused pool.
+func (w *Waker) Hold(ctx context.Context, holder string, d time.Duration) time.Time {
+	if d <= 0 {
+		d = DefaultHold
+	}
+	d = min(d, MaxHold)
+	w.mu.Lock()
+	until := w.now().Add(d)
+	_, renewed := w.holds[holder]
+	w.holds[holder] = until
+	w.mu.Unlock()
+	if !renewed {
+		w.log.InfoContext(ctx, "deploy hold taken: no pause until it ends", "holder", holder, "until", until.UTC().Format(time.RFC3339))
+	}
+	w.Activity(ctx)
+	return until
+}
+
+// Release ends holder's hold. The idle period counts from now, so the pool
+// is not paused the moment a long run ends.
+func (w *Waker) Release(ctx context.Context, holder string) {
+	w.mu.Lock()
+	_, ok := w.holds[holder]
+	delete(w.holds, holder)
+	w.last = w.now()
+	w.mu.Unlock()
+	if ok {
+		w.log.InfoContext(ctx, "deploy hold released", "holder", holder)
+	}
+}
+
+// held drops expired holds and reports whether one is current. w.mu is held.
+func (w *Waker) held(ctx context.Context) bool {
+	now := w.now()
+	for h, until := range w.holds {
+		if !now.Before(until) {
+			delete(w.holds, h)
+			w.log.InfoContext(ctx, "deploy hold expired", "holder", h)
+		}
+	}
+	return len(w.holds) > 0
 }
 
 // Activity records a request and starts the pool if it is paused.
@@ -123,10 +181,16 @@ func (w *Waker) Tick(ctx context.Context) {
 	}
 	w.mu.Lock()
 	idle := w.now().Sub(w.last)
-	pausedAt, wantUp := w.pausedAt, w.wantUp
+	held := w.held(ctx)
+	pausedAt := w.pausedAt
 	if len(nodes) == 0 {
 		w.pausedAt = time.Time{}
 	}
+	// A deploy hold wants the pool up: start it if paused or pausing.
+	if held && (len(nodes) == 0 || !pausedAt.IsZero()) {
+		w.wantUp = true
+	}
+	wantUp := w.wantUp
 	w.mu.Unlock()
 
 	// A pause under way is finished even if traffic arrived since: GKE runs
@@ -144,7 +208,49 @@ func (w *Waker) Tick(ctx context.Context) {
 	if idle < w.cfg.Idle || len(nodes) == 0 || !pausedAt.IsZero() {
 		return
 	}
+	if held {
+		w.log.InfoContext(ctx, "pause held off by a deploy hold", "pool", w.cfg.Pool, "idle", idle.Round(time.Minute).String())
+		return
+	}
+	// GKE runs one operation at a time: a pause started during another
+	// (an upgrade, a resize by hand) would wait behind it, and the wake-up
+	// behind both. Try again on a later tick.
+	if busy, err := w.clusterBusy(ctx); err != nil || busy != "" {
+		if err != nil {
+			w.log.WarnContext(ctx, "pause waits: cannot read the cluster's state", "pool", w.cfg.Pool, "error", err)
+		} else {
+			w.log.InfoContext(ctx, "pause waits for a running cluster operation", "pool", w.cfg.Pool, "state", busy)
+		}
+		return
+	}
 	w.resize(ctx, 0, fmt.Sprintf("no traffic for %s", idle.Round(time.Minute)))
+}
+
+// clusterBusy reports the cluster or the pool in a state that means a GKE
+// operation is running on it (e.g. "pool workload RECONCILING"), or "".
+func (w *Waker) clusterBusy(ctx context.Context) (string, error) {
+	u := fmt.Sprintf("%s/v1/projects/%s/locations/%s/clusters/%s", w.cfg.ContainerURL,
+		url.PathEscape(w.cfg.Project), url.PathEscape(w.cfg.Location), url.PathEscape(w.cfg.Cluster))
+	var c struct {
+		Status    string `json:"status"`
+		NodePools []struct {
+			Name   string `json:"name"`
+			Status string `json:"status"`
+		} `json:"nodePools"`
+	}
+	if _, err := httpx.Do(ctx, w.gcp, httpx.Request{Method: http.MethodGet, URL: u}, &c); err != nil {
+		return "", err
+	}
+	busy := func(s string) bool { return s == "PROVISIONING" || s == "RECONCILING" || s == "STOPPING" }
+	if busy(c.Status) {
+		return "cluster " + c.Status, nil
+	}
+	for _, p := range c.NodePools {
+		if p.Name == w.cfg.Pool && busy(p.Status) {
+			return "pool " + p.Name + " " + p.Status, nil
+		}
+	}
+	return "", nil
 }
 
 // forceDrain deletes the pods still on the pool's nodes, except DaemonSet
@@ -313,6 +419,75 @@ func (w *Waker) Handler() http.Handler {
 		_ = json.NewEncoder(rw).Encode(map[string]string{"code": "unavailable", "message": msg})
 	})
 	mux.HandleFunc("/healthz", func(rw http.ResponseWriter, _ *http.Request) { _, _ = rw.Write([]byte("ok\n")) })
+	return mux
+}
+
+// HoldStatus is the waker's view, as GET /hold answers it.
+type HoldStatus struct {
+	Holds    map[string]time.Time `json:"holds"` // holder -> expiry
+	Held     bool                 `json:"held"`
+	Nodes    int                  `json:"nodes"`    // the pool's nodes Kubernetes knows about
+	PoolSize int                  `json:"poolSize"` // nodes when running
+	Pausing  bool                 `json:"pausing"`  // a shrink to 0 is under way
+	WakingUp bool                 `json:"wakingUp"` // a wake-up GKE has not accepted yet
+	IdleFor  string               `json:"idleFor"`
+	Error    string               `json:"error,omitempty"`
+}
+
+// Status reports holds, the pool and the waker's state.
+func (w *Waker) Status(ctx context.Context) HoldStatus {
+	n, err := w.Nodes(ctx)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	s := HoldStatus{Holds: map[string]time.Time{}, Held: w.held(ctx), Nodes: n, PoolSize: w.cfg.Nodes,
+		Pausing: !w.pausedAt.IsZero(), WakingUp: w.wantUp, IdleFor: w.now().Sub(w.last).Round(time.Second).String()}
+	for h, until := range w.holds {
+		s.Holds[h] = until.UTC()
+	}
+	if err != nil {
+		s.Error = err.Error()
+	}
+	return s
+}
+
+// HoldHandler serves deploy holds. It is for a separate listener on
+// loopback (a port-forward from deploy/gcp/up.sh), never the Service:
+//
+//	GET    /hold                    the waker's view (HoldStatus)
+//	POST   /hold?for=90m&holder=x   take or renew x's hold
+//	DELETE /hold?holder=x           release x's hold
+func (w *Waker) HoldHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/hold", func(rw http.ResponseWriter, r *http.Request) {
+		holder := r.URL.Query().Get("holder")
+		if holder == "" {
+			holder = "unnamed"
+		}
+		if len(holder) > 100 {
+			http.Error(rw, "holder is too long", http.StatusBadRequest)
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+		case http.MethodPost:
+			var d time.Duration
+			if f := r.URL.Query().Get("for"); f != "" {
+				var err error
+				if d, err = time.ParseDuration(f); err != nil || d <= 0 {
+					http.Error(rw, "for: want a positive duration such as 90m", http.StatusBadRequest)
+					return
+				}
+			}
+			w.Hold(r.Context(), holder, d)
+		case http.MethodDelete:
+			w.Release(r.Context(), holder)
+		default:
+			http.Error(rw, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		rw.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(rw).Encode(w.Status(r.Context()))
+	})
 	return mux
 }
 

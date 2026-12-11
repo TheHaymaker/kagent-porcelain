@@ -169,7 +169,8 @@ with no restarts, the model gateway and its embeddings (`text-embedding-005`,
   state sync does not delete). Both fixed; the hash lives on the pod
   template.
 - The waker pauses the workload pool after an idle hour and a resize by
-  hand is not traffic, so phases that need it running tell the waker first.
+  hand is not traffic, so phases that need it running take a deploy hold
+  first (no pause while it lasts; the run waits for the pool's nodes).
 - Read-only checks for next time: `gateway-check`, `db-check`,
   `controller-check`, `features-check`.
 
