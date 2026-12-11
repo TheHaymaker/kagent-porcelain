@@ -1889,6 +1889,9 @@ phase_backup() {
   local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name 2>/dev/null | head -1)
   [[ -n $pg ]] || pg=$(kubectl -n "$NAMESPACE" get pod -o name | grep postgresql | head -1)
   [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
+  # After resume the pod waits for a node; dump only once it is ready.
+  kubectl -n "$NAMESPACE" wait --for=condition=Ready "$pg" --timeout 10m >/dev/null \
+    || die "${pg#pod/} is not ready (is the workload pool paused? run resume)"
 
   say "Backup bucket $bucket"
   gcloud storage buckets describe "$bucket" >/dev/null 2>&1 ||
