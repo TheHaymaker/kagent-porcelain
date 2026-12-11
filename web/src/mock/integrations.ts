@@ -234,7 +234,7 @@ function setup(s: Stored): WebhookSetup {
 function seed(world: World, s: Map<string, Stored>): void {
   const day = 60 * 24;
   const add = (init: Partial<Omit<Integration, "$typeName">> & { id: string }, credential?: IntegrationCredential) => {
-    const integration = create(IntegrationSchema, { createdBy: ME, createdAt: ago(day * 12), updatedAt: ago(day * 2), ...init });
+    const integration = create(IntegrationSchema, { createdBy: ME, createdAt: ago(day * 12), updatedAt: ago(day * 2), handoffComments: true, ...init });
     const stored: Stored = { integration, generation: 1, secret: newSecret(), credential };
     integration.hasCredential = !!credential;
     integration.credentialHint = credential ? hint(credential) : "";
@@ -407,6 +407,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
         credentialHint: credential ? hint(credential) : "",
         webhookMode: WebhookMode.MANUAL,
         status: IntegrationStatus.WAITING,
+        handoffComments: true,
         createdBy: world.me,
         createdAt: now(),
         updatedAt: now(),
@@ -445,6 +446,16 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
       if (mask.includes("enabled")) {
         if (!req.enabled) i.status = IntegrationStatus.DISABLED;
         else if (i.status === IntegrationStatus.DISABLED) i.status = i.lastDeliveryAt ? IntegrationStatus.CONNECTED : IntegrationStatus.WAITING;
+      }
+      if (mask.includes("handoff_comments")) i.handoffComments = req.handoffComments;
+      if (mask.includes("label_filter")) {
+        if (isAlertSource(i.kind)) throw invalid("Only GitLab and Jira issues can be filtered by label.");
+        const labels: string[] = [];
+        for (const l of req.labelFilter.map((x) => x.trim())) {
+          if (l && !labels.some((o) => o.toLowerCase() === l.toLowerCase())) labels.push(l);
+        }
+        if (labels.length > 20) throw invalid("Filter on at most 20 labels.");
+        i.labelFilter = labels;
       }
       if (mask.includes("credential")) {
         if (isAlertSource(i.kind)) throw invalid("Workbench holds no credential for alert sources.");

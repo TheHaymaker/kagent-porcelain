@@ -13,6 +13,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // Errors the API maps to status codes. Not found is store.ErrNotFound.
@@ -364,6 +365,33 @@ func (s *Service) jira(i store.Integration, c Credential) Jira {
 	return Jira{BaseURL: i.BaseURL, Username: c.Username, Token: c.Token, Cloud: c.Username != "" || ParseURL(i.URL, KindJira).Cloud, HTTP: s.http()}
 }
 
+// WriteBackAdapter implements writeback.IntegrationAdapters: a GitLab
+// integration with a stored credential posts its work items' replies and
+// handoff comments with that credential, through the same guarded client
+// as its other calls. Other kinds, and an integration without a credential,
+// leave it to the server-wide write-back configuration.
+func (s *Service) WriteBackAdapter(ctx context.Context, integrationID, source string) (writeback.Adapter, bool, error) {
+	i, err := s.Store.GetIntegration(ctx, integrationID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	if i.Kind != KindGitLab || source != KindGitLab || i.Credential == nil {
+		return nil, false, nil
+	}
+	c, _, err := s.credential(i)
+	if err != nil {
+		return nil, false, err
+	}
+	if err := s.Guard.CheckURL(i.BaseURL); err != nil {
+		return nil, false, err
+	}
+	token := c.Token
+	return writeback.GitLab{BaseURL: i.BaseURL, Token: func() (string, error) { return token, nil }, Client: s.http()}, true, nil
+}
+
 func (s *Service) credential(i store.Integration) (Credential, bool, error) {
 	if i.Credential == nil {
 		return Credential{}, false, nil
@@ -414,10 +442,43 @@ type Update struct {
 	Enabled    bool
 	// Credential replaces the stored one; nil or an empty token forgets it.
 	Credential *Credential
+	// HandoffComments turns Triage's comment on each handoff on or off.
+	HandoffComments bool
+	// LabelFilter replaces the "only issues with these labels" filter;
+	// empty routes every issue.
+	LabelFilter []string
+}
+
+// Limits on the label filter.
+const (
+	MaxFilterLabels = 20
+	MaxLabelLength  = 100
+)
+
+// labelFilter cleans a label filter: trimmed, without empties or repeats
+// (in any letter case), in the order given.
+func labelFilter(in []string) ([]string, error) {
+	out := []string{}
+	for _, l := range in {
+		l = strings.TrimSpace(l)
+		if l == "" || slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, l) }) {
+			continue
+		}
+		if len([]rune(l)) > MaxLabelLength {
+			return nil, invalid("a label must be under %d characters", MaxLabelLength)
+		}
+		out = append(out, l)
+	}
+	if len(out) > MaxFilterLabels {
+		return nil, invalid("filter on at most %d labels", MaxFilterLabels)
+	}
+	return out, nil
 }
 
 // Update changes the fields in mask ("name", "crew_id", "default_bot",
-// "enabled", "credential"). The webhook address and secret stay the same.
+// "enabled", "credential", "handoff_comments", "label_filter"). The webhook
+// address and secret stay the same. Like every change, only the crew's
+// maintainers and platform engineers make it.
 func (s *Service) Update(ctx context.Context, a Actor, id string, mask []string, u Update) (View, error) {
 	i, roles, err := s.load(ctx, a, id, true)
 	if err != nil {
@@ -446,6 +507,15 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, mask []string,
 			i.DefaultBot, routing = strings.TrimSpace(u.DefaultBot), true
 		case "enabled":
 			i.Enabled = u.Enabled
+		case "handoff_comments":
+			i.HandoffComments = u.HandoffComments
+		case "label_filter":
+			if i.Kind != KindGitLab && i.Kind != KindJira {
+				return View{}, invalid("only GitLab and Jira issues can be filtered by label")
+			}
+			if i.LabelFilter, err = labelFilter(u.LabelFilter); err != nil {
+				return View{}, err
+			}
 		case "credential":
 			if i.Kind == KindCloudMonitoring || i.Kind == KindGrafana {
 				return View{}, invalid("%s takes no credential", label(i.Kind))
@@ -479,7 +549,8 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, mask []string,
 		return View{}, err
 	}
 	s.record(ctx, a, EventUpdated, i, fmt.Sprintf("Integration %s changed: %s", i.Name, strings.Join(changed, ", ")),
-		map[string]any{"fields": changed, "enabled": i.Enabled, "defaultBot": i.DefaultBot, "hasCredential": i.Credential != nil})
+		map[string]any{"fields": changed, "enabled": i.Enabled, "defaultBot": i.DefaultBot, "hasCredential": i.Credential != nil,
+			"handoffComments": i.HandoffComments, "labelFilter": i.LabelFilter})
 	return s.view(i, a, roles), nil
 }
 

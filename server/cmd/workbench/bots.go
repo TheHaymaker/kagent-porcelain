@@ -13,7 +13,9 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot/heartbeat"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
 // botCrew tells crews which crew's bot runs a session, so the crew's
@@ -28,12 +30,26 @@ func botCrew(bots *bot.Service) func(ctx context.Context, sessionID string) (str
 	}
 }
 
+// triageFinished leaves for a person the item of a Triage run that ended
+// without handing it on (ADR 0020 section 8).
+func triageFinished(c *ingest.Consumer, log *slog.Logger) func(context.Context, store.Bot, store.BotRun, string) {
+	return func(ctx context.Context, b store.Bot, r store.BotRun, outcome string) {
+		if !b.Handoff || r.Trigger != store.RunWorkItem {
+			return
+		}
+		ab := ingest.ActingBot{ID: b.ID, Name: b.Name, DisplayName: b.DisplayName, CrewID: b.CrewID, OwnerID: b.OwnerID, Handoff: b.Handoff}
+		if err := c.RunFinished(ctx, ab, r.SessionID, outcome); err != nil {
+			log.WarnContext(ctx, "leave an unhanded item for a person", "bot", b.ID, "session", r.SessionID, "error", err)
+		}
+	}
+}
+
 // botRunnables gives the bot service its kagent connection and returns the
 // leader-elected workers that run bots: the heartbeat scheduler and the run
 // tracker. With no bots configuration nothing runs, and bots can only be
 // defined.
 func botRunnables(_ context.Context, cfg *config.BotsConfig, bots *bot.Service, kagentAddr string, minter kagent.Minter,
-	kc kagent.Client, log *slog.Logger) ([]manager.Runnable, func(), error) {
+	kc kagent.Client, runFinished func(context.Context, store.Bot, store.BotRun, string), log *slog.Logger) ([]manager.Runnable, func(), error) {
 	if cfg == nil || !cfg.Run {
 		return nil, func() {}, nil
 	}
@@ -62,6 +78,6 @@ func botRunnables(_ context.Context, cfg *config.BotsConfig, bots *bot.Service, 
 	}
 	return []manager.Runnable{
 		&heartbeat.Scheduler{Targets: bots, Watchers: watchers, Starter: bots, Tick: cfg.HeartbeatTick.D(), Log: log},
-		bot.Tracker{Service: bots, Kagent: kc, Interval: cfg.TrackInterval.D()},
+		bot.Tracker{Service: bots, Kagent: kc, Interval: cfg.TrackInterval.D(), RunFinished: runFinished},
 	}, func() { _ = k.Close() }, nil
 }

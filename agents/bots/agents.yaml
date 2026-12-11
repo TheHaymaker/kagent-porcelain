@@ -35,16 +35,6 @@ spec:
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
 metadata:
-  name: ticket-triager
-  namespace: crew-pilot
-  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: ticket-triager}
-spec:
-  template: {ref: {name: ticket-triager}}
-  harnessRef: {name: kagent-default}
----
-apiVersion: api.kagent.dev/v1alpha3
-kind: Agent
-metadata:
   name: oncall-investigator
   namespace: crew-pilot
   labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: oncall-investigator}

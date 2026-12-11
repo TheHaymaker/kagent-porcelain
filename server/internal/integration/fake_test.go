@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +28,7 @@ type fakeGitLab struct {
 	issues   []map[string]any // open issues, oldest first
 	pages    []string         // the issue list pages asked for
 	noPaging bool             // leave out X-Next-Page, as some proxies do
+	notes    []string         // issue notes posted, as "<iid>: <body>"
 }
 
 func newFakeGitLab(t *testing.T, token, project string) *fakeGitLab {
@@ -77,6 +79,12 @@ func (f *fakeGitLab) serve(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("X-Next-Page", next)
 		}
 		_ = json.NewEncoder(w).Encode(append([]map[string]any{}, f.issues[lo:hi]...))
+	case len(parts) == 4 && parts[1] == "issues" && parts[3] == "notes" && r.Method == http.MethodPost:
+		var n map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&n)
+		f.notes = append(f.notes, fmt.Sprintf("%s: %v", parts[2], n["body"]))
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 900 + len(f.notes)})
 	case len(parts) == 2 && parts[1] == "hooks" && r.Method == http.MethodPost:
 		if f.refuse {
 			w.WriteHeader(http.StatusForbidden)
@@ -124,6 +132,12 @@ func (f *fakeGitLab) addIssues(n int) {
 			"state": "opened", "labels": []string{"feature"}, "web_url": fmt.Sprintf("https://x/%s/-/issues/%d", f.project, iid),
 			"updated_at": "2026-12-01T10:00:00.000Z", "author": map[string]any{"username": "dana", "name": "Dana"}})
 	}
+}
+
+func (f *fakeGitLab) postedNotes() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.notes)
 }
 
 func (f *fakeGitLab) hook(id string) map[string]any {
