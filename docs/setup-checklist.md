@@ -58,6 +58,17 @@ Google lets only its test users sign in. See `docs/access.md`.
 - **Check:** in the webhook's list, Test > Pipeline events: GitLab shows
   `HTTP 202`. The test delivery appears on `/work-items` (unrouted, as a
   test pipeline's project is the group's). A wrong token shows `401`.
+- **Issues opened before the webhook:** a webhook only sends what happens
+  after it is added. With a GitLab integration (ADR 0017), the integration's
+  page has **Import open issues**, which brings the project's open issues
+  in as work items, routed like the webhook's delivery of each one's
+  opening; issues already on `/work-items` are skipped, so it is safe to
+  run again. It needs a token with `read_api` (a personal access token
+  works, so a plan without project or group access tokens is fine; `api`
+  if Workbench should also add the webhook), or a public project. For
+  `thehaymaker-workbench/apps/workbench-sample` (private; 20 open issues
+  from `deploy/gitlab/sample.py`, #20 already in from the webhook's Test)
+  it adds 19, each started on the integration's default bot if it has one.
 
 ## 3. Jira webhook (tickets)
 

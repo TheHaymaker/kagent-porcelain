@@ -14,9 +14,9 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
-import { useCrewBots, useManagedCrews } from "./AddIntegrationDialog";
+import { DefaultBotField, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
-import { CredentialFields, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
+import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
 
 export function IntegrationDetailPage() {
   const { integrationId = "" } = useParams();
@@ -252,7 +252,7 @@ export function IntegrationDetailPage() {
               {i.hasCredential ? (
                 <>
                   <KeyRound size={14} aria-hidden /> {i.credentialHint ? `Stored: ${i.credentialHint}.` : "A credential is stored."} Workbench uses it to check access
-                  {i.kind === IntegrationKind.JIRA ? ", manage the webhook and look for missed events every five minutes." : " and manage the webhook."}
+                  {i.kind === IntegrationKind.JIRA ? ", manage the webhook and look for missed events every five minutes." : ", manage the webhook and import open issues."}
                 </>
               ) : (
                 "No credential is stored. Workbench can't check access or add the webhook itself."
@@ -294,6 +294,7 @@ export function IntegrationDetailPage() {
           </div>
           {test && <TestResults test={test} />}
           <SendSample integration={i} />
+          {i.kind === IntegrationKind.GITLAB && <ImportIssues integration={i} />}
           {setup && (
             <div className="card">
               {setup.rotated && (
@@ -330,7 +331,6 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const crews = useManagedCrews(platform);
-  const bots = useCrewBots(crewId);
   const crewOptions = [...(crews.data ?? [])];
   const current = integration.crewId && !crewOptions.some((c) => c.id === integration.crewId);
 
@@ -380,18 +380,14 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
         )}
       </Field>
       {crewId && (
-        <Field label="Default bot (optional)" hint="Takes the work no routing rule claims.">
-          {(id, hintId) => (
-            <Select id={id} aria-describedby={hintId} value={defaultBot} onChange={(e) => setDefaultBot(e.target.value)}>
-              <option value="">None</option>
-              {bots.data?.map((b) => (
-                <option key={b.id} value={b.name}>
-                  {b.spec?.displayName || b.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
+        <DefaultBotField
+          crewId={crewId}
+          value={defaultBot}
+          onChange={setDefaultBot}
+          platform={platform}
+          hint="Takes the work no routing rule claims."
+          kept={crewId === integration.crewId ? integration.defaultBot : ""}
+        />
       )}
       <footer className="wizard-footer">
         <Button variant="ghost" onClick={onClose}>

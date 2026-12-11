@@ -258,7 +258,8 @@ func (s *Server) SetCrewBudget(ctx context.Context, req *wb.SetCrewBudgetRequest
 }
 
 func (s *Server) ceilingOut(ctx context.Context, c crew.StoredCeiling) *wb.PolicyCeiling {
-	out := &wb.PolicyCeiling{DeniedTools: c.Ceiling.DeniedTools, AskEveryCall: c.Ceiling.AskEveryCall, UpdatedAt: tsp(c.UpdatedAt)}
+	out := &wb.PolicyCeiling{DeniedTools: c.Ceiling.DeniedTools, AskEveryCall: c.Ceiling.AskEveryCall, UpdatedAt: tsp(c.UpdatedAt),
+		MaxAutonomy: c.Ceiling.Autonomy()}
 	if c.UpdatedBy != "" {
 		out.UpdatedBy = s.people(ctx, c.UpdatedBy).person(c.UpdatedBy)
 	}
@@ -272,7 +273,7 @@ func (s *Server) ceilingOut(ctx context.Context, c crew.StoredCeiling) *wb.Polic
 }
 
 func ceilingIn(p *wb.PolicyCeiling) crew.Ceiling {
-	c := crew.Ceiling{DeniedTools: p.GetDeniedTools(), AskEveryCall: p.GetAskEveryCall()}
+	c := crew.Ceiling{DeniedTools: p.GetDeniedTools(), AskEveryCall: p.GetAskEveryCall(), MaxAutonomy: p.GetMaxAutonomy()}
 	for _, r := range p.GetExtraRules() {
 		c.ExtraRules = append(c.ExtraRules, crew.CeilingRule{Kind: kindFromProto(r.GetKind()), Tools: r.GetTools()})
 	}

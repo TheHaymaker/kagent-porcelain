@@ -49,8 +49,9 @@ type Parsed struct {
 func CredentialHelp(kind string) string {
 	switch kind {
 	case KindGitLab:
-		return "A project or group access token with the api scope and the Maintainer role lets Workbench check the project " +
-			"and add the webhook itself."
+		return "A personal, project or group access token. With the api scope and the Maintainer role, Workbench checks the " +
+			"project and adds the webhook itself; the read_api scope (any role) is enough to check the project and import " +
+			"its open issues."
 	case KindJira:
 		return "An account email and API token (Jira Cloud), or a personal access token (Jira Data Center), lets Workbench " +
 			"check the project, add the webhook (Jira administrators only) and look for missed events every five minutes."

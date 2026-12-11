@@ -3,7 +3,14 @@
  * status is called on screen, and how a parsed URL is described.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import { IntegrationCheckState, IntegrationKind, IntegrationStatus, type ParseIntegrationURLResponse, type TestIntegrationResponse } from "@/gen/workbench/v1/integrations_pb";
+import {
+  IntegrationCheckState,
+  IntegrationKind,
+  IntegrationStatus,
+  type ImportOpenIssuesResponse,
+  type ParseIntegrationURLResponse,
+  type TestIntegrationResponse,
+} from "@/gen/workbench/v1/integrations_pb";
 import type { Tone } from "@/lib/format";
 
 export const KIND_LABEL: Record<IntegrationKind, string> = {
@@ -125,3 +132,29 @@ export const WORK_ITEM_SOURCE: Record<IntegrationKind, string> = {
   [IntegrationKind.CLOUD_MONITORING]: "cloudmonitoring",
   [IntegrationKind.GRAFANA]: "grafana",
 };
+
+const issues = (n: number) => `${n} open issue${n === 1 ? "" : "s"}`;
+const wasWere = (n: number) => (n === 1 ? "was" : "were");
+
+/**
+ * What an import of a GitLab project's open issues did, for its banner:
+ * the headline, then what was left alone and why.
+ */
+export function describeImport(
+  r: Pick<ImportOpenIssuesResponse, "found" | "queued" | "alreadyPresent" | "skipped" | "remaining" | "capped" | "anonymous">,
+): { title: string; details: string[] } {
+  const title =
+    r.found === 0
+      ? "GitLab lists no open issues in this project"
+      : r.queued === 0
+        ? "Nothing new to import: Workbench already has every open issue it can import"
+        : `Imported ${issues(r.queued)} as new work items`;
+  const details: string[] = [];
+  if (r.alreadyPresent > 0 && r.queued > 0)
+    details.push(`${r.alreadyPresent} ${wasWere(r.alreadyPresent)} already in Workbench (from the webhook or an earlier import) and left alone.`);
+  if (r.skipped > 0) details.push(`${r.skipped} confidential ${r.skipped === 1 ? "issue was" : "issues were"} skipped: the webhook doesn't send them either.`);
+  if (r.remaining > 0) details.push(`${r.remaining} more ${wasWere(r.remaining)} not imported yet: one import brings in at most ${r.queued}. Import again for the next.`);
+  else if (r.capped) details.push(`The project has more than ${r.found} open issues; only the oldest ${r.found} were looked at.`);
+  if (r.anonymous) details.push("No token is stored, so Workbench read the project as a public one.");
+  return { title, details };
+}

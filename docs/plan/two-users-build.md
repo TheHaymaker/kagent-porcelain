@@ -1,0 +1,216 @@
+# Build plan: two users, one goal, one fleet
+
+This plan breaks [ADR 0021](../adr/0021-two-users-and-fleet.md) into phases
+and PR-sized tasks. ADR 0020 (draft PR #9) supplies 13 build steps, each
+placed in the phase it serves. Task IDs are stable: refer to them in PR
+titles ("P1.3: Start, Assign, Ignore on one item").
+
+## Rules for running the work
+
+- Each phase ships as PRs into `ccr-e02e5fe5-8sc5bp`, each with CI green
+  (`.github/workflows/ci.yaml`: API contract, catalogue copy, server, tool
+  servers, model gateway, web app, scaffolds).
+- Merging and deploying wait for Brett's go-ahead. A "live" done check
+  means: once Brett has said go, deploy through the Deploy workflow and
+  check on the live Workbench.
+- Standing limits:
+  - no restore over, or deletion of, kagent's data;
+  - no Debian pgvector image;
+  - leave PR #1 alone.
+- Screens: the designs are in the canvas "Workbench screens for makers and
+  engineers" (ADR 0021, Screens). A UI task names its screen and the parts
+  it needs. Build with `web/src/styles/tokens.css` and the existing
+  `AppShell`. Where the canvas has no screen for a task, the task says
+  "needs design".
+
+### What the UI can reuse, and what is new
+
+| Part | Today | Work |
+| --- | --- | --- |
+| Chips | `web/src/ui/Badge.tsx`, soft tones in `tokens.css` | Type chips (App accent, Report info, Connector amber) |
+| Stat cards | `.stat-grid` / `.card.stat` (`web/src/pages/UsagePage.tsx:39-48`) | Reuse |
+| Spend bar | `web/src/ui/Meter.tsx` | Reuse |
+| Stepper | `.wizard-steps` (`web/src/pages/integrations/AddIntegrationDialog.tsx:153`) | Reuse for the factory setup |
+| Board | `web/src/work/Board.tsx` | Board card reuses its lane logic (`web/src/work/logic.ts`) |
+| A2UI | `web/src/a2ui/Renderer.tsx`; catalogue `catalogue/catalog.json` (12 components; no table, chart or goal card) | New: Goal card, Board card, Table, Chart, Try it card |
+| Bulk bar, dial tiles, filter pills with counts | None | New in `web/src/ui/` |
+| Nav | `web/src/layout/AppShell.tsx:20-33`, "New request" link at `:56` | Renames in P2.13 |
+
+## Phase 0: spend is real
+
+**Goal.** Every agent reaches models through the LiteLLM gateway
+(ADR 0019 decision 1, on `feature/in-app-agents` until merged). Bots spend
+from their crew's key. Budgets stop work instead of only notifying.
+**Afterwards:** Usage shows real spend per person, crew, app and bot, and a
+runaway bot stops at its crew budget, with the reason on its item.
+**Depends on:** nothing. **Needs screen designs:** none.
+
+Today: the builder, its helpers and the five bot templates use the
+`workbench-gemini` ModelConfig (`deploy/model/gemini.yaml.tmpl`), which
+calls Vertex AI directly. `up.sh features-check` reports it as "NOT
+metered" (`deploy/gcp/up.sh:1100-1121`). Crew keys are minted
+(`server/internal/crew/provision.go:122-136`) but no ModelConfig uses
+them. Budgets only notify (`server/internal/usage/usage.go:74-125`).
+
+| ID | Task | Main files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P0.1 | Spike: a default-harness (ADK) agent through the gateway. Add a gateway alias for the model the bots and builder use, and a ModelConfig that points kagent's default harness at the gateway (try the provider and `baseUrl` combinations that harness accepts). Move the real-model check agent onto it. | `agents/model-gateway/litellm-config.yaml`, `deploy/model/`, `deploy/gcp/up.sh` (`phase_model`) | CI "Model gateway" job green (it checks the gateway serves every alias the configuration names). Live: the real-model check passes, and features-check lists the check's ModelConfig as "through the gateway, metered". | todo |
+| P0.2 | Spike: who pays for a conversation. Check whether the default harness sends anything the reporter reads as the session (`session:<id>` tag or `workbench_session_id`, `agents/model-gateway/workbench_usage.py:139`). If not, pick an attribution path and take it to Brett: per-person keys, or a per-agent key that the session lookup in `server/internal/hooks/hooks.go:209-225` can resolve. | `agents/model-gateway/workbench_usage.py`, `server/internal/hooks/hooks.go` | A written result in the PR. Live: a builder chat makes `usage_record` rows with a person, and features-check shows no "usage report skipped" lines. | todo |
+| P0.3 | Builder and helpers through the gateway. Switch `deploy/agents/builder-gemini.yaml.tmpl` to the gateway ModelConfig, mint the builders' key in `phase_gateway`, and make `phase_builder` require it instead of `workbench-gemini` (`up.sh:1996`). | `deploy/agents/builder-gemini.yaml.tmpl`, `deploy/gcp/up.sh` | Live: after one build chat, `/usage` shows non-zero spend for the requester and the app. | todo |
+| P0.4 | Bots spend from their crew's key. Crew provisioning writes a gateway ModelConfig into the crew namespace that reads `litellm-key`. The bot templates name it instead of `workbench-gemini`. | `server/internal/crew/provision.go`, `server/internal/crew/clients.go`, `agents/bots/agenttemplates.yaml`, `agents/bots/kustomization.yaml` | `go test ./internal/crew/... ./internal/bot/...` (seed and template tests) pass. Live: a bot run records usage with `crew_id` and `bot_id`. | todo |
+| P0.5 | Crew budget is a hard stop at the gateway. `SetCrewBudget` also sets the crew key's LiteLLM `max_budget` and monthly `budget_duration` (`/key/update`). | `server/internal/crew/clients.go`, `server/internal/crew/crew.go`, `server/internal/api/crews.go:247` | Unit test against a fake LiteLLM. Live: a test crew with a $0.50 budget sees its bot's model calls refused once spent. | todo |
+| P0.6 | Refuse to start when over budget. Bot starts and ledger task starts check `Meter.CheckCrew`, and the person's `Meter.Check` for personal goals (decision 4). A refused start leaves the item or task waiting, with the reason "crew budget spent". | `server/internal/bot/runs.go`, `server/internal/ingest/consumer.go`, `server/internal/ledger/ledger.go`, `server/internal/usage/usage.go` | Tests for both refusals. Live: with the test crew over budget, the next item waits and says why. | todo |
+| P0.7 | Spend per bot. `usage_record.bot_id` is stored but not shown. Add a per-bot total to the crew API and the crew page. | `server/internal/store/usage.go`, `server/internal/api/crews.go`, `proto/workbench/v1/crews.proto`, `web/src/pages/crews/CrewDetailPage.tsx` | API and web tests. Live: the crew page lists the test bot's spend. | todo |
+| P0.8 | features-check fails loudly when any ModelConfig still calls a provider directly, and the Usage page's hint (`web/src/pages/UsagePage.tsx:65`) names the fix. | `deploy/gcp/up.sh` (`phase_features_check`), `web/src/pages/UsagePage.tsx` | Live: features-check shows every ModelConfig as metered, or prints which ones are not. | todo |
+
+## Phase 1: factory basics
+
+**Goal.** An imported issue is triaged, handed to the Implementer, and
+comes back as a draft MR with checks. This covers PR #9 steps 1, 2 and 4–8,
+the Implementer and Docs writer templates, the autonomy dial, and the
+GitLab MR tools the seed bots already assume.
+**Afterwards:** a workbench-sample issue, once imported, gets a handoff
+from Triage to the Implementer and comes back as a draft MR. The MR has a
+`build_run_checks` result and an MR reviewer comment. Waiting items say
+why, and anyone in the crew can start them.
+**Depends on:** phase 0 (bots must be metered and bounded before they run
+on 20 issues). **Needs screen designs:** P1.15 Inbox and P1.16 Bot detail
+(both in the canvas).
+
+| ID | Task | Main files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P1.1 | PR #9 step 1, honest reasons. The integration fallback gives its own reason, `WorkItem` gains `integration_id` and a list filter, the item page gets "Why it is waiting", and import warns when there is no default bot. | `server/internal/ingest/consumer.go`, `proto/workbench/v1/ingest.proto`, `web/src/pages/WorkItemDetailPage.tsx`, `web/src/pages/integrations/parts.tsx` | Consumer and web tests. Live: each unrouted workbench-sample item says "integration has no default bot". | todo |
+| P1.2 | PR #9 step 2, safer default-bot picker: status shown, inactive refused, inline Activate. | `web/src/pages/integrations/AddIntegrationDialog.tsx`, `server/internal/integration/service.go` | Service test refuses a draft default bot; web test. | todo |
+| P1.3 | PR #9 step 4: Start, Assign and Ignore on one item through `Consumer.Direct`. Any crew member may act (decision 7). Audit events. | `server/internal/ingest/consumer.go`, `server/internal/api/ingest.go`, `proto/workbench/v1/ingest.proto` | Tests for member, non-member and platform paths. Live: a crew member starts one item. | todo |
+| P1.4 | PR #9 step 5: bulk actions for maintainers, with the count shown and a confirmation, at most 5 sessions at a time per integration (decisions 7, 8, 11). | `server/internal/ingest/consumer.go`, `server/internal/api/ingest.go` | Test that a sixth start waits for a free slot. Live: 20 items start in one action, 5 at a time. | todo |
+| P1.5 | PR #9 step 6: `GetReadiness` and checklist panels on the integration, crew and bot pages, including `crew.budget_spent` from P0.6. | `server/internal/api/`, `proto/workbench/v1/`, `web/src/pages/integrations/IntegrationDetailPage.tsx`, `web/src/pages/crews/CrewDetailPage.tsx`, `web/src/pages/BotDetailPage.tsx` | One test per check code. Live: the E2E crew's checklist shows what blocks it. | todo |
+| P1.6 | PR #9 step 7: New bot from a template over `CreateBot`, a Tools picker from crew grants, and the computed "Takes work from" line replacing Triggers (decision 16). | `server/internal/bot/`, `agents/bots/seeds/`, `web/src/pages/BotsPage.tsx`, `web/src/pages/BotDetailPage.tsx` | Web and bot tests. Live: a bot is made from a form, not YAML. | todo |
+| P1.7 | gitlab-mcp MR tools the seeds assume: `gitlab_list_merge_requests`, `gitlab_get_merge_request` and `gitlab_comment_merge_request` (`agents/bots/agenttemplates.yaml:72-74`). | `tools/internal/gitlab/tools.go`, `tools/internal/gitlab/gitlab.go` | Tool tests; `go test ./...` in `tools/`. | todo |
+| P1.8 | Triage, Implementer ("fix") and Docs writer templates: seed, AgentTemplate, Agent and prompt each, on the crew's gateway ModelConfig. Triage has `spec.handoff: true`. The Implementer opens draft MRs linked to the issue. | `agents/bots/seeds/`, `agents/bots/agenttemplates.yaml`, `agents/bots/agents.yaml`, `agents/bots/prompts/`, `agents/bots/kustomization.yaml` | `server/internal/bot/seeds_test.go` checks the grants match the templates and hold no forbidden tool. | todo |
+| P1.9 | Autonomy dial. A bot's `spec.autonomy` is `suggest`, `draft` or `ready`, capped by the crew policy ceiling. It is enforced through grants: Suggest grants no commit or MR tools, Draft always opens drafts, and Ready adds a mark-ready tool to gitlab-mcp. Defaults: Implementer, CI watcher and Dependency maintainer on Draft; Docs writer on Suggest (decision 5). | `server/internal/bot/definition.go`, `server/internal/crew/ceiling.go`, `tools/internal/gitlab/tools.go` | Definition tests refuse a Ready bot under a Draft ceiling, and refuse merge/approve/deploy tools at every level. | todo |
+| P1.10 | PR #9 step 8: Triage hands off. `work_item_handoff`, `Direct(handoff)` with same-crew, active-only, `spec.handoff` and one-hop checks (decision 12), ignore with a reason (decision 13), wait for a person and notify maintainers (decision 14), and thread stickiness. | `server/internal/mcptools/workitems.go`, `server/internal/mcptools/mcptools.go`, `server/internal/ingest/consumer.go`, `server/internal/audit/audit.go` | Tests: a second hop is refused, a non-Triage bot is refused, ignore keeps the GitLab issue open. Live: a workbench-sample issue imported gets a handoff from Triage to the Implementer. | todo |
+| P1.11 | One GitLab comment per handoff, with a per-integration switch (decision 15). | `server/internal/writeback/`, `server/internal/integration/service.go`, `server/migrations/` (new migration) | Write-back test with the switch on and off. Live: the issue shows Triage's one-line reason. | todo |
+| P1.12 | Label filter per integration, set by maintainers (decision 17). Unmatched items are stored but not routed. | `server/internal/ingest/consumer.go`, `server/internal/integration/service.go`, `server/migrations/` | Consumer test. Live: an issue without the label stays unrouted, with the reason "filtered by label". | todo |
+| P1.13 | CI watcher: at most two fix attempts per MR, counted on the server. The ticket-triager seed retires. | `agents/bots/prompts/ci-watcher.md`, `server/internal/bot/runs.go`, `agents/bots/seeds/ticket-triager.bot.yaml` | Test that a third attempt is refused. | todo |
+| P1.14 | Factory run on workbench-sample, end to end: Triage as default bot on the E2E crew, the Implementer and MR reviewer active, then import. | No code; setup on the live Workbench | Live: an imported issue → Triage handoff → Implementer draft MR → checks and an MR review comment. | todo |
+| P1.15 | Screen "Inbox" on `/work-items` (its nav label and route rename land in P2.13). Parts: four stat cards (With a bot, Waiting for a person, Draft MRs to review, Ignored), filter pills, the bulk bar ("Send to Triage", "Ignore"), rows with the reason line, a status chip, and progress text or Start/Assign/Ignore, Undo on ignored rows, and the Triage comment preview. | `web/src/pages/WorkItemsPage.tsx`, `web/src/ui/` (bulk bar, filter pills) | Web tests for selection and bulk. Live: matches the canvas. | todo |
+| P1.16 | Screen "Bot detail (Implementer)". Parts: dial tiles (radio group with the crew ceiling), the "Takes work from" card, Recent work, and a side column with spend (Meter), skills chips and granted tools. | `web/src/pages/BotDetailPage.tsx`, `web/src/ui/` (dial tiles) | Web tests. Needs Brett: the canvas shows "the bot's limit", but only crew limits exist (see open points). | todo |
+
+## Phase 2: goal-first chat
+
+**Goal.** Chat starts with the Concierge. A request becomes a goal card,
+Start makes the goal, and the chat follows its board. This covers PR #9
+step 3 and the chat tools of step 10.
+**Afterwards:** a maker says what they want, presses Start and follows the
+goal in chat. Each app ends in a Try it card with the Verifier's
+screenshots. The Apps page is Made.
+**Depends on:** phase 0. It can run beside phase 1, except P2.11, which
+needs P1.3. **Needs screen designs:** P2.12–P2.15 (New goal, Goal in chat,
+Made and the nav renames, all in the canvas).
+
+| ID | Task | Main files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P2.1 | PR #9 step 10, goal part: `work_plan` gains `crewId` and accepts app names, plus `workbench_list_apps`, and `work_board` by name with an error that lists the requester's apps. | `server/internal/mcptools/ledger.go`, `server/internal/mcptools/mcptools.go` | mcptools tests for names, crews and permission checks. | todo |
+| P2.2 | PR #9 step 3: New goal on the Board, a form over `CreateGoal` (builder phases, one bot task, or empty). | `web/src/pages/WorkPage.tsx`, `web/src/work/` | Web test. Live: a goal is created from the Board with no chat. | todo |
+| P2.3 | Deliverables on goals. A task can carry a deliverable type (app, report, connector, change), and the board shows one lane per deliverable. | `server/migrations/` (new), `server/internal/ledger/ledger.go`, `proto/workbench/v1/work.proto`, `web/src/work/Board.tsx` | Ledger and board tests. | todo |
+| P2.4 | Concierge agent with the `shaping-a-goal` and `explaining-in-plain-words` skills, on the gateway ModelConfig. It becomes the default agent (decision 1), and the builder runs as a goal's task sessions (`ledger.BuilderPlan`). Default-harness agents get skills here, or as prompt sections until they can bind them. | `deploy/agents/`, `agents/prompts/`, `agents/skills/skills/`, `deploy/gcp/up.sh:847` | Live: a new chat on the home page talks to the Concierge. | todo |
+| P2.5 | Goal card A2UI component, showing readiness reasons from P1.5. Start is the confirmation (decision 8). | `catalogue/catalog.json`, `server/internal/components/catalog.json`, `web/src/a2ui/Renderer.tsx` | CI "Catalogue copy is current"; renderer tests. | todo |
+| P2.6 | Board card A2UI component: the goal's lanes inline in chat, read from the server like AppCard. | same as P2.5, plus `web/src/work/logic.ts` | Renderer tests. | todo |
+| P2.7 | Table and Chart A2UI components, and `emitting-components` updated. | same as P2.5, plus `agents/skills/skills/emitting-components/` | Renderer tests, including an empty table and a long chart. | todo |
+| P2.8 | Deploy the Verifier Agent (`agents/verifier.yaml`) from `up.sh` on the gateway ModelConfig. | `deploy/gcp/up.sh`, `agents/verifier.yaml` | Live: a phase gets a Verifier verdict. | todo |
+| P2.9 | Verifier evidence storage: screenshots stored where the board can load them (`docs/status.md:193`). | `server/internal/ledger/`, `tools/internal/browser/`, `server/internal/api/work.go` | Test that a `sha256:` reference resolves to an image for the goal's people only. | todo |
+| P2.10 | Try it card A2UI component: the "You can try" steps, Open the preview, Ask for a change, and the checks-passed chip. | same as P2.5 | Renderer tests. | todo |
+| P2.11 | PR #9 step 10, action part: `work_item_start` and `work_item_ignore` as the requester, asking once per conversation; bulk always asks (decision 8). Also on the Concierge. Depends on P1.3. | `server/internal/mcptools/workitems.go` | Tests that chat and UI permissions match. | todo |
+| P2.12 | Screen "Made" (decision 6): title, filter pills with counts (All, Apps, Reports, Connectors; Linked repos added in P5.2), and a table with type chip, name and users, status and reason, and Change something. Apps only at first. | `web/src/pages/AppsPage.tsx`, `server/internal/api/apps.go` | Web tests; narrow screens scroll in a box. | todo |
+| P2.13 | Nav renames: Apps→Made, Work→Board, Work items→Inbox, "New request"→"New goal" (decisions 6, 18), with redirects from the old routes. | `web/src/layout/AppShell.tsx`, `web/src/App.tsx` | Web test: old URLs redirect. | todo |
+| P2.14 | Screen "New goal": "What do you want to get done?", the app/report/connector chips, the Concierge chip with personal budget left (decision 4), button choices for questions, then the Goal card. | `web/src/pages/HomePage.tsx`, `web/src/pages/conversation/` | Web test. Live: Start creates the goal and one task session per deliverable. | todo |
+| P2.15 | Screen "Goal in chat": header with title, progress chip and "Open on the Board", the Board card, and Try it cards. | `web/src/pages/conversation/`, `web/src/conversation/` | Live: "How's it going?" is answered from the board. | todo |
+
+## Phase 3: reports
+
+**Goal.** Makers get answers from BigQuery as table and chart cards, now
+or every week.
+**Afterwards:** "every Monday, no-shows by office" arrives as a chart card
+in Workbench and Teams each week.
+**Depends on:** phase 2 (P2.5–P2.7, P2.12). **Needs screen designs:** P3.6
+Report card (in the canvas). The Data steward's review view needs design.
+
+| ID | Task | Main files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P3.1 | Analyst agent: read-only bigquery-mcp, Table and Chart cards, and the `building-reports` skill. | `deploy/agents/`, `agents/prompts/`, `agents/skills/skills/`, `tools/internal/bigquery/` | Live: a question returns a chart card with a "read-only query" caption. | todo |
+| P3.2 | Saved query and card as a scheduled report, on kagent scheduled runs. | `server/internal/schedule/schedule.go`, `server/internal/api/schedules.go`, `proto/workbench/v1/schedules.proto` | Schedule tests. Live: "Send every Monday" makes a schedule. | todo |
+| P3.3 | Delivery in Workbench and Teams (decision 3): a scheduled report's card goes to the requester's notifications and Teams chat. | `server/internal/notify/notify.go`, `server/internal/messaging/notify.go`, `server/internal/messaging/teams/` | Delivery tests against the Teams fake. | todo |
+| P3.4 | Data steward check: a reviewer variant with BigQuery schema tools, a written policy for what "personal" means, and a check task before a report with personal data is shared. | `agents/prompts/`, `deploy/agents/`, `server/internal/ledger/phases.go` | Ledger test: sharing waits for the steward's verdict. | todo |
+| P3.5 | "Make it a dashboard": the Analyst hands off to the App builder with the `streamlit-bigquery` scaffold, as a new deliverable on the same goal. | `agents/prompts/`, `server/internal/mcptools/ledger.go` | Live: the goal gains an app lane. | todo |
+| P3.6 | Screen "Report card": title, query caption, bar chart, and the actions Show as a table, Send every Monday, Make it a dashboard. Made lists reports. | `web/src/a2ui/Renderer.tsx`, `web/src/pages/AppsPage.tsx` | Renderer and web tests. | todo |
+
+## Phase 4: connectors
+
+**Goal.** A maker can ask for a connector to a system and get a working,
+approved MCP server in the Library.
+**Afterwards:** a maker's request ends with a working connector in the
+Library, used by their own chat.
+**Depends on:** phase 2; the in-app MCP workstreams
+(`feature/in-app-mcp-servers`, `feature/in-app-mcp-deploy`, ADR 0018).
+**Needs screen designs:** the credential form and the Library's
+who-may-use choice (P4.4, P4.7) are not in the canvas: needs design.
+
+| ID | Task | Main files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P4.1 | MCP server scaffold, read-only tools by default, with a `scaffold.yaml` like the others. | `scaffolds/` (new folder), `.github/workflows/ci.yaml` (scaffold matrix) | CI "Scaffold" job green for it. | todo |
+| P4.2 | Skills: `using-scaffolds` learns the MCP scaffold; new `building-mcp-servers`. | `agents/skills/skills/` | Skill files reviewed; plugin build in CI. | todo |
+| P4.3 | Connector builder agent, one tool per described action. | `deploy/agents/`, `agents/prompts/` | Live: a request produces a scaffolded repo with tests. | todo |
+| P4.4 | Credentials through a secure form that stores a crew secret, never through chat. Needs design. | `server/internal/crew/`, `web/src/a2ui/`, `catalogue/catalog.json` | Test that a secret never appears in a transcript or the audit log. | todo |
+| P4.5 | Test copy: the tester calls each tool against the draft target (ADR 0018) and shows real results. | in-app MCP deploy code, `agents/prompts/` | Live: each tool's result appears in chat before deploy. | todo |
+| P4.6 | Register and deploy into the crew namespace, with an approver (decision 2). | in-app MCP register and deploy code, `server/internal/policy/` | Test: deploy waits for an approval from someone other than the maker. | todo |
+| P4.7 | Library listing with a who-may-use choice: own chats, crew bots, or everyone after platform review (decision 2). Made lists connectors. Needs design. | `server/internal/library/`, `web/src/library/`, `web/src/pages/AppsPage.tsx` | Library tests for each scope. | todo |
+
+## Phase 5: bridges and setup
+
+**Goal.** Makers and engineers meet, and a crew becomes a factory in one
+sitting. This covers PR #9 steps 9 and 11–13, plus person-facing tools on
+`/mcp` and in `wb`.
+**Afterwards:** a maker's app moves to an engineering crew in one action,
+and a new crew is a factory in one sitting.
+**Depends on:** phase 1 (presets need the templates and dial) and phase 2
+(Made, goals). **Needs screen designs:** P5.7 Set up a software factory
+(in the canvas); the Ask an engineer card is on the Made screen. The
+Routing page (P5.5) needs design.
+
+| ID | Task | Main files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P5.1 | PR #9 step 9: link a project as an app. The migration (`app.origin`, `integration.app_id`, `work_item.app_id` + backfill), `registry.Link`, crew ownership with one named contact (decision 9), no deploys (decision 10), and ownership checks updated in `work_board` and `CreateGoal`. | `server/migrations/`, `server/internal/registry/registry.go`, `server/internal/mcptools/mcptools.go`, `server/internal/api/work.go` | Migration and permission tests. Live: workbench-sample appears in Made with its issues. | todo |
+| P5.2 | App Inbox tab, and the "Linked repos" filter on Made. Read tools by app name (rest of step 10). | `web/src/pages/AppDetailPage.tsx`, `web/src/pages/AppsPage.tsx`, `server/internal/mcptools/workitems.go` | Web and mcptools tests. | todo |
+| P5.3 | PR #9 step 11: Plan as a goal from an item, a `ListGoals` filter by source item, and Inbox ↔ Board links. | `web/src/pages/WorkItemDetailPage.tsx`, `server/internal/api/work.go`, `proto/workbench/v1/work.proto` | Live: an item shows its goal's progress. | todo |
+| P5.4 | Ask an engineer (requirement 35, `docs/status.md:137`): hand the app, repo and goal history to an engineering crew's Inbox. This is the card at the bottom of Made. | `server/internal/crew/`, `server/internal/api/apps.go`, `web/src/pages/AppsPage.tsx` | Live: a maker's app lands in the crew's Inbox in one action. | todo |
+| P5.5 | PR #9 step 12: read-only Routing page with a dry run for one item, showing handoffs. Needs design. | `server/internal/ingest/routing.go`, `proto/workbench/v1/ingest.proto`, `web/src/pages/` | Dry-run tests. | todo |
+| P5.6 | Presets on the server: "Software factory" (bots, grants, dial defaults) and "Maker workspace" (automatic for every signed-in person). | `server/internal/bot/`, `server/internal/crew/` | Test: applying a preset twice changes nothing. | todo |
+| P5.7 | PR #9 step 13, screen "Set up a software factory" under Crews: a four-step stepper (Link a project, Pick a preset, Check readiness, Start), the preset's bots with "takes work from" lines and dial chips, the Readiness card, and Start with its batch note (decision 11). | `web/src/pages/crews/CrewDetailPage.tsx`, `web/src/pages/crews/` | Live: a new crew becomes a factory in one sitting. | todo |
+| P5.8 | Person-facing work tools on `/mcp` (list items, start a bot, create a goal, read the board), authorized as the person and audited with surface `mcp`, plus `wb` commands for the same. Today Workbench's tools refuse a person's token (`server/internal/mcptools/mcptools.go:99-104`). | `server/internal/mcptools/`, `server/cmd/wb/`, `docs/cli.md` | Tests for both the runtime and person paths. Live: Claude Code lists the Inbox through `/mcp`. | todo |
+| P5.9 | The Concierge offers Library connectors and skills that engineers publish (E5). | `agents/prompts/`, `server/internal/library/` | Live: a published connector is offered in a new chat. | todo |
+
+## Task count
+
+| Phase | Tasks | UI tasks needing the canvas |
+| --- | --- | --- |
+| 0 Spend is real | 8 | none |
+| 1 Factory basics | 16 | P1.15, P1.16 |
+| 2 Goal-first chat | 15 | P2.12–P2.15 |
+| 3 Reports | 6 | P3.6 |
+| 4 Connectors | 7 | none in the canvas (P4.4, P4.7 need design) |
+| 5 Bridges and setup | 9 | P5.7 (P5.5 needs design) |
+
+## Open points for Brett
+
+- **Attribution (P0.2).** If kagent's default harness sends no session
+  hint, a maker's spend can't be tied to them through a shared key.
+  Choose per-person keys or another path once the spike reports.
+- **Per-bot limit (P1.16).** The Bot detail screen shows a bot's limit;
+  only crew limits exist. Add a `bot` limit subject, or show the bot's
+  share of the crew budget.
+- **PR #9 step 3** moved from phase 1 to phase 2, so it sits only once.
+- **Bots can't deploy previews** (`server/internal/bot/definition.go:314-327`),
+  so Verifier checks on an Implementer's change only work for built apps.
+- **gitlab-mcp works inside one group**
+  (`tools/internal/gitlab/gitlab.go:30-32`). Linked repos outside it can't
+  be changed by bots without a config change.

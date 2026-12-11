@@ -182,6 +182,9 @@ type UsageReport struct {
 	Time         time.Time `json:"time"`
 	CrewID       string    `json:"crewId,omitempty"`
 	BotID        string    `json:"botId,omitempty"`
+	// KeyAlias is the gateway key's alias, only to name the key in logs
+	// when a report cannot be attributed; it never attributes spend.
+	KeyAlias string `json:"keyAlias,omitempty"`
 }
 
 // UsageSignatureHeader carries notify.Sign(secret, body).
@@ -232,7 +235,7 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, usage.ErrInvalid):
 			skipped++
-			h.log().WarnContext(r.Context(), "usage report skipped", "request", u.RequestID, "model", u.Model, "error", err)
+			h.log().WarnContext(r.Context(), "usage report skipped", "request", u.RequestID, "model", u.Model, "key", u.KeyAlias, "error", err)
 		case err != nil:
 			h.log().ErrorContext(r.Context(), "record usage", "request", u.RequestID, "error", err)
 			http.Error(w, "retry", http.StatusServiceUnavailable)

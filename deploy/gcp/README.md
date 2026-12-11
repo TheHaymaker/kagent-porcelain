@@ -33,7 +33,8 @@ deploy/gcp/up.sh smoke       # end-to-end smoke test
 | `kagent` | kagent CLI built at the pinned commit; `kagent install`: CRDs, PodCertificate controller, bundled PostgreSQL (with pgvector: `BUNDLED_POSTGRES_IMAGE`), Substrate, kagent | the controller rolls out |
 | `workbench` | generated secrets (in `.state/secrets`, git-ignored); the Workbench chart (config, hooks Service, web app); database grants; kagent's chart again with `deploy/helm/values-workbench.yaml` | the Workbench controller rolls out, migrations apply |
 | `platform` | see [below](#crews-ingestion-audit-library-lessons-and-teams) | |
-| `gateway` | the model gateway (LiteLLM and its database) in `workbench-system`; a Workbench key for lessons | an embedding through the gateway |
+| `gateway` | the model gateway (LiteLLM and its database) in `workbench-system`; Workbench's own keys (lessons, and the platform agents' once `model` made it), attributed to Workbench, with their budgets | an embedding through the gateway |
+| `model` | the platform agents' gateway key and ModelConfig `workbench-gemini` through the gateway; keeps the old direct key unused until `REVOKE_DIRECT_KEYS=1` ([Usage and limits](#usage-and-limits)) | a model answers through the gateway; a real-model chat |
 | `smoke` | the scripted model and smoke agent (`deploy/smoke`) | the eight checks in `server/cmd/workbench-smoke` |
 
 ## The smoke test
@@ -113,7 +114,7 @@ deploy/gcp/up.sh expose      # or this, on a public cluster: adds the Cloud Armo
 | Part | What `up.sh` does |
 |---|---|
 | Server identity | Google service account `workbench-server`, which kagent's controller service account acts as (Workload Identity). Every role below is granted to it. |
-| Crews (0007) | Workbench chart `crews.rbac`: a ClusterRole for namespaces, and service accounts and Secrets (get, create, update), and a ValidatingAdmissionPolicy that lets the server create or change only `crew-*` namespaces. Service Account Admin on `CREW_PROJECT` (default: this project; use a separate one to contain it). The LiteLLM master key from `gateway` is mounted as `crews.liteLLM.masterKeyFile`. |
+| Crews (0007) | Workbench chart `crews.rbac`: a ClusterRole for namespaces, and service accounts, Secrets and kagent ModelConfigs (get, create, update), and a ValidatingAdmissionPolicy that lets the server create or change only `crew-*` namespaces. Service Account Admin on `CREW_PROJECT` (default: this project; use a separate one to contain it). The LiteLLM master key from `gateway` is mounted as `crews.liteLLM.masterKeyFile`; each crew's key carries its budget and its namespace gets ModelConfig `workbench-gemini` through the gateway (`crews.liteLLM.agentModel`). |
 | Ingestion (0009) | Pub/Sub topic `workbench-work-items`, subscription `workbench-work-items-consumer` (retry 10 s–10 min, 20 deliveries, never expires), dead-letter topic `workbench-work-items-dead` kept in `…-dead-hold`. Webhook secrets generated in `.state/secrets/ingest`. Routing rules from `deploy/routing/rules.yaml` (ConfigMap). The receivers run apart, see below. |
 | Audit (0013) | BigQuery dataset `workbench_audit`, table `events` (day-partitioned) from `deploy/gcp/audit-schema.json`; on an existing table the missing columns (`prev_hash`, `hash`) are added in place. The server account is a dataset writer. |
 | Library (0012) | Artifact Registry repository `workbench-library` (server: writer); GitLab project `<group>/crews-gitops` (made by `gitlab-setup`), configured once `GITLAB_TOKEN` is set for a `workbench` run, which stores it in the cluster as `gitops-token`. Organisation entries are reviewed by `workbench-platform`. |
@@ -145,22 +146,72 @@ The Usage page shows spend that the model gateway reported: its callback
 (`agents/model-gateway/workbench_usage.py`) posts each call to the hooks
 listener, signed with `usage-secret`, and Workbench keeps the calls whose
 gateway key names a person or a crew (or a conversation Workbench watches).
-On this test cluster that is not yet the builds:
+Since phase 0 of ADR 0019 (`docs/adr/0019-phase-0-gateway.md`) every
+agent's model calls go through the gateway with such a key:
 
-- The builder, its helpers and the check agent use the `workbench-gemini`
-  ModelConfig (`deploy/model/gemini.yaml.tmpl`), which calls Vertex AI
-  directly with an API key, so their calls never pass the gateway and the
-  page stays at $0.00. Metering them needs the agents' model to go through
-  the gateway with a key Workbench can attribute.
-- Workbench's own lessons key names no person; its calls are skipped (a
-  batch that mixes them with attributable calls is still recorded).
+| Who calls | ModelConfig | Gateway key (alias, Secret) | Billed to | Monthly budget at the gateway |
+|---|---|---|---|---|
+| The builder, its planner, tester and reviewer, the check agent | `workbench-gemini` in `NAMESPACE` (`deploy/model/gemini.yaml.tmpl`): provider `OpenAI`, the gateway's `/v1`, model = a gateway alias | `workbench-agents`, `NAMESPACE/workbench-gateway-key` | Workbench (`workbench-system`) | `AGENTS_BUDGET_USD`, default $100 |
+| A crew's bots | `workbench-gemini` in `crew-<slug>`, written by the server (`crews.liteLLM.agentModel`) | `crew-<slug>`, `crew-<slug>/litellm-key` | the crew | the crew's budget, else `CREW_DEFAULT_BUDGET_USD` (default $20; `crews.defaultMonthlyBudgetCents`) |
+| Lessons (embeddings, merges) | none (the server calls the gateway) | `workbench:lessons`, `workbench-secrets/gateway-key` | Workbench | `LESSONS_BUDGET_USD`, default none |
+
+- **Limits bite at the gateway.** Each key has LiteLLM's `max_budget` with
+  `budget_duration: 1mo`, which resets on the first of the calendar month
+  (UTC), the month the Usage page counts. Once a key's spend reaches it,
+  the gateway answers every call with HTTP 422 before calling the provider:
+  `Budget has been exceeded! Key=crew-payments (sk-...abcd) Current cost:
+  20.04, Max budget: 20.0`. The agent's run fails with that message. Raise
+  the crew's budget (crew page, or `UsageService.SetLimit`) and its key's
+  budget follows at once; the next call goes through.
+- **The server keeps crews' keys in line.** On provisioning, on a budget
+  change, on archiving (an archived crew's key may spend $0) and every 10
+  minutes (`crews.syncInterval`) for every crew: the key's budget, a key
+  issued again if the gateway lost it, and the crew's `workbench-gemini`
+  ModelConfig pointed at the gateway (a hand-written one that called a
+  provider directly is replaced).
+- **The deploy keeps Workbench's keys in line.** `model`, `builder` and
+  `gateway` keep each key and set its metadata, models and budget; they
+  issue a key only when there is none, the gateway no longer knows it, or
+  `ROTATE_GATEWAY_KEYS=1`. Keys are issued inside the gateway's pod with its
+  master key, never on a command line, and masked in Actions logs.
+- **Provider keys stay in the gateway.** Agents reach Vertex AI only through
+  the gateway's own Workload Identity. The Vertex AI API key the agents used
+  before (`workbench-vertex-key`) and the `workbench-gemini` Secret are kept,
+  unused, so a rollback still works; `REVOKE_DIRECT_KEYS=1 up.sh model`
+  revokes the key and deletes the Secrets once the gateway has proved itself.
+- Person and team limits (`UsageService.SetLimit`) are still checked by
+  Workbench only: it warns the person, but nothing refuses their calls,
+  because builds run on the platform agents' key, which is Workbench's.
+- kagent's install default `default-model-config` (Ollama, no model) is
+  left as kagent's chart makes it; no agent uses it. `workbench-smoke` is
+  the scripted in-cluster model, with nothing to meter.
 - Cloud Run previews and other cloud costs are not metered.
 
-No spending limits are set by default; the page says so. A platform engineer
-sets a person's or a team's monthly limit with `UsageService.SetLimit`, and a
-crew's budget on the crew's page. `up.sh features-check` reports this month's
-usage records, the limits, which ModelConfigs are metered, and the reporter's
-recent warnings.
+`up.sh features-check` (section "Usage metering") shows this month's usage
+by payer, calls that used tokens but cost $0 (the gateway has no price for
+the model, so no budget stops it), the limits, every ModelConfig in every
+namespace (through the gateway or not, and how many agent templates use
+it), each gateway key's spend, budget and reset date, and the reporter's
+recent warnings. After this change it should say, for a deployed cluster:
+
+```
+  modelconfig kagent/default-model-config (Ollama ...): calls the provider directly, not metered, but no agent template uses it (kagent's install default)
+  modelconfig kagent/workbench-gemini (OpenAI gemini-3-flash...): through the gateway with key Secret workbench-gateway-key, metered (used by 5 agent templates)
+  modelconfig kagent/workbench-smoke (OpenAI workbench-smoke): scripted test model in the cluster, no provider: nothing to meter
+  workbench-agents             $0.42, budget $100.00, resets 2027-01-01, pays: workbench-system
+  workbench:lessons            $0.01, no budget, resets 2027-01-01, pays: workbench-system
+```
+
+and no `Workbench refused ... with HTTP 400` line: that was the lessons key,
+which named no one (its metadata was only `workbench: lessons`), so
+Workbench refused its calls. `gateway` now sets `person_id:
+workbench-system` on it. A refusal still possible (a key minted by hand)
+names the key's alias in the warning.
+
+To roll out on an existing cluster: `images`, `workbench` (server, RBAC),
+`gateway` (new aliases, lessons key fixed), `model` (agents through the
+gateway, old key kept for a rollback), `builder`, then `workbench` once more so crews
+get `crews.liteLLM.agentModel` with the agents' model.
 
 ### By hand
 

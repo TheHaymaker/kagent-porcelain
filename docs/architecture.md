@@ -219,7 +219,8 @@ The server is built with:
 | `tester` (sub-agent) | Writes tests for the current phase's checks and runs lint and tests in Cloud Build | gitlab-mcp (read, commit), build-mcp (`build_run_checks`, `build_get_status`) |
 | `reviewer` (sub-agent) | Read-only code review: security, privacy, unmet checks | gitlab-mcp (read only) |
 
-- All four agents use the `workbench-gemini` ModelConfig.
+- All four agents use the `workbench-gemini` ModelConfig, which calls the
+  model gateway with the `workbench-agents` key (ADR 0019, phase 0).
 - Prompts live in the `workbench-builder-prompt` ConfigMap, made from
   `deploy/agents/*-gemini.md`.
 - `agents/` holds the fuller agent pack written for kagent's Claude
@@ -290,8 +291,8 @@ cluster is zonal, in `us-central1-a`.
 | **Cloud Storage** | Deploy state; build source staging | workflow, `tools` | `<project>-workbench-state` holds the deploy state: generated secrets, exposure settings. `<project>-workbench-build-sources` holds one tarball per commit and deletes them after 7 days |
 | **Cloud Run** | Test versions of apps (`wb-preview-<app>`) | cloudrun-mcp at run time | Run as `workbench-preview`; IAP on; no public invoker |
 | **Identity-Aware Proxy (IAP)** | Google sign-in and per-person access in front of every test version | `tools` (service agent, OAuth settings); cloudrun-mcp (per-service access) | Uses the web app's OAuth client, because the project has no Workspace organization. IAP's service agent has `run.invoker` |
-| **Vertex AI (Gemini)** | The model for all agents: `gemini-3-flash-preview` via the `global` endpoint | `up.sh model` | Reached with kagent's `Gemini` provider pointed at Vertex AI. The API key is bound to the `workbench-vertex` service account and injected by Substrate's egress proxy. Billed through Cloud Billing |
-| **API Keys API** | Creates two keys: the Vertex-bound model key (secret), and the browser key for Identity Toolkit (public by design, limited to two sites and two APIs) | `model`, `expose` | Key values are masked in logs and never printed |
+| **Vertex AI (Gemini)** | The model for all agents: a Gemini Flash alias on the model gateway (`gemini-3-flash-preview` via the `global` endpoint, say) | `up.sh model` | Reached only through the model gateway (LiteLLM, `workbench-system`) with its own Workload Identity; agents use kagent's `OpenAI` provider pointed at the gateway with a gateway key that Substrate's egress proxy injects (ADR 0019, phase 0). Billed through Cloud Billing; metered per key on the Usage page |
+| **API Keys API** | Creates the browser key for Identity Toolkit (public by design, limited to two sites and two APIs); `model` revokes the Vertex-bound model key agents used before phase 0 | `model`, `expose` | Key values are masked in logs and never printed |
 | **Firestore (Native mode)** | Data for test versions that must persist | `tools` | The `(default)` database in `us-central1`, shared by test versions. Each app uses collections prefixed with its name |
 | **Cloud Logging** | Logs from everything | built in | Read by build-mcp (build logs), by cloudrun-mcp (app logs and tracebacks), and by the diagnostic phases |
 | **Cloud Load Balancing (external Application Load Balancer)** | Public HTTPS entry to the web app | `expose` (GKE Ingress) | Global static IP `workbench-web`. Hostname `<ip>.sslip.io` until there is a real domain. One-hour backend timeout for streaming chats |
@@ -350,7 +351,7 @@ No service account keys are used inside the cluster.
 | `gitlab-mcp` (pod) | none in Google Cloud | Holds the GitLab token |
 | `workbench-builds@` (service account) | `logging.logWriter`; `artifactregistry.writer` (builds repo); `storage.objectViewer` (staging bucket) | Runs app builds and checks |
 | `workbench-preview@` (service account) | `datastore.user` (project) | Runtime identity of every test version: Firestore and nothing else |
-| `workbench-vertex@` (service account) | `aiplatform.user` | Bound to the model API key |
+| `workbench-vertex@` (service account) | `aiplatform.user` | Was bound to the agents' model API key, which `model` now revokes; unused since phase 0 and safe to delete |
 | IAP service agent `service-<n>@gcp-sa-iap` | `run.invoker` (project) | IAP calls Cloud Run on a viewer's behalf |
 | Deployer (GitHub Actions) | The key in `GCP_SA_KEY_B64` | Runs `up.sh`. Needs rights to create and grant everything above |
 
@@ -469,7 +470,7 @@ replaces an older queued one.
 | `kagent` | Stock kagent and Substrate through `kagent install` |
 | `workbench` | Secrets, Workbench configuration, database grants, kagent's chart with the Workbench overlay |
 | `smoke` | The end-to-end smoke test (eight checks) |
-| `model` | Vertex service account, bound API key, `workbench-gemini` ModelConfig, one-turn check |
+| `model` | The platform agents' gateway key, `workbench-gemini` ModelConfig through the gateway, one-turn check; revokes the old Vertex API key |
 | `expose` / `unexpose` | Static IP, Cloud Armor, Identity Platform domains, browser key, Ingress with managed certificate |
 | `gitlab-find`, `gitlab-check` | Read-only GitLab diagnostics |
 | `gitlab-setup`, `gitlab-republish` | GitLab groups and template projects |

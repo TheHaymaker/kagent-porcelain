@@ -6,6 +6,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
+import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { fullTime, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -13,6 +14,7 @@ import { JsonView } from "@/ui/JsonView";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
+import { WhyWaiting, WorkItemActions } from "./workItemParts";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
@@ -22,6 +24,12 @@ export function WorkItemDetailPage() {
   const got = useRpc(async (signal) => api.workItems.getWorkItem({ id: itemId }, { signal }), [itemId], { pollMs: 15000 });
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
   const bots = useRpc(async (signal) => (await api.bots.listBots({ page: { pageSize: 200 } }, { signal })).bots, []);
+  const integrationId = got.data?.item?.integrationId ?? "";
+  const integration = useRpc(
+    async (signal) => (integrationId ? (await api.integrations.getIntegration({ id: integrationId }, { signal })).integration : undefined),
+    [integrationId],
+    { enabled: !!integrationId },
+  );
   const [busy, setBusy] = useState(false);
 
   if (got.error && !got.data) return <div className="page"><ErrorBanner message={got.error} onRetry={got.reload} /></div>;
@@ -31,6 +39,15 @@ export function WorkItemDetailPage() {
   const crewName = crews.data?.find((c) => c.id === w.crewId)?.name ?? w.crewId;
   const botId = (name: string) => bots.data?.find((b) => b.name === name)?.id;
   const links = w.links.map((l) => safeHttpsUrl(l)).filter((l): l is string => !!l);
+  // Any member of the item's crew may act on it, and platform engineers (ADR 0021 decision 7).
+  const role = crews.data?.find((c) => c.id === w.crewId)?.callerRole ?? CrewRole.UNSPECIFIED;
+  const canAct = platform || role !== CrewRole.UNSPECIFIED;
+  const ig = integration.data;
+  const defaultBot = ig && ig.crewId === w.crewId ? ig.defaultBot : "";
+  const acted = (message: string) => {
+    toast(message, "success");
+    got.reload();
+  };
 
   const replay = async () => {
     if (!window.confirm("Route this item again under the current rules and start its bot, whatever happened to it before?")) return;
@@ -64,7 +81,8 @@ export function WorkItemDetailPage() {
           </p>
         </div>
         <div className="page-actions">
-          <Badge tone={workItemStatusTone(w.status)}>{capitalize(w.status)}</Badge>
+          <Badge tone={workItemStatusTone(w.status)}>{w.startQueued ? "Waiting for a slot" : capitalize(w.status)}</Badge>
+          {canAct && w.status === "ignored" && bots.data && <WorkItemActions item={w} bots={bots.data} defaultBot={defaultBot} onDone={acted} />}
           {platform && (
             <Button icon={<RotateCcw size={16} />} busy={busy} onClick={() => void replay()}>
               Replay
@@ -73,7 +91,9 @@ export function WorkItemDetailPage() {
         </div>
       </header>
 
-      {w.lastError && <ErrorBanner message={w.lastError} />}
+      <WhyWaiting item={w} decision={decisions[0]} integration={ig} bots={bots.data ?? []} />
+      {w.lastError && w.status !== "failed" && w.status !== "routed" && <ErrorBanner message={w.lastError} />}
+      {canAct && w.status !== "ignored" && bots.data && <WorkItemActions key={`${w.status}:${defaultBot}`} item={w} bots={bots.data} defaultBot={defaultBot} onDone={acted} />}
 
       <div className="detail-grid">
         <section aria-labelledby="wi-about" className="section">
@@ -146,6 +166,15 @@ export function WorkItemDetailPage() {
               <dt>Bot</dt>
               <dd>{w.bot ? botId(w.bot) ? <Link to={`/bots/${botId(w.bot)}`}>{w.bot}</Link> : w.bot : "—"}</dd>
             </div>
+            {w.integrationId && (
+              <div>
+                <dt>Integration</dt>
+                <dd>
+                  <Link to={`/integrations/${w.integrationId}`}>{ig?.name ?? w.integrationId}</Link> ·{" "}
+                  <Link to={`/work-items?integration=${w.integrationId}`}>its items</Link>
+                </dd>
+              </div>
+            )}
             <div>
               <dt>Last update</dt>
               <dd>{relativeTime(w.updatedAt)}</dd>

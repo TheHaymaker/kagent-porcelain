@@ -479,9 +479,21 @@ type BotSpec struct {
 	MemoryScope string       `protobuf:"bytes,9,opt,name=memory_scope,json=memoryScope,proto3" json:"memory_scope,omitempty"`
 	ToolGrants  []*ToolGrant `protobuf:"bytes,10,rep,name=tool_grants,json=toolGrants,proto3" json:"tool_grants,omitempty"`
 	// Lesson IDs the bot works under.
-	Lessons       []string `protobuf:"bytes,11,rep,name=lessons,proto3" json:"lessons,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Lessons []string `protobuf:"bytes,11,rep,name=lessons,proto3" json:"lessons,omitempty"`
+	// The autonomy dial: suggest (comments only), draft (its own branch and
+	// draft merge requests) or ready (also marks its own merge request ready
+	// once checks pass). Empty on create means suggest. It must match the
+	// tools granted, and the crew's ceiling (PolicyCeiling.max_autonomy) caps
+	// it. No level merges, approves or deploys.
+	Autonomy string `protobuf:"bytes,12,opt,name=autonomy,proto3" json:"autonomy,omitempty"`
+	// The bot may hand a work item to another bot of its crew, once. Set by
+	// the Triage template.
+	Handoff bool `protobuf:"varint,13,opt,name=handoff,proto3" json:"handoff,omitempty"`
+	// How many times the bot may be set to work on one merge request before
+	// the merge request waits for a person; 0 is no limit.
+	MaxRunsPerMergeRequest int32 `protobuf:"varint,14,opt,name=max_runs_per_merge_request,json=maxRunsPerMergeRequest,proto3" json:"max_runs_per_merge_request,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *BotSpec) Reset() {
@@ -589,6 +601,27 @@ func (x *BotSpec) GetLessons() []string {
 		return x.Lessons
 	}
 	return nil
+}
+
+func (x *BotSpec) GetAutonomy() string {
+	if x != nil {
+		return x.Autonomy
+	}
+	return ""
+}
+
+func (x *BotSpec) GetHandoff() bool {
+	if x != nil {
+		return x.Handoff
+	}
+	return false
+}
+
+func (x *BotSpec) GetMaxRunsPerMergeRequest() int32 {
+	if x != nil {
+		return x.MaxRunsPerMergeRequest
+	}
+	return 0
 }
 
 type Bot struct {
@@ -1870,7 +1903,7 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12\x12\n" +
 	"\x04note\x18\x04 \x01(\tR\x04note\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xae\x03\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xa0\x04\n" +
 	"\aBotSpec\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x12\n" +
 	"\x04goal\x18\x02 \x01(\tR\x04goal\x12\x14\n" +
@@ -1886,7 +1919,10 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\vtool_grants\x18\n" +
 	" \x03(\v2\x17.workbench.v1.ToolGrantR\n" +
 	"toolGrants\x12\x18\n" +
-	"\alessons\x18\v \x03(\tR\alessons\"\xa0\x04\n" +
+	"\alessons\x18\v \x03(\tR\alessons\x12\x1a\n" +
+	"\bautonomy\x18\f \x01(\tR\bautonomy\x12\x18\n" +
+	"\ahandoff\x18\r \x01(\bR\ahandoff\x12:\n" +
+	"\x1amax_runs_per_merge_request\x18\x0e \x01(\x05R\x16maxRunsPerMergeRequest\"\xa0\x04\n" +
 	"\x03Bot\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +

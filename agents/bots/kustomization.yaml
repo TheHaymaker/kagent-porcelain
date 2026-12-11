@@ -1,4 +1,6 @@
-# The first five bots (ADR 0010), for one crew's namespace.
+# The crew bots, for one crew's namespace: the first five (ADR 0010) and the
+# software factory's Triage, Implementer and Docs writer (ADR 0021). The
+# ticket triager is retiring: Triage replaces it once Triage can hand off.
 #
 #   kubectl apply -k agents/bots/
 #
@@ -7,7 +9,10 @@
 # and change `agent:` in the seeds to match. The namespace must already hold
 # the ModelConfig workbench-gemini, the Harness kagent-default and the
 # RemoteMCPServers the templates bind (workbench-api, gitlab-mcp, build-mcp,
-# cloudrun-mcp, jira-mcp), as the crews workstream provisions them.
+# cloudrun-mcp, jira-mcp), as the crews workstream provisions them. The
+# server writes workbench-gemini (crews.liteLLM.agentModel): it calls the
+# model gateway with the crew's key, so the bots' calls are metered and stop
+# at the crew's budget (ADR 0019, phase 0).
 #
 # The manifests only define the agents. A bot exists in Workbench once its
 # record is imported (BotService.ImportBot with seeds/<name>.bot.yaml), and
@@ -26,6 +31,9 @@ configMapGenerator:
       - dependency-maintainer.md=prompts/dependency-maintainer.md
       - ticket-triager.md=prompts/ticket-triager.md
       - oncall-investigator.md=prompts/oncall-investigator.md
+      - triage.md=prompts/triage.md
+      - implementer.md=prompts/implementer.md
+      - docs-writer.md=prompts/docs-writer.md
     options:
       # systemPromptFrom names the ConfigMap literally.
       disableNameSuffixHash: true

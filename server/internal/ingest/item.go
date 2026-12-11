@@ -76,6 +76,11 @@ type WorkItem struct {
 	// path (ADR 0017). It is checked, recorded, routed and started like any
 	// other, but does not count as a delivery from the source.
 	Sample bool `json:"sample,omitempty"`
+	// Imported marks an item Workbench built from the source's API when a
+	// person imported what was already open (ADR 0017), shaped exactly as
+	// the webhook delivery would be. Like a sample it does not count as a
+	// delivery: only the webhook proves the integration is connected.
+	Imported bool `json:"imported,omitempty"`
 	// Raw is the payload as received, kept for audit and replay.
 	Raw json.RawMessage `json:"raw,omitempty"`
 }

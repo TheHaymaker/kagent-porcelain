@@ -7,7 +7,8 @@
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { BotSchema, BotService, BotStatus, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
-import { WorkItemService } from "@/gen/workbench/v1/ingest_pb";
+import { CrewRole } from "@/gen/workbench/v1/crews_pb";
+import { RoutingDecisionSchema, WorkItemAction, WorkItemService, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
 import { GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { check, failCheck, mayActOnGoal, passCheck } from "./ops";
 import { ME, now, type World } from "./world";
@@ -16,6 +17,10 @@ import { uuid } from "./runtime";
 const notFound = (what: string) => new ConnectError(`${what} not found`, Code.NotFound);
 const denied = (why: string) => new ConnectError(why, Code.PermissionDenied);
 const precondition = (why: string) => new ConnectError(why, Code.FailedPrecondition);
+const invalid = (why: string) => new ConnectError(why, Code.InvalidArgument);
+
+/** How many sessions queued starts run at a time per integration (ADR 0021 decision 11). */
+export const MAX_SESSIONS_PER_INTEGRATION = 5;
 
 export function opsServices(router: ConnectRouter, world: World): void {
   const ops = world.ops;
@@ -217,7 +222,143 @@ export function opsServices(router: ConnectRouter, world: World): void {
     },
   });
 
+  // People's actions on work items, with the server's rules (ADR 0020 section 2).
+  const visibleItem = (id: string): WorkItem => {
+    const item = ops.items.find((w) => w.id === id);
+    if (!item || (!ops.isPlatform() && !ops.myCrews().includes(item.crewId))) throw notFound("work item");
+    return item;
+  };
+  const maintains = (crewId: string) => ops.isPlatform() || ops.crews.find((c) => c.id === crewId)?.callerRole === CrewRole.MAINTAINER;
+  const decide = (w: WorkItem, outcome: string, bot: string, code: string, reason: string) =>
+    ops.decisions.push(
+      create(RoutingDecisionSchema, { id: uuid(), workItemId: w.id, decidedAt: now(), rule: "manual", outcome, bot, crewId: w.crewId, reason, code }),
+    );
+  const chooseBot = (w: WorkItem, name: string): string => {
+    let botName = name.trim();
+    if (!botName && w.integrationId) {
+      const ig = ops.integrationSource(w.integrationId);
+      if (ig?.crewId === w.crewId) botName = ig.defaultBot;
+    }
+    if (!botName) throw invalid("choose a bot: the item's integration has no default bot");
+    const b = ops.bots.find((x) => x.crewId === w.crewId && x.name === botName && x.status !== BotStatus.RETIRED);
+    if (!b) throw invalid(`the item's crew has no bot named ${botName}`);
+    if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${botName} is ${BotStatus[b.status].toLowerCase()}: activate it first`);
+    return botName;
+  };
+  const startable = (w: WorkItem) => {
+    if (w.status === "received") throw precondition("it is still being routed; try again in a moment");
+    if (w.status === "started" && w.sessionId) throw precondition("a bot session already works on it");
+    if (!w.crewId) throw invalid("it belongs to no crew: connect its integration to a crew first");
+  };
+  const touchItem = (w: WorkItem, patch: Partial<WorkItem>) => {
+    Object.assign(w, patch, { updatedAt: now(), lastError: "" });
+    ops.changed();
+  };
+  const direct = (w: WorkItem, kind: "start" | "assign" | "ignore" | "unignore", bot: string, reason: string, queue: boolean) => {
+    const who = world.me.displayName;
+    switch (kind) {
+      case "start":
+      case "assign": {
+        startable(w);
+        const name = chooseBot(w, bot);
+        decide(w, "routed", name, queue ? "manual.bulk_start" : kind === "start" ? "manual.start" : "manual.assign", `${kind === "start" ? "started" : "assigned"} by ${who}`);
+        touchItem(w, { status: "routed", bot: name, directedBy: world.me, startQueued: queue && kind === "start" });
+        if (kind === "start" && !queue) {
+          touchItem(w, { status: "started", sessionId: world.addSession(`${name}: ${w.externalId}`, 0, "workbench-ledger").id });
+        }
+        world.recordAudit("work_item.directed", `${who} ${kind === "start" ? "started" : "assigned"} ${name} on ${w.title}`, {});
+        return;
+      }
+      case "ignore": {
+        const why = reason.trim();
+        if (!why) throw invalid("say why the item is ignored");
+        if (w.status === "started" && w.sessionId) throw precondition("a bot session is working on it; ignoring would not stop it");
+        if (w.status === "ignored") throw precondition("it is already ignored");
+        decide(w, "ignored", "", "manual.ignore", `ignored by ${who}: ${why}`);
+        touchItem(w, { status: "ignored", startQueued: false });
+        world.recordAudit("work_item.ignored", `${who} ignored ${w.title}: ${why}`, {});
+        return;
+      }
+      case "unignore":
+        if (w.status !== "ignored") throw precondition("only an ignored item can be taken back");
+        decide(w, "unrouted", "", "manual.unignore", `ignore undone by ${who}`);
+        touchItem(w, { status: "unrouted", bot: "" });
+        world.recordAudit("work_item.ignore_undone", `${who} took back ${w.title}`, {});
+    }
+  };
+  /** The dispatcher, at once: queued starts take the free slots of their integration. */
+  const dispatch = () => {
+    const running = new Map<string, number>();
+    for (const w of ops.items) if (w.status === "started" && w.sessionId && w.integrationId) running.set(w.integrationId, (running.get(w.integrationId) ?? 0) + 1);
+    for (const w of [...ops.items].reverse()) {
+      if (!w.startQueued) continue;
+      const n = running.get(w.integrationId) ?? 0;
+      if (n >= MAX_SESSIONS_PER_INTEGRATION) continue;
+      running.set(w.integrationId, n + 1);
+      touchItem(w, { status: "started", startQueued: false, sessionId: world.addSession(`${w.bot}: ${w.externalId}`, 0, "workbench-ledger").id });
+    }
+  };
+  const bulk = (items: WorkItem[], kind: "start" | "assign" | "ignore", bot: string, reason: string, confirm: number, what: string) => {
+    const count = items.length;
+    if (confirm === 0) return { count, applied: false, queued: 0, done: 0, problems: [] };
+    if (confirm !== count) throw precondition(`you confirmed ${confirm} items, and the action now covers ${count}: look again`);
+    if (kind === "ignore" && !reason.trim()) throw invalid("say why the items are ignored");
+    let queued = 0;
+    let done = 0;
+    const problems: { $typeName: "workbench.v1.WorkItemProblem"; id: string; message: string }[] = [];
+    for (const w of items) {
+      try {
+        direct(w, kind, bot, reason, kind === "start");
+        if (kind === "start") queued++;
+        else done++;
+      } catch (err) {
+        problems.push({ $typeName: "workbench.v1.WorkItemProblem", id: w.id, message: err instanceof ConnectError ? err.rawMessage : String(err) });
+      }
+    }
+    dispatch();
+    world.recordAudit("work_item.bulk_action", `${world.me.displayName}: ${kind} on ${what} (${count} items, ${problems.length} could not)`, {});
+    return { count, applied: true, queued, done, problems };
+  };
+  const BULK_ACTIONS = { [WorkItemAction.START]: "start", [WorkItemAction.ASSIGN]: "assign", [WorkItemAction.IGNORE]: "ignore" } as const;
+
   router.service(WorkItemService, {
+    async startWorkItem(req) {
+      const item = visibleItem(req.id);
+      direct(item, "start", req.bot, "", false);
+      return { item };
+    },
+    async assignWorkItem(req) {
+      const item = visibleItem(req.id);
+      direct(item, "assign", req.bot, "", false);
+      return { item };
+    },
+    async ignoreWorkItem(req) {
+      const item = visibleItem(req.id);
+      direct(item, "ignore", "", req.reason, false);
+      return { item };
+    },
+    async undoIgnoreWorkItem(req) {
+      const item = visibleItem(req.id);
+      direct(item, "unignore", "", "", false);
+      return { item };
+    },
+    async bulkWorkItems(req) {
+      const kind = BULK_ACTIONS[req.action as keyof typeof BULK_ACTIONS];
+      if (!kind) throw invalid("choose start, assign or ignore");
+      if (!req.ids.length) throw invalid("choose at least one item");
+      const items = [...new Set(req.ids)].map(visibleItem);
+      if (items.some((w) => !maintains(w.crewId))) throw denied("bulk actions are for the crew's maintainers");
+      return bulk(items, kind, req.bot, req.reason, req.confirmCount, `${items.length} chosen items`);
+    },
+    async startWaitingWorkItems(req) {
+      const ig = ops.integrationSource(req.integrationId);
+      if (!ig || (!ops.isPlatform() && !ops.myCrews().includes(ig.crewId))) throw notFound("integration");
+      if (!maintains(ig.crewId)) throw denied("bulk actions are for the crew's maintainers");
+      const items = ops.items
+        .filter((w) => w.integrationId === ig.id && !w.startQueued && (w.status === "unrouted" || (w.status === "routed" && !w.sessionId)))
+        .reverse();
+      return bulk(items, "start", req.bot, "", req.confirmCount, `every waiting item from integration ${ig.name}`);
+    },
     async listWorkItems(req) {
       const crews = ops.isAuditor() ? undefined : ops.myCrews();
       const items = ops.items.filter(
@@ -226,6 +367,7 @@ export function opsServices(router: ConnectRouter, world: World): void {
           (!req.source || w.source === req.source) &&
           (!req.status || w.status === req.status) &&
           (!req.crewId || w.crewId === req.crewId) &&
+          (!req.integrationId || w.integrationId === req.integrationId) &&
           (!req.bot || w.bot === req.bot),
       );
       return { items };

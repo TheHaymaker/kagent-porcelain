@@ -1,8 +1,9 @@
 {{- if .Values.crews.rbac }}
 {{- $sa := .Values.crews.serviceAccount | default (printf "%s-controller" .Values.kagent.fullname) }}
 # Crew provisioning (ADR 0007): the server, running as kagent's controller,
-# creates crew-<slug> namespaces and, in each, the "crew" service account and
-# its model-gateway key Secret. Its client reads directly (no informer), so
+# creates crew-<slug> namespaces and, in each, the "crew" service account,
+# its model-gateway key Secret and the ModelConfig that calls the gateway
+# with that key (ADR 0019, phase 0). Its client reads directly (no informer), so
 # get, create and update are enough. Kubernetes RBAC cannot name a namespace
 # prefix, so service accounts and Secrets are granted cluster-wide; kagent's
 # controller already manages both for agents. Namespace creation, which is
@@ -17,6 +18,9 @@ rules:
     verbs: [get, create, update]
   - apiGroups: [""]
     resources: [serviceaccounts, secrets]
+    verbs: [get, create, update]
+  - apiGroups: [api.kagent.dev]
+    resources: [modelconfigs]
     verbs: [get, create, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -4,7 +4,8 @@ import { CircleCheck, Send, AlertTriangle } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
-import { BotStatus } from "@/gen/workbench/v1/bots_pb";
+import { useAuth } from "@/auth/AuthContext";
+import { BotStatus, type Bot } from "@/gen/workbench/v1/bots_pb";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import {
   IntegrationKind,
@@ -17,7 +18,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
-import { CredentialFields, KindIcon, SendSample, TestResults, WebhookSetupView } from "./parts";
+import { CredentialFields, ImportIssues, KindIcon, SendSample, TestResults, WebhookSetupView } from "./parts";
 
 type Source = "url" | IntegrationKind.CLOUD_MONITORING | IntegrationKind.GRAFANA;
 type Step = 1 | 2 | 3 | "result";
@@ -42,6 +43,88 @@ export function useCrewBots(crewId: string) {
     async (signal) => (await api.bots.listBots({ crewId, page: { pageSize: 200 } }, { signal })).bots.filter((b) => b.crewId === crewId && b.status !== BotStatus.RETIRED),
     [crewId],
     { enabled: !!crewId },
+  );
+}
+
+const statusWord = (b: Bot) => BotStatus[b.status].toLowerCase();
+
+/**
+ * The default-bot picker (ADR 0020 build step 2): each bot with its status,
+ * inactive bots shown but not choosable (the server refuses them too), and
+ * Activate for the bots the person may activate: their own, or any for a
+ * platform engineer. `kept` is the integration's current default bot, which
+ * stays choosable even if it has since been paused.
+ */
+export function DefaultBotField({
+  crewId,
+  value,
+  onChange,
+  platform,
+  hint,
+  kept = "",
+}: {
+  crewId: string;
+  value: string;
+  onChange: (name: string) => void;
+  platform: boolean;
+  hint: string;
+  kept?: string;
+}) {
+  const bots = useCrewBots(crewId);
+  const { me } = useAuth();
+  const myId = me?.person?.id ?? "";
+  const [activating, setActivating] = useState<string>();
+  const [error, setError] = useState<string>();
+  const list = bots.data ?? [];
+  const inactive = list.filter((b) => b.status !== BotStatus.ACTIVE && (platform || (!!myId && b.owner?.id === myId)));
+  const chosen = list.find((b) => b.name === value);
+  const activate = async (b: Bot) => {
+    setActivating(b.id);
+    setError(undefined);
+    try {
+      await api.bots.resumeBot({ id: b.id });
+      bots.reload();
+      onChange(b.name);
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setActivating(undefined);
+    }
+  };
+  return (
+    <>
+      <Field label="Default bot (optional)" hint={hint}>
+        {(id, hintId) => (
+          <Select id={id} aria-describedby={hintId} value={value} onChange={(e) => onChange(e.target.value)}>
+            <option value="">None</option>
+            {list.map((b) => {
+              const off = b.status !== BotStatus.ACTIVE;
+              return (
+                <option key={b.id} value={b.name} disabled={off && b.name !== kept}>
+                  {b.spec?.displayName || b.name}
+                  {off ? ` (${statusWord(b)}: activate it first)` : " (active)"}
+                </option>
+              );
+            })}
+          </Select>
+        )}
+      </Field>
+      {chosen && chosen.status !== BotStatus.ACTIVE && (
+        <p className="small" role="note">
+          {chosen.name} is {statusWord(chosen)}: work for it waits until it is active.
+        </p>
+      )}
+      {error && <ErrorBanner message={error} />}
+      {inactive.length > 0 && (
+        <div className="link-row">
+          {inactive.map((b) => (
+            <Button key={b.id} size="sm" busy={activating === b.id} onClick={() => void activate(b)}>
+              Activate {b.name}
+            </Button>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -107,7 +190,6 @@ function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => voi
   const [created, setCreated] = useState<CreateIntegrationResponse>();
 
   const crews = useManagedCrews(platform);
-  const bots = useCrewBots(crewId);
   useEffect(() => {
     if (!platform && !crewId && crews.data?.length) setCrewId(crews.data[0]!.id);
   }, [platform, crewId, crews.data]);
@@ -274,18 +356,13 @@ function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => voi
             </Field>
           )}
           {crewId && (
-            <Field label="Default bot (optional)" hint="Takes the work no routing rule claims. Without one, that work waits unrouted.">
-              {(id, hintId) => (
-                <Select id={id} aria-describedby={hintId} value={defaultBot} onChange={(e) => setDefaultBot(e.target.value)}>
-                  <option value="">None</option>
-                  {bots.data?.map((b) => (
-                    <option key={b.id} value={b.name}>
-                      {b.spec?.displayName || b.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
+            <DefaultBotField
+              crewId={crewId}
+              value={defaultBot}
+              onChange={setDefaultBot}
+              platform={platform}
+              hint="Takes the work no routing rule claims. Without one, that work waits unrouted."
+            />
           )}
         </section>
       )}
@@ -371,6 +448,7 @@ export function AddResult({ created, onClose }: { created: CreateIntegrationResp
           {testError && <ErrorBanner message={testError} />}
           {test && <TestResults test={test} />}
           <SendSample integration={i} />
+          {i.kind === IntegrationKind.GITLAB && <ImportIssues integration={i} />}
         </>
       ) : (
         <>
@@ -388,6 +466,7 @@ export function AddResult({ created, onClose }: { created: CreateIntegrationResp
           </p>
           <WebhookSetupView setup={setup} source={source} />
           <SendSample integration={i} />
+          {i.kind === IntegrationKind.GITLAB && <ImportIssues integration={i} />}
         </>
       )}
       <footer className="wizard-footer">

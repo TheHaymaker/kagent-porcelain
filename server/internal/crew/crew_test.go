@@ -111,6 +111,59 @@ func TestCreateProvisions(t *testing.T) {
 	}
 }
 
+// Phase 0 (ADR 0019): a crew's budget is its gateway key's budget, so the
+// gateway refuses the crew's calls once it is spent, and the crew's agents
+// call the gateway with that key.
+func TestGatewayKeyBudget(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	r.svc.Provisioner.Model = &GatewayModel{Name: "workbench-gemini", BaseURL: "http://gw/v1", Model: "gemini-2.5-flash"}
+	r.svc.DefaultBudgetCents = 2000
+	c := r.create(t)
+	if b, _ := r.keys.Budget("crew-payments"); b != (KeyBudget{Capped: true, MonthlyCents: 2000}) {
+		t.Fatalf("a crew with no budget gets the default: %+v", b)
+	}
+	if mc := r.kube.ModelConfigs["crew-payments/workbench-gemini"]; mc["provider"] != "OpenAI" || mc["apiKeySecret"] != KeySecret {
+		t.Fatalf("the crew's ModelConfig calls the gateway: %+v", mc)
+	}
+	if _, err := r.svc.SetBudget(ctx, platform, c.ID, 5000); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r.keys.Budget("crew-payments"); b != (KeyBudget{Capped: true, MonthlyCents: 5000}) {
+		t.Fatalf("setting the budget sets the key's: %+v", b)
+	}
+	// A budget set elsewhere (UsageService.SetLimit) reaches the key with
+	// the reconciler's next pass.
+	if err := r.db.SetLimit(ctx, store.Limit{Subject: "crew", SubjectID: c.ID, MonthlyCents: 7000}); err != nil {
+		t.Fatal(err)
+	}
+	if failed := r.svc.SyncGateways(ctx); failed != 0 {
+		t.Fatal(failed)
+	}
+	if b, _ := r.keys.Budget("crew-payments"); b.MonthlyCents != 7000 {
+		t.Fatalf("%+v", b)
+	}
+	r.svc.DefaultBudgetCents = 0
+	if _, err := r.svc.SetBudget(ctx, platform, c.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r.keys.Budget("crew-payments"); b.Capped {
+		t.Fatalf("no budget and no default: uncapped: %+v", b)
+	}
+	if r.keys.Issued != 1 {
+		t.Fatal("budget changes keep the key", r.keys.Issued)
+	}
+	if _, err := r.svc.Archive(ctx, platform, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := r.keys.Budget("crew-payments"); b != (KeyBudget{Capped: true}) {
+		t.Fatalf("an archived crew's key may spend nothing: %+v", b)
+	}
+	if failed := r.svc.SyncGateways(ctx); failed != 0 || r.keys.Issued != 1 {
+		t.Fatal("archived crews get no new key", failed, r.keys.Issued)
+	}
+}
+
 func TestProvisionFailureAndDisabled(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
@@ -219,6 +272,15 @@ func TestGrantsBudgetAndCeiling(t *testing.T) {
 	got, err := r.svc.GetCeiling(ctx, alice, c.ID)
 	if err != nil || !got.Ceiling.AskEveryCall || got.UpdatedBy != "bob" {
 		t.Fatalf("%v %+v", err, got)
+	}
+	if level, err := r.svc.MaxAutonomy(ctx, c.ID); err != nil || level != "draft" {
+		t.Fatalf("default autonomy ceiling %q %v", level, err)
+	}
+	if _, err := r.svc.SetCeiling(ctx, bob, c.ID, Ceiling{DeniedTools: []string{"gitlab_merge_*"}, AskEveryCall: true, MaxAutonomy: "ready"}); err != nil {
+		t.Fatal(err)
+	}
+	if level, err := r.svc.MaxAutonomy(ctx, c.ID); err != nil || level != "ready" {
+		t.Fatalf("autonomy ceiling %q %v", level, err)
 	}
 	for _, tc := range []struct {
 		server, tool string

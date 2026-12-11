@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { BellRing, CircleCheck, CircleMinus, CircleX, ExternalLink, Eye, EyeOff, FlaskConical, GitBranch, Info, Siren, Ticket } from "lucide-react";
+import { AlertTriangle, BellRing, CircleCheck, CircleMinus, CircleX, Download, ExternalLink, Eye, EyeOff, FlaskConical, GitBranch, Info, Siren, Ticket } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import {
@@ -8,13 +8,15 @@ import {
   IntegrationKind,
   IntegrationStatus,
   type Integration,
+  type ImportOpenIssuesResponse,
   type IntegrationCredential,
   type SendSampleWorkItemResponse,
   type TestIntegrationResponse,
   type WebhookSetup,
 } from "@/gen/workbench/v1/integrations_pb";
-import { KIND_LABEL, masked, sourceName, STATUS_LABEL, STATUS_TONE, summarizeTest, WORK_ITEM_SOURCE } from "@/integrations/logic";
+import { describeImport, KIND_LABEL, masked, sourceName, STATUS_LABEL, STATUS_TONE, summarizeTest, WORK_ITEM_SOURCE } from "@/integrations/logic";
 import { ErrorBanner } from "@/ui/States";
+import { SESSIONS_AT_A_TIME } from "@/pages/workItemParts";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { CopyButton } from "@/ui/CopyButton";
@@ -191,6 +193,94 @@ export function SendSample({ integration, size = "sm" }: { integration: Integrat
             with where the routing rules sent it.
           </span>
         </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Imports a GitLab project's open issues as work items: a webhook only
+ * delivers what happens after it is added. Each goes the way the webhook's
+ * delivery of its opening would (routing rules, then the default bot);
+ * issues Workbench already has are left alone, so importing again is safe.
+ * Managers only; the server records it in the activity log.
+ */
+export function ImportIssues({ integration, size = "sm" }: { integration: Integration; size?: "sm" | "md" }) {
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<ImportOpenIssuesResponse>();
+  const [error, setError] = useState<string>();
+  const off = integration.status === IntegrationStatus.DISABLED;
+  const run = async () => {
+    if (
+      integration.defaultBot &&
+      !window.confirm(
+        `Import the open issues of ${integration.target}? Each one Workbench doesn't have yet goes to ${integration.defaultBot}, unless a routing rule claims it, and the bot starts on them ${SESSIONS_AT_A_TIME} at a time.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      setDone(await api.integrations.importOpenIssues({ id: integration.id }));
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const summary = done && describeImport(done);
+  return (
+    <div className="send-sample">
+      <Button
+        size={size}
+        icon={<Download size={16} />}
+        busy={busy}
+        disabled={off}
+        title={off ? "Turn the integration on first: it refuses work while off." : undefined}
+        onClick={() => void run()}
+      >
+        Import open issues
+      </Button>
+      {!done && !error && (
+        <p className="small muted">
+          The webhook only sends what happens from now on. This brings in the project's open issues as work items, the way the webhook would have when each was
+          opened: routing rules, then the default bot. Issues Workbench already has are left alone. Needs a token with the read_api scope unless the project is public.
+        </p>
+      )}
+      {error && <ErrorBanner message={error} />}
+      {done?.warning && (
+        <div className="banner banner-warning" role="alert">
+          <AlertTriangle size={18} aria-hidden />
+          <div>
+            <p>{done.warning}</p>
+            <p>
+              <Link to={`/work-items?integration=${integration.id}`}>See the waiting items</Link>
+            </p>
+          </div>
+        </div>
+      )}
+      {summary && (
+        <div className={`banner banner-${done.queued > 0 ? "success" : "info"}`} role="status">
+          {done.queued > 0 ? <CircleCheck size={18} aria-hidden /> : <Info size={18} aria-hidden />}
+          <div>
+            <p>
+              <strong>{summary.title}</strong>
+              {done.queued > 0 && (
+                <>
+                  {" "}
+                  They show on <Link to={`/work-items?integration=${integration.id}`}>Work items</Link> within a few seconds.
+                </>
+              )}
+            </p>
+            {summary.details.length > 0 && (
+              <ul className="test-lines">
+                {summary.details.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

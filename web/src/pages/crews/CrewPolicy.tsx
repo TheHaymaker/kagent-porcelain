@@ -179,6 +179,9 @@ export function CeilingDialog({
         ceiling: {
           deniedTools: lines(denied),
           askEveryCall: askEvery,
+          // Not edited here yet (the dial tiles come with the Bot detail
+          // screen); keep what the crew has.
+          maxAutonomy: ceiling.maxAutonomy,
           extraRules: rules.filter((r) => lines(r.tools).length > 0).map((r) => ({ kind: r.kind, tools: lines(r.tools) })),
           overrides: alwaysAsk
             .filter((k) => overrides[k.kind]?.on)

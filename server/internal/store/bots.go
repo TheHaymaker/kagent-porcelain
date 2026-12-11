@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -31,6 +32,39 @@ const (
 	RunFailed    = "failed"
 	RunTimedOut  = "timed_out"
 )
+
+// Autonomy levels: how far a code-changing bot may take a change on its own
+// (ADR 0021, the autonomy dial). Merging, approving and deploying are on no
+// level.
+const (
+	// AutonomySuggest comments only: no branches, commits or merge requests.
+	AutonomySuggest = "suggest"
+	// AutonomyDraft works on its own branch and opens draft merge requests.
+	AutonomyDraft = "draft"
+	// AutonomyReady may also mark its own merge request ready once checks
+	// pass.
+	AutonomyReady = "ready"
+)
+
+// AutonomyRank orders the levels: suggest 1, draft 2, ready 3; anything else
+// is 0.
+func AutonomyRank(level string) int {
+	switch level {
+	case AutonomySuggest:
+		return 1
+	case AutonomyDraft:
+		return 2
+	case AutonomyReady:
+		return 3
+	}
+	return 0
+}
+
+// ErrLimit is returned when a bot has used up a limit on its runs.
+var ErrLimit = errors.New("limit reached")
+
+// RunStartFailed begins the summary of a run whose session never started.
+const RunStartFailed = "could not start: "
 
 // BotSchedule is one kagent scheduled run a bot owns. ScheduledRunID is
 // kagent's ID once the schedule exists there.
@@ -69,40 +103,46 @@ type ToolGrant struct {
 
 // Bot is a bot record.
 type Bot struct {
-	ID              string
-	Name            string
-	CrewID          string
-	DisplayName     string
-	Goal            string
-	AgentRef        string
-	Model           string
-	Triggers        []string
-	Schedules       []BotSchedule
-	Heartbeat       *BotHeartbeat
-	Milestones      []BotMilestone
-	MemoryScope     string
-	ToolGrants      []ToolGrant
-	LessonRefs      []string
-	Status          string
-	OwnerID         string
-	HeartbeatState  json.RawMessage
-	Version         int
-	LastHeartbeatAt *time.Time
-	LastRunAt       *time.Time
-	LastChangeAt    *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID          string
+	Name        string
+	CrewID      string
+	DisplayName string
+	Goal        string
+	AgentRef    string
+	Model       string
+	Triggers    []string
+	Schedules   []BotSchedule
+	Heartbeat   *BotHeartbeat
+	Milestones  []BotMilestone
+	MemoryScope string
+	ToolGrants  []ToolGrant
+	LessonRefs  []string
+	Autonomy    string
+	Handoff     bool
+	// MaxRunsPerMergeRequest caps the bot's work-item runs on one merge
+	// request; 0 is no cap.
+	MaxRunsPerMergeRequest int
+	Status                 string
+	OwnerID                string
+	HeartbeatState         json.RawMessage
+	Version                int
+	LastHeartbeatAt        *time.Time
+	LastRunAt              *time.Time
+	LastChangeAt           *time.Time
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }
 
 const botColumns = `id, name, crew_id, display_name, goal, agent_ref, model, triggers, schedules, heartbeat, milestones,
-	memory_scope, tool_grants, lesson_refs, status, owner_id, heartbeat_state, version, last_heartbeat_at, last_run_at,
-	last_change_at, created_at, updated_at`
+	memory_scope, tool_grants, lesson_refs, autonomy, handoff, max_runs_per_merge_request, status, owner_id, heartbeat_state,
+	version, last_heartbeat_at, last_run_at, last_change_at, created_at, updated_at`
 
 func scanBot(row pgx.Row) (Bot, error) {
 	var b Bot
 	var schedules, heartbeat, milestones, grants, state []byte
 	err := row.Scan(&b.ID, &b.Name, &b.CrewID, &b.DisplayName, &b.Goal, &b.AgentRef, &b.Model, &b.Triggers, &schedules,
-		&heartbeat, &milestones, &b.MemoryScope, &grants, &b.LessonRefs, &b.Status, &b.OwnerID, &state, &b.Version,
+		&heartbeat, &milestones, &b.MemoryScope, &grants, &b.LessonRefs, &b.Autonomy, &b.Handoff, &b.MaxRunsPerMergeRequest,
+		&b.Status, &b.OwnerID, &state, &b.Version,
 		&b.LastHeartbeatAt, &b.LastRunAt, &b.LastChangeAt, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		return b, mapErr(err)
@@ -174,6 +214,13 @@ func orEmpty(v []string) []string {
 	return v
 }
 
+func autonomyOrSuggest(level string) string {
+	if level == "" {
+		return AutonomySuggest
+	}
+	return level
+}
+
 // CreateBot inserts a bot.
 func (s *Store) CreateBot(ctx context.Context, b Bot) (Bot, error) {
 	if b.ID == "" {
@@ -185,11 +232,12 @@ func (s *Store) CreateBot(ctx context.Context, b Bot) (Bot, error) {
 	}
 	return scanBot(s.pool.QueryRow(ctx, `
 		INSERT INTO bot (id, name, crew_id, display_name, goal, agent_ref, model, triggers, schedules, heartbeat, milestones,
-			memory_scope, tool_grants, lesson_refs, status, owner_id, last_change_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, now())
+			memory_scope, tool_grants, lesson_refs, autonomy, handoff, max_runs_per_merge_request, status, owner_id, last_change_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, now())
 		RETURNING `+botColumns,
 		b.ID, b.Name, b.CrewID, b.DisplayName, b.Goal, b.AgentRef, b.Model, orEmpty(b.Triggers), schedules, heartbeat,
-		milestones, b.MemoryScope, grants, orEmpty(b.LessonRefs), b.Status, b.OwnerID))
+		milestones, b.MemoryScope, grants, orEmpty(b.LessonRefs), autonomyOrSuggest(b.Autonomy), b.Handoff, b.MaxRunsPerMergeRequest,
+		b.Status, b.OwnerID))
 }
 
 // GetBot returns a bot by ID.
@@ -243,12 +291,12 @@ func (s *Store) UpdateBotDefinition(ctx context.Context, b Bot) (Bot, error) {
 	}
 	out, err := scanBot(s.pool.QueryRow(ctx, `
 		UPDATE bot SET display_name = $3, goal = $4, agent_ref = $5, model = $6, triggers = $7, schedules = $8, heartbeat = $9,
-			milestones = $10, memory_scope = $11, tool_grants = $12, lesson_refs = $13, version = version + 1,
-			last_change_at = now(), updated_at = now()
+			milestones = $10, memory_scope = $11, tool_grants = $12, lesson_refs = $13, autonomy = $14, handoff = $15,
+			max_runs_per_merge_request = $16, version = version + 1, last_change_at = now(), updated_at = now()
 		WHERE id = $1 AND version = $2 AND status <> 'retired'
 		RETURNING `+botColumns,
 		b.ID, b.Version, b.DisplayName, b.Goal, b.AgentRef, b.Model, orEmpty(b.Triggers), schedules, heartbeat, milestones,
-		b.MemoryScope, grants, orEmpty(b.LessonRefs)))
+		b.MemoryScope, grants, orEmpty(b.LessonRefs), autonomyOrSuggest(b.Autonomy), b.Handoff, b.MaxRunsPerMergeRequest))
 	if err == ErrNotFound {
 		return out, fmt.Errorf("%w: bot %s changed since it was read, or is retired", ErrConflict, b.ID)
 	}
@@ -355,11 +403,32 @@ func collectBotRuns(rows pgx.Rows, err error) ([]BotRun, error) {
 
 // StartBotRun records a run that is starting, and the bot's last run time.
 func (s *Store) StartBotRun(ctx context.Context, r BotRun) (BotRun, error) {
+	return s.StartBotRunWithin(ctx, r, 0)
+}
+
+// StartBotRunWithin is StartBotRun for a bot that may start at most max runs
+// for the same trigger and reference (0: no limit). Runs whose session never
+// started do not count. Over the limit it records nothing and returns
+// ErrLimit. Two starts at once are counted one after the other.
+func (s *Store) StartBotRunWithin(ctx context.Context, r BotRun, max int) (BotRun, error) {
 	if r.ID == "" {
 		r.ID = NewID("run")
 	}
 	var out BotRun
 	err := s.tx(ctx, func(tx pgx.Tx) error {
+		if max > 0 {
+			if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "bot_run:"+r.BotID+":"+r.Trigger+":"+r.TriggerRef); err != nil {
+				return err
+			}
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM bot_run WHERE bot_id = $1 AND trigger = $2 AND trigger_ref = $3
+				AND NOT (outcome = 'failed' AND starts_with(summary, $4))`, r.BotID, r.Trigger, r.TriggerRef, RunStartFailed).Scan(&n); err != nil {
+				return err
+			}
+			if n >= max {
+				return fmt.Errorf("%w: %d of %d runs used", ErrLimit, n, max)
+			}
+		}
 		var err error
 		out, err = scanBotRun(tx.QueryRow(ctx, `
 			INSERT INTO bot_run (id, bot_id, trigger, trigger_ref, summary, session_id, task_id)

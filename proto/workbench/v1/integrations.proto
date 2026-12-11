@@ -43,6 +43,18 @@ service IntegrationService {
   // without the source. Managers only; audited. It does not turn the
   // integration Connected.
   rpc SendSampleWorkItem(SendSampleWorkItemRequest) returns (SendSampleWorkItemResponse);
+  // ImportOpenIssues brings a GitLab project's open issues in as work items,
+  // because a webhook only delivers what happens after it is added. Each
+  // goes through the same queue, routing rules, default bot and crew as the
+  // webhook delivery of its opening, with the same dedupe key, so a later
+  // delivery or a second import adds nothing; issues that already have a
+  // work item are left alone. Confidential issues are skipped (the webhook
+  // does not send them either). One import lists up to 5000 open issues,
+  // oldest first, and queues at most 500 new ones; importing again queues
+  // the next. Uses the stored token (read_api is enough), or reads a public
+  // project anonymously. Managers only; audited. It does not turn the
+  // integration Connected.
+  rpc ImportOpenIssues(ImportOpenIssuesRequest) returns (ImportOpenIssuesResponse);
   // DeleteIntegration stops accepting its deliveries, removes a webhook
   // Workbench added (best effort) and forgets the credential. Work items it
   // brought in stay.
@@ -144,8 +156,9 @@ message IntegrationCredential {
   // token). Empty for a GitLab token or a Jira Data Center personal access
   // token.
   string username = 1;
-  // A GitLab project, group or personal access token (api scope, Maintainer
-  // to add webhooks), or a Jira API token / PAT.
+  // A GitLab personal, project or group access token (api scope and
+  // Maintainer to add webhooks; read_api is enough to check the project and
+  // import its open issues), or a Jira API token / PAT.
   string token = 2;
 }
 
@@ -288,6 +301,35 @@ message SendSampleWorkItemResponse {
   string dedupe_key = 2;
   string external_id = 3;
   Integration integration = 4;
+}
+
+message ImportOpenIssuesRequest {
+  string id = 1;
+}
+
+message ImportOpenIssuesResponse {
+  // Open issues GitLab listed (at most 5000, oldest first).
+  int32 found = 1;
+  // Queued as new work items (at most 500).
+  int32 queued = 2;
+  // Already had a work item (from the webhook, a test delivery or an
+  // earlier import) and were left alone.
+  int32 already_present = 3;
+  // Not imported: confidential issues.
+  int32 skipped = 4;
+  // Not everything was imported: remaining issues wait for the next import,
+  // or the project has more than 5000 open issues and only the oldest 5000
+  // were listed.
+  bool capped = 5;
+  // No token is stored; the project was read anonymously as a public one.
+  bool anonymous = 6;
+  Integration integration = 7;
+  // New issues left for the next import (one import queues at most 500).
+  int32 remaining = 8;
+  // Why the new items will wait for a person instead of going to a bot:
+  // the integration has no crew, no default bot, or a default bot that is
+  // not active. Empty when its default bot takes them (5 at a time).
+  string warning = 9;
 }
 
 message DeleteIntegrationRequest {

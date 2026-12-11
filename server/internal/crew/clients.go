@@ -6,20 +6,26 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // Kube implements Kubernetes with a controller-runtime client. The
 // server's Kubernetes service account needs create, get and update on
-// namespaces, and on service accounts and secrets in crew-* namespaces.
+// namespaces, and on service accounts, secrets and kagent ModelConfigs in
+// crew-* namespaces.
 type Kube struct {
 	Client client.Client
 }
@@ -77,13 +83,82 @@ func (k Kube) EnsureServiceAccount(ctx context.Context, namespace, name, gcpServ
 	return k.Client.Update(ctx, sa)
 }
 
-// HasSecret implements Kubernetes.
-func (k Kube) HasSecret(ctx context.Context, namespace, name string) (bool, error) {
-	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, &corev1.Secret{})
-	if apierrors.IsNotFound(err) {
-		return false, nil
+// subset reports whether every field of want is in have with the same value.
+func subset(want, have map[string]any) bool {
+	for k, w := range want {
+		h, ok := have[k]
+		if !ok {
+			return false
+		}
+		wm, wIsMap := w.(map[string]any)
+		hm, hIsMap := h.(map[string]any)
+		switch {
+		case wIsMap && hIsMap:
+			if !subset(wm, hm) {
+				return false
+			}
+		case wIsMap || hIsMap:
+			return false
+		case !equality.Semantic.DeepEqual(w, h):
+			return false
+		}
 	}
-	return err == nil, err
+	return true
+}
+
+// GetSecret implements Kubernetes.
+func (k Kube) GetSecret(ctx context.Context, namespace, name string) (map[string][]byte, bool, error) {
+	sec := &corev1.Secret{}
+	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, sec)
+	if apierrors.IsNotFound(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return sec.Data, true, nil
+}
+
+// ModelConfigGVK is kagent's ModelConfig. It is handled as unstructured
+// data, so the server's client needs no kagent types in its scheme.
+var ModelConfigGVK = schema.GroupVersionKind{Group: "api.kagent.dev", Version: "v1alpha3", Kind: "ModelConfig"}
+
+// EnsureModelConfig implements Kubernetes. The spec is replaced whole, so a
+// ModelConfig of the same name that called a provider directly is pointed
+// at the gateway; other labels and annotations are kept.
+func (k Kube) EnsureModelConfig(ctx context.Context, namespace, name string, spec map[string]any, labels map[string]string) error {
+	mc := &unstructured.Unstructured{}
+	mc.SetGroupVersionKind(ModelConfigGVK)
+	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, mc)
+	if apierrors.IsNotFound(err) {
+		mc = &unstructured.Unstructured{Object: map[string]any{"spec": runtime.DeepCopyJSON(spec)}}
+		mc.SetGroupVersionKind(ModelConfigGVK)
+		mc.SetNamespace(namespace)
+		mc.SetName(name)
+		mc.SetLabels(maps.Clone(labels))
+		return k.Client.Create(ctx, mc)
+	}
+	if err != nil {
+		return err
+	}
+	have, _, _ := unstructured.NestedMap(mc.Object, "spec")
+	merged := mc.GetLabels()
+	if merged == nil {
+		merged = map[string]string{}
+	}
+	// Compare only the fields Workbench sets: the API server adds defaults.
+	changed := !subset(spec, have)
+	for key, v := range labels {
+		if merged[key] != v {
+			merged[key], changed = v, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	mc.Object["spec"] = runtime.DeepCopyJSON(spec)
+	mc.SetLabels(merged)
+	return k.Client.Update(ctx, mc)
 }
 
 // PutSecret implements Kubernetes.
@@ -174,24 +249,41 @@ func (g GCPIAM) AllowWorkloadIdentity(ctx context.Context, email, namespace, ksa
 }
 
 // LiteLLM implements ModelKeys over LiteLLM's key management API
-// (/key/delete, /key/generate) with the proxy's master key.
+// (/key/delete, /key/generate, /key/update) with the proxy's master key.
 type LiteLLM struct {
 	Client    *http.Client
 	URL       string
 	MasterKey string
 }
 
+// BudgetDuration resets a key's spend on the first of each calendar month
+// (LiteLLM's "1mo" lands on calendar boundaries, UTC unless the gateway is
+// configured otherwise), the month Workbench's budgets count.
+const BudgetDuration = "1mo"
+
+// budgetFields are a key's budget as LiteLLM's key API takes it: max_budget
+// in US dollars, or null for none.
+func budgetFields(b KeyBudget) map[string]any {
+	f := map[string]any{"max_budget": nil, "budget_duration": BudgetDuration}
+	if b.Capped {
+		f["max_budget"] = float64(max(b.MonthlyCents, 0)) / 100
+	}
+	return f
+}
+
 // CreateKey implements ModelKeys. The key's metadata carries the crew ID,
 // which the gateway's usage callback reports as crewId, so spend made with
 // it counts against the crew's budget.
-func (l LiteLLM) CreateKey(ctx context.Context, alias string, metadata map[string]string) (string, error) {
+func (l LiteLLM) CreateKey(ctx context.Context, alias string, metadata map[string]string, budget KeyBudget) (string, error) {
 	auth := map[string]string{"Authorization": "Bearer " + l.MasterKey}
 	base := strings.TrimRight(l.URL, "/")
 	status, _, err := doJSON(ctx, l.Client, http.MethodPost, base+"/key/delete", auth, map[string]any{"key_aliases": []string{alias}})
 	if err != nil && status != http.StatusNotFound && status != http.StatusBadRequest {
 		return "", fmt.Errorf("revoke earlier key: %w", err)
 	}
-	_, raw, err := doJSON(ctx, l.Client, http.MethodPost, base+"/key/generate", auth, map[string]any{"key_alias": alias, "metadata": metadata})
+	body := budgetFields(budget)
+	body["key_alias"], body["metadata"] = alias, metadata
+	_, raw, err := doJSON(ctx, l.Client, http.MethodPost, base+"/key/generate", auth, body)
 	if err != nil {
 		return "", err
 	}
@@ -202,6 +294,19 @@ func (l LiteLLM) CreateKey(ctx context.Context, alias string, metadata map[strin
 		return "", fmt.Errorf("LiteLLM returned no key")
 	}
 	return out.Key, nil
+}
+
+// SetBudget implements ModelKeys with /key/update. LiteLLM keeps the key's
+// spend so far, so a budget lowered below it refuses the next call.
+func (l LiteLLM) SetBudget(ctx context.Context, key string, budget KeyBudget) error {
+	auth := map[string]string{"Authorization": "Bearer " + l.MasterKey}
+	body := budgetFields(budget)
+	body["key"] = key
+	status, _, err := doJSON(ctx, l.Client, http.MethodPost, strings.TrimRight(l.URL, "/")+"/key/update", auth, body)
+	if status == http.StatusNotFound {
+		return ErrUnknownKey
+	}
+	return err
 }
 
 func doJSON(ctx context.Context, c *http.Client, method, u string, headers map[string]string, body any) (int, []byte, error) {

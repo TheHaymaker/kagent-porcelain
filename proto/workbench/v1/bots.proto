@@ -100,6 +100,18 @@ message BotSpec {
   repeated ToolGrant tool_grants = 10;
   // Lesson IDs the bot works under.
   repeated string lessons = 11;
+  // The autonomy dial: suggest (comments only), draft (its own branch and
+  // draft merge requests) or ready (also marks its own merge request ready
+  // once checks pass). Empty on create means suggest. It must match the
+  // tools granted, and the crew's ceiling (PolicyCeiling.max_autonomy) caps
+  // it. No level merges, approves or deploys.
+  string autonomy = 12;
+  // The bot may hand a work item to another bot of its crew, once. Set by
+  // the Triage template.
+  bool handoff = 13;
+  // How many times the bot may be set to work on one merge request before
+  // the merge request waits for a person; 0 is no limit.
+  int32 max_runs_per_merge_request = 14;
 }
 
 message Bot {

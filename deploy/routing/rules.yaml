@@ -19,7 +19,10 @@
 # GitLab issues (source gitlab, kind issue) arrive only when opened or
 # reopened; updates and closes are dropped at the receiver. No rule below
 # routes them (the ticket triager works in Jira), so they go to their
-# integration's default bot, or stay unrouted for a rule to be added.
+# integration's default bot, or stay unrouted for a rule to be added. The
+# Triage bot (agents/bots/seeds/triage.bot.yaml) is made to be that default
+# bot. The ticket triager is retiring: once Triage can hand off (P1.10),
+# new-tickets below moves to Triage and the ticket triager's seed goes.
 #
 # action: route (default; needs bot and crew) or ignore (drop it, recorded).
 

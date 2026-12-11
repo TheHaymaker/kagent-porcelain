@@ -228,6 +228,21 @@ func (s *Server) SendSampleWorkItem(ctx context.Context, req *wb.SendSampleWorkI
 	return &wb.SendSampleWorkItemResponse{Title: w.Title, DedupeKey: w.DedupeKey, ExternalId: w.ExternalID, Integration: s.integrationOut(ctx, v)}, nil
 }
 
+// ImportOpenIssues implements IntegrationService.
+func (s *Server) ImportOpenIssues(ctx context.Context, req *wb.ImportOpenIssuesRequest) (*wb.ImportOpenIssuesResponse, error) {
+	a, err := s.integrationActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	r, v, err := s.Integrations.ImportOpenIssues(ctx, a, req.GetId())
+	if err != nil {
+		return nil, integrationStatus(err)
+	}
+	return &wb.ImportOpenIssuesResponse{Found: int32(r.Found), Queued: int32(r.Queued), AlreadyPresent: int32(r.AlreadyPresent),
+		Skipped: int32(r.Skipped), Remaining: int32(r.Remaining), Capped: r.Capped, Anonymous: r.Anonymous, Integration: s.integrationOut(ctx, v),
+		Warning: r.Warning}, nil
+}
+
 // DeleteIntegration implements IntegrationService.
 func (s *Server) DeleteIntegration(ctx context.Context, req *wb.DeleteIntegrationRequest) (*wb.DeleteIntegrationResponse, error) {
 	a, err := s.integrationActor(ctx)
