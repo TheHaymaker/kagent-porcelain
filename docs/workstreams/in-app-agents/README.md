@@ -23,6 +23,13 @@ it belongs to.
 - Versioning: an agent's definition can be exported to the Library and
   installed elsewhere.
 
+**Decided: how changes reach the cluster** (ADR 0018). Drafts save
+directly to a test copy (a draft target kept apart from the crew's real
+one), so edits can be tried in seconds. Promoting a draft opens a merge
+request in `crews-gitops`; Workbench has no write access to the real crew
+namespaces. Promotion only takes effect once a GitOps sync (setup checklist
+step 7) is running on the cluster.
+
 **Open questions**
 
 - Apply directly with the server's RBAC in `crew-*` namespaces, or through
