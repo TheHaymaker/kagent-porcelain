@@ -32,8 +32,6 @@ step 7) is running on the cluster.
 
 **Open questions**
 
-- Apply directly with the server's RBAC in `crew-*` namespaces, or through
-  the crew's GitOps merge request (as Library installs do).
 - Whether requesters (not only maintainers) may define personal agents.
 
 **Not in scope.** Defining or deploying MCP servers (their own
