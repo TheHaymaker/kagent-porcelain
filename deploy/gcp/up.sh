@@ -38,6 +38,7 @@
 #                    embeddings; run workbench afterwards
 #   up.sh gateway-check  why the model gateway is not Ready (read-only)
 #   up.sh db-check   kagent's bundled PostgreSQL: pods, events, logs (read-only)
+#   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
@@ -73,6 +74,8 @@ SUBSTRATE_CHART_VERSION=1.0.0
 # kagent's bundled PostgreSQL with pgvector (the image kagent's own database
 # tests use). PostgreSQL 18, as kagent's default image.
 BUNDLED_POSTGRES_IMAGE=${BUNDLED_POSTGRES_IMAGE:-pgvector/pgvector:pg18-trixie}
+# kagent's own bundled image, which db-rollback returns the database to.
+KAGENT_POSTGRES_IMAGE=${KAGENT_POSTGRES_IMAGE:-postgres:18-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15}
 
 : "${PROJECT_ID:?set PROJECT_ID to the GCP test project}"
 REGION=${REGION:-us-central1}
@@ -965,6 +968,28 @@ PY
   (umask 077; printf 'CREW_PROJECT=%q\n' "$CREW_PROJECT" > "$PLATFORM_ENV")
   echo
   echo "Next: up.sh gateway (the model gateway, for crews' keys and lessons), then up.sh workbench."
+}
+
+# phase_db_rollback puts kagent's bundled PostgreSQL back on kagent's own
+# image (every container, as the pgvector switch changed every container),
+# waits for it, then for kagent's controller to answer again.
+phase_db_rollback() {
+  kubeconfig
+  waker_activity
+  say "kagent-postgresql -> $KAGENT_POSTGRES_IMAGE"
+  kubectl -n "$NAMESPACE" set image deploy/kagent-postgresql "*=$KAGENT_POSTGRES_IMAGE" >/dev/null
+  if ! kubectl -n "$NAMESPACE" rollout status deploy/kagent-postgresql --timeout 10m; then
+    phase_db_check
+    die "the database did not come back on $KAGENT_POSTGRES_IMAGE"
+  fi
+  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name | head -1)
+  kubectl -n "$NAMESPACE" exec "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select version()"'
+  kubectl -n "$NAMESPACE" exec "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -Atc "select datname from pg_database where not datistemplate order by 1"' | sed 's/^/  database /'
+  say "kagent controller"
+  kubectl -n "$NAMESPACE" rollout restart deploy/kagent-controller >/dev/null
+  kubectl -n "$NAMESPACE" rollout status deploy/kagent-controller --timeout 10m
+  kubectl -n "$NAMESPACE" get pods
+  kubectl get agents -A
 }
 
 # phase_db_check shows kagent's bundled PostgreSQL: its deployment's image,
@@ -2017,6 +2042,7 @@ case ${1:-} in
   gateway) phase_check; phase_gateway ;;
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
   db-check) phase_check >/dev/null; phase_db_check ;;
+  db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
   web-check) phase_web_check ;;
   tools-check) phase_check >/dev/null; phase_tools_check ;;
