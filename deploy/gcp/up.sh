@@ -39,6 +39,7 @@
 #   up.sh gateway-check  why the model gateway is not Ready (read-only)
 #   up.sh db-check   kagent's bundled PostgreSQL: pods, events, logs (read-only)
 #   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
+#   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
@@ -971,6 +972,34 @@ PY
   (umask 077; printf 'CREW_PROJECT=%q\n' "$CREW_PROJECT" > "$PLATFORM_ENV")
   echo
   echo "Next: up.sh gateway (the model gateway, for crews' keys and lessons), then up.sh workbench."
+}
+
+# describe_pods prints, for each pod matching a label selector, its state,
+# events and every container's last logs (current and previous). Read-only.
+describe_pods() {
+  local ns=$1 selector=$2 pod c
+  kubectl -n "$ns" get pods -l "$selector" -o wide || true
+  for pod in $(kubectl -n "$ns" get pods -l "$selector" -o name); do
+    say "$pod"
+    kubectl -n "$ns" describe "$pod" | sed -n '/^Init Containers:\|^Containers:/,$p' \
+      | grep -vE '^\s+(/|Type:|Name:|Optional:|ConfigMap|Token|DownwardAPI|SecretName:|Container ID:|Image ID:)' || true
+    for c in $(kubectl -n "$ns" get "$pod" -o jsonpath='{.spec.initContainers[*].name} {.spec.containers[*].name}'); do
+      echo "--- logs: $c"
+      kubectl -n "$ns" logs "$pod" -c "$c" --tail=40 2>&1 | cut -c1-400 || true
+      echo "--- previous logs: $c"
+      kubectl -n "$ns" logs "$pod" -c "$c" --previous --tail=40 2>&1 | cut -c1-400 || true
+    done
+  done
+}
+
+# phase_controller_check: kagent's controller (the Workbench server). Read-only.
+phase_controller_check() {
+  kubeconfig
+  say "kagent namespace"
+  kubectl -n "$NAMESPACE" get deploy,rs -o wide | cut -c1-220 || true
+  describe_pods "$NAMESPACE" app.kubernetes.io/component=controller
+  say "Recent events in $NAMESPACE"
+  kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -40 | cut -c1-300 || true
 }
 
 # phase_db_rollback puts kagent's bundled PostgreSQL back on kagent's own
@@ -2055,6 +2084,7 @@ case ${1:-} in
   gateway) phase_check; phase_gateway ;;
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
   db-check) phase_check >/dev/null; phase_db_check ;;
+  controller-check) phase_check >/dev/null; phase_controller_check ;;
   db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
   web-check) phase_web_check ;;
