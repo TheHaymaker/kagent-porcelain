@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"maps"
 	"sync"
+
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
 // FakeKube is an in-memory Kubernetes, for tests and local development.
@@ -15,6 +18,9 @@ type FakeKube struct {
 	Secrets         map[string]map[string][]byte
 	// ModelConfigs maps namespace/name to a ModelConfig's spec.
 	ModelConfigs map[string]map[string]any
+	// Objects maps Kind/namespace/name to other custom objects: Harnesses,
+	// RemoteMCPServers, WorkerPools.
+	Objects map[string]Object
 	// Fail, if set, fails every call.
 	Fail error
 }
@@ -26,6 +32,66 @@ func (f *FakeKube) init() {
 	if f.ModelConfigs == nil {
 		f.ModelConfigs = map[string]map[string]any{}
 	}
+	if f.Objects == nil {
+		f.Objects = map[string]Object{}
+	}
+}
+
+func objectKey(gvk schema.GroupVersionKind, namespace, name string) string {
+	return gvk.Kind + "/" + namespace + "/" + name
+}
+
+// Object returns a custom object, for tests.
+func (f *FakeKube) Object(gvk schema.GroupVersionKind, namespace, name string) (Object, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	o, ok := f.Objects[objectKey(gvk, namespace, name)]
+	return o, ok
+}
+
+// PutObject stores a custom object as it is, as kubectl apply would.
+func (f *FakeKube) PutObject(gvk schema.GroupVersionKind, namespace, name string, o Object) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	f.Objects[objectKey(gvk, namespace, name)] = Object{Spec: runtime.DeepCopyJSON(o.Spec), Labels: maps.Clone(o.Labels)}
+}
+
+// GetObject implements Kubernetes.
+func (f *FakeKube) GetObject(_ context.Context, gvk schema.GroupVersionKind, namespace, name string) (Object, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if f.Fail != nil {
+		return Object{}, false, f.Fail
+	}
+	o, ok := f.Objects[objectKey(gvk, namespace, name)]
+	if !ok {
+		return Object{}, false, nil
+	}
+	return Object{Spec: runtime.DeepCopyJSON(o.Spec), Labels: maps.Clone(o.Labels)}, true, nil
+}
+
+// EnsureObject implements Kubernetes.
+func (f *FakeKube) EnsureObject(_ context.Context, gvk schema.GroupVersionKind, namespace, name string, spec map[string]any, labels map[string]string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if f.Fail != nil {
+		return f.Fail
+	}
+	if _, ok := f.Namespaces[namespace]; !ok {
+		return fmt.Errorf("namespace %s not found", namespace)
+	}
+	key := objectKey(gvk, namespace, name)
+	merged := maps.Clone(f.Objects[key].Labels)
+	if merged == nil {
+		merged = map[string]string{}
+	}
+	maps.Copy(merged, labels)
+	f.Objects[key] = Object{Spec: runtime.DeepCopyJSON(spec), Labels: merged}
+	return nil
 }
 
 // EnsureNamespace implements Kubernetes.

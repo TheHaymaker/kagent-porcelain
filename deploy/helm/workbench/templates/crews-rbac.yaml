@@ -3,8 +3,11 @@
 # Crew provisioning (ADR 0007): the server, running as kagent's controller,
 # creates crew-<slug> namespaces and, in each, the "crew" service account,
 # its model-gateway key Secret and the ModelConfig that calls the gateway
-# with that key (ADR 0019, phase 0). Its client reads directly (no informer), so
-# get, create and update are enough. Kubernetes RBAC cannot name a namespace
+# with that key (ADR 0019, phase 0). With crews.botPrerequisites it also copies
+# what the bot pack needs from kagent's namespace into each crew's: the
+# Harness, the Substrate WorkerPool it runs on, and the RemoteMCPServers
+# (P1.18). Its client reads directly (no informer), so get, create and update
+# are enough; it never deletes. Kubernetes RBAC cannot name a namespace
 # prefix, so service accounts and Secrets are granted cluster-wide; kagent's
 # controller already manages both for agents. Namespace creation, which is
 # new, is limited to crew-* names by the admission policy below.
@@ -20,7 +23,10 @@ rules:
     resources: [serviceaccounts, secrets]
     verbs: [get, create, update]
   - apiGroups: [api.kagent.dev]
-    resources: [modelconfigs]
+    resources: [modelconfigs, harnesses, remotemcpservers]
+    verbs: [get, create, update]
+  - apiGroups: [ate.dev]
+    resources: [workerpools]
     verbs: [get, create, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
