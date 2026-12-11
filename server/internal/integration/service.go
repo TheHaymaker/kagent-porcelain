@@ -166,7 +166,10 @@ func (s *Service) load(ctx context.Context, a Actor, id string, manage bool) (st
 }
 
 // checkRouting checks the crew and default bot an actor gives an integration.
-func (s *Service) checkRouting(ctx context.Context, a Actor, roles map[string]string, crewID, bot string) error {
+// A newly chosen default bot must be active: a draft or paused one would take
+// every unclaimed item and then fail to start (ADR 0020 section 1). A default
+// bot that is kept may since have been paused; routing says so on each item.
+func (s *Service) checkRouting(ctx context.Context, a Actor, roles map[string]string, crewID, bot string, newBot bool) error {
 	if crewID == "" {
 		if bot != "" {
 			return invalid("a default bot needs a crew")
@@ -201,6 +204,9 @@ func (s *Service) checkRouting(ctx context.Context, a Actor, roles map[string]st
 	}
 	if b.Status == store.BotRetired {
 		return invalid("the bot %s is retired", bot)
+	}
+	if newBot && b.Status != store.BotActive {
+		return invalid("the bot %s is %s: activate it first", bot, b.Status)
 	}
 	return nil
 }
@@ -265,7 +271,7 @@ func (s *Service) Create(ctx context.Context, a Actor, n NewIntegration) (View, 
 		return View{}, Setup{}, err
 	}
 	bot := strings.TrimSpace(n.DefaultBot)
-	if err := s.checkRouting(ctx, a, roles, n.CrewID, bot); err != nil {
+	if err := s.checkRouting(ctx, a, roles, n.CrewID, bot, true); err != nil {
 		return View{}, Setup{}, err
 	}
 	i := store.Integration{ID: store.NewID("int"), Kind: n.Kind, Name: name, BaseURL: p.BaseURL, Target: p.Target, CrewID: n.CrewID,
@@ -422,6 +428,7 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, mask []string,
 	}
 	changed := []string{}
 	routing := false
+	before := i
 	for _, f := range mask {
 		switch f {
 		case "name":
@@ -463,7 +470,8 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, mask []string,
 		changed = append(changed, f)
 	}
 	if routing {
-		if err := s.checkRouting(ctx, a, roles, i.CrewID, i.DefaultBot); err != nil {
+		newBot := i.DefaultBot != before.DefaultBot || i.CrewID != before.CrewID
+		if err := s.checkRouting(ctx, a, roles, i.CrewID, i.DefaultBot, newBot); err != nil {
 			return View{}, err
 		}
 	}

@@ -175,6 +175,75 @@ describe("work item detail", () => {
   });
 });
 
+describe("work item actions (ADR 0020 section 2)", () => {
+  it("says why an item waits, links to the fix, and lets a crew member start it", async () => {
+    renderAs("requester", "/work-items/wi_fin_240", "/work-items/:itemId", <WorkItemDetailPage />);
+    const why = (await screen.findByRole("heading", { name: "Why it is waiting" })).closest("section")!;
+    expect(why).toHaveTextContent("No rule matched, and default bot ticket-triager of integration FIN board is not active (it is paused).");
+    expect(await within(why).findByRole("link", { name: "Activate ticket-triager" })).toHaveAttribute("href", "/bots/bot_triage");
+    // Only active bots of the item's crew are offered.
+    const bot = await screen.findByLabelText("Bot");
+    const offered = within(bot).getAllByRole("option").map((o) => o.textContent);
+    expect(offered).toEqual(["Dependency maintainer"]);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Why it is waiting" })).toBeNull());
+    expect(screen.getByText("Started")).toBeInTheDocument();
+    expect(screen.getByText("started by Ava Chen")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open the session it started" })).toBeInTheDocument();
+  });
+
+  it("ignores an item with a reason, never at the source, and undoes it", async () => {
+    renderAs("requester", "/work-items/wi_teams_lunch", "/work-items/:itemId", <WorkItemDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ignore…" }));
+    const ignore = screen.getByRole("button", { name: "Ignore" });
+    expect(ignore).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Why ignore it?"), { target: { value: "Asked in the wrong channel" } });
+    fireEvent.click(ignore);
+    expect(await screen.findByText("Ignored in Workbench only: the issue stays open at its source.")).toBeInTheDocument();
+    expect(screen.getAllByText("ignored by Ava Chen: Asked in the wrong channel").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Undo ignore" }));
+    expect(await screen.findByText("ignore undone by Ava Chen")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ignore…" })).toBeInTheDocument();
+  });
+
+  it("offers a platform engineer the actions on any crew's item", async () => {
+    renderAs("platform", "/work-items/wi_alert_latency", "/work-items/:itemId", <WorkItemDetailPage />);
+    expect(await screen.findByRole("heading", { name: "Set a bot to work" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Why it is waiting" })).toBeInTheDocument();
+  });
+
+  it("refuses a person outside the item's crew", async () => {
+    renderAs("requester", "/work-items/wi_fin_240", "/work-items/:itemId", <WorkItemDetailPage />);
+    await screen.findByRole("heading", { name: "Why it is waiting" });
+    await expect(api.workItems.startWorkItem({ id: "wi_alert_latency", bot: "ci-watcher" })).rejects.toThrow(/not found/);
+  });
+
+  it("shows the count, then asks, before a maintainer's bulk action", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.spyOn(window, "prompt").mockReturnValue("Not for this crew");
+    renderAs("requester", "/work-items?crew=crew_finance", "/work-items", <WorkItemsPage />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select @Workbench can the lunch poll close at 2pm instead of 3pm?" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select Overdue reminders skip customers with a credit note" }));
+    const bar = screen.getByRole("region", { name: "Bulk actions" });
+    expect(within(bar).getByText("2 selected")).toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole("button", { name: "Ignore selected" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Ignore 2 items in Workbench?")));
+    expect(await screen.findByText("2 items ignored.")).toBeInTheDocument();
+  });
+
+  it("starts every waiting item from an integration, five at a time", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderAs("requester", "/work-items?integration=int_fin_jira", "/work-items", <WorkItemsPage />);
+    expect(await screen.findByRole("link", { name: "Overdue reminders skip customers with a credit note" })).toBeInTheDocument();
+    await api.bots.resumeBot({ id: "bot_triage" });
+    fireEvent.click(await screen.findByRole("button", { name: "Start all waiting items from this integration" }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Start ticket-triager on the 1 waiting item from FIN board\? At most 5 sessions/)));
+    expect(await screen.findByText("1 item queued to start, 5 at a time.")).toBeInTheDocument();
+    const { item } = await api.workItems.getWorkItem({ id: "wi_fin_240" });
+    expect(item?.status).toBe("started");
+  });
+});
+
 describe("audit chain", () => {
   it("names the first broken link", async () => {
     useServices((r) =>

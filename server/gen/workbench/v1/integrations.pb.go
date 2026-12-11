@@ -1767,7 +1767,11 @@ type ImportOpenIssuesResponse struct {
 	Anonymous   bool         `protobuf:"varint,6,opt,name=anonymous,proto3" json:"anonymous,omitempty"`
 	Integration *Integration `protobuf:"bytes,7,opt,name=integration,proto3" json:"integration,omitempty"`
 	// New issues left for the next import (one import queues at most 500).
-	Remaining     int32 `protobuf:"varint,8,opt,name=remaining,proto3" json:"remaining,omitempty"`
+	Remaining int32 `protobuf:"varint,8,opt,name=remaining,proto3" json:"remaining,omitempty"`
+	// Why the new items will wait for a person instead of going to a bot:
+	// the integration has no crew, no default bot, or a default bot that is
+	// not active. Empty when its default bot takes them (5 at a time).
+	Warning       string `protobuf:"bytes,9,opt,name=warning,proto3" json:"warning,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1856,6 +1860,13 @@ func (x *ImportOpenIssuesResponse) GetRemaining() int32 {
 		return x.Remaining
 	}
 	return 0
+}
+
+func (x *ImportOpenIssuesResponse) GetWarning() string {
+	if x != nil {
+		return x.Warning
+	}
+	return ""
 }
 
 type DeleteIntegrationRequest struct {
@@ -2059,7 +2070,7 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"externalId\x12;\n" +
 	"\vintegration\x18\x04 \x01(\v2\x19.workbench.v1.IntegrationR\vintegration\")\n" +
 	"\x17ImportOpenIssuesRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x9c\x02\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xb6\x02\n" +
 	"\x18ImportOpenIssuesResponse\x12\x14\n" +
 	"\x05found\x18\x01 \x01(\x05R\x05found\x12\x16\n" +
 	"\x06queued\x18\x02 \x01(\x05R\x06queued\x12'\n" +
@@ -2068,7 +2079,8 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\x06capped\x18\x05 \x01(\bR\x06capped\x12\x1c\n" +
 	"\tanonymous\x18\x06 \x01(\bR\tanonymous\x12;\n" +
 	"\vintegration\x18\a \x01(\v2\x19.workbench.v1.IntegrationR\vintegration\x12\x1c\n" +
-	"\tremaining\x18\b \x01(\x05R\tremaining\"*\n" +
+	"\tremaining\x18\b \x01(\x05R\tremaining\x12\x18\n" +
+	"\awarning\x18\t \x01(\tR\awarning\"*\n" +
 	"\x18DeleteIntegrationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
 	"\x19DeleteIntegrationResponse*\xb0\x01\n" +

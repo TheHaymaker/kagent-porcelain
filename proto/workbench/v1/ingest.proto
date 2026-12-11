@@ -9,7 +9,11 @@ option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbenc
 
 // WorkItemService shows the work that arrived on its own (tickets, CI
 // events, alerts, Teams mentions), how it was routed, and lets platform
-// engineers replay an item after fixing a rule or a bot (ADR 0009).
+// engineers replay an item after fixing a rule or a bot (ADR 0009). People
+// start, assign and ignore items by hand (ADR 0020 section 2): any member of
+// the item's crew for one item, the crew's maintainers in bulk, platform
+// engineers for both. Every action is a routing decision with rule "manual"
+// and an audit event.
 service WorkItemService {
   rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
   rpc GetWorkItem(GetWorkItemRequest) returns (GetWorkItemResponse);
@@ -17,6 +21,25 @@ service WorkItemService {
   // ReplayWorkItem routes the item again under the current rules and starts
   // its bot, whatever happened to it before. Platform engineers only.
   rpc ReplayWorkItem(ReplayWorkItemRequest) returns (ReplayWorkItemResponse);
+  // StartWorkItem sets an active bot of the item's crew to work on it now
+  // (the integration's default bot when none is named).
+  rpc StartWorkItem(StartWorkItemRequest) returns (StartWorkItemResponse);
+  // AssignWorkItem gives the item to a bot without starting it.
+  rpc AssignWorkItem(AssignWorkItemRequest) returns (AssignWorkItemResponse);
+  // IgnoreWorkItem sets the item aside in Workbench, with a reason. It
+  // changes nothing at the source: a GitLab issue stays open.
+  rpc IgnoreWorkItem(IgnoreWorkItemRequest) returns (IgnoreWorkItemResponse);
+  // UndoIgnoreWorkItem takes an ignored item back; it waits unrouted.
+  rpc UndoIgnoreWorkItem(UndoIgnoreWorkItemRequest) returns (UndoIgnoreWorkItemResponse);
+  // BulkWorkItems starts, assigns or ignores many items. The count comes
+  // first: with confirm_count 0 nothing changes and only count is returned;
+  // the action runs when confirm_count equals count. Starts wait for a free
+  // slot: at most 5 sessions at a time per integration.
+  rpc BulkWorkItems(BulkWorkItemsRequest) returns (BulkWorkItemsResponse);
+  // StartWaitingWorkItems starts every waiting item (unrouted, or assigned
+  // and not started) an integration brought in, 5 sessions at a time, with
+  // the same count-then-confirm as BulkWorkItems.
+  rpc StartWaitingWorkItems(StartWaitingWorkItemsRequest) returns (StartWaitingWorkItemsResponse);
 }
 
 message WorkItem {
@@ -51,6 +74,11 @@ message WorkItem {
   google.protobuf.Timestamp received_at = 22;
   google.protobuf.Timestamp updated_at = 23;
   string dedupe_key = 24;
+  // The integration it came through (ADR 0017), if any.
+  string integration_id = 25;
+  // The start waits for a free slot (at most 5 sessions at a time per
+  // integration).
+  bool start_queued = 26;
 }
 
 message RoutingDecision {
@@ -67,6 +95,11 @@ message RoutingDecision {
   string crew_id = 8;
   string reason = 9;
   bool replay = 10;
+  // Why, for pages to act on: integration.no_crew,
+  // integration.no_default_bot, integration.default_bot_inactive,
+  // integration.default_bot, manual.start, manual.assign, manual.ignore,
+  // manual.unignore or manual.bulk_start. Empty when the rules alone decided.
+  string code = 11;
 }
 
 message ListWorkItemsRequest {
@@ -75,6 +108,7 @@ message ListWorkItemsRequest {
   string crew_id = 3;
   string bot = 4;
   PageRequest page = 5;
+  string integration_id = 6;
 }
 
 message ListWorkItemsResponse {
@@ -111,4 +145,91 @@ message ReplayWorkItemRequest {
 
 message ReplayWorkItemResponse {
   WorkItem item = 1;
+}
+
+message StartWorkItemRequest {
+  string id = 1;
+  // A bot of the item's crew; empty for the item's integration's default bot.
+  string bot = 2;
+}
+
+message StartWorkItemResponse {
+  WorkItem item = 1;
+}
+
+message AssignWorkItemRequest {
+  string id = 1;
+  string bot = 2;
+}
+
+message AssignWorkItemResponse {
+  WorkItem item = 1;
+}
+
+message IgnoreWorkItemRequest {
+  string id = 1;
+  // Required; kept on the item's routing decisions.
+  string reason = 2;
+}
+
+message IgnoreWorkItemResponse {
+  WorkItem item = 1;
+}
+
+message UndoIgnoreWorkItemRequest {
+  string id = 1;
+}
+
+message UndoIgnoreWorkItemResponse {
+  WorkItem item = 1;
+}
+
+enum WorkItemAction {
+  WORK_ITEM_ACTION_UNSPECIFIED = 0;
+  WORK_ITEM_ACTION_START = 1;
+  WORK_ITEM_ACTION_ASSIGN = 2;
+  WORK_ITEM_ACTION_IGNORE = 3;
+}
+
+message BulkWorkItemsRequest {
+  repeated string ids = 1;
+  WorkItemAction action = 2;
+  // For start and assign; empty for each item's integration's default bot.
+  string bot = 3;
+  // Required to ignore.
+  string reason = 4;
+  // 0 asks for the count only; otherwise it must equal the count.
+  int32 confirm_count = 5;
+}
+
+// An item a bulk action could not be applied to, and why.
+message WorkItemProblem {
+  string id = 1;
+  string message = 2;
+}
+
+message BulkWorkItemsResponse {
+  // How many items the action covers.
+  int32 count = 1;
+  // False for a count-only request: nothing changed.
+  bool applied = 2;
+  // Starts that wait for a free slot.
+  int32 queued = 3;
+  // Other actions carried out (assign, ignore).
+  int32 done = 4;
+  repeated WorkItemProblem problems = 5;
+}
+
+message StartWaitingWorkItemsRequest {
+  string integration_id = 1;
+  // Empty for the integration's default bot.
+  string bot = 2;
+  int32 confirm_count = 3;
+}
+
+message StartWaitingWorkItemsResponse {
+  int32 count = 1;
+  bool applied = 2;
+  int32 queued = 3;
+  repeated WorkItemProblem problems = 4;
 }
