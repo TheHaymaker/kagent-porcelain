@@ -113,8 +113,8 @@ build-mcp), and a read-only reviewer. The builder commits the plan as
 Built on 3 Dec 2026 against the PRD addendum "bringing Kiro Crew capabilities
 in". Ten workstreams were built in parallel, then wired to each other. Every
 external system (GitLab, Jira, Pub/Sub, Teams/Bot Framework, LiteLLM,
-Artifact Registry, GCP IAM, kagent's A2A) is tested against fakes; nothing
-here has run on a cluster. Decisions taken on the addendum's open questions:
+Artifact Registry, GCP IAM, kagent's A2A) is tested against fakes. On
+11 Dec 2026 it was deployed to the test cluster (below). Decisions taken on the addendum's open questions:
 each crew gets its own namespace (`crew-<slug>`); our own `jira-mcp`;
 Cloud Monitoring alerts first, then Grafana; ingestion wakes the paused
 pool, with receivers on the always-on pool publishing to Pub/Sub; the
@@ -143,16 +143,47 @@ reviewed by the platform group; the directory stays a configured OIDC issuer.
 | 41 | Tamper-evident audit; per-crew policy ceiling | hash-chained `audit_event` (migration 000008, ADR 0013, `VerifyChain`, web "Verify integrity"); crew ceiling enforced when calls pause | Built, tested |
 
 Deployment of all of the above is in `deploy/gcp/up.sh` (`platform` and
-`gateway` phases) and the chart's `ingest`, `crews` and messaging parts,
-checked with `helm template` and `kubectl kustomize` only.
+`gateway` phases) and the chart's `ingest`, `crews` and messaging parts.
+
+**On the test cluster (11 Dec 2026, images `01d2633`).** `backup` (a
+`pg_dumpall` to `gs://<project>-workbench-backups`), `gitlab-setup` (the
+`crews-gitops` project), `tools`, `platform`, `gateway`, `workbench`,
+`smoke` (all eight checks) and `expose` all ran from the `deploy` workflow.
+`features-check` shows Workbench's migrations 1–9 applied, pgvector 0.8.7
+in `extensions`, every addendum table present, the server on `01d2633`
+with no restarts, the model gateway and its embeddings (`text-embedding-005`,
+768 dimensions) and the ingest receivers up. What it took:
+
+- The model gateway was OOM-killed (4 LiteLLM workers in 1 GiB) and killed
+  by its liveness probe before it listened: it now has a startup probe and
+  memory for its workers, and one worker on the test cluster.
+- kagent's database could not move to the Debian `pgvector/pgvector` image:
+  it runs postgres as uid 999, not alpine's 70, so it could not read its TLS
+  certificate (and glibc sorts text unlike musl, which would leave text
+  indexes wrong). `db-rollback` brought it back unharmed; `images` now
+  builds `workbench-postgres` FROM kagent's exact alpine image with pgvector
+  compiled in (`deploy/database/Dockerfile`), and the switch replaces the
+  pod rather than rolling it (its volume attaches to one node).
+- In the workflow, a configuration change never restarted the server (the
+  hash it compared lived in runner state), and `unexpose` never stuck (the
+  state sync does not delete). Both fixed; the hash lives on the pod
+  template.
+- The waker pauses the workload pool after an idle hour and a resize by
+  hand is not traffic, so phases that need it running tell the waker first.
+- Read-only checks for next time: `gateway-check`, `db-check`,
+  `controller-check`, `features-check`.
+
+`kagent-api` and `workbench-api` show `DiscoveryFailed: Unauthorized` in
+kagent: their bearer token is a placeholder Substrate replaces only in an
+Actor, so kagent's controller-side tool discovery is refused by design;
+agents' calls work (the smoke test's agent uses them).
 
 Known gaps in the addendum's work, most important first:
 
-1. **Nothing has run on a cluster.** The order on an existing cluster is
-   `images → tools → platform → workbench → gateway → workbench`; webhook
-   sources, the Azure Bot and the crews GitOps project are set up by hand
-   (`deploy/gcp/README.md`). kagent's bundled database moves to a pgvector
-   image; check that on a copy first.
+1. **Set up by hand:** webhook sources, the Azure Bot and the crews' GitOps
+   access (`deploy/gcp/README.md`); with none of them, ingestion, Teams and
+   Library installs are deployed but idle. The Verifier's `browser-mcp` and
+   `jira-mcp` need `JIRA_*` settings to run.
 2. **The preview proxy** (32): an origin of its own (ideally a subdomain per
    app), per-viewer sign-in with an ID token to `wb-preview-*`, never
    forwarding Workbench's token, `frame-ancestors` CSP, partitioned cookies,
