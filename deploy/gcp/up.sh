@@ -1878,6 +1878,28 @@ for c, m, n in rows[:15]:
   kubectl top pods -A --sort-by=cpu 2>/dev/null | head -15 || true
 }
 
+# waker_activity tells the web pod's waker (loopback only) about activity, so
+# it starts the workload pool if paused and holds off pausing for its idle
+# period. Without the waker (no resize phase yet) it does nothing.
+waker_activity() {
+  kubectl -n "$NAMESPACE" get deploy workbench-web -o jsonpath='{.spec.template.spec.containers[*].name}' 2>/dev/null \
+    | grep -qw waker || return 0
+  local log; log=$(mktemp)
+  kubectl -n "$NAMESPACE" port-forward deploy/workbench-web 18081:8081 >"$log" 2>&1 &
+  local pf=$!
+  local i
+  for i in $(seq 1 20); do
+    if curl -fsS -o /dev/null http://127.0.0.1:18081/activity; then
+      echo "  told the waker about this run"
+      kill "$pf" 2>/dev/null; wait "$pf" 2>/dev/null || true; rm -f "$log"; return 0
+    fi
+    sleep 1
+  done
+  kill "$pf" 2>/dev/null; wait "$pf" 2>/dev/null || true
+  cat "$log" >&2; rm -f "$log"
+  die "cannot reach the waker"
+}
+
 # phase_backup dumps every database in kagent's bundled PostgreSQL (roles
 # included) to a private, versioned bucket in the project, then reads the
 # object back and checks it: gzip intact, pg_dumpall's closing line present.
@@ -1889,7 +1911,10 @@ phase_backup() {
   local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name 2>/dev/null | head -1)
   [[ -n $pg ]] || pg=$(kubectl -n "$NAMESPACE" get pod -o name | grep postgresql | head -1)
   [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
-  # After resume the pod waits for a node; dump only once it is ready.
+  # The waker pauses the workload pool after an idle hour and counts only
+  # traffic, not a resize by hand: tell it about this run (which also starts
+  # the pool if paused), then dump once the database is ready.
+  waker_activity
   kubectl -n "$NAMESPACE" wait --for=condition=Ready "$pg" --timeout 10m >/dev/null \
     || die "${pg#pod/} is not ready (is the workload pool paused? run resume)"
 
