@@ -9,8 +9,8 @@
 #   up.sh workbench  secrets, configuration, database grants, then kagent's
 #                    chart again with the Workbench overlay
 #   up.sh smoke      the end-to-end smoke test (server/cmd/workbench-smoke)
-#   up.sh model      Gemini on Vertex AI as a real model, and a one-turn
-#                    real-model check (workbench-smoke chat)
+#   up.sh model      Gemini on Vertex AI through the model gateway as the
+#                    agents' metered model, and a real-model check (needs gateway)
 #   up.sh expose     public HTTPS address behind Google sign-in and a Cloud
 #                    Armor allowlist (ADR 0005); needs WORKBENCH_ADMINS and
 #                    WORKBENCH_ALLOWED_RANGES; with WORKBENCH_GOOGLE_CLIENT_ID
@@ -72,10 +72,17 @@
 #   NAMESPACE=kagent        TAG=<git short sha>
 #   MODEL_PROVIDER / its API key, for kagent's default model (optional; the
 #   smoke test brings its own scripted model)
-#   GEMINI_MODEL=<first of GEMINI_CANDIDATES that answers>
+#   GEMINI_MODEL=<first of GEMINI_CANDIDATES that answers through the gateway>
 #   CREW_PROJECT=<PROJECT_ID>, where crews' service accounts live
 #   BUNDLED_POSTGRES_IMAGE (pgvector; default: workbench-postgres, built by images),
 #   LITELLM_IMAGE (pin by digest)
+#   Model gateway budgets (US dollars a calendar month, or "none"; ADR 0019
+#   phase 0): AGENTS_BUDGET_USD=100 for the platform agents' key (builder,
+#   helpers, check agent), CREW_DEFAULT_BUDGET_USD=20 for a crew with no
+#   budget of its own, LESSONS_BUDGET_USD=none for Workbench's lessons key.
+#   ROTATE_GATEWAY_KEYS=1 issues new platform keys (model, builder, gateway).
+#   REVOKE_DIRECT_KEYS=1 makes the model phase revoke the agents' old direct
+#   Vertex AI key and delete its Secrets (kept by default for a rollback).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -469,23 +476,9 @@ smoke_api() {
 }
 
 GEMINI_CANDIDATES=${GEMINI_CANDIDATES:-"gemini-3-flash gemini-3-flash-preview gemini-2.5-flash"}
-VERTEX_SA="workbench-vertex@${PROJECT_ID}.iam.gserviceaccount.com"
+# The direct Vertex AI API key agents used before phase 0 (ADR 0019). The
+# model phase revokes it: provider credentials live only in the gateway.
 VERTEX_KEY_NAME=workbench-vertex-key
-# kagent's Gemini client appends /models/{model}:generateContent to this.
-GEMINI_BASE_URL="https://aiplatform.googleapis.com/v1/projects/${PROJECT_ID}/locations/global/publishers/google"
-
-# gemini_answers reports whether a model answers on Vertex AI with the API
-# key in $1, which proves the key, its service account's role and the model.
-gemini_answers() {
-  local key=$1 model=$2 code
-  code=$(curl -s -o "$STATE/gemini-probe.json" -w '%{http_code}' -X POST \
-    -H "x-goog-api-key: $key" -H 'Content-Type: application/json' \
-    "$GEMINI_BASE_URL/models/$model:generateContent" \
-    -d '{"contents":[{"role":"user","parts":[{"text":"Reply with OK."}]}]}')
-  [[ $code == 200 ]] && return 0
-  echo "  $model: HTTP $code $(head -c 300 "$STATE/gemini-probe.json" | tr '\n' ' ')" >&2
-  return 1
-}
 
 # revoke_keys deletes every API key with the given display name. Key
 # operations never print their result: gcloud's includes the key string.
@@ -526,73 +519,29 @@ phase_model() {
   kubeconfig
   deploy_hold
   mkdir -p "$STATE/secrets"
-  gc services enable apikeys.googleapis.com aiplatform.googleapis.com iam.googleapis.com >/dev/null
+  gateway_running || die "the model gateway is not running. Agents' model calls go through it (ADR 0019,
+  phase 0): run up.sh gateway (after workbench), then model again."
 
-  # An earlier version created a Gemini API key and its gcloud output put the
-  # key in a job log. Revoke any such key; Vertex AI replaces it.
-  revoke_keys workbench-gemini
-  rm -f "$STATE/secrets/gemini-api-key"
-  kubectl -n "$NAMESPACE" delete secret workbench-vertex --ignore-not-found >/dev/null
-
-  # Substrate actors have neither the GKE metadata server nor support for a
-  # mounted key file, so Vertex AI's usual credentials are out. A Vertex AI
-  # API key bound to a service account works instead: Substrate's egress
-  # proxy adds it to the agent's requests as x-goog-api-key, so it never
-  # enters the actor, and it bills through the project's Cloud Billing.
-  say "Service account for agents' model calls (Vertex AI User only)"
-  gc iam service-accounts describe "$VERTEX_SA" >/dev/null 2>&1 ||
-    gc iam service-accounts create workbench-vertex --display-name "Workbench agents: Vertex AI only" ||
-    die "cannot create $VERTEX_SA: the deploying account needs Service Account Admin (roles/iam.serviceAccountAdmin)"
-  local try granted=
-  for try in 1 2 3 4 5 6; do
-    if gc projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$VERTEX_SA" \
-      --role roles/aiplatform.user --condition None >/dev/null 2>&1; then
-      granted=1; break
-    fi
-    sleep $((try * 5))
-  done
-  [[ -n $granted ]] || die "cannot grant Vertex AI User to $VERTEX_SA (the deploying account needs Project IAM Admin)"
-
-  say "Vertex AI API key bound to $VERTEX_SA"
-  local keyfile="$STATE/secrets/vertex-api-key" name
-  if [[ ! -s $keyfile ]]; then
-    revoke_keys "$VERTEX_KEY_NAME"
-    name=$(gc services api-keys create --display-name "$VERTEX_KEY_NAME" \
-      --api-target service=aiplatform.googleapis.com --service-account "$VERTEX_SA" \
-      --format 'value(response.name)' 2>"$STATE/apikey.err") || {
-      grep -v -i keystring "$STATE/apikey.err" >&2; rm -f "$STATE/apikey.err"
-      die "cannot create a Vertex AI API key bound to $VERTEX_SA (error above). The deploying account needs
-  API Keys Admin, and the organization policy must allow API keys bound to service accounts."
-    }
-    rm -f "$STATE/apikey.err"
-    (umask 077; gc services api-keys get-key-string "$name" --format 'value(keyString)' > "$keyfile" 2>/dev/null)
-  fi
-  local key
-  key=$(<"$keyfile")
-  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$key"
+  say "The platform agents' model gateway key ($AGENTS_KEY_ALIAS, attributed to Workbench)"
+  agents_gateway_key
 
   if [[ -z ${GEMINI_MODEL:-} ]]; then
-    local m
-    # A new key, and a new role binding, can take a minute or two to work.
-    for try in 1 2 3 4 5 6; do
+    local m try
+    for try in 1 2 3; do
       for m in $GEMINI_CANDIDATES; do
-        if gemini_answers "$key" "$m"; then GEMINI_MODEL=$m; break 2; fi
+        if gateway_answers "$m"; then GEMINI_MODEL=$m; break 2; fi
       done
       sleep 20
     done
-    [[ -n ${GEMINI_MODEL:-} ]] || die "none of [$GEMINI_CANDIDATES] answered on Vertex AI (errors above); set GEMINI_MODEL"
+    [[ -n ${GEMINI_MODEL:-} ]] || die "none of [$GEMINI_CANDIDATES] answered through the model gateway (errors above);
+  set GEMINI_MODEL to an alias in agents/model-gateway/litellm-config.yaml"
   else
-    gemini_answers "$key" "$GEMINI_MODEL" || die "$GEMINI_MODEL did not answer on Vertex AI (error above)"
+    gateway_answers "$GEMINI_MODEL" || die "$GEMINI_MODEL did not answer through the model gateway (error above)"
   fi
   echo "  using $GEMINI_MODEL"
-  kubectl -n "$NAMESPACE" delete secret workbench-gemini --ignore-not-found >/dev/null
-  kubectl -n "$NAMESPACE" create secret generic workbench-gemini --from-file=GOOGLE_API_KEY="$keyfile" \
-    --dry-run=client -o yaml | kubectl apply -f -
 
   say "Model and check agent"
-  NAMESPACE=$NAMESPACE GEMINI_MODEL=$GEMINI_MODEL GEMINI_BASE_URL=$GEMINI_BASE_URL \
-    python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
-    < "$ROOT/deploy/model/gemini.yaml.tmpl" | kubectl apply -f -
+  render_agents_model
   if ! kubectl -n "$NAMESPACE" wait agent/workbench-gemini-check --for=condition=Ready --timeout 5m; then
     say "The check agent is not Ready; its status"
     local kind
@@ -603,6 +552,23 @@ phase_model() {
     return 1
   fi
 
+  # An earlier version created a Gemini API key, whose gcloud output put the
+  # key in a job log; a later one bound a Vertex AI API key to the
+  # workbench-vertex service account for the agents. Neither is used now.
+  # They are kept until REVOKE_DIRECT_KEYS=1, so a rollback to the direct
+  # ModelConfig still works; revoke them once the gateway has run for a while.
+  if [[ ${REVOKE_DIRECT_KEYS:-} == 1 ]]; then
+    say "The direct Vertex AI keys agents used before (revoked: provider keys stay in the gateway)"
+    gc services enable apikeys.googleapis.com >/dev/null
+    revoke_keys workbench-gemini
+    revoke_keys "$VERTEX_KEY_NAME"
+    rm -f "$STATE/secrets/gemini-api-key" "$STATE/secrets/vertex-api-key"
+    kubectl -n "$NAMESPACE" delete secret workbench-gemini workbench-vertex --ignore-not-found >/dev/null
+  else
+    say "The direct Vertex AI keys agents used before"
+    echo "  kept for a rollback; nothing uses them now. Run the model phase with REVOKE_DIRECT_KEYS=1 to revoke them."
+  fi
+
   load_exposure
   if [[ -n $EXPOSED ]]; then
     echo "The cluster is public, so the test issuer is off; try the model at https://$EXPOSE_HOST instead."
@@ -610,9 +576,11 @@ phase_model() {
   fi
   say "Real-model check"
   if ! smoke_api chat -agent "$NAMESPACE/workbench-gemini-check"; then
-    say "Real-model check failed; recent controller warnings and errors"
+    say "Real-model check failed; recent controller and gateway warnings and errors"
     kubectl -n "$NAMESPACE" logs deploy/kagent-controller --all-containers --since=15m 2>&1 |
       grep -iE 'level=(warn|error)|"level":"(warn|error)"|panic|gemini|credential' | grep -v remotemcpserver | tail -60 >&2 || true
+    kubectl -n workbench-system logs deploy/model-gateway -c litellm --since=15m 2>&1 |
+      grep -iE 'error|exceeded|denied' | cut -c1-300 | tail -20 >&2 || true
     return 1
   fi
 }
@@ -638,11 +606,200 @@ GATEWAY_URL="http://model-gateway.workbench-system.svc.cluster.local:4000"
 LITELLM_IMAGE=${LITELLM_IMAGE:-ghcr.io/berriai/litellm-non_root:main-stable}
 LESSONS_EMBEDDING_MODEL=text-embedding-005
 LESSONS_CHAT_MODEL=gemini-2.5-flash
+# Phase 0 of ADR 0019: every agent's ModelConfig calls the gateway's
+# OpenAI-compatible API with a key Workbench can attribute. Workbench's own
+# keys name Workbench as the person (identity.SystemPrincipal), so their
+# calls are metered; crews' keys are the server's (crews.liteLLM).
+GATEWAY_AGENT_URL="$GATEWAY_URL/v1"
+WORKBENCH_PRINCIPAL=workbench-system
+AGENTS_KEY_ALIAS=workbench-agents
+AGENTS_KEY_SECRET=workbench-gateway-key
+LESSONS_KEY_ALIAS=workbench:lessons
+AGENTS_BUDGET_USD=${AGENTS_BUDGET_USD:-100}
+CREW_DEFAULT_BUDGET_USD=${CREW_DEFAULT_BUDGET_USD:-20}
+LESSONS_BUDGET_USD=${LESSONS_BUDGET_USD:-none}
+ROTATE_GATEWAY_KEYS=${ROTATE_GATEWAY_KEYS:-}
 # integration-key derives each integration's webhook secret (ADR 0017);
 # the receivers and the server both read it.
 INGEST_SECRETS=(gitlab-token jira-secret cloudmonitoring-token grafana-secret integration-key)
 PLATFORM=
 TEAMS=
+
+# --- Model gateway keys (ADR 0019, phase 0) ---------------------------------
+# gateway_running reports whether the model gateway has a Ready pod.
+gateway_running() {
+  local ready
+  ready=$(kubectl -n workbench-system get deploy model-gateway -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)
+  [[ ${ready:-0} -ge 1 ]]
+}
+
+# usd_budget checks a budget setting: US dollars, or "none".
+usd_budget() {
+  [[ $2 == none || $2 =~ ^[0-9]+(\.[0-9]{1,2})?$ ]] || die "$1 must be US dollars (such as 100 or 12.50) or none, not '$2'"
+}
+
+usd_budget AGENTS_BUDGET_USD "$AGENTS_BUDGET_USD"
+usd_budget CREW_DEFAULT_BUDGET_USD "$CREW_DEFAULT_BUDGET_USD"
+usd_budget LESSONS_BUDGET_USD "$LESSONS_BUDGET_USD"
+
+# usd_cents prints a dollar amount in cents.
+usd_cents() { python3 -c 'import sys; print(round(float(sys.argv[1]) * 100))' "$1"; }
+
+# mask hides a value in GitHub Actions logs.
+mask() { [[ -z ${GITHUB_ACTIONS:-} || -z $1 ]] || echo "::add-mask::$1"; }
+
+# The gateway's key API, run inside its pod with its master key, so neither
+# the master key nor a virtual key is ever on a command line or in a log.
+# It reads a request on stdin and keeps the key it names (setting its
+# metadata, models and monthly budget), or issues a new one under the alias,
+# revoking any earlier key with it, when there is none, the gateway does not
+# know it, or rotation is asked. It prints "kept", or "new" and the key.
+GATEWAY_KEY_PY='
+import json, os, sys, urllib.error, urllib.request
+req = json.load(sys.stdin)
+def call(path, body):
+    r = urllib.request.Request("http://127.0.0.1:4000" + path, json.dumps(body).encode(), method="POST",
+        headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=30) as resp:
+        return json.load(resp)
+fields = {"metadata": req["metadata"], "max_budget": req["budget"], "budget_duration": "1mo"}
+if req["models"]:
+    fields["models"] = req["models"]
+if req["key"] and not req["rotate"]:
+    try:
+        call("/key/update", dict(fields, key=req["key"]))
+        print("kept")
+        sys.exit(0)
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            sys.exit("cannot update gateway key %s: HTTP %d" % (req["alias"], e.code))
+try:
+    call("/key/delete", {"key_aliases": [req["alias"]]})
+except urllib.error.HTTPError:
+    pass
+try:
+    out = call("/key/generate", dict(fields, key_alias=req["alias"]))
+except urllib.error.HTTPError as e:
+    sys.exit("cannot issue gateway key %s: HTTP %d" % (req["alias"], e.code))
+print("new")
+print(out["key"])
+'
+
+# gateway_key ALIAS BUDGET_USD METADATA_JSON MODELS KEYFILE keeps the key in
+# KEYFILE (empty or missing: none yet) in line, or writes a new one there.
+# MODELS is a space- or comma-separated list of gateway aliases the key may
+# call (empty: any). Sets GATEWAY_KEY_STATE to kept or new.
+gateway_key() {
+  local alias=$1 budget=$2 meta=$3 models=$4 keyfile=$5 req out shown
+  usd_budget "the budget for $alias" "$budget"
+  models=$(tr ', ' '\n\n' <<<"$models" | grep -v '^$' | sort -u | paste -sd' ' || true)
+  shown="no budget"
+  [[ $budget == none ]] || shown="a budget of \$$budget a month"
+  [[ -s $keyfile ]] && mask "$(<"$keyfile")"
+  req=$(mktemp "$STATE/carry.XXXXXX"); out=$(mktemp "$STATE/carry.XXXXXX")
+  chmod 600 "$req" "$out"
+  python3 -c '
+import json, re, sys
+alias, budget, meta, models, rotate, keyfile = sys.argv[1:]
+try:
+    key = open(keyfile).read().strip()
+except OSError:
+    key = ""
+json.dump({"alias": alias, "key": key, "rotate": bool(rotate), "metadata": json.loads(meta),
+           "budget": None if budget == "none" else float(budget),
+           "models": sorted({m for m in re.split(r"[\s,]+", models) if m})}, sys.stdout)' \
+    "$alias" "$budget" "$meta" "$models" "$ROTATE_GATEWAY_KEYS" "$keyfile" > "$req"
+  if ! kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c "$GATEWAY_KEY_PY" < "$req" > "$out"; then
+    rm -f "$req" "$out"
+    die "the model gateway did not keep or issue key $alias (error above)"
+  fi
+  rm -f "$req"
+  GATEWAY_KEY_STATE=$(head -1 "$out")
+  case $GATEWAY_KEY_STATE in
+    kept) echo "  $alias: kept, with $shown; models: ${models:-any}" ;;
+    new)
+      (umask 077; sed -n 2p "$out" | tr -d '\n' > "$keyfile")
+      mask "$(<"$keyfile")"
+      echo "  $alias: issued a new key, with $shown; models: ${models:-any}" ;;
+    *) rm -f "$out"; die "unexpected answer from the gateway for key $alias" ;;
+  esac
+  rm -f "$out"
+}
+
+# read_key_secret NAMESPACE SECRET FIELD FILE writes a key Secret's value
+# to FILE (empty when there is none) without printing it.
+read_key_secret() {
+  (umask 077; kubectl -n "$1" get secret "$2" -o go-template="{{index .data \"$3\" | base64decode}}" > "$4" 2>/dev/null) || : > "$4"
+  [[ $(<"$4") != "<no value>" ]] || : > "$4"
+  [[ -s $4 ]] && mask "$(<"$4")"
+  return 0
+}
+
+# agents_gateway_key keeps the platform agents' key (the builder, its
+# helpers and the check agent, through ModelConfig workbench-gemini) in the
+# Secret AGENTS_KEY_SECRET in line: Workbench pays, AGENTS_BUDGET_USD a month.
+agents_gateway_key() {
+  local f current
+  f=$(mktemp "$STATE/carry.XXXXXX"); chmod 600 "$f"
+  read_key_secret "$NAMESPACE" "$AGENTS_KEY_SECRET" api-key "$f"
+  current=$(agents_model)
+  gateway_key "$AGENTS_KEY_ALIAS" "$AGENTS_BUDGET_USD" \
+    "{\"person_id\": \"$WORKBENCH_PRINCIPAL\", \"workbench\": \"agents\"}" \
+    "$GEMINI_CANDIDATES ${GEMINI_MODEL:-} $current" "$f"
+  if [[ $GATEWAY_KEY_STATE == new ]]; then
+    kubectl -n "$NAMESPACE" create secret generic "$AGENTS_KEY_SECRET" --from-file=api-key="$f" \
+      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    echo "  wrote it to $NAMESPACE/$AGENTS_KEY_SECRET"
+  fi
+  rm -f "$f"
+}
+
+# gateway_answers MODEL asks MODEL for one word through the gateway with the
+# platform agents' key, which proves the key, the alias and Vertex AI.
+gateway_answers() {
+  local f rc=0
+  f=$(mktemp "$STATE/carry.XXXXXX"); chmod 600 "$f"
+  read_key_secret "$NAMESPACE" "$AGENTS_KEY_SECRET" api-key "$f"
+  kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
+import json, sys, urllib.error, urllib.request
+key = sys.stdin.read().strip()
+req = urllib.request.Request("http://127.0.0.1:4000/v1/chat/completions", json.dumps({"model": sys.argv[1],
+    "messages": [{"role": "user", "content": "Reply with OK."}]}).encode(), method="POST",
+    headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+try:
+    with urllib.request.urlopen(req, timeout=120) as r:
+        json.load(r)
+    print("  %s answers through the gateway" % sys.argv[1])
+except urllib.error.HTTPError as e:
+    body = e.read()[:300].decode("utf-8", "replace").replace("\n", " ")
+    sys.exit("  %s: HTTP %d %s" % (sys.argv[1], e.code, body))' "$1" < "$f" || rc=$?
+  rm -f "$f"
+  return $rc
+}
+
+# render_agents_model applies ModelConfig workbench-gemini (through the
+# gateway) and the check agent.
+render_agents_model() {
+  NAMESPACE=$NAMESPACE GEMINI_MODEL=$GEMINI_MODEL GATEWAY_AGENT_URL=$GATEWAY_AGENT_URL AGENTS_KEY_SECRET=$AGENTS_KEY_SECRET \
+    python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/model/gemini.yaml.tmpl" | kubectl apply -f -
+}
+
+# agents_model is the gateway alias ModelConfig workbench-gemini calls, or
+# nothing when it does not go through the gateway (or does not exist).
+agents_model() {
+  kubectl -n "$NAMESPACE" get modelconfig -l workbench.dev/metering=gateway \
+    -o jsonpath='{range .items[?(@.metadata.name=="workbench-gemini")]}{.spec.model}{end}' 2>/dev/null || true
+}
+
+# crew_agent_model is the gateway alias crews' ModelConfigs use: the
+# platform agents' model, else the lessons' chat model, which the gateway
+# always serves.
+crew_agent_model() {
+  local m; m=$(agents_model)
+  echo "${CREW_AGENT_MODEL:-${m:-$LESSONS_CHAT_MODEL}}"
+}
+
 
 # wi_principal names a Kubernetes service account's own Workload Identity
 # principal, for granting Google roles to it directly.
@@ -779,7 +936,8 @@ platform_config() {
   crews:
     kubernetes: true
     gcpProject: $CREW_PROJECT
-$( [[ -n $HAVE_GATEWAY ]] && printf '    liteLLM:\n      url: %s\n      masterKeyFile: /var/run/secrets/workbench/litellm-master-key\n' "$GATEWAY_URL" )
+$( [[ -n $HAVE_GATEWAY ]] && printf '    liteLLM:\n      url: %s\n      masterKeyFile: /var/run/secrets/workbench/litellm-master-key\n      agentModel: %s\n' "$GATEWAY_URL" "$(crew_agent_model)" )
+$( [[ -n $HAVE_GATEWAY && $CREW_DEFAULT_BUDGET_USD != none ]] && printf '    defaultMonthlyBudgetCents: %s\n' "$(usd_cents "$CREW_DEFAULT_BUDGET_USD")" )
   # Work ingestion (ADR 0009). The receivers also run on their own on the
   # always-on pool (workbench-ingest); public webhooks reach only those.
   ingest:
@@ -1100,24 +1258,77 @@ for r in json.load(sys.stdin)["items"]:
   say "Usage metering (the Usage page)"
   # Spend is recorded only for model calls through the gateway, reported by
   # its usage callback with a key that names a person or a crew (or a
-  # watched conversation). Agents whose ModelConfig calls a provider
-  # directly, such as workbench-gemini (Vertex AI), are not metered.
+  # watched conversation). Since phase 0 of ADR 0019 every agent's
+  # ModelConfig that up.sh or Workbench writes calls the gateway with such a
+  # key: the platform agents' (workbench-agents) and Workbench's lessons key
+  # name Workbench itself, a crew's key names the crew.
   kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL' || true
 select 'records this month: ' || count(*) || ' (people ' || count(*) filter (where person_id <> '') ||
   ', crews ' || count(*) filter (where crew_id <> '') || '), $' || round(coalesce(sum(cost_micros), 0) / 1e6, 2)
   from workbench.usage_record where time >= date_trunc('month', now() at time zone 'utc') at time zone 'utc';
+select '  ' || payer || ': ' || calls || ' calls, $' || round(micros / 1e6, 2) from (
+  select case when crew_id <> '' then 'crew ' || crew_id when person_id = 'workbench-system' then 'Workbench (platform agents, lessons)'
+    else 'people' end as payer, count(*) as calls, sum(cost_micros) as micros
+  from workbench.usage_record where time >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'
+  group by 1) t order by micros desc limit 10;
+select '  warning: ' || count(*) || ' calls to ' || model || ' used tokens but cost $0: the gateway has no price for it, so no budget stops it'
+  from workbench.usage_record where time >= date_trunc('month', now() at time zone 'utc') at time zone 'utc'
+  and cost_micros = 0 and input_tokens + output_tokens > 0 group by model;
 select 'spend limits: ' || count(*) || case when count(*) = 0 then ' (none set: the Usage page says so)' else '' end from workbench.spend_limit;
 SQL
-  kubectl -n "$NAMESPACE" get modelconfigs -o json 2>/dev/null | GATEWAY_URL=$GATEWAY_URL python3 -c '
-import json, os, sys
+  # Which ModelConfigs are metered, in every namespace, and which agents use
+  # the ones that are not.
+  local mcs tpls
+  mcs=$(mktemp); tpls=$(mktemp)
+  kubectl get modelconfigs -A -o json > "$mcs" 2>/dev/null || echo '{"items": []}' > "$mcs"
+  kubectl get agenttemplates -A -o json > "$tpls" 2>/dev/null || echo '{"items": []}' > "$tpls"
+  GATEWAY_URL=$GATEWAY_URL NAMESPACE=$NAMESPACE python3 - "$mcs" "$tpls" <<'PY' || true
+import collections, json, os, sys
 gw = os.environ["GATEWAY_URL"].split("//", 1)[-1].split(":", 1)[0]
-for m in json.load(sys.stdin)["items"]:
-    spec = m.get("spec") or {}
+users = collections.Counter()
+for t in json.load(open(sys.argv[2]))["items"]:
+    ref = ((t.get("spec") or {}).get("modelConfig") or {}).get("name") or "default-model-config"
+    users[(t["metadata"]["namespace"], ref)] += 1
+direct = 0
+for m in json.load(open(sys.argv[1]))["items"]:
+    meta, spec = m["metadata"], m.get("spec") or {}
+    ns, name = meta["namespace"], meta["name"]
     urls = [v.get("baseUrl") or v.get("baseURL") or "" for v in spec.values() if isinstance(v, dict)]
-    via = any(gw in u for u in urls)
-    print("  modelconfig %s (%s): %s" % (m["metadata"]["name"], spec.get("provider", "?"),
-          "through the gateway, metered" if via else "calls the provider directly, NOT metered"))
-' || true
+    n = users[(ns, name)]
+    used = "used by %d agent template%s" % (n, "" if n == 1 else "s")
+    if any(gw in u for u in urls):
+        how = "through the gateway with key Secret %s, metered (%s)" % (spec.get("apiKeySecret", "?"), used)
+    elif (meta.get("labels") or {}).get("workbench.dev/metering") == "scripted":
+        how = "scripted test model in the cluster, no provider: nothing to meter"
+    elif n == 0:
+        how = "calls the provider directly, not metered, but no agent template uses it"
+        if name == "default-model-config":
+            how += " (kagent's install default)"
+    else:
+        direct += 1
+        how = "calls the provider directly, NOT metered (%s)" % used
+    print("  modelconfig %s/%s (%s %s): %s" % (ns, name, spec.get("provider", "?"), spec.get("model", "?"), how))
+if direct:
+    print("  %d ModelConfig(s) in use call a provider directly: run up.sh model (platform agents) or let the"
+          " server's reconciler point crews' at the gateway (crews.liteLLM.agentModel)" % direct)
+PY
+  rm -f "$mcs" "$tpls"
+  say "Model gateway keys (spend this period and budget, as the gateway enforces them)"
+  kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
+import json, os, urllib.request
+req = urllib.request.Request("http://127.0.0.1:4000/key/list?return_full_object=true&size=100",
+    headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]})
+with urllib.request.urlopen(req, timeout=30) as r:
+    keys = json.load(r).get("keys") or []
+for k in keys:
+    if not isinstance(k, dict):
+        continue
+    meta = k.get("metadata") or {}
+    who = meta.get("crew_id") and "crew " + meta["crew_id"] or meta.get("person_id") or meta.get("bot_id") or "NO ONE (refused by Workbench)"
+    cap = "no budget" if k.get("max_budget") is None else "budget $%.2f" % k["max_budget"]
+    print("  %-28s $%.2f, %s, resets %s, pays: %s%s" % (k.get("key_alias") or "(no alias)", k.get("spend") or 0, cap,
+          (k.get("budget_reset_at") or "never")[:10], who, ", BLOCKED" if k.get("blocked") else ""))
+' 2>&1 | cut -c1-200 || true
   kubectl -n workbench-system logs deploy/model-gateway -c litellm --since=24h 2>/dev/null \
     | grep -oE 'workbench usage[^"]*' | cut -c1-200 | sort | uniq -c | sort -rn | head -5 || true
   kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=24h 2>&1 | grep -oE 'usage report (skipped|refused)|record usage' \
@@ -1257,28 +1468,22 @@ print(re.sub(r"\$\{(LITELLM_IMAGE|PROJECT_ID|REGION|NAMESPACE)\}", lambda m: os.
     die "the model gateway did not start (logs above)"
   fi
 
-  say "Workbench's own gateway key (lessons' embeddings and merges)"
-  # Minted inside the gateway's pod with its master key, so neither key
-  # appears in a command line or a log.
-  local key
-  if [[ ! -s $secrets/gateway-key ]]; then
-    key=$(kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 - \
-      "$LESSONS_EMBEDDING_MODEL" "$LESSONS_CHAT_MODEL" <<'PY'
-import json, os, sys, urllib.request
-def call(path, body):
-    req = urllib.request.Request("http://127.0.0.1:4000" + path, json.dumps(body).encode(), method="POST",
-        headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"], "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
-try:
-    call("/key/delete", {"key_aliases": ["workbench:lessons"]})
-except Exception:
-    pass
-print(call("/key/generate", {"key_alias": "workbench:lessons", "models": sys.argv[1:],
-                             "metadata": {"workbench": "lessons"}})["key"])
-PY
-    ) || die "cannot mint the lessons key on the gateway"
-    (umask 077; printf '%s' "$key" > "$secrets/gateway-key")
+  say "Workbench's own gateway keys (ADR 0019, phase 0)"
+  # Both name Workbench as the person (person_id $WORKBENCH_PRINCIPAL), so
+  # the gateway's usage reports for them are recorded, not refused with
+  # HTTP 400 as the lessons key's were when it named no one. An existing key
+  # is kept and only its metadata, models and budget are set; a new one is
+  # issued only when there is none, the gateway lost it, or
+  # ROTATE_GATEWAY_KEYS is set.
+  local lessons_before=""
+  [[ -s $secrets/gateway-key ]] && lessons_before=$(openssl dgst -sha256 < "$secrets/gateway-key")
+  gateway_key "$LESSONS_KEY_ALIAS" "$LESSONS_BUDGET_USD" \
+    "{\"person_id\": \"$WORKBENCH_PRINCIPAL\", \"workbench\": \"lessons\"}" \
+    "$LESSONS_EMBEDDING_MODEL $LESSONS_CHAT_MODEL" "$secrets/gateway-key"
+  local lessons_changed=""
+  [[ $lessons_before == "$(openssl dgst -sha256 < "$secrets/gateway-key")" ]] || lessons_changed=1
+  if kubectl -n "$NAMESPACE" get secret "$AGENTS_KEY_SECRET" >/dev/null 2>&1; then
+    agents_gateway_key
   fi
   # A quick embedding through the key proves the key, the model and Vertex
   # AI. The key goes in on stdin, never on a command line.
@@ -1293,7 +1498,12 @@ with urllib.request.urlopen(req, timeout=60) as r:
   kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c "$check" "$LESSONS_EMBEDDING_MODEL" \
     < "$secrets/gateway-key" ||
     echo "  warning: the embedding check failed; lessons fall back to text search until it works" >&2
-  echo "Next: up.sh workbench, so the server uses the gateway for crews' keys and lessons."
+  if [[ -n $lessons_changed ]]; then
+    echo "Next: up.sh workbench, so the server uses the gateway (and the new lessons key) for crews' keys and lessons."
+  else
+    echo "Next: up.sh workbench if the server does not use the gateway for crews' keys and lessons yet."
+  fi
+  [[ -n $(agents_model) ]] || echo "Then up.sh model and builder, so the agents' model calls go through the gateway."
 }
 
 # --- Public exposure (ADR 0005) -------------------------------------------
@@ -1994,6 +2204,11 @@ phase_builder() {
   kubeconfig
   deploy_hold
   kubectl -n "$NAMESPACE" get modelconfig workbench-gemini >/dev/null 2>&1 || die "run up.sh model first"
+  [[ -n $(agents_model) ]] || die "ModelConfig workbench-gemini calls Vertex AI directly, so the builder would not be
+  metered: run up.sh gateway (if not yet), then up.sh model, which routes it through the gateway (ADR 0019, phase 0)"
+  gateway_running || die "the model gateway is not running (up.sh gateway-check says why)"
+  say "The platform agents' model gateway key ($AGENTS_KEY_ALIAS)"
+  agents_gateway_key
   kubectl -n "$NAMESPACE" get remotemcpserver gitlab-mcp >/dev/null 2>&1 || die "run up.sh tools first"
   say "Builder agent and its helpers (Gemini)"
   local a args=()

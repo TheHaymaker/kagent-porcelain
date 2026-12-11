@@ -115,6 +115,10 @@ func (s *Server) SetLimit(ctx context.Context, req *wb.SetLimitRequest) (*wb.Set
 	}
 	s.Audit.Record(ctx, store.AuditEvent{Type: audit.LimitSet, ActorID: c.ID, Surface: c.Surface, Summary: "Set a monthly limit for " + subject + " " + l.GetSubjectId(),
 		Detail: map[string]any{"monthlyCents": l.GetMonthlyCents()}})
+	if subject == "crew" && s.Crews != nil {
+		// A crew's budget is its gateway key's budget (ADR 0019, phase 0).
+		s.Crews.SyncKey(ctx, l.GetSubjectId())
+	}
 	return &wb.SetLimitResponse{Limit: l}, nil
 }
 

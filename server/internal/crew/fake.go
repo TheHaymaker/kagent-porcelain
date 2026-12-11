@@ -13,6 +13,8 @@ type FakeKube struct {
 	Namespaces      map[string]map[string]string
 	ServiceAccounts map[string]string // namespace/name → GCP service account
 	Secrets         map[string]map[string][]byte
+	// ModelConfigs maps namespace/name to a ModelConfig's spec.
+	ModelConfigs map[string]map[string]any
 	// Fail, if set, fails every call.
 	Fail error
 }
@@ -20,6 +22,9 @@ type FakeKube struct {
 func (f *FakeKube) init() {
 	if f.Namespaces == nil {
 		f.Namespaces, f.ServiceAccounts, f.Secrets = map[string]map[string]string{}, map[string]string{}, map[string]map[string][]byte{}
+	}
+	if f.ModelConfigs == nil {
+		f.ModelConfigs = map[string]map[string]any{}
 	}
 }
 
@@ -50,13 +55,28 @@ func (f *FakeKube) EnsureServiceAccount(_ context.Context, namespace, name, gsa 
 	return nil
 }
 
-// HasSecret implements Kubernetes.
-func (f *FakeKube) HasSecret(_ context.Context, namespace, name string) (bool, error) {
+// GetSecret implements Kubernetes.
+func (f *FakeKube) GetSecret(_ context.Context, namespace, name string) (map[string][]byte, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.init()
-	_, ok := f.Secrets[namespace+"/"+name]
-	return ok, f.Fail
+	if f.Fail != nil {
+		return nil, false, f.Fail
+	}
+	data, ok := f.Secrets[namespace+"/"+name]
+	return maps.Clone(data), ok, nil
+}
+
+// EnsureModelConfig implements Kubernetes.
+func (f *FakeKube) EnsureModelConfig(_ context.Context, namespace, name string, spec map[string]any, _ map[string]string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if f.Fail != nil {
+		return f.Fail
+	}
+	f.ModelConfigs[namespace+"/"+name] = maps.Clone(spec)
+	return nil
 }
 
 // PutSecret implements Kubernetes.
@@ -115,17 +135,55 @@ type FakeKeys struct {
 	// Live maps an alias to its current key; Issued counts keys issued.
 	Live   map[string]string
 	Issued int
+	// Budgets maps a live key to its budget.
+	Budgets map[string]KeyBudget
+}
+
+func (f *FakeKeys) init() {
+	if f.Live == nil {
+		f.Live, f.Budgets = map[string]string{}, map[string]KeyBudget{}
+	}
 }
 
 // CreateKey implements ModelKeys.
-func (f *FakeKeys) CreateKey(_ context.Context, alias string, _ map[string]string) (string, error) {
+func (f *FakeKeys) CreateKey(_ context.Context, alias string, _ map[string]string, budget KeyBudget) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.Live == nil {
-		f.Live = map[string]string{}
+	f.init()
+	if old, ok := f.Live[alias]; ok {
+		delete(f.Budgets, old)
 	}
 	f.Issued++
 	key := fmt.Sprintf("sk-fake-%s-%d", alias, f.Issued)
 	f.Live[alias] = key
+	f.Budgets[key] = budget
 	return key, nil
+}
+
+// SetBudget implements ModelKeys.
+func (f *FakeKeys) SetBudget(_ context.Context, key string, budget KeyBudget) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if _, ok := f.Budgets[key]; !ok {
+		return ErrUnknownKey
+	}
+	f.Budgets[key] = budget
+	return nil
+}
+
+// Budget returns the budget of an alias's live key.
+func (f *FakeKeys) Budget(alias string) (KeyBudget, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	b, ok := f.Budgets[f.Live[alias]]
+	return b, ok
+}
+
+// Forget drops every key, as a gateway whose database was replaced would.
+func (f *FakeKeys) Forget() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Live, f.Budgets = nil, nil
 }

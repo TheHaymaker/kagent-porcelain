@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
@@ -91,7 +92,10 @@ type Service struct {
 	// bot is. The bots component provides it; nil means only sessions
 	// shared with a crew are the crew's (SessionCeilings).
 	BotCrew func(ctx context.Context, sessionID string) (string, error)
-	Log     *slog.Logger
+	// DefaultBudgetCents caps, at the model gateway, the key of a crew that
+	// has no budget of its own; zero leaves such a crew's key uncapped.
+	DefaultBudgetCents int64
+	Log                *slog.Logger
 }
 
 func (s *Service) log() *slog.Logger {
@@ -238,7 +242,11 @@ func (s *Service) Provision(ctx context.Context, a Actor, id string) (store.Crew
 }
 
 func (s *Service) provision(ctx context.Context, a Actor, c store.Crew) (store.Crew, []string) {
-	res, err := s.Provisioner.Provision(ctx, c)
+	budget, err := s.KeyBudget(ctx, c)
+	if err != nil {
+		return c, []string{"Failed: read the crew's budget: " + err.Error()}
+	}
+	res, err := s.Provisioner.Provision(ctx, c, budget)
 	if errors.Is(err, ErrNotConfigured) {
 		// Left pending: the record is usable, and the platform team can
 		// provision once the cluster side is configured.
@@ -332,6 +340,8 @@ func (s *Service) Archive(ctx context.Context, a Actor, id string) (store.Crew, 
 		return c, err
 	}
 	s.record(ctx, a, EventArchived, c, "Archived crew "+c.Name, nil)
+	// Its key stops paying for calls at once (a budget of zero).
+	s.SyncKey(ctx, c.ID)
 	return c, nil
 }
 
@@ -476,7 +486,109 @@ func (s *Service) SetBudget(ctx context.Context, a Actor, crewID string, cents i
 	}
 	s.record(ctx, a, EventBudgetSet, c, fmt.Sprintf("Set crew %s's monthly budget to $%.2f", c.Name, float64(cents)/100),
 		map[string]any{"monthlyCents": cents})
+	s.SyncKey(ctx, crewID)
 	return c, nil
+}
+
+// KeyBudget is what a crew's gateway key may spend a month: its budget,
+// else DefaultBudgetCents, else no cap. An archived crew's key may spend
+// nothing.
+func (s *Service) KeyBudget(ctx context.Context, c store.Crew) (KeyBudget, error) {
+	if c.Archived {
+		return KeyBudget{Capped: true}, nil
+	}
+	limits, err := s.Store.Limits(ctx)
+	if err != nil {
+		return KeyBudget{}, err
+	}
+	for _, l := range limits {
+		// A stored limit of zero (UsageService.SetLimit can set one) is a
+		// crew that may spend nothing, as the Usage page counts it.
+		if l.Subject == "crew" && l.SubjectID == c.ID {
+			return KeyBudget{Capped: true, MonthlyCents: l.MonthlyCents}, nil
+		}
+	}
+	if s.DefaultBudgetCents > 0 {
+		return KeyBudget{Capped: true, MonthlyCents: s.DefaultBudgetCents}, nil
+	}
+	return KeyBudget{}, nil
+}
+
+// SyncKey brings one crew's gateway key and ModelConfig in line with its
+// budget, now rather than at the reconciler's next pass. A failure is
+// logged, and the reconciler tries again.
+func (s *Service) SyncKey(ctx context.Context, crewID string) {
+	c, err := s.Store.GetCrew(ctx, crewID)
+	if err == nil {
+		err = s.syncGateway(ctx, c)
+	}
+	if err != nil {
+		s.log().WarnContext(ctx, "crew model gateway key not updated; the reconciler will retry", "crew", crewID, "error", err)
+	}
+}
+
+func (s *Service) syncGateway(ctx context.Context, c store.Crew) error {
+	if s.Provisioner == nil || s.Provisioner.Keys == nil || c.ProvisionState != store.CrewReady {
+		return nil
+	}
+	budget, err := s.KeyBudget(ctx, c)
+	if err != nil {
+		return err
+	}
+	_, err = s.Provisioner.SyncGateway(ctx, c, budget)
+	return err
+}
+
+// SyncGateways runs SyncKey for every provisioned crew, archived ones
+// included, so budgets changed outside the crew page, a gateway whose
+// database was replaced, and crews provisioned before phase 0 all come
+// into line. It returns how many crews failed.
+func (s *Service) SyncGateways(ctx context.Context) int {
+	if s.Provisioner == nil || s.Provisioner.Keys == nil {
+		return 0
+	}
+	failed := 0
+	for page := (store.Page{Size: 200}); ; page.Offset += page.Size {
+		crews, err := s.Store.ListCrews(ctx, store.CrewFilter{IncludeArchived: true}, page)
+		if err != nil {
+			s.log().ErrorContext(ctx, "list crews for the model gateway", "error", err)
+			return failed + 1
+		}
+		for _, c := range crews {
+			if err := s.syncGateway(ctx, c); err != nil {
+				failed++
+				s.log().WarnContext(ctx, "crew model gateway key not in line", "crew", c.ID, "error", err)
+			}
+		}
+		if len(crews) < page.Size {
+			return failed
+		}
+	}
+}
+
+// GatewayReconciler runs SyncGateways at start and then every Interval
+// (default 10 minutes), as a controller-runtime Runnable.
+type GatewayReconciler struct {
+	Service  *Service
+	Interval time.Duration
+}
+
+// Start implements controller-runtime's Runnable.
+func (r GatewayReconciler) Start(ctx context.Context) error {
+	interval := r.Interval
+	if interval <= 0 {
+		interval = 10 * time.Minute
+	}
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		r.Service.SyncGateways(ctx)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+		}
+	}
 }
 
 // Budget returns a crew's monthly budget in cents, zero for none.

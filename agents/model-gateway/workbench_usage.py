@@ -11,7 +11,10 @@ over the exact body bytes sent.
 
 Attribution. The person, crew and bot come only from the virtual key: its
 metadata (``person_id``, ``crew_id``, ``bot_id``, set when the key is minted)
-or its alias (``crew:<id>``, ``bot:<id>``, ``person:<id>``). Request tags and
+or its alias (``crew:<id>``, ``bot:<id>``, ``person:<id>``). Workbench's own
+keys (lessons, the platform agents) carry ``person_id: workbench-system``.
+A key that names no one (the master key, a key minted by hand) is refused by
+Workbench with HTTP 400; the warning names the key's alias. Request tags and
 request metadata are chosen by the caller, so they may only add the
 conversation (``session:<id>`` / ``workbench_session_id``) and the app
 (``app:<id>`` / ``workbench_app_id``), which Workbench uses as hints; a caller
@@ -144,6 +147,8 @@ def build_report(kwargs: dict, response_obj: Any = None, end_time: Any = None) -
         "costMicros": max(0, round(float(cost or 0.0) * 1_000_000)),
         "requestId": str(request_id),
         "time": _rfc3339(slo.get("endTime") or end_time),
+        # Only to name the key in logs when a report cannot be attributed.
+        "keyAlias": str(alias),
     }
 
 
@@ -278,9 +283,12 @@ class UsageReporter(CustomLogger):  # type: ignore[misc,valid-type]
             if 200 <= status < 300:
                 return True
             if status and status not in (408, 429) and status < 500:
-                # 401 is a wrong secret, 400 a report Workbench refuses; both
-                # will fail again, so retrying only delays the queue.
-                log.warning("workbench usage: Workbench refused %d reports with HTTP %d; dropped", len(batch), status)
+                # 401 is a wrong secret, 400 a report Workbench refuses (its
+                # key names no person or crew); both will fail again, so
+                # retrying only delays the queue. Key aliases are not secret.
+                aliases = sorted({str(r.get("keyAlias") or "(no alias)") for r in batch if isinstance(r, dict)})
+                log.warning("workbench usage: Workbench refused %d reports with HTTP %d; dropped (keys: %s)",
+                            len(batch), status, ", ".join(aliases)[:200])
                 return False
             if status:
                 log.warning("workbench usage: HTTP %d (attempt %d/%d)", status, attempt, self.max_attempts)

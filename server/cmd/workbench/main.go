@@ -7,6 +7,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -197,7 +198,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	// Crews answer membership for work items, lessons, the Library and the
 	// work ledger, and their ceilings narrow approvals in the sessions they
 	// own (ADR 0007).
-	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner, Log: log}
+	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner,
+		DefaultBudgetCents: cfg.Crews.DefaultMonthlyBudgetCents, Log: log}
 	approvals.Crews = crews
 	lessons, consolidator, err := newLessons(cfg.Lessons, db, recorder, log)
 	if err != nil {
@@ -326,6 +328,12 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {
 				return err
 			}
+			if provisioner != nil && provisioner.Keys != nil {
+				// Crews' gateway keys carry their budgets (ADR 0019, phase 0).
+				if err := m.Add(crew.GatewayReconciler{Service: crews, Interval: cfg.Crews.SyncInterval.D()}); err != nil {
+					return err
+				}
+			}
 			if ingestion != nil {
 				for _, w := range ingestion.workers {
 					if err := m.Add(w); err != nil {
@@ -390,6 +398,10 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 			return nil, fmt.Errorf("crews.liteLLM.masterKeyFile: %w", err)
 		}
 		p.Keys = crew.LiteLLM{Client: &http.Client{Timeout: 30 * time.Second}, URL: l.URL, MasterKey: string(master)}
+		if l.AgentModel != "" {
+			p.Model = &crew.GatewayModel{Name: cmp.Or(l.ModelConfigName, "workbench-gemini"),
+				BaseURL: cmp.Or(l.AgentURL, strings.TrimRight(l.URL, "/")+"/v1"), Model: l.AgentModel}
+		}
 	}
 	return p, nil
 }

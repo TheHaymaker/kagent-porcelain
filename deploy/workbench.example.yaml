@@ -63,13 +63,21 @@ notifications:
 # Crews (ADR 0007). Omit to keep crews as records only (they stay pending).
 # With kubernetes: true the server creates crew-<slug> namespaces, a "crew"
 # service account and the key secret in each; its ServiceAccount needs RBAC
-# for namespaces, and for serviceaccounts and secrets in crew-* namespaces.
+# for namespaces, and for serviceaccounts, secrets and kagent ModelConfigs
+# in crew-* namespaces.
 crews:
   kubernetes: true
   gcpProject: acme-workbench
   liteLLM:
     url: http://litellm.workbench-gateway.svc.cluster.local:4000
     masterKeyFile: /var/run/secrets/workbench/litellm-master-key
+    # Every crew's namespace gets ModelConfig workbench-gemini calling this
+    # gateway alias with the crew's key, so its bots are metered and stop
+    # at the crew's budget (the key's monthly budget at the gateway).
+    agentModel: gemini-2.5-flash
+  # A crew without a budget of its own may spend this much a month; omit
+  # to leave such crews uncapped.
+  defaultMonthlyBudgetCents: 2000
 # The work ledger (ADR 0008) runs without this section. phaseAgents turns on
 # the builder phase template: planner, builder, tester, reviewer and Verifier
 # each run as their own task session. Leave tester, reviewer or verifier out

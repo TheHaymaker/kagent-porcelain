@@ -9,7 +9,10 @@
 # and change `agent:` in the seeds to match. The namespace must already hold
 # the ModelConfig workbench-gemini, the Harness kagent-default and the
 # RemoteMCPServers the templates bind (workbench-api, gitlab-mcp, build-mcp,
-# cloudrun-mcp, jira-mcp), as the crews workstream provisions them.
+# cloudrun-mcp, jira-mcp), as the crews workstream provisions them. The
+# server writes workbench-gemini (crews.liteLLM.agentModel): it calls the
+# model gateway with the crew's key, so the bots' calls are metered and stop
+# at the crew's budget (ADR 0019, phase 0).
 #
 # The manifests only define the agents. A bot exists in Workbench once its
 # record is imported (BotService.ImportBot with seeds/<name>.bot.yaml), and
