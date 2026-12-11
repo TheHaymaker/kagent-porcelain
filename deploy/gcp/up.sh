@@ -1431,10 +1431,12 @@ print(json.dumps({"authorizedDomains": d}))' "$STATE/idp.json" "$host" "${PROJEC
   rm -f "$STATE/apikey.err"
 
   # Keep a previously configured client ID if this run was not given one.
-  local v
+  # (unexpose keeps the last settings as expose.env.off.)
+  local v prev=$EXPOSE_ENV
+  [[ -s $prev ]] || prev=$EXPOSE_ENV.off
   for v in WORKBENCH_GOOGLE_CLIENT_ID WORKBENCH_CLI_CLIENT_ID WORKBENCH_CLI_CLIENT_SECRET; do
-    if [[ -z ${!v:-} && -s $EXPOSE_ENV ]]; then
-      printf -v "$v" '%s' "$(source "$EXPOSE_ENV"; printf '%s' "${!v:-}")"
+    if [[ -z ${!v:-} && -s $prev ]]; then
+      printf -v "$v" '%s' "$(source "$prev"; printf '%s' "${!v:-}")"
     fi
   done
   (umask 077; printf 'EXPOSE_HOST=%q\nWORKBENCH_ADMINS=%q\nWORKBENCH_GOOGLE_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_ID=%q\nWORKBENCH_CLI_CLIENT_SECRET=%q\n' \
@@ -1472,7 +1474,12 @@ phase_unexpose() {
   load_exposure
   [[ -n $EXPOSED ]] || { echo "not exposed"; return 0; }
   say "Removing public exposure (the static IP, allowlist and keys stay for next time)"
-  rm -f "$EXPOSE_ENV"
+  mv -f "$EXPOSE_ENV" "$EXPOSE_ENV.off"
+  # The deploy workflow keeps .state/secrets in a bucket and its sync never
+  # deletes, so remove the bucket's copy too, or the next run is "exposed".
+  if [[ -n ${STATE_BUCKET:-} ]]; then
+    gcloud storage rm --quiet "$STATE_BUCKET/secrets/expose.env" 2>/dev/null || true
+  fi
   phase_workbench
 }
 
