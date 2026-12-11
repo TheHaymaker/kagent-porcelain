@@ -61,7 +61,8 @@
 #   smoke test brings its own scripted model)
 #   GEMINI_MODEL=<first of GEMINI_CANDIDATES that answers>
 #   CREW_PROJECT=<PROJECT_ID>, where crews' service accounts live
-#   BUNDLED_POSTGRES_IMAGE (pgvector), LITELLM_IMAGE (pin by digest)
+#   BUNDLED_POSTGRES_IMAGE (pgvector; default: workbench-postgres, built by images),
+#   LITELLM_IMAGE (pin by digest)
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -71,9 +72,6 @@ STATE="$ROOT/deploy/gcp/.state"
 KAGENT_COMMIT=558e3d761d8ed2b0d23bfef1867a9d1915210121
 KAGENT_CHART_VERSION=1.0.1
 SUBSTRATE_CHART_VERSION=1.0.0
-# kagent's bundled PostgreSQL with pgvector (the image kagent's own database
-# tests use). PostgreSQL 18, as kagent's default image.
-BUNDLED_POSTGRES_IMAGE=${BUNDLED_POSTGRES_IMAGE:-pgvector/pgvector:pg18-trixie}
 # kagent's own bundled image, which db-rollback returns the database to.
 KAGENT_POSTGRES_IMAGE=${KAGENT_POSTGRES_IMAGE:-postgres:18-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15}
 
@@ -84,6 +82,11 @@ CLUSTER=${CLUSTER:-workbench-dev}
 NAMESPACE=${NAMESPACE:-kagent}
 TAG=${TAG:-$(git -C "$ROOT" rev-parse --short HEAD)}
 REGISTRY="${REGION}-docker.pkg.dev/${PROJECT_ID}/workbench"
+# kagent's bundled PostgreSQL with pgvector: deploy/database/Dockerfile, built
+# by the images phase FROM kagent's own image (KAGENT_POSTGRES_IMAGE), so an
+# existing database keeps its user (uid 70) and collation. Never a
+# Debian-based pgvector image on a database kagent's alpine image created.
+BUNDLED_POSTGRES_IMAGE=${BUNDLED_POSTGRES_IMAGE:-$REGISTRY/workbench-postgres:$TAG}
 PUSH_ISSUER="https://workbench-dev.${PROJECT_ID}.invalid"
 SMOKE_ISSUER="https://smoke.workbench.test"
 export GOTOOLCHAIN=auto

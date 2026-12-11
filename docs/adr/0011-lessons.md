@@ -114,3 +114,11 @@ acting principal, the person it acted for, and the session.
 - Lessons are text a person or agent wrote; agents are told never to put
   secrets or personal data in them, and every lesson is visible to the
   people it applies to, so a bad one is seen and retired.
+- **Amended (deployment):** pgvector reaches kagent's bundled PostgreSQL as
+  `workbench-postgres` (`deploy/database/Dockerfile`), built FROM the exact
+  alpine image kagent installs with pgvector compiled in. Switching an
+  existing database to the Debian-based `pgvector/pgvector` image failed on
+  the test cluster: that image runs postgres as uid 999, not alpine's 70, so
+  it could not read its TLS certificate, and glibc sorts text differently
+  from musl, which would leave text indexes wrong. `up.sh db-rollback` puts
+  the database back on kagent's own image.

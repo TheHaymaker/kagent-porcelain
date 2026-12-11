@@ -59,6 +59,12 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: [build, --build-arg, SERVER=waker, -t, "${_REGISTRY}/waker:${_TAG}", tools]
     waitFor: ["-"]
+  - id: postgres
+    # kagent's bundled PostgreSQL with pgvector (ADR 0011), FROM kagent's own
+    # alpine image so existing data carries over (deploy/database/Dockerfile).
+    name: gcr.io/cloud-builders/docker
+    args: [build, -t, "${_REGISTRY}/workbench-postgres:${_TAG}", deploy/database]
+    waitFor: ["-"]
 images:
   - "${_REGISTRY}/workbench-server:${_TAG}"
   - "${_REGISTRY}/workbench-mockllm:${_TAG}"
@@ -72,3 +78,4 @@ images:
   - "${_REGISTRY}/jira-mcp:${_TAG}"
   - "${_REGISTRY}/browser-mcp:${_TAG}"
   - "${_REGISTRY}/waker:${_TAG}"
+  - "${_REGISTRY}/workbench-postgres:${_TAG}"
