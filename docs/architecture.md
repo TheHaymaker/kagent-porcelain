@@ -477,6 +477,7 @@ replaces an older queued one.
 | `gitlab-sample` | A sample app project (`<group>/apps/workbench-sample`, from `python-fastapi-cloudrun`) with about twenty issues, for trying GitLab integration and ingestion (`deploy/gitlab/sample.py`) |
 | `tools` | Builds repository, staging bucket, service accounts, grants, Firestore, IAP, tool servers |
 | `builder` | Agent prompts ConfigMap, AgentTemplates and the builder Agent |
+| `bots` | The crew bot pack (`agents/bots`) in each active crew namespace, crews or bots missing a prerequisite skipped (also run by `builder`) |
 | `web-check`, `tools-check` | Read-only diagnostics (§8) |
 | `status`, `down` | What is running; delete the cluster |
 

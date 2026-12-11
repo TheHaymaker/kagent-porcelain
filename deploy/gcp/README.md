@@ -36,6 +36,16 @@ deploy/gcp/up.sh smoke       # end-to-end smoke test
 | `gateway` | the model gateway (LiteLLM and its database) in `workbench-system`; Workbench's own keys (lessons, and the platform agents' once `model` made it), attributed to Workbench, with their budgets | an embedding through the gateway |
 | `model` | the platform agents' gateway key and ModelConfig `workbench-gemini` through the gateway; keeps the old direct key unused until `REVOKE_DIRECT_KEYS=1` ([Usage and limits](#usage-and-limits)) | a model answers through the gateway; a real-model chat |
 | `smoke` | the scripted model and smoke agent (`deploy/smoke`) | the eight checks in `server/cmd/workbench-smoke` |
+| `bots` | the crew bot pack (`agents/bots`: AgentTemplates, Agents, ConfigMap `workbench-bot-prompts`) in every active crew's `crew-<slug>` namespace; `builder` runs it too | per crew, which Agents exist and are Ready; a crew without ModelConfig `workbench-gemini`, Harness `kagent-default` or a bot's RemoteMCPServers is skipped (or just that bot), with the reason |
+
+`bots` finds crews in Workbench's database (not archived) whose namespace
+carries the provisioner's `workbench.dev/crew` label, renders `agents/bots`
+with `kubectl kustomize`, moves every object into the crew's namespace and
+applies it; `BOT_CREWS=<slug>` limits it to some crews. A bot shows up in
+Workbench only once its seed is imported into the crew (BotService.ImportBot
+with `agents/bots/seeds/<name>.bot.yaml`, `spec.agent` changed from
+`crew-pilot/` to the crew's namespace). `features-check` lists each crew's
+bot AgentTemplates and Agents and whether they are Ready.
 
 ## The smoke test
 

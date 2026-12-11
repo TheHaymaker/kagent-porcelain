@@ -50,6 +50,10 @@
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
+#                    (then the bot pack, as bots does)
+#   up.sh bots       the crew bot pack (agents/bots) in every active crew's
+#                    namespace, crews without its prerequisites skipped;
+#                    BOT_CREWS=<slugs> limits it to some crews
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
 #   up.sh resize     move to Spot node pools: a small always-on "system" pool
@@ -1333,6 +1337,18 @@ for k in keys:
     | grep -oE 'workbench usage[^"]*' | cut -c1-200 | sort | uniq -c | sort -rn | head -5 || true
   kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=24h 2>&1 | grep -oE 'usage report (skipped|refused)|record usage' \
     | sort | uniq -c || true
+  say "Bot pack (agents/bots) in crew namespaces"
+  local expected bns bname bpack
+  bpack=$(mktemp)
+  expected=$(kubectl kustomize "$BOT_PACK" > "$bpack" 2>/dev/null && bot_pack_py names "$bpack") || expected=
+  rm -f "$bpack"
+  while IFS=$'\t' read -r bns bname; do
+    [[ -n $bns ]] || continue
+    echo "  crew $bname ($bns)"
+    bot_pack_status "$bns" "$expected"
+  done < <(kubectl get ns -l workbench.dev/crew \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.metadata.labels.workbench\.dev/crew}{"\n"}{end}' 2>/dev/null || true)
+  [[ -n $(kubectl get ns -l workbench.dev/crew -o name 2>/dev/null) ]] || echo "  no crew namespaces (label workbench.dev/crew)"
   say "Ingest receivers"
   kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/name=workbench-ingest -o wide || true
   load_exposure
@@ -2233,6 +2249,230 @@ phase_builder() {
   fi
   load_exposure
   [[ -n $EXPOSED ]] && echo "The builder is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run)."
+  # The crews' bots need the same model, harness and tool servers.
+  apply_bot_pack
+}
+
+# The bot pack (agents/bots, ADRs 0010 and 0021): each bot's AgentTemplate,
+# Agent and the shared prompts ConfigMap, applied into every active crew's
+# namespace (crew-<slug>), which the crew provisioner labels
+# workbench.dev/crew. BOT_CREWS (slugs, namespaces or names, comma or space
+# separated) limits it to some crews; BOTS_WAIT=2m is how long to wait for
+# each crew's Agents to be Ready.
+BOT_PACK="$ROOT/agents/bots"
+BOT_LABEL=workbench.dev/bot
+
+# bot_pack_py MODE ARGS... works on the rendered pack (kubectl kustomize):
+#   needs PACK          what each bot needs in its namespace: "bot kind name"
+#   names PACK          the bots' names
+#   render PACK NS PRESENT OUT
+#                       writes to OUT the pack re-targeted at NS, without the
+#                       bots whose needs are not all in PRESENT ("kind name"
+#                       lines), and prints which bots it left out and why
+bot_pack_py() {
+  python3 - "$@" <<'PY'
+import sys, yaml
+
+mode, path = sys.argv[1], sys.argv[2]
+docs = [d for d in yaml.safe_load_all(open(path)) if d]
+
+def walk(node, where):
+    # The pack refers to everything by local name. A namespace anywhere but
+    # an object's own metadata would point outside the crew: refuse it.
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == "namespace" and where != "metadata":
+                sys.exit("agents/bots: a namespace outside metadata (%s); the pack must use local names" % where)
+            walk(v, k)
+    elif isinstance(node, list):
+        for v in node:
+            walk(v, where)
+
+def bot(d):
+    return ((d.get("metadata") or {}).get("labels") or {}).get("workbench.dev/bot")
+
+needs = {}
+for d in docs:
+    walk(d.get("spec") or {}, "spec")
+    b, spec = bot(d), d.get("spec") or {}
+    if not b:
+        continue
+    n = needs.setdefault(b, set())
+    if d["kind"] == "AgentTemplate":
+        n.add(("ModelConfig", (spec.get("modelConfig") or {}).get("name") or "default-model-config"))
+        for t in spec.get("tools") or []:
+            s = (t.get("mcp") or {}).get("server") or {}
+            if s.get("name"):
+                n.add((s.get("kind") or "RemoteMCPServer", s["name"]))
+    elif d["kind"] == "Agent":
+        h = (spec.get("harnessRef") or {}).get("name")
+        if h:
+            n.add(("Harness", h))
+
+if mode == "needs":
+    for b in sorted(needs):
+        for kind, name in sorted(needs[b]):
+            print(b, kind, name)
+elif mode == "names":
+    print(" ".join(sorted(needs)))
+elif mode == "render":
+    ns, present, out = sys.argv[3], sys.argv[4], sys.argv[5]
+    have = {tuple(l.split()) for l in open(present) if l.strip()}
+    skip = {b: sorted(needs[b] - have) for b in sorted(needs) if needs[b] - have}
+    if len(skip) == len(needs):
+        lacks = sorted(set().union(*needs.values()) - have)
+        print("    skipped: the namespace lacks %s" % ", ".join("%s %s" % m for m in lacks))
+    else:
+        for b, missing in skip.items():
+            print("    %s left out: needs %s" % (b, ", ".join("%s %s" % m for m in missing)))
+    keep = []
+    for d in docs:
+        if bot(d) in skip:
+            continue
+        d.setdefault("metadata", {})["namespace"] = ns
+        keep.append(d)
+    ready = len(needs) - len(skip)
+    with open(out, "w") as f:
+        if ready:
+            yaml.safe_dump_all(keep, f, sort_keys=False)
+    print("READY %d" % ready)
+PY
+}
+
+# bundled_pg_pod prints kagent's bundled PostgreSQL pod, if it runs.
+bundled_pg_pod() {
+  kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database \
+    --field-selector=status.phase=Running -o name 2>/dev/null | head -1
+}
+
+# bot_crews prints "namespace<TAB>crew name" for every active crew: the
+# crews Workbench's database lists as not archived whose namespace exists
+# with the provisioner's label. Without the database, every labelled
+# namespace. Notes go to stderr.
+bot_crews() {
+  local labelled rows pg ns name
+  labelled=$(kubectl get ns -l workbench.dev/crew \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.metadata.labels.workbench\.dev/crew}{"\n"}{end}')
+  pg=$(bundled_pg_pod)
+  if [[ -n $pg ]] && rows=$(kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- \
+      sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' 2>/dev/null <<'SQL'
+select namespace || E'\t' || name from workbench.crew where not archived order by name;
+SQL
+  ); then
+    while IFS=$'\t' read -r ns name; do
+      [[ -n $ns ]] || continue
+      if grep -q "^$ns"$'\t' <<<"$labelled"; then
+        printf '%s\t%s\n' "$ns" "$name"
+      else
+        echo "  $name ($ns): skipped, its namespace is not there yet (the crew is not provisioned)" >&2
+      fi
+    done <<<"$rows"
+    while IFS=$'\t' read -r ns name; do
+      [[ -n $ns ]] || continue
+      grep -q "^$ns"$'\t' <<<"$rows" || echo "  $ns: skipped, no active crew uses it (archived?)" >&2
+    done <<<"$labelled"
+  else
+    echo "  note: could not read crews from Workbench's database; using every namespace labelled workbench.dev/crew" >&2
+    while IFS=$'\t' read -r ns name; do
+      [[ -n $ns ]] && printf '%s\t%s\n' "$ns" "$name"
+    done <<<"$labelled"
+  fi
+}
+
+# bot_crew_wanted NS NAME says whether BOT_CREWS (if set) names this crew.
+bot_crew_wanted() {
+  [[ -n ${BOT_CREWS:-} ]] || return 0
+  local c
+  for c in ${BOT_CREWS//,/ }; do
+    [[ $c == "$1" || "crew-$c" == "$1" || $c == "$2" ]] && return 0
+  done
+  return 1
+}
+
+# bot_pack_status NS EXPECTED prints the crew's bot AgentTemplates and
+# Agents and whether each Agent is Ready (AgentTemplates carry no status:
+# kagent reports on the Agent). EXPECTED names the pack's bots. Read-only.
+bot_pack_status() {
+  local f; f=$(mktemp)
+  kubectl -n "$1" get agenttemplates,agents -l "$BOT_LABEL" -o json > "$f" 2>/dev/null || echo '{"items": []}' > "$f"
+  python3 - "$f" "$2" <<'PY' || true
+import json, sys
+items = json.load(open(sys.argv[1]))["items"]
+expected = sys.argv[2].split()
+tpl = {i["metadata"]["name"] for i in items if i["kind"] == "AgentTemplate"}
+agents = {i["metadata"]["name"]: i for i in items if i["kind"] == "Agent"}
+print("    AgentTemplates (%d): %s" % (len(tpl), " ".join(sorted(tpl)) or "none"))
+ready = 0
+for name in sorted(set(expected) | set(agents)):
+    a = agents.get(name)
+    if a is None:
+        print("    %-22s no Agent%s" % (name, "" if name in tpl else ", no AgentTemplate"))
+        continue
+    cond = {c["type"]: c for c in (a.get("status") or {}).get("conditions") or []}
+    r = cond.get("Ready") or {}
+    if r.get("status") == "True":
+        ready += 1
+        print("    %-22s Ready" % name)
+    else:
+        why = (r.get("reason") or "no status yet") + (": " + r["message"][:200] if r.get("message") else "")
+        print("    %-22s not Ready (%s)" % (name, why))
+print("    %d of %d Agents Ready" % (ready, len(agents)))
+PY
+  rm -f "$f"
+}
+
+# apply_bot_pack applies the bot pack to every active crew namespace (see
+# BOT_PACK above). A crew without what a bot needs (ModelConfig
+# workbench-gemini, Harness kagent-default, the RemoteMCPServers its
+# template binds) gets the other bots; a crew none can run in is skipped
+# with the reason. Skipping never fails the phase. Idempotent; no secrets.
+apply_bot_pack() {
+  need python3
+  local pack needs crews present out report expected ns name kind item applied=0 skipped=0
+  pack=$(mktemp); present=$(mktemp); out=$(mktemp)
+  kubectl kustomize "$BOT_PACK" > "$pack"
+  needs=$(bot_pack_py needs "$pack")
+  expected=$(bot_pack_py names "$pack")
+  say "Bot pack (agents/bots: $expected) in crew namespaces"
+  crews=$(bot_crews)
+  [[ -n $crews ]] || echo "  no active crew namespaces (label workbench.dev/crew): nothing to apply"
+  while IFS=$'\t' read -r ns name; do
+    [[ -n $ns ]] || continue
+    bot_crew_wanted "$ns" "$name" || continue
+    echo "  $name ($ns)"
+    : > "$present"
+    while read -r kind item; do
+      kubectl -n "$ns" get "${kind,,}" "$item" >/dev/null 2>&1 && echo "$kind $item" >> "$present"
+    done < <(cut -d' ' -f2- <<<"$needs" | sort -u)
+    report=$(bot_pack_py render "$pack" "$ns" "$present" "$out")
+    grep -v '^READY ' <<<"$report" || true
+    if [[ $(sed -n 's/^READY //p' <<<"$report") == 0 ]]; then
+      echo "    (the server writes the ModelConfig once the model gateway is configured; the Harness and the"
+      echo "    RemoteMCPServers come from the crews workstream, or by hand; the phase goes on with other crews)"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    kubectl apply -f "$out" | sed 's/^/    /'
+    applied=$((applied + 1))
+    kubectl -n "$ns" wait agent -l "$BOT_LABEL" --for=condition=Ready --timeout "${BOTS_WAIT:-2m}" >/dev/null 2>&1 || true
+  done <<<"$crews"
+  rm -f "$pack" "$present" "$out"
+  say "Bot pack summary"
+  while IFS=$'\t' read -r ns name; do
+    [[ -n $ns ]] || continue
+    bot_crew_wanted "$ns" "$name" || continue
+    echo "  $name ($ns)"
+    bot_pack_status "$ns" "$expected"
+  done <<<"$crews"
+  echo "  applied in $applied crew(s), skipped $skipped"
+  echo "  A bot appears in Workbench once its seed is imported into the crew (BotService.ImportBot with"
+  echo "  agents/bots/seeds/<name>.bot.yaml, its spec.agent changed from crew-pilot/ to the crew's namespace)."
+}
+
+phase_bots() {
+  kubeconfig
+  deploy_hold
+  apply_bot_pack
 }
 
 # phase_web_check fetches the sign-in handler's pages through the web
@@ -2671,6 +2911,7 @@ case ${1:-} in
   features-check) phase_check >/dev/null; phase_features_check ;;
   db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
+  bots) phase_check; phase_bots ;;
   web-check) phase_web_check ;;
   tools-check) phase_check >/dev/null; phase_tools_check ;;
   expose) phase_check; phase_expose ;;
@@ -2683,5 +2924,5 @@ case ${1:-} in
   status) phase_status ;;
   backup) phase_backup ;;
   down) phase_down ;;
-  *) sed -n '2,68p' "$0"; exit 2 ;;
+  *) sed -n '2,72p' "$0"; exit 2 ;;
 esac
