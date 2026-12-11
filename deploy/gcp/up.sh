@@ -53,7 +53,9 @@
 #                    (then the bot pack, as bots does)
 #   up.sh bots       the crew bot pack (agents/bots) in every active crew's
 #                    namespace, crews without its prerequisites skipped;
-#                    BOT_CREWS=<slugs> limits it to some crews
+#                    BOT_CREWS=<slugs> limits it to some crews. The server
+#                    copies the prerequisites into crews (P1.18; workbench
+#                    phase, BOT_WORKER_REPLICAS=<n> worker pods per crew)
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
 #   up.sh resize     move to Spot node pools: a small always-on "system" pool
@@ -942,6 +944,14 @@ platform_config() {
     gcpProject: $CREW_PROJECT
 $( [[ -n $HAVE_GATEWAY ]] && printf '    liteLLM:\n      url: %s\n      masterKeyFile: /var/run/secrets/workbench/litellm-master-key\n      agentModel: %s\n' "$GATEWAY_URL" "$(crew_agent_model)" )
 $( [[ -n $HAVE_GATEWAY && $CREW_DEFAULT_BUDGET_USD != none ]] && printf '    defaultMonthlyBudgetCents: %s\n' "$(usd_cents "$CREW_DEFAULT_BUDGET_USD")" )
+    # The bot pack's prerequisites, copied from kagent's namespace into
+    # every crew's (P1.18): Harness kagent-default and its WorkerPool, and
+    # RemoteMCPServers workbench-api, gitlab-mcp, build-mcp and, where they
+    # exist here, cloudrun-mcp and jira-mcp. BOT_WORKER_REPLICAS sets each
+    # crew's worker pods (default: as many as kagent's pool).
+    botPrerequisites:
+      from: $NAMESPACE
+$( [[ -n ${BOT_WORKER_REPLICAS:-} ]] && printf '      workerPoolReplicas: %s\n' "$BOT_WORKER_REPLICAS" )
   # Work ingestion (ADR 0009). The receivers also run on their own on the
   # always-on pool (workbench-ingest); public webhooks reach only those.
   ingest:
@@ -1345,6 +1355,8 @@ for k in keys:
   while IFS=$'\t' read -r bns bname; do
     [[ -n $bns ]] || continue
     echo "  crew $bname ($bns)"
+    echo "    copied from $NAMESPACE by the server: $(kubectl -n "$bns" get harnesses,workerpools,remotemcpservers \
+      -l workbench.dev/copied-from -o jsonpath='{range .items[*]}{.kind} {.metadata.name}, {end}' 2>/dev/null | sed 's/, $//')"
     bot_pack_status "$bns" "$expected"
   done < <(kubectl get ns -l workbench.dev/crew \
     -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.metadata.labels.workbench\.dev/crew}{"\n"}{end}' 2>/dev/null || true)
@@ -2447,8 +2459,9 @@ apply_bot_pack() {
     report=$(bot_pack_py render "$pack" "$ns" "$present" "$out")
     grep -v '^READY ' <<<"$report" || true
     if [[ $(sed -n 's/^READY //p' <<<"$report") == 0 ]]; then
-      echo "    (the server writes the ModelConfig once the model gateway is configured; the Harness and the"
-      echo "    RemoteMCPServers come from the crews workstream, or by hand; the phase goes on with other crews)"
+      echo "    (the server writes the ModelConfig once the model gateway is configured, and copies the Harness,"
+      echo "    its WorkerPool and the RemoteMCPServers from $NAMESPACE once they exist there, at start and every"
+      echo "    crews.syncInterval (10m); the phase goes on with other crews)"
       skipped=$((skipped + 1))
       continue
     fi
@@ -2466,7 +2479,7 @@ apply_bot_pack() {
   done <<<"$crews"
   echo "  applied in $applied crew(s), skipped $skipped"
   echo "  A bot appears in Workbench once its seed is imported into the crew (BotService.ImportBot with"
-  echo "  agents/bots/seeds/<name>.bot.yaml, its spec.agent changed from crew-pilot/ to the crew's namespace)."
+  echo "  agents/bots/seeds/<name>.bot.yaml; its crew-pilot/<name> agent lands in the crew's namespace)."
 }
 
 phase_bots() {

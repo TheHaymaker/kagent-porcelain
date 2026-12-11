@@ -78,6 +78,12 @@ crews:
   # A crew without a budget of its own may spend this much a month; omit
   # to leave such crews uncapped.
   defaultMonthlyBudgetCents: 2000
+  # Every crew's namespace gets a copy of what the bot pack (agents/bots)
+  # needs from kagent's: the Harness kagent-default, the WorkerPool it runs
+  # on, and the RemoteMCPServers workbench-api, gitlab-mcp, build-mcp and,
+  # where kagent's namespace has them, cloudrun-mcp and jira-mcp.
+  botPrerequisites:
+    from: kagent
 # The work ledger (ADR 0008) runs without this section. phaseAgents turns on
 # the builder phase template: planner, builder, tester, reviewer and Verifier
 # each run as their own task session. Leave tester, reviewer or verifier out

@@ -6,6 +6,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -26,6 +31,19 @@ type Kubernetes interface {
 	// EnsureModelConfig creates or replaces a kagent ModelConfig's spec and
 	// sets the given labels on it.
 	EnsureModelConfig(ctx context.Context, namespace, name string, spec map[string]any, labels map[string]string) error
+	// GetObject returns a namespaced custom object (a kagent Harness or
+	// RemoteMCPServer, a Substrate WorkerPool); found is false when it does
+	// not exist.
+	GetObject(ctx context.Context, gvk schema.GroupVersionKind, namespace, name string) (obj Object, found bool, err error)
+	// EnsureObject creates a namespaced custom object or replaces its spec,
+	// and sets the given labels on it; other labels are kept.
+	EnsureObject(ctx context.Context, gvk schema.GroupVersionKind, namespace, name string, spec map[string]any, labels map[string]string) error
+}
+
+// Object is the part of a custom object provisioning reads.
+type Object struct {
+	Spec   map[string]any
+	Labels map[string]string
 }
 
 // IAM is what provisioning needs from GCP IAM.
@@ -111,10 +129,10 @@ const (
 	KeySecretField = "key"
 )
 
-// Provisioner gives a crew its namespace, GCP identity and model gateway
-// key. Every step is idempotent, so a failed run is fixed by running it
-// again. A nil Kube disables provisioning entirely; a nil IAM or Keys skips
-// that part.
+// Provisioner gives a crew its namespace, GCP identity, model gateway
+// key and what the bot pack needs in the namespace. Every step is
+// idempotent, so a failed run is fixed by running it again. A nil Kube
+// disables provisioning entirely; a nil IAM, Keys or Bots skips that part.
 type Provisioner struct {
 	Kube Kubernetes
 	IAM  IAM
@@ -125,6 +143,66 @@ type Provisioner struct {
 	// Model, when set with Keys, is the ModelConfig written into every
 	// crew's namespace.
 	Model *GatewayModel
+	// Bots, when set, copies into every crew's namespace what the bot pack
+	// (agents/bots) needs there besides Model.
+	Bots *BotPrerequisites
+}
+
+// BotPrerequisites are the platform objects the bot pack (agents/bots)
+// refers to by local name, which every crew's namespace gets a copy of
+// (P1.18): the Harness its Agents name, the Substrate WorkerPool that
+// Harness runs on (kagent resolves a Harness's workerPoolRef in the
+// Harness's own namespace), and the RemoteMCPServers its templates bind.
+//
+// A copied RemoteMCPServer keeps the platform one's spec, so it calls the
+// same in-cluster service by its cluster-wide DNS name and asks for the
+// same Actor JWT audience (the server's own name, whatever the namespace).
+// Crews' agents reach the tools the way platform agents do: actor traffic
+// leaves through Substrate's egress gateway in ate-system, which admits
+// worker pods from any namespace, and kagent adds every bound server's
+// origin to the actor's egress. No EgressPolicy or NetworkPolicy is needed.
+type BotPrerequisites struct {
+	// From is the namespace holding the platform's objects: kagent's.
+	From string
+	// Harness is the Harness the bot Agents name (DefaultBotHarness).
+	Harness string
+	// Servers are the RemoteMCPServers every crew gets. One the platform
+	// lacks is reported (ErrPlatformIncomplete) until it exists.
+	Servers []string
+	// OptionalServers are copied only when the platform has them.
+	OptionalServers []string
+	// WorkerPoolReplicas, if set, replaces the platform WorkerPool's
+	// replicas in each crew's copy: every crew's pool runs its own warm
+	// worker pods.
+	WorkerPoolReplicas *int32
+}
+
+// Defaults for BotPrerequisites: what agents/bots names.
+const DefaultBotHarness = "kagent-default"
+
+var (
+	DefaultBotServers         = []string{"workbench-api", "gitlab-mcp", "build-mcp"}
+	DefaultOptionalBotServers = []string{"cloudrun-mcp", "jira-mcp"}
+)
+
+// The custom objects provisioning copies. They are handled as unstructured
+// data, so the server's client needs neither kagent's nor Substrate's types.
+var (
+	HarnessGVK         = schema.GroupVersionKind{Group: "api.kagent.dev", Version: "v1alpha3", Kind: "Harness"}
+	RemoteMCPServerGVK = schema.GroupVersionKind{Group: "api.kagent.dev", Version: "v1alpha3", Kind: "RemoteMCPServer"}
+	WorkerPoolGVK      = schema.GroupVersionKind{Group: "ate.dev", Version: "v1", Kind: "WorkerPool"}
+)
+
+// ErrPlatformIncomplete is returned by SyncBots when the platform namespace
+// lacks a Harness, WorkerPool or required RemoteMCPServer: there is
+// nothing to copy yet. Provisioning goes on without it, and the reconciler
+// copies it once it exists.
+var ErrPlatformIncomplete = errors.New("the platform namespace lacks some of the bot pack's prerequisites")
+
+// CopyLabels mark an object Workbench copied from the platform namespace.
+// An object of the same name without them was made by hand, and is kept.
+func CopyLabels(from string) map[string]string {
+	return map[string]string{"app.kubernetes.io/managed-by": "workbench", "workbench.dev/copied-from": from}
 }
 
 // ErrNotConfigured is returned when provisioning is disabled.
@@ -153,6 +231,14 @@ func (p *Provisioner) Plan(c store.Crew) []string {
 		if p.Model != nil {
 			steps = append(steps, "Point ModelConfig "+c.Namespace+"/"+p.Model.Name+" at the model gateway with that key")
 		}
+	}
+	if b := p.Bots; b != nil {
+		servers := strings.Join(b.Servers, ", ")
+		if len(b.OptionalServers) > 0 {
+			servers += " and, where the platform has them, " + strings.Join(b.OptionalServers, ", ")
+		}
+		steps = append(steps, "Copy Harness "+b.Harness+" and its WorkerPool from "+b.From+" into "+c.Namespace,
+			"Copy RemoteMCPServers "+servers+" from "+b.From+" into "+c.Namespace)
 	}
 	return steps
 }
@@ -191,7 +277,114 @@ func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBud
 	if p.Keys != nil {
 		r.KeyRef = c.Namespace + "/" + KeySecret
 	}
+	steps, err = p.SyncBots(ctx, c)
+	r.Steps = append(r.Steps, steps...)
+	if errors.Is(err, ErrPlatformIncomplete) {
+		r.Steps = append(r.Steps, "Not yet: "+err.Error()+"; the reconciler copies them once they exist")
+	} else if err != nil {
+		return r, fmt.Errorf("bot prerequisites: %w", err)
+	}
 	return r, nil
+}
+
+// SyncBots copies the bot pack's prerequisites (BotPrerequisites) from the
+// platform namespace into a crew's, creating or updating each copy. It is
+// idempotent; the reconciler runs it for every provisioned crew. An
+// object in the crew's namespace that Workbench did not copy is kept as it
+// is. Nothing is created for an archived crew, and nothing is removed:
+// a server the platform drops stays in crews that have it.
+func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, error) {
+	if p == nil || p.Kube == nil || p.Bots == nil || c.Archived || c.Namespace == p.Bots.From {
+		return nil, nil
+	}
+	b := p.Bots
+	var steps, missing []string
+	copyObject := func(gvk schema.GroupVersionKind, name string, spec map[string]any) error {
+		have, found, err := p.Kube.GetObject(ctx, gvk, c.Namespace, name)
+		if err != nil {
+			return fmt.Errorf("%s %s: %w", gvk.Kind, name, err)
+		}
+		if found && have.Labels["app.kubernetes.io/managed-by"] != "workbench" {
+			steps = append(steps, gvk.Kind+" "+c.Namespace+"/"+name+" was made by hand; kept as it is")
+			return nil
+		}
+		if err := p.Kube.EnsureObject(ctx, gvk, c.Namespace, name, spec, CopyLabels(b.From)); err != nil {
+			return fmt.Errorf("%s %s: %w", gvk.Kind, name, err)
+		}
+		steps = append(steps, gvk.Kind+" "+c.Namespace+"/"+name+" is a copy of "+b.From+"/"+name)
+		return nil
+	}
+
+	harness, found, err := p.Kube.GetObject(ctx, HarnessGVK, b.From, b.Harness)
+	switch {
+	case err != nil:
+		return steps, fmt.Errorf("Harness %s/%s: %w", b.From, b.Harness, err)
+	case !found:
+		missing = append(missing, "Harness "+b.Harness)
+	default:
+		// The Harness is copied only with its WorkerPool: without one in
+		// the crew's namespace kagent cannot place the bots' actors, and the
+		// bots phase should say the Harness is missing rather than apply
+		// Agents that never become Ready.
+		pool, _, _ := unstructured.NestedString(harness.Spec, "substrate", "workerPoolRef", "name")
+		ok := true
+		if pool != "" {
+			wp, found, err := p.Kube.GetObject(ctx, WorkerPoolGVK, b.From, pool)
+			if err != nil {
+				return steps, fmt.Errorf("WorkerPool %s/%s: %w", b.From, pool, err)
+			}
+			if !found {
+				missing, ok = append(missing, "WorkerPool "+pool+" (Harness "+b.Harness+" runs on it)"), false
+			} else if err := copyObject(WorkerPoolGVK, pool, workerPoolCopy(wp.Spec, b.WorkerPoolReplicas)); err != nil {
+				return steps, err
+			}
+		}
+		if ok {
+			if err := copyObject(HarnessGVK, b.Harness, runtime.DeepCopyJSON(harness.Spec)); err != nil {
+				return steps, err
+			}
+		}
+	}
+
+	for _, s := range []struct {
+		names    []string
+		optional bool
+	}{{b.Servers, false}, {b.OptionalServers, true}} {
+		for _, name := range s.names {
+			srv, found, err := p.Kube.GetObject(ctx, RemoteMCPServerGVK, b.From, name)
+			switch {
+			case err != nil:
+				return steps, fmt.Errorf("RemoteMCPServer %s/%s: %w", b.From, name, err)
+			case !found && s.optional:
+				steps = append(steps, "RemoteMCPServer "+name+" skipped: "+b.From+" has none")
+			case !found:
+				missing = append(missing, "RemoteMCPServer "+name)
+			default:
+				if err := copyObject(RemoteMCPServerGVK, name, runtime.DeepCopyJSON(srv.Spec)); err != nil {
+					return steps, err
+				}
+			}
+		}
+	}
+	if len(missing) > 0 {
+		return steps, fmt.Errorf("%w: %s has no %s", ErrPlatformIncomplete, b.From, strings.Join(missing, ", "))
+	}
+	return steps, nil
+}
+
+// workerPoolCopy is a crew's copy of the platform WorkerPool's spec. Its
+// pods run as the ServiceAccount Substrate's controller creates in the
+// crew's namespace (ateworker): one the platform pool names exists only in
+// the platform namespace.
+func workerPoolCopy(spec map[string]any, replicas *int32) map[string]any {
+	out := runtime.DeepCopyJSON(spec)
+	if t, ok := out["template"].(map[string]any); ok {
+		delete(t, "serviceAccountName")
+	}
+	if replicas != nil {
+		out["replicas"] = int64(*replicas)
+	}
+	return out
 }
 
 // SyncGateway brings a crew's model gateway key and ModelConfig in line:
