@@ -44,7 +44,7 @@ const GITLAB_RESERVED = new Set(["explore", "dashboard", "users", "admin", "help
 
 export function credentialHelp(kind: IntegrationKind, baseUrl = ""): string {
   if (kind === IntegrationKind.GITLAB)
-    return "A project or group access token with the api scope and the Maintainer role lets Workbench check the project and add the webhook itself.";
+    return "A personal, project or group access token. With the api scope and the Maintainer role, Workbench checks the project and adds the webhook itself; the read_api scope (any role) is enough to check the project and import its open issues.";
   if (kind === IntegrationKind.JIRA)
     return baseUrl.endsWith(".atlassian.net")
       ? "The account's email address and an API token. Workbench uses them to check the project, add the webhook (Jira administrators only) and look for missed events every five minutes."
@@ -124,7 +124,18 @@ interface Stored {
   generation: number;
   secret: string;
   credential?: IntegrationCredential;
+  /** The issues an import brought in (ImportOpenIssues), by IID. */
+  imported?: Set<number>;
 }
+
+/** The open issues every mock GitLab project has; the last is confidential. */
+const OPEN_ISSUES: { iid: number; title: string; labels: string[]; confidential?: boolean }[] = [
+  { iid: 3, title: "Reminder emails go out twice on retries", labels: ["bug"] },
+  { iid: 5, title: "Add a dry-run mode for the reminder job", labels: ["feature"] },
+  { iid: 8, title: "Upgrade the HTTP client", labels: ["chore"] },
+  { iid: 9, title: "Document the reminder schedule", labels: ["chore"] },
+  { iid: 12, title: "Rotate the payment provider key", labels: ["security"], confidential: true },
+];
 
 const states = new WeakMap<World, Map<string, Stored>>();
 
@@ -532,6 +543,48 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
       });
       world.recordAudit("integration.sample_sent", `Sent a sample work item through ${i.name}`, {});
       return { title, dedupeKey, externalId, integration: view(world, s) };
+    },
+    async importOpenIssues(req) {
+      const s = manage(req.id);
+      const i = s.integration;
+      if (i.kind !== IntegrationKind.GITLAB) throw invalid("importing open issues is for GitLab integrations");
+      if (i.status === IntegrationStatus.DISABLED) throw invalid("the integration is turned off, so its work is refused: turn it on first");
+      if (!s.credential)
+        throw invalid(
+          `GitLab does not show project ${i.target} without a token (it is private or internal): add a token with the read_api scope (a personal, project or group access token) under Access, then import again`,
+        );
+      const imported = (s.imported ??= new Set());
+      let queued = 0;
+      let alreadyPresent = 0;
+      let skipped = 0;
+      for (const issue of OPEN_ISSUES) {
+        if (issue.confidential) skipped++;
+        else if (imported.has(issue.iid)) alreadyPresent++;
+        else {
+          imported.add(issue.iid);
+          queued++;
+          world.ops.addImportedItem({
+            source: "gitlab",
+            kind: "issue",
+            state: "open",
+            externalId: `${i.target}#${issue.iid}`,
+            dedupeKey: `gitlab:issue:4711:${issue.iid}:open`,
+            title: `#${issue.iid}: ${issue.title}`,
+            project: i.target,
+            crewId: i.crewId,
+            bot: i.defaultBot,
+            body: "",
+            labels: issue.labels,
+            reporter: "dana",
+          });
+        }
+      }
+      world.recordAudit(
+        "integration.imported",
+        `Open issues of integration ${i.name} imported: ${OPEN_ISSUES.length} found, ${queued} new, ${alreadyPresent} already there, ${skipped} skipped`,
+        {},
+      );
+      return { found: OPEN_ISSUES.length, queued, alreadyPresent, skipped, remaining: 0, capped: false, anonymous: false, integration: view(world, s) };
     },
     async deleteIntegration(req) {
       const s = manage(req.id);

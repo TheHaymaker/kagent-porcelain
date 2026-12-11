@@ -28,6 +28,7 @@ const (
 	IntegrationService_GetWebhookSetup_FullMethodName     = "/workbench.v1.IntegrationService/GetWebhookSetup"
 	IntegrationService_TestIntegration_FullMethodName     = "/workbench.v1.IntegrationService/TestIntegration"
 	IntegrationService_SendSampleWorkItem_FullMethodName  = "/workbench.v1.IntegrationService/SendSampleWorkItem"
+	IntegrationService_ImportOpenIssues_FullMethodName    = "/workbench.v1.IntegrationService/ImportOpenIssues"
 	IntegrationService_DeleteIntegration_FullMethodName   = "/workbench.v1.IntegrationService/DeleteIntegration"
 )
 
@@ -71,6 +72,18 @@ type IntegrationServiceClient interface {
 	// without the source. Managers only; audited. It does not turn the
 	// integration Connected.
 	SendSampleWorkItem(ctx context.Context, in *SendSampleWorkItemRequest, opts ...grpc.CallOption) (*SendSampleWorkItemResponse, error)
+	// ImportOpenIssues brings a GitLab project's open issues in as work items,
+	// because a webhook only delivers what happens after it is added. Each
+	// goes through the same queue, routing rules, default bot and crew as the
+	// webhook delivery of its opening, with the same dedupe key, so a later
+	// delivery or a second import adds nothing; issues that already have a
+	// work item are left alone. Confidential issues are skipped (the webhook
+	// does not send them either). One import lists up to 5000 open issues,
+	// oldest first, and queues at most 500 new ones; importing again queues
+	// the next. Uses the stored token (read_api is enough), or reads a public
+	// project anonymously. Managers only; audited. It does not turn the
+	// integration Connected.
+	ImportOpenIssues(ctx context.Context, in *ImportOpenIssuesRequest, opts ...grpc.CallOption) (*ImportOpenIssuesResponse, error)
 	// DeleteIntegration stops accepting its deliveries, removes a webhook
 	// Workbench added (best effort) and forgets the credential. Work items it
 	// brought in stay.
@@ -175,6 +188,16 @@ func (c *integrationServiceClient) SendSampleWorkItem(ctx context.Context, in *S
 	return out, nil
 }
 
+func (c *integrationServiceClient) ImportOpenIssues(ctx context.Context, in *ImportOpenIssuesRequest, opts ...grpc.CallOption) (*ImportOpenIssuesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportOpenIssuesResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_ImportOpenIssues_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *integrationServiceClient) DeleteIntegration(ctx context.Context, in *DeleteIntegrationRequest, opts ...grpc.CallOption) (*DeleteIntegrationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteIntegrationResponse)
@@ -225,6 +248,18 @@ type IntegrationServiceServer interface {
 	// without the source. Managers only; audited. It does not turn the
 	// integration Connected.
 	SendSampleWorkItem(context.Context, *SendSampleWorkItemRequest) (*SendSampleWorkItemResponse, error)
+	// ImportOpenIssues brings a GitLab project's open issues in as work items,
+	// because a webhook only delivers what happens after it is added. Each
+	// goes through the same queue, routing rules, default bot and crew as the
+	// webhook delivery of its opening, with the same dedupe key, so a later
+	// delivery or a second import adds nothing; issues that already have a
+	// work item are left alone. Confidential issues are skipped (the webhook
+	// does not send them either). One import lists up to 5000 open issues,
+	// oldest first, and queues at most 500 new ones; importing again queues
+	// the next. Uses the stored token (read_api is enough), or reads a public
+	// project anonymously. Managers only; audited. It does not turn the
+	// integration Connected.
+	ImportOpenIssues(context.Context, *ImportOpenIssuesRequest) (*ImportOpenIssuesResponse, error)
 	// DeleteIntegration stops accepting its deliveries, removes a webhook
 	// Workbench added (best effort) and forgets the credential. Work items it
 	// brought in stay.
@@ -265,6 +300,9 @@ func (UnimplementedIntegrationServiceServer) TestIntegration(context.Context, *T
 }
 func (UnimplementedIntegrationServiceServer) SendSampleWorkItem(context.Context, *SendSampleWorkItemRequest) (*SendSampleWorkItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SendSampleWorkItem not implemented")
+}
+func (UnimplementedIntegrationServiceServer) ImportOpenIssues(context.Context, *ImportOpenIssuesRequest) (*ImportOpenIssuesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportOpenIssues not implemented")
 }
 func (UnimplementedIntegrationServiceServer) DeleteIntegration(context.Context, *DeleteIntegrationRequest) (*DeleteIntegrationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteIntegration not implemented")
@@ -452,6 +490,24 @@ func _IntegrationService_SendSampleWorkItem_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IntegrationService_ImportOpenIssues_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportOpenIssuesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).ImportOpenIssues(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_ImportOpenIssues_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).ImportOpenIssues(ctx, req.(*ImportOpenIssuesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _IntegrationService_DeleteIntegration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteIntegrationRequest)
 	if err := dec(in); err != nil {
@@ -512,6 +568,10 @@ var IntegrationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SendSampleWorkItem",
 			Handler:    _IntegrationService_SendSampleWorkItem_Handler,
+		},
+		{
+			MethodName: "ImportOpenIssues",
+			Handler:    _IntegrationService_ImportOpenIssues_Handler,
 		},
 		{
 			MethodName: "DeleteIntegration",

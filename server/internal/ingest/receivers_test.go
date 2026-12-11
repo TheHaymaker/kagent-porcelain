@@ -143,7 +143,7 @@ func TestGitLabIssues(t *testing.T) {
 	}
 	o, re := pub.items[0], pub.items[1]
 	if o.Source != SourceGitLab || o.Kind != KindIssue || o.State != "open" || o.ExternalID != "thehaymaker-workbench/apps/cat-todo#5" ||
-		o.DedupeKey != "gitlab:issue:42:5:open:2026-12-03 10:00:00 UTC" || o.ThreadKey != "gitlab:issue:42:5" ||
+		o.DedupeKey != "gitlab:issue:42:5:open" || o.ThreadKey != "gitlab:issue:42:5" ||
 		o.Title != "#5: Cats are not saved" || o.Body != "Reload loses them." || o.Reporter != "dana" ||
 		o.Project != "thehaymaker-workbench/apps/cat-todo" || len(o.Labels) != 1 || o.Labels[0] != "bug" ||
 		len(o.Links) != 1 || o.Links[0] != "https://gitlab.example/p/-/issues/5" ||

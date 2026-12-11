@@ -18,7 +18,7 @@ import { resetMockWorld } from "@/mock/world";
 import { applyPersona } from "@/mock/persona";
 import { useServices } from "@/test/render";
 import { ToastProvider } from "@/ui/Toast";
-import { describeParse, summarizeTest } from "@/integrations/logic";
+import { describeImport, describeParse, summarizeTest } from "@/integrations/logic";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { IntegrationDetailPage } from "./IntegrationDetailPage";
 
@@ -216,6 +216,31 @@ describe("test results", () => {
   });
 });
 
+describe("describing an import", () => {
+  const r = { found: 20, queued: 19, alreadyPresent: 1, skipped: 0, remaining: 0, capped: false, anonymous: false };
+  it("says how many came in and what was left alone", () => {
+    expect(describeImport(r)).toEqual({
+      title: "Imported 19 open issues as new work items",
+      details: ["1 was already in Workbench (from the webhook or an earlier import) and left alone."],
+    });
+  });
+  it("says when there was nothing new, or nothing at all", () => {
+    expect(describeImport({ ...r, queued: 0, alreadyPresent: 20 }).title).toMatch(/^Nothing new to import/);
+    expect(describeImport({ ...r, found: 0, queued: 0, alreadyPresent: 0 }).title).toBe("GitLab lists no open issues in this project");
+  });
+  it("says what one import left for the next, and how it read the project", () => {
+    const d = describeImport({ ...r, found: 650, queued: 500, alreadyPresent: 0, skipped: 1, remaining: 149, capped: true, anonymous: true }).details;
+    expect(d).toEqual([
+      "1 confidential issue was skipped: the webhook doesn't send them either.",
+      "149 more were not imported yet: one import brings in at most 500. Import again for the next.",
+      "No token is stored, so Workbench read the project as a public one.",
+    ]);
+    expect(describeImport({ ...r, found: 5000, queued: 0, alreadyPresent: 5000, capped: true }).details).toEqual([
+      "The project has more than 5000 open issues; only the oldest 5000 were looked at.",
+    ]);
+  });
+});
+
 describe("integration detail", () => {
   it("offers a crew maintainer every action", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
@@ -245,7 +270,7 @@ describe("integration detail", () => {
     renderPage("/integrations/int_data_gitlab");
     expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
     expect(screen.getByText(/maintainers and platform engineers change it/)).toBeInTheDocument();
-    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Add credential"])
+    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Import open issues", "Add credential"])
       expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
@@ -256,6 +281,28 @@ describe("integration detail", () => {
     expect(await screen.findByText("Nothing to check: checks skipped")).toBeInTheDocument();
     expect(screen.getByText(/skipped \(no token: manual setup\)/)).toBeInTheDocument();
     expect(screen.queryByText("A check failed")).toBeNull();
+  });
+
+  it("imports a GitLab project's open issues once, and says what it left alone", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage("/integrations/int_fin_gitlab");
+    expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("goes to dependency-maintainer"));
+    expect(await screen.findByText("Imported 4 open issues as new work items")).toBeInTheDocument();
+    expect(screen.getByText(/1 confidential issue was skipped/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?source=gitlab");
+
+    // Importing again adds nothing.
+    fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
+    expect(await screen.findByText(/Nothing new to import/)).toBeInTheDocument();
+  });
+
+  it("says a token is needed to import from a private project without one", async () => {
+    renderPage("/integrations/int_data_gitlab", "platform");
+    expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
+    expect(await screen.findByText(/add a token with the read_api scope/)).toBeInTheDocument();
   });
 
   it("doesn't send a sample through an integration that's off", async () => {

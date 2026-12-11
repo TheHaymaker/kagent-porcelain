@@ -31,6 +31,7 @@ func TestIntegrationMethodPolicies(t *testing.T) {
 		"/workbench.v1.IntegrationService/RotateWebhookSecret": auth.AccessUpdate,
 		"/workbench.v1.IntegrationService/TestIntegration":     auth.AccessUpdate,
 		"/workbench.v1.IntegrationService/SendSampleWorkItem":  auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/ImportOpenIssues":    auth.AccessCreate,
 		"/workbench.v1.IntegrationService/DeleteIntegration":   auth.AccessDelete,
 	} {
 		if p[m] != want {
@@ -65,6 +66,10 @@ func TestIntegrationsOverAPI(t *testing.T) {
 			return
 		}
 		switch {
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/issues"):
+			w.Header().Set("X-Next-Page", "")
+			_, _ = w.Write([]byte(`[{"iid":7,"title":"Flaky login","state":"opened","web_url":"https://x/platform/api/-/issues/7",` +
+				`"updated_at":"2026-12-01T10:00:00.000Z","author":{"username":"dana"}},{"iid":8,"title":"Secret","confidential":true}]`))
 		case r.Method == http.MethodGet:
 			_, _ = w.Write([]byte(`{"id":42,"path_with_namespace":"platform/api"}`))
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/hooks"):
@@ -182,6 +187,15 @@ func TestIntegrationsOverAPI(t *testing.T) {
 	}
 	if _, err := srv.SendSampleWorkItem(ctx, &wb.SendSampleWorkItemRequest{Id: cm.Integration.Id}); code(err) != codes.InvalidArgument {
 		t.Fatalf("sample through a turned-off integration: %v", err)
+	}
+	// Importing open issues: GitLab only; confidential ones are skipped.
+	imp, err := srv.ImportOpenIssues(ctx, &wb.ImportOpenIssuesRequest{Id: ig.Id})
+	if err != nil || imp.Found != 2 || imp.Queued != 1 || imp.Skipped != 1 || imp.AlreadyPresent != 0 || imp.Capped || imp.Anonymous ||
+		imp.Integration.GetId() != ig.Id {
+		t.Fatalf("import %v %v", imp, err)
+	}
+	if _, err := srv.ImportOpenIssues(ctx, &wb.ImportOpenIssuesRequest{Id: cm.Integration.Id}); code(err) != codes.InvalidArgument {
+		t.Fatalf("import from Cloud Monitoring: %v", err)
 	}
 	if _, err := srv.DeleteIntegration(ctx, &wb.DeleteIntegrationRequest{Id: ig.Id}); err != nil {
 		t.Fatal(err)

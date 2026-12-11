@@ -88,14 +88,34 @@ export class OpsWorld {
    * rule claims it, and otherwise left unrouted.
    */
   addSampleItem(init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body">): WorkItem {
-    const id = `wi_sample_${uuid().slice(0, 8)}`;
+    return this.addIntegrationItem(
+      { ...init, labels: ["workbench-sample"], reporter: "workbench-sample", directedBy: this.world.me },
+      { workbenchSample: true, dedupeKey: init.dedupeKey },
+      "sample",
+    );
+  }
+
+  /**
+   * An open issue an integration imported (ImportOpenIssues): routed like the
+   * webhook delivery of its opening would be.
+   */
+  addImportedItem(
+    init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body" | "labels" | "reporter">,
+  ): WorkItem {
+    return this.addIntegrationItem(init, { object_kind: "issue", workbenchImport: true, dedupeKey: init.dedupeKey }, "import");
+  }
+
+  private addIntegrationItem(
+    init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body"> &
+      Partial<Pick<WorkItem, "labels" | "reporter" | "directedBy">>,
+    raw: object,
+    idTag: string,
+  ): WorkItem {
+    const id = `wi_${idTag}_${uuid().slice(0, 8)}`;
     const routed = !!(init.crewId && init.bot);
     const item = create(WorkItemSchema, {
       ...init,
       id,
-      labels: ["workbench-sample"],
-      reporter: "workbench-sample",
-      directedBy: this.world.me,
       status: routed ? "routed" : "unrouted",
       bot: routed ? init.bot : "",
       attempts: 1,
@@ -103,7 +123,7 @@ export class OpsWorld {
       updatedAt: now(),
     });
     this.items.unshift(item);
-    this.rawPayloads.set(id, JSON.stringify({ workbenchSample: true, dedupeKey: init.dedupeKey }));
+    this.rawPayloads.set(id, JSON.stringify(raw));
     this.decisions.push(
       create(RoutingDecisionSchema, {
         id: uuid(),

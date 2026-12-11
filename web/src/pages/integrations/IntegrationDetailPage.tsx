@@ -16,7 +16,7 @@ import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { useCrewBots, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
-import { CredentialFields, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
+import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
 
 export function IntegrationDetailPage() {
   const { integrationId = "" } = useParams();
@@ -252,7 +252,7 @@ export function IntegrationDetailPage() {
               {i.hasCredential ? (
                 <>
                   <KeyRound size={14} aria-hidden /> {i.credentialHint ? `Stored: ${i.credentialHint}.` : "A credential is stored."} Workbench uses it to check access
-                  {i.kind === IntegrationKind.JIRA ? ", manage the webhook and look for missed events every five minutes." : " and manage the webhook."}
+                  {i.kind === IntegrationKind.JIRA ? ", manage the webhook and look for missed events every five minutes." : ", manage the webhook and import open issues."}
                 </>
               ) : (
                 "No credential is stored. Workbench can't check access or add the webhook itself."
@@ -294,6 +294,7 @@ export function IntegrationDetailPage() {
           </div>
           {test && <TestResults test={test} />}
           <SendSample integration={i} />
+          {i.kind === IntegrationKind.GITLAB && <ImportIssues integration={i} />}
           {setup && (
             <div className="card">
               {setup.rotated && (
