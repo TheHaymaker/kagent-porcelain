@@ -454,6 +454,16 @@ func (s *Service) Allowed(ctx context.Context, crewID, server, tool string) (boo
 	return !eff.Denied(tool), nil
 }
 
+// MaxAutonomy is the crew's autonomy ceiling for its bots: suggest, draft
+// or ready (the default is draft). It implements bot.CrewTools.
+func (s *Service) MaxAutonomy(ctx context.Context, crewID string) (string, error) {
+	c, err := s.ceiling(ctx, crewID)
+	if err != nil {
+		return "", err
+	}
+	return c.Ceiling.Autonomy(), nil
+}
+
 // SetBudget sets the crew's monthly budget. Zero removes it.
 func (s *Service) SetBudget(ctx context.Context, a Actor, crewID string, cents int64) (store.Crew, error) {
 	c, _, err := s.platform(ctx, a, crewID, "set crew budgets")

@@ -145,6 +145,9 @@ message PolicyCeiling {
   bool ask_every_call = 4;
   Person updated_by = 5;
   google.protobuf.Timestamp updated_at = 6;
+  // The highest autonomy a bot of the crew may be set to: suggest, draft or
+  // ready. Empty means draft: Ready stays off until the crew turns it on.
+  string max_autonomy = 7;
 }
 
 message CrewSession {

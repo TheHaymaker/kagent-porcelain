@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,6 +27,9 @@ type manifest struct {
 		SystemPromptFrom struct {
 			Key string `json:"key"`
 		} `json:"systemPromptFrom"`
+		ModelConfig struct {
+			Name string `json:"name"`
+		} `json:"modelConfig"`
 		Tools []struct {
 			MCP *struct {
 				Server struct {
@@ -58,16 +62,40 @@ func manifests(t *testing.T, file string) map[string]manifest {
 	return out
 }
 
+// The bots in the pack and their autonomy (ADR 0021, decision 5): the
+// Implementer, CI watcher and Dependency maintainer open drafts, the Docs
+// writer suggests, and the rest change no code. No seed starts at ready:
+// a crew turns that on for one bot.
+var seedAutonomy = map[string]string{
+	"ci-watcher":            store.AutonomyDraft,
+	"mr-reviewer":           store.AutonomySuggest,
+	"dependency-maintainer": store.AutonomyDraft,
+	"ticket-triager":        store.AutonomySuggest,
+	"oncall-investigator":   store.AutonomySuggest,
+	"triage":                store.AutonomySuggest,
+	"implementer":           store.AutonomyDraft,
+	"docs-writer":           store.AutonomySuggest,
+}
+
 // The seeds are valid bot records, and each bot's kagent template binds
 // exactly the tools its record grants, one by one, on a harness that
-// enforces the selection. None of them may merge, approve or deploy.
+// enforces the selection. None of them may merge, approve or deploy, and
+// each one's tools fit its autonomy.
 func TestSeedsMatchTheirAgents(t *testing.T) {
 	templates := manifests(t, "agenttemplates.yaml")
 	agents := manifests(t, "agents.yaml")
 	seeds, _ := filepath.Glob(filepath.Join(pack, "seeds", "*.bot.yaml"))
-	if len(seeds) != 5 {
-		t.Fatalf("want the five first bots, got %v", seeds)
+	if len(seeds) != len(seedAutonomy) {
+		t.Fatalf("want the bots %v, got %v", slices.Sorted(maps.Keys(seedAutonomy)), seeds)
 	}
+	if len(templates) != len(seeds) || len(agents) != len(seeds) {
+		t.Fatalf("%d seeds, %d AgentTemplates, %d Agents", len(seeds), len(templates), len(agents))
+	}
+	kustomization, err := os.ReadFile(filepath.Join(pack, "kustomization.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	models := map[string]bool{}
 	for _, path := range seeds {
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -85,6 +113,16 @@ func TestSeedsMatchTheirAgents(t *testing.T) {
 		name := d.Metadata.Name
 		if d.Spec.Agent != "crew-pilot/"+name {
 			t.Errorf("%s: agent %s", name, d.Spec.Agent)
+		}
+		if want, ok := seedAutonomy[name]; !ok || b.Autonomy != want {
+			t.Errorf("%s: autonomy %q, want %q", name, b.Autonomy, want)
+		}
+		if err := WithinCeiling(b.Autonomy, ""); err != nil {
+			t.Errorf("%s: a new crew could not use it: %v", name, err)
+		}
+		// Only Triage hands work on (decision 12).
+		if b.Handoff != (name == "triage") {
+			t.Errorf("%s: handoff %v", name, b.Handoff)
 		}
 		tpl, ok := templates[name]
 		if !ok {
@@ -122,6 +160,10 @@ func TestSeedsMatchTheirAgents(t *testing.T) {
 				t.Errorf("%s/%s: record grants %v, template binds %v", name, server, a, b)
 			}
 		}
+		models[tpl.Spec.ModelConfig.Name] = true
+		if key := tpl.Spec.SystemPromptFrom.Key; !strings.Contains(string(kustomization), key+"=prompts/"+key) {
+			t.Errorf("%s: kustomization.yaml does not put prompts/%s in the prompts ConfigMap", name, key)
+		}
 		prompt, err := os.ReadFile(filepath.Join(pack, "prompts", tpl.Spec.SystemPromptFrom.Key))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
@@ -130,5 +172,35 @@ func TestSeedsMatchTheirAgents(t *testing.T) {
 		if !strings.Contains(p, "never") || !strings.Contains(p, "deploy") || !strings.Contains(p, "bot_request_change") {
 			t.Errorf("%s: the prompt must say it never deploys and how to ask for changes", name)
 		}
+		// A bot's prompt names each tool it may change things with, and how
+		// it hands work on.
+		for _, g := range d.Spec.ToolGrants {
+			for _, tool := range g.Tools {
+				changes := slices.Contains(draftTools, tool) || slices.Contains(readyTools, tool) || tool == "work_item_handoff"
+				if changes && !strings.Contains(string(prompt), tool) {
+					t.Errorf("%s: the prompt never mentions %s", name, tool)
+				}
+			}
+		}
+	}
+	// One ModelConfig for the whole pack, so phase 0 moves every bot to the
+	// crew's gateway in one change.
+	if len(models) != 1 || models[""] {
+		t.Errorf("the templates use ModelConfigs %v; want one, the same for all", slices.Sorted(maps.Keys(models)))
+	}
+}
+
+// The CI watcher gets two fix attempts on a merge request and no more.
+func TestCIWatcherSeedHasTwoAttemptsPerMergeRequest(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(pack, "seeds", "ci-watcher.bot.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ParseDefinition(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Spec.MaxRunsPerMergeRequest != 2 {
+		t.Fatalf("maxRunsPerMergeRequest %d", d.Spec.MaxRunsPerMergeRequest)
 	}
 }

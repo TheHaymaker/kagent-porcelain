@@ -45,6 +45,7 @@ const (
 	AuditMilestone       = "bot.milestone"
 	AuditRunStarted      = "bot.run_started"
 	AuditRunFinished     = "bot.run_finished"
+	AuditRunRefused      = "bot.run_refused"
 	AuditExported        = "bot.exported"
 	AuditImported        = "bot.imported"
 )
@@ -95,9 +96,27 @@ func (s *Service) log() *slog.Logger {
 	return slog.Default()
 }
 
-// CrewTools says whether a crew may use a tool; crew.Service implements it.
+// CrewTools says what a crew's bots may use; crew.Service implements it.
 type CrewTools interface {
+	// Allowed says whether the crew may use a tool.
 	Allowed(ctx context.Context, crewID, server, tool string) (bool, error)
+	// MaxAutonomy is the crew's autonomy ceiling: suggest, draft or ready,
+	// or empty for the default (CrewDefaultAutonomy).
+	MaxAutonomy(ctx context.Context, crewID string) (string, error)
+}
+
+// checkCeiling refuses a bot whose autonomy is above its crew's ceiling.
+// Without a crew service the default ceiling applies, so Ready always needs
+// a crew that turned it on.
+func (s *Service) checkCeiling(ctx context.Context, b store.Bot) error {
+	ceiling := ""
+	if s.CrewTools != nil && b.CrewID != "" {
+		var err error
+		if ceiling, err = s.CrewTools.MaxAutonomy(ctx, b.CrewID); err != nil {
+			return err
+		}
+	}
+	return WithinCeiling(b.Autonomy, ceiling)
 }
 
 // checkCrewTools refuses grants outside what the bot's crew may use.
@@ -136,6 +155,9 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 		return b, err
 	}
 	if err := s.checkCrewTools(ctx, b); err != nil {
+		return b, err
+	}
+	if err := s.checkCeiling(ctx, b); err != nil {
 		return b, err
 	}
 	b, err := s.Store.CreateBot(ctx, b)
@@ -227,6 +249,11 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 			return b, err
 		}
 	}
+	if c.Autonomy != nil {
+		if err := s.checkCeiling(ctx, next); err != nil {
+			return b, err
+		}
+	}
 	updated, err := s.Store.UpdateBotDefinition(ctx, next)
 	if err != nil {
 		return b, err
@@ -270,6 +297,9 @@ func (s *Service) SetStatus(ctx context.Context, p Person, id, to, reason string
 	if to == store.BotActive {
 		// A bot is checked again before it acts, in case the rules moved.
 		if err := validate(b); err != nil {
+			return b, err
+		}
+		if err := s.checkCeiling(ctx, b); err != nil {
 			return b, err
 		}
 	}

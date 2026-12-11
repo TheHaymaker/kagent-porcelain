@@ -1,0 +1,29 @@
+# Workbench bot record for Triage (ADR 0020 section 8, ADR 0021). Make it
+# the integration's default bot: it gets every item no routing rule claims,
+# decides which of the crew's bots should take it, and hands it over once.
+# Import with BotService.ImportBot; it arrives as a draft owned by whoever
+# imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: triage
+  displayName: Triage
+spec:
+  goal: >-
+    Read each new item that reaches the crew, decide which of the crew's
+    bots should take it, and hand it to that bot with a one-line reason.
+    When it is unclear, leave it for a person and say why. Never change
+    code, close issues, merge or deploy.
+  agent: crew-pilot/triage
+  # Only a bot with handoff may pass work on, and only once (decision 12).
+  handoff: true
+  # Triage changes no code: it reads, decides and replies at most once.
+  autonomy: suggest
+  milestones:
+    - {id: same-hour, title: Every new item handed off or left for a person within the hour}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      # work_item_handoff lands with P1.10 (ADR 0020 section 8). Until then
+      # Triage can only reply and leave the item for a person.
+      tools: [work_item_handoff, workbench_reply_to_work_item, memory_recall, bot_request_change, bot_milestone]

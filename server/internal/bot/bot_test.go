@@ -540,6 +540,16 @@ func (c crewTools) Allowed(_ context.Context, _, server, tool string) (bool, err
 	return c[server+"/"+tool], nil
 }
 
+// MaxAutonomy is the level keyed "ceiling/<level>", or the default.
+func (c crewTools) MaxAutonomy(context.Context, string) (string, error) {
+	for _, l := range []string{store.AutonomyReady, store.AutonomyDraft, store.AutonomySuggest} {
+		if c["ceiling/"+l] {
+			return l, nil
+		}
+	}
+	return "", nil
+}
+
 func TestGrantsStayWithinTheCrew(t *testing.T) {
 	e := newEnv(t)
 	e.svc.CrewTools = crewTools{}
@@ -555,5 +565,164 @@ func TestGrantsStayWithinTheCrew(t *testing.T) {
 	goal := "Keep main and release green"
 	if _, err := e.svc.Update(context.Background(), alice, b.ID, b.Version, Change{Goal: &goal}); err != nil {
 		t.Fatalf("a change that leaves grants alone: %v", err)
+	}
+}
+
+func implementer(level string, tools ...string) Definition {
+	return Definition{APIVersion: APIVersion, Kind: KindBot, Metadata: Metadata{Name: "implementer"},
+		Spec: Spec{Goal: "Fix issues as draft merge requests", Agent: "crew-pilot/implementer", Autonomy: level,
+			ToolGrants: []store.ToolGrant{{Server: "gitlab-mcp", Tools: tools}}}}
+}
+
+// Ready needs a crew that turned it on, and lowering the ceiling stops a
+// bot above it from running.
+func TestAutonomyIsCappedByTheCrewCeiling(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	crew := crewTools{"gitlab-mcp/gitlab_create_draft_merge_request": true, "gitlab-mcp/gitlab_mark_merge_request_ready": true}
+	e.svc.CrewTools = crew
+	ready := implementer(store.AutonomyReady, "gitlab_create_draft_merge_request", "gitlab_mark_merge_request_ready")
+	if _, err := e.svc.Create(ctx, alice, "crew_pilot", ready); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "ceiling") {
+		t.Fatalf("ready under the default (draft) ceiling: %v", err)
+	}
+	crew["ceiling/"+store.AutonomyDraft] = true
+	if _, err := e.svc.Create(ctx, alice, "crew_pilot", ready); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("ready under a draft ceiling: %v", err)
+	}
+	b, err := e.svc.Create(ctx, alice, "crew_pilot", implementer(store.AutonomyDraft, "gitlab_create_draft_merge_request"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	up, grants := store.AutonomyReady, []store.ToolGrant{{Server: "gitlab-mcp", Tools: []string{"gitlab_create_draft_merge_request", "gitlab_mark_merge_request_ready"}}}
+	if _, err := e.svc.Update(ctx, alice, b.ID, b.Version, Change{Autonomy: &up, ToolGrants: &grants}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("raised above the ceiling: %v", err)
+	}
+	// A bot never raises its own autonomy, or gives itself handoff.
+	bc := BotCaller{Bot: b, SessionID: "s1", PersonID: "alice"}
+	if _, err := e.svc.RequestChange(ctx, bc, Change{Autonomy: &up}, "I am ready"); !errors.Is(err, ErrPermission) {
+		t.Fatalf("a bot asked to raise its autonomy: %v", err)
+	}
+	yes := true
+	if _, err := e.svc.RequestChange(ctx, bc, Change{Handoff: &yes}, "let me pass work on"); !errors.Is(err, ErrPermission) {
+		t.Fatalf("a bot asked for handoff: %v", err)
+	}
+
+	crew["ceiling/"+store.AutonomyReady] = true
+	b, err = e.svc.Update(ctx, alice, b.ID, b.Version, Change{Autonomy: &up, ToolGrants: &grants})
+	if err != nil || b.Autonomy != store.AutonomyReady {
+		t.Fatalf("the crew turned ready on: %+v %v", b, err)
+	}
+	b = activate(t, e, b)
+	item := WorkItemRef{ID: "wi_1", Source: "gitlab", ExternalID: "12", Title: "Export drops rows", DedupeKey: "gitlab:issue:42:12"}
+	if _, err := e.svc.StartOrResume(ctx, "implementer", "crew_pilot", item); err != nil {
+		t.Fatal(err)
+	}
+	// The crew lowers its ceiling: the ready bot no longer runs, or resumes.
+	delete(crew, "ceiling/"+store.AutonomyReady)
+	if _, err := e.svc.StartOrResume(ctx, "implementer", "crew_pilot", item); !errors.Is(err, ErrNotActive) {
+		t.Fatalf("a bot above its crew's ceiling ran: %v", err)
+	}
+	if _, err := e.svc.SetStatus(ctx, alice, b.ID, store.BotPaused, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetStatus(ctx, alice, b.ID, store.BotActive, ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("resumed above the ceiling: %v", err)
+	}
+}
+
+// The CI watcher has two fix attempts per merge request, counted on the
+// server: the third start on the same merge request is refused, and the
+// merge request waits for a person.
+func TestThirdAttemptOnAMergeRequestIsRefused(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	d := ciWatcher()
+	d.Spec.MaxRunsPerMergeRequest = 2
+	b, err := e.svc.Create(ctx, alice, "crew_pilot", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, b)
+	mr := WorkItemRef{ID: "wi_1", Source: "gitlab", ExternalID: "900", Title: "Pipeline 900 failed", DedupeKey: "gitlab:mr:42:7"}
+	// A start that never reached kagent is not an attempt.
+	e.sessions.fail = true
+	if _, err := e.svc.StartOrResume(ctx, "ci-watcher", "crew_pilot", mr); err == nil {
+		t.Fatal("start failure")
+	}
+	e.sessions.fail = false
+	for i := 1; i <= 2; i++ {
+		mr.ExternalID = fmt.Sprint(900 + i)
+		if _, err := e.svc.StartOrResume(ctx, "ci-watcher", "crew_pilot", mr); err != nil {
+			t.Fatalf("attempt %d: %v", i, err)
+		}
+	}
+	starts := len(e.sessions.starts)
+	mr.ExternalID = "903"
+	_, err = e.svc.StartOrResume(ctx, "ci-watcher", "crew_pilot", mr)
+	if !errors.Is(err, ErrRunLimit) || !strings.Contains(err.Error(), "a person") {
+		t.Fatalf("the third attempt: %v", err)
+	}
+	if len(e.sessions.starts) != starts {
+		t.Fatal("the third attempt reached kagent")
+	}
+	runs, _ := e.svc.ListRuns(ctx, b.ID, store.Page{})
+	if len(runs) != 3 {
+		t.Fatalf("the refusal recorded a run: %d runs", len(runs))
+	}
+	if !slices.Contains(e.audit.Types(), AuditRunRefused) {
+		t.Fatal("the refusal is audited")
+	}
+	// Another merge request, and the default branch, are not limited.
+	other := mr
+	other.DedupeKey = "gitlab:mr:42:8"
+	if _, err := e.svc.StartOrResume(ctx, "ci-watcher", "crew_pilot", other); err != nil {
+		t.Fatalf("another merge request: %v", err)
+	}
+	main := mr
+	main.DedupeKey = "gitlab:ref:42:main"
+	for i := 0; i < 3; i++ {
+		if _, err := e.svc.StartOrResume(ctx, "ci-watcher", "crew_pilot", main); err != nil {
+			t.Fatalf("the default branch, run %d: %v", i+1, err)
+		}
+	}
+}
+
+// A bot with handoff is told, when its session starts, which of the crew's
+// active bots it may hand to.
+func TestHandoffBotIsToldTheCrewsBots(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	triage := Definition{APIVersion: APIVersion, Kind: KindBot, Metadata: Metadata{Name: "triage"},
+		Spec: Spec{Goal: "Hand each item to the right bot", Agent: "crew-pilot/triage", Handoff: true}}
+	tb, err := e.svc.Create(ctx, alice, "crew_pilot", triage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, tb)
+	impl, err := e.svc.Create(ctx, alice, "crew_pilot", implementer(store.AutonomyDraft, "gitlab_create_draft_merge_request"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, impl)
+	create(t, e) // a draft CI watcher: not offered
+	other := implementer(store.AutonomyDraft, "gitlab_create_draft_merge_request")
+	other.Metadata.Name = "elsewhere"
+	if _, err := e.svc.Create(ctx, alice, "crew_other", other); err != nil {
+		t.Fatal(err)
+	}
+	item := WorkItemRef{ID: "wi_1", Source: "gitlab", ExternalID: "12", Title: "Export drops rows", DedupeKey: "gitlab:issue:42:12"}
+	if _, err := e.svc.StartOrResume(ctx, "triage", "crew_pilot", item); err != nil {
+		t.Fatal(err)
+	}
+	p := e.sessions.starts[len(e.sessions.starts)-1].Prompt
+	if !strings.Contains(p, "- implementer: Fix issues as draft merge requests") || strings.Contains(p, "- triage:") ||
+		strings.Contains(p, "ci-watcher") || strings.Contains(p, "elsewhere") {
+		t.Fatalf("prompt:\n%s", p)
+	}
+	if _, err := e.svc.StartOrResume(ctx, "implementer", "crew_pilot", item); err != nil {
+		t.Fatal(err)
+	}
+	if p := e.sessions.starts[len(e.sessions.starts)-1].Prompt; strings.Contains(p, "hand this item to") {
+		t.Fatalf("a bot without handoff was offered bots:\n%s", p)
 	}
 }

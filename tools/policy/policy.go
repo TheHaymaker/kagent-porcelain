@@ -85,7 +85,8 @@ var Tools = map[string][]string{
 	"gitlab-mcp": {
 		"gitlab_list_templates", "gitlab_create_project", "gitlab_get_project", "gitlab_list_branches", "gitlab_list_files",
 		"gitlab_get_file", "gitlab_create_branch", "gitlab_commit_files", "gitlab_restore_from_template", "gitlab_create_merge_request",
-		"gitlab_get_pipeline_status",
+		"gitlab_create_draft_merge_request", "gitlab_list_merge_requests", "gitlab_get_merge_request", "gitlab_comment_merge_request",
+		"gitlab_mark_merge_request_ready", "gitlab_get_pipeline_status",
 	},
 	"build-mcp": {
 		"build_start_image", "build_run_checks", "build_get_status",

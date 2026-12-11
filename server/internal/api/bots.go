@@ -93,7 +93,8 @@ func tsPtr(t *time.Time) *timestamppb.Timestamp {
 
 func specOut(b store.Bot) *wb.BotSpec {
 	sp := &wb.BotSpec{DisplayName: b.DisplayName, Goal: b.Goal, Agent: b.AgentRef, Model: b.Model, Triggers: b.Triggers,
-		MemoryScope: b.MemoryScope, Lessons: b.LessonRefs}
+		MemoryScope: b.MemoryScope, Lessons: b.LessonRefs, Autonomy: b.Autonomy, Handoff: b.Handoff,
+		MaxRunsPerMergeRequest: int32(b.MaxRunsPerMergeRequest)}
 	for _, x := range b.Schedules {
 		sp.Schedules = append(sp.Schedules, &wb.BotSchedule{Name: x.Name, Cron: x.Cron, TimeZone: x.TimeZone, Prompt: x.Prompt, ScheduledRunId: x.ScheduledRunID})
 	}
@@ -143,7 +144,8 @@ func milestonesIn(in []*wb.BotMilestone) []store.BotMilestone {
 func definitionIn(name string, sp *wb.BotSpec) bot.Definition {
 	d := bot.Definition{APIVersion: bot.APIVersion, Kind: bot.KindBot, Metadata: bot.Metadata{Name: name, DisplayName: sp.GetDisplayName()},
 		Spec: bot.Spec{Goal: sp.GetGoal(), Agent: sp.GetAgent(), Model: sp.GetModel(), Triggers: sp.GetTriggers(), MemoryScope: sp.GetMemoryScope(),
-			ToolGrants: grantsIn(sp.GetToolGrants()), Lessons: sp.GetLessons()}}
+			ToolGrants: grantsIn(sp.GetToolGrants()), Lessons: sp.GetLessons(), Autonomy: sp.GetAutonomy(), Handoff: sp.GetHandoff(),
+			MaxRunsPerMergeRequest: int(sp.GetMaxRunsPerMergeRequest())}}
 	for _, x := range schedulesIn(sp.GetSchedules()) {
 		d.Spec.Schedules = append(d.Spec.Schedules, bot.Schedule{Name: x.Name, Cron: x.Cron, TimeZone: x.TimeZone, Prompt: x.Prompt})
 	}
@@ -190,6 +192,14 @@ func changeIn(sp *wb.BotSpec, paths []string) (bot.Change, error) {
 		case "milestones":
 			m := milestonesIn(sp.GetMilestones())
 			c.Milestones = &m
+		case "autonomy":
+			c.Autonomy = str(sp.GetAutonomy())
+		case "handoff":
+			h := sp.GetHandoff()
+			c.Handoff = &h
+		case "max_runs_per_merge_request":
+			n := int(sp.GetMaxRunsPerMergeRequest())
+			c.MaxRunsPerMergeRequest = &n
 		case "heartbeat":
 			if h := heartbeatIn(sp.GetHeartbeat()); h != nil {
 				c.Heartbeat = h

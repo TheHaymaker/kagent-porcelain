@@ -1,9 +1,15 @@
 # Workbench bot record for the ticket triager.
+#
+# DEPRECATED (ADR 0021): Triage (triage.bot.yaml) replaces it. It is kept
+# only until Triage can hand off (P1.10) and the new-tickets routing rule in
+# deploy/routing/rules.yaml moves to Triage; then this seed, its
+# AgentTemplate, Agent and prompt are removed. Do not import it for a new
+# crew. A crew that has it keeps it working, and retires it with RetireBot.
 apiVersion: workbench.dev/v1
 kind: Bot
 metadata:
   name: ticket-triager
-  displayName: Ticket triager
+  displayName: Ticket triager (retiring)
 spec:
   goal: >-
     Make every new ticket in the crew's queue ready to pick up: ask for

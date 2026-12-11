@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
 // ErrWidens is returned for a ceiling that would loosen the organisation's
@@ -22,6 +23,11 @@ var ErrWidens = errors.New("a crew's policy may only narrow the organisation's")
 //   - Overrides: bar the requester from deciding a kind the organisation
 //     lets them decide, or route a kind to fewer of its approver groups.
 //   - AskEveryCall: ordinary calls ask too, and no answer is remembered.
+//   - MaxAutonomy: the highest autonomy level (suggest, draft or ready) a
+//     bot of the crew may be set to. Empty is draft: Ready stays off until
+//     a crew turns it on (ADR 0021, decision 5). The organisation's policy
+//     has no autonomy, so this narrows nothing of it; merging, approving
+//     and deploying are on no level.
 //
 // It cannot add an approver group, let a requester decide what the
 // organisation bars them from, or remove a rule: those widen.
@@ -30,6 +36,18 @@ type Ceiling struct {
 	ExtraRules   []CeilingRule  `json:"extraRules,omitempty"`
 	Overrides    []KindOverride `json:"overrides,omitempty"`
 	AskEveryCall bool           `json:"askEveryCall,omitempty"`
+	MaxAutonomy  string         `json:"maxAutonomy,omitempty"`
+}
+
+// DefaultMaxAutonomy is a crew's autonomy ceiling until it sets one.
+const DefaultMaxAutonomy = store.AutonomyDraft
+
+// Autonomy is the crew's autonomy ceiling, with the default filled in.
+func (c Ceiling) Autonomy() string {
+	if c.MaxAutonomy == "" {
+		return DefaultMaxAutonomy
+	}
+	return c.MaxAutonomy
 }
 
 // CeilingRule makes more tools ask, as Kind.
@@ -53,6 +71,9 @@ type KindOverride struct {
 // ceilings wrap ErrInvalid; ceilings that would loosen the policy wrap
 // ErrWidens.
 func (c Ceiling) Validate(org policy.Policy) error {
+	if c.MaxAutonomy != "" && store.AutonomyRank(c.MaxAutonomy) == 0 {
+		return fmt.Errorf("%w: max autonomy %q must be suggest, draft or ready", ErrInvalid, c.MaxAutonomy)
+	}
 	for _, pat := range c.DeniedTools {
 		if err := checkPattern(pat); err != nil {
 			return fmt.Errorf("%w: denied tool %v", ErrInvalid, err)
