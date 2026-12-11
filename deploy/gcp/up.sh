@@ -1889,7 +1889,7 @@ waker_activity() {
   local pf=$!
   local i
   for i in $(seq 1 20); do
-    if curl -fsS -o /dev/null http://127.0.0.1:18081/activity; then
+    if curl -fsS -o /dev/null http://127.0.0.1:18081/activity 2>/dev/null; then
       echo "  told the waker about this run"
       kill "$pf" 2>/dev/null; wait "$pf" 2>/dev/null || true; rm -f "$log"; return 0
     fi
