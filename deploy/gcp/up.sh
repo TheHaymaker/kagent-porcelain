@@ -1050,6 +1050,18 @@ SQL
     -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[0].image} restarts={.status.containerStatuses[0].restartCount} ready={.status.containerStatuses[0].ready}{"\n"}{end}'
   kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=30m 2>&1 \
     | grep -iE '"level":"(error|warn)"|level=(error|warn)|panic' | cut -c1-400 | sort | uniq -c | sort -rn | head -20 || true
+  say "MCP servers (how agents reach Workbench's and kagent's tools)"
+  kubectl -n "$NAMESPACE" get remotemcpservers -o json | python3 -c '
+import json, sys
+for r in json.load(sys.stdin)["items"]:
+    st = r.get("status") or {}
+    tools = st.get("discoveredTools") or []
+    print("  %s: %d tools" % (r["metadata"]["name"], len(tools)))
+    for c in st.get("conditions") or []:
+        print("    %s=%s %s: %s" % (c["type"], c["status"], c.get("reason", ""), (c.get("message") or "")[:300]))
+' || true
+  kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=30m 2>&1 | grep '"Reconciler error"' \
+    | grep -o '"err":"[^"]*' | sort | uniq -c | cut -c1-600 || true
   say "Model gateway"
   kubectl -n workbench-system get pods -o wide || true
   say "Ingest receivers"
@@ -1058,8 +1070,9 @@ SQL
   if [[ -n $EXPOSED ]]; then
     say "Public address"
     echo "  https://$EXPOSE_HOST"
-    curl -s -o /dev/null -w '  /hooks/ingest/gitlab unsigned POST -> HTTP %{http_code} (expect 401/403)\n' -X POST "https://$EXPOSE_HOST/hooks/ingest/gitlab" || true
-    curl -s -o /dev/null -w '  / from this runner -> HTTP %{http_code} (403 if the runner is outside the allowlist)\n' "https://$EXPOSE_HOST/" || true
+    gc compute ssl-certificates list --format 'table(name,managed.status,managed.domainStatus)' 2>/dev/null || true
+    curl -sS -m 20 -o /dev/null -w '  /hooks/ingest/gitlab unsigned POST -> HTTP %{http_code} (expect 401/403)\n' -X POST "https://$EXPOSE_HOST/hooks/ingest/gitlab" 2>&1 || true
+    curl -sS -m 20 -o /dev/null -w '  / from this runner -> HTTP %{http_code} (403 if the runner is outside the allowlist)\n' "https://$EXPOSE_HOST/" 2>&1 || true
   fi
 }
 
