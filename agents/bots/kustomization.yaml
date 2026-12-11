@@ -1,6 +1,6 @@
-# The crew bots, for one crew's namespace: the first five (ADR 0010) and the
-# software factory's Triage, Implementer and Docs writer (ADR 0021). The
-# ticket triager is retiring: Triage replaces it once Triage can hand off.
+# The crew bots, for one crew's namespace: the first bots (ADR 0010) and the
+# software factory's Triage, Implementer and Docs writer (ADR 0021). Triage
+# replaced the ticket triager.
 #
 # deploy/gcp/up.sh bots (and builder) applies it to every active crew's
 # namespace (crew-<slug>): it renders this pack, moves every object into
@@ -37,7 +37,6 @@ configMapGenerator:
       - ci-watcher.md=prompts/ci-watcher.md
       - mr-reviewer.md=prompts/mr-reviewer.md
       - dependency-maintainer.md=prompts/dependency-maintainer.md
-      - ticket-triager.md=prompts/ticket-triager.md
       - oncall-investigator.md=prompts/oncall-investigator.md
       - triage.md=prompts/triage.md
       - implementer.md=prompts/implementer.md

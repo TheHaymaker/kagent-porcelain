@@ -1,4 +1,4 @@
-# AgentTemplates for the crew bots: the first five (ADR 0010) and the
+# AgentTemplates for the crew bots: the first bots (ADR 0010) and the
 # software factory's Triage, Implementer and Docs writer (ADR 0021). Fields
 # from go/api/v1alpha3/agenttemplate_types.go at kagent v1.0.1.
 #
@@ -115,27 +115,6 @@ spec:
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:
-  name: ticket-triager
-  namespace: crew-pilot
-  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: ticket-triager}
-spec:
-  description: >-
-    Retiring (ADR 0021): Triage replaces it once Triage can hand off.
-    Triages new tickets: adds missing detail, links duplicates, and suggests
-    an owner and an estimate. Suggests; does not assign or close.
-  modelConfig: {name: workbench-gemini}
-  systemPromptFrom: {name: workbench-bot-prompts, key: ticket-triager.md}
-  tools:
-    - mcp:
-        server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose] # last two assumed (lessons)
-    - mcp:
-        server: {kind: RemoteMCPServer, name: jira-mcp}
-        tools: [jira_search, jira_get_issue, jira_add_comment, jira_link_issues] # assumed (jira-mcp)
----
-apiVersion: api.kagent.dev/v1alpha3
-kind: AgentTemplate
-metadata:
   name: oncall-investigator
   namespace: crew-pilot
   labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: oncall-investigator}
@@ -179,7 +158,8 @@ spec:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
         tools:
-          - work_item_handoff # assumed (P1.10, ADR 0020 section 8)
+          - work_item_handoff
+          - work_item_ignore
           - workbench_reply_to_work_item
           - memory_recall
           - bot_request_change

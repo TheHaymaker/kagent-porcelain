@@ -24,6 +24,4 @@ spec:
   memoryScope: crew
   toolGrants:
     - server: workbench-api
-      # work_item_handoff lands with P1.10 (ADR 0020 section 8). Until then
-      # Triage can only reply and leave the item for a person.
-      tools: [work_item_handoff, workbench_reply_to_work_item, memory_recall, bot_request_change, bot_milestone]
+      tools: [work_item_handoff, work_item_ignore, workbench_reply_to_work_item, memory_recall, bot_request_change, bot_milestone]
