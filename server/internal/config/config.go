@@ -139,9 +139,34 @@ type CrewsConfig struct {
 	// DefaultMonthlyBudgetCents caps the gateway key of a crew that has no
 	// budget of its own. Zero (the default) leaves such crews uncapped.
 	DefaultMonthlyBudgetCents int64 `json:"defaultMonthlyBudgetCents,omitempty"`
-	// SyncInterval is how often every crew's key budget and ModelConfig are
-	// brought back in line (default 10m).
+	// SyncInterval is how often every crew's key budget and ModelConfig,
+	// and its copies of the bot pack's prerequisites, are brought back in
+	// line (default 10m).
 	SyncInterval duration.Duration `json:"syncInterval,omitempty"`
+	// BotPrerequisites, if set, copies what the bot pack (agents/bots)
+	// needs from the platform namespace into every crew's namespace.
+	BotPrerequisites *CrewsBotPrerequisites `json:"botPrerequisites,omitempty"`
+}
+
+// CrewsBotPrerequisites are the platform objects copied into every crew's
+// namespace so the bot pack can run there (P1.18): the Harness its Agents
+// name and the WorkerPool that Harness runs on, and the RemoteMCPServers
+// its templates bind.
+type CrewsBotPrerequisites struct {
+	// From is the namespace holding them: kagent's, where up.sh creates
+	// the tool servers' RemoteMCPServers.
+	From string `json:"from"`
+	// Harness defaults to kagent-default.
+	Harness string `json:"harness,omitempty"`
+	// Servers are copied into every crew, and reported while the platform
+	// lacks one (default workbench-api, gitlab-mcp, build-mcp).
+	Servers []string `json:"servers,omitempty"`
+	// OptionalServers are copied only when the platform has them (default
+	// cloudrun-mcp, jira-mcp).
+	OptionalServers []string `json:"optionalServers,omitempty"`
+	// WorkerPoolReplicas, if set, is each crew's WorkerPool's replicas;
+	// otherwise the platform pool's.
+	WorkerPoolReplicas *int32 `json:"workerPoolReplicas,omitempty"`
 }
 
 // CrewsLiteLLM is the model gateway crews' keys are issued on.
@@ -411,6 +436,17 @@ func (c *Config) Validate() error {
 	}
 	if c.Crews.DefaultMonthlyBudgetCents < 0 {
 		add("crews.defaultMonthlyBudgetCents cannot be negative")
+	}
+	if b := c.Crews.BotPrerequisites; b != nil {
+		if !c.Crews.Kubernetes {
+			add("crews.botPrerequisites needs crews.kubernetes: the copies live in each crew's namespace")
+		}
+		if b.From == "" || strings.HasPrefix(b.From, "crew-") {
+			add("crews.botPrerequisites.from is required: the platform namespace (kagent's), not a crew's")
+		}
+		if b.WorkerPoolReplicas != nil && *b.WorkerPoolReplicas < 0 {
+			add("crews.botPrerequisites.workerPoolReplicas cannot be negative")
+		}
 	}
 	pa := c.Work.PhaseAgents
 	for name, agent := range map[string]string{"planner": pa.Planner, "builder": pa.Builder, "tester": pa.Tester, "reviewer": pa.Reviewer, "verifier": pa.Verifier} {

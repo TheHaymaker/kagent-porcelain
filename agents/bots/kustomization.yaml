@@ -10,17 +10,20 @@
 #
 #   kubectl kustomize agents/bots | sed 's/namespace: crew-pilot$/namespace: crew-<slug>/' | kubectl apply -f -
 #
-# The seeds' `agent:` is a full namespace/name, which ImportBot keeps as
-# written: change crew-pilot/ to the crew's namespace before importing.
+# The seeds' `agent:` is crew-pilot/<name>. ImportBot places it in the
+# bot's crew's namespace (a bare name too) and refuses any other namespace,
+# so a seed imports into any crew as written.
 #
 # The phase applies a bot only where the namespace holds what it names: the
 # ModelConfig workbench-gemini, the Harness kagent-default and the
 # RemoteMCPServers its template binds (workbench-api, gitlab-mcp, build-mcp,
 # cloudrun-mcp, jira-mcp); otherwise it says what is missing and goes on.
-# The server writes workbench-gemini (crews.liteLLM.agentModel): it calls
-# the model gateway with the crew's key, so the bots' calls are metered and
-# stop at the crew's budget (ADR 0019, phase 0). The crew provisioner does
-# not create the Harness or the RemoteMCPServers yet.
+# The server writes all of them. workbench-gemini (crews.liteLLM.agentModel)
+# calls the model gateway with the crew's key, so the bots' calls are
+# metered and stop at the crew's budget (ADR 0019, phase 0). The Harness,
+# the WorkerPool it runs on and the RemoteMCPServers are copies of kagent's
+# namespace's (crews.botPrerequisites, P1.18); cloudrun-mcp and jira-mcp only
+# where kagent's namespace has them.
 #
 # The manifests only define the agents. A bot exists in Workbench once its
 # record is imported (BotService.ImportBot with seeds/<name>.bot.yaml), and

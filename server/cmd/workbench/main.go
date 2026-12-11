@@ -349,8 +349,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {
 				return err
 			}
-			if provisioner != nil && provisioner.Keys != nil {
-				// Crews' gateway keys carry their budgets (ADR 0019, phase 0).
+			if provisioner != nil && (provisioner.Keys != nil || provisioner.Bots != nil) {
+				// Crews' gateway keys carry their budgets (ADR 0019, phase 0),
+				// and their namespaces hold what the bot pack needs (P1.18).
 				if err := m.Add(crew.GatewayReconciler{Service: crews, Interval: cfg.Crews.SyncInterval.D()}); err != nil {
 					return err
 				}
@@ -422,6 +423,16 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 		if l.AgentModel != "" {
 			p.Model = &crew.GatewayModel{Name: cmp.Or(l.ModelConfigName, "workbench-gemini"),
 				BaseURL: cmp.Or(l.AgentURL, strings.TrimRight(l.URL, "/")+"/v1"), Model: l.AgentModel}
+		}
+	}
+	if b := c.BotPrerequisites; b != nil {
+		p.Bots = &crew.BotPrerequisites{From: b.From, Harness: cmp.Or(b.Harness, crew.DefaultBotHarness),
+			Servers: b.Servers, OptionalServers: b.OptionalServers, WorkerPoolReplicas: b.WorkerPoolReplicas}
+		if p.Bots.Servers == nil {
+			p.Bots.Servers = crew.DefaultBotServers
+		}
+		if p.Bots.OptionalServers == nil {
+			p.Bots.OptionalServers = crew.DefaultOptionalBotServers
 		}
 	}
 	return p, nil

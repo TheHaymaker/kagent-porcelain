@@ -43,9 +43,24 @@ carries the provisioner's `workbench.dev/crew` label, renders `agents/bots`
 with `kubectl kustomize`, moves every object into the crew's namespace and
 applies it; `BOT_CREWS=<slug>` limits it to some crews. A bot shows up in
 Workbench only once its seed is imported into the crew (BotService.ImportBot
-with `agents/bots/seeds/<name>.bot.yaml`, `spec.agent` changed from
-`crew-pilot/` to the crew's namespace). `features-check` lists each crew's
-bot AgentTemplates and Agents and whether they are Ready.
+with `agents/bots/seeds/<name>.bot.yaml`, as written: a `crew-pilot/` or
+bare agent lands in the crew's namespace, and an agent in any other
+namespace is refused). `features-check` lists each crew's bot
+AgentTemplates and Agents and whether they are Ready, and what the server
+copied into it.
+
+The server (`crews.botPrerequisites`, set by `workbench`) copies what the
+pack needs from kagent's namespace into every crew's: the Harness
+`kagent-default`, the Substrate WorkerPool it runs on, and the
+RemoteMCPServers `workbench-api` (made by `smoke`), `gitlab-mcp` and
+`build-mcp` (made by `tools`) and, where they exist, `cloudrun-mcp` and
+`jira-mcp`. It does so when a crew is provisioned, at start, and every
+`crews.syncInterval` (10 minutes), so run `bots` after `workbench`, `smoke`
+and `tools` and a sync. Each crew's WorkerPool runs its own worker pods
+(`BOT_WORKER_REPLICAS`, default as many as kagent's pool). The copies call
+the same services and ask for the same Actor JWT audiences; actor traffic
+leaves through Substrate's egress gateway whatever the namespace, so no
+NetworkPolicy or EgressPolicy is added.
 
 ## The smoke test
 
