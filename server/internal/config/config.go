@@ -317,8 +317,11 @@ func (c *Config) validateIntegrations(add func(string, ...any)) {
 	if in.PublicURL == "" {
 		in.PublicURL = c.PublicURL
 	}
+	// http only for tests, or for a deployment nobody outside reaches
+	// (localhost behind a port-forward), where no source could post anyway.
 	u, err := url.Parse(in.PublicURL)
-	if err != nil || u.Host == "" || u.RawQuery != "" || !(u.Scheme == "https" || u.Scheme == "http" && in.AllowInsecure) {
+	local := err == nil && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+	if err != nil || u.Host == "" || u.RawQuery != "" || !(u.Scheme == "https" || u.Scheme == "http" && (in.AllowInsecure || local)) {
 		add("integrations.publicUrl (or publicUrl) must be the https address sources reach Workbench at")
 	}
 	if in.AllowInsecure && c.PublicExposure {

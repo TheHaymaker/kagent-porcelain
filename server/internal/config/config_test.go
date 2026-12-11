@@ -147,6 +147,11 @@ func TestIntegrationsConfig(t *testing.T) {
 	if c, err := Load(p); err != nil || c.Integrations.PublicURL != "https://workbench.example.com" {
 		t.Fatalf("default public URL: %v", err)
 	}
+	// An unexposed deployment reached through a port-forward may use http.
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "  publicUrl: https://workbench.example.com\n  # Encrypts", "  publicUrl: http://localhost:8080\n  # Encrypts", 1)), 0o600)
+	if _, err := Load(p); err != nil {
+		t.Fatalf("localhost: %v", err)
+	}
 	// Without the section, integrations are off and nothing else is needed.
 	without := strings.Split(string(b), "\nintegrations:")[0] + "\n# Write-back" + strings.SplitN(strings.Split(string(b), "\nintegrations:")[1], "\n# Write-back", 2)[1]
 	_ = os.WriteFile(p, []byte(without), 0o600)

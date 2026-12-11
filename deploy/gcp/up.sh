@@ -302,6 +302,9 @@ phase_workbench() {
   say "Generating secrets (kept in $secrets, never committed)"
   [[ -s $secrets/internal-key ]] || openssl rand -base64 48 > "$secrets/internal-key"
   [[ -s $secrets/usage-secret ]] || openssl rand -hex 32 > "$secrets/usage-secret"
+  # Encrypts the credentials people give integrations (ADR 0017); only the
+  # server reads it. Replacing it makes every stored credential unreadable.
+  [[ -s $secrets/integration-credential-key ]] || (umask 077; openssl rand -base64 32 > "$secrets/integration-credential-key")
   [[ -s $secrets/push-private-key.pem ]] || openssl genpkey -algorithm ED25519 -out "$secrets/push-private-key.pem"
   if [[ ! -s $secrets/smoke/jwks.json ]]; then
     mkdir -p "$secrets/smoke"
@@ -316,6 +319,7 @@ phase_workbench() {
   platform_secrets
   kubectl -n "$NAMESPACE" create secret generic workbench-secrets --dry-run=client -o yaml \
     --from-file=internal-key="$secrets/internal-key" --from-file=usage-secret="$secrets/usage-secret" \
+    --from-file=integration-credential-key="$secrets/integration-credential-key" \
     --from-file=smoke-jwks.json="$secrets/smoke/jwks.json" ${SECRET_ARGS[@]+"${SECRET_ARGS[@]}"} | kubectl apply -f -
   kubectl -n "$NAMESPACE" create secret generic workbench-push-signing --dry-run=client -o yaml \
     --from-file=private-key.pem="$secrets/push-private-key.pem" | kubectl apply -f -
@@ -617,7 +621,9 @@ GATEWAY_URL="http://model-gateway.workbench-system.svc.cluster.local:4000"
 LITELLM_IMAGE=${LITELLM_IMAGE:-ghcr.io/berriai/litellm-non_root:main-stable}
 LESSONS_EMBEDDING_MODEL=text-embedding-005
 LESSONS_CHAT_MODEL=gemini-2.5-flash
-INGEST_SECRETS=(gitlab-token jira-secret cloudmonitoring-token grafana-secret)
+# integration-key derives each integration's webhook secret (ADR 0017);
+# the receivers and the server both read it.
+INGEST_SECRETS=(gitlab-token jira-secret cloudmonitoring-token grafana-secret integration-key)
 PLATFORM=
 TEAMS=
 
@@ -767,6 +773,7 @@ $( [[ -n $HAVE_GATEWAY ]] && printf '    liteLLM:\n      url: %s\n      masterKe
       topic: $WORK_TOPIC
       subscription: $WORK_SUBSCRIPTION
 $( [[ -n $WAKER_ON ]] && printf '    wakerUrl: http://workbench-waker.%s.svc.cluster.local:8081/activity\n' "$NAMESPACE" )
+    integrationKeyFile: /var/run/secrets/workbench-ingest/integration-key
     gitlab: {tokenFile: /var/run/secrets/workbench-ingest/gitlab-token}
     jira:
       secretFile: /var/run/secrets/workbench-ingest/jira-secret
@@ -774,6 +781,11 @@ $( [[ -n $HAVE_JIRA_POLL ]] && printf '      pollJql: %s\n      pollInterval: 5m
   "$(printf '%s' "$JIRA_POLL_JQL" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')" "$JIRA_BASE_URL" "$JIRA_USER" )
     cloudMonitoring: {tokenFile: /var/run/secrets/workbench-ingest/cloudmonitoring-token}
     grafana: {secretFile: /var/run/secrets/workbench-ingest/grafana-secret}
+  # Integrations (ADR 0017): Jira, GitLab and alert sources connected from
+  # the app. Sources post to the exposed host's /hooks/ingest.
+  integrations:
+$( [[ -n $EXPOSED ]] && printf '    publicUrl: https://%s\n' "$EXPOSE_HOST" )
+    credentialKeyFile: /var/run/secrets/workbench/integration-credential-key
   # Every audit event, with its hash-chain link, copied to BigQuery (ADR 0013).
   audit:
     bigQuery:
@@ -843,6 +855,8 @@ secrets are in $s:
   Cloud Monitoring       webhook (token auth) channel:
                          $base/hooks/ingest/cloudmonitoring?auth_token=<$s/cloudmonitoring-token>
   Grafana contact point  $base/hooks/ingest/grafana, HMAC secret $s/grafana-secret
+Or connect a source from the app: Integrations (ADR 0017) gives each one its
+own address and secret ($s/integration-key derives them; keep it secret).
 $( [[ -z $HAVE_GITOPS ]] && printf '\nThe Library is off until gitlab-setup has made the crews-gitops project and\nGITLAB_TOKEN is set for one workbench run.\n' )
 $( [[ -z $HAVE_LESSONS_KEY ]] && printf '\nLessons recall by text search until up.sh gateway has run (then workbench again).\n' )
 M
