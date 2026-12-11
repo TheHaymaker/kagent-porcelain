@@ -79,8 +79,12 @@ func TestCrewsConfig(t *testing.T) {
 		t.Fatalf("GCP and LiteLLM provisioning need Kubernetes: %v", err)
 	}
 	c, err := Load("../../../deploy/workbench.example.yaml")
-	if err != nil || !c.Crews.Kubernetes || c.Crews.LiteLLM == nil {
+	if err != nil || !c.Crews.Kubernetes || c.Crews.LiteLLM == nil || c.Crews.LiteLLM.AgentModel == "" || c.Crews.DefaultMonthlyBudgetCents != 2000 {
 		t.Fatalf("%v %+v", err, c.Crews)
+	}
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "defaultMonthlyBudgetCents: 2000", "defaultMonthlyBudgetCents: -1", 1)), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "defaultMonthlyBudgetCents") {
+		t.Fatalf("a negative default budget: %v", err)
 	}
 }
 

@@ -116,6 +116,10 @@ class BuildReportTest(unittest.TestCase):
         self.assertEqual((r["inputTokens"], r["outputTokens"], r["costMicros"]), (3, 4, 1000))
         self.assertTrue(r["time"].endswith("Z"))
 
+    def test_key_alias_is_reported_for_logs(self):
+        self.assertEqual(wu.build_report(litellm_kwargs())["keyAlias"], "crew:payments")
+        self.assertEqual(wu.build_report(litellm_kwargs(metadata={}))["keyAlias"], "")
+
     def test_nothing_to_report(self):
         self.assertIsNone(wu.build_report({}))
 
@@ -151,6 +155,12 @@ class DeliveryTest(unittest.TestCase):
             with self.assertLogs("workbench_usage", level="WARNING"):
                 self.assertFalse(r.send([{"requestId": "a"}]))
             self.assertEqual(len(opener.requests), 1)
+
+    def test_refusal_names_the_keys(self):
+        r = self.reporter(FakeOpener(400))
+        with self.assertLogs("workbench_usage", level="WARNING") as logs:
+            r.send([{"requestId": "a", "keyAlias": "workbench:lessons"}, {"requestId": "b"}])
+        self.assertIn("keys: (no alias), workbench:lessons", "\n".join(logs.output))
 
     def test_no_secret_in_logs(self):
         opener = FakeOpener(urllib.error.URLError("boom " + SECRET.decode()), 401)

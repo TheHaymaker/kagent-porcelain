@@ -1,9 +1,15 @@
 # LiteLLM proxy configuration for the Workbench model gateway.
 #
 # Clients (Claude Code inside builder Actors) speak the Anthropic Messages API
-# to this proxy (POST /v1/messages, /v1/messages/count_tokens). The proxy calls
-# Claude on Vertex AI with the pod's Workload Identity, so no Google credential
-# exists anywhere else.
+# to this proxy (POST /v1/messages, /v1/messages/count_tokens); kagent's own
+# agents (the Gemini builder, its helpers, crews' bots) speak the OpenAI
+# chat completions API (POST /v1/chat/completions) through a ModelConfig with
+# provider OpenAI (ADR 0019, phase 0). The proxy calls Vertex AI with the
+# pod's Workload Identity, so no Google credential exists anywhere else.
+#
+# Every alias here is a model some key may call. A model LiteLLM has no price
+# for is metered at $0 and no budget stops it; up.sh features-check counts
+# such calls.
 model_list:
   # The alias the ModelConfig names. On Vertex AI current Claude models use the
   # bare first-party model id.
@@ -28,6 +34,19 @@ model_list:
       model: vertex_ai/gemini-2.5-flash
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_REGION
+  # The agents' model (up.sh model picks the first of GEMINI_CANDIDATES
+  # that answers through the gateway). Gemini 3 models are served from
+  # Vertex AI's global endpoint.
+  - model_name: gemini-3-flash
+    litellm_params:
+      model: vertex_ai/gemini-3-flash
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gemini-3-flash-preview
+    litellm_params:
+      model: vertex_ai/gemini-3-flash-preview
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
 
 litellm_settings:
   # Long agent turns stream for minutes.
