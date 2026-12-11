@@ -363,15 +363,16 @@ V
   dbimage=$(kubectl -n "$NAMESPACE" get deploy kagent-postgresql -o jsonpath='{.spec.template.spec.containers[?(@.name=="postgresql")].image}' 2>/dev/null || true)
   if [[ -n $dbimage && $dbimage != "$BUNDLED_POSTGRES_IMAGE" ]]; then
     echo "  $dbimage -> $BUNDLED_POSTGRES_IMAGE"
+    db_recreate
     kubectl -n "$NAMESPACE" set image deploy/kagent-postgresql "*=$BUNDLED_POSTGRES_IMAGE" >/dev/null
-    kubectl -n "$NAMESPACE" rollout status deploy/kagent-postgresql --timeout 5m
+    kubectl -n "$NAMESPACE" rollout status deploy/kagent-postgresql --timeout 10m
   else
     echo "  ${dbimage:-no bundled database found}"
   fi
 
   say "Database grants for Workbench's schema"
-  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name 2>/dev/null | head -1)
-  [[ -n $pg ]] || pg=$(kubectl -n "$NAMESPACE" get pod -o name | grep postgresql | head -1)
+  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name 2>/dev/null | head -1)
+  [[ -n $pg ]] || pg=$(kubectl -n "$NAMESPACE" get pod --field-selector=status.phase=Running -o name | grep postgresql | head -1)
   [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
   kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
     < "$ROOT/deploy/database/grants.sql"
@@ -974,6 +975,14 @@ PY
   echo "Next: up.sh gateway (the model gateway, for crews' keys and lessons), then up.sh workbench."
 }
 
+# db_recreate makes the bundled PostgreSQL's deployment replace its pod rather
+# than roll: its volume attaches to one node at a time, so a rolling update
+# whose new pod lands on another node waits forever for the old one.
+db_recreate() {
+  kubectl -n "$NAMESPACE" patch deploy kagent-postgresql --type merge \
+    -p '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}' >/dev/null
+}
+
 # describe_pods prints, for each pod matching a label selector, its state,
 # events and every container's last logs (current and previous). Read-only.
 describe_pods() {
@@ -1009,6 +1018,7 @@ phase_db_rollback() {
   kubeconfig
   waker_activity
   say "kagent-postgresql -> $KAGENT_POSTGRES_IMAGE"
+  db_recreate
   kubectl -n "$NAMESPACE" set image deploy/kagent-postgresql "*=$KAGENT_POSTGRES_IMAGE" >/dev/null
   # Not rollout status: after a failed rollout the deployment keeps its
   # "progress deadline exceeded" condition and rollout status returns at once.
