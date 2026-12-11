@@ -48,7 +48,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/projects/p/locations/us-central1-a/clusters/c/nodePools/workload:setSize":
 		if f.fail {
 			w.WriteHeader(400)
-			_, _ = w.Write([]byte(`{"error":{"message":"operation in progress"}}`))
+			_, _ = w.Write([]byte(`{"error":{"code":400,"status":"FAILED_PRECONDITION","message":"Cluster is running incompatible operation op-1."}}`))
 			return
 		}
 		var body struct{ NodeCount int }
@@ -206,5 +206,42 @@ func TestForceDrainsPodsThatHoldUpThePause(t *testing.T) {
 	w.Tick(ctx)
 	if len(f.deleted) != 0 {
 		t.Fatalf("drained after traffic: %v", f.deleted)
+	}
+}
+
+// Traffic that arrives while a pause is still draining must not leave the
+// drain stuck (GKE cannot start the pool until the shrink ends), and the
+// wake-up is retried without another request once GKE accepts it.
+func TestTrafficDuringAStuckPauseFinishesItAndWakes(t *testing.T) {
+	f, w, now := setup(t, 1)
+	f.pods = []map[string]any{pod("ate-system", "ate-api-server-1", "ReplicaSet", false)}
+	ctx := context.Background()
+	*now = now.Add(61 * time.Minute)
+	w.Tick(ctx) // the shrink to 0 starts
+	if len(f.resizes) != 1 || f.resizes[0] != 0 {
+		t.Fatalf("resizes %v", f.resizes)
+	}
+	// A request arrives; GKE refuses the scale-up while the shrink runs.
+	f.fail = true
+	*now = now.Add(20 * time.Second)
+	w.Activity(ctx)
+	*now = now.Add(3 * time.Minute)
+	w.Tick(ctx)
+	if len(f.deleted) != 1 {
+		t.Fatalf("the stuck drain was not finished after traffic: %v", f.deleted)
+	}
+	// The shrink ends; the next tick starts the pool with no new request.
+	f.fail, f.nodes = false, 0
+	*now = now.Add(time.Minute)
+	w.Tick(ctx)
+	if len(f.resizes) != 2 || f.resizes[1] != 2 {
+		t.Fatalf("the wake-up was not retried: %v", f.resizes)
+	}
+	// Nodes return; nothing is drained or shrunk while traffic is recent.
+	f.nodes, f.deleted = 2, nil
+	*now = now.Add(5 * time.Minute)
+	w.Tick(ctx)
+	if len(f.deleted) != 0 || len(f.resizes) != 2 {
+		t.Fatalf("after waking: deleted %v resizes %v", f.deleted, f.resizes)
 	}
 }

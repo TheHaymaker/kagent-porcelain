@@ -81,6 +81,7 @@ type Waker struct {
 	lastResize time.Time
 	target     int       // the size last asked for, -1 if unknown
 	pausedAt   time.Time // when GKE accepted size 0; zero when not pausing
+	wantUp     bool      // a wake-up was asked for and GKE has not accepted it yet
 }
 
 // New builds a Waker. cfg must have been validated.
@@ -105,39 +106,45 @@ func (w *Waker) Activity(ctx context.Context) {
 	// GKE finishes the earlier resize this is refused, and retried on the
 	// next request.
 	if n == 0 || pausing {
+		w.mu.Lock()
+		w.wantUp = true
+		w.mu.Unlock()
 		w.resize(ctx, w.cfg.Nodes, "a request arrived while paused")
 	}
 }
 
-// Tick pauses the pool once there has been no activity for Idle.
+// Tick runs every minute. It finishes a pause under way, retries a wake-up
+// GKE has not accepted yet, and pauses the pool after Idle without traffic.
 func (w *Waker) Tick(ctx context.Context) {
-	w.mu.Lock()
-	idle := w.now().Sub(w.last)
-	w.mu.Unlock()
-	if idle < w.cfg.Idle {
-		return
-	}
 	nodes, err := w.nodeNames(ctx)
 	if err != nil {
 		w.log.WarnContext(ctx, "count nodes", "error", err)
 		return
 	}
-	if len(nodes) == 0 {
-		w.mu.Lock()
-		w.pausedAt = time.Time{}
-		w.mu.Unlock()
-		return
-	}
 	w.mu.Lock()
-	pausedAt := w.pausedAt
-	w.mu.Unlock()
-	if pausedAt.IsZero() {
-		w.resize(ctx, 0, fmt.Sprintf("no traffic for %s", idle.Round(time.Minute)))
-		return
+	idle := w.now().Sub(w.last)
+	pausedAt, wantUp := w.pausedAt, w.wantUp
+	if len(nodes) == 0 {
+		w.pausedAt = time.Time{}
 	}
-	if w.now().Sub(pausedAt) >= w.cfg.ForceDrainAfter {
+	w.mu.Unlock()
+
+	// A pause under way is finished even if traffic arrived since: GKE runs
+	// one operation at a time, so the pool cannot start again until the
+	// shrink is done, and a drain held by disruption budgets can take an hour.
+	if !pausedAt.IsZero() && len(nodes) > 0 && w.now().Sub(pausedAt) >= w.cfg.ForceDrainAfter {
 		w.forceDrain(ctx, nodes)
 	}
+	// A wake-up GKE refused (another operation was running) is retried here,
+	// without waiting for the next request.
+	if wantUp {
+		w.resize(ctx, w.cfg.Nodes, "retrying a wake-up")
+		return
+	}
+	if idle < w.cfg.Idle || len(nodes) == 0 || !pausedAt.IsZero() {
+		return
+	}
+	w.resize(ctx, 0, fmt.Sprintf("no traffic for %s", idle.Round(time.Minute)))
 }
 
 // forceDrain deletes the pods still on the pool's nodes, except DaemonSet
@@ -219,7 +226,7 @@ func (w *Waker) resize(ctx context.Context, size int, why string) {
 	if size == 0 {
 		w.pausedAt = w.now()
 	} else {
-		w.pausedAt = time.Time{}
+		w.pausedAt, w.wantUp = time.Time{}, false
 	}
 	w.mu.Unlock()
 	w.log.InfoContext(ctx, "resized node pool", "pool", w.cfg.Pool, "size", size, "why", why)
