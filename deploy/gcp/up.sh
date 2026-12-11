@@ -57,6 +57,9 @@
 #                    the waker pauses after an idle hour (then run workbench
 #                    or expose, so the web app gets the waker)
 #   up.sh pause | resume   scale the workload pool to 0 / back by hand
+#                    (phases that use the cluster hold off the waker's pauses
+#                    while they run and wait for the workload pool first:
+#                    DEPLOY_HOLD_TTL=90m, DEPLOY_HOLD_WAIT=20 minutes)
 #   up.sh all        every phase in order
 #   up.sh status     what is running
 #   up.sh backup     pg_dumpall of kagent's bundled PostgreSQL, gzipped, to
@@ -291,6 +294,7 @@ CFG
 
 phase_kagent() {
   kubeconfig
+  deploy_hold
   say "Installing stock kagent and Substrate (PRD phase 1)"
   cat > "$STATE/kagent-stock.yaml" <<V
 config:
@@ -305,7 +309,7 @@ V
 
 phase_workbench() {
   kubeconfig
-  waker_activity
+  deploy_hold
   local secrets="$STATE/secrets"; mkdir -p "$secrets"; chmod 700 "$secrets"
   say "Generating secrets (kept in $secrets, never committed)"
   [[ -s $secrets/internal-key ]] || openssl rand -base64 48 > "$secrets/internal-key"
@@ -425,7 +429,7 @@ V
 
 phase_smoke() {
   kubeconfig
-  waker_activity
+  deploy_hold
   load_exposure
   [[ -z $EXPOSED ]] || die "the cluster is public, so the smoke test's issuer is off (ADR 0005); run up.sh unexpose first"
   say "Smoke test agent"
@@ -520,6 +524,7 @@ revoke_keys() {
 
 phase_model() {
   kubeconfig
+  deploy_hold
   mkdir -p "$STATE/secrets"
   gc services enable apikeys.googleapis.com aiplatform.googleapis.com iam.googleapis.com >/dev/null
 
@@ -876,6 +881,7 @@ M
 
 phase_platform() {
   kubeconfig
+  deploy_hold
   need bq "it comes with the Google Cloud SDK"
   mkdir -p "$STATE/secrets"
   load_platform
@@ -1035,6 +1041,7 @@ describe_pods() {
 # phase_controller_check: kagent's controller (the Workbench server). Read-only.
 phase_controller_check() {
   kubeconfig
+  deploy_hold
   say "kagent namespace"
   kubectl -n "$NAMESPACE" get deploy,rs -o wide | cut -c1-220 || true
   describe_pods "$NAMESPACE" app.kubernetes.io/component=controller
@@ -1047,7 +1054,7 @@ phase_controller_check() {
 # errors, the model gateway and the ingest receivers. Read-only.
 phase_features_check() {
   kubeconfig
-  waker_activity
+  deploy_hold
   local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
   [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
   local q='psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1'
@@ -1113,7 +1120,7 @@ for r in json.load(sys.stdin)["items"]:
 # waits for it, then for kagent's controller to answer again.
 phase_db_rollback() {
   kubeconfig
-  waker_activity
+  deploy_hold
   say "kagent-postgresql -> $KAGENT_POSTGRES_IMAGE"
   db_recreate
   kubectl -n "$NAMESPACE" set image deploy/kagent-postgresql "*=$KAGENT_POSTGRES_IMAGE" >/dev/null
@@ -1146,6 +1153,7 @@ phase_db_rollback() {
 # Read-only.
 phase_db_check() {
   kubeconfig
+  deploy_hold
   say "kagent-postgresql deployment"
   kubectl -n "$NAMESPACE" get deploy kagent-postgresql -o wide || true
   kubectl -n "$NAMESPACE" get rs -l app.kubernetes.io/component=database -o wide 2>/dev/null || true
@@ -1171,6 +1179,7 @@ phase_db_check() {
 # container's last logs. Read-only.
 phase_gateway_check() {
   kubeconfig
+  deploy_hold
   say "Model gateway pods"
   kubectl -n workbench-system get pods -o wide || true
   say "Gateway pod (describe)"
@@ -1186,7 +1195,7 @@ phase_gateway_check() {
 
 phase_gateway() {
   kubeconfig
-  waker_activity
+  deploy_hold
   local secrets="$STATE/secrets"
   [[ -s $secrets/usage-secret ]] || die "run up.sh workbench first (it makes the usage secret the gateway signs its reports with)"
   gc services enable aiplatform.googleapis.com >/dev/null
@@ -1358,6 +1367,7 @@ app_access() {
 
 phase_access() {
   kubeconfig
+  deploy_hold
   load_exposure
   [[ -n $EXPOSED ]] || die "Workbench is not exposed; run expose first (access lists apply to the public sign-in)"
   [[ -n ${WORKBENCH_ADMINS:-} ]] || die "set WORKBENCH_ADMINS"
@@ -1514,6 +1524,7 @@ idp() {
 
 phase_expose() {
   kubeconfig
+  deploy_hold
   [[ -n ${WORKBENCH_ADMINS:-} ]] || die "set WORKBENCH_ADMINS to the comma-separated Google accounts that may sign in"
   access_list "$WORKBENCH_ADMINS" >/dev/null
   access_list "${WORKBENCH_USERS:-}" >/dev/null
@@ -1671,6 +1682,7 @@ M
 
 phase_unexpose() {
   kubeconfig
+  deploy_hold
   load_exposure
   [[ -n $EXPOSED ]] || { echo "not exposed"; return 0; }
   say "Removing public exposure (the static IP, allowlist and keys stay for next time)"
@@ -1806,6 +1818,7 @@ phase_gitlab_sample() {
 # namespace. Needs gitlab-setup first.
 phase_tools() {
   kubeconfig
+  deploy_hold
   [[ -s $STATE/secrets/gitlab.env ]] || die "run up.sh gitlab-setup first"
   [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set"
   [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
@@ -1954,6 +1967,7 @@ phase_tools() {
 # phase_builder deploys the Gemini builder agent (needs model and tools).
 phase_builder() {
   kubeconfig
+  deploy_hold
   kubectl -n "$NAMESPACE" get modelconfig workbench-gemini >/dev/null 2>&1 || die "run up.sh model first"
   kubectl -n "$NAMESPACE" get remotemcpserver gitlab-mcp >/dev/null 2>&1 || die "run up.sh tools first"
   say "Builder agent and its helpers (Gemini)"
@@ -1986,6 +2000,7 @@ phase_builder() {
 # Google, and shows nginx's recent errors. Read-only.
 phase_web_check() {
   kubeconfig
+  deploy_hold
   local up="https://${PROJECT_ID}.firebaseapp.com"
   say "Sign-in handler through workbench-web and directly"
   kubectl -n "$NAMESPACE" run web-check --rm -i --restart=Never --quiet \
@@ -2013,6 +2028,7 @@ phase_web_check() {
 # Read-only.
 phase_tools_check() {
   kubeconfig
+  deploy_hold
   local d
   for d in cloudrun-mcp build-mcp gitlab-mcp artifactregistry-mcp browser-mcp jira-mcp; do
     say "$d: failed calls in the last 3 hours (newest last)"
@@ -2243,21 +2259,119 @@ waker_activity() {
   die "cannot reach the waker"
 }
 
+# deploy_hold holds off the waker's pauses while this run uses the cluster
+# (deploy/gcp/README.md, "The waker and deploy runs"). A pause that starts
+# under a run cannot be undone until GKE finishes the shrink, and the
+# platform's own disruption budgets in ate-system (ALLOWED DISRUPTIONS 0;
+# not ours to change) can stall that shrink for an hour. The hold goes to
+# the waker's loopback-only listener through a port-forward, lasts
+# DEPLOY_HOLD_TTL, is renewed in the background while the run lasts and
+# released on exit; a run that dies leaves a hold that expires by itself.
+# Then it waits up to DEPLOY_HOLD_WAIT minutes for the workload pool's nodes.
+# Without the waker (no pool split) it does nothing; idempotent.
+DEPLOY_HOLD_TTL=${DEPLOY_HOLD_TTL:-90m}
+DEPLOY_HOLD_WAIT=${DEPLOY_HOLD_WAIT:-20}
+HOLD_HOLDER=$(printf '%s' "${GITHUB_RUN_ID:+github-$GITHUB_RUN_ID-}$(hostname 2>/dev/null || echo host)-$$" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-90)
+HOLD_RENEWER=""
+has_waker() {
+  kubectl -n "$NAMESPACE" get deploy workbench-web -o jsonpath='{.spec.template.spec.containers[*].name}' 2>/dev/null \
+    | grep -qw waker
+}
+deploy_hold() {
+  [[ -z $HOLD_RENEWER ]] || return 0
+  has_waker || return 0
+  local view
+  if ! view=$(waker_hold POST "for=$DEPLOY_HOLD_TTL&holder=$HOLD_HOLDER"); then
+    # A waker from before holds: at least reset its idle clock.
+    echo "  warning: the waker takes no deploy holds (an older image?); telling it about this run instead" >&2
+    waker_activity
+    return 0
+  fi
+  echo "  holding off the waker's pauses for this run ($HOLD_HOLDER, $DEPLOY_HOLD_TTL, renewed while it runs)"
+  local parent=$$ ttl=$DEPLOY_HOLD_TTL holder=$HOLD_HOLDER
+  (
+    trap - EXIT
+    while :; do
+      for _ in $(seq 1 60); do sleep 10; kill -0 "$parent" 2>/dev/null || exit 0; done
+      waker_hold POST "for=$ttl&holder=$holder" >/dev/null 2>&1 ||
+        echo "  warning: could not renew the deploy hold; it lasts $ttl from the last renewal" >&2
+    done
+  ) &
+  HOLD_RENEWER=$!
+  trap release_hold EXIT
+  wait_workload_pool "$view"
+}
+release_hold() {
+  [[ -n $HOLD_RENEWER ]] || return 0
+  kill "$HOLD_RENEWER" 2>/dev/null || true
+  wait "$HOLD_RENEWER" 2>/dev/null || true
+  HOLD_RENEWER=""
+  if waker_hold DELETE "holder=$HOLD_HOLDER" >/dev/null 2>&1; then
+    echo "  released the deploy hold"
+  else
+    echo "  warning: could not release the deploy hold; it expires by itself within $DEPLOY_HOLD_TTL" >&2
+  fi
+}
+# waker_hold METHOD QUERY calls the waker's hold listener (loopback 8082 in
+# the web pod) through a port-forward on a free local port and prints its
+# JSON answer, the waker's view.
+waker_hold() {
+  local log port out i
+  log=$(mktemp)
+  kubectl -n "$NAMESPACE" port-forward deploy/workbench-web :8082 >"$log" 2>&1 &
+  local pf=$!
+  for i in $(seq 1 20); do
+    port=$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9]*\) .*/\1/p' "$log" | head -1)
+    if [[ -n $port ]] && out=$(curl -fsS -X "$1" "http://127.0.0.1:$port/hold?$2" 2>/dev/null); then
+      kill "$pf" 2>/dev/null || true; wait "$pf" 2>/dev/null || true; rm -f "$log"
+      printf '%s\n' "$out"
+      return 0
+    fi
+    kill -0 "$pf" 2>/dev/null || break
+    sleep 1
+  done
+  kill "$pf" 2>/dev/null || true; wait "$pf" 2>/dev/null || true
+  cat "$log" >&2; rm -f "$log"
+  return 1
+}
+# wait_workload_pool waits until the workload pool has the waker's running
+# size of Ready nodes (from its view, $1), or fails with what it sees.
+wait_workload_pool() {
+  local want ready=0 i
+  want=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["poolSize"])' <<<"$1" 2>/dev/null) || want=$WORKLOAD_NODES
+  for ((i = 0; i < DEPLOY_HOLD_WAIT * 6; i++)); do
+    ready=$(kubectl get nodes -l "cloud.google.com/gke-nodepool=$WORKLOAD_POOL" \
+      -o jsonpath='{range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' 2>/dev/null | grep -c '^True$' || true)
+    if (( ready >= want )); then
+      (( i == 0 )) || echo "  $WORKLOAD_POOL pool: $ready nodes Ready"
+      return 0
+    fi
+    (( i == 0 )) && echo "  waiting for the $WORKLOAD_POOL pool: $ready of $want nodes Ready (up to $DEPLOY_HOLD_WAIT minutes)"
+    sleep 10
+  done
+  echo "The waker's view:" >&2
+  waker_hold GET "" >&2 || true
+  kubectl -n "$NAMESPACE" logs deploy/workbench-web -c waker --tail=20 >&2 2>/dev/null || true
+  echo "Running cluster operations:" >&2
+  gc container operations list --zone "$ZONE" --filter "status=RUNNING" \
+    --format 'table(name,operationType,targetLink.basename(),startTime)' >&2 2>/dev/null || true
+  die "the $WORKLOAD_POOL pool has $ready of $want nodes Ready after $DEPLOY_HOLD_WAIT minutes (a pause may be stuck draining; see up.sh status)"
+}
+
 # phase_backup dumps every database in kagent's bundled PostgreSQL (roles
 # included) to a private, versioned bucket in the project, then reads the
 # object back and checks it: gzip intact, pg_dumpall's closing line present.
 # The dump is never printed.
 phase_backup() {
   kubeconfig
+  deploy_hold
   local bucket="gs://${PROJECT_ID}-workbench-backups"
   local obj; obj="$bucket/postgres/kagent-postgresql-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
   local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name 2>/dev/null | head -1)
   [[ -n $pg ]] || pg=$(kubectl -n "$NAMESPACE" get pod -o name | grep postgresql | head -1)
   [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
-  # The waker pauses the workload pool after an idle hour and counts only
-  # traffic, not a resize by hand: tell it about this run (which also starts
-  # the pool if paused), then dump once the database is ready.
-  waker_activity
+  # deploy_hold (above) started the pool if paused and waited for its
+  # nodes; dump once the database is ready.
   kubectl -n "$NAMESPACE" wait --for=condition=Ready "$pg" --timeout 10m >/dev/null \
     || die "${pg#pod/} is not ready (is the workload pool paused? run resume)"
 
@@ -2329,5 +2443,5 @@ case ${1:-} in
   status) phase_status ;;
   backup) phase_backup ;;
   down) phase_down ;;
-  *) sed -n '2,62p' "$0"; exit 2 ;;
+  *) sed -n '2,68p' "$0"; exit 2 ;;
 esac

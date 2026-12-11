@@ -139,6 +139,32 @@ That backend has its own Cloud Armor policy, `workbench-ingest`: the
 sources' egress ranges from `WORKBENCH_INGEST_RANGES`, or any address when
 it is not set (each delivery is still authenticated by its secret).
 
+### The waker and deploy runs
+
+A `backup` run once started 8 seconds before the waker began a pause. GKE
+runs one operation per cluster at a time, so it refused the wake-up while
+the shrink ran, and the shrink stalled for an hour: the platform's
+disruption budgets in `ate-system` (`ate-api-server`, `ate-idp-server`,
+ALLOWED DISRUPTIONS 0) never let the drain through. Those budgets belong to
+the platform and we leave them as they are; instead a run holds off pauses:
+
+- Every phase that uses the cluster (all but `infra`, `images`, `resize`,
+  `pause`, `resume`, `status`, `down` and the GitLab-only phases) takes a
+  **deploy hold** right after writing the kubeconfig: `POST /hold` on the
+  waker's own listener, loopback 8082 in the web pod (not the Service),
+  through a port-forward. While any hold is current the waker starts no
+  pause and starts the pool if it is paused or pausing.
+- The run then waits up to `DEPLOY_HOLD_WAIT` minutes (20) for the workload
+  pool's nodes to be Ready, and otherwise stops with the waker's view
+  (`GET /hold`), its log and the running cluster operations.
+- A hold lasts `DEPLOY_HOLD_TTL` (90m, at most 4h), is renewed every 10
+  minutes while the run lasts, and is released when it exits; a run that
+  dies leaves one that expires by itself. The idle hour counts from the
+  release.
+- The waker also starts no pause while GKE reports the cluster or the pool
+  busy (`RECONCILING`, an operation running), and logs why.
+- A waker image from before holds is only told about the run, as before.
+
 ### By hand
 
 - Point each source at `https://<host>/hooks/ingest/<source>` with the
