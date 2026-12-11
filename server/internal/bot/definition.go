@@ -1,8 +1,11 @@
 package bot
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -82,16 +85,161 @@ type Milestone struct {
 	Title string `json:"title"`
 }
 
-// ParseDefinition reads a YAML or JSON bot definition.
+// ValidationError lists every problem found in a bot definition, so a
+// person fixes them all in one go rather than one per attempt. Each problem
+// names the field as the document spells it (spec.agent,
+// spec.schedules[0].cron). It is ErrInvalid.
+type ValidationError struct {
+	Problems []string
+}
+
+func (e *ValidationError) Error() string {
+	if len(e.Problems) == 1 {
+		return "the bot definition has a problem:\n- " + e.Problems[0]
+	}
+	return fmt.Sprintf("the bot definition has %d problems:\n- %s", len(e.Problems), strings.Join(e.Problems, "\n- "))
+}
+
+// Is makes a ValidationError ErrInvalid.
+func (e *ValidationError) Is(target error) bool { return target == ErrInvalid }
+
+func invalidDefinition(problems []string) error {
+	if len(problems) == 0 {
+		return nil
+	}
+	return &ValidationError{Problems: problems}
+}
+
+// ParseDefinition reads a YAML or JSON bot definition. It reports every
+// problem it can find at once: unknown fields, values of the wrong type, the
+// wrong apiVersion or kind. The definition's values are checked by
+// validate, which Import runs on what this returns.
 func ParseDefinition(b []byte) (Definition, error) {
-	var d Definition
-	if err := yaml.UnmarshalStrict(b, &d); err != nil {
-		return d, fmt.Errorf("%w: %v", ErrInvalid, err)
+	d, problems, _ := parseDefinition(b)
+	return d, invalidDefinition(problems)
+}
+
+// parseDefinition returns what it could read of a definition and the
+// problems it found. read is false when the document could not be read at
+// all, so there are no fields to check further.
+func parseDefinition(b []byte) (d Definition, problems []string, read bool) {
+	if strings.TrimSpace(string(b)) == "" {
+		return d, []string{"the document is empty: paste an exported bot (apiVersion " + APIVersion + ", kind " + KindBot + ")"}, false
 	}
-	if d.APIVersion != APIVersion || d.Kind != KindBot {
-		return d, fmt.Errorf("%w: expected apiVersion %s and kind %s", ErrInvalid, APIVersion, KindBot)
+	j, err := yaml.YAMLToJSON(b)
+	if err != nil {
+		return d, []string{fmt.Sprintf("the document is not valid YAML or JSON: %v", err)}, false
 	}
-	return d, nil
+	var raw any
+	if err := json.Unmarshal(j, &raw); err != nil {
+		return d, []string{fmt.Sprintf("the document is not valid YAML or JSON: %v", err)}, false
+	}
+	if _, ok := raw.(map[string]any); !ok {
+		return d, []string{"the document must be a mapping with apiVersion, kind, metadata and spec"}, false
+	}
+	problems = unknownFields(raw, reflect.TypeOf(d), "")
+	if err := json.Unmarshal(j, &d); err != nil {
+		var te *json.UnmarshalTypeError
+		if errors.As(err, &te) && te.Field != "" {
+			problems = append(problems, fmt.Sprintf("%s: expected %s, not %s", te.Field, typeName(te.Type), te.Value))
+		} else {
+			problems = append(problems, err.Error())
+		}
+	}
+	if d.APIVersion != APIVersion {
+		problems = append(problems, fmt.Sprintf("apiVersion: must be %s (got %q)", APIVersion, d.APIVersion))
+	}
+	if d.Kind != KindBot {
+		problems = append(problems, fmt.Sprintf("kind: must be %s (got %q)", KindBot, d.Kind))
+	}
+	return d, problems, true
+}
+
+var unmarshaler = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
+
+// unknownFields lists the fields of v that t has no place for, with the
+// fields t does have, so a misspelt name is easy to fix.
+func unknownFields(v any, t reflect.Type, at string) []string {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if reflect.PointerTo(t).Implements(unmarshaler) {
+		return nil
+	}
+	join := func(name string) string {
+		if at == "" {
+			return name
+		}
+		return at + "." + name
+	}
+	var out []string
+	switch t.Kind() {
+	case reflect.Struct:
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil // a type error, which decoding reports
+		}
+		fields := map[string]reflect.Type{}
+		var names []string
+		for i := 0; i < t.NumField(); i++ {
+			name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+			if name == "" || name == "-" {
+				continue
+			}
+			fields[name] = t.Field(i).Type
+			names = append(names, name)
+		}
+		keys := make([]string, 0, len(m))
+		for k := range m {
+			keys = append(keys, k)
+		}
+		slices.Sort(keys)
+		for _, k := range keys {
+			ft, ok := fields[k]
+			if !ok {
+				out = append(out, fmt.Sprintf("%s: unknown field (fields here: %s)", join(k), strings.Join(names, ", ")))
+				continue
+			}
+			out = append(out, unknownFields(m[k], ft, join(k))...)
+		}
+	case reflect.Slice:
+		l, ok := v.([]any)
+		if !ok {
+			return nil
+		}
+		for i, e := range l {
+			out = append(out, unknownFields(e, t.Elem(), fmt.Sprintf("%s[%d]", at, i))...)
+		}
+	case reflect.Map:
+		if t.Elem().Kind() == reflect.Interface {
+			return nil // free-form, such as a heartbeat's config
+		}
+		m, ok := v.(map[string]any)
+		if !ok {
+			return nil
+		}
+		for k, e := range m {
+			out = append(out, unknownFields(e, t.Elem(), join(k))...)
+		}
+	}
+	return out
+}
+
+// typeName says what a Go type is in a document's terms.
+func typeName(t reflect.Type) string {
+	switch t.Kind() {
+	case reflect.String:
+		return "text"
+	case reflect.Slice:
+		return "a list of " + strings.TrimPrefix(typeName(t.Elem()), "a ")
+	case reflect.Struct, reflect.Map:
+		return "a mapping"
+	case reflect.Bool:
+		return "true or false"
+	case reflect.Int, reflect.Int64, reflect.Float64:
+		return "a number"
+	}
+	return t.String()
 }
 
 // Marshal renders a definition as YAML.
@@ -178,87 +326,99 @@ func Forbidden(tool string) bool {
 	return slices.ContainsFunc(forbiddenTools, func(p string) bool { ok, _ := path.Match(p, t); return ok })
 }
 
-// validate checks a bot record's definition fields.
-func validate(b store.Bot) error {
+// validate checks a bot record's definition fields and reports every
+// problem at once, naming each field as a definition document does.
+func validate(b store.Bot) error { return invalidDefinition(problemsOf(b)) }
+
+func problemsOf(b store.Bot) []string {
 	var errs []string
 	add := func(f string, a ...any) { errs = append(errs, fmt.Sprintf(f, a...)) }
-	if !nameRE.MatchString(b.Name) {
-		add("name must be 3-40 lowercase letters, digits and dashes, starting with a letter")
+	switch {
+	case b.Name == "":
+		add("metadata.name: required: 3-40 lowercase letters, digits and dashes, starting with a letter")
+	case !nameRE.MatchString(b.Name):
+		add("metadata.name: %q must be 3-40 lowercase letters, digits and dashes, starting with a letter", b.Name)
 	}
-	if g := strings.TrimSpace(b.Goal); g == "" || len(g) > 4000 {
-		add("goal must be 1-4000 characters")
+	if len(b.DisplayName) > 80 {
+		add("metadata.displayName: at most 80 characters")
 	}
-	if !refRE.MatchString(b.AgentRef) {
-		add("agent must be a kagent Agent as namespace/name")
+	switch g := strings.TrimSpace(b.Goal); {
+	case g == "":
+		add("spec.goal: required: what the bot is for, in a sentence or two")
+	case len(g) > 4000:
+		add("spec.goal: at most 4000 characters")
 	}
-	if len(b.DisplayName) > 80 || len(b.Model) > 200 {
-		add("display name or model is too long")
+	switch {
+	case b.AgentRef == "":
+		add("spec.agent: required: the kagent Agent it runs as, as namespace/name")
+	case !refRE.MatchString(b.AgentRef):
+		add("spec.agent: %q must be a kagent Agent as namespace/name", b.AgentRef)
 	}
-	for _, t := range b.Triggers {
+	if len(b.Model) > 200 {
+		add("spec.model: at most 200 characters")
+	}
+	for i, t := range b.Triggers {
 		if !triggerRE.MatchString(t) {
-			add("trigger %q is not a routing target name", t)
+			add("spec.triggers[%d]: %q is not a routing target name", i, t)
 		}
 	}
 	seen := map[string]bool{}
-	for _, s := range b.Schedules {
+	for i, s := range b.Schedules {
 		if s.Name == "" || seen[s.Name] {
-			add("every schedule needs a unique name")
+			add("spec.schedules[%d].name: every schedule needs a unique name", i)
 		}
 		seen[s.Name] = true
 		if len(strings.Fields(s.Cron)) != 5 {
-			add("schedule %q: cron must have five fields", s.Name)
+			add("spec.schedules[%d].cron: %q must have five fields (minute hour day month weekday)", i, s.Cron)
 		}
 		if s.TimeZone != "" {
 			if _, err := time.LoadLocation(s.TimeZone); err != nil {
-				add("schedule %q: unknown time zone %q", s.Name, s.TimeZone)
+				add("spec.schedules[%d].timeZone: unknown time zone %q", i, s.TimeZone)
 			}
 		}
 		if strings.TrimSpace(s.Prompt) == "" {
-			add("schedule %q needs a prompt", s.Name)
+			add("spec.schedules[%d].prompt: required", i)
 		}
 	}
 	if h := b.Heartbeat; h != nil {
 		if h.Interval.D() < heartbeat.MinInterval {
-			add("heartbeat interval must be at least %s", heartbeat.MinInterval)
+			add("spec.heartbeat.interval: must be at least %s", heartbeat.MinInterval)
 		}
 		if err := heartbeat.ValidateConfig(h.Watcher, h.Config); err != nil {
-			add("heartbeat: %v", err)
+			add("spec.heartbeat: %v", err)
 		}
 	}
 	ids := map[string]bool{}
-	for _, m := range b.Milestones {
+	for i, m := range b.Milestones {
 		if m.ID == "" || ids[m.ID] || strings.TrimSpace(m.Title) == "" {
-			add("every milestone needs a unique id and a title")
+			add("spec.milestones[%d]: every milestone needs a unique id and a title", i)
 		}
 		ids[m.ID] = true
 		if m.Status != MilestoneOpen && m.Status != MilestoneDone {
-			add("milestone %q: status must be open or done", m.ID)
+			add("spec.milestones[%d]: status must be open or done", i)
 		}
 	}
 	switch b.MemoryScope {
 	case MemoryBot, MemoryCrew, MemoryNone:
 	default:
-		add("memory scope must be bot, crew or none")
+		add("spec.memoryScope: %q must be bot, crew or none", b.MemoryScope)
 	}
 	servers := map[string]bool{}
-	for _, g := range b.ToolGrants {
+	for i, g := range b.ToolGrants {
 		if g.Server == "" || servers[g.Server] {
-			add("every tool grant needs its own server")
+			add("spec.toolGrants[%d].server: every tool grant needs its own server", i)
 		}
 		servers[g.Server] = true
 		if len(g.Tools) == 0 {
-			add("grant for %s must list its tools: a bot never gets a whole server", g.Server)
+			add("spec.toolGrants[%d].tools: list the tools of %s: a bot never gets a whole server", i, g.Server)
 		}
 		for _, t := range g.Tools {
 			if !toolRE.MatchString(t) {
-				add("tool %q must be an exact tool name", t)
+				add("spec.toolGrants[%d].tools: %q must be an exact tool name", i, t)
 			} else if Forbidden(t) {
-				add("bots may not hold %s: bots never merge, approve, deploy, change access or delete", t)
+				add("spec.toolGrants[%d].tools: bots may not hold %s: bots never merge, approve, deploy, change access or delete", i, t)
 			}
 		}
 	}
-	if len(errs) > 0 {
-		return fmt.Errorf("%w: %s", ErrInvalid, strings.Join(errs, "; "))
-	}
-	return nil
+	return errs
 }

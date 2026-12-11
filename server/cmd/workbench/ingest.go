@@ -117,7 +117,7 @@ func setupIntegrations(cfg *config.Config, in *ingestion, db *store.Store, rec a
 		log.Warn("integrations.allowInsecure is on: Workbench may call http and private addresses (tests only)")
 	}
 	svc := &integration.Service{Store: db, Audit: rec, PublicURL: ic.PublicURL, IntegrationKey: in.integrationKey, Sealer: sealer,
-		Guard: integration.Guard{AllowedHosts: ic.AllowedHosts, AllowInsecure: ic.AllowInsecure}, Log: log}
+		Guard: integration.Guard{AllowedHosts: ic.AllowedHosts, AllowInsecure: ic.AllowInsecure}, Publisher: in.queue, Log: log}
 	in.workers = append(in.workers, &integration.Pollers{Service: svc, Publisher: in.queue, Log: log})
 	return svc, nil
 }

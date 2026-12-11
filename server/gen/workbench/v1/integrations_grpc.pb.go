@@ -27,6 +27,7 @@ const (
 	IntegrationService_RotateWebhookSecret_FullMethodName = "/workbench.v1.IntegrationService/RotateWebhookSecret"
 	IntegrationService_GetWebhookSetup_FullMethodName     = "/workbench.v1.IntegrationService/GetWebhookSetup"
 	IntegrationService_TestIntegration_FullMethodName     = "/workbench.v1.IntegrationService/TestIntegration"
+	IntegrationService_SendSampleWorkItem_FullMethodName  = "/workbench.v1.IntegrationService/SendSampleWorkItem"
 	IntegrationService_DeleteIntegration_FullMethodName   = "/workbench.v1.IntegrationService/DeleteIntegration"
 )
 
@@ -61,8 +62,15 @@ type IntegrationServiceClient interface {
 	// and records that it was shown.
 	GetWebhookSetup(ctx context.Context, in *GetWebhookSetupRequest, opts ...grpc.CallOption) (*GetWebhookSetupResponse, error)
 	// TestIntegration checks the stored credential against the source and,
-	// where the source can, asks it to send a test delivery.
+	// where the source can, asks it to send a test delivery. Checks that do
+	// not apply (no token: manual setup) are skipped, not failed.
 	TestIntegration(ctx context.Context, in *TestIntegrationRequest, opts ...grpc.CallOption) (*TestIntegrationResponse, error)
+	// SendSampleWorkItem publishes a synthetic work item, marked as a sample,
+	// through the same queue, routing rules and default bot as a real
+	// delivery on this integration's address, so the path can be tried
+	// without the source. Managers only; audited. It does not turn the
+	// integration Connected.
+	SendSampleWorkItem(ctx context.Context, in *SendSampleWorkItemRequest, opts ...grpc.CallOption) (*SendSampleWorkItemResponse, error)
 	// DeleteIntegration stops accepting its deliveries, removes a webhook
 	// Workbench added (best effort) and forgets the credential. Work items it
 	// brought in stay.
@@ -157,6 +165,16 @@ func (c *integrationServiceClient) TestIntegration(ctx context.Context, in *Test
 	return out, nil
 }
 
+func (c *integrationServiceClient) SendSampleWorkItem(ctx context.Context, in *SendSampleWorkItemRequest, opts ...grpc.CallOption) (*SendSampleWorkItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendSampleWorkItemResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_SendSampleWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *integrationServiceClient) DeleteIntegration(ctx context.Context, in *DeleteIntegrationRequest, opts ...grpc.CallOption) (*DeleteIntegrationResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteIntegrationResponse)
@@ -198,8 +216,15 @@ type IntegrationServiceServer interface {
 	// and records that it was shown.
 	GetWebhookSetup(context.Context, *GetWebhookSetupRequest) (*GetWebhookSetupResponse, error)
 	// TestIntegration checks the stored credential against the source and,
-	// where the source can, asks it to send a test delivery.
+	// where the source can, asks it to send a test delivery. Checks that do
+	// not apply (no token: manual setup) are skipped, not failed.
 	TestIntegration(context.Context, *TestIntegrationRequest) (*TestIntegrationResponse, error)
+	// SendSampleWorkItem publishes a synthetic work item, marked as a sample,
+	// through the same queue, routing rules and default bot as a real
+	// delivery on this integration's address, so the path can be tried
+	// without the source. Managers only; audited. It does not turn the
+	// integration Connected.
+	SendSampleWorkItem(context.Context, *SendSampleWorkItemRequest) (*SendSampleWorkItemResponse, error)
 	// DeleteIntegration stops accepting its deliveries, removes a webhook
 	// Workbench added (best effort) and forgets the credential. Work items it
 	// brought in stay.
@@ -237,6 +262,9 @@ func (UnimplementedIntegrationServiceServer) GetWebhookSetup(context.Context, *G
 }
 func (UnimplementedIntegrationServiceServer) TestIntegration(context.Context, *TestIntegrationRequest) (*TestIntegrationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method TestIntegration not implemented")
+}
+func (UnimplementedIntegrationServiceServer) SendSampleWorkItem(context.Context, *SendSampleWorkItemRequest) (*SendSampleWorkItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendSampleWorkItem not implemented")
 }
 func (UnimplementedIntegrationServiceServer) DeleteIntegration(context.Context, *DeleteIntegrationRequest) (*DeleteIntegrationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteIntegration not implemented")
@@ -406,6 +434,24 @@ func _IntegrationService_TestIntegration_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IntegrationService_SendSampleWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendSampleWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).SendSampleWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_SendSampleWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).SendSampleWorkItem(ctx, req.(*SendSampleWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _IntegrationService_DeleteIntegration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(DeleteIntegrationRequest)
 	if err := dec(in); err != nil {
@@ -462,6 +508,10 @@ var IntegrationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "TestIntegration",
 			Handler:    _IntegrationService_TestIntegration_Handler,
+		},
+		{
+			MethodName: "SendSampleWorkItem",
+			Handler:    _IntegrationService_SendSampleWorkItem_Handler,
 		},
 		{
 			MethodName: "DeleteIntegration",

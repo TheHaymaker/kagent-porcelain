@@ -17,7 +17,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
-import { CredentialFields, KindIcon, TestResults, WebhookSetupView } from "./parts";
+import { CredentialFields, KindIcon, SendSample, TestResults, WebhookSetupView } from "./parts";
 
 type Source = "url" | IntegrationKind.CLOUD_MONITORING | IntegrationKind.GRAFANA;
 type Step = 1 | 2 | 3 | "result";
@@ -369,7 +369,8 @@ export function AddResult({ created, onClose }: { created: CreateIntegrationResp
             </Button>
           </div>
           {testError && <ErrorBanner message={testError} />}
-          {test && <TestResults ok={test.ok} results={test.results} />}
+          {test && <TestResults test={test} />}
+          <SendSample integration={i} />
         </>
       ) : (
         <>
@@ -386,6 +387,7 @@ export function AddResult({ created, onClose }: { created: CreateIntegrationResp
             {i.name} turns <strong>Connected</strong> when the first delivery arrives. You can show this again from the integration's page.
           </p>
           <WebhookSetupView setup={setup} source={source} />
+          <SendSample integration={i} />
         </>
       )}
       <footer className="wizard-footer">

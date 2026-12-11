@@ -59,7 +59,7 @@ func (s *Service) setup(i store.Integration) Setup {
 			fmt.Sprintf("In GitLab, open the project %s, then Settings > Webhooks, and select Add new webhook.", i.Target),
 			"URL: paste the address above.",
 			"Secret token: paste the secret above.",
-			"Trigger: tick Pipeline events and Merge request events; leave the rest off.",
+			"Trigger: tick Pipeline events, Merge request events and Issues events; leave the rest off.",
 			"SSL verification: leave Enable SSL verification ticked.",
 			"Select Add webhook, then Test > Pipeline events. The integration turns Connected when the delivery arrives.",
 		}

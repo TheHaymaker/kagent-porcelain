@@ -167,6 +167,28 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 		t.Fatalf("starts %+v", st.Calls)
 	}
 
+	// A sample is routed and started like a delivery, but does not turn a
+	// waiting integration connected.
+	fresh, err := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationJira, Name: "PLAT", BaseURL: "https://acme.atlassian.net",
+		Target: "PLAT", CrewID: crew.ID, DefaultBot: "triage", Enabled: true, CreatedBy: "pat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sample := WorkItem{Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "PLAT-SAMPLE", DedupeKey: "sample:" + fresh.ID + ":1",
+		ThreadKey: "sample:" + fresh.ID + ":1", Title: "[Sample] PLAT", ReceivedAt: fixed, IntegrationID: fresh.ID, IntegrationGeneration: 1, Sample: true}
+	if err := c.Handle(ctx, sample); err != nil {
+		t.Fatal(err)
+	}
+	if last := st.Calls[len(st.Calls)-1]; last.Item.ExternalID != "PLAT-SAMPLE" || last.Bot != "triage" || last.Rule != "integration:"+fresh.ID {
+		t.Fatalf("sample start %+v", last)
+	}
+	if got, _ := s.GetIntegration(ctx, fresh.ID); got.Status != store.IntegrationWaiting || !got.LastDeliveryAt.IsZero() {
+		t.Fatalf("a sample stamped the integration: %+v", got)
+	}
+	if err := s.DeleteIntegration(ctx, fresh.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	// A rule still comes first: GitLab work through an integration follows
 	// the ci rule, not the default bot.
 	gl, _ := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationGitLab, Name: "p", BaseURL: "https://gitlab.com", Target: "g/p",
@@ -210,7 +232,7 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 		keys = append(keys, it.ExternalID)
 	}
 	slices.Sort(keys)
-	if !slices.Equal(keys, []string{"OPS-1", "OPS-3"}) {
+	if !slices.Equal(keys, []string{"OPS-1", "OPS-3", "PLAT-SAMPLE"}) {
 		t.Fatalf("accepted %v", keys)
 	}
 	var refused []string

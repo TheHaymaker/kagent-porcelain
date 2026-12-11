@@ -183,7 +183,20 @@ export function opsServices(router: ConnectRouter, world: World): void {
     },
     async importBot(req) {
       const parsed = parseDocument(req.document);
-      if (!parsed.name) throw new ConnectError("That doesn't look like an exported bot: it has no metadata.name.", Code.InvalidArgument);
+      // Like the server, list every problem at once.
+      const problems: string[] = [];
+      if (parsed.apiVersion !== "workbench.dev/v1") problems.push(`apiVersion: must be workbench.dev/v1 (got "${parsed.apiVersion}")`);
+      if (parsed.kind !== "Bot") problems.push(`kind: must be Bot (got "${parsed.kind}")`);
+      if (!parsed.name) problems.push("metadata.name: required: 3-40 lowercase letters, digits and dashes, starting with a letter");
+      else if (!/^[a-z][a-z0-9-]{1,38}[a-z0-9]$/.test(parsed.name))
+        problems.push(`metadata.name: "${parsed.name}" must be 3-40 lowercase letters, digits and dashes, starting with a letter`);
+      if (!parsed.goal) problems.push("spec.goal: required: what the bot is for, in a sentence or two");
+      if (!parsed.agent) problems.push("spec.agent: required: the kagent Agent it runs as, as namespace/name");
+      else if (!/^[a-z0-9-]+\/[a-z0-9-]+$/.test(parsed.agent)) problems.push(`spec.agent: "${parsed.agent}" must be a kagent Agent as namespace/name`);
+      if (problems.length > 0) {
+        const lead = problems.length === 1 ? "the bot definition has a problem:" : `the bot definition has ${problems.length} problems:`;
+        throw new ConnectError([lead, ...problems].join("\n- "), Code.InvalidArgument);
+      }
       const source = ops.bots.find((b) => b.name === parsed.name);
       const taken = ops.bots.some((b) => b.name === parsed.name && b.status !== BotStatus.RETIRED);
       const crewId = req.crewId || ops.crews.find((c) => c.slug === parsed.crew)?.id || source?.crewId || "";
@@ -315,10 +328,31 @@ function scalar(v: unknown): string {
 }
 
 /** Reads what the mock needs from an exported bot: JSON, or our own YAML. */
-export function parseDocument(text: string): { name: string; crew: string; displayName: string; goal: string } {
+export function parseDocument(text: string): {
+  apiVersion: string;
+  kind: string;
+  name: string;
+  crew: string;
+  displayName: string;
+  goal: string;
+  agent: string;
+} {
   try {
-    const doc = JSON.parse(text) as { metadata?: { name?: string; crew?: string }; spec?: { displayName?: string; goal?: string } };
-    return { name: doc.metadata?.name ?? "", crew: doc.metadata?.crew ?? "", displayName: doc.spec?.displayName ?? "", goal: doc.spec?.goal ?? "" };
+    const doc = JSON.parse(text) as {
+      apiVersion?: string;
+      kind?: string;
+      metadata?: { name?: string; crew?: string; displayName?: string };
+      spec?: { displayName?: string; goal?: string; agent?: string };
+    };
+    return {
+      apiVersion: doc.apiVersion ?? "",
+      kind: doc.kind ?? "",
+      name: doc.metadata?.name ?? "",
+      crew: doc.metadata?.crew ?? "",
+      displayName: doc.metadata?.displayName ?? doc.spec?.displayName ?? "",
+      goal: doc.spec?.goal ?? "",
+      agent: doc.spec?.agent ?? "",
+    };
   } catch {
     const field = (key: string) => {
       const m = new RegExp(`^\\s*${key}:\\s*(.+)$`, "m").exec(text);
@@ -330,6 +364,14 @@ export function parseDocument(text: string): { name: string; crew: string; displ
         return raw;
       }
     };
-    return { name: field("name"), crew: field("crew"), displayName: field("displayName"), goal: field("goal") };
+    return {
+      apiVersion: field("apiVersion"),
+      kind: field("kind"),
+      name: field("name"),
+      crew: field("crew"),
+      displayName: field("displayName"),
+      goal: field("goal"),
+      agent: field("agent"),
+    };
   }
 }

@@ -3,7 +3,7 @@
  * server's permission rules: what each role is offered on screen.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { create } from "@bufbuild/protobuf";
 import type { ReactElement } from "react";
@@ -16,7 +16,12 @@ import { resetMockWorld } from "@/mock/world";
 import { applyPersona } from "@/mock/persona";
 import { useServices } from "@/test/render";
 import { BotDetailPage } from "./BotDetailPage";
+import { BotsPage } from "./BotsPage";
 import { WorkItemDetailPage } from "./WorkItemDetailPage";
+import { WorkItemsPage } from "./WorkItemsPage";
+import { SchedulesPage } from "./SchedulesPage";
+import { api } from "@/api/clients";
+import { normaliseConfig, setConfig } from "@/config";
 import { VerifyChain } from "./VerifyChain";
 
 afterEach(() => {
@@ -54,6 +59,104 @@ describe("bot detail", () => {
     expect(await screen.findByRole("button", { name: "Export" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+  });
+});
+
+describe("bot import", () => {
+  it("shows an example and lists every problem with a document at once", async () => {
+    renderAs("requester", "/bots", "/bots", <BotsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Import a bot/ }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    fireEvent.click(within(dialog).getByText("See an example"));
+    expect(within(dialog).getByText(/apiVersion: workbench.dev\/v1/)).toBeInTheDocument();
+
+    const box = within(dialog).getByLabelText(/Exported bot/);
+    fireEvent.change(box, { target: { value: "apiVersion: v0\nkind: Robot\nmetadata:\n  name: X\n" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import as draft", hidden: true }));
+    const alert = await within(dialog).findByRole("alert");
+    const items = within(alert).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([
+      expect.stringMatching(/^apiVersion: must be workbench.dev\/v1/),
+      expect.stringMatching(/^kind: must be Bot/),
+      expect.stringMatching(/^metadata.name: "X" must be/),
+      expect.stringMatching(/^spec.goal: required/),
+      expect.stringMatching(/^spec.agent: required/),
+    ]);
+    expect(alert).toHaveTextContent("the bot definition has 5 problems. Fix these, then import again:");
+
+    // The example imports as it stands.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use this example", hidden: true }));
+    expect((box as HTMLTextAreaElement).value).toContain("agent: crew-pilot/ticket-triager");
+    const imported = vi.spyOn(api.bots, "importBot");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import as draft", hidden: true }));
+    await waitFor(() => expect(imported).toHaveBeenCalled());
+    await expect(imported.mock.results[0]!.value).resolves.toMatchObject({ bot: { name: expect.stringMatching(/^ticket-triager/) } });
+  });
+});
+
+describe("schedules", () => {
+  it("creates, pauses and deletes through Workbench, so each change shows in Activity", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    setConfig(normaliseConfig({ defaultAgent: "workbench/builder", mock: true }));
+    renderAs("requester", "/schedules", "/schedules", <SchedulesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "New schedule" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("What should the builder do each time?"), { target: { value: "List stale merge requests." } });
+    fireEvent.change(within(dialog).getByLabelText("Name (optional)"), { target: { value: "Stale MRs" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create schedule", hidden: true }));
+    expect(await screen.findByRole("heading", { name: "Stale MRs" })).toBeInTheDocument();
+    const row = screen.getByRole("heading", { name: "Stale MRs" }).closest("article")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Pause" }));
+    expect(await within(row).findByRole("button", { name: "Resume" })).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Resume" }));
+    expect(await within(row).findByRole("button", { name: "Pause" })).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Delete Stale MRs" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Stale MRs" })).toBeNull());
+    const types = (await api.audit.listAuditEvents({ typePrefix: "schedule." })).events.map((e) => e.type);
+    expect(types).toEqual(expect.arrayContaining(["schedule.created", "schedule.paused", "schedule.resumed", "schedule.deleted"]));
+  });
+
+  it("sends a bot's schedule to the bot", async () => {
+    const world = resetMockWorld(0);
+    applyPersona(world, "requester");
+    const run = world.schedules[0]!;
+    world.schedules.push({ ...run, id: "sr_weekly-bumps", config: { ...run.config!, name: "weekly-bumps" } });
+    setApiTransport(createMockTransport(world));
+    const me = create(GetMeResponseSchema, { person: world.me, roles: world.roles });
+    render(
+      <StaticAuthProvider me={me}>
+        <MemoryRouter initialEntries={["/schedules"]}>
+          <Routes>
+            <Route path="/schedules" element={<SchedulesPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StaticAuthProvider>,
+    );
+    const row = (await screen.findByRole("heading", { name: "weekly-bumps" })).closest("article")!;
+    expect(await within(row).findByRole("link", { name: "dependency-maintainer" })).toHaveAttribute("href", "/bots/bot_deps");
+    expect(within(row).queryByRole("button", { name: "Pause" })).toBeNull();
+    expect(within(row).queryByRole("button", { name: /Delete/ })).toBeNull();
+    await expect(api.scheduleChanges.updateSchedule({ scheduleId: "sr_weekly-bumps", updateMask: ["paused"], config: { paused: true } })).rejects.toThrow(
+      /belongs to bot dependency-maintainer/,
+    );
+  });
+});
+
+describe("work items", () => {
+  it("sends a sample item through an integration the person manages, and lists it", async () => {
+    renderAs("requester", "/work-items", "/work-items", <WorkItemsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send a sample item" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    // She maintains Finance's integrations; Data's she only sees.
+    const choice = await within(dialog).findByLabelText("Integration");
+    const names = within(choice).getAllByRole("option", { hidden: true }).map((o) => o.textContent);
+    expect(names.some((n) => n?.startsWith("finance/invoice-reminders"))).toBe(true);
+    expect(names.some((n) => n?.startsWith("data/pipelines"))).toBe(false);
+    fireEvent.change(choice, { target: { value: "int_fin_gitlab" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send a sample event" }));
+    expect(await within(dialog).findByText(/Sample sent:/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /close/i, hidden: true }));
+    expect(await screen.findByRole("link", { name: "[Sample] Test issue in acme/finance/invoice-reminders from Workbench" })).toBeInTheDocument();
   });
 });
 

@@ -3,7 +3,7 @@
  * status is called on screen, and how a parsed URL is described.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import { IntegrationKind, IntegrationStatus, type ParseIntegrationURLResponse } from "@/gen/workbench/v1/integrations_pb";
+import { IntegrationCheckState, IntegrationKind, IntegrationStatus, type ParseIntegrationURLResponse, type TestIntegrationResponse } from "@/gen/workbench/v1/integrations_pb";
 import type { Tone } from "@/lib/format";
 
 export const KIND_LABEL: Record<IntegrationKind, string> = {
@@ -93,3 +93,35 @@ export function isNotSetUp(err: unknown): boolean {
 export function masked(secret: string): string {
   return "•".repeat(Math.min(Math.max(secret.length, 8), 24));
 }
+
+/** A test's result as shown: a tone, a heading and one line per check. */
+export interface TestSummary {
+  tone: "success" | "danger" | "info";
+  title: string;
+  checks: { state: IntegrationCheckState; message: string }[];
+}
+
+/**
+ * How a test went. Skipped checks (no token: manual setup) are not failures.
+ * A server that predates check states sends only ok and results.
+ */
+export function summarizeTest(t: Pick<TestIntegrationResponse, "ok" | "results" | "checks" | "outcome">): TestSummary {
+  const checks =
+    t.checks.length > 0
+      ? t.checks.map((c) => ({ state: c.state, message: c.message }))
+      : t.results.map((message) => ({ state: t.ok ? IntegrationCheckState.PASSED : IntegrationCheckState.FAILED, message }));
+  const outcome = t.outcome !== IntegrationCheckState.UNSPECIFIED ? t.outcome : t.ok ? IntegrationCheckState.PASSED : IntegrationCheckState.FAILED;
+  if (outcome === IntegrationCheckState.FAILED) return { tone: "danger", title: "A check failed", checks };
+  if (outcome === IntegrationCheckState.SKIPPED) return { tone: "info", title: "Nothing to check: checks skipped", checks };
+  const skipped = checks.some((c) => c.state === IntegrationCheckState.SKIPPED);
+  return { tone: "success", title: skipped ? "Every check that applies passed" : "Every check passed", checks };
+}
+
+/** The work item source an integration's deliveries arrive as. */
+export const WORK_ITEM_SOURCE: Record<IntegrationKind, string> = {
+  [IntegrationKind.UNSPECIFIED]: "",
+  [IntegrationKind.GITLAB]: "gitlab",
+  [IntegrationKind.JIRA]: "jira",
+  [IntegrationKind.CLOUD_MONITORING]: "cloudmonitoring",
+  [IntegrationKind.GRAFANA]: "grafana",
+};

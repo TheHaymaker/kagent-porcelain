@@ -30,6 +30,7 @@ func TestIntegrationMethodPolicies(t *testing.T) {
 		"/workbench.v1.IntegrationService/UpdateIntegration":   auth.AccessUpdate,
 		"/workbench.v1.IntegrationService/RotateWebhookSecret": auth.AccessUpdate,
 		"/workbench.v1.IntegrationService/TestIntegration":     auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/SendSampleWorkItem":  auth.AccessUpdate,
 		"/workbench.v1.IntegrationService/DeleteIntegration":   auth.AccessDelete,
 	} {
 		if p[m] != want {
@@ -158,8 +159,29 @@ func TestIntegrationsOverAPI(t *testing.T) {
 		t.Fatalf("setup %v %v", setup, err)
 	}
 	test, err := srv.TestIntegration(ctx, &wb.TestIntegrationRequest{Id: ig.Id})
-	if err != nil || !test.Ok || len(test.Results) == 0 {
+	if err != nil || !test.Ok || len(test.Results) == 0 || test.Outcome != wb.IntegrationCheckState_INTEGRATION_CHECK_STATE_PASSED ||
+		len(test.Checks) != len(test.Results) || test.Checks[0].State != wb.IntegrationCheckState_INTEGRATION_CHECK_STATE_PASSED {
 		t.Fatalf("test %v %v", test, err)
+	}
+	// Cloud Monitoring has nothing to check: skipped, not failed.
+	skipped, err := srv.TestIntegration(ctx, &wb.TestIntegrationRequest{Id: cm.Integration.Id})
+	if err != nil || !skipped.Ok || skipped.Outcome != wb.IntegrationCheckState_INTEGRATION_CHECK_STATE_SKIPPED ||
+		skipped.Checks[0].State != wb.IntegrationCheckState_INTEGRATION_CHECK_STATE_SKIPPED {
+		t.Fatalf("skipped test %v %v", skipped, err)
+	}
+
+	// A sample needs the queue; it goes through the integration's address.
+	if _, err := srv.SendSampleWorkItem(ctx, &wb.SendSampleWorkItemRequest{Id: ig.Id}); code(err) != codes.FailedPrecondition {
+		t.Fatalf("sample without a queue: %v", err)
+	}
+	q := &ingest.Memory{}
+	srv.Integrations.Publisher = q
+	sample, err := srv.SendSampleWorkItem(ctx, &wb.SendSampleWorkItemRequest{Id: ig.Id})
+	if err != nil || !strings.HasPrefix(sample.Title, integration.SamplePrefix) || sample.DedupeKey == "" || sample.Integration.GetId() != ig.Id {
+		t.Fatalf("sample %v %v", sample, err)
+	}
+	if _, err := srv.SendSampleWorkItem(ctx, &wb.SendSampleWorkItemRequest{Id: cm.Integration.Id}); code(err) != codes.InvalidArgument {
+		t.Fatalf("sample through a turned-off integration: %v", err)
 	}
 	if _, err := srv.DeleteIntegration(ctx, &wb.DeleteIntegrationRequest{Id: ig.Id}); err != nil {
 		t.Fatal(err)

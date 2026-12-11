@@ -1,7 +1,20 @@
 import { useState } from "react";
-import { BellRing, CircleCheck, CircleX, ExternalLink, Eye, EyeOff, GitBranch, Siren, Ticket } from "lucide-react";
-import { IntegrationKind, IntegrationStatus, type IntegrationCredential, type WebhookSetup } from "@/gen/workbench/v1/integrations_pb";
-import { KIND_LABEL, masked, STATUS_LABEL, STATUS_TONE } from "@/integrations/logic";
+import { Link } from "react-router";
+import { BellRing, CircleCheck, CircleMinus, CircleX, ExternalLink, Eye, EyeOff, FlaskConical, GitBranch, Info, Siren, Ticket } from "lucide-react";
+import { api } from "@/api/clients";
+import { friendlyError } from "@/api/errors";
+import {
+  IntegrationCheckState,
+  IntegrationKind,
+  IntegrationStatus,
+  type Integration,
+  type IntegrationCredential,
+  type SendSampleWorkItemResponse,
+  type TestIntegrationResponse,
+  type WebhookSetup,
+} from "@/gen/workbench/v1/integrations_pb";
+import { KIND_LABEL, masked, sourceName, STATUS_LABEL, STATUS_TONE, summarizeTest, WORK_ITEM_SOURCE } from "@/integrations/logic";
+import { ErrorBanner } from "@/ui/States";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { CopyButton } from "@/ui/CopyButton";
@@ -83,24 +96,106 @@ export function WebhookSetupView({ setup, source }: { setup: WebhookSetup; sourc
   );
 }
 
-/** The lines a test returned, each with a tick or a cross. */
-export function TestResults({ ok, results }: { ok: boolean; results: string[] }) {
+const CHECK_ICON: Record<IntegrationCheckState, typeof CircleCheck> = {
+  [IntegrationCheckState.UNSPECIFIED]: CircleCheck,
+  [IntegrationCheckState.PASSED]: CircleCheck,
+  [IntegrationCheckState.FAILED]: CircleX,
+  [IntegrationCheckState.SKIPPED]: CircleMinus,
+};
+const CHECK_WORD: Record<IntegrationCheckState, string> = {
+  [IntegrationCheckState.UNSPECIFIED]: "",
+  [IntegrationCheckState.PASSED]: "Passed",
+  [IntegrationCheckState.FAILED]: "Failed",
+  [IntegrationCheckState.SKIPPED]: "Skipped",
+};
+
+/**
+ * The checks a test ran, each passed, failed or skipped. Skipped checks (no
+ * token: manual setup) are not failures, and the heading says so.
+ */
+export function TestResults({ test }: { test: Pick<TestIntegrationResponse, "ok" | "results" | "checks" | "outcome"> }) {
+  const s = summarizeTest(test);
+  const Icon = s.tone === "danger" ? CircleX : s.tone === "info" ? Info : CircleCheck;
   return (
-    <div className={`banner ${ok ? "banner-success" : "banner-danger"} test-results`} role="status">
-      {ok ? <CircleCheck size={18} aria-hidden /> : <CircleX size={18} aria-hidden />}
+    <div className={`banner banner-${s.tone} test-results`} role="status">
+      <Icon size={18} aria-hidden />
       <div>
         <p>
-          <strong>{ok ? "Every check passed" : "A check failed"}</strong>
+          <strong>{s.title}</strong>
         </p>
         <ul className="test-lines">
-          {results.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
+          {s.checks.map((c) => {
+            const CheckIcon = CHECK_ICON[c.state];
+            return (
+              <li key={c.message} className={`test-line test-line-${CHECK_WORD[c.state].toLowerCase() || "passed"}`}>
+                <CheckIcon size={14} aria-hidden />
+                <span>
+                  {CHECK_WORD[c.state] && <span className="sr-only">{CHECK_WORD[c.state]}: </span>}
+                  {c.message}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </div>
   );
 }
+
+/**
+ * Sends a sample work item through the integration's path (the queue, the
+ * routing rules, the default bot) without the source, and says where to see
+ * it. Managers only; the server records it in the activity log.
+ */
+export function SendSample({ integration, size = "sm" }: { integration: Integration; size?: "sm" | "md" }) {
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<SendSampleWorkItemResponse>();
+  const [error, setError] = useState<string>();
+  const off = integration.status === IntegrationStatus.DISABLED;
+  const send = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setSent(await api.integrations.sendSampleWorkItem({ id: integration.id }));
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="send-sample">
+      <Button
+        size={size}
+        icon={<FlaskConical size={16} />}
+        busy={busy}
+        disabled={off}
+        title={off ? "Turn the integration on first: it refuses deliveries while off." : undefined}
+        onClick={() => void send()}
+      >
+        Send a sample event
+      </Button>
+      {!sent && !error && (
+        <p className="small muted">
+          Publishes a work item marked as a sample through the same path a delivery from {sourceName(integration.kind)} takes: routing rules, then the default bot. Nothing
+          is sent to {sourceName(integration.kind)}.
+        </p>
+      )}
+      {error && <ErrorBanner message={error} />}
+      {sent && (
+        <p className="banner banner-success" role="status">
+          <CircleCheck size={18} aria-hidden />
+          <span>
+            Sample sent: <strong>{sent.title}</strong>. It shows on{" "}
+            <Link to={`/work-items?source=${WORK_ITEM_SOURCE[integration.kind]}`}>Work items</Link> within a few seconds,
+            with where the routing rules sent it.
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 
 /** Email (Jira Cloud only) and token, with what they're used for. */
 export function CredentialFields({

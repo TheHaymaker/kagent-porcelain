@@ -37,6 +37,8 @@ func parseGitLab(body []byte, now time.Time) ([]WorkItem, error) {
 		return parseGitLabPipeline(body, now)
 	case "merge_request":
 		return parseGitLabMergeRequest(body, now)
+	case "issue":
+		return parseGitLabIssue(body, now)
 	}
 	return nil, errIgnored
 }
@@ -149,6 +151,54 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 		w.Links = []string{a.URL}
 	}
 	for _, l := range m.Labels {
+		w.Labels = append(w.Labels, l.Title)
+	}
+	return []WorkItem{w}, nil
+}
+
+// gitlabIssueWork are the issue actions that are work: a new issue, or one
+// opened again. Updates (a label, the assignee, an edit) and closes are
+// answered 200 and dropped, like a running pipeline: a bot acts on an issue
+// when it opens, and comments are not issue events.
+var gitlabIssueWork = map[string]bool{"open": true, "reopen": true}
+
+func parseGitLabIssue(body []byte, now time.Time) ([]WorkItem, error) {
+	var e struct {
+		User    gitlabUser    `json:"user"`
+		Project gitlabProject `json:"project"`
+		Attrs   struct {
+			IID         int64  `json:"iid"`
+			Title       string `json:"title"`
+			Description string `json:"description"`
+			Action      string `json:"action"`
+			URL         string `json:"url"`
+			UpdatedAt   string `json:"updated_at"`
+		} `json:"object_attributes"`
+		Labels []struct {
+			Title string `json:"title"`
+		} `json:"labels"`
+	}
+	if err := json.Unmarshal(body, &e); err != nil {
+		return nil, err
+	}
+	a := e.Attrs
+	if a.IID == 0 || e.Project.ID == 0 {
+		return nil, fmt.Errorf("issue event without IID or project ID")
+	}
+	if !gitlabIssueWork[a.Action] {
+		return nil, errIgnored
+	}
+	pid := strconv.FormatInt(e.Project.ID, 10)
+	w := WorkItem{Source: SourceGitLab, Kind: KindIssue, State: a.Action, ExternalID: fmt.Sprintf("%s#%d", e.Project.PathWithNamespace, a.IID),
+		DedupeKey: fmt.Sprintf("gitlab:issue:%s:%d:%s:%s", pid, a.IID, a.Action, a.UpdatedAt),
+		ThreadKey: fmt.Sprintf("gitlab:issue:%s:%d", pid, a.IID),
+		Title:     truncate(fmt.Sprintf("#%d: %s", a.IID, a.Title), 200), Body: truncate(a.Description, 20000),
+		Reporter: e.User.Username, Project: e.Project.PathWithNamespace, ReceivedAt: now,
+		ReplyTo: map[string]string{"project": pid, "issue": strconv.FormatInt(a.IID, 10)}}
+	if a.URL != "" {
+		w.Links = []string{a.URL}
+	}
+	for _, l := range e.Labels {
 		w.Labels = append(w.Labels, l.Title)
 	}
 	return []WorkItem{w}, nil

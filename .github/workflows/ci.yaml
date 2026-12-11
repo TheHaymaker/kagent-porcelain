@@ -240,5 +240,6 @@ jobs:
         run: |
           bash -n deploy/gcp/up.sh
           bash -n deploy/teams/package.sh
-          python3 -m py_compile deploy/gitlab/setup.py deploy/teams/icons.py
+          python3 -m py_compile deploy/gitlab/setup.py deploy/gitlab/sample.py deploy/teams/icons.py
+          python3 -m unittest discover -s deploy/gitlab
           python3 -c "import yaml; [list(yaml.safe_load_all(open(f))) for f in ['deploy/gcp/cloudbuild.yaml', 'deploy/routing/rules.yaml']]"

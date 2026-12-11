@@ -111,6 +111,64 @@ func TestGitLabReceiver(t *testing.T) {
 	}
 }
 
+const gitlabIssue = `{"object_kind":"issue","event_type":"issue","user":{"username":"dana"},
+"project":{"id":42,"path_with_namespace":"thehaymaker-workbench/apps/cat-todo"},
+"object_attributes":{"iid":5,"title":"Cats are not saved","description":"Reload loses them.","action":"open",
+"url":"https://gitlab.example/p/-/issues/5","updated_at":"2026-12-03 10:00:00 UTC"},"labels":[{"title":"bug"}]}`
+
+func TestGitLabIssues(t *testing.T) {
+	pub := &capture{}
+	r := newReceivers(pub)
+	ok := map[string]string{"X-Gitlab-Token": "gl-secret"}
+	if code := post(r, GitLabPath, []byte(gitlabIssue), ok); code != http.StatusAccepted {
+		t.Fatalf("opened issue: %d", code)
+	}
+	reopened := bytes.Replace([]byte(gitlabIssue), []byte(`"action":"open"`), []byte(`"action":"reopen"`), 1)
+	reopened = bytes.Replace(reopened, []byte(`10:00:00 UTC`), []byte(`11:00:00 UTC`), 1)
+	if code := post(r, GitLabPath, reopened, ok); code != http.StatusAccepted {
+		t.Fatalf("reopened issue: %d", code)
+	}
+	// Updates and closes are authentic but not work.
+	for _, action := range []string{"update", "close", ""} {
+		b := bytes.Replace([]byte(gitlabIssue), []byte(`"action":"open"`), []byte(`"action":"`+action+`"`), 1)
+		if code := post(r, GitLabPath, b, ok); code != http.StatusOK {
+			t.Fatalf("%q issue: %d", action, code)
+		}
+	}
+	if code := post(r, GitLabPath, []byte(`{"object_kind":"issue","object_attributes":{"action":"open"}}`), ok); code != http.StatusBadRequest {
+		t.Fatalf("issue without IID: %d", code)
+	}
+	if len(pub.items) != 2 {
+		t.Fatalf("published %d", len(pub.items))
+	}
+	o, re := pub.items[0], pub.items[1]
+	if o.Source != SourceGitLab || o.Kind != KindIssue || o.State != "open" || o.ExternalID != "thehaymaker-workbench/apps/cat-todo#5" ||
+		o.DedupeKey != "gitlab:issue:42:5:open:2026-12-03 10:00:00 UTC" || o.ThreadKey != "gitlab:issue:42:5" ||
+		o.Title != "#5: Cats are not saved" || o.Body != "Reload loses them." || o.Reporter != "dana" ||
+		o.Project != "thehaymaker-workbench/apps/cat-todo" || len(o.Labels) != 1 || o.Labels[0] != "bug" ||
+		len(o.Links) != 1 || o.Links[0] != "https://gitlab.example/p/-/issues/5" ||
+		o.ReplyTo["project"] != "42" || o.ReplyTo["issue"] != "5" || len(o.Raw) == 0 {
+		t.Fatalf("issue item %+v", o)
+	}
+	// A reopen is a new event on the same thread.
+	if re.State != "reopen" || re.ThreadKey != o.ThreadKey || re.DedupeKey == o.DedupeKey {
+		t.Fatalf("reopened item %+v", re)
+	}
+	// Issues route like any other kind.
+	rules, err := ParseRules([]byte(`rules:
+  - name: gitlab-issues
+    match: {source: gitlab, kind: issue, state: [open, reopen]}
+    bot: triager
+    crew: platform
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := rules.Route(o); d.Rule != "gitlab-issues" || d.Bot != "triager" {
+		t.Fatalf("routing %+v", d)
+	}
+}
+
 func TestUnconfiguredSourcesAreNotMounted(t *testing.T) {
 	r := &Receivers{Publisher: &capture{}, GitLabToken: []byte("x")}
 	if code := post(r, JiraPath, []byte(`{}`), nil); code != http.StatusNotFound {

@@ -146,16 +146,18 @@ type gitlabHook struct {
 	Token                 string `json:"token"`
 	PipelineEvents        bool   `json:"pipeline_events"`
 	MergeRequestsEvents   bool   `json:"merge_requests_events"`
+	IssuesEvents          bool   `json:"issues_events"`
 	PushEvents            bool   `json:"push_events"`
 	EnableSSLVerification bool   `json:"enable_ssl_verification"`
 }
 
 func newGitLabHook(hookURL, secret string) gitlabHook {
-	return gitlabHook{URL: hookURL, Token: secret, PipelineEvents: true, MergeRequestsEvents: true, EnableSSLVerification: true}
+	return gitlabHook{URL: hookURL, Token: secret, PipelineEvents: true, MergeRequestsEvents: true, IssuesEvents: true,
+		EnableSSLVerification: true}
 }
 
-// AddHook adds a project webhook for pipeline and merge request events and
-// returns its ID.
+// AddHook adds a project webhook for pipeline, merge request and issue
+// events and returns its ID.
 func (g GitLab) AddHook(ctx context.Context, project, hookURL, secret string) (string, error) {
 	var out struct {
 		ID int64 `json:"id"`

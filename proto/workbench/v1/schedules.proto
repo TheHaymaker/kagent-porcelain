@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// ScheduleService changes kagent scheduled runs on the caller's behalf and
+// records each change in the audit trail (schedule.created, .updated,
+// .paused, .resumed, .deleted), which kagent's own ScheduledRunService does
+// not. Calls reach kagent as the caller, so kagent's authorization applies;
+// reads (list, executions) and Run now stay on kagent's API. A schedule a
+// bot owns is changed through BotService instead (ADR 0010).
+service ScheduleService {
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  // UpdateSchedule changes the fields in update_mask; pausing and resuming
+  // are updates of "paused".
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse);
+}
+
+// ScheduleConfig is what a schedule does and when.
+message ScheduleConfig {
+  string name = 1;
+  // Five-field cron expression.
+  string cron = 2;
+  // IANA time zone the cron expression is read in; empty means UTC.
+  string time_zone = 3;
+  // What the agent is asked each time.
+  string prompt = 4;
+  bool paused = 5;
+}
+
+// Schedule is a kagent scheduled run as Workbench returns it.
+message Schedule {
+  // kagent's scheduled run ID.
+  string id = 1;
+  // namespace/name of the agent it runs.
+  string agent = 2;
+  ScheduleConfig config = 3;
+}
+
+message CreateScheduleRequest {
+  // namespace/name of the agent to run.
+  string agent = 1;
+  ScheduleConfig config = 2;
+}
+
+message CreateScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message UpdateScheduleRequest {
+  // kagent's scheduled run ID.
+  string schedule_id = 1;
+  // Fields of ScheduleConfig to change: "name", "cron", "time_zone",
+  // "prompt", "paused".
+  repeated string update_mask = 2;
+  ScheduleConfig config = 3;
+}
+
+message UpdateScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message DeleteScheduleRequest {
+  string schedule_id = 1;
+}
+
+message DeleteScheduleResponse {}

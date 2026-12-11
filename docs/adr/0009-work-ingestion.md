@@ -31,7 +31,8 @@ project, pipeline, alert name, and two keys:
 
 - **dedupe key**: the same for every delivery of the same event, whichever
   path it took. GitLab: project, pipeline and status (or merge request,
-  action, last commit and update time). Jira: issue key and `updated`, so
+  action, last commit and update time; or issue, action and update time).
+  Jira: issue key and `updated`, so
   the webhook and the JQL poll agree. Cloud Monitoring: incident and state.
   Grafana: fingerprint, status and start. Teams: conversation and message.
 - **thread key**: the same for every event about the same thing (one merge
@@ -50,7 +51,7 @@ cache: a redelivery finds the existing row and stops.
 
 | Path | Source | Authentication |
 |---|---|---|
-| `/hooks/ingest/gitlab` | Pipeline and merge request hooks | `X-Gitlab-Token`, constant-time compare |
+| `/hooks/ingest/gitlab` | Pipeline, merge request and issue hooks | `X-Gitlab-Token`, constant-time compare |
 | `/hooks/ingest/jira` | Issue webhooks | HMAC-SHA256 of the body (`X-Hub-Signature: sha256=…`) |
 | `/hooks/ingest/cloudmonitoring` | Alert incidents | `auth_token` query (token auth) or basic auth |
 | `/hooks/ingest/grafana` | Alert batches (one item per alert) | HMAC-SHA256 (with timestamp, ±5 min) or bearer token |
@@ -60,6 +61,14 @@ A source without a secret is not mounted. Receivers only authenticate,
 normalise and publish; they answer 202 once published, 200 for authentic
 deliveries that are not work (a running pipeline, a deleted issue), and 503
 when the queue is down, so the source retries.
+
+**Amended (GitLab issues).** GitLab issue events (`object_kind: issue`)
+become `kind: issue` items when an issue is opened or reopened (state
+`open` or `reopen`); updates and closes are answered 200 and dropped, as a
+bot acts on an issue when it opens and comments are not issue events. The
+thread key is the project and issue IID, so a reopen resumes the session
+that handled the opening, and `reply_to` names the project and issue for an
+issue note.
 
 The Jira poll backstop (`ingest.JiraPoller`) searches `(<pollJql>) AND
 updated >= -Nm` every five minutes, with a two-minute overlap. A relative
