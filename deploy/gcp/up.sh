@@ -40,6 +40,7 @@
 #   up.sh db-check   kagent's bundled PostgreSQL: pods, events, logs (read-only)
 #   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
+#   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
 #   up.sh web-check  diagnose web sign-in: the /__/ handler proxy (read-only)
 #   up.sh tools-check  tool servers' recent failed calls, preview services (read-only)
@@ -1013,6 +1014,53 @@ phase_controller_check() {
   describe_pods "$NAMESPACE" app.kubernetes.io/component=controller
   say "Recent events in $NAMESPACE"
   kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -40 | cut -c1-300 || true
+}
+
+# phase_features_check shows that the addendum's features are deployed:
+# Workbench's schema version and tables, pgvector, the server's recent
+# errors, the model gateway and the ingest receivers. Read-only.
+phase_features_check() {
+  kubeconfig
+  waker_activity
+  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
+  local q='psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1'
+  say "Database image"
+  kubectl -n "$NAMESPACE" get deploy kagent-postgresql -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+  say "Workbench migrations"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL'
+select 'tracking table: ' || coalesce(to_regclass('workbench.workbench_migrations')::text, to_regclass('public.workbench_migrations')::text, 'not found');
+SQL
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL' || true
+select 'applied: ' || string_agg(version_id::text, ',' order by version_id) from workbench.workbench_migrations where is_applied and version_id > 0;
+SQL
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL' || true
+select 'applied: ' || string_agg(version_id::text, ',' order by version_id) from public.workbench_migrations where is_applied and version_id > 0;
+SQL
+  say "Extensions"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL'
+select extname || ' ' || extversion || ' in ' || extnamespace::regnamespace from pg_extension order by 1;
+SQL
+  say "Workbench tables"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL'
+select string_agg(tablename, ' ' order by tablename) from pg_tables where schemaname = 'workbench';
+SQL
+  say "Server: image, restarts, errors in the last 30 minutes"
+  kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/component=controller \
+    -o jsonpath='{range .items[*]}{.metadata.name} {.spec.containers[0].image} restarts={.status.containerStatuses[0].restartCount} ready={.status.containerStatuses[0].ready}{"\n"}{end}'
+  kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=30m 2>&1 \
+    | grep -iE '"level":"(error|warn)"|level=(error|warn)|panic' | cut -c1-400 | sort | uniq -c | sort -rn | head -20 || true
+  say "Model gateway"
+  kubectl -n workbench-system get pods -o wide || true
+  say "Ingest receivers"
+  kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/name=workbench-ingest -o wide || true
+  load_exposure
+  if [[ -n $EXPOSED ]]; then
+    say "Public address"
+    echo "  https://$EXPOSE_HOST"
+    curl -s -o /dev/null -w '  /hooks/ingest/gitlab unsigned POST -> HTTP %{http_code} (expect 401/403)\n' -X POST "https://$EXPOSE_HOST/hooks/ingest/gitlab" || true
+    curl -s -o /dev/null -w '  / from this runner -> HTTP %{http_code} (403 if the runner is outside the allowlist)\n' "https://$EXPOSE_HOST/" || true
+  fi
 }
 
 # phase_db_rollback puts kagent's bundled PostgreSQL back on kagent's own
@@ -2106,6 +2154,7 @@ case ${1:-} in
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
   db-check) phase_check >/dev/null; phase_db_check ;;
   controller-check) phase_check >/dev/null; phase_controller_check ;;
+  features-check) phase_check >/dev/null; phase_features_check ;;
   db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
   web-check) phase_web_check ;;
