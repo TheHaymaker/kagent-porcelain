@@ -1,0 +1,50 @@
+# Workbench bot record for the Implementer, ADR 0020's "fix" template. It
+# takes an issue Triage hands it, works on its own branch and opens a draft
+# merge request linked to the issue. Import with BotService.ImportBot; it
+# arrives as a draft owned by whoever imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: implementer
+  displayName: Implementer
+spec:
+  goal: >-
+    Turn each issue handed to you into a change: small work on your own
+    branch as a draft merge request that links the issue, with the checks
+    run; big work as a goal on the board. A person reviews and merges.
+    Never merge, approve or deploy.
+  agent: crew-pilot/implementer
+  # Its own branch and draft merge requests (decision 5). A crew may raise
+  # it to ready, which also needs gitlab_mark_merge_request_ready granted
+  # and bound.
+  autonomy: draft
+  milestones:
+    - {id: first-draft, title: A draft merge request within a day of the handoff}
+    - {id: checks-green, title: Draft merge requests open with their checks passing}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools:
+        - bot_request_change
+        - bot_milestone
+        - memory_recall
+        - lesson_propose
+        - workbench_reply_to_work_item
+        - work_plan
+        - work_board
+        - work_report
+    - server: gitlab-mcp
+      tools:
+        - gitlab_get_project
+        - gitlab_list_files
+        - gitlab_get_file
+        - gitlab_list_branches
+        - gitlab_create_branch
+        - gitlab_commit_files
+        - gitlab_create_draft_merge_request
+        - gitlab_list_merge_requests
+        - gitlab_get_merge_request
+        - gitlab_comment_merge_request
+        - gitlab_get_pipeline_status
+    - server: build-mcp
+      tools: [build_run_checks, build_get_status]

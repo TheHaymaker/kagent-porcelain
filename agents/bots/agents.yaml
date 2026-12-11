@@ -51,3 +51,33 @@ metadata:
 spec:
   template: {ref: {name: oncall-investigator}}
   harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: triage
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: triage}
+spec:
+  template: {ref: {name: triage}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: implementer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: implementer}
+spec:
+  template: {ref: {name: implementer}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: docs-writer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: docs-writer}
+spec:
+  template: {ref: {name: docs-writer}}
+  harnessRef: {name: kagent-default}
