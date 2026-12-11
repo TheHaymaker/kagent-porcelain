@@ -72,6 +72,10 @@ type WorkItem struct {
 	// address the item arrived on (ADR 0017); the server checks both.
 	IntegrationID         string `json:"integrationId,omitempty"`
 	IntegrationGeneration int    `json:"integrationGeneration,omitempty"`
+	// Sample marks a synthetic item a person sent to try an integration's
+	// path (ADR 0017). It is checked, recorded, routed and started like any
+	// other, but does not count as a delivery from the source.
+	Sample bool `json:"sample,omitempty"`
 	// Raw is the payload as received, kept for audit and replay.
 	Raw json.RawMessage `json:"raw,omitempty"`
 }

@@ -12,6 +12,7 @@ import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import {
+  IntegrationCheckState,
   IntegrationKind,
   IntegrationSchema,
   IntegrationService,
@@ -24,7 +25,7 @@ import {
   type ParseIntegrationURLResponse,
   type WebhookSetup,
 } from "@/gen/workbench/v1/integrations_pb";
-import { isAlertSource, KIND_LABEL } from "@/integrations/logic";
+import { isAlertSource, KIND_LABEL, WORK_ITEM_SOURCE } from "@/integrations/logic";
 import { crewState, isPlatform, roleIn } from "./crews";
 import { ME, type World } from "./world";
 import { uuid } from "./runtime";
@@ -454,27 +455,83 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
     async testIntegration(req) {
       const s = manage(req.id);
       const i = s.integration;
-      world.recordAudit("integration.tested", `Tested ${i.name}`, {});
-      if (isAlertSource(i.kind))
+      const done = (checks: [IntegrationCheckState, string][]) => {
+        const states = checks.map(([state]) => state);
+        const outcome = states.includes(IntegrationCheckState.FAILED)
+          ? IntegrationCheckState.FAILED
+          : states.includes(IntegrationCheckState.PASSED)
+            ? IntegrationCheckState.PASSED
+            : IntegrationCheckState.SKIPPED;
+        world.recordAudit("integration.tested", `Tested ${i.name}: ${IntegrationCheckState[outcome].toLowerCase()}`, {});
         return {
-          ok: false,
-          results: [`Workbench holds no credential for ${KIND_LABEL[i.kind]}, so it can't ask for a test. Send a test notification from ${KIND_LABEL[i.kind]} instead.`],
+          ok: outcome !== IntegrationCheckState.FAILED,
+          outcome,
+          results: checks.map(([, message]) => message),
+          checks: checks.map(([state, message]) => ({ state, message })),
           integration: view(world, s),
         };
+      };
+      if (isAlertSource(i.kind))
+        return done([
+          [
+            IntegrationCheckState.SKIPPED,
+            `Credential checks skipped: Workbench holds no credential for ${KIND_LABEL[i.kind]}. Send a test from ${KIND_LABEL[i.kind]} itself, or send a sample event.`,
+          ],
+        ]);
       if (!s.credential)
-        return { ok: false, results: ["No credential is stored, so there is nothing to check. Add a token to let Workbench check access."], integration: view(world, s) };
+        return done([
+          [
+            IntegrationCheckState.SKIPPED,
+            "Token checks skipped (no token: manual setup). The status turns Connected when the first delivery arrives; send a sample event to try the rest of the path.",
+          ],
+        ]);
       if (i.status === IntegrationStatus.NEEDS_ATTENTION && i.kind === IntegrationKind.JIRA && i.id === "int_fin_jira")
-        return { ok: false, results: [`Jira refused the token for ${s.credential.username}: 401 Unauthorized.`], integration: view(world, s) };
-      const results =
+        return done([[IntegrationCheckState.FAILED, `Jira refused the token for ${s.credential.username}: 401 Unauthorized.`]]);
+      const checks: [IntegrationCheckState, string][] =
         i.kind === IntegrationKind.GITLAB
-          ? [`Signed in to GitLab as project_bot_${i.target.split("/").pop()}`, `Project ${i.target} is visible`]
-          : [`Signed in to Jira as ${s.credential.username || "the token's account"}`, `Project ${i.target} is visible`];
+          ? [[IntegrationCheckState.PASSED, `Project ${i.target} is visible`]]
+          : [
+              [IntegrationCheckState.PASSED, `Signed in to Jira as ${s.credential.username || "the token's account"}`],
+              [IntegrationCheckState.PASSED, `Project ${i.target} is visible`],
+            ];
       if (i.kind === IntegrationKind.GITLAB && i.webhookMode === WebhookMode.AUTOMATIC) {
-        results.push("GitLab sent a test pipeline event");
+        checks.push([IntegrationCheckState.PASSED, "GitLab sent a test pipeline event"]);
         i.lastDeliveryAt = now();
         if (i.status === IntegrationStatus.WAITING) i.status = IntegrationStatus.CONNECTED;
+      } else if (i.kind === IntegrationKind.GITLAB) {
+        checks.push([IntegrationCheckState.SKIPPED, "Test delivery skipped: the webhook was added by hand. Use Test in GitLab's webhook settings, or send a sample event."]);
       }
-      return { ok: true, results, integration: view(world, s) };
+      return done(checks);
+    },
+    async sendSampleWorkItem(req) {
+      const s = manage(req.id);
+      const i = s.integration;
+      if (i.status === IntegrationStatus.DISABLED) throw invalid("the integration is turned off, so its deliveries are refused: turn it on first");
+      const n = uuid().slice(0, 8);
+      const alert = isAlertSource(i.kind);
+      const source = WORK_ITEM_SOURCE[i.kind];
+      const title =
+        i.kind === IntegrationKind.GITLAB
+          ? `[Sample] Test issue in ${i.target} from Workbench`
+          : i.kind === IntegrationKind.JIRA
+            ? `[Sample] ${i.target}: Test ticket from Workbench`
+            : `[Sample] ${KIND_LABEL[i.kind]} test alert from Workbench`;
+      const externalId = i.kind === IntegrationKind.GITLAB ? `${i.target}#sample-${n}` : i.kind === IntegrationKind.JIRA ? `${i.target}-SAMPLE-${n}` : `sample-${n}`;
+      const dedupeKey = `sample:${i.id}:${n}`;
+      world.ops.addSampleItem({
+        source,
+        kind: alert ? "alert" : "issue",
+        state: alert ? "firing" : i.kind === IntegrationKind.JIRA ? "issue_created" : "open",
+        externalId,
+        dedupeKey,
+        title,
+        project: i.target,
+        crewId: i.crewId,
+        bot: i.defaultBot,
+        body: `This is a sample work item, not real work. ${world.me.displayName} sent it from Workbench to try integration "${i.name}".`,
+      });
+      world.recordAudit("integration.sample_sent", `Sent a sample work item through ${i.name}`, {});
+      return { title, dedupeKey, externalId, integration: view(world, s) };
     },
     async deleteIntegration(req) {
       const s = manage(req.id);

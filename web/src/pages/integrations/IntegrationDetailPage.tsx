@@ -16,7 +16,7 @@ import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { useCrewBots, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
-import { CredentialFields, KindIcon, KindLabel, StatusBadge, TestResults, WebhookSetupView } from "./parts";
+import { CredentialFields, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
 
 export function IntegrationDetailPage() {
   const { integrationId = "" } = useParams();
@@ -278,7 +278,8 @@ export function IntegrationDetailPage() {
         <section aria-labelledby="webhook-title" className="section">
           <h2 id="webhook-title">Webhook</h2>
           <p className="small muted">
-            Showing the secret is recorded in the activity log. Rotating issues a new address and secret; the old ones stop working at once.
+            Showing the secret is recorded in the activity log. Rotating issues a new address and secret; the old ones stop working at once. Test checks the
+            token; a sample event tries the rest of the path.
           </p>
           <div className="row-actions">
             <Button size="sm" icon={<Eye size={16} />} busy={busy === "setup"} onClick={() => void showSetup()}>
@@ -291,7 +292,8 @@ export function IntegrationDetailPage() {
               Test
             </Button>
           </div>
-          {test && <TestResults ok={test.ok} results={test.results} />}
+          {test && <TestResults test={test} />}
+          <SendSample integration={i} />
           {setup && (
             <div className="card">
               {setup.rotated && (

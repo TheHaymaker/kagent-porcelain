@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
@@ -118,9 +119,9 @@ func TestGitLabIntegration(t *testing.T) {
 	}
 
 	// Test: the project is visible and GitLab sends a test.
-	ok, results, _, err := svc.Test(ctx, maint, v.ID)
-	if err != nil || !ok || len(results) != 2 || len(gl.tested) != 1 || gl.tested[0] != v.ExternalHookID+"/pipeline_events" {
-		t.Fatalf("test %v %v %v %v", ok, results, gl.tested, err)
+	r, _, err := svc.Test(ctx, maint, v.ID)
+	if err != nil || !r.OK() || r.Outcome() != CheckPassed || len(r.Checks) != 2 || len(gl.tested) != 1 || gl.tested[0] != v.ExternalHookID+"/pipeline_events" {
+		t.Fatalf("test %+v %v %v", r, gl.tested, err)
 	}
 
 	// Rotate: generation 2, and the hook at GitLab follows.
@@ -149,15 +150,18 @@ func TestGitLabIntegration(t *testing.T) {
 	if err != nil || uv.Name != "API" || uv.CredentialHint != "token …9999" || uv.DefaultBot != "triage" {
 		t.Fatalf("update %+v %v", uv, err)
 	}
-	ok, results, tv, err := svc.Test(ctx, maint, v.ID)
-	if err != nil || ok || tv.Status != store.IntegrationNeedsAttention || !strings.Contains(tv.StatusDetail, "401") {
-		t.Fatalf("failing test %v %v %+v %v", ok, results, tv, err)
+	r, tv, err := svc.Test(ctx, maint, v.ID)
+	if err != nil || r.OK() || r.Outcome() != CheckFailed || tv.Status != store.IntegrationNeedsAttention || !strings.Contains(tv.StatusDetail, "401") {
+		t.Fatalf("failing test %+v %+v %v", r, tv, err)
+	}
+	if e := f.rec.Events[len(f.rec.Events)-1]; e.Type != EventTested || !strings.HasSuffix(e.Summary, "tested: failed") || e.Detail["outcome"] != CheckFailed {
+		t.Fatalf("failed test audit %+v", e)
 	}
 	if _, err := svc.Update(ctx, maint, v.ID, []string{"credential"}, Update{Credential: cred}); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _, tv, _ := svc.Test(ctx, maint, v.ID); !ok || tv.Status != store.IntegrationWaiting {
-		t.Fatalf("passing test settles it: %v %+v", ok, tv)
+	if r, tv, _ := svc.Test(ctx, maint, v.ID); !r.OK() || tv.Status != store.IntegrationWaiting {
+		t.Fatalf("passing test settles it: %+v %+v", r, tv)
 	}
 
 	// Setup shown again is audited.
@@ -215,10 +219,31 @@ func TestGitLabFallsBackToManual(t *testing.T) {
 	if err != nil || v.WebhookMode != store.WebhookManual || v.Status != store.IntegrationWaiting || !strings.Contains(v.StatusDetail, "No credential") {
 		t.Fatalf("%+v %v", v, err)
 	}
+	// Testing it skips the token checks: manual setup is not a failure, and
+	// leaves the status alone.
+	r, tv, err := f.svc.Test(ctx, maint, v.ID)
+	if err != nil || !r.OK() || r.Outcome() != CheckSkipped || len(r.Checks) != 1 || r.Checks[0].State != CheckSkipped ||
+		!strings.Contains(r.Checks[0].Message, "skipped (no token: manual setup)") || tv.Status != store.IntegrationWaiting {
+		t.Fatalf("no-token test %+v %+v %v", r, tv, err)
+	}
+	if e := f.rec.Events[len(f.rec.Events)-1]; e.Type != EventTested || !strings.HasSuffix(e.Summary, "tested: skipped (no token: manual setup)") ||
+		e.Detail["ok"] != true || e.Detail["outcome"] != CheckSkipped {
+		t.Fatalf("no-token audit %+v", e)
+	}
 	// Rotating a manual webhook waits for the new one.
 	rv, _, err := f.svc.Rotate(ctx, maint, v.ID)
 	if err != nil || rv.Generation != 2 || rv.Status != store.IntegrationWaiting || !strings.Contains(rv.StatusDetail, "changed") {
 		t.Fatalf("%+v %v", rv, err)
+	}
+	// With a token but a webhook added by hand, the access checks pass and
+	// the test delivery is skipped.
+	tok, _, err := f.svc.Create(ctx, maint, NewIntegration{Kind: KindGitLab, URL: gl.URL + "/g/p", CrewID: f.crew,
+		Credential: &Credential{Token: "tok-0123456789"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, _, err := f.svc.Test(ctx, maint, tok.ID); err != nil || r.Outcome() != CheckPassed || len(r.Checks) != 2 || r.Checks[1].State != CheckSkipped {
+		t.Fatalf("manual hook test %+v %v", r, err)
 	}
 	// The guard applies: a host outside allowedHosts is not called.
 	f.svc.Guard.AllowedHosts = []string{"gitlab.com"}
@@ -257,9 +282,9 @@ func TestJiraIntegration(t *testing.T) {
 		len(h["events"].([]any)) != 3 {
 		t.Fatalf("webhook %+v", h)
 	}
-	ok, results, _, err := f.svc.Test(ctx, platform, v.ID)
-	if err != nil || !ok || results[0] != "Signed in to Jira as Ops Bot" || !strings.Contains(results[1], "Operations") {
-		t.Fatalf("%v %v %v", ok, results, err)
+	r, _, err := f.svc.Test(ctx, platform, v.ID)
+	if results := r.Lines(); err != nil || !r.OK() || results[0] != "Signed in to Jira as Ops Bot" || !strings.Contains(results[1], "Operations") {
+		t.Fatalf("%+v %v", r, err)
 	}
 	// Members of no crew see no crewless integration.
 	if _, err := f.svc.Get(ctx, maint, v.ID); !errors.Is(err, store.ErrNotFound) {
@@ -330,8 +355,8 @@ func TestJiraDataCenterAndAlerts(t *testing.T) {
 	if _, _, err := f.svc.Create(ctx, platform, NewIntegration{Kind: "github"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unknown kind: %v", err)
 	}
-	if ok, results, _, err := f.svc.Test(ctx, platform, cm.ID); err != nil || !ok || len(results) != 1 {
-		t.Fatalf("%v %v %v", ok, results, err)
+	if r, _, err := f.svc.Test(ctx, platform, cm.ID); err != nil || !r.OK() || r.Outcome() != CheckSkipped || len(r.Checks) != 1 {
+		t.Fatalf("%+v %v", r, err)
 	}
 }
 
@@ -345,4 +370,62 @@ func (c *capture) Publish(_ context.Context, w ingest.WorkItem) error {
 	defer c.mu.Unlock()
 	c.items = append(c.items, w)
 	return nil
+}
+
+func TestSendSample(t *testing.T) {
+	f := newFixture(t)
+	v, _, err := f.svc.Create(ctx, maint, NewIntegration{Kind: KindGitLab, URL: "https://gitlab.example.com/platform/api", CrewID: f.crew, DefaultBot: "triage"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Without a queue there is nowhere to send it.
+	if _, _, err := f.svc.SendSample(ctx, maint, v.ID); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("no queue: %v", err)
+	}
+	pub := &capture{}
+	f.svc.Publisher = pub
+	// Only managers send samples (ADR 0017).
+	if _, _, err := f.svc.SendSample(ctx, member, v.ID); !errors.Is(err, ErrPermission) {
+		t.Fatalf("member: %v", err)
+	}
+	if _, _, err := f.svc.SendSample(ctx, outsider, v.ID); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("outsider: %v", err)
+	}
+	if _, _, err := f.svc.Rotate(ctx, maint, v.ID); err != nil {
+		t.Fatal(err)
+	}
+	w, sv, err := f.svc.SendSample(ctx, maint, v.ID)
+	if err != nil || sv.ID != v.ID || len(pub.items) != 1 {
+		t.Fatalf("%+v %v", w, err)
+	}
+	got := pub.items[0]
+	if got.Source != ingest.SourceGitLab || got.Kind != ingest.KindIssue || got.State != "open" || !got.Sample ||
+		got.IntegrationID != v.ID || got.IntegrationGeneration != 2 || got.Project != "platform/api" || got.DirectedBy != "mallory" ||
+		!strings.HasPrefix(got.Title, SamplePrefix) || !slices.Contains(got.Labels, SampleLabel) || len(got.ReplyTo) != 0 ||
+		!strings.HasPrefix(got.DedupeKey, "sample:"+v.ID+":") || got.ThreadKey != got.DedupeKey || !strings.Contains(string(got.Raw), `"workbenchSample":true`) ||
+		!strings.Contains(got.Body, "sample") {
+		t.Fatalf("sample %+v", got)
+	}
+	// Each sample is new work, not a duplicate of the last.
+	if w2, _, _ := f.svc.SendSample(ctx, platform, v.ID); w2.DedupeKey == w.DedupeKey {
+		t.Fatal("samples share a dedupe key")
+	}
+	e := f.rec.Events[len(f.rec.Events)-1]
+	if e.Type != EventSampleSent || e.ActorID != "pat" || e.Detail["integrationId"] != v.ID || e.Detail["dedupeKey"] == "" {
+		t.Fatalf("audit %+v", e)
+	}
+	// Each kind sends what its source would.
+	for kind, want := range map[string]string{KindJira: ingest.KindIssue, KindCloudMonitoring: ingest.KindAlert, KindGrafana: ingest.KindAlert} {
+		i := store.Integration{ID: "int_x", Kind: kind, Name: "x", Target: "OPS", Generation: 1}
+		if s := sampleItem(i, "pat", time.Now()); s.Source != kind || s.Kind != want || s.ExternalID == "" || s.State == "" {
+			t.Fatalf("%s sample %+v", kind, s)
+		}
+	}
+	// A turned-off integration refuses deliveries, samples included.
+	if _, err := f.svc.Update(ctx, maint, v.ID, []string{"enabled"}, Update{Enabled: false}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.svc.SendSample(ctx, maint, v.ID); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("disabled: %v", err)
+	}
 }

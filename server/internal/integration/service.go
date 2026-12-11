@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
@@ -18,6 +19,8 @@ import (
 var (
 	ErrPermission = errors.New("permission denied")
 	ErrInvalid    = errors.New("invalid")
+	// ErrUnavailable means the deployment cannot do it now (no queue).
+	ErrUnavailable = errors.New("unavailable")
 )
 
 // Audit event types. Clients filter on the "integration." prefix. Events
@@ -28,6 +31,7 @@ const (
 	EventRotated     = "integration.rotated"
 	EventSecretShown = "integration.secret_shown"
 	EventTested      = "integration.tested"
+	EventSampleSent  = "integration.sample_sent"
 	EventDeleted     = "integration.deleted"
 )
 
@@ -53,7 +57,10 @@ type Service struct {
 	// (tests).
 	Guard Guard
 	HTTP  *http.Client
-	Log   *slog.Logger
+	// Publisher is the ingest queue, where samples go (the receivers and
+	// the poller publish to the same one). Without it no sample is sent.
+	Publisher ingest.Publisher
+	Log       *slog.Logger
 
 	once   sync.Once
 	client *http.Client
@@ -525,71 +532,159 @@ func (s *Service) GetSetup(ctx context.Context, a Actor, id string) (Setup, erro
 	return s.setup(i), nil
 }
 
-// Test checks the stored credential against the source and, where the
-// source can, asks it to send a test delivery.
-func (s *Service) Test(ctx context.Context, a Actor, id string) (bool, []string, View, error) {
-	i, roles, err := s.load(ctx, a, id, true)
-	if err != nil {
-		return false, nil, View{}, err
-	}
-	ok, results := s.test(ctx, i)
-	switch {
-	case ok && i.Status == store.IntegrationNeedsAttention && (i.WebhookMode == store.WebhookAutomatic || credentialTrouble(i.StatusDetail)):
-		i.Status, i.StatusDetail = settled(i), ""
-	case !ok && i.Credential != nil:
-		attention(&i, testFailed+results[len(results)-1])
-	}
-	if i, err = s.Store.UpdateIntegration(ctx, i); err != nil {
-		return false, nil, View{}, err
-	}
-	s.record(ctx, a, EventTested, i, fmt.Sprintf("Integration %s tested: %s", i.Name, map[bool]string{true: "passed", false: "failed"}[ok]),
-		map[string]any{"ok": ok, "results": results})
-	return ok, results, s.view(i, a, roles), nil
+// Check states: how one check of a test ended, and the test as a whole.
+const (
+	CheckPassed  = "passed"
+	CheckFailed  = "failed"
+	CheckSkipped = "skipped"
+)
+
+// Check is one check of a test, for a person.
+type Check struct {
+	State   string
+	Message string
 }
 
-func (s *Service) test(ctx context.Context, i store.Integration) (bool, []string) {
+// TestResult is what a test found. A skipped check does not apply (no
+// token: manual setup) and is not a failure.
+type TestResult struct {
+	Checks []Check
+	// Skipped says why, when every check was skipped: "no token: manual
+	// setup".
+	Skipped string
+}
+
+// Outcome is failed if any check failed, passed if none failed and one
+// passed, and skipped if every check was skipped.
+func (r TestResult) Outcome() string {
+	out := CheckSkipped
+	for _, c := range r.Checks {
+		switch c.State {
+		case CheckFailed:
+			return CheckFailed
+		case CheckPassed:
+			out = CheckPassed
+		}
+	}
+	return out
+}
+
+// OK says no check failed.
+func (r TestResult) OK() bool { return r.Outcome() != CheckFailed }
+
+// Lines are the checks' messages.
+func (r TestResult) Lines() []string {
+	out := make([]string, 0, len(r.Checks))
+	for _, c := range r.Checks {
+		out = append(out, c.Message)
+	}
+	return out
+}
+
+func (r *TestResult) add(state, f string, a ...any) {
+	r.Checks = append(r.Checks, Check{State: state, Message: fmt.Sprintf(f, a...)})
+}
+
+// lastFailure is the message of the last failed check.
+func (r TestResult) lastFailure() string {
+	for i := len(r.Checks) - 1; i >= 0; i-- {
+		if r.Checks[i].State == CheckFailed {
+			return r.Checks[i].Message
+		}
+	}
+	return ""
+}
+
+// Test checks the stored credential against the source and, where the
+// source can, asks it to send a test delivery. Without a credential the
+// checks are skipped, not failed: manual setup is supported.
+func (s *Service) Test(ctx context.Context, a Actor, id string) (TestResult, View, error) {
+	i, roles, err := s.load(ctx, a, id, true)
+	if err != nil {
+		return TestResult{}, View{}, err
+	}
+	r := s.test(ctx, i)
+	ok := r.OK()
+	switch {
+	case ok && r.Outcome() == CheckPassed && i.Status == store.IntegrationNeedsAttention &&
+		(i.WebhookMode == store.WebhookAutomatic || credentialTrouble(i.StatusDetail)):
+		i.Status, i.StatusDetail = settled(i), ""
+	case !ok && i.Credential != nil:
+		attention(&i, testFailed+r.lastFailure())
+	}
+	if i, err = s.Store.UpdateIntegration(ctx, i); err != nil {
+		return TestResult{}, View{}, err
+	}
+	outcome := r.Outcome()
+	said := outcome
+	if outcome == CheckSkipped && r.Skipped != "" {
+		said = fmt.Sprintf("%s (%s)", outcome, r.Skipped)
+	}
+	checks := make([]map[string]any, 0, len(r.Checks))
+	for _, c := range r.Checks {
+		checks = append(checks, map[string]any{"state": c.State, "message": c.Message})
+	}
+	s.record(ctx, a, EventTested, i, fmt.Sprintf("Integration %s tested: %s", i.Name, said),
+		map[string]any{"ok": ok, "outcome": outcome, "results": r.Lines(), "checks": checks})
+	return r, s.view(i, a, roles), nil
+}
+
+func (s *Service) test(ctx context.Context, i store.Integration) TestResult {
+	var r TestResult
 	if i.Kind == KindCloudMonitoring || i.Kind == KindGrafana {
-		return true, []string{fmt.Sprintf("Workbench holds no credential for %s: send a test from %s itself.", label(i.Kind), label(i.Kind))}
+		r.Skipped = "no credential for " + label(i.Kind)
+		r.add(CheckSkipped, "Credential checks skipped: Workbench holds no credential for %s. Send a test from %s itself, or send a sample event.",
+			label(i.Kind), label(i.Kind))
+		return r
 	}
 	c, ok, err := s.credential(i)
 	if err != nil {
-		return false, []string{"The stored credential cannot be read: replace it."}
+		r.add(CheckFailed, "The stored credential cannot be read: replace it.")
+		return r
 	}
 	if !ok {
-		return false, []string{"No credential is stored, so there is nothing to check. The status turns Connected when a delivery arrives."}
+		r.Skipped = "no token: manual setup"
+		r.add(CheckSkipped, "Token checks skipped (no token: manual setup). The status turns Connected when the first delivery arrives; send a sample event to try the rest of the path.")
+		return r
 	}
 	if err := s.Guard.CheckURL(i.BaseURL); err != nil {
-		return false, []string{err.Error()}
+		r.add(CheckFailed, "%s", err.Error())
+		return r
 	}
-	var out []string
 	switch i.Kind {
 	case KindGitLab:
 		g := s.gitlab(i, c)
 		p, err := g.Project(ctx, i.Target)
 		if err != nil {
-			return false, append(out, fmt.Sprintf("GitLab project %s is not visible to the token: %v", i.Target, err))
+			r.add(CheckFailed, "GitLab project %s is not visible to the token: %v", i.Target, err)
+			return r
 		}
-		out = append(out, fmt.Sprintf("Project %s is visible", p.PathWithNamespace))
-		if i.WebhookMode == store.WebhookAutomatic && i.ExternalHookID != "" {
-			if err := g.TestHook(ctx, i.Target, i.ExternalHookID); err != nil {
-				return false, append(out, fmt.Sprintf("GitLab could not send a test pipeline event (%v); it needs at least one pipeline in the project", err))
-			}
-			out = append(out, "GitLab sent a test pipeline event")
+		r.add(CheckPassed, "Project %s is visible", p.PathWithNamespace)
+		if i.WebhookMode != store.WebhookAutomatic || i.ExternalHookID == "" {
+			r.add(CheckSkipped, "Test delivery skipped: the webhook was added by hand. Use Test in GitLab's webhook settings, or send a sample event.")
+			break
 		}
+		if err := g.TestHook(ctx, i.Target, i.ExternalHookID); err != nil {
+			r.add(CheckFailed, "GitLab could not send a test pipeline event (%v); it needs at least one pipeline in the project", err)
+			return r
+		}
+		r.add(CheckPassed, "GitLab sent a test pipeline event")
 	case KindJira:
 		j := s.jira(i, c)
 		me, err := j.Myself(ctx)
 		if err != nil {
-			return false, append(out, fmt.Sprintf("Jira did not accept the credential: %v", err))
+			r.add(CheckFailed, "Jira did not accept the credential: %v", err)
+			return r
 		}
-		out = append(out, "Signed in to Jira as "+me)
+		r.add(CheckPassed, "Signed in to Jira as %s", me)
 		name, err := j.Project(ctx, i.Target)
 		if err != nil {
-			return false, append(out, fmt.Sprintf("Project %s is not visible: %v", i.Target, err))
+			r.add(CheckFailed, "Project %s is not visible: %v", i.Target, err)
+			return r
 		}
-		out = append(out, fmt.Sprintf("Project %s (%s) is visible", i.Target, name))
+		r.add(CheckPassed, "Project %s (%s) is visible", i.Target, name)
 	}
-	return true, out
+	return r
 }
 
 // Delete stops accepting the integration's deliveries, removes a webhook

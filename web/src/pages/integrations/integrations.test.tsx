@@ -11,14 +11,14 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { setApiTransport } from "@/api/transport";
 import { StaticAuthProvider } from "@/auth/AuthContext";
 import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
-import { IntegrationKind, IntegrationService } from "@/gen/workbench/v1/integrations_pb";
+import { IntegrationCheckSchema, IntegrationCheckState, IntegrationKind, IntegrationService } from "@/gen/workbench/v1/integrations_pb";
 import { createMockTransport } from "@/mock/transport";
 import { parseIntegrationUrl } from "@/mock/integrations";
 import { resetMockWorld } from "@/mock/world";
 import { applyPersona } from "@/mock/persona";
 import { useServices } from "@/test/render";
 import { ToastProvider } from "@/ui/Toast";
-import { describeParse } from "@/integrations/logic";
+import { describeParse, summarizeTest } from "@/integrations/logic";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { IntegrationDetailPage } from "./IntegrationDetailPage";
 
@@ -190,16 +190,47 @@ describe("adding an integration", () => {
   });
 });
 
+describe("test results", () => {
+  const check = (state: IntegrationCheckState, message: string) => create(IntegrationCheckSchema, { state, message });
+  it("treats skipped checks as not failed", () => {
+    expect(
+      summarizeTest({ ok: true, results: [], outcome: IntegrationCheckState.SKIPPED, checks: [check(IntegrationCheckState.SKIPPED, "Token checks skipped (no token: manual setup).")] }),
+    ).toMatchObject({ tone: "info", title: "Nothing to check: checks skipped" });
+    expect(
+      summarizeTest({
+        ok: true,
+        results: [],
+        outcome: IntegrationCheckState.PASSED,
+        checks: [check(IntegrationCheckState.PASSED, "Project a/b is visible"), check(IntegrationCheckState.SKIPPED, "Test delivery skipped")],
+      }),
+    ).toMatchObject({ tone: "success", title: "Every check that applies passed" });
+    expect(
+      summarizeTest({ ok: false, results: [], outcome: IntegrationCheckState.FAILED, checks: [check(IntegrationCheckState.FAILED, "401")] }),
+    ).toMatchObject({ tone: "danger", title: "A check failed" });
+  });
+  it("reads a server that sends only ok and results", () => {
+    const s = summarizeTest({ ok: false, results: ["Project a/b is not visible"], outcome: IntegrationCheckState.UNSPECIFIED, checks: [] });
+    expect(s).toMatchObject({ tone: "danger", title: "A check failed" });
+    expect(s.checks).toEqual([{ state: IntegrationCheckState.FAILED, message: "Project a/b is not visible" }]);
+  });
+});
+
 describe("integration detail", () => {
   it("offers a crew maintainer every action", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage("/integrations/int_fin_gitlab");
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
-    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Replace credential", "Forget credential"])
+    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Replace credential", "Forget credential"])
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Test" }));
     expect(await screen.findByText("Project acme/finance/invoice-reminders is visible")).toBeInTheDocument();
+    expect(screen.getByText("Every check passed")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Send a sample event" }));
+    expect(await screen.findByText(/Sample sent:/)).toBeInTheDocument();
+    expect(screen.getByText("[Sample] Test issue in acme/finance/invoice-reminders from Workbench")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?source=gitlab");
 
     fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
     expect(await screen.findByText(/\/hooks\/ingest\/gitlab\/int_fin_gitlab\.2/)).toBeInTheDocument();
@@ -213,7 +244,23 @@ describe("integration detail", () => {
     renderPage("/integrations/int_data_gitlab");
     expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
     expect(screen.getByText(/maintainers and platform engineers change it/)).toBeInTheDocument();
-    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Add credential"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Add credential"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("skips, rather than fails, the token checks of an integration set up by hand without a token", async () => {
+    renderPage("/integrations/int_data_gitlab", "platform");
+    expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    expect(await screen.findByText("Nothing to check: checks skipped")).toBeInTheDocument();
+    expect(screen.getByText(/skipped \(no token: manual setup\)/)).toBeInTheDocument();
+    expect(screen.queryByText("A check failed")).toBeNull();
+  });
+
+  it("doesn't send a sample through an integration that's off", async () => {
+    renderPage("/integrations/int_grafana", "platform");
+    expect(await screen.findByRole("heading", { name: "Shared Grafana" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send a sample event" })).toBeDisabled();
   });
 
   it("lets a platform engineer manage an integration with no crew", async () => {

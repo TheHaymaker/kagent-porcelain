@@ -82,6 +82,45 @@ export class OpsWorld {
     return this.crews.filter((c) => c.callerRole !== CrewRole.UNSPECIFIED).map((c) => c.id);
   }
 
+  /**
+   * A sample an integration sent (SendSampleWorkItem): routed to the
+   * integration's default bot when it has one, as the consumer would when no
+   * rule claims it, and otherwise left unrouted.
+   */
+  addSampleItem(init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body">): WorkItem {
+    const id = `wi_sample_${uuid().slice(0, 8)}`;
+    const routed = !!(init.crewId && init.bot);
+    const item = create(WorkItemSchema, {
+      ...init,
+      id,
+      labels: ["workbench-sample"],
+      reporter: "workbench-sample",
+      directedBy: this.world.me,
+      status: routed ? "routed" : "unrouted",
+      bot: routed ? init.bot : "",
+      attempts: 1,
+      receivedAt: now(),
+      updatedAt: now(),
+    });
+    this.items.unshift(item);
+    this.rawPayloads.set(id, JSON.stringify({ workbenchSample: true, dedupeKey: init.dedupeKey }));
+    this.decisions.push(
+      create(RoutingDecisionSchema, {
+        id: uuid(),
+        workItemId: id,
+        decidedAt: now(),
+        rulesVersion: "routes.yaml@7c41e2a",
+        rule: routed ? "integration" : "",
+        outcome: routed ? "routed" : "unrouted",
+        bot: item.bot,
+        crewId: init.crewId,
+        reason: routed ? "No rule matched; the integration's default bot." : "No rule matched, and the integration has no default bot.",
+      }),
+    );
+    this.changed();
+    return item;
+  }
+
   changed(): void {
     this.version = now();
     for (const l of [...this.listeners]) l();

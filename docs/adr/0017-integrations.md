@@ -135,7 +135,30 @@ Platform engineers manage every integration, with or without a crew. A
 crew's maintainers manage integrations whose crew is theirs, and may only
 create integrations for crews they maintain. Members see their crews'
 integrations (no secret). Every change is audited (`integration.created`,
-`.updated`, `.rotated`, `.secret_shown`, `.tested`, `.deleted`).
+`.updated`, `.rotated`, `.secret_shown`, `.tested`, `.sample_sent`,
+`.deleted`).
+
+### Testing without the source
+
+**Amended.** A test reports each check as passed, failed or **skipped**.
+Without a token (manual setup, which is supported) the token checks are
+skipped, not failed: the test is not a failure, the status is left alone,
+and `integration.tested` says `skipped (no token: manual setup)`. Alert
+sources, for which Workbench holds no credential, are skipped the same way;
+a GitLab webhook added by hand skips the test delivery.
+
+**Send a sample event** (managers; on the integration's page, after adding
+one, and from **Send a sample item** on the Work items page) publishes a
+synthetic work item onto the ingest queue, stamped with the integration's ID
+and current generation, as its receiver would: an opened issue for GitLab
+and Jira, a firing alert for Cloud Monitoring and Grafana. It is marked as a
+sample in its title (`[Sample] ...`), label (`workbench-sample`), body and
+raw payload (`workbenchSample: true`), has no reply address (nothing is
+written back to the source), and carries the sender as the directing person.
+The consumer checks the integration, routes it by the rules and then the
+default bot, and starts the bot, like a delivery; it does not stamp the
+integration's last delivery, so a sample never turns it **Connected**. A
+turned-off integration sends none. `integration.sample_sent` records it.
 
 ### Configuration
 

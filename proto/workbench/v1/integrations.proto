@@ -34,8 +34,15 @@ service IntegrationService {
   // and records that it was shown.
   rpc GetWebhookSetup(GetWebhookSetupRequest) returns (GetWebhookSetupResponse);
   // TestIntegration checks the stored credential against the source and,
-  // where the source can, asks it to send a test delivery.
+  // where the source can, asks it to send a test delivery. Checks that do
+  // not apply (no token: manual setup) are skipped, not failed.
   rpc TestIntegration(TestIntegrationRequest) returns (TestIntegrationResponse);
+  // SendSampleWorkItem publishes a synthetic work item, marked as a sample,
+  // through the same queue, routing rules and default bot as a real
+  // delivery on this integration's address, so the path can be tried
+  // without the source. Managers only; audited. It does not turn the
+  // integration Connected.
+  rpc SendSampleWorkItem(SendSampleWorkItemRequest) returns (SendSampleWorkItemResponse);
   // DeleteIntegration stops accepting its deliveries, removes a webhook
   // Workbench added (best effort) and forgets the credential. Work items it
   // brought in stay.
@@ -236,13 +243,51 @@ message TestIntegrationRequest {
   string id = 1;
 }
 
+// IntegrationCheckState is how one check of a test ended, and how the test
+// as a whole did.
+enum IntegrationCheckState {
+  INTEGRATION_CHECK_STATE_UNSPECIFIED = 0;
+  INTEGRATION_CHECK_STATE_PASSED = 1;
+  INTEGRATION_CHECK_STATE_FAILED = 2;
+  // Not applicable: no token is stored (manual setup), or Workbench holds
+  // no credential for the source. Not a failure. As an outcome: every check
+  // was skipped.
+  INTEGRATION_CHECK_STATE_SKIPPED = 3;
+}
+
+message IntegrationCheck {
+  IntegrationCheckState state = 1;
+  // For the person: "Project OPS is visible", "Token checks skipped (no
+  // token: manual setup)".
+  string message = 2;
+}
+
 message TestIntegrationResponse {
-  // Whether every check passed.
+  // Whether no check failed. Skipped checks are not failures.
   bool ok = 1;
   // One line per check, for the person: "Signed in to Jira as ops-bot",
-  // "Project OPS is visible", "GitLab sent a test pipeline event".
+  // "Project OPS is visible", "GitLab sent a test pipeline event". The same
+  // messages as checks, for older clients.
   repeated string results = 2;
   Integration integration = 3;
+  // The checks, each with whether it passed, failed or was skipped.
+  repeated IntegrationCheck checks = 4;
+  // Failed if any check failed; passed if none failed and one passed;
+  // skipped if every check was skipped.
+  IntegrationCheckState outcome = 5;
+}
+
+message SendSampleWorkItemRequest {
+  string id = 1;
+}
+
+message SendSampleWorkItemResponse {
+  // The sample's title, as it will appear on the Work items page.
+  string title = 1;
+  // The sample's dedupe key and external ID, to find it.
+  string dedupe_key = 2;
+  string external_id = 3;
+  Integration integration = 4;
 }
 
 message DeleteIntegrationRequest {

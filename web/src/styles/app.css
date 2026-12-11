@@ -886,4 +886,9 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .setup-steps { padding-left: 1.4em; display: grid; gap: 4px; font-size: var(--text-sm); }
 .external-link { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 .test-results { align-items: flex-start; }
-.test-lines { list-style: disc; padding-left: 1.2em; margin-top: 4px; }
+.test-lines { list-style: none; padding-left: 0; margin-top: 4px; }
+.test-line { display: flex; gap: 6px; align-items: flex-start; }
+.test-line > svg { flex: none; margin-top: 3px; }
+.test-line-failed > svg { color: var(--danger); }
+.test-line-skipped > svg { color: var(--text-muted); }
+.send-sample { display: grid; gap: 8px; justify-items: start; }

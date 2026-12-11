@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Inbox } from "lucide-react";
+import { FlaskConical, Inbox } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { fullTime, relativeTime } from "@/lib/format";
+import { SampleItemDialog } from "@/pages/integrations/SampleItemDialog";
 import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
@@ -29,6 +32,7 @@ export function WorkItemsPage() {
     [source, status, crew, bot],
     { pollMs: 30000 },
   );
+  const [sampleOpen, setSampleOpen] = useState(false);
   const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? id;
   const botId = (name: string) => bots.data?.find((b) => b.name === name)?.id;
 
@@ -37,6 +41,18 @@ export function WorkItemsPage() {
       <PageHeader
         title="Work items"
         description="Tickets, pipeline events, alerts and Teams mentions as they arrived, how the routing rules sent each one, and the session it started."
+        actions={
+          <Button icon={<FlaskConical size={16} />} onClick={() => setSampleOpen(true)}>
+            Send a sample item
+          </Button>
+        }
+      />
+      <SampleItemDialog
+        open={sampleOpen}
+        onClose={() => {
+          setSampleOpen(false);
+          items.reload();
+        }}
       />
       <div className="filters" role="search" aria-label="Filter work items">
         <Field label="Source">
@@ -92,7 +108,8 @@ export function WorkItemsPage() {
       {items.loading && !items.data && <Skeleton lines={6} />}
       {items.data && items.data.length === 0 && (
         <EmptyState icon={<Inbox size={22} />} title="No work items match">
-          Try another filter. Items show up here as soon as a source sends them.
+          Try another filter. Items show up here as soon as a source sends them. To try the path without a real source, use <strong>Send a sample item</strong>,
+          or <strong>Send a sample event</strong> on an integration's page.
         </EmptyState>
       )}
       {items.data && items.data.length > 0 && (

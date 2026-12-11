@@ -33,6 +33,8 @@ func integrationStatus(err error) error {
 		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, integration.ErrInvalid):
 		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, integration.ErrUnavailable):
+		return status.Error(codes.FailedPrecondition, err.Error())
 	}
 	return toStatus(err)
 }
@@ -195,11 +197,34 @@ func (s *Server) TestIntegration(ctx context.Context, req *wb.TestIntegrationReq
 	if err != nil {
 		return nil, err
 	}
-	ok, results, v, err := s.Integrations.Test(ctx, a, req.GetId())
+	r, v, err := s.Integrations.Test(ctx, a, req.GetId())
 	if err != nil {
 		return nil, integrationStatus(err)
 	}
-	return &wb.TestIntegrationResponse{Ok: ok, Results: results, Integration: s.integrationOut(ctx, v)}, nil
+	checks := make([]*wb.IntegrationCheck, 0, len(r.Checks))
+	for _, c := range r.Checks {
+		checks = append(checks, &wb.IntegrationCheck{State: checkStateToProto[c.State], Message: c.Message})
+	}
+	return &wb.TestIntegrationResponse{Ok: r.OK(), Results: r.Lines(), Checks: checks, Outcome: checkStateToProto[r.Outcome()],
+		Integration: s.integrationOut(ctx, v)}, nil
+}
+
+var checkStateToProto = map[string]wb.IntegrationCheckState{
+	integration.CheckPassed: wb.IntegrationCheckState_INTEGRATION_CHECK_STATE_PASSED, integration.CheckFailed: wb.IntegrationCheckState_INTEGRATION_CHECK_STATE_FAILED,
+	integration.CheckSkipped: wb.IntegrationCheckState_INTEGRATION_CHECK_STATE_SKIPPED,
+}
+
+// SendSampleWorkItem implements IntegrationService.
+func (s *Server) SendSampleWorkItem(ctx context.Context, req *wb.SendSampleWorkItemRequest) (*wb.SendSampleWorkItemResponse, error) {
+	a, err := s.integrationActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	w, v, err := s.Integrations.SendSample(ctx, a, req.GetId())
+	if err != nil {
+		return nil, integrationStatus(err)
+	}
+	return &wb.SendSampleWorkItemResponse{Title: w.Title, DedupeKey: w.DedupeKey, ExternalId: w.ExternalID, Integration: s.integrationOut(ctx, v)}, nil
 }
 
 // DeleteIntegration implements IntegrationService.

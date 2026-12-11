@@ -3,7 +3,7 @@
  * server's permission rules: what each role is offered on screen.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { create } from "@bufbuild/protobuf";
 import type { ReactElement } from "react";
@@ -17,6 +17,7 @@ import { applyPersona } from "@/mock/persona";
 import { useServices } from "@/test/render";
 import { BotDetailPage } from "./BotDetailPage";
 import { WorkItemDetailPage } from "./WorkItemDetailPage";
+import { WorkItemsPage } from "./WorkItemsPage";
 import { VerifyChain } from "./VerifyChain";
 
 afterEach(() => {
@@ -54,6 +55,24 @@ describe("bot detail", () => {
     expect(await screen.findByRole("button", { name: "Export" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+  });
+});
+
+describe("work items", () => {
+  it("sends a sample item through an integration the person manages, and lists it", async () => {
+    renderAs("requester", "/work-items", "/work-items", <WorkItemsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Send a sample item" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    // She maintains Finance's integrations; Data's she only sees.
+    const choice = await within(dialog).findByLabelText("Integration");
+    const names = within(choice).getAllByRole("option", { hidden: true }).map((o) => o.textContent);
+    expect(names.some((n) => n?.startsWith("finance/invoice-reminders"))).toBe(true);
+    expect(names.some((n) => n?.startsWith("data/pipelines"))).toBe(false);
+    fireEvent.change(choice, { target: { value: "int_fin_gitlab" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send a sample event" }));
+    expect(await within(dialog).findByText(/Sample sent:/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /close/i, hidden: true }));
+    expect(await screen.findByRole("link", { name: "[Sample] Test issue in acme/finance/invoice-reminders from Workbench" })).toBeInTheDocument();
   });
 });
 
