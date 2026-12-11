@@ -307,8 +307,27 @@ V
 }
 
 
+# require_images stops before anything changes when an image this run
+# deploys was not built for TAG. Without it, a workbench run on a commit
+# with no images (the branch moved on after images ran) recreated the
+# database onto a tag that did not exist and left it in ImagePullBackOff.
+require_images() {
+  local img missing=()
+  for img in "$@"; do
+    # Only images this project builds; others (an upstream image set by hand
+    # in BUNDLED_POSTGRES_IMAGE) are the caller's to check.
+    [[ $img == "$REGISTRY"/* ]] || continue
+    gc artifacts docker images describe "$img" >/dev/null 2>&1 || missing+=("$img")
+  done
+  ((${#missing[@]} == 0)) && return 0
+  printf '  missing: %s\n' "${missing[@]}" >&2
+  die "no images for tag $TAG; run up.sh images on this commit first, or pass the tag of an earlier images run (TAG=..., the workflow's tag input)"
+}
+
 phase_workbench() {
   kubeconfig
+  require_images "$REGISTRY/workbench-server:$TAG" "$REGISTRY/workbench-web:$TAG" \
+    "$REGISTRY/workbench-mockllm:$TAG" "$BUNDLED_POSTGRES_IMAGE"
   deploy_hold
   local secrets="$STATE/secrets"; mkdir -p "$secrets"; chmod 700 "$secrets"
   say "Generating secrets (kept in $secrets, never committed)"
