@@ -978,11 +978,21 @@ phase_db_rollback() {
   waker_activity
   say "kagent-postgresql -> $KAGENT_POSTGRES_IMAGE"
   kubectl -n "$NAMESPACE" set image deploy/kagent-postgresql "*=$KAGENT_POSTGRES_IMAGE" >/dev/null
-  if ! kubectl -n "$NAMESPACE" rollout status deploy/kagent-postgresql --timeout 10m; then
+  # Not rollout status: after a failed rollout the deployment keeps its
+  # "progress deadline exceeded" condition and rollout status returns at once.
+  # Wait for the pod instead (a paused pool takes a few minutes to start).
+  local pg ready i
+  for i in $(seq 1 90); do
+    pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name | head -1)
+    ready=$(kubectl -n "$NAMESPACE" get deploy kagent-postgresql -o jsonpath='{.status.readyReplicas}')
+    [[ ${ready:-0} -ge 1 ]] && break
+    sleep 10
+  done
+  if [[ ${ready:-0} -lt 1 ]]; then
     phase_db_check
     die "the database did not come back on $KAGENT_POSTGRES_IMAGE"
   fi
-  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name | head -1)
+  echo "  ${pg#pod/} is Ready"
   kubectl -n "$NAMESPACE" exec "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select version()"'
   kubectl -n "$NAMESPACE" exec "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -Atc "select datname from pg_database where not datistemplate order by 1"' | sed 's/^/  database /'
   say "kagent controller"
