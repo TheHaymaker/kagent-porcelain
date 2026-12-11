@@ -2,12 +2,13 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
+import { isPlatform } from "@/auth/roles";
 import { humanGroup } from "@/approvals/logic";
 import { LimitSubject, UsageGroupBy, type UsageLine } from "@/gen/workbench/v1/usage_pb";
 import { money } from "@/lib/format";
 import { PageHeader } from "@/ui/PageHeader";
 import { Meter } from "@/ui/Meter";
-import { ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
 
 function since(days: number) {
   return timestampFromDate(new Date(Date.now() - days * 86400_000));
@@ -19,6 +20,7 @@ export function UsagePage() {
   const byApp = useRpc(async (signal) => api.usage.getUsageSummary({ mine: true, groupBy: UsageGroupBy.APP, since: since(30) }, { signal }), []);
   const byModel = useRpc(async (signal) => api.usage.getUsageSummary({ mine: true, groupBy: UsageGroupBy.MODEL, since: since(30) }, { signal }), []);
   const limits = useRpc(async (signal) => (await api.usage.listLimits({}, { signal })).limits, []);
+  const platform = isPlatform(me);
 
   return (
     <div className="page">
@@ -27,6 +29,13 @@ export function UsagePage() {
         <h2 id="limits-title">Limits</h2>
         {limits.error && <ErrorBanner message={limits.error} onRetry={limits.reload} />}
         {limits.loading && !limits.data && <Skeleton lines={2} />}
+        {limits.data?.length === 0 && (
+          <EmptyState title={platform ? "No spending limits are set" : "No spending limit applies to you"}>
+            {platform
+              ? "Platform engineers set a monthly limit for a person or a team with the Usage API (SetLimit); a crew's budget is set on the crew's page. People are told when they reach their limit."
+              : "Your spending is not capped. A platform engineer can set a monthly limit for you or your team; you will see it here, and be told when you reach it."}
+          </EmptyState>
+        )}
         <div className="stat-grid">
           {limits.data?.map((l) => {
             const spent = Number(l.spentCentsMtd);
@@ -50,12 +59,18 @@ export function UsagePage() {
         <h2 id="daily-title">Spend per day, last 14 days</h2>
         {daily.error && <ErrorBanner message={daily.error} onRetry={daily.reload} />}
         {daily.data && <DailyBars lines={daily.data.lines} total={Number(daily.data.totalCostCents)} />}
+        {daily.data && daily.data.lines.length === 0 && (
+          <p className="muted small">
+            Nothing recorded for you yet. Spend is counted for model calls made through Workbench's model gateway.
+            {platform && " If agents ran but nothing shows, check that their model goes through the gateway: up.sh features-check reports usage metering."}
+          </p>
+        )}
       </section>
 
       <div className="detail-grid">
         <section className="section" aria-labelledby="byapp-title">
           <h2 id="byapp-title">By app, this month</h2>
-          {byApp.data && <Breakdown lines={byApp.data.lines} />}
+          {byApp.data && <Breakdown lines={byApp.data.lines} blank="Not tied to an app" />}
         </section>
         <section className="section" aria-labelledby="bymodel-title">
           <h2 id="bymodel-title">By what was used</h2>
@@ -115,14 +130,14 @@ function DailyBars({ lines, total }: { lines: UsageLine[]; total: number }) {
   );
 }
 
-function Breakdown({ lines }: { lines: UsageLine[] }) {
+function Breakdown({ lines, blank = "Other" }: { lines: UsageLine[]; blank?: string }) {
   const max = Math.max(1, ...lines.map((l) => Number(l.costCents)));
   if (lines.length === 0) return <p className="muted">Nothing this month.</p>;
   return (
     <ul className="breakdown card">
       {lines.map((l) => (
-        <li key={l.key}>
-          <span className="breakdown-label">{l.key}</span>
+        <li key={l.key || blank}>
+          <span className="breakdown-label">{l.key || blank}</span>
           <span className="breakdown-track" aria-hidden>
             <span className="breakdown-fill" style={{ width: `${(Number(l.costCents) / max) * 100}%` }} />
           </span>

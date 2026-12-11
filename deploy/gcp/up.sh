@@ -1090,6 +1090,31 @@ for r in json.load(sys.stdin)["items"]:
     | grep -o '"err":"[^"]*' | sort | uniq -c | cut -c1-600 || true
   say "Model gateway"
   kubectl -n workbench-system get pods -o wide || true
+  say "Usage metering (the Usage page)"
+  # Spend is recorded only for model calls through the gateway, reported by
+  # its usage callback with a key that names a person or a crew (or a
+  # watched conversation). Agents whose ModelConfig calls a provider
+  # directly, such as workbench-gemini (Vertex AI), are not metered.
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL' || true
+select 'records this month: ' || count(*) || ' (people ' || count(*) filter (where person_id <> '') ||
+  ', crews ' || count(*) filter (where crew_id <> '') || '), $' || round(coalesce(sum(cost_micros), 0) / 1e6, 2)
+  from workbench.usage_record where time >= date_trunc('month', now() at time zone 'utc') at time zone 'utc';
+select 'spend limits: ' || count(*) || case when count(*) = 0 then ' (none set: the Usage page says so)' else '' end from workbench.spend_limit;
+SQL
+  kubectl -n "$NAMESPACE" get modelconfigs -o json 2>/dev/null | GATEWAY_URL=$GATEWAY_URL python3 -c '
+import json, os, sys
+gw = os.environ["GATEWAY_URL"].split("//", 1)[-1].split(":", 1)[0]
+for m in json.load(sys.stdin)["items"]:
+    spec = m.get("spec") or {}
+    urls = [v.get("baseUrl") or v.get("baseURL") or "" for v in spec.values() if isinstance(v, dict)]
+    via = any(gw in u for u in urls)
+    print("  modelconfig %s (%s): %s" % (m["metadata"]["name"], spec.get("provider", "?"),
+          "through the gateway, metered" if via else "calls the provider directly, NOT metered"))
+' || true
+  kubectl -n workbench-system logs deploy/model-gateway -c litellm --since=24h 2>/dev/null \
+    | grep -oE 'workbench usage[^"]*' | cut -c1-200 | sort | uniq -c | sort -rn | head -5 || true
+  kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=24h 2>&1 | grep -oE 'usage report (skipped|refused)|record usage' \
+    | sort | uniq -c || true
   say "Ingest receivers"
   kubectl -n "$NAMESPACE" get pods -l app.kubernetes.io/name=workbench-ingest -o wide || true
   load_exposure

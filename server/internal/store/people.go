@@ -66,6 +66,38 @@ func (s *Store) People(ctx context.Context, ids []string) (map[string]Person, er
 	return out, rows.Err()
 }
 
+// ActorAgents names the agents behind agent-runtime principals, keyed by
+// principal ID: the agent of a session the principal acted in, read from
+// the audit trail and the sessions Workbench watched or built apps from.
+// Principals with no such session are omitted.
+func (s *Store) ActorAgents(ctx context.Context, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT ON (e.actor_id) e.actor_id, COALESCE(NULLIF(w.agent, ''), NULLIF(a.agent, ''), '') AS agent
+		FROM audit_event e
+		LEFT JOIN watched_session w ON w.session_id = e.session_id
+		LEFT JOIN app a ON a.session_id = e.session_id
+		WHERE e.actor_id = ANY($1) AND e.session_id <> ''
+		ORDER BY e.actor_id, (COALESCE(NULLIF(w.agent, ''), NULLIF(a.agent, ''), '') = ''), e.seq DESC`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, agent string
+		if err := rows.Scan(&id, &agent); err != nil {
+			return nil, err
+		}
+		if agent != "" {
+			out[id] = agent
+		}
+	}
+	return out, rows.Err()
+}
+
 // PeopleInGroup returns everyone last seen in a group.
 func (s *Store) PeopleInGroup(ctx context.Context, group string) ([]Person, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id, email, display_name, groups, last_seen_at FROM person WHERE $1 = ANY(groups) ORDER BY id`, group)

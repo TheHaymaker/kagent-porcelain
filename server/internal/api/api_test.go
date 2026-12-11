@@ -187,3 +187,41 @@ func TestNotificationPreferences(t *testing.T) {
 		}
 	}
 }
+
+// Who deployed is a name on every page: a person by their name, the builder
+// agent by its agent's name, anyone else by a short readable form, never by
+// an encoded principal ID.
+func TestDeploymentsNameWhoDeployed(t *testing.T) {
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	_ = s.UpsertPerson(ctx, store.Person{ID: "carol", Email: "carol@example.com", DisplayName: "Carol Diaz"})
+	app, _ := s.CreateApp(ctx, store.App{Name: "reading-list", OwnerID: "alice", SessionID: "sess-build", Agent: "kagent/workbench-builder"})
+	builder := auth.PrincipalID(identity.RuntimeActorAuthority, "kagent/60f1c2d4")
+	stranger := auth.PrincipalID(identity.RuntimeActorAuthority, "kagent/77aa")
+	if _, err := s.AppendAudit(ctx, store.AuditEvent{Type: audit.AppDeployed, ActorID: builder, SessionID: "sess-build", AppID: app.ID, Summary: "Deployed"}); err != nil {
+		t.Fatal(err)
+	}
+	for i, by := range []string{builder, "carol", stranger, auth.PrincipalID("https://accounts.google.com", "1093")} {
+		if _, err := s.RecordDeployment(ctx, store.Deployment{AppID: app.ID, Environment: store.EnvPreview, Revision: "r" + string(rune('1'+i)), DeployedBy: by}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	*as = identity.Caller{ID: "alice"}
+	got, err := srv.ListDeployments(ctx, &wb.ListDeploymentsRequest{AppId: app.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]string{}
+	for _, d := range got.Deployments {
+		names[d.Revision] = d.DeployedBy.GetDisplayName()
+		if d.DeployedBy.GetId() == "" {
+			t.Errorf("%s: the ID stays for links", d.Revision)
+		}
+	}
+	want := map[string]string{"r1": "workbench-builder", "r2": "Carol Diaz", "r3": "An agent", "r4": "Someone at accounts.google.com"}
+	for rev, name := range want {
+		if names[rev] != name {
+			t.Errorf("%s deployed by %q, want %q", rev, names[rev], name)
+		}
+	}
+}

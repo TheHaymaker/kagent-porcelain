@@ -41,6 +41,25 @@ type Actor struct {
 	Groups   []string
 	Surface  string
 	Platform bool
+	// Name and Email say who the actor is in text people read (a sample's
+	// body); either may be empty.
+	Name  string
+	Email string
+}
+
+// label names the actor for people: "Sam Lee (sam@example.com)", their
+// name or email alone, or "Someone" when neither is known. Never the ID,
+// which is an encoded principal no one can read.
+func (a Actor) label() string {
+	switch {
+	case a.Name != "" && a.Email != "" && a.Name != a.Email:
+		return a.Name + " (" + a.Email + ")"
+	case a.Name != "":
+		return a.Name
+	case a.Email != "":
+		return a.Email
+	}
+	return "Someone"
 }
 
 // Service is the integrations domain (ADR 0017).

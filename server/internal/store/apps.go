@@ -93,6 +93,20 @@ func (s *Store) CreateApp(ctx context.Context, a App) (App, error) {
 		a.ID, a.Name, a.Description, a.OwnerID, a.Status, a.Scaffold, a.RepositoryURL, a.SessionID, a.Agent))
 }
 
+// AppForSession returns the ID of the newest app built in a conversation,
+// or "" when none was.
+func (s *Store) AppForSession(ctx context.Context, sessionID string) (string, error) {
+	if sessionID == "" {
+		return "", nil
+	}
+	var id string
+	err := mapErr(s.pool.QueryRow(ctx, `SELECT id FROM app WHERE session_id = $1 ORDER BY created_at DESC LIMIT 1`, sessionID).Scan(&id))
+	if err == ErrNotFound {
+		return "", nil
+	}
+	return id, err
+}
+
 // GetApp returns an app with its environments.
 func (s *Store) GetApp(ctx context.Context, id string) (App, error) {
 	a, err := scanApp(s.pool.QueryRow(ctx, `SELECT `+appColumns+` FROM app WHERE id = $1`, id))

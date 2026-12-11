@@ -141,8 +141,9 @@ describe("adding an integration", () => {
     await waitFor(() => expect(within(dialog).getByLabelText("Crew")).toHaveValue("crew_finance"));
     fireEvent.change(await within(dialog).findByLabelText("Default bot (optional)"), { target: { value: "dependency-maintainer" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
-    // Step 3: the token turns "Add the webhook for me" on.
+    // Step 3: the token turns "Add the webhook for me" on. It says once that a token is optional.
     expect(within(dialog).getByText(/api scope and the Maintainer role/)).toBeInTheDocument();
+    expect(within(dialog).getAllByText(/Optional\./)).toHaveLength(1);
     fireEvent.change(within(dialog).getByLabelText("Access token"), { target: { value: "glpat-abcd1234" } });
     expect(within(dialog).getByLabelText("Add the webhook for me")).toBeChecked();
     fireEvent.click(within(dialog).getByRole("button", { name: "Add integration" }));

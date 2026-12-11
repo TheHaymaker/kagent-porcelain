@@ -22,11 +22,12 @@ const SamplePrefix = "[Sample] "
 // would send when new work arrives (an opened issue, a firing alert),
 // stamped with the integration and its current generation, and marked as a
 // sample in its title, labels, body and payload. It has no reply address,
-// so nothing is written back to the source.
-func sampleItem(i store.Integration, by string, now time.Time) ingest.WorkItem {
+// so nothing is written back to the source. by is who sent it: their ID
+// directs the work, their name is what the text shows.
+func sampleItem(i store.Integration, by Actor, now time.Time) ingest.WorkItem {
 	n := strings.TrimPrefix(store.NewID("sample"), "sample_")
 	w := ingest.WorkItem{Source: i.Kind, DedupeKey: "sample:" + i.ID + ":" + n, ThreadKey: "sample:" + i.ID + ":" + n,
-		Reporter: "workbench-sample", DirectedBy: by, Project: i.Target, Labels: []string{SampleLabel}, ReceivedAt: now,
+		Reporter: "workbench-sample", DirectedBy: by.ID, Project: i.Target, Labels: []string{SampleLabel}, ReceivedAt: now,
 		IntegrationID: i.ID, IntegrationGeneration: i.Generation, Sample: true}
 	switch i.Kind {
 	case KindGitLab:
@@ -45,9 +46,9 @@ func sampleItem(i store.Integration, by string, now time.Time) ingest.WorkItem {
 	w.Body = fmt.Sprintf("This is a sample work item, not real work. %s sent it from Workbench to try integration %q: it went "+
 		"through the same queue, routing rules and default bot as a delivery from %s would.\n\n"+
 		"Nothing at %s needs doing, and there is nowhere to reply there. If you are a bot, say in your session that you "+
-		"received the sample and change nothing.", by, i.Name, label(i.Kind), label(i.Kind))
+		"received the sample and change nothing.", by.label(), i.Name, label(i.Kind), label(i.Kind))
 	w.Raw, _ = json.Marshal(map[string]any{"workbenchSample": true, "integrationId": i.ID, "generation": i.Generation,
-		"kind": i.Kind, "target": i.Target, "sentBy": by, "sentAt": now.UTC().Format(time.RFC3339), "note": "a sample sent from Workbench, not a delivery from the source"})
+		"kind": i.Kind, "target": i.Target, "sentBy": by.label(), "sentById": by.ID, "sentAt": now.UTC().Format(time.RFC3339), "note": "a sample sent from Workbench, not a delivery from the source"})
 	return w
 }
 
@@ -67,7 +68,12 @@ func (s *Service) SendSample(ctx context.Context, a Actor, id string) (ingest.Wo
 	if s.Publisher == nil {
 		return ingest.WorkItem{}, View{}, fmt.Errorf("%w: this deployment has no work queue to send a sample through", ErrUnavailable)
 	}
-	w := sampleItem(i, a.ID, time.Now())
+	if a.Name == "" && a.Email == "" {
+		if p, err := s.Store.GetPerson(ctx, a.ID); err == nil {
+			a.Name, a.Email = p.DisplayName, p.Email
+		}
+	}
+	w := sampleItem(i, a, time.Now())
 	if err := s.Publisher.Publish(ctx, w); err != nil {
 		s.log().ErrorContext(ctx, "publish a sample work item", "integration", i.ID, "error", err)
 		return ingest.WorkItem{}, View{}, fmt.Errorf("%w: the work queue did not take the sample; try again", ErrUnavailable)

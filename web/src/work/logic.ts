@@ -4,9 +4,27 @@
  * links to. Pure, so it is tested without rendering.
  */
 import type { JsonObject, JsonValue } from "@bufbuild/protobuf";
+import { AppStatus, type App } from "@/gen/workbench/v1/apps_pb";
 import { BotRunOutcome, BotRunTrigger, BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, VerificationOutcome, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { safeHttpsUrl, type Tone } from "@/lib/format";
+
+/**
+ * The apps the work board offers: every app in the catalogue the person can
+ * see, not only those with goals yet (a board with no work says so). Apps
+ * belong to a person, not a crew, so crew boards are chosen separately.
+ * Apps with work come first, then the person's own, each in the order the
+ * server sent them; archived apps are left out unless they have work.
+ */
+export function boardApps(apps: App[], goals: Goal[], personId: string | undefined): App[] {
+  const withWork = new Set(goals.map((g) => g.appId).filter(Boolean));
+  const rank = (a: App) => (withWork.has(a.id) ? 0 : personId && a.owner?.id === personId ? 1 : 2);
+  return apps
+    .filter((a) => a.status !== AppStatus.ARCHIVED || withWork.has(a.id))
+    .map((a, i) => ({ a, i }))
+    .sort((x, y) => rank(x.a) - rank(y.a) || x.i - y.i)
+    .map((x) => x.a);
+}
 
 /** The board's columns, in the order the server sends them. */
 export const COLUMNS: TaskStatus[] = [

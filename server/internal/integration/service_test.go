@@ -417,9 +417,26 @@ func TestSendSample(t *testing.T) {
 	// Each kind sends what its source would.
 	for kind, want := range map[string]string{KindJira: ingest.KindIssue, KindCloudMonitoring: ingest.KindAlert, KindGrafana: ingest.KindAlert} {
 		i := store.Integration{ID: "int_x", Kind: kind, Name: "x", Target: "OPS", Generation: 1}
-		if s := sampleItem(i, "pat", time.Now()); s.Source != kind || s.Kind != want || s.ExternalID == "" || s.State == "" {
+		if s := sampleItem(i, platform, time.Now()); s.Source != kind || s.Kind != want || s.ExternalID == "" || s.State == "" {
 			t.Fatalf("%s sample %+v", kind, s)
 		}
+	}
+	// The text names who sent it, never their encoded principal ID; their
+	// name comes from the sign-in, else from their person record.
+	if strings.Contains(got.Body, "mallory") || !strings.Contains(got.Body, "Someone sent it") {
+		t.Fatalf("unknown sender in body: %q", got.Body)
+	}
+	_ = f.s.UpsertPerson(ctx, store.Person{ID: "mallory", Email: "mallory@example.com", DisplayName: "Mallory Kim"})
+	if _, _, err := f.svc.SendSample(ctx, maint, v.ID); err != nil {
+		t.Fatal(err)
+	}
+	if b := pub.items[len(pub.items)-1].Body; !strings.Contains(b, "Mallory Kim (mallory@example.com) sent it") {
+		t.Fatalf("body %q", b)
+	}
+	if b := sampleItem(store.Integration{ID: "int_y", Kind: KindGrafana, Name: "y", Generation: 1},
+		Actor{ID: "aHR0cHM6Ly9hY2NvdW50cy5nb29nbGUuY29t.MTA5", Email: "sam@example.com"}, time.Now()); strings.Contains(b.Body, "aHR0cHM6") ||
+		!strings.Contains(b.Body, "sam@example.com sent it") || b.DirectedBy != "aHR0cHM6Ly9hY2NvdW50cy5nb29nbGUuY29t.MTA5" {
+		t.Fatalf("sample by email %+v", b)
 	}
 	// A turned-off integration refuses deliveries, samples included.
 	if _, err := f.svc.Update(ctx, maint, v.ID, []string{"enabled"}, Update{Enabled: false}); err != nil {

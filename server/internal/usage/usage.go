@@ -5,6 +5,7 @@ package usage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -17,6 +18,10 @@ import (
 type Notifier interface {
 	Notify(ctx context.Context, personIDs []string, n notify.Notice)
 }
+
+// ErrInvalid marks a report that can never be recorded: no one to bill, no
+// model, or negative amounts. Sending it again changes nothing.
+var ErrInvalid = errors.New("invalid usage report")
 
 // Meter records usage and checks limits.
 type Meter struct {
@@ -43,10 +48,10 @@ func MonthStart(t time.Time) time.Time {
 // is the crew's, and person limits do not apply to it.
 func (m *Meter) Record(ctx context.Context, u store.UsageRecord) error {
 	if (u.PersonID == "" && u.CrewID == "") || u.Model == "" {
-		return fmt.Errorf("usage needs a person or a crew, and a model")
+		return fmt.Errorf("%w: usage needs a person or a crew, and a model", ErrInvalid)
 	}
 	if u.InputTokens < 0 || u.OutputTokens < 0 || u.CostMicros < 0 {
-		return fmt.Errorf("usage cannot be negative")
+		return fmt.Errorf("%w: usage cannot be negative", ErrInvalid)
 	}
 	if err := m.Store.RecordUsage(ctx, u); err != nil {
 		return err

@@ -176,6 +176,23 @@ func (c *Consumer) integrationRoute(ctx context.Context, rec store.WorkItem, d D
 		Reason: "no rule matched; the default bot of integration " + ig.Name}, nil
 }
 
+// itemCrew is the crew a work item belongs to after routing: the crew the
+// decision routed it to or, when it went to no bot (unrouted or ignored),
+// the crew of the integration it came through, so that crew sees it.
+func (c *Consumer) itemCrew(ctx context.Context, rec store.WorkItem, d Decision) (string, error) {
+	if d.Crew != "" || d.Outcome == store.RouteRouted || rec.IntegrationID == "" {
+		return d.Crew, nil
+	}
+	ig, err := c.Store.GetIntegration(ctx, rec.IntegrationID)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return ig.CrewID, nil
+}
+
 func (w WorkItem) validate() error {
 	switch {
 	case !slices.Contains(Sources, w.Source):
@@ -219,8 +236,12 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay bool)
 		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay}); err != nil {
 		return rec, err
 	}
+	crew, err := c.itemCrew(ctx, rec, d)
+	if err != nil {
+		return rec, err
+	}
 	status := map[string]string{store.RouteRouted: store.WorkRouted, store.RouteIgnored: store.WorkIgnored, store.RouteUnrouted: store.WorkUnrouted}[d.Outcome]
-	rec, err = c.Store.UpdateWorkItem(ctx, rec.ID, store.WorkItemUpdate{Status: status, CrewID: d.Crew, Bot: d.Bot})
+	rec, err = c.Store.UpdateWorkItem(ctx, rec.ID, store.WorkItemUpdate{Status: status, CrewID: crew, Bot: d.Bot})
 	if err != nil {
 		return rec, err
 	}

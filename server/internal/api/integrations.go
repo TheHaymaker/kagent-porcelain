@@ -22,7 +22,8 @@ func (s *Server) integrationActor(ctx context.Context) (integration.Actor, error
 	if s.Integrations == nil {
 		return integration.Actor{}, status.Error(codes.Unimplemented, "integrations are not set up on this deployment")
 	}
-	return integration.Actor{ID: c.ID, Groups: c.Groups, Surface: c.Surface, Platform: s.has(c, authz.PlatformEngineer)}, nil
+	return integration.Actor{ID: c.ID, Groups: c.Groups, Surface: c.Surface, Platform: s.has(c, authz.PlatformEngineer),
+		Name: c.Name, Email: c.Email}, nil
 }
 
 func integrationStatus(err error) error {

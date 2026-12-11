@@ -206,6 +206,11 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 		}
 		reports = []UsageReport{one}
 	}
+	// Each report stands alone: one that can never be recorded (a call made
+	// with a key that names no person or crew, say) is skipped, not allowed
+	// to fail its batch, which the reporter would then drop whole. A storage
+	// failure asks for the batch again; request IDs make the retry safe.
+	skipped := 0
 	for _, u := range reports {
 		// A session tells us whose usage it is when the gateway only knows
 		// the conversation (Claude Code in a sandbox, say).
@@ -214,14 +219,31 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 				u.PersonID = ws.RequesterID
 			}
 		}
+		// A build conversation's usage is its app's.
+		if u.AppID == "" && u.SessionID != "" {
+			if id, err := h.Approvals.Store.AppForSession(r.Context(), u.SessionID); err == nil {
+				u.AppID = id
+			}
+		}
 		u.BotID = h.botFor(r.Context(), u)
-		if err := h.Meter.Record(r.Context(), store.UsageRecord{Time: u.Time, PersonID: u.PersonID, SessionID: u.SessionID, AppID: u.AppID,
+		err := h.Meter.Record(r.Context(), store.UsageRecord{Time: u.Time, PersonID: u.PersonID, SessionID: u.SessionID, AppID: u.AppID,
 			Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CostMicros: u.CostMicros, RequestID: u.RequestID,
-			CrewID: u.CrewID, BotID: u.BotID}); err != nil {
-			h.log().WarnContext(r.Context(), "usage report refused", "request", u.RequestID, "error", err)
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			CrewID: u.CrewID, BotID: u.BotID})
+		switch {
+		case errors.Is(err, usage.ErrInvalid):
+			skipped++
+			h.log().WarnContext(r.Context(), "usage report skipped", "request", u.RequestID, "model", u.Model, "error", err)
+		case err != nil:
+			h.log().ErrorContext(r.Context(), "record usage", "request", u.RequestID, "error", err)
+			http.Error(w, "retry", http.StatusServiceUnavailable)
 			return
 		}
+	}
+	if skipped == len(reports) && skipped > 0 {
+		// Nothing in the batch could be recorded: tell the reporter, which
+		// logs the refusal and does not retry.
+		http.Error(w, "no usage report could be attributed to a person or a crew", http.StatusBadRequest)
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

@@ -52,6 +52,13 @@ controller:
         optional: true
 
 config:
+  # kagent deletes a conversation a week after its last turn by default.
+  # Workbench links to conversations for good (an app's "Open the
+  # conversation", work items, approvals, the audit log), so it keeps them:
+  # 0s turns idle expiry off. Set a duration to expire them anyway; links to
+  # expired conversations then say so instead of opening.
+  sessions:
+    idleTtl: 0s
   server:
     auth:
       # Ignored: Workbench supplies its own authenticator through the library

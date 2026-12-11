@@ -44,16 +44,16 @@ type Parsed struct {
 }
 
 // CredentialHelp says what a credential is used for with a kind, and what it
-// must allow.
+// must allow. Whether one is needed is the screen's to say: the same text
+// helps someone adding a credential later, where it is not optional.
 func CredentialHelp(kind string) string {
 	switch kind {
 	case KindGitLab:
-		return "Optional. A project or group access token with the api scope and the Maintainer role lets Workbench check the project " +
-			"and add the webhook itself. Without one, Workbench shows what to paste into the project's webhook settings."
+		return "A project or group access token with the api scope and the Maintainer role lets Workbench check the project " +
+			"and add the webhook itself."
 	case KindJira:
-		return "Optional. An account email and API token (Jira Cloud), or a personal access token (Jira Data Center), lets Workbench " +
-			"check the project, add the webhook (Jira administrators only) and look for missed events every five minutes. " +
-			"Without one, Workbench shows what a Jira administrator pastes."
+		return "An account email and API token (Jira Cloud), or a personal access token (Jira Data Center), lets Workbench " +
+			"check the project, add the webhook (Jira administrators only) and look for missed events every five minutes."
 	case KindCloudMonitoring, KindGrafana:
 		return "None: Workbench gives the address and secret to paste; it holds no credential for this source."
 	}

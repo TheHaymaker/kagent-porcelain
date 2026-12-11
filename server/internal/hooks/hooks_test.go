@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,6 +135,41 @@ func TestUsage(t *testing.T) {
 	}
 	if crew, _ := s.CrewSpentMicros(ctx, "crew_x", time.Now().Add(-time.Hour)); crew != 2500 {
 		t.Fatalf("usage made with a crew's key counts against the crew: %d", crew)
+	}
+}
+
+// One report the meter can never accept (a key that names no person or crew,
+// such as Workbench's own lessons key) must not take the rest of its batch
+// with it: the reporter drops a refused batch whole.
+func TestUsageBatchSkipsUnattributable(t *testing.T) {
+	s := testdb.New(t)
+	ctx := context.Background()
+	_ = s.WatchSession(ctx, store.WatchedSession{SessionID: "build", Agent: "a", RequesterID: "alice"})
+	app, err := s.CreateApp(ctx, store.App{Name: "gift-list", OwnerID: "alice", SessionID: "build"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{Approvals: &approval.Service{Store: s}, Meter: &usage.Meter{Store: s}, UsageSecret: []byte("secret")}
+	post := func(body string) int {
+		req := httptest.NewRequest(http.MethodPost, UsagePath, strings.NewReader(body))
+		req.Header.Set(UsageSignatureHeader, notify.Sign([]byte("secret"), []byte(body)))
+		rec := httptest.NewRecorder()
+		h.ServeMux().ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if c := post(`[{"model":"embed","costMicros":10,"requestId":"lessons-1"},` +
+		`{"sessionId":"build","model":"m","costMicros":3000,"requestId":"build-1"}]`); c != http.StatusNoContent {
+		t.Fatalf("a batch with one unattributable report: %d", c)
+	}
+	if spent, _ := s.SpentMicros(ctx, []string{"alice"}, time.Now().Add(-time.Hour)); spent != 3000 {
+		t.Fatalf("the attributable report must be recorded: %d", spent)
+	}
+	byApp, _ := s.AppSpentMicros(ctx, []string{app.ID}, time.Now().Add(-time.Hour))
+	if byApp[app.ID] != 3000 {
+		t.Fatalf("usage in an app's build conversation is the app's: %v", byApp)
+	}
+	if c := post(`[{"model":"embed","costMicros":10,"requestId":"lessons-2"}]`); c != http.StatusBadRequest {
+		t.Fatalf("a batch with nothing attributable is refused: %d", c)
 	}
 }
 

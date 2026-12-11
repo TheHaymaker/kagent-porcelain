@@ -44,7 +44,7 @@ const GITLAB_RESERVED = new Set(["explore", "dashboard", "users", "admin", "help
 
 export function credentialHelp(kind: IntegrationKind, baseUrl = ""): string {
   if (kind === IntegrationKind.GITLAB)
-    return "A project or group access token with the api scope and the Maintainer role. Workbench uses it to check the project and add the webhook.";
+    return "A project or group access token with the api scope and the Maintainer role lets Workbench check the project and add the webhook itself.";
   if (kind === IntegrationKind.JIRA)
     return baseUrl.endsWith(".atlassian.net")
       ? "The account's email address and an API token. Workbench uses them to check the project, add the webhook (Jira administrators only) and look for missed events every five minutes."

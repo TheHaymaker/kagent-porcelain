@@ -2,12 +2,13 @@ import { useEffect } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
+import { useAuth } from "@/auth/AuthContext";
 import { GoalStatus } from "@/gen/workbench/v1/work_pb";
 import { Field, Select } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
 import { ErrorBanner, Skeleton } from "@/ui/States";
 import { WorkBoard } from "@/work/Board";
-import { GOAL_STATUS_LABEL } from "@/work/logic";
+import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
 import type { BoardScope } from "@/work/useBoard";
 
 type ScopeKind = "app" | "crew" | "goal";
@@ -20,6 +21,7 @@ const KINDS: { value: ScopeKind; label: string }[] = [
 /** The work board, one per goal, app or crew, chosen in the address (?app=, ?crew=, ?goal=). */
 export function WorkPage() {
   const [search, setSearch] = useSearchParams();
+  const { me } = useAuth();
   const kind: ScopeKind = search.get("crew") ? "crew" : search.get("goal") ? "goal" : "app";
   const id = search.get(kind) ?? "";
 
@@ -36,10 +38,10 @@ export function WorkPage() {
     else if (crewGoal) setSearch({ crew: crewGoal.crewId }, { replace: true });
   }, [id, goals.data, setSearch]);
 
-  const appsWithWork = (apps.data ?? []).filter((a) => goals.data?.some((g) => g.appId === a.id));
+  const appChoices = boardApps(apps.data ?? [], goals.data ?? [], me?.person?.id);
   const choices =
     kind === "app"
-      ? appsWithWork.map((a) => ({ value: a.id, label: a.name }))
+      ? appChoices.map((a) => ({ value: a.id, label: a.name }))
       : kind === "crew"
         ? (crews.data ?? []).map((c) => ({ value: c.id, label: c.name }))
         : (goals.data ?? []).map((g) => ({ value: g.id, label: `${g.title} (${GOAL_STATUS_LABEL[g.status].toLowerCase()})` }));
@@ -61,7 +63,7 @@ export function WorkPage() {
               value={kind}
               onChange={(e) => {
                 const k = e.target.value as ScopeKind;
-                const first = k === "app" ? appsWithWork[0]?.id : k === "crew" ? crews.data?.[0]?.id : goals.data?.[0]?.id;
+                const first = k === "app" ? appChoices[0]?.id : k === "crew" ? crews.data?.[0]?.id : goals.data?.[0]?.id;
                 setSearch(first ? { [k]: first } : { [k]: "" });
               }}
             >
