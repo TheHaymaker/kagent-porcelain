@@ -29,6 +29,10 @@
 #   up.sh gitlab-check what GITLAB_TOKEN acts as and can reach (read-only)
 #   up.sh gitlab-setup GitLab group, apps/templates subgroups, scaffolds
 #   up.sh gitlab-republish  the same, replacing the template projects' files with scaffolds/
+#   up.sh gitlab-sample  a sample app project in the apps group (the
+#                    python-fastapi-cloudrun scaffold) with a backlog of
+#                    about twenty issues, for trying GitLab integration and
+#                    ingestion; GITLAB_SAMPLE_NAME=workbench-sample (needs gitlab-setup)
 #   up.sh tools      builds repo, buckets, service accounts and the builder's
 #                    tool servers, browser-mcp for the Verifier, and jira-mcp
 #                    with JIRA_BASE_URL/JIRA_USER/JIRA_TOKEN/JIRA_ALLOWED_PROJECTS
@@ -1785,6 +1789,17 @@ phase_gitlab_setup() {
   grep '^GITLAB_' <<<"$out" | sed 's/^/  /'
 }
 
+# phase_gitlab_sample creates <GITLAB_GROUP>/apps/<GITLAB_SAMPLE_NAME> from
+# the python-fastapi-cloudrun scaffold, with labels, milestones and issues
+# describing an example app. Safe to re-run: nothing is duplicated.
+phase_gitlab_sample() {
+  [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set (the deploy environment's GITLAB_TOKEN secret)"
+  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+  say "GitLab sample app project and issues"
+  GITLAB_BASE_URL=$GITLAB_BASE_URL python3 "$ROOT/deploy/gitlab/sample.py" --group "$GITLAB_GROUP" \
+    --name "${GITLAB_SAMPLE_NAME:-workbench-sample}"
+}
+
 # phase_tools creates the Google Cloud resources the builder's tools use and
 # deploys the tool servers (gitlab, build, cloudrun, artifactregistry, browser
 # and, when configured, jira) with their RemoteMCPServers in the agents'
@@ -2292,6 +2307,7 @@ case ${1:-} in
   gitlab-check) phase_gitlab_check ;;
   gitlab-setup) phase_gitlab_setup ;;
   gitlab-republish) GITLAB_REPUBLISH=1 phase_gitlab_setup ;;
+  gitlab-sample) phase_gitlab_sample ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
