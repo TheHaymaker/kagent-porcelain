@@ -25,6 +25,11 @@ spec:
     - {id: classify, title: Every failed pipeline classified within 15 minutes}
     - {id: flaky-list, title: Known flaky tests recorded as lessons}
   memoryScope: crew
+  # Fix branches and draft merge requests, never more (decision 5).
+  autonomy: draft
+  # At most two fix attempts on one merge request, counted by the server;
+  # a third failure there waits for a person (ADR 0021, E2).
+  maxRunsPerMergeRequest: 2
   toolGrants:
     - server: workbench-api
       tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose]
@@ -39,5 +44,5 @@ spec:
         - gitlab_list_branches
         - gitlab_create_branch
         - gitlab_commit_files
-        - gitlab_create_merge_request
+        - gitlab_create_draft_merge_request
         - gitlab_comment_merge_request

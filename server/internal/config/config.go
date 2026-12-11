@@ -132,11 +132,33 @@ type CrewsConfig struct {
 	// GCPProject, if set, gives each crew a GCP service account in this
 	// project, bound to its Kubernetes service account by Workload Identity.
 	GCPProject string `json:"gcpProject,omitempty"`
-	// LiteLLM, if set, issues each crew a virtual key on the model gateway.
-	LiteLLM *struct {
-		URL           string `json:"url"`
-		MasterKeyFile string `json:"masterKeyFile"`
-	} `json:"liteLLM,omitempty"`
+	// LiteLLM, if set, issues each crew a virtual key on the model gateway,
+	// with the crew's budget as the key's monthly budget, so the gateway
+	// refuses the crew's calls once the budget is spent.
+	LiteLLM *CrewsLiteLLM `json:"liteLLM,omitempty"`
+	// DefaultMonthlyBudgetCents caps the gateway key of a crew that has no
+	// budget of its own. Zero (the default) leaves such crews uncapped.
+	DefaultMonthlyBudgetCents int64 `json:"defaultMonthlyBudgetCents,omitempty"`
+	// SyncInterval is how often every crew's key budget and ModelConfig are
+	// brought back in line (default 10m).
+	SyncInterval duration.Duration `json:"syncInterval,omitempty"`
+}
+
+// CrewsLiteLLM is the model gateway crews' keys are issued on.
+type CrewsLiteLLM struct {
+	URL           string `json:"url"`
+	MasterKeyFile string `json:"masterKeyFile"`
+	// AgentModel, if set, is the gateway model alias written into a
+	// ModelConfig in every crew's namespace (ADR 0019, phase 0): provider
+	// OpenAI, the gateway's OpenAI-compatible API, the crew's key. Its
+	// bots' calls are then metered and stop at the crew's budget.
+	AgentModel string `json:"agentModel,omitempty"`
+	// AgentURL is the gateway's OpenAI-compatible root as agents reach it
+	// (default: url + "/v1").
+	AgentURL string `json:"agentUrl,omitempty"`
+	// ModelConfigName names that ModelConfig (default workbench-gemini, the
+	// name the bot templates in agents/bots use).
+	ModelConfigName string `json:"modelConfigName,omitempty"`
 }
 
 // Messaging configures the channel-neutral chat layer and its channels.
@@ -386,6 +408,9 @@ func (c *Config) Validate() error {
 	}
 	if l := c.Crews.LiteLLM; l != nil && (l.URL == "" || l.MasterKeyFile == "") {
 		add("crews.liteLLM.url and crews.liteLLM.masterKeyFile are required")
+	}
+	if c.Crews.DefaultMonthlyBudgetCents < 0 {
+		add("crews.defaultMonthlyBudgetCents cannot be negative")
 	}
 	pa := c.Work.PhaseAgents
 	for name, agent := range map[string]string{"planner": pa.Planner, "builder": pa.Builder, "tester": pa.Tester, "reviewer": pa.Reviewer, "verifier": pa.Verifier} {

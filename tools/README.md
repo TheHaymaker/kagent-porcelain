@@ -153,6 +153,11 @@ the group. Writes then use the numeric id.
 | `gitlab_commit_files` | one commit with ≤100 create/update/delete/move actions, ≤5 MiB; text or base64; appends `Workbench-Requester` trailer | no | yes | no | no | no |
 | `gitlab_restore_from_template` | puts ≤20 files (≤4 MiB) back as the project's template has them, in one commit; the template is the project the app was forked from and must be in the template group; for lockfiles and build files an agent cannot regenerate | no | yes | no | no | no |
 | `gitlab_create_merge_request` | MR within the same project (`target_project_id` pinned, never the template upstream); optional draft | no | no | no | no | no |
+| `gitlab_create_draft_merge_request` | as `gitlab_create_merge_request`, but always a draft (no switch); `issue_iid` adds `Closes #<iid>`. Bots are granted this one, never the other (ADR 0021, autonomy dial) | no | no | no | no | no |
+| `gitlab_list_merge_requests` | the project's merge requests (state, branches, search), newest activity first, paginated | yes | no | yes | no | no |
+| `gitlab_get_merge_request` | one merge request: description, draft state, head pipeline, labels; with `include_diffs`, ≤50 file diffs (≤32 KiB each, ≤256 KiB in all) | yes | no | yes | no | no |
+| `gitlab_comment_merge_request` | adds a comment (≤20,000 bytes) with a "Posted via Workbench for …" line; never approves or merges | no | no | no | no | no |
+| `gitlab_mark_merge_request_ready` | removes the draft marker from a merge request Workbench opened for the same requester (author is the token's user, description has the "Opened via Workbench for" line), only once its head pipeline succeeded; never merges | no | no | yes | no | no |
 | `gitlab_get_pipeline_status` | latest pipeline for a ref (or by id) + ≤50 jobs with failure reasons | yes | no | yes | no | no |
 
 Validation:

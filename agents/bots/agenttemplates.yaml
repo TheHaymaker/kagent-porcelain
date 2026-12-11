@@ -1,5 +1,6 @@
-# AgentTemplates for the first five bots (ADR 0010). Fields from
-# go/api/v1alpha3/agenttemplate_types.go at kagent v1.0.1.
+# AgentTemplates for the crew bots: the first five (ADR 0010) and the
+# software factory's Triage, Implementer and Docs writer (ADR 0021). Fields
+# from go/api/v1alpha3/agenttemplate_types.go at kagent v1.0.1.
 #
 # Every binding lists its tools one by one, and every bot runs on kagent's
 # default (ADK) harness, which enforces that selection. The Claude harness
@@ -7,7 +8,12 @@
 # do not use it: a bot must never be able to reach a tool its Workbench
 # record does not grant. The tool lists here are exactly the toolGrants in
 # seeds/*.bot.yaml; server/internal/bot's tests check that they match and
-# that none merges, approves, deploys, changes access or deletes.
+# that none merges, approves, deploys, changes access or deletes, and that
+# each bot's tools fit its autonomy (suggest, draft or ready).
+#
+# Every template uses the ModelConfig workbench-gemini. Phase 0 of the
+# two-users plan (P0.4) moves them all, in one change, to the crew's gateway
+# ModelConfig.
 #
 # Tools marked "assumed" are added by other workstreams (GitLab write-back,
 # jira-mcp, lessons); rename them here and in the seeds if they land under
@@ -43,8 +49,8 @@ spec:
           - gitlab_list_branches
           - gitlab_create_branch
           - gitlab_commit_files
-          - gitlab_create_merge_request
-          - gitlab_comment_merge_request # assumed (write-back)
+          - gitlab_create_draft_merge_request
+          - gitlab_comment_merge_request
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -69,9 +75,9 @@ spec:
           - gitlab_list_files
           - gitlab_get_file
           - gitlab_get_pipeline_status
-          - gitlab_list_merge_requests # assumed (write-back)
-          - gitlab_get_merge_request # assumed (write-back)
-          - gitlab_comment_merge_request # assumed (write-back)
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -100,8 +106,8 @@ spec:
           - gitlab_list_branches
           - gitlab_create_branch
           - gitlab_commit_files
-          - gitlab_create_merge_request
-          - gitlab_list_merge_requests # assumed (write-back)
+          - gitlab_create_draft_merge_request
+          - gitlab_list_merge_requests
     - mcp:
         server: {kind: RemoteMCPServer, name: build-mcp}
         tools: [build_run_checks, build_get_status]
@@ -114,6 +120,7 @@ metadata:
   labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: ticket-triager}
 spec:
   description: >-
+    Retiring (ADR 0021): Triage replaces it once Triage can hand off.
     Triages new tickets: adds missing detail, links duplicates, and suggests
     an owner and an estimate. Suggests; does not assign or close.
   modelConfig: {name: workbench-gemini}
@@ -154,3 +161,97 @@ spec:
     - mcp:
         server: {kind: RemoteMCPServer, name: jira-mcp}
         tools: [jira_search, jira_get_issue, jira_add_comment] # assumed (jira-mcp)
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: triage
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: triage}
+spec:
+  description: >-
+    The integration's default bot. Reads each new item, decides which of the
+    crew's bots should take it, and hands it over once with a one-line
+    reason, or leaves it for a person. Changes no code; never closes issues.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: triage.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - work_item_handoff # assumed (P1.10, ADR 0020 section 8)
+          - workbench_reply_to_work_item
+          - memory_recall
+          - bot_request_change
+          - bot_milestone
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: implementer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: implementer}
+spec:
+  description: >-
+    ADR 0020's "fix" template. Takes an issue handed to it and works on its
+    own branch: small work as a draft merge request linked to the issue,
+    with the checks run; big work as a goal on the board. Never merges,
+    approves or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: implementer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - bot_request_change
+          - bot_milestone
+          - memory_recall
+          - lesson_propose # assumed (lessons)
+          - workbench_reply_to_work_item
+          - work_plan
+          - work_board
+          - work_report
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_create_branch
+          - gitlab_commit_files
+          - gitlab_create_draft_merge_request
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request
+          - gitlab_get_pipeline_status
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_run_checks, build_get_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: docs-writer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: docs-writer}
+spec:
+  description: >-
+    ADR 0020's "docs" template. Keeps documentation true to the code. On
+    suggest (the default) it comments with exactly what to change; it never
+    merges, approves or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: docs-writer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item] # lesson_propose assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request

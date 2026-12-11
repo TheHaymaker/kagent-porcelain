@@ -38,6 +38,12 @@ and why:
   never enters the actor, and usage bills through Cloud Billing.
 - The plain Gemini API (AI Studio) is not used: it bills from prepaid
   credits, which this project has used up.
+- Since phase 0 of ADR 0019 (`docs/adr/0019-phase-0-gateway.md`, Dec 2026)
+  the agents no longer hold that key: `workbench-gemini` calls the model
+  gateway (LiteLLM) with Workbench's `workbench-agents` key, the gateway
+  reaches Vertex AI with its own Workload Identity, and `up.sh model`
+  revokes the bound API key. Every call is metered on the Usage page, and
+  each key's monthly budget is enforced by the gateway.
 
 ### A real app, end to end (16 Nov 2026)
 

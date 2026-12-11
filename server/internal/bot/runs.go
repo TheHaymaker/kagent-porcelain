@@ -85,8 +85,52 @@ func (s *Service) startWorkItem(ctx context.Context, botName, crewID string, ite
 	if prev, err := s.Store.LatestBotRun(ctx, b.ID, store.RunWorkItem, ref); err == nil && prev.SessionID != "" {
 		resume = prev.SessionID
 	}
-	id, err := s.startRun(ctx, b, store.RunWorkItem, ref, item.Title, resume, workItemPrompt(b, item, resume != ""))
+	limit := 0
+	if IsMergeRequestThread(ref) {
+		limit = b.MaxRunsPerMergeRequest
+	}
+	prompt := workItemPrompt(b, item, resume != "")
+	if b.Handoff {
+		prompt += s.crewBotsPrompt(ctx, b)
+	}
+	id, err := s.startRunWithin(ctx, b, store.RunWorkItem, ref, item.Title, resume, prompt, limit)
 	return id, resume != "" && id == resume, b.ID, err
+}
+
+// IsMergeRequestThread reports whether a work item's thread is a merge
+// request: ingestion keys every event about one merge request, its
+// pipelines included, as gitlab:mr:<project>:<iid>.
+func IsMergeRequestThread(ref string) bool { return strings.HasPrefix(ref, "gitlab:mr:") }
+
+// ErrRunLimit is returned when a bot has used all the runs it may have on
+// one merge request (spec.maxRunsPerMergeRequest): the merge request waits
+// for a person.
+var ErrRunLimit = errors.New("run limit reached")
+
+// crewBotsPrompt lists the crew's other active bots and their goals, for a
+// bot that hands work on. It is built when the session starts, so it is
+// never stale.
+func (s *Service) crewBotsPrompt(ctx context.Context, b store.Bot) string {
+	bots, err := s.Store.ListBots(ctx, store.BotFilter{CrewID: b.CrewID, Status: store.BotActive}, store.Page{Size: 50})
+	if err != nil {
+		s.log().WarnContext(ctx, "list crew bots for a handoff prompt", "bot", b.ID, "error", err)
+		return "\nThe crew's bots could not be listed just now. If you cannot tell who should take the item, leave it for a person.\n"
+	}
+	var sb strings.Builder
+	sb.WriteString("\nThe crew's active bots you may hand this item to (name: goal):\n")
+	n := 0
+	for _, o := range bots {
+		if o.ID == b.ID {
+			continue
+		}
+		n++
+		fmt.Fprintf(&sb, "- %s: %s\n", o.Name, truncate(strings.Join(strings.Fields(o.Goal), " "), 400))
+	}
+	if n == 0 {
+		return "\nThe crew has no other active bot. Leave the item for a person, and say why.\n"
+	}
+	sb.WriteString("Hand off to one of these by name, or to nobody (a person decides). You hand off once; the bot you choose cannot hand it on.\n")
+	return sb.String()
 }
 
 // StartWork implements ingest.BotStarter: ingestion routed a work item to
@@ -165,20 +209,37 @@ func (s *Service) SaveHeartbeat(ctx context.Context, id string, state json.RawMe
 // The run is recorded before kagent is called, so a failed start is in the
 // history too.
 func (s *Service) startRun(ctx context.Context, b store.Bot, trigger, ref, summary, resume, prompt string) (string, error) {
+	return s.startRunWithin(ctx, b, trigger, ref, summary, resume, prompt, 0)
+}
+
+// startRunWithin is startRun for at most limit runs on the same reference
+// (0: no limit), counted by the store so that two starts at once cannot
+// both slip under it.
+func (s *Service) startRunWithin(ctx context.Context, b store.Bot, trigger, ref, summary, resume, prompt string, limit int) (string, error) {
 	if b.Status != store.BotActive {
 		return "", fmt.Errorf("%w: %s is %s", ErrNotActive, b.Name, b.Status)
 	}
 	if s.Sessions == nil {
 		return "", fmt.Errorf("%w: bot sessions are not configured", ErrNotActive)
 	}
-	run, err := s.Store.StartBotRun(ctx, store.BotRun{BotID: b.ID, Trigger: trigger, TriggerRef: ref, Summary: truncate(summary, 300), SessionID: resume})
+	// The crew may have lowered its ceiling since the bot was set.
+	if err := s.checkCeiling(ctx, b); err != nil {
+		return "", fmt.Errorf("%w: %s cannot run: %v", ErrNotActive, b.Name, err)
+	}
+	run, err := s.Store.StartBotRunWithin(ctx, store.BotRun{BotID: b.ID, Trigger: trigger, TriggerRef: ref, Summary: truncate(summary, 300), SessionID: resume}, limit)
+	if errors.Is(err, store.ErrLimit) {
+		s.Audit.Record(ctx, store.AuditEvent{Type: AuditRunRefused, ActorID: botActor(b), OnBehalfOfID: b.OwnerID, SessionID: resume,
+			Summary: fmt.Sprintf("%s has had its %d runs on %s; a person takes it from here", b.Name, limit, ref),
+			Detail:  map[string]any{"bot": b.ID, "trigger": trigger, "ref": ref, "limit": limit}})
+		return "", fmt.Errorf("%w: %s has had its %d runs on this merge request; a person takes it from here", ErrRunLimit, b.Name, limit)
+	}
 	if err != nil {
 		return "", err
 	}
 	started, err := s.Sessions.Start(ctx, StartSpec{Principal: b.OwnerID, Actor: botActor(b), Agent: b.AgentRef, SessionID: resume,
 		Name: truncate(b.Name+": "+summary, 120), Prompt: prompt})
 	if err != nil {
-		_, _ = s.Store.FinishBotRun(ctx, run.ID, store.RunFailed, "could not start: "+truncate(err.Error(), 200), s.now())
+		_, _ = s.Store.FinishBotRun(ctx, run.ID, store.RunFailed, store.RunStartFailed+truncate(err.Error(), 200), s.now())
 		return "", fmt.Errorf("start %s: %w", b.Name, err)
 	}
 	if _, err := s.Store.SetBotRunSession(ctx, run.ID, started.SessionID, started.TaskID); err != nil {

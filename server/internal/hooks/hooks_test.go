@@ -168,8 +168,17 @@ func TestUsageBatchSkipsUnattributable(t *testing.T) {
 	if byApp[app.ID] != 3000 {
 		t.Fatalf("usage in an app's build conversation is the app's: %v", byApp)
 	}
-	if c := post(`[{"model":"embed","costMicros":10,"requestId":"lessons-2"}]`); c != http.StatusBadRequest {
+	if c := post(`[{"model":"embed","costMicros":10,"requestId":"lessons-2","keyAlias":"stray"}]`); c != http.StatusBadRequest {
 		t.Fatalf("a batch with nothing attributable is refused: %d", c)
+	}
+	// Workbench's own gateway keys (lessons, the platform agents) name
+	// Workbench itself as the person (up.sh gateway sets person_id), so
+	// their calls are metered too.
+	if c := post(`[{"personId":"workbench-system","model":"embed","costMicros":10,"requestId":"lessons-3","keyAlias":"workbench:lessons"}]`); c != http.StatusNoContent {
+		t.Fatalf("Workbench's own usage: %d", c)
+	}
+	if spent, _ := s.SpentMicros(ctx, []string{"workbench-system"}, time.Now().Add(-time.Hour)); spent != 10 {
+		t.Fatalf("Workbench's own usage is recorded: %d", spent)
 	}
 }
 

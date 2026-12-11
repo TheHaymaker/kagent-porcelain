@@ -612,9 +612,12 @@ type PolicyCeiling struct {
 	ExtraRules  []*CeilingRule  `protobuf:"bytes,2,rep,name=extra_rules,json=extraRules,proto3" json:"extra_rules,omitempty"`
 	Overrides   []*KindOverride `protobuf:"bytes,3,rep,name=overrides,proto3" json:"overrides,omitempty"`
 	// Every call asks, ordinary ones included, and no answer is remembered.
-	AskEveryCall  bool                   `protobuf:"varint,4,opt,name=ask_every_call,json=askEveryCall,proto3" json:"ask_every_call,omitempty"`
-	UpdatedBy     *Person                `protobuf:"bytes,5,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	AskEveryCall bool                   `protobuf:"varint,4,opt,name=ask_every_call,json=askEveryCall,proto3" json:"ask_every_call,omitempty"`
+	UpdatedBy    *Person                `protobuf:"bytes,5,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
+	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The highest autonomy a bot of the crew may be set to: suggest, draft or
+	// ready. Empty means draft: Ready stays off until the crew turns it on.
+	MaxAutonomy   string `protobuf:"bytes,7,opt,name=max_autonomy,json=maxAutonomy,proto3" json:"max_autonomy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -689,6 +692,13 @@ func (x *PolicyCeiling) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *PolicyCeiling) GetMaxAutonomy() string {
+	if x != nil {
+		return x.MaxAutonomy
+	}
+	return ""
 }
 
 type CrewSession struct {
@@ -2430,7 +2440,7 @@ const file_workbench_v1_crews_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x18.workbench.v1.ActionKindR\x04kind\x125\n" +
 	"\x14requester_may_decide\x18\x02 \x01(\bH\x00R\x12requesterMayDecide\x88\x01\x01\x12'\n" +
 	"\x0fapprover_groups\x18\x03 \x03(\tR\x0eapproverGroupsB\x17\n" +
-	"\x15_requester_may_decide\"\xbe\x02\n" +
+	"\x15_requester_may_decide\"\xe1\x02\n" +
 	"\rPolicyCeiling\x12!\n" +
 	"\fdenied_tools\x18\x01 \x03(\tR\vdeniedTools\x12:\n" +
 	"\vextra_rules\x18\x02 \x03(\v2\x19.workbench.v1.CeilingRuleR\n" +
@@ -2440,7 +2450,8 @@ const file_workbench_v1_crews_proto_rawDesc = "" +
 	"\n" +
 	"updated_by\x18\x05 \x01(\v2\x14.workbench.v1.PersonR\tupdatedBy\x129\n" +
 	"\n" +
-	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x94\x02\n" +
+	"updated_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12!\n" +
+	"\fmax_autonomy\x18\a \x01(\tR\vmaxAutonomy\"\x94\x02\n" +
 	"\vCrewSession\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x17\n" +

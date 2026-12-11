@@ -442,6 +442,9 @@ function spec(init: Partial<Omit<BotSpec, "$typeName" | "heartbeat" | "schedules
     triggers: init.triggers ?? [],
     memoryScope: init.memoryScope ?? "bot",
     lessons: init.lessons ?? [],
+    autonomy: init.autonomy ?? "suggest",
+    handoff: init.handoff ?? false,
+    maxRunsPerMergeRequest: init.maxRunsPerMergeRequest ?? 0,
     heartbeat: init.heartbeat
       ? {
           $typeName: "workbench.v1.BotHeartbeat",

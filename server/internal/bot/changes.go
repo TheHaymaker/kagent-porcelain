@@ -29,6 +29,11 @@ type Change struct {
 	MemoryScope *string               `json:"memoryScope,omitempty"`
 	Lessons     *[]string             `json:"lessons,omitempty"`
 	Milestones  *[]store.BotMilestone `json:"milestones,omitempty"`
+	// The autonomy dial, handoff and the run cap are a person's call too:
+	// a bot never raises its own autonomy.
+	Autonomy               *string `json:"autonomy,omitempty"`
+	Handoff                *bool   `json:"handoff,omitempty"`
+	MaxRunsPerMergeRequest *int    `json:"maxRunsPerMergeRequest,omitempty"`
 }
 
 // Fields names what the change touches, in a fixed order.
@@ -50,6 +55,9 @@ func (c Change) Fields() []string {
 	add(c.MemoryScope != nil, "memory_scope")
 	add(c.Lessons != nil, "lessons")
 	add(c.Milestones != nil, "milestones")
+	add(c.Autonomy != nil, "autonomy")
+	add(c.Handoff != nil, "handoff")
+	add(c.MaxRunsPerMergeRequest != nil, "max_runs_per_merge_request")
 	return f
 }
 
@@ -112,6 +120,15 @@ func (c Change) applyTo(b store.Bot) store.Bot {
 		}
 		b.Milestones = ms
 	}
+	if c.Autonomy != nil {
+		b.Autonomy = *c.Autonomy
+	}
+	if c.Handoff != nil {
+		b.Handoff = *c.Handoff
+	}
+	if c.MaxRunsPerMergeRequest != nil {
+		b.MaxRunsPerMergeRequest = *c.MaxRunsPerMergeRequest
+	}
 	return b
 }
 
@@ -119,7 +136,8 @@ func (c Change) applyTo(b store.Bot) store.Bot {
 func (c Change) pick(b store.Bot) map[string]any {
 	all := map[string]any{"goal": b.Goal, "model": b.Model, "tool_grants": b.ToolGrants, "schedules": b.Schedules,
 		"triggers": b.Triggers, "heartbeat": b.Heartbeat, "agent": b.AgentRef, "display_name": b.DisplayName,
-		"memory_scope": b.MemoryScope, "lessons": b.LessonRefs, "milestones": b.Milestones}
+		"memory_scope": b.MemoryScope, "lessons": b.LessonRefs, "milestones": b.Milestones, "autonomy": b.Autonomy,
+		"handoff": b.Handoff, "max_runs_per_merge_request": b.MaxRunsPerMergeRequest}
 	out := map[string]any{}
 	for _, f := range c.Fields() {
 		out[f] = all[f]
