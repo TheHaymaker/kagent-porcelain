@@ -78,6 +78,10 @@ type JiraPoller struct {
 	Search    JiraSearcher
 	JQL       string
 	Publisher Publisher
+	// IntegrationID and IntegrationGeneration, when set, mark what the poll
+	// publishes as an integration's (ADR 0017).
+	IntegrationID         string
+	IntegrationGeneration int
 	// Interval between polls; default 5 minutes.
 	Interval time.Duration
 	// Overlap widens each window, for clock skew and Jira's indexing lag;
@@ -153,6 +157,7 @@ func (p *JiraPoller) Poll(ctx context.Context) error {
 				continue
 			}
 			w := is.workItem("polled", start)
+			w.IntegrationID, w.IntegrationGeneration = p.IntegrationID, p.IntegrationGeneration
 			w.Raw, _ = json.Marshal(is)
 			if err := p.Publisher.Publish(ctx, w); err != nil {
 				return err

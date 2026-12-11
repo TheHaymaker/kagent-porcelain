@@ -22,6 +22,10 @@ type Config struct {
 	WakerURL string `json:"wakerUrl,omitempty"`
 	// MaxAttempts before an item that cannot be started is marked failed.
 	MaxAttempts int `json:"maxAttempts,omitempty"`
+	// IntegrationKeyFile holds the key each integration's webhook secret is
+	// derived from (ADR 0017), at least 32 bytes. With it, the receivers
+	// also serve /hooks/ingest/<source>/<id>.<generation>.
+	IntegrationKeyFile string `json:"integrationKeyFile,omitempty"`
 
 	GitLab *struct {
 		TokenFile string `json:"tokenFile"`

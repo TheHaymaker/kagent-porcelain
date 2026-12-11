@@ -1,0 +1,329 @@
+package integration
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"path"
+	"strconv"
+	"strings"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+)
+
+// SourceError is a refusal from GitLab or Jira, kept short for a person.
+type SourceError struct {
+	Status  int
+	Message string
+}
+
+func (e *SourceError) Error() string {
+	switch e.Status {
+	case http.StatusUnauthorized:
+		return "the credential was not accepted (401)"
+	case http.StatusForbidden:
+		return "the credential is not allowed to do this (403)" + suffix(e.Message)
+	case http.StatusNotFound:
+		return "not found, or not visible to the credential (404)"
+	}
+	return fmt.Sprintf("the source answered %d%s", e.Status, suffix(e.Message))
+}
+
+func suffix(m string) string {
+	if m == "" {
+		return ""
+	}
+	return ": " + m
+}
+
+// call sends a JSON request and decodes a JSON answer into out (when not nil).
+func call(ctx context.Context, c *http.Client, method, u string, header http.Header, in, out any) error {
+	var body io.Reader
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, body)
+	if err != nil {
+		return err
+	}
+	for k, v := range header {
+		req.Header[k] = v
+	}
+	req.Header.Set("Accept", "application/json")
+	if in != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if resp.StatusCode/100 != 2 {
+		return &SourceError{Status: resp.StatusCode, Message: errorMessage(b)}
+	}
+	if out != nil && len(bytes.TrimSpace(b)) > 0 {
+		if err := json.Unmarshal(b, out); err != nil {
+			return fmt.Errorf("unreadable answer from the source: %w", err)
+		}
+	}
+	return nil
+}
+
+// errorMessage pulls a short message out of a GitLab or Jira error body.
+func errorMessage(b []byte) string {
+	var e struct {
+		Message       any      `json:"message"`
+		Error         string   `json:"error"`
+		ErrorMessages []string `json:"errorMessages"`
+	}
+	if json.Unmarshal(b, &e) != nil {
+		return ""
+	}
+	var m string
+	switch {
+	case e.Message != nil:
+		if s, ok := e.Message.(string); ok {
+			m = s
+		} else {
+			mb, _ := json.Marshal(e.Message)
+			m = string(mb)
+		}
+	case e.Error != "":
+		m = e.Error
+	case len(e.ErrorMessages) > 0:
+		m = strings.Join(e.ErrorMessages, "; ")
+	}
+	if r := []rune(m); len(r) > 200 {
+		m = string(r[:199]) + "…"
+	}
+	return m
+}
+
+// GitLab is the part of GitLab's REST API integrations use, with a project,
+// group or personal access token.
+type GitLab struct {
+	BaseURL string
+	Token   string
+	HTTP    *http.Client
+}
+
+// GitLabProject is a project as the API returns it.
+type GitLabProject struct {
+	ID                int64  `json:"id"`
+	PathWithNamespace string `json:"path_with_namespace"`
+	WebURL            string `json:"web_url"`
+}
+
+func (g GitLab) url(p string) string {
+	return strings.TrimRight(g.BaseURL, "/") + "/api/v4" + p
+}
+
+func (g GitLab) do(ctx context.Context, method, p string, in, out any) error {
+	return call(ctx, g.HTTP, method, g.url(p), http.Header{"Private-Token": {g.Token}}, in, out)
+}
+
+func projectRef(project string) string { return "/projects/" + url.PathEscape(project) }
+
+// Project checks the project is visible to the token.
+func (g GitLab) Project(ctx context.Context, project string) (GitLabProject, error) {
+	var p GitLabProject
+	err := g.do(ctx, http.MethodGet, projectRef(project), nil, &p)
+	return p, err
+}
+
+type gitlabHook struct {
+	URL                   string `json:"url"`
+	Token                 string `json:"token"`
+	PipelineEvents        bool   `json:"pipeline_events"`
+	MergeRequestsEvents   bool   `json:"merge_requests_events"`
+	PushEvents            bool   `json:"push_events"`
+	EnableSSLVerification bool   `json:"enable_ssl_verification"`
+}
+
+func newGitLabHook(hookURL, secret string) gitlabHook {
+	return gitlabHook{URL: hookURL, Token: secret, PipelineEvents: true, MergeRequestsEvents: true, EnableSSLVerification: true}
+}
+
+// AddHook adds a project webhook for pipeline and merge request events and
+// returns its ID.
+func (g GitLab) AddHook(ctx context.Context, project, hookURL, secret string) (string, error) {
+	var out struct {
+		ID int64 `json:"id"`
+	}
+	if err := g.do(ctx, http.MethodPost, projectRef(project)+"/hooks", newGitLabHook(hookURL, secret), &out); err != nil {
+		return "", err
+	}
+	if out.ID == 0 {
+		return "", fmt.Errorf("GitLab did not say which webhook it added")
+	}
+	return strconv.FormatInt(out.ID, 10), nil
+}
+
+// UpdateHook points a webhook at a new address and secret.
+func (g GitLab) UpdateHook(ctx context.Context, project, hookID, hookURL, secret string) error {
+	return g.do(ctx, http.MethodPut, projectRef(project)+"/hooks/"+url.PathEscape(hookID), newGitLabHook(hookURL, secret), nil)
+}
+
+// DeleteHook removes a webhook; one already gone is not an error.
+func (g GitLab) DeleteHook(ctx context.Context, project, hookID string) error {
+	err := g.do(ctx, http.MethodDelete, projectRef(project)+"/hooks/"+url.PathEscape(hookID), nil, nil)
+	if se, ok := err.(*SourceError); ok && se.Status == http.StatusNotFound {
+		return nil
+	}
+	return err
+}
+
+// TestHook asks GitLab to send a test pipeline event to the webhook.
+func (g GitLab) TestHook(ctx context.Context, project, hookID string) error {
+	return g.do(ctx, http.MethodPost, projectRef(project)+"/hooks/"+url.PathEscape(hookID)+"/test/pipeline_events", nil, nil)
+}
+
+// Jira is the part of Jira's REST API integrations use. Username set means
+// Jira Cloud basic authentication (email and API token); empty means a Data
+// Center personal access token (Bearer).
+type Jira struct {
+	BaseURL  string
+	Username string
+	Token    string
+	// Cloud selects the Cloud search API.
+	Cloud bool
+	HTTP  *http.Client
+}
+
+func (j Jira) header() http.Header {
+	if j.Username != "" {
+		return http.Header{"Authorization": {"Basic " + base64.StdEncoding.EncodeToString([]byte(j.Username+":"+j.Token))}}
+	}
+	return http.Header{"Authorization": {"Bearer " + j.Token}}
+}
+
+func (j Jira) do(ctx context.Context, method, p string, in, out any) error {
+	return call(ctx, j.HTTP, method, strings.TrimRight(j.BaseURL, "/")+p, j.header(), in, out)
+}
+
+// Myself returns who the credential signs in as.
+func (j Jira) Myself(ctx context.Context) (string, error) {
+	var me struct {
+		DisplayName  string `json:"displayName"`
+		EmailAddress string `json:"emailAddress"`
+		Name         string `json:"name"`
+	}
+	if err := j.do(ctx, http.MethodGet, "/rest/api/2/myself", nil, &me); err != nil {
+		return "", err
+	}
+	for _, s := range []string{me.DisplayName, me.EmailAddress, me.Name} {
+		if s != "" {
+			return s, nil
+		}
+	}
+	return "an unnamed account", nil
+}
+
+// Project checks a project is visible and returns its name.
+func (j Jira) Project(ctx context.Context, key string) (string, error) {
+	var p struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	}
+	if err := j.do(ctx, http.MethodGet, "/rest/api/2/project/"+url.PathEscape(key), nil, &p); err != nil {
+		return "", err
+	}
+	return p.Name, nil
+}
+
+// JiraEvents are what an integration's Jira webhook sends.
+var JiraEvents = []string{"jira:issue_created", "jira:issue_updated", "jira:issue_deleted"}
+
+type jiraWebhook struct {
+	Name        string            `json:"name"`
+	URL         string            `json:"url"`
+	Events      []string          `json:"events"`
+	Filters     map[string]string `json:"filters"`
+	ExcludeBody bool              `json:"excludeBody"`
+	Secret      string            `json:"secret"`
+}
+
+func newJiraWebhook(name, hookURL, key, secret string) jiraWebhook {
+	return jiraWebhook{Name: name, URL: hookURL, Events: JiraEvents, Secret: secret,
+		Filters: map[string]string{"issue-related-events-section": ProjectJQL(key)}}
+}
+
+// ProjectJQL selects a project's issues.
+func ProjectJQL(key string) string { return "project = " + key }
+
+// CreateWebhook adds a webhook (Jira administrators only) and returns its ID.
+func (j Jira) CreateWebhook(ctx context.Context, name, hookURL, key, secret string) (string, error) {
+	var out struct {
+		Self string `json:"self"`
+	}
+	if err := j.do(ctx, http.MethodPost, "/rest/webhooks/1.0/webhook", newJiraWebhook(name, hookURL, key, secret), &out); err != nil {
+		return "", err
+	}
+	id := path.Base(strings.TrimRight(out.Self, "/"))
+	if out.Self == "" || id == "" || id == "." || id == "/" {
+		return "", fmt.Errorf("Jira did not say which webhook it added")
+	}
+	return id, nil
+}
+
+// UpdateWebhook points a webhook at a new address and secret.
+func (j Jira) UpdateWebhook(ctx context.Context, id, name, hookURL, key, secret string) error {
+	return j.do(ctx, http.MethodPut, "/rest/webhooks/1.0/webhook/"+url.PathEscape(id), newJiraWebhook(name, hookURL, key, secret), nil)
+}
+
+// DeleteWebhook removes a webhook; one already gone is not an error.
+func (j Jira) DeleteWebhook(ctx context.Context, id string) error {
+	err := j.do(ctx, http.MethodDelete, "/rest/webhooks/1.0/webhook/"+url.PathEscape(id), nil, nil)
+	if se, ok := err.(*SourceError); ok && se.Status == http.StatusNotFound {
+		return nil
+	}
+	return err
+}
+
+const jiraSearchFields = "summary,description,labels,components,project,reporter,updated,status,issuetype"
+
+// SearchIssues implements ingest.JiraSearcher, for the missed-event poll:
+// Cloud's /rest/api/3/search/jql (page tokens), Data Center's
+// /rest/api/2/search (offsets).
+func (j Jira) SearchIssues(ctx context.Context, jql, pageToken string) ([]ingest.JiraIssue, string, error) {
+	q := url.Values{"jql": {jql}, "fields": {jiraSearchFields}, "maxResults": {"100"}}
+	if j.Cloud {
+		if pageToken != "" {
+			q.Set("nextPageToken", pageToken)
+		}
+		var out struct {
+			Issues        []ingest.JiraIssue `json:"issues"`
+			NextPageToken string             `json:"nextPageToken"`
+		}
+		err := j.do(ctx, http.MethodGet, "/rest/api/3/search/jql?"+q.Encode(), nil, &out)
+		return out.Issues, out.NextPageToken, err
+	}
+	start, _ := strconv.Atoi(pageToken)
+	q.Set("startAt", strconv.Itoa(start))
+	var out struct {
+		Issues     []ingest.JiraIssue `json:"issues"`
+		StartAt    int                `json:"startAt"`
+		MaxResults int                `json:"maxResults"`
+		Total      int                `json:"total"`
+	}
+	if err := j.do(ctx, http.MethodGet, "/rest/api/2/search?"+q.Encode(), nil, &out); err != nil {
+		return nil, "", err
+	}
+	next := ""
+	if n := out.StartAt + len(out.Issues); len(out.Issues) > 0 && n < out.Total {
+		next = strconv.Itoa(n)
+	}
+	return out.Issues, next, nil
+}
+
+var _ ingest.JiraSearcher = Jira{}

@@ -94,6 +94,9 @@ ingest:
     subscription: workbench-work-items-consumer
   # The waker's activity endpoint: starts the paused workload pool first.
   wakerUrl: http://workbench-waker.workbench.svc.cluster.local:8081/activity
+  # Each integration's webhook secret is derived from this key (ADR 0017);
+  # the receivers serve /hooks/ingest/<source>/<id>.<generation> with it.
+  integrationKeyFile: /var/run/secrets/workbench-ingest/integration-key
   gitlab:
     tokenFile: /var/run/secrets/workbench-ingest/gitlab-token
   jira:
@@ -107,6 +110,16 @@ ingest:
     tokenFile: /var/run/secrets/workbench-ingest/cloudmonitoring-token
   grafana:
     secretFile: /var/run/secrets/workbench-ingest/grafana-secret
+
+# Integrations (ADR 0017): people connect a Jira or GitLab project, or an
+# alert source, from the app. Omit to turn the page off.
+integrations:
+  # How sources reach /hooks/ingest; defaults to publicUrl.
+  publicUrl: https://workbench.example.com
+  # Encrypts the credentials people give (32 bytes, raw, hex or base64).
+  credentialKeyFile: /var/run/secrets/workbench/integration-credential-key
+  # Hosts Workbench may call with a credential; empty means any public host.
+  allowedHosts: ["*.atlassian.net", "gitlab.com"]
 
 # Write-back: bots reply where the work came from, with attribution.
 writeBack:

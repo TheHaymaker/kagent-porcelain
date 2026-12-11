@@ -122,3 +122,40 @@ func TestLibraryConfig(t *testing.T) {
 		t.Fatalf("bad repository accepted: %v", err)
 	}
 }
+
+func TestIntegrationsConfig(t *testing.T) {
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || c.Integrations == nil || c.Ingest.IntegrationKeyFile == "" || c.Integrations.PublicURL != "https://workbench.example.com" {
+		t.Fatalf("example integrations: %v %+v", err, c.Integrations)
+	}
+	b, _ := os.ReadFile("../../../deploy/workbench.example.yaml")
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	for name, tc := range map[string]struct{ old, new, want string }{
+		"no integration key": {"  integrationKeyFile: /var/run/secrets/workbench-ingest/integration-key\n", "", "ingest.integrationKeyFile"},
+		"no credential key":  {"  credentialKeyFile: /var/run/secrets/workbench/integration-credential-key\n", "", "integrations.credentialKeyFile"},
+		"http public url":    {"  publicUrl: https://workbench.example.com\n  # Encrypts", "  publicUrl: http://workbench.example.com\n  # Encrypts", "integrations.publicUrl"},
+		"bad host glob":      {`allowedHosts: ["*.atlassian.net", "gitlab.com"]`, `allowedHosts: ["https://gitlab.com"]`, "integrations.allowedHosts"},
+		"insecure in public": {"integrations:\n", "publicExposure: true\nintegrations:\n  allowInsecure: true\n", "allowInsecure"},
+	} {
+		_ = os.WriteFile(p, []byte(strings.Replace(string(b), tc.old, tc.new, 1)), 0o600)
+		if _, err := Load(p); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// publicUrl defaults to the web app's.
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "  publicUrl: https://workbench.example.com\n  # Encrypts", "  # Encrypts", 1)), 0o600)
+	if c, err := Load(p); err != nil || c.Integrations.PublicURL != "https://workbench.example.com" {
+		t.Fatalf("default public URL: %v", err)
+	}
+	// An unexposed deployment reached through a port-forward may use http.
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "  publicUrl: https://workbench.example.com\n  # Encrypts", "  publicUrl: http://localhost:8080\n  # Encrypts", 1)), 0o600)
+	if _, err := Load(p); err != nil {
+		t.Fatalf("localhost: %v", err)
+	}
+	// Without the section, integrations are off and nothing else is needed.
+	without := strings.Split(string(b), "\nintegrations:")[0] + "\n# Write-back" + strings.SplitN(strings.Split(string(b), "\nintegrations:")[1], "\n# Write-back", 2)[1]
+	_ = os.WriteFile(p, []byte(without), 0o600)
+	if c, err := Load(p); err != nil || c.Integrations != nil {
+		t.Fatalf("integrations are optional: %v", err)
+	}
+}

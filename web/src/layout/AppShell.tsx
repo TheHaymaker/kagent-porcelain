@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { AppWindow, BookOpen, Bot, CalendarClock, CheckSquare, Gauge, History, Inbox, KanbanSquare, Lightbulb, Menu, Plus, Settings, Users, X } from "lucide-react";
+import { AppWindow, BookOpen, Bot, CalendarClock, CheckSquare, Gauge, History, Inbox, KanbanSquare, Lightbulb, Menu, Plug, Plus, Settings, Users, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
@@ -23,6 +23,7 @@ const NAV: { to: string; label: string; icon: typeof AppWindow; badge?: boolean;
   { to: "/work", label: "Work", icon: KanbanSquare },
   { to: "/bots", label: "Bots", icon: Bot },
   { to: "/work-items", label: "Work items", icon: Inbox, audience: "crews" },
+  { to: "/integrations", label: "Integrations", icon: Plug, audience: "crews" },
   { to: "/crews", label: "Crews", icon: Users, audience: "crews" },
   { to: "/library", label: "Library", icon: BookOpen, audience: "crews" },
   { to: "/lessons", label: "Lessons", icon: Lightbulb },

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"strings"
 	"time"
 
@@ -102,6 +103,25 @@ type Config struct {
 	// Bots configures bot runs (ADR 0010). Omitted, bots can be defined
 	// through BotService but none of them runs.
 	Bots *BotsConfig `json:"bots,omitempty"`
+	// Integrations lets people connect Jira, GitLab and alert sources from
+	// inside the app (ADR 0017). Omitted, IntegrationService answers
+	// Unimplemented. It needs ingest.integrationKeyFile.
+	Integrations *IntegrationsConfig `json:"integrations,omitempty"`
+}
+
+// IntegrationsConfig configures integrations.
+type IntegrationsConfig struct {
+	// PublicURL is how sources reach /hooks/ingest; default publicUrl.
+	PublicURL string `json:"publicUrl,omitempty"`
+	// CredentialKeyFile holds the 32-byte key (raw, hex or base64) that
+	// encrypts the credentials people give. Only the server reads it.
+	CredentialKeyFile string `json:"credentialKeyFile"`
+	// AllowedHosts narrows the hosts Workbench calls with a credential
+	// (globs: *.atlassian.net, gitlab.com). Empty: any public host.
+	AllowedHosts []string `json:"allowedHosts,omitempty"`
+	// AllowInsecure lets Workbench call http and private addresses. For
+	// tests only; refused with publicExposure.
+	AllowInsecure bool `json:"allowInsecure,omitempty"`
 }
 
 // CrewsConfig says which of a crew's resources Workbench provisions.
@@ -283,6 +303,37 @@ func (c *Config) validateMessaging(add func(string, ...any)) {
 	}
 }
 
+func (c *Config) validateIntegrations(add func(string, ...any)) {
+	in := c.Integrations
+	if in == nil {
+		return
+	}
+	if in.CredentialKeyFile == "" {
+		add("integrations.credentialKeyFile is required")
+	}
+	if c.Ingest == nil || c.Ingest.IntegrationKeyFile == "" {
+		add("integrations need ingest.integrationKeyFile: the receivers check each integration's webhook secret with it")
+	}
+	if in.PublicURL == "" {
+		in.PublicURL = c.PublicURL
+	}
+	// http only for tests, or for a deployment nobody outside reaches
+	// (localhost behind a port-forward), where no source could post anyway.
+	u, err := url.Parse(in.PublicURL)
+	local := err == nil && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+	if err != nil || u.Host == "" || u.RawQuery != "" || !(u.Scheme == "https" || u.Scheme == "http" && (in.AllowInsecure || local)) {
+		add("integrations.publicUrl (or publicUrl) must be the https address sources reach Workbench at")
+	}
+	if in.AllowInsecure && c.PublicExposure {
+		add("integrations.allowInsecure is for tests; it is refused with publicExposure")
+	}
+	for _, h := range in.AllowedHosts {
+		if _, err := path.Match(h, "x"); err != nil || h == "" || strings.ContainsAny(h, "/: ") || h != strings.ToLower(h) {
+			add("integrations.allowedHosts: %q must be a lower-case host name or glob, e.g. *.atlassian.net", h)
+		}
+	}
+}
+
 // Validate checks the configuration.
 func (c *Config) Validate() error {
 	var errs []string
@@ -378,6 +429,7 @@ func (c *Config) Validate() error {
 			add("bots.jira needs an https baseUrl, email and tokenFile")
 		}
 	}
+	c.validateIntegrations(add)
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)
 	}

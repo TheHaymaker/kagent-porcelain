@@ -199,6 +199,10 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if err != nil {
 		return err
 	}
+	integrations, err := setupIntegrations(cfg, ingestion, db, recorder, log)
+	if err != nil {
+		return err
+	}
 	botRunners, closeBots, err := botRunnables(ctx, cfg.Bots, bots, kcfg.GetServer().GetBindAddress(), authn, kc, log)
 	if err != nil {
 		return err
@@ -216,6 +220,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
 	}
+	server.Integrations = integrations
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {

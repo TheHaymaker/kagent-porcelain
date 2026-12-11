@@ -102,3 +102,46 @@ ingest:
 		t.Fatal("want an error for a missing secret file")
 	}
 }
+
+// An integration's address is served from the integration key alone, with
+// the secret the server derives, and the item names the integration.
+func TestIntegrationAddresses(t *testing.T) {
+	dir := t.TempDir()
+	keyFile := filepath.Join(dir, "integration-key")
+	key := "0123456789abcdef0123456789abcdef0123456789abcdef"
+	if err := os.WriteFile(keyFile, []byte(key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ic := &ingest.Config{Queue: "pubsub", IntegrationKeyFile: keyFile}
+	var got []ingest.WorkItem
+	pub := publishFunc(func(_ context.Context, w ingest.WorkItem) error { got = append(got, w); return nil })
+	r, err := receivers(ic, pub, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	r.Mount(mux)
+	body := `{"object_kind":"pipeline","object_attributes":{"id":7,"status":"failed","ref":"main"},"project":{"id":1,"path_with_namespace":"g/p"}}`
+	hk := ingest.HookKey("int_abc", 3)
+	for token, want := range map[string]int{"nope": http.StatusUnauthorized, ingest.HookSecret([]byte(key), "gitlab", hk): http.StatusAccepted} {
+		req := httptest.NewRequest(http.MethodPost, ingest.HookPath("gitlab", hk), strings.NewReader(body))
+		req.Header.Set("X-Gitlab-Token", token)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Fatalf("token %q: %d, want %d", token, rec.Code, want)
+		}
+	}
+	if len(got) != 1 || got[0].IntegrationID != "int_abc" || got[0].IntegrationGeneration != 3 {
+		t.Fatalf("%+v", got)
+	}
+
+	_ = os.WriteFile(keyFile, []byte("short"), 0o600)
+	if _, err := receivers(ic, pub, slog.Default()); err == nil {
+		t.Fatal("a short integration key was accepted")
+	}
+}
+
+type publishFunc func(context.Context, ingest.WorkItem) error
+
+func (f publishFunc) Publish(ctx context.Context, w ingest.WorkItem) error { return f(ctx, w) }
