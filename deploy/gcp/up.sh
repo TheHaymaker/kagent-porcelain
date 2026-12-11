@@ -287,6 +287,7 @@ V
 
 phase_workbench() {
   kubeconfig
+  waker_activity
   local secrets="$STATE/secrets"; mkdir -p "$secrets"; chmod 700 "$secrets"
   say "Generating secrets (kept in $secrets, never committed)"
   [[ -s $secrets/internal-key ]] || openssl rand -base64 48 > "$secrets/internal-key"
@@ -393,6 +394,7 @@ V
 
 phase_smoke() {
   kubeconfig
+  waker_activity
   load_exposure
   [[ -z $EXPOSED ]] || die "the cluster is public, so the smoke test's issuer is off (ADR 0005); run up.sh unexpose first"
   say "Smoke test agent"
@@ -965,6 +967,7 @@ PY
 
 phase_gateway() {
   kubeconfig
+  waker_activity
   local secrets="$STATE/secrets"
   [[ -s $secrets/usage-secret ]] || die "run up.sh workbench first (it makes the usage secret the gateway signs its reports with)"
   gc services enable aiplatform.googleapis.com >/dev/null
