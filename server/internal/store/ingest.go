@@ -187,6 +187,27 @@ func (s *Store) ThreadSession(ctx context.Context, threadKey, exceptID string) (
 	return id, err
 }
 
+// ThreadsWithWork returns which of the thread keys already have a work
+// item, whatever its status: an import skips issues Workbench already has.
+func (s *Store) ThreadsWithWork(ctx context.Context, keys []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(keys) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT thread_key FROM work_item WHERE thread_key = ANY($1)`, keys)
+	if err != nil {
+		return nil, err
+	}
+	have, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	for _, k := range have {
+		out[k] = true
+	}
+	return out, nil
+}
+
 // WorkItemForSession returns the latest item a bot session was started or
 // resumed for: the one its replies go to.
 func (s *Store) WorkItemForSession(ctx context.Context, sessionID string) (WorkItem, error) {

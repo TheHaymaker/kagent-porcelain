@@ -118,8 +118,8 @@ func (c *Consumer) Handle(ctx context.Context, w WorkItem) error {
 // acceptIntegration checks the integration an item arrived through: an
 // unknown, deleted or disabled one, or an old generation (the address was
 // rotated), means the item is dropped and recorded. Otherwise the delivery
-// is stamped, which is what turns the integration connected; a sample is
-// not a delivery from the source and is not stamped.
+// is stamped, which is what turns the integration connected; a sample or an
+// import is not a delivery from the source's webhook and is not stamped.
 func (c *Consumer) acceptIntegration(ctx context.Context, w WorkItem) (bool, error) {
 	ig, err := c.Store.GetIntegration(ctx, w.IntegrationID)
 	reason := ""
@@ -143,7 +143,7 @@ func (c *Consumer) acceptIntegration(ctx context.Context, w WorkItem) (bool, err
 				"kind": w.Kind, "externalId": w.ExternalID, "dedupeKey": w.DedupeKey, "reason": reason}})
 		return false, nil
 	}
-	if w.Sample {
+	if w.Sample || w.Imported {
 		return true, nil
 	}
 	at := w.ReceivedAt

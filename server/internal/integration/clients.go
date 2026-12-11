@@ -43,17 +43,23 @@ func suffix(m string) string {
 
 // call sends a JSON request and decodes a JSON answer into out (when not nil).
 func call(ctx context.Context, c *http.Client, method, u string, header http.Header, in, out any) error {
+	_, err := send(ctx, c, method, u, header, in, out)
+	return err
+}
+
+// send is call that also returns the answer's headers (GitLab pages with them).
+func send(ctx context.Context, c *http.Client, method, u string, header http.Header, in, out any) (http.Header, error) {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		body = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	for k, v := range header {
 		req.Header[k] = v
@@ -64,19 +70,19 @@ func call(ctx context.Context, c *http.Client, method, u string, header http.Hea
 	}
 	resp, err := c.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode/100 != 2 {
-		return &SourceError{Status: resp.StatusCode, Message: errorMessage(b)}
+		return resp.Header, &SourceError{Status: resp.StatusCode, Message: errorMessage(b)}
 	}
 	if out != nil && len(bytes.TrimSpace(b)) > 0 {
 		if err := json.Unmarshal(b, out); err != nil {
-			return fmt.Errorf("unreadable answer from the source: %w", err)
+			return resp.Header, fmt.Errorf("unreadable answer from the source: %w", err)
 		}
 	}
-	return nil
+	return resp.Header, nil
 }
 
 // errorMessage pulls a short message out of a GitLab or Jira error body.
@@ -110,7 +116,9 @@ func errorMessage(b []byte) string {
 }
 
 // GitLab is the part of GitLab's REST API integrations use, with a project,
-// group or personal access token.
+// group or personal access token, sent as PRIVATE-TOKEN (GitLab accepts all
+// three there, whatever their prefix). Without a token it reads anonymously,
+// which GitLab allows for a public project.
 type GitLab struct {
 	BaseURL string
 	Token   string
@@ -128,8 +136,15 @@ func (g GitLab) url(p string) string {
 	return strings.TrimRight(g.BaseURL, "/") + "/api/v4" + p
 }
 
+func (g GitLab) header() http.Header {
+	if g.Token == "" {
+		return http.Header{}
+	}
+	return http.Header{"Private-Token": {g.Token}}
+}
+
 func (g GitLab) do(ctx context.Context, method, p string, in, out any) error {
-	return call(ctx, g.HTTP, method, g.url(p), http.Header{"Private-Token": {g.Token}}, in, out)
+	return call(ctx, g.HTTP, method, g.url(p), g.header(), in, out)
 }
 
 func projectRef(project string) string { return "/projects/" + url.PathEscape(project) }
@@ -139,6 +154,56 @@ func (g GitLab) Project(ctx context.Context, project string) (GitLabProject, err
 	var p GitLabProject
 	err := g.do(ctx, http.MethodGet, projectRef(project), nil, &p)
 	return p, err
+}
+
+// GitLabIssue is an issue as the API lists it.
+type GitLabIssue struct {
+	IID          int64    `json:"iid"`
+	Title        string   `json:"title"`
+	Description  string   `json:"description"`
+	State        string   `json:"state"`
+	Confidential bool     `json:"confidential"`
+	Labels       []string `json:"labels"`
+	WebURL       string   `json:"web_url"`
+	UpdatedAt    string   `json:"updated_at"`
+	Author       struct {
+		Username string `json:"username"`
+		Name     string `json:"name"`
+	} `json:"author"`
+}
+
+// gitlabPageSize is the most GitLab lists on one page.
+const gitlabPageSize = 100
+
+// OpenIssues lists a project's open issues, oldest first, up to limit.
+// capped says GitLab had more (it reads on until it sees one more than
+// limit, or the end). The issues API lists issues only, never merge
+// requests.
+func (g GitLab) OpenIssues(ctx context.Context, project string, limit int) (issues []GitLabIssue, capped bool, err error) {
+	for page := 1; ; {
+		q := url.Values{"state": {"opened"}, "order_by": {"created_at"}, "sort": {"asc"}, "per_page": {strconv.Itoa(gitlabPageSize)},
+			"page": {strconv.Itoa(page)}}
+		var got []GitLabIssue
+		h, err := send(ctx, g.HTTP, http.MethodGet, g.url(projectRef(project)+"/issues?"+q.Encode()), g.header(), nil, &got)
+		if err != nil {
+			return nil, false, err
+		}
+		issues = append(issues, got...)
+		// X-Next-Page is empty on the last page; without the header, a
+		// full page may have a next one.
+		next, ok := h["X-Next-Page"]
+		more := len(got) == gitlabPageSize
+		if ok {
+			more = len(next) > 0 && next[0] != ""
+		}
+		if len(issues) > limit {
+			return issues[:limit], true, nil
+		}
+		if !more || len(got) == 0 {
+			return issues, false, nil
+		}
+		page++
+	}
 }
 
 type gitlabHook struct {

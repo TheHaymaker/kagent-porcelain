@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,10 @@ type fakeGitLab struct {
 	hooks    map[string]map[string]any
 	tested   []string
 	nextHook int
+	public   bool             // anonymous reads allowed
+	issues   []map[string]any // open issues, oldest first
+	pages    []string         // the issue list pages asked for
+	noPaging bool             // leave out X-Next-Page, as some proxies do
 }
 
 func newFakeGitLab(t *testing.T, token, project string) *fakeGitLab {
@@ -34,7 +39,8 @@ func newFakeGitLab(t *testing.T, token, project string) *fakeGitLab {
 func (f *fakeGitLab) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if r.Header.Get("PRIVATE-TOKEN") != f.token {
+	anonymous := r.Header.Get("PRIVATE-TOKEN") == "" && f.public && r.Method == http.MethodGet
+	if r.Header.Get("PRIVATE-TOKEN") != f.token && !anonymous {
 		w.WriteHeader(http.StatusUnauthorized)
 		_, _ = w.Write([]byte(`{"message":"401 Unauthorized"}`))
 		return
@@ -54,6 +60,23 @@ func (f *fakeGitLab) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case len(parts) == 1 && r.Method == http.MethodGet:
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": 42, "path_with_namespace": f.project, "web_url": "https://x/" + f.project})
+	case len(parts) == 2 && parts[1] == "issues" && r.Method == http.MethodGet:
+		q := r.URL.Query()
+		if q.Get("state") != "opened" || q.Get("per_page") != "100" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		page, _ := strconv.Atoi(q.Get("page"))
+		f.pages = append(f.pages, q.Get("page"))
+		lo, hi := min((page-1)*100, len(f.issues)), min(page*100, len(f.issues))
+		if !f.noPaging {
+			next := ""
+			if hi < len(f.issues) {
+				next = strconv.Itoa(page + 1)
+			}
+			w.Header().Set("X-Next-Page", next)
+		}
+		_ = json.NewEncoder(w).Encode(append([]map[string]any{}, f.issues[lo:hi]...))
 	case len(parts) == 2 && parts[1] == "hooks" && r.Method == http.MethodPost:
 		if f.refuse {
 			w.WriteHeader(http.StatusForbidden)
@@ -88,6 +111,18 @@ func (f *fakeGitLab) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"message":"201 Created"}`))
 	default:
 		http.NotFound(w, r)
+	}
+}
+
+// addIssues adds n open issues, numbered on from those there.
+func (f *fakeGitLab) addIssues(n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for range n {
+		iid := len(f.issues) + 1
+		f.issues = append(f.issues, map[string]any{"iid": iid, "title": fmt.Sprintf("Issue %d", iid), "description": "Do the thing.",
+			"state": "opened", "labels": []string{"feature"}, "web_url": fmt.Sprintf("https://x/%s/-/issues/%d", f.project, iid),
+			"updated_at": "2026-12-01T10:00:00.000Z", "author": map[string]any{"username": "dana", "name": "Dana"}})
 	}
 }
 

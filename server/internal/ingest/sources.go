@@ -162,37 +162,77 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 // when it opens, and comments are not issue events.
 var gitlabIssueWork = map[string]bool{"open": true, "reopen": true}
 
-func parseGitLabIssue(body []byte, now time.Time) ([]WorkItem, error) {
-	var e struct {
-		User    gitlabUser    `json:"user"`
-		Project gitlabProject `json:"project"`
-		Attrs   struct {
-			IID         int64  `json:"iid"`
-			Title       string `json:"title"`
-			Description string `json:"description"`
-			Action      string `json:"action"`
-			URL         string `json:"url"`
-			UpdatedAt   string `json:"updated_at"`
-		} `json:"object_attributes"`
-		Labels []struct {
+// GitLabIssueEvent is a GitLab issue event (object_kind "issue") as its
+// webhook sends it. Importing a project's open issues (ADR 0017) builds one
+// per issue, so an imported issue is the same work item a webhook delivery
+// of its opening would be.
+type GitLabIssueEvent struct {
+	ObjectKind string        `json:"object_kind"`
+	User       gitlabUser    `json:"user"`
+	Project    gitlabProject `json:"project"`
+	Attrs      struct {
+		IID         int64  `json:"iid"`
+		Title       string `json:"title"`
+		Description string `json:"description"`
+		Action      string `json:"action"`
+		URL         string `json:"url"`
+		UpdatedAt   string `json:"updated_at"`
+	} `json:"object_attributes"`
+	Labels []struct {
+		Title string `json:"title"`
+	} `json:"labels"`
+	// WorkbenchImport marks an event Workbench built from GitLab's API, not
+	// one GitLab sent; it is kept in the raw payload only.
+	WorkbenchImport bool `json:"workbenchImport,omitempty"`
+}
+
+// OpenedGitLabIssue is the event GitLab sends when an issue is opened.
+func OpenedGitLabIssue(projectID int64, projectPath, projectURL string, iid int64, title, description, url, updatedAt, author, authorName string,
+	labels []string) GitLabIssueEvent {
+	e := GitLabIssueEvent{ObjectKind: "issue", User: gitlabUser{Username: author, Name: authorName},
+		Project: gitlabProject{ID: projectID, PathWithNamespace: projectPath, WebURL: projectURL}}
+	e.Attrs.IID, e.Attrs.Title, e.Attrs.Description, e.Attrs.Action, e.Attrs.URL, e.Attrs.UpdatedAt = iid, title, description, "open", url, updatedAt
+	for _, l := range labels {
+		e.Labels = append(e.Labels, struct {
 			Title string `json:"title"`
-		} `json:"labels"`
+		}{l})
 	}
+	return e
+}
+
+func parseGitLabIssue(body []byte, now time.Time) ([]WorkItem, error) {
+	var e GitLabIssueEvent
 	if err := json.Unmarshal(body, &e); err != nil {
 		return nil, err
 	}
+	w, err := e.WorkItem(now)
+	if err != nil {
+		return nil, err
+	}
+	return []WorkItem{w}, nil
+}
+
+// WorkItem normalises the event. Opening happens once per issue, so its
+// dedupe key is the issue alone: a webhook redelivery, a test delivery and
+// an import of the same issue agree whatever its update time (and GitLab
+// writes that time differently in webhooks and in its API). A reopen can
+// happen many times and keeps the update time.
+func (e GitLabIssueEvent) WorkItem(now time.Time) (WorkItem, error) {
 	a := e.Attrs
 	if a.IID == 0 || e.Project.ID == 0 {
-		return nil, fmt.Errorf("issue event without IID or project ID")
+		return WorkItem{}, fmt.Errorf("issue event without IID or project ID")
 	}
 	if !gitlabIssueWork[a.Action] {
-		return nil, errIgnored
+		return WorkItem{}, errIgnored
 	}
 	pid := strconv.FormatInt(e.Project.ID, 10)
+	dedupe := fmt.Sprintf("gitlab:issue:%s:%d:%s", pid, a.IID, a.Action)
+	if a.Action != "open" {
+		dedupe += ":" + a.UpdatedAt
+	}
 	w := WorkItem{Source: SourceGitLab, Kind: KindIssue, State: a.Action, ExternalID: fmt.Sprintf("%s#%d", e.Project.PathWithNamespace, a.IID),
-		DedupeKey: fmt.Sprintf("gitlab:issue:%s:%d:%s:%s", pid, a.IID, a.Action, a.UpdatedAt),
-		ThreadKey: fmt.Sprintf("gitlab:issue:%s:%d", pid, a.IID),
-		Title:     truncate(fmt.Sprintf("#%d: %s", a.IID, a.Title), 200), Body: truncate(a.Description, 20000),
+		DedupeKey: dedupe, ThreadKey: GitLabIssueThread(e.Project.ID, a.IID),
+		Title: truncate(fmt.Sprintf("#%d: %s", a.IID, a.Title), 200), Body: truncate(a.Description, 20000),
 		Reporter: e.User.Username, Project: e.Project.PathWithNamespace, ReceivedAt: now,
 		ReplyTo: map[string]string{"project": pid, "issue": strconv.FormatInt(a.IID, 10)}}
 	if a.URL != "" {
@@ -201,7 +241,12 @@ func parseGitLabIssue(body []byte, now time.Time) ([]WorkItem, error) {
 	for _, l := range e.Labels {
 		w.Labels = append(w.Labels, l.Title)
 	}
-	return []WorkItem{w}, nil
+	return w, nil
+}
+
+// GitLabIssueThread is the thread key of every work item about one issue.
+func GitLabIssueThread(projectID, iid int64) string {
+	return fmt.Sprintf("gitlab:issue:%d:%d", projectID, iid)
 }
 
 // JiraIssue is an issue as the Jira REST API and webhooks both carry it.
