@@ -388,13 +388,17 @@ ui: {externalUrl: ""}
 V
   kagent_install "$ROOT/deploy/helm/values-workbench.yaml,$STATE/kagent-workbench.yaml"
   # The server reads its configuration at start, and kagent's chart does not
-  # restart it when Workbench's ConfigMap changes; do that here.
-  local sum
+  # restart it when Workbench's ConfigMap changes. Record the configuration's
+  # hash on the pod template: a changed hash rolls the pods, and the cluster,
+  # not a runner's state, remembers what the running pods were started with.
+  local sum cur
   sum=$(kubectl -n "$NAMESPACE" get configmap workbench-config -o jsonpath='{.data}' | openssl dgst -sha256 | awk '{print $NF}')
-  if [[ -s $STATE/workbench-config.sha256 && $(<"$STATE/workbench-config.sha256") != "$sum" ]]; then
-    kubectl -n "$NAMESPACE" rollout restart deploy/kagent-controller
+  cur=$(kubectl -n "$NAMESPACE" get deploy kagent-controller -o jsonpath='{.spec.template.metadata.annotations.workbench\.dev/config-sha256}')
+  if [[ $cur != "$sum" ]]; then
+    echo "  Workbench's configuration changed; restarting the server"
+    kubectl -n "$NAMESPACE" patch deploy kagent-controller --type merge \
+      -p "{\"spec\":{\"template\":{\"metadata\":{\"annotations\":{\"workbench.dev/config-sha256\":\"$sum\"}}}}}" >/dev/null
   fi
-  echo "$sum" > "$STATE/workbench-config.sha256"
   kubectl -n "$NAMESPACE" rollout status deploy -l app.kubernetes.io/component=controller --timeout 10m
   kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "REVOKE UPDATE, DELETE, TRUNCATE ON workbench.audit_event FROM kagent_readwrite"' || true
   [[ -z $PLATFORM ]] || kubectl -n "$NAMESPACE" rollout status deploy/workbench-ingest --timeout 5m
