@@ -18,6 +18,7 @@ import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
 import { UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
 import { ComponentService } from "@/gen/workbench/v1/components_pb";
+import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
 import { HITL_EXTENSION_URI, readAskUserResponse } from "@/api/chat/hitl";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
@@ -243,7 +244,6 @@ export function createMockTransport(world: World = mockWorld()): Transport {
           nextExecutionTime: timestampFromDate(new Date(Date.now() + 86400_000)),
         };
         world.schedules.unshift(run);
-        world.recordAudit("schedule.created", `Scheduled “${request.config.name}”`);
         return { scheduledRun: run };
       },
       async updateScheduledRun(request) {
@@ -283,6 +283,68 @@ export function createMockTransport(world: World = mockWorld()): Transport {
       },
       async getScheduledRunExecution() {
         throw notFound("execution");
+      },
+    });
+
+    // Workbench's ScheduleService: the same schedules, changed through
+    // Workbench so each change is audited (the server refuses a bot's).
+    const scheduleOut = (run: (typeof world.schedules)[number]) => ({
+      id: run.id,
+      agent: run.agent ? `${run.agent.namespace}/${run.agent.name}` : "",
+      config: { name: run.config?.name ?? "", cron: run.config?.schedule ?? "", timeZone: run.config?.timeZone ?? "", prompt: run.config?.prompt ?? "", paused: run.config?.paused ?? false },
+    });
+    const botOwning = (id: string) => world.ops.bots.find((b) => b.spec?.schedules.some((s) => s.scheduledRunId === id));
+    const editable = (id: string) => {
+      const run = world.schedules.find((s) => s.id === id && !s.deletedAt);
+      if (!run) throw notFound("schedule");
+      const bot = botOwning(id);
+      if (bot) throw new ConnectError(`schedule “${run.config?.name}” belongs to bot ${bot.name}; pause, change or retire it on the bot's page`, Code.FailedPrecondition);
+      return run;
+    };
+    service(ScheduleService, {
+      async createSchedule(request) {
+        const c = request.config;
+        if (!c?.prompt.trim()) throw new ConnectError("say what the schedule should do each time (prompt)", Code.InvalidArgument);
+        const [namespace = "", name = ""] = request.agent.split("/");
+        const run = {
+          $typeName: "kagent.api.v1.ScheduledRun" as const,
+          id: uuid(),
+          creator: ME.id,
+          agent: { $typeName: "kagent.api.v1.ResourceReference" as const, namespace, name },
+          config: { $typeName: "kagent.api.v1.ScheduledRunConfig" as const, name: c.name, schedule: c.cron, timeZone: c.timeZone, prompt: c.prompt, paused: c.paused },
+          etag: uuid(),
+          createdAt: now(),
+          updatedAt: now(),
+          nextExecutionTime: timestampFromDate(new Date(Date.now() + 86400_000)),
+        };
+        world.schedules.unshift(run);
+        world.recordAudit("schedule.created", `Created schedule “${c.name}” for ${request.agent} (${c.cron}, ${c.paused ? "paused" : "active"})`);
+        return { schedule: scheduleOut(run) };
+      },
+      async updateSchedule(request) {
+        const run = editable(request.scheduleId);
+        const c = { ...run.config! };
+        const mask = request.updateMask;
+        if (mask.length === 0) throw new ConnectError("say which fields to change (update_mask)", Code.InvalidArgument);
+        const was = c.paused;
+        if (mask.includes("name")) c.name = request.config?.name ?? "";
+        if (mask.includes("cron")) c.schedule = request.config?.cron ?? "";
+        if (mask.includes("time_zone")) c.timeZone = request.config?.timeZone ?? "";
+        if (mask.includes("prompt")) c.prompt = request.config?.prompt ?? "";
+        if (mask.includes("paused")) c.paused = request.config?.paused ?? false;
+        run.config = c;
+        run.etag = uuid();
+        run.updatedAt = now();
+        if (mask.length === 1 && mask[0] === "paused") {
+          if (was !== c.paused) world.recordAudit(c.paused ? "schedule.paused" : "schedule.resumed", `${c.paused ? "Paused" : "Resumed"} schedule “${c.name}”`);
+        } else world.recordAudit("schedule.updated", `Changed schedule “${c.name}”: ${mask.join(", ")}`);
+        return { schedule: scheduleOut(run) };
+      },
+      async deleteSchedule(request) {
+        const run = editable(request.scheduleId);
+        run.deletedAt = now();
+        world.recordAudit("schedule.deleted", `Deleted schedule “${run.config?.name}”`);
+        return {};
       },
     });
 
