@@ -34,6 +34,10 @@ does.
   issuer may list `emailGroups`: groups granted to a token whose email is in
   the list and whose `email_verified` claim is true. Token groups, when an
   issuer sends them, are kept; the mapped groups are added.
+  *Amendment (Dec 2026):* a key may be a whole domain, `@example.com`,
+  matching every verified address at exactly that domain. `up.sh` builds the
+  map from `WORKBENCH_ADMINS` (every role) and `WORKBENCH_USERS` (requesters),
+  and lets both lists through IAP to deployed apps (`docs/access.md`).
 - **No test issuer in public.** With `publicExposure: true` the server
   refuses to start if any issuer reads its keys from a file (`jwksFile`),
   which is how the smoke test's issuer works. Anyone holding that signing key
