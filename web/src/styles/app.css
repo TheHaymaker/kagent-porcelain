@@ -908,3 +908,26 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .import-example { margin-bottom: 0.75rem; }
 .import-example > summary { cursor: pointer; font-weight: 600; }
 .import-example pre { background: var(--surface-2); padding: 0.6rem 0.75rem; border-radius: 6px; overflow-x: auto; margin: 0.5rem 0; }
+
+/* ---------- Readiness checklist, new bot form ---------- */
+.readiness-blocked { border-color: var(--warning); }
+.readiness > details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: var(--space-2); }
+.readiness-groups { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
+.readiness-list { list-style: none; display: grid; gap: 6px; margin-top: var(--space-1); }
+.readiness-line { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); }
+.readiness-line > svg { flex: none; margin-top: 2px; }
+.readiness-line > .badge { flex: none; }
+.readiness-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.readiness-success > svg { color: var(--success); }
+.readiness-warning > svg { color: var(--warning); }
+.readiness-neutral > svg { color: var(--text-muted); }
+.template-list { list-style: none; display: grid; gap: var(--space-2); grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-bottom: var(--space-4); }
+.template-card { width: 100%; display: grid; gap: 4px; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); text-align: left; cursor: pointer; color: var(--text); }
+.template-card:hover, .template-card[aria-pressed="true"] { border-color: var(--accent); }
+.template-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent); }
+.tool-picker { border: 0; display: grid; gap: var(--space-2); }
+.tool-picker legend { font-weight: 600; font-size: var(--text-sm); margin-bottom: var(--space-1); }
+.tool-picker-server { display: grid; gap: 4px; }
+.tool-picker-tools { display: flex; flex-wrap: wrap; gap: 4px var(--space-3); }
+.tool-picker-tools label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); }
+.takes-work-from { list-style: none; display: grid; gap: 4px; }

@@ -150,6 +150,12 @@ function state(world: World): Map<string, Stored> {
   return s;
 }
 
+/** An integration the caller may see, for the readiness checks; undefined when hidden or missing. */
+export function visibleIntegration(world: World, id: string): Integration | undefined {
+  const s = state(world).get(id);
+  return s && canSee(world, s.integration) ? s.integration : undefined;
+}
+
 const SOURCE_SLUG: Record<IntegrationKind, string> = {
   [IntegrationKind.UNSPECIFIED]: "unknown",
   [IntegrationKind.GITLAB]: "gitlab",

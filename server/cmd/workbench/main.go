@@ -56,6 +56,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/messaging/teams"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -239,6 +240,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
 	}
+	// Readiness reads kagent as the server itself: a person needs to know an
+	// Agent or tool server is missing even where kagent would not show it
+	// to them.
+	server.Readiness = &readiness.Service{Store: db, Crews: crews,
+		Cluster: readiness.KagentCluster{Kagent: kc, As: identity.SystemPrincipal}}
 	server.Integrations = integrations
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
@@ -312,6 +318,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	// Bots reply where their work came from (requirement 28); Teams replies
 	// go through the messaging transport.
 	tools.WriteBack = writeback.New(cfg.WriteBack, &http.Client{Timeout: 30 * time.Second}, teamsReplier, recorder)
+	server.Readiness.WriteBack = func(source string) bool { _, ok := tools.WriteBack.Adapters[source]; return ok }
 
 	opts := app.Options{
 		Authenticator: authn,

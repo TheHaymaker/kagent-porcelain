@@ -8,6 +8,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { ApprovalState, InboxView } from "@/gen/workbench/v1/approvals_pb";
 import { BotStatus, type Bot } from "@/gen/workbench/v1/bots_pb";
+import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
+import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -138,6 +140,8 @@ export function BotDetailPage() {
           </Button>
         </div>
       </header>
+
+      {!retired && <ReadinessPanel kind={ReadinessKind.BOT} id={b.id} here={`/bots/${b.id}`} />}
 
       {changes.data && changes.data.length > 0 && (
         <section aria-labelledby="changes-title" className="section">
