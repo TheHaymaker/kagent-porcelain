@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -20,7 +22,8 @@ func tsp(t time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(t)
 }
 
-// people resolves principal IDs to Person messages in one query.
+// people resolves principal IDs to Person messages: people by their name
+// and email, agent runtimes by the name of their agent.
 type people map[string]store.Person
 
 func (s *Server) people(ctx context.Context, ids ...string) people {
@@ -28,17 +31,36 @@ func (s *Server) people(ctx context.Context, ids ...string) people {
 	if err != nil {
 		return people{}
 	}
+	var actors []string
+	for _, id := range ids {
+		if _, ok := m[id]; !ok && identity.IsRuntimeActor(id) && !slices.Contains(actors, id) {
+			actors = append(actors, id)
+		}
+	}
+	if len(actors) > 0 {
+		if agents, err := s.Store.ActorAgents(ctx, actors); err == nil {
+			for id, agent := range agents {
+				m[id] = store.Person{ID: id, DisplayName: identity.AgentName(agent)}
+			}
+		}
+	}
 	return m
 }
 
+// person is the Person for a principal ID. One Workbench has no record of
+// (a bot, an agent, someone who never signed in) gets a readable name, never
+// the encoded ID, so every page can show who acted.
 func (p people) person(id string) *wb.Person {
 	if id == "" {
 		return nil
 	}
 	if x, ok := p[id]; ok {
+		if x.DisplayName == "" && x.Email == "" {
+			x.DisplayName = identity.ReadableID(id)
+		}
 		return &wb.Person{Id: x.ID, Email: x.Email, DisplayName: x.DisplayName}
 	}
-	return &wb.Person{Id: id}
+	return &wb.Person{Id: id, DisplayName: identity.ReadableID(id)}
 }
 
 var kindToProto = map[policy.Kind]wb.ActionKind{
