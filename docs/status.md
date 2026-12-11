@@ -130,7 +130,7 @@ reviewed by the platform group; the directory stays a configured OIDC issuer.
 | 28 | Results written back with attribution | `internal/writeback` (GitLab, Jira, Teams), `workbench_reply_to_work_item`; `tools/cmd/jira-mcp` | Built, tested against fakes |
 | 29 | Library: agents, skills, MCP servers, workflows, app views | `internal/library`, `LibraryService`, `library_search`, `library_publish` approvals, install by merge request, `cmd/library-seed`, migration 000007, ADR 0012; web `/library` | Built, tested against fakes (OCI push, GitLab) |
 | 30 | App views SDK | `library/manifest.go` (`AppViewManifest`) | Manifest and validation only; renderers and the postMessage bridge not started |
-| 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `agents/verifier.yaml`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Not deployed |
+| 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `agents/verifier.yaml`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Deployed on the test cluster (7 tools) |
 | 32 | Live preview panel | web preview panel with the Verifier's live view | Web built; the preview proxy on its own origin is not built (see below) |
 | 33 | Builder phases through the ledger | `ledger.BuilderPlan`: planner, builder, tester, reviewer, Verifier as separate task sessions | Built, tested; ADR 0006 helpers not yet redeployed as standalone agents |
 | 34 | Builder lessons across apps | lessons (37) plus builder prompts | Built; organisation lessons wait for platform activation |
@@ -182,8 +182,8 @@ Known gaps in the addendum's work, most important first:
 
 1. **Set up by hand:** webhook sources, the Azure Bot and the crews' GitOps
    access (`deploy/gcp/README.md`); with none of them, ingestion, Teams and
-   Library installs are deployed but idle. The Verifier's `browser-mcp` and
-   `jira-mcp` need `JIRA_*` settings to run.
+   Library installs are deployed but idle. `jira-mcp` is not deployed until
+   the `JIRA_*` settings are given.
 2. **The preview proxy** (32): an origin of its own (ideally a subdomain per
    app), per-viewer sign-in with an ID token to `wb-preview-*`, never
    forwarding Workbench's token, `frame-ancestors` CSP, partitioned cookies,
