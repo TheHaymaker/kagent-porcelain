@@ -17,7 +17,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
-import { CredentialFields, KindIcon, SendSample, TestResults, WebhookSetupView } from "./parts";
+import { CredentialFields, ImportIssues, KindIcon, SendSample, TestResults, WebhookSetupView } from "./parts";
 
 type Source = "url" | IntegrationKind.CLOUD_MONITORING | IntegrationKind.GRAFANA;
 type Step = 1 | 2 | 3 | "result";
@@ -371,6 +371,7 @@ export function AddResult({ created, onClose }: { created: CreateIntegrationResp
           {testError && <ErrorBanner message={testError} />}
           {test && <TestResults test={test} />}
           <SendSample integration={i} />
+          {i.kind === IntegrationKind.GITLAB && <ImportIssues integration={i} />}
         </>
       ) : (
         <>
@@ -388,6 +389,7 @@ export function AddResult({ created, onClose }: { created: CreateIntegrationResp
           </p>
           <WebhookSetupView setup={setup} source={source} />
           <SendSample integration={i} />
+          {i.kind === IntegrationKind.GITLAB && <ImportIssues integration={i} />}
         </>
       )}
       <footer className="wizard-footer">
