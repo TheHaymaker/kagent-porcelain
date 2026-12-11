@@ -30,6 +30,20 @@ request in `crews-gitops`; Workbench has no write access to the real crew
 namespaces. Promotion only takes effect once a GitOps sync (setup checklist
 step 7) is running on the cluster.
 
+**Planned: choosing models** (ADR 0019).
+
+- Platform engineers keep the organisation's list of allowed models: the
+  aliases the model gateway serves.
+- Platform engineers also set each crew's allowed models, which can only
+  narrow that list.
+- The crew's maintainers pick a default model from it.
+- An agent can override the default within the crew's list.
+- The existing bot `model` field becomes a real override in the run path.
+- Enforcement is at the gateway: the crew's key is limited to its allowed
+  models.
+- Provider keys live only in the gateway, never per crew or per agent.
+- Budgets are unchanged.
+
 **Open questions**
 
 - Whether requesters (not only maintainers) may define personal agents.
