@@ -1,0 +1,94 @@
+{
+  "attachments": [
+    {
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "body": [
+          {
+            "items": [
+              {
+                "size": "Medium",
+                "text": "Approval needed: production deploy",
+                "type": "TextBlock",
+                "weight": "Bolder",
+                "wrap": true
+              },
+              {
+                "text": "Put expense-tracker live",
+                "type": "TextBlock",
+                "wrap": true
+              },
+              {
+                "facts": [
+                  {
+                    "title": "Requested by",
+                    "value": "Alice"
+                  },
+                  {
+                    "title": "Kind",
+                    "value": "production deploy"
+                  },
+                  {
+                    "title": "Tools",
+                    "value": "workbench_request_promotion"
+                  },
+                  {
+                    "title": "State",
+                    "value": "pending"
+                  }
+                ],
+                "type": "FactSet"
+              },
+              {
+                "id": "reason",
+                "isMultiline": true,
+                "maxLength": 2000,
+                "placeholder": "Reason (required to refuse)",
+                "type": "Input.Text"
+              },
+              {
+                "actions": [
+                  {
+                    "data": {
+                      "approvalId": "apr_01",
+                      "verdict": "approve",
+                      "wb": "approval.decide"
+                    },
+                    "style": "positive",
+                    "title": "Approve",
+                    "type": "Action.Submit"
+                  },
+                  {
+                    "data": {
+                      "approvalId": "apr_01",
+                      "verdict": "refuse",
+                      "wb": "approval.decide"
+                    },
+                    "style": "destructive",
+                    "title": "Refuse",
+                    "type": "Action.Submit"
+                  },
+                  {
+                    "title": "Open in Workbench",
+                    "type": "Action.OpenUrl",
+                    "url": "https://wb.example.com/approvals/apr_01"
+                  }
+                ],
+                "type": "ActionSet"
+              }
+            ],
+            "style": "emphasis",
+            "type": "Container"
+          }
+        ],
+        "msteams": {
+          "width": "Full"
+        },
+        "type": "AdaptiveCard",
+        "version": "1.5"
+      },
+      "contentType": "application/vnd.microsoft.card.adaptive"
+    }
+  ],
+  "type": "message"
+}

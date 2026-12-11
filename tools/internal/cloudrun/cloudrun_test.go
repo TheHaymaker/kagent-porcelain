@@ -497,6 +497,32 @@ func TestDeployWithIAPGivesViewersAccess(t *testing.T) {
 	}
 }
 
+func TestDeployLetsTheVerifierThroughIAP(t *testing.T) {
+	verifier := "wb-verifier@wb-platform.iam.gserviceaccount.com"
+	f, cs := setup(t, iapOn, func(c *Config) { c.VerifierServiceAccount = verifier })
+	var out DeployOut
+	mcpxtest.MustOK(t, cs, "cloudrun_deploy_preview", map[string]any{
+		"service": "my-app", "image": imagePrefix + "my-app@sha256:" + strings.Repeat("a", 64),
+	}, &out)
+	if len(out.Viewers) != 1 || out.Viewers[0] != "serviceAccount:"+verifier {
+		t.Fatalf("verifier not granted: %+v", out)
+	}
+	set, _ := f.find(http.MethodPost, "/v1/projects/"+previewProject+"/iap_web/cloud_run-"+region+"/services/wb-preview-my-app:setIamPolicy")
+	if b, _ := json.Marshal(set.Body); !strings.Contains(string(b), "serviceAccount:"+verifier) {
+		t.Fatalf("IAP policy %s", b)
+	}
+	// Its access can be removed and given back, but no other service account's.
+	mcpxtest.MustOK(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "serviceAccount:" + verifier, "action": "remove"}, nil)
+	mcpxtest.MustErr(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "serviceAccount:other@wb-platform.iam.gserviceaccount.com"}, "member")
+}
+
+func TestVerifierServiceAccountValidated(t *testing.T) {
+	c := Config{PreviewProject: previewProject, Region: region, ImagePrefix: imagePrefix, VerifierServiceAccount: "user:alice@example.com"}
+	if c.Validate() == nil {
+		t.Fatal("expected an error for a non-service-account verifier")
+	}
+}
+
 func TestSharePreview(t *testing.T) {
 	_, cs := setup(t, iapOn)
 	var out ShareOut

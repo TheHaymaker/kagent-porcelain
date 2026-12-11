@@ -20,6 +20,7 @@ import type { Limit } from "@/gen/workbench/v1/usage_pb";
 import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { a2uiPart, agentMessage, MockTask, nextPosition, textPart, uuid } from "./runtime";
+import { OpsWorld } from "./ops";
 
 export const AGENT = "workbench/builder";
 
@@ -30,7 +31,7 @@ export const ME = person("u-ava", "Ava Chen", "ava.chen@example.com");
 export const SAM = person("u-sam", "Sam Ortiz", "sam.ortiz@example.com");
 export const DANA = person("u-dana", "Dana Lee", "dana.lee@example.com");
 
-const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
+export const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
 export const now = (): Timestamp => timestampFromDate(new Date());
 
 export interface StoredSurface {
@@ -47,6 +48,8 @@ export class World {
   pace = 1;
   me = ME;
   groups = ["finance-team", "finance-leads"];
+  /** What GetMe answers; the mock persona (?as=platform) widens it. */
+  roles: WbRole[] = [...ROLES_ME];
   sessions = new Map<string, Session>();
   tasks = new Map<string, MockTask>();
   /** Task ids per session, in order. */
@@ -64,9 +67,12 @@ export class World {
   preferences: Preference[] = [];
   identities: LinkedIdentity[] = [];
   limits: Limit[] = [];
+  /** Crews, bots, work items and the work ledger. */
+  ops: OpsWorld;
 
   constructor() {
     seed(this);
+    this.ops = new OpsWorld(this);
   }
 
   addSession(name: string, minutesAgo = 0, creator = ME.id): Session {
@@ -136,6 +142,8 @@ export class World {
       approvalId: "",
       summary,
       surface: "web",
+      prevHash: "",
+      hash: "",
       ...extra,
     });
   }
@@ -217,7 +225,7 @@ export function makeApp(init: Partial<App> & { id: string; name: string }): App 
 }
 
 /** A finished turn: the user's words, the agent's reply, and optionally a surface. */
-function seedTurn(world: World, sessionId: string, user: string, reply: string, a2ui?: JsonObject[]): MockTask {
+export function seedTurn(world: World, sessionId: string, user: string, reply: string, a2ui?: JsonObject[]): MockTask {
   const task = world.newTask(sessionId);
   task.addHistory(
     create(MessageSchema, {
@@ -438,6 +446,8 @@ function seed(world: World): void {
     approvalId: "",
     summary,
     surface: "web",
+    prevHash: "",
+    hash: "",
     ...extra,
   });
   world.audit.push(

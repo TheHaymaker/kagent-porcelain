@@ -15,6 +15,16 @@ import { AuditPage } from "./pages/AuditPage";
 import { UsagePage } from "./pages/UsagePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { CrewsPage } from "./pages/crews/CrewsPage";
+import { CrewDetailPage } from "./pages/crews/CrewDetailPage";
+import { LessonsPage } from "./pages/LessonsPage";
+import { LibraryPage } from "./pages/library/LibraryPage";
+import { LibraryEntryPage } from "./pages/library/LibraryEntryPage";
+import { WorkPage } from "./pages/WorkPage";
+import { BotsPage } from "./pages/BotsPage";
+import { BotDetailPage } from "./pages/BotDetailPage";
+import { WorkItemsPage } from "./pages/WorkItemsPage";
+import { WorkItemDetailPage } from "./pages/WorkItemDetailPage";
 
 function Protected() {
   const { status } = useAuth();
@@ -30,10 +40,20 @@ function Protected() {
         <Route path="/approvals/:approvalId" element={<ApprovalsPage />} />
         <Route path="/apps" element={<AppsPage />} />
         <Route path="/apps/:appId" element={<AppDetailPage />} />
+        <Route path="/work" element={<WorkPage />} />
+        <Route path="/bots" element={<BotsPage />} />
+        <Route path="/bots/:botId" element={<BotDetailPage />} />
+        <Route path="/work-items" element={<WorkItemsPage />} />
+        <Route path="/work-items/:itemId" element={<WorkItemDetailPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/crews" element={<CrewsPage />} />
+        <Route path="/crews/:crewId" element={<CrewDetailPage />} />
+        <Route path="/lessons" element={<LessonsPage />} />
+        <Route path="/library" element={<LibraryPage />} />
+        <Route path="/library/:entryId" element={<LibraryEntryPage />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

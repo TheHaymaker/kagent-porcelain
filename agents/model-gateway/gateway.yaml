@@ -70,21 +70,39 @@ spec:
               value: workbench-platform
             - name: VERTEX_LOCATION
               value: global
+            # Regional models (the lessons' embedding and chat models).
+            - name: VERTEX_REGION
+              value: europe-west1
             - name: LITELLM_MASTER_KEY
               valueFrom:
                 secretKeyRef: {name: model-gateway, key: master-key}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: {name: model-gateway, key: database-url}
+            # Usage reporter (workbench_usage.py). The secret is the same
+            # value as Workbench's hooks.usageSecretFile.
+            - name: WORKBENCH_USAGE_URL
+              value: http://workbench-hooks.workbench.svc.cluster.local:8090/hooks/usage
+            - name: WORKBENCH_USAGE_SECRET_FILE
+              value: /var/run/secrets/workbench/usage-secret
+          # Startup (Prisma's migration check, then each worker importing
+          # LiteLLM) takes minutes on a small CPU request: liveness waits
+          # until the server first answers, up to 10 minutes.
+          startupProbe:
+            httpGet: {path: /health/liveliness, port: http}
+            periodSeconds: 10
+            failureThreshold: 60
           readinessProbe:
             httpGet: {path: /health/readiness, port: http}
             periodSeconds: 10
           livenessProbe:
             httpGet: {path: /health/liveliness, port: http}
             periodSeconds: 20
+          # Each worker is a full LiteLLM process (about 400 MiB once
+          # loaded); 4 workers were OOM-killed at 1 GiB.
           resources:
-            requests: {cpu: 250m, memory: 512Mi}
-            limits: {memory: 1Gi}
+            requests: {cpu: 250m, memory: 1Gi}
+            limits: {memory: 3Gi}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
@@ -92,10 +110,20 @@ spec:
             - name: config
               mountPath: /etc/litellm
               readOnly: true
+            - name: usage-secret
+              mountPath: /var/run/secrets/workbench
+              readOnly: true
       volumes:
         - name: config
           configMap:
             name: model-gateway-config
+        - name: usage-secret
+          secret:
+            secretName: model-gateway
+            items:
+              - {key: usage-secret, path: usage-secret}
+            # Without the key the reporter stays off and says so; the gateway still serves.
+            optional: true
 ---
 # Only kagent Actors' egress (through Substrate's egress gateway) and platform
 # operators may call the gateway. Adjust the namespace labels to where your
@@ -118,5 +146,14 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: workbench-system
+        # The Workbench server: crew keys (/key/generate with the master
+        # key, ADR 0007) and lessons' embeddings and merges (ADR 0011).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: workbench
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kagent
+              app.kubernetes.io/component: controller
       ports:
         - port: 4000

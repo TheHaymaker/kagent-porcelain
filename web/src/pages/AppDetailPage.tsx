@@ -13,6 +13,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, TextArea } from "@/ui/Field";
 import { EmptyState, ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { WorkBoard } from "@/work/Board";
 
 export function AppDetailPage() {
   const { appId = "" } = useParams();
@@ -138,6 +139,16 @@ export function AppDetailPage() {
           </div>
         </section>
       </div>
+
+      <section aria-labelledby="work-title" className="section">
+        <div className="section-head">
+          <h2 id="work-title">Work</h2>
+          <Link to={`/work?app=${a.id}`} className="small">
+            Open the full board
+          </Link>
+        </div>
+        <WorkBoard scope={{ appId: a.id }} compact emptyHint="When the builder plans changes to this app, each task and its check shows up here." />
+      </section>
 
       <section aria-labelledby="deploys-title" className="section">
         <h2 id="deploys-title">Deployment history</h2>

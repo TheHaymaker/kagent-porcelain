@@ -12,7 +12,7 @@ func TestExampleConfigLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(c.Policy().Kinds) != 4 || c.Production.Deployer != "cloudrun" {
+	if len(c.Policy().Kinds) != 6 || c.Production.Deployer != "cloudrun" || c.Bots == nil || !c.Bots.Run {
 		t.Fatalf("%+v", c)
 	}
 }
@@ -30,6 +30,27 @@ func TestRejectsUnknownFieldsAndGaps(t *testing.T) {
 	}
 }
 
+func TestLessonsConfig(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || c.Lessons.Gateway == nil || c.Lessons.PromoteAfter != 3 {
+		t.Fatalf("example lessons: %v %+v", err, c.Lessons)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	without := strings.Split(string(b), "\nlessons:")[0]
+	_ = os.WriteFile(p, []byte(without), 0o600)
+	if c, err = Load(p); err != nil || c.Lessons.Gateway != nil || c.Lessons.ConsolidateInterval.D().Hours() != 1 {
+		t.Fatalf("lessons are optional: %v %+v", err, c.Lessons)
+	}
+	_ = os.WriteFile(p, []byte(without+"\nlessons:\n  gateway: {url: model-gateway}\n"), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "lessons.gateway") {
+		t.Fatalf("bad gateway accepted: %v", err)
+	}
+}
+
 func TestPublicExposureRefusesTestIssuers(t *testing.T) {
 	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
 	if err != nil {
@@ -44,5 +65,60 @@ func TestPublicExposureRefusesTestIssuers(t *testing.T) {
 	_ = os.WriteFile(p, []byte("publicExposure: true\n"+string(b)), 0o600)
 	if _, err := Load(p); err != nil {
 		t.Fatalf("real issuers refused: %v", err)
+	}
+}
+
+func TestCrewsConfig(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "  kubernetes: true\n", "", 1)), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "crews.kubernetes") {
+		t.Fatalf("GCP and LiteLLM provisioning need Kubernetes: %v", err)
+	}
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || !c.Crews.Kubernetes || c.Crews.LiteLLM == nil {
+		t.Fatalf("%v %+v", err, c.Crews)
+	}
+}
+
+func TestMessagingTeamsNeedsLinkedIssuerPerTenant(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || c.Messaging.Teams == nil || c.Messaging.BindAddress != ":8091" || c.Messaging.StreamInterval.D().Seconds() != 3 {
+		t.Fatalf("%+v %v", c.Messaging, err)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	other := strings.Replace(string(b), `tenants: ["00000000-0000-0000-0000-000000000000"]`, `tenants: ["99999999-0000-0000-0000-000000000000"]`, 1)
+	_ = os.WriteFile(p, []byte(other), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "needs a linked issuer") {
+		t.Fatalf("a tenant nobody can link from was accepted: %v", err)
+	}
+	both := strings.Replace(string(b), "notifications:\n", "notifications:\n  teams: {url: http://bot, secretFile: /s}\n", 1)
+	_ = os.WriteFile(p, []byte(both), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "Remove one") {
+		t.Fatalf("two Teams notification paths accepted: %v", err)
+	}
+}
+
+func TestLibraryConfig(t *testing.T) {
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Library == nil || c.Library.GitOps.GitLab == nil || c.Library.Repository == "" {
+		t.Fatalf("example library: %+v", c.Library)
+	}
+	b, _ := os.ReadFile("../../../deploy/workbench.example.yaml")
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	bad := strings.Replace(string(b), "repository: europe-docker.pkg.dev/acme-platform/workbench-library", "repository: https://x", 1)
+	_ = os.WriteFile(p, []byte(bad), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "library.repository") {
+		t.Fatalf("bad repository accepted: %v", err)
 	}
 }

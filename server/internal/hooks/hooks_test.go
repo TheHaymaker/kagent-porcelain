@@ -5,8 +5,10 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -41,6 +43,13 @@ type n struct{ got []notify.Notice }
 
 func (x *n) Notify(_ context.Context, _ []string, no notify.Notice) { x.got = append(x.got, no) }
 
+type observed struct{ got []string }
+
+func (o *observed) ObserveSession(_ context.Context, session, task string) error {
+	o.got = append(o.got, session+"/"+task)
+	return nil
+}
+
 const callback = "http://workbench-hooks.workbench.svc:8090/hooks/a2a"
 
 func TestPush(t *testing.T) {
@@ -54,7 +63,8 @@ func TestPush(t *testing.T) {
 	set := jwk.NewSet()
 	set.Add(pk)
 	notes := &n{}
-	h := &Handler{
+	work := &observed{}
+	h := &Handler{Work: work,
 		Approvals: &approval.Service{Store: s, Policy: policy.Default("a"), Kagent: k{}, Audit: &audit.Memory{}, Notify: notes},
 		PushKeys:  func(context.Context) (jwk.Set, error) { return set, nil }, PushIssuer: "https://kagent.example", PushURL: callback,
 	}
@@ -93,6 +103,9 @@ func TestPush(t *testing.T) {
 	if len(notes.got) != 1 || notes.got[0].Kind != notify.TaskFinished {
 		t.Fatalf("finished task must notify: %+v", notes.got)
 	}
+	if len(work.got) != 1 || work.got[0] != "ctx/t1" {
+		t.Fatalf("only the verified push reaches the work ledger: %v", work.got)
+	}
 }
 
 func TestUsage(t *testing.T) {
@@ -100,7 +113,7 @@ func TestUsage(t *testing.T) {
 	ctx := context.Background()
 	_ = s.WatchSession(ctx, store.WatchedSession{SessionID: "ctx", Agent: "a", RequesterID: "alice"})
 	h := &Handler{Approvals: &approval.Service{Store: s}, Meter: &usage.Meter{Store: s}, UsageSecret: []byte("secret")}
-	body := []byte(`[{"sessionId":"ctx","model":"claude","inputTokens":10,"outputTokens":5,"costMicros":2500,"requestId":"r1"}]`)
+	body := []byte(`[{"sessionId":"ctx","model":"claude","inputTokens":10,"outputTokens":5,"costMicros":2500,"requestId":"r1","crewId":"crew_x"}]`)
 	req := httptest.NewRequest(http.MethodPost, UsagePath, bytes.NewReader(body))
 	req.Header.Set(UsageSignatureHeader, notify.Sign([]byte("wrong"), body))
 	rec := httptest.NewRecorder()
@@ -118,5 +131,71 @@ func TestUsage(t *testing.T) {
 	spent, _ := s.SpentMicros(ctx, []string{"alice"}, time.Now().Add(-time.Hour))
 	if spent != 2500 {
 		t.Fatalf("usage must be attributed to the session's requester: %d", spent)
+	}
+	if crew, _ := s.CrewSpentMicros(ctx, "crew_x", time.Now().Add(-time.Hour)); crew != 2500 {
+		t.Fatalf("usage made with a crew's key counts against the crew: %d", crew)
+	}
+}
+
+// The gateway's Python reporter (agents/model-gateway/workbench_usage.py)
+// signs this vector in its own tests; the handler must accept it as sent.
+func TestUsageSignedByTheGatewayReporter(t *testing.T) {
+	raw, err := os.ReadFile("../../../agents/model-gateway/testdata/usage-signature-vector.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vec struct{ Secret, Body, Signature string }
+	if err := json.Unmarshal(raw, &vec); err != nil {
+		t.Fatal(err)
+	}
+	if got := notify.Sign([]byte(vec.Secret), []byte(vec.Body)); got != vec.Signature {
+		t.Fatalf("Go and Python sign differently: %s vs %s", got, vec.Signature)
+	}
+	s := testdb.New(t)
+	ctx := context.Background()
+	h := &Handler{Approvals: &approval.Service{Store: s}, Meter: &usage.Meter{Store: s}, UsageSecret: []byte(vec.Secret)}
+	post := func(sig string) int {
+		req := httptest.NewRequest(http.MethodPost, UsagePath, bytes.NewReader([]byte(vec.Body)))
+		req.Header.Set(UsageSignatureHeader, sig)
+		rec := httptest.NewRecorder()
+		h.ServeMux().ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if c := post(vec.Signature[:len(vec.Signature)-1] + "0"); c != http.StatusUnauthorized {
+		t.Fatalf("altered signature: %d", c)
+	}
+	if c := post(vec.Signature); c != http.StatusNoContent {
+		t.Fatalf("vector refused: %d", c)
+	}
+	if c := post(vec.Signature); c != http.StatusNoContent {
+		t.Fatalf("a retried batch is accepted and not counted twice: %d", c)
+	}
+	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	if spent, _ := s.SpentMicros(ctx, []string{"alice"}, since); spent != 27150 {
+		t.Fatalf("the person's call: %d", spent)
+	}
+	var crew, bot string
+	var cost int64
+	if err := s.Pool().QueryRow(ctx, `SELECT crew_id, bot_id, sum(cost_micros) FROM usage_record WHERE crew_id <> '' GROUP BY 1, 2`).Scan(&crew, &bot, &cost); err != nil {
+		t.Fatal(err)
+	}
+	if crew != "crew_payments" || bot != "bot_reviewer" || cost != 925 {
+		t.Fatalf("the bot's call is the crew's: %s %s %d", crew, bot, cost)
+	}
+}
+
+type mounted struct{ hit bool }
+
+func (m *mounted) Mount(mux *http.ServeMux) {
+	mux.HandleFunc("POST /hooks/ingest/test", func(w http.ResponseWriter, _ *http.Request) { m.hit = true; w.WriteHeader(http.StatusAccepted) })
+}
+
+func TestIngestRoutesAreMounted(t *testing.T) {
+	m := &mounted{}
+	h := &Handler{Ingest: m}
+	rec := httptest.NewRecorder()
+	h.ServeMux().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/hooks/ingest/test", nil))
+	if rec.Code != http.StatusAccepted || !m.hit {
+		t.Fatalf("ingest route: %d", rec.Code)
 	}
 }

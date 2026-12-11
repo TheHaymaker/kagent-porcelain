@@ -16,8 +16,12 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // Config is the Workbench configuration file.
@@ -66,6 +70,143 @@ type Config struct {
 		FCMProject string `json:"fcmProject,omitempty"`
 	} `json:"notifications"`
 	RedeliverInterval duration.Duration `json:"redeliverInterval"`
+	// Crews configures crew provisioning (ADR 0007). Omitted, crews still
+	// work as records, but stay pending: nothing is created in the cluster,
+	// GCP or the model gateway.
+	Crews CrewsConfig `json:"crews,omitempty"`
+	// Work configures the work ledger (ADR 0008). It runs without any of
+	// this; PhaseAgents enables the builder phase template.
+	Work struct {
+		// PhaseAgents names the template's agents as namespace/name.
+		PhaseAgents ledger.PhaseAgents `json:"phaseAgents"`
+		// MaxAttempts bounds automatic retries per task (default 3).
+		MaxAttempts int `json:"maxAttempts,omitempty"`
+		// SweepInterval is how often running tasks are read back from
+		// kagent, in case a push notification was lost (default 30s).
+		SweepInterval duration.Duration `json:"sweepInterval,omitempty"`
+	} `json:"work"`
+	// Ingest turns on work ingestion from GitLab, Jira, alerts and Teams
+	// (ADR 0009). Omitted, it is off.
+	Ingest *ingest.Config `json:"ingest,omitempty"`
+	// WriteBack lets bots reply where their work came from. Each source is
+	// optional.
+	WriteBack writeback.Config `json:"writeBack,omitempty"`
+	// Messaging carries conversations over chat channels (ADR 0015). Omitted,
+	// no channel is served.
+	Messaging Messaging `json:"messaging,omitempty"`
+	// Library is the definitions registry (ADR 0012); omitted, it is off.
+	Library *library.Config `json:"library,omitempty"`
+	// Lessons configures the learning loop (ADR 0011). Omitted, lessons
+	// still work, recalled by text search and never merged by a model.
+	Lessons Lessons `json:"lessons,omitempty"`
+	// Bots configures bot runs (ADR 0010). Omitted, bots can be defined
+	// through BotService but none of them runs.
+	Bots *BotsConfig `json:"bots,omitempty"`
+}
+
+// CrewsConfig says which of a crew's resources Workbench provisions.
+type CrewsConfig struct {
+	// Kubernetes creates each crew's namespace (crew-<slug>), service
+	// account and key secret with the server's in-cluster credentials.
+	Kubernetes bool `json:"kubernetes,omitempty"`
+	// GCPProject, if set, gives each crew a GCP service account in this
+	// project, bound to its Kubernetes service account by Workload Identity.
+	GCPProject string `json:"gcpProject,omitempty"`
+	// LiteLLM, if set, issues each crew a virtual key on the model gateway.
+	LiteLLM *struct {
+		URL           string `json:"url"`
+		MasterKeyFile string `json:"masterKeyFile"`
+	} `json:"liteLLM,omitempty"`
+}
+
+// Messaging configures the channel-neutral chat layer and its channels.
+type Messaging struct {
+	// BindAddress is the listener for channel webhooks (the Teams bot's
+	// messaging endpoint). Unlike the hooks listener it is reached from the
+	// channel's cloud, through the web app's public host (ADR 0015).
+	BindAddress string `json:"bindAddress,omitempty"`
+	// DefaultAgent (namespace/name) answers new channel conversations.
+	DefaultAgent string `json:"defaultAgent,omitempty"`
+	// StreamInterval is how often a growing reply is redrawn in place; zero
+	// posts each reply once, when the agent stops or shows a card.
+	StreamInterval duration.Duration `json:"streamInterval,omitempty"`
+	Teams          *TeamsBot         `json:"teams,omitempty"`
+}
+
+// TeamsBot configures the Microsoft Teams channel: an Azure Bot whose
+// messaging endpoint is https://<public host>/bot/teams/messages.
+type TeamsBot struct {
+	// AppID is the bot's Microsoft App ID; Bot Framework tokens must name it
+	// as their audience.
+	AppID string `json:"appId"`
+	// AppPasswordFile holds the app's client secret, for replying through
+	// the Bot Connector.
+	AppPasswordFile string `json:"appPasswordFile"`
+	// AppTenant is the bot's home tenant for a single-tenant app registration.
+	// Empty means a multi-tenant registration (botframework.com).
+	AppTenant string `json:"appTenant,omitempty"`
+	// Tenants are the Entra tenants whose people may use the bot. Activities
+	// from any other tenant are dropped.
+	Tenants []string `json:"tenants"`
+	// LinkedIssuer is the linked identity issuer Teams users resolve through;
+	// {tenant} is replaced. Defaults to
+	// https://login.microsoftonline.com/{tenant}/v2.0, which must then be a
+	// "linked" issuer under identity.issuers for every tenant.
+	LinkedIssuer string `json:"linkedIssuer,omitempty"`
+	// OpenIDMetadataURL and Issuers override the Bot Framework's (for a
+	// sovereign cloud). Rarely needed.
+	OpenIDMetadataURL string   `json:"openIdMetadataUrl,omitempty"`
+	Issuers           []string `json:"issuers,omitempty"`
+	// ServiceHosts are the Bot Connector hosts replies may go to.
+	ServiceHosts []string `json:"serviceHosts,omitempty"`
+	// NotifySecretFile, when set, also accepts notify.Webhook posts (from
+	// another process) on the hooks listener at /hooks/teams/notify.
+	NotifySecretFile string `json:"notifySecretFile,omitempty"`
+}
+
+// Lessons configures the learning loop.
+type Lessons struct {
+	// Gateway is the model gateway's OpenAI-compatible API, used for
+	// embeddings and for the cheap model that consolidates lessons.
+	Gateway *struct {
+		// URL is the API root, e.g. http://model-gateway:4000/v1.
+		URL string `json:"url"`
+		// APIKeyFile holds the gateway's virtual key for Workbench, if any.
+		APIKeyFile     string `json:"apiKeyFile,omitempty"`
+		EmbeddingModel string `json:"embeddingModel,omitempty"`
+		ChatModel      string `json:"chatModel,omitempty"`
+	} `json:"gateway,omitempty"`
+	// ConsolidateInterval is how often duplicates are merged and recurring
+	// lessons drafted into skills. Default one hour.
+	ConsolidateInterval duration.Duration `json:"consolidateInterval,omitempty"`
+	// PromoteAfter is how many sessions a lesson must recur in before a
+	// skill is drafted from it. Default 3.
+	PromoteAfter int `json:"promoteAfter,omitempty"`
+	// Similarity is the cosine similarity above which consolidation asks
+	// the model whether two lessons are duplicates. Default 0.85.
+	Similarity float64 `json:"similarity,omitempty"`
+}
+
+// BotsConfig turns on bot runs and gives heartbeat watchers the read-only
+// credentials they need. Credentials live here, never in a bot definition.
+type BotsConfig struct {
+	// Run lets active bots start sessions, keeps their schedules in kagent,
+	// and records their runs.
+	Run bool `json:"run"`
+	// HeartbeatTick is how often due heartbeats are looked for; default 30s.
+	HeartbeatTick duration.Duration `json:"heartbeatTick,omitempty"`
+	// TrackInterval is how often finished runs and schedule executions are
+	// recorded; default 1m.
+	TrackInterval duration.Duration `json:"trackInterval,omitempty"`
+	GitLab        *struct {
+		BaseURL   string `json:"baseUrl"`
+		TokenFile string `json:"tokenFile"`
+	} `json:"gitlab,omitempty"`
+	Jira *struct {
+		BaseURL   string `json:"baseUrl"`
+		Email     string `json:"email"`
+		TokenFile string `json:"tokenFile"`
+	} `json:"jira,omitempty"`
 }
 
 // Load reads and validates a configuration file.
@@ -96,6 +237,50 @@ func (c *Config) ApproverGroups() []string {
 		out = append(out, k.ApproverGroups...)
 	}
 	return out
+}
+
+// DefaultLinkedIssuer is the Microsoft issuer Teams users link through.
+const DefaultLinkedIssuer = "https://login.microsoftonline.com/{tenant}/v2.0"
+
+func (c *Config) validateMessaging(add func(string, ...any)) {
+	m := &c.Messaging
+	t := m.Teams
+	if t == nil {
+		return
+	}
+	if m.BindAddress == "" {
+		m.BindAddress = ":8091"
+	}
+	if m.BindAddress == c.Hooks.BindAddress {
+		add("messaging.bindAddress must differ from hooks.bindAddress: the hooks listener is never public")
+	}
+	if ns, name, ok := strings.Cut(m.DefaultAgent, "/"); !ok || ns == "" || name == "" {
+		add("messaging.defaultAgent must be namespace/name")
+	}
+	if t.AppID == "" || t.AppPasswordFile == "" {
+		add("messaging.teams.appId and appPasswordFile are required")
+	}
+	if len(t.Tenants) == 0 {
+		add("messaging.teams.tenants: list the Entra tenants whose people may use the bot")
+	}
+	if c.Notifications.Teams != nil {
+		add("notifications.teams posts to an external bot; with messaging.teams the built-in bot delivers Teams notifications. Remove one")
+	}
+	if t.LinkedIssuer == "" {
+		t.LinkedIssuer = DefaultLinkedIssuer
+	}
+	for _, tenant := range t.Tenants {
+		want := strings.ReplaceAll(t.LinkedIssuer, "{tenant}", tenant)
+		found := false
+		for _, is := range c.Identity.Issuers {
+			if is.Kind == identity.Linked && strings.TrimRight(is.URL, "/") == strings.TrimRight(want, "/") {
+				found = true
+			}
+		}
+		if !found {
+			add("messaging.teams: tenant %s needs a linked issuer %s under identity.issuers, or nobody there can link an account", tenant, want)
+		}
+	}
 }
 
 // Validate checks the configuration.
@@ -144,6 +329,54 @@ func (c *Config) Validate() error {
 		c.Production.Deployer = "log"
 	default:
 		add("production.deployer must be cloudrun or log")
+	}
+	if !c.Crews.Kubernetes && (c.Crews.GCPProject != "" || c.Crews.LiteLLM != nil) {
+		add("crews.gcpProject and crews.liteLLM need crews.kubernetes: the crew's identity and key live in its namespace")
+	}
+	if l := c.Crews.LiteLLM; l != nil && (l.URL == "" || l.MasterKeyFile == "") {
+		add("crews.liteLLM.url and crews.liteLLM.masterKeyFile are required")
+	}
+	pa := c.Work.PhaseAgents
+	for name, agent := range map[string]string{"planner": pa.Planner, "builder": pa.Builder, "tester": pa.Tester, "reviewer": pa.Reviewer, "verifier": pa.Verifier} {
+		if ns, n, ok := strings.Cut(agent, "/"); agent != "" && (!ok || ns == "" || n == "") {
+			add("work.phaseAgents.%s must be namespace/name", name)
+		}
+	}
+	if (pa.Planner == "") != (pa.Builder == "") {
+		add("work.phaseAgents needs both planner and builder, or neither")
+	}
+	if c.Work.MaxAttempts < 0 {
+		add("work.maxAttempts must not be negative")
+	}
+	if c.Ingest != nil {
+		errs = append(errs, c.Ingest.Validate()...)
+	}
+	errs = append(errs, c.WriteBack.Validate()...)
+	c.validateMessaging(add)
+	if c.Library != nil {
+		errs = append(errs, c.Library.Validate()...)
+	}
+	if g := c.Lessons.Gateway; g != nil {
+		if u, err := url.Parse(g.URL); err != nil || u.Scheme == "" || u.Host == "" {
+			add("lessons.gateway.url must be an absolute URL")
+		}
+		if g.EmbeddingModel == "" && g.ChatModel == "" {
+			add("lessons.gateway needs embeddingModel, chatModel or both")
+		}
+	}
+	if c.Lessons.PromoteAfter < 0 || c.Lessons.Similarity < 0 || c.Lessons.Similarity > 1 {
+		add("lessons.promoteAfter must be positive and lessons.similarity between 0 and 1")
+	}
+	if c.Lessons.ConsolidateInterval == 0 {
+		c.Lessons.ConsolidateInterval = duration.Duration(time.Hour)
+	}
+	if b := c.Bots; b != nil {
+		if g := b.GitLab; g != nil && (!strings.HasPrefix(g.BaseURL, "https://") || g.TokenFile == "") {
+			add("bots.gitlab needs an https baseUrl and a tokenFile")
+		}
+		if j := b.Jira; j != nil && (!strings.HasPrefix(j.BaseURL, "https://") || j.Email == "" || j.TokenFile == "") {
+			add("bots.jira needs an https baseUrl, email and tokenFile")
+		}
 	}
 	if c.RedeliverInterval == 0 {
 		c.RedeliverInterval = duration.Duration(5 * time.Second)

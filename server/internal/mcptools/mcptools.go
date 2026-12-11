@@ -15,12 +15,17 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // Tool names. The approval policy matches production deploys on
@@ -41,6 +46,16 @@ type Tools struct {
 	Approvals  *approval.Service
 	Components *components.Validator
 	Audit      audit.Recorder
+	// Work is the work ledger's conductor; nil leaves its tools out.
+	Work *ledger.Conductor
+	// Library, when set, adds library_search.
+	Library *library.Service
+	// Lessons, when set, adds lesson_propose and memory_recall.
+	Lessons *lesson.Service
+	// Bots, if set, adds the bot tools (bots.go).
+	Bots *bot.Service
+	// WriteBack, with Bots, adds workbench_reply_to_work_item (workitems.go).
+	WriteBack *writeback.Writer
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -71,6 +86,11 @@ func (t *Tools) Register(s *mcp.Server) error {
 	mcp.AddTool(s, &mcp.Tool{Name: ToolGetRequester, Title: "Who asked",
 		Description: "The name and email address of the person this conversation is for, e.g. to give them access to their app's test version.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.getRequester)
+	t.registerWork(s)
+	t.registerLibrary(s)
+	t.registerLessons(s)
+	t.registerBots(s)
+	t.registerWorkItems(s)
 	return nil
 }
 

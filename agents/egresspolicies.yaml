@@ -59,3 +59,27 @@ spec:
     # replace the public registries above with its single origin, e.g.
     # https://europe-npm.pkg.dev and https://europe-python.pkg.dev, and point
     # npm_config_registry / UV_INDEX_URL at it in harness.yaml.
+---
+# jira-mcp and browser-mcp need no EgressPolicy: an Agent bound to them
+# reaches them because RemoteMCPServer origins are inferred (see the top of
+# this file). Jira itself is deliberately NOT granted to agents: the Jira
+# token lives only in the jira-mcp pod, and agents write back through it
+# (ADR 0016).
+#
+# Preview origins, for the Verifier's sandbox (sandboxtemplate.yaml,
+# workbench-verifier-browser). The wildcard replaces one leftmost DNS label,
+# so this admits Cloud Run services in the region and nothing else; the
+# browser inside narrows it to wb-preview-* and pins each run to one origin.
+# EgressPolicy authentication needs an exact origin and injects only a Secret
+# or an Actor JWT, never a Google ID token, so this grant alone does not get
+# through IAP (ADR 0016, "Two ways to run the browser").
+apiVersion: api.kagent.dev/v1alpha3
+kind: EgressPolicy
+metadata:
+  name: workbench-previews
+  namespace: workbench-builders
+  labels:
+    app.kubernetes.io/part-of: workbench
+spec:
+  destinations:
+    - origin: https://*.europe-west1.run.app

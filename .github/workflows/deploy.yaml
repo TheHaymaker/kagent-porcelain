@@ -8,7 +8,7 @@ on:
       phase:
         description: up.sh phase
         type: choice
-        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, tools, builder, web-check, tools-check, expose, unexpose, resize, pause, resume, all, status, down]
+        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, tools, platform, gateway, gateway-check, db-check, db-rollback, controller-check, features-check, builder, web-check, tools-check, expose, unexpose, resize, pause, resume, all, status, backup, down]
         default: check
       project_id:
         description: GCP project
@@ -104,6 +104,34 @@ jobs:
           # For the GitLab tool server; masked, never printed.
           GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
           GITLAB_BASE_URL: ${{ vars.GITLAB_BASE_URL || 'https://gitlab.com' }}
+          # Optional. Work-ingestion webhook sources' egress ranges (Cloud
+          # Armor, ADR 0009); without it any source may post, each delivery
+          # still authenticated by its secret.
+          WORKBENCH_INGEST_RANGES: ${{ secrets.WORKBENCH_INGEST_RANGES }}
+          # Optional. The Teams bot (ADR 0015): its app and tenant IDs, and
+          # its client secret (masked).
+          TEAMS_BOT_APP_ID: ${{ vars.TEAMS_BOT_APP_ID }}
+          TEAMS_TENANT_ID: ${{ vars.TEAMS_TENANT_ID }}
+          TEAMS_APP_PASSWORD: ${{ secrets.TEAMS_APP_PASSWORD }}
+          # Optional. jira-mcp and the Jira poll backstop (ADR 0016, 0009).
+          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
+          JIRA_USER: ${{ vars.JIRA_USER }}
+          JIRA_ALLOWED_PROJECTS: ${{ vars.JIRA_ALLOWED_PROJECTS }}
+          JIRA_POLL_JQL: ${{ vars.JIRA_POLL_JQL }}
+          JIRA_TOKEN: ${{ secrets.JIRA_TOKEN }}
+          # Optional. A separate project for crews' service accounts (ADR 0007).
+          CREW_PROJECT: ${{ vars.CREW_PROJECT }}
+          # Optional. The Library's GitOps project (ADR 0012), as gitlab-setup
+          # prints it (<group>/crews-gitops); without it installs are off. The
+          # fallback is the project gitlab-setup created for this test project;
+          # a variable overrides it.
+          GITLAB_GITOPS_PROJECT: ${{ vars.GITLAB_GITOPS_PROJECT || 'thehaymaker-workbench/crews-gitops' }}
+          # Optional. The CLI's OAuth client, a "TVs and Limited Input" client,
+          # so `wb login` works (ADR 0014); its secret is masked.
+          WORKBENCH_CLI_CLIENT_ID: ${{ vars.WORKBENCH_CLI_CLIENT_ID }}
+          WORKBENCH_CLI_CLIENT_SECRET: ${{ secrets.WORKBENCH_CLI_CLIENT_SECRET }}
+          # Optional. Pin the model gateway's image by digest once tried.
+          LITELLM_IMAGE: ${{ vars.LITELLM_IMAGE }}
         run: |
           if [ -n "$INPUT_TAG" ]; then export TAG="$INPUT_TAG"; fi
           deploy/gcp/up.sh ${{ inputs.phase }}

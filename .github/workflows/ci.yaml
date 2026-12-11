@@ -42,7 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        # Lessons need pgvector (ADR 0011); the migration installs it.
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: workbench_test
@@ -60,6 +61,20 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
+      - name: The database image has pgvector, and the deploy grants install it
+        # Lessons need pgvector (ADR 0011). Run the provisioning script
+        # deploy/gcp/up.sh runs, twice (it must be idempotent), on a scratch
+        # database, as a database administrator would.
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE grants_check"
+          psql -h localhost -U postgres -d grants_check -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE kagent_owner" -c "CREATE ROLE kagent_readwrite"
+          for i in 1 2; do
+            psql -h localhost -U postgres -d grants_check -v ON_ERROR_STOP=1 -q -f "$GITHUB_WORKSPACE/deploy/database/grants.sql"
+          done
+          test "$(psql -h localhost -U postgres -d grants_check -Atc "SELECT extnamespace::regnamespace FROM pg_extension WHERE extname = 'vector'")" = extensions
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race ./...
@@ -72,6 +87,18 @@ jobs:
           echo "$WORKBENCH_TEST_DATABASE_URL" | tee secrets/database-owner-url > secrets/database-readwrite-url
           openssl genpkey -algorithm ED25519 -out secrets/push-private-key.pem
           $GITHUB_WORKSPACE/server/bin/workbench --config controller.yaml --workbench-config workbench.yaml --check-config
+      - name: BigQuery schema in deploy/ matches the exporter's
+        # up.sh platform creates and migrates the audit table from
+        # deploy/gcp/audit-schema.json; audit.TableSchema is what the
+        # exporter writes (ADR 0013).
+        run: |
+          python3 - <<'PY'
+          import json, re
+          src = open("internal/audit/bigquery.go").read()
+          want = json.loads(re.search(r"const TableSchema = `(.*?)`", src, re.S).group(1))
+          have = json.load(open("../deploy/gcp/audit-schema.json"))
+          assert have == want, "deploy/gcp/audit-schema.json differs from audit.TableSchema"
+          PY
 
   tools:
     name: GCP tool servers
@@ -88,6 +115,51 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test -race ./...
+
+  tool-images:
+    name: Tool image ${{ matrix.server }}
+    # The images deploy/gcp/cloudbuild.yaml builds, built here without
+    # pushing, so a Dockerfile change cannot break only the deploy.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [gitlab-mcp, cloudrun-mcp, artifactregistry-mcp, build-mcp, bigquery-mcp, jira-mcp, browser-mcp, waker]
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build
+        run: |
+          target=()
+          # browser-mcp carries Chromium: the Dockerfile's browser target.
+          if [ "${{ matrix.server }}" = browser-mcp ]; then target=(--target browser); fi
+          docker build --build-arg SERVER=${{ matrix.server }} "${target[@]}" -t ${{ matrix.server }}:ci tools
+
+  model-gateway:
+    name: Model gateway
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agents/model-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m unittest -v
+      - name: The gateway serves the models Workbench's configuration names
+        # lessons.gateway's embedding and chat models (ADR 0011) and the
+        # builder's ModelConfig model must be in LiteLLM's model_list.
+        run: |
+          pip install pyyaml
+          python3 - <<'PY'
+          import yaml
+          names = {m["model_name"] for m in yaml.safe_load(open("litellm-config.yaml"))["model_list"]}
+          ex = yaml.safe_load(open("../../deploy/workbench.example.yaml"))
+          want = {ex["lessons"]["gateway"]["embeddingModel"], ex["lessons"]["gateway"]["chatModel"]}
+          want.add(yaml.safe_load(open("../modelconfig.yaml"))["spec"]["model"])
+          missing = want - names
+          assert not missing, f"litellm-config.yaml lacks {sorted(missing)}"
+          PY
 
   web:
     name: Web app
@@ -137,3 +209,36 @@ jobs:
           python3 -c "import yaml; yaml.safe_dump({'config': yaml.safe_load(open('deploy/workbench.example.yaml'))}, open('/tmp/values.yaml','w'))"
           helm lint deploy/helm/workbench -f /tmp/values.yaml
           helm template wb deploy/helm/workbench -f /tmp/values.yaml > /dev/null
+      - name: The chart with every optional part on (GKE, waker, ingest, crews, Teams)
+        run: |
+          python3 - <<'PY'
+          import yaml
+          v = {"config": yaml.safe_load(open("deploy/workbench.example.yaml")),
+               "web": {"gke": {"staticIPName": "ip", "managedCertificate": True,
+                               "backendConfig": {"securityPolicy": "workbench-allowlist"}},
+                       "waker": {"enabled": True, "image": "waker:ci"}},
+               "ingest": {"enabled": True, "image": "workbench-ingest:ci", "gke": {"securityPolicy": "workbench-ingest"}},
+               "crews": {"rbac": True}, "messaging": {"enabled": True}}
+          yaml.safe_dump(v, open("/tmp/all.yaml", "w"))
+          PY
+          helm lint deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml
+          helm template wb deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml > /tmp/all-out.yaml
+          # Only /hooks/ingest/ may reach the receivers from outside.
+          python3 - <<'PY'
+          import yaml
+          docs = [d for d in yaml.safe_load_all(open("/tmp/all-out.yaml")) if d]
+          ing = [d for d in docs if d["kind"] == "Ingress"][0]
+          paths = {p["path"]: p["backend"]["service"]["name"] for r in ing["spec"]["rules"] for p in r["http"]["paths"]}
+          assert paths == {"/hooks/ingest/": "workbench-ingest", "/": "workbench-web"}, paths
+          PY
+      - name: Kustomizations render
+        run: |
+          for k in agents agents/model-gateway agents/bots tools/deploy deploy/gateway; do
+            echo "== $k"; kubectl kustomize "$k" > /dev/null
+          done
+      - name: Deploy scripts parse
+        run: |
+          bash -n deploy/gcp/up.sh
+          bash -n deploy/teams/package.sh
+          python3 -m py_compile deploy/gitlab/setup.py deploy/teams/icons.py
+          python3 -c "import yaml; [list(yaml.safe_load_all(open(f))) for f in ['deploy/gcp/cloudbuild.yaml', 'deploy/routing/rules.yaml']]"

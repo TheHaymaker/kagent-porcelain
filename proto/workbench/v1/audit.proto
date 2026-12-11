@@ -12,6 +12,9 @@ option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbenc
 // Entries are append-only; the same stream is exported to BigQuery.
 service AuditService {
   rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse);
+  // Walks the whole hash chain over the audit trail (ADR 0013) and reports
+  // the first break. Auditors and platform engineers only.
+  rpc VerifyChain(VerifyChainRequest) returns (VerifyChainResponse);
 }
 
 message AuditEvent {
@@ -29,6 +32,39 @@ message AuditEvent {
   string summary = 10;
   google.protobuf.Struct detail = 11;
   string surface = 12;
+  // This event's link in the tamper-evident chain, hex-encoded SHA-256:
+  // the hash of the event before it, and this event's own hash.
+  string prev_hash = 13;
+  string hash = 14;
+}
+
+// A link whose hash was kept outside Workbench's database, such as the hash
+// column of the BigQuery export.
+message ChainAnchor {
+  int64 seq = 1;
+  // Hex-encoded SHA-256.
+  string hash = 2;
+}
+
+message VerifyChainRequest {
+  // Optional. Hashes recorded elsewhere to compare against; without them the
+  // check proves the chain is self-consistent, not that it was never rewritten
+  // as a whole.
+  repeated ChainAnchor anchors = 1;
+}
+
+message VerifyChainResponse {
+  // True when every link, the recorded head and every anchor checked out.
+  bool ok = 1;
+  int64 checked = 2;
+  // The last event walked.
+  int64 head_seq = 3;
+  string head_hash = 4;
+  // The first event that failed, when the break is at an event.
+  int64 broken_at_seq = 5;
+  string broken_event_id = 6;
+  // What failed, in words.
+  string reason = 7;
 }
 
 message ListAuditEventsRequest {

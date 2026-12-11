@@ -19,9 +19,15 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -42,6 +48,12 @@ type Server struct {
 	wb.UnimplementedNotificationServiceServer
 	wb.UnimplementedUsageServiceServer
 	wb.UnimplementedComponentServiceServer
+	wb.UnimplementedCrewServiceServer
+	wb.UnimplementedWorkServiceServer
+	wb.UnimplementedWorkItemServiceServer
+	wb.UnimplementedLibraryServiceServer
+	wb.UnimplementedLessonServiceServer
+	wb.UnimplementedBotServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -53,6 +65,20 @@ type Server struct {
 	Kagent     kagent.Client
 	Audit      audit.Recorder
 	Policy     policy.Policy
+	// Crews is nil when crews are not wired; CrewService then answers Unimplemented.
+	Crews *crew.Service
+	// Work is the conductor behind WorkService (ADR 0008).
+	Work *ledger.Conductor
+	// Ingest replays work items; nil when ingestion is off.
+	Ingest *ingest.Consumer
+	// WorkCrews widens work item visibility to crew members; optional.
+	WorkCrews CrewMemberships
+	// Library is the definitions registry (ADR 0012); nil leaves
+	// LibraryService unimplemented.
+	Library *library.Service
+	// Lessons is the learning loop (requirement 37).
+	Lessons *lesson.Service
+	Bots    *bot.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -66,6 +92,12 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterNotificationServiceServer(r, s)
 	wb.RegisterUsageServiceServer(r, s)
 	wb.RegisterComponentServiceServer(r, s)
+	wb.RegisterCrewServiceServer(r, s)
+	wb.RegisterWorkServiceServer(r, s)
+	wb.RegisterWorkItemServiceServer(r, s)
+	wb.RegisterLibraryServiceServer(r, s)
+	wb.RegisterLessonServiceServer(r, s)
+	wb.RegisterBotServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -75,9 +107,13 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 func MethodPolicies() map[string]auth.AccessMode {
 	out := map[string]auth.AccessMode{}
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
-		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc} {
+		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
+		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
+		}
+		for _, st := range sd.Streams {
+			out["/"+sd.ServiceName+"/"+st.StreamName] = accessFor(st.StreamName)
 		}
 	}
 	return out
@@ -87,7 +123,7 @@ func accessFor(method string) auth.AccessMode {
 	for _, p := range []struct {
 		prefix string
 		mode   auth.AccessMode
-	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}} {
+	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Verify", auth.AccessRead}, {"Watch", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}, {"Export", auth.AccessRead}, {"Import", auth.AccessCreate}} {
 		if len(method) >= len(p.prefix) && method[:len(p.prefix)] == p.prefix {
 			return p.mode
 		}

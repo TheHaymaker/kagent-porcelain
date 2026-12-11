@@ -78,3 +78,53 @@ else is `deploy/gcp/up.sh expose`.
   approval-gated `cloudrun_share_preview`. Without a Workspace organization,
   IAP uses the web app's OAuth client (its secret is a deploy secret), whose
   redirect URIs include IAP's `…/clientIds/<id>:handleRedirect`.
+
+## Amendment (3 Dec 2026): `/mcp` is public, behind the same checks as `/api/`
+
+Requirement 40 of the Kiro Crew addendum: engineers' own coding agents
+(Claude Code and other MCP clients) reach the crew through Workbench's MCP
+endpoint. This reverses "`/mcp` stays cluster-internal" above, and nothing
+else.
+
+- **Same edge.** nginx proxies `location = /mcp` to the server beside
+  `/api/`. It is the same host, Ingress, backend service and `BackendConfig`,
+  so the same Cloud Armor policy applies with no new rule. The route is the
+  Helm value `web.publicMCP` (default on); the image's default
+  (`MCP_ROUTE="return 404;"`) keeps it closed for any other deployment.
+  Streamed answers get the `/api/` treatment: no buffering, one-hour
+  timeouts, waker activity.
+- **Same identity, enforced by the server.** kagent mounts `/mcp` behind
+  `auth.AuthnMiddleware` with the very authenticator the gRPC API uses
+  (Workbench's, wrapped by kagent's runtime and service-account providers),
+  so a request without a token Workbench trusts gets 401 before any tool
+  runs, and every tool authorizes as the caller. nginx also answers 401 to a
+  request with no bearer header at all; that only saves the server work.
+  `server/internal/identity/mcp_route_test.go` pins this. Internal
+  delegation tokens never leave the process, so they cannot arrive here.
+- **What a person can do there.** kagent's MCP tools (`list_agents`,
+  `invoke_agent`, `list_sessions`, sandboxes), each authorized as the person
+  exactly as through `/api/`. Workbench's own tools (`workbench_*`) serve
+  agent runtimes only and refuse a person's token.
+- **Tokens.** A person gets one from `wb login` and `wb token` (ADR 0014,
+  [docs/cli.md](../cli.md)). It is the same short-lived ID token the CLI
+  uses, sent with `X-Workbench-Surface: mcp`, so audit shows where calls
+  came from.
+
+Considered: a separate host or path prefix for MCP (no benefit while the
+policy and identity are identical); OAuth discovery for MCP clients
+(`/.well-known/oauth-protected-resource`), which would let a client sign in
+by itself but needs an authorization server that issues tokens for
+Workbench's audience. Revisit when the directory is chosen.
+
+## Amendment (3 Dec 2026): the Teams bot endpoint
+
+- The Bot Framework must reach the Teams bot from the internet, so one more
+  path is public: `/bot/teams/messages` on the web app's host. nginx proxies
+  that path, and only that path, to a separate Workbench listener
+  (`messaging.bindAddress`) that serves nothing but channel endpoints. The
+  hooks listener, `/mcp` and Postgres stay internal.
+- The request is authenticated in the application, as every surface is: the
+  server checks the Bot Framework's signed token (issuer, audience, key
+  endorsement, service URL) and the tenant. A Cloud Armor allowlist must
+  allow this path from Microsoft's Bot Framework addresses or from anywhere.
+- Details in ADR 0015.

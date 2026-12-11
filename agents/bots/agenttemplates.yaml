@@ -1,0 +1,156 @@
+# AgentTemplates for the first five bots (ADR 0010). Fields from
+# go/api/v1alpha3/agenttemplate_types.go at kagent v1.0.1.
+#
+# Every binding lists its tools one by one, and every bot runs on kagent's
+# default (ADK) harness, which enforces that selection. The Claude harness
+# does not (agents/README.md, "What kagent cannot express today"), so bots
+# do not use it: a bot must never be able to reach a tool its Workbench
+# record does not grant. The tool lists here are exactly the toolGrants in
+# seeds/*.bot.yaml; server/internal/bot's tests check that they match and
+# that none merges, approves, deploys, changes access or deletes.
+#
+# Tools marked "assumed" are added by other workstreams (GitLab write-back,
+# jira-mcp, lessons); rename them here and in the seeds if they land under
+# other names.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: ci-watcher
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: ci-watcher}
+spec:
+  description: >-
+    Watches CI. On a failed pipeline it reads the log, classifies the failure
+    (flaky, dependency, real), comments on the merge request, and proposes a
+    fix branch for real failures. Never merges or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: ci-watcher.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose] # last two assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_get_status, build_run_checks]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_get_pipeline_status
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_create_branch
+          - gitlab_commit_files
+          - gitlab_create_merge_request
+          - gitlab_comment_merge_request # assumed (write-back)
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: mr-reviewer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: mr-reviewer}
+spec:
+  description: >-
+    Reviews merge requests against the crew's lessons and decisions. Comments
+    and requests changes; never approves or merges.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: mr-reviewer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose] # last two assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_get_pipeline_status
+          - gitlab_list_merge_requests # assumed (write-back)
+          - gitlab_get_merge_request # assumed (write-back)
+          - gitlab_comment_merge_request # assumed (write-back)
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: dependency-maintainer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: dependency-maintainer}
+spec:
+  description: >-
+    The Maintainer from ADR 0006. Weekly, it updates dependencies of live apps
+    and templates, one merge request per app, with the checks run. The change
+    then goes through preview and approval like any other; it never merges or
+    deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: dependency-maintainer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose] # last two assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_create_branch
+          - gitlab_commit_files
+          - gitlab_create_merge_request
+          - gitlab_list_merge_requests # assumed (write-back)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_run_checks, build_get_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: ticket-triager
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: ticket-triager}
+spec:
+  description: >-
+    Triages new tickets: adds missing detail, links duplicates, and suggests
+    an owner and an estimate. Suggests; does not assign or close.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: ticket-triager.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose] # last two assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: jira-mcp}
+        tools: [jira_search, jira_get_issue, jira_add_comment, jira_link_issues] # assumed (jira-mcp)
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: oncall-investigator
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: oncall-investigator}
+spec:
+  description: >-
+    Starts from an alert, investigates read-only, records what it ruled out,
+    and hands the next shift its notes. Never changes or deploys anything.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: oncall-investigator.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose] # last two assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: cloudrun-mcp}
+        tools: [cloudrun_get_service, cloudrun_list_revisions, cloudrun_read_logs]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_pipeline_status]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_get_status]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: jira-mcp}
+        tools: [jira_search, jira_get_issue, jira_add_comment] # assumed (jira-mcp)

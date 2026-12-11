@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// LessonService is the learning loop's screen: every lesson agents learned
+// from corrections is visible here to the people it applies to, and
+// editable by them. Agents propose and recall lessons through Workbench's
+// MCP tools (lesson_propose, memory_recall), not through this service.
+service LessonService {
+  // ListLessons lists the lessons the caller may see: their own, their
+  // apps' and repositories', their crews', and the organisation's.
+  rpc ListLessons(ListLessonsRequest) returns (ListLessonsResponse);
+  rpc GetLesson(GetLessonRequest) returns (GetLessonResponse);
+  // ProposeLesson writes a lesson by hand. Personal, app and repository
+  // lessons apply at once; crew and organisation lessons wait for review.
+  rpc ProposeLesson(ProposeLessonRequest) returns (ProposeLessonResponse);
+  // UpdateLesson changes a lesson's text.
+  rpc UpdateLesson(UpdateLessonRequest) returns (UpdateLessonResponse);
+  // ActivateLesson puts a proposed or retired lesson into use.
+  // Organisation-wide lessons need the platform team.
+  rpc ActivateLesson(ActivateLessonRequest) returns (ActivateLessonResponse);
+  // RetireLesson takes a lesson out of use. It stays visible.
+  rpc RetireLesson(RetireLessonRequest) returns (RetireLessonResponse);
+  // ExportLessonToCrew copies one of the caller's own lessons into a crew
+  // they belong to, as a proposal the crew reviews. Personal lessons reach a
+  // crew no other way.
+  rpc ExportLessonToCrew(ExportLessonToCrewRequest) returns (ExportLessonToCrewResponse);
+  // ListPromotionCandidates lists active lessons that recurred in enough
+  // sessions to be drafted into a skill and have not been yet.
+  rpc ListPromotionCandidates(ListPromotionCandidatesRequest) returns (ListPromotionCandidatesResponse);
+}
+
+enum LessonScope {
+  LESSON_SCOPE_UNSPECIFIED = 0;
+  LESSON_SCOPE_PERSON = 1;
+  LESSON_SCOPE_APP = 2;
+  LESSON_SCOPE_REPOSITORY = 3;
+  LESSON_SCOPE_CREW = 4;
+  LESSON_SCOPE_ORGANISATION = 5;
+}
+
+enum LessonStatus {
+  LESSON_STATUS_UNSPECIFIED = 0;
+  LESSON_STATUS_PROPOSED = 1;
+  LESSON_STATUS_ACTIVE = 2;
+  LESSON_STATUS_RETIRED = 3;
+}
+
+message LessonConflict {
+  string lesson_id = 1;
+  string reason = 2;
+}
+
+message Lesson {
+  string id = 1;
+  string text = 2;
+  LessonScope scope = 3;
+  // The person, app, repository or crew; empty for the organisation.
+  string scope_id = 4;
+  LessonStatus status = 5;
+  // Where it was learned.
+  string source_session_id = 6;
+  string source_event_id = 7;
+  // The person whose correction taught it.
+  string corrected_by = 8;
+  // The bot, agent or person that wrote it down.
+  string author_id = 9;
+  string activated_by = 10;
+  string retired_reason = 11;
+  // Set when consolidation folded this lesson into another.
+  string merged_into_id = 12;
+  // Set on a crew lesson exported from someone's own lesson.
+  string exported_from_id = 13;
+  // Distinct sessions the lesson was learned or confirmed in.
+  int32 recurrence_count = 14;
+  // Lessons consolidation judged to contradict this one.
+  repeated LessonConflict conflicts = 15;
+  // The Library entry a skill drafted from this lesson was submitted as.
+  string promotion_ref = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+}
+
+message ListLessonsRequest {
+  LessonScope scope = 1;
+  string scope_id = 2;
+  // Empty lists every status.
+  repeated LessonStatus statuses = 3;
+  PageRequest page = 4;
+}
+
+message ListLessonsResponse {
+  repeated Lesson lessons = 1;
+  PageResponse page = 2;
+}
+
+message GetLessonRequest {
+  string id = 1;
+}
+
+message GetLessonResponse {
+  Lesson lesson = 1;
+}
+
+message ProposeLessonRequest {
+  string text = 1;
+  LessonScope scope = 2;
+  // Empty for a personal or organisation lesson.
+  string scope_id = 3;
+  // The conversation it was learned in, if any.
+  string session_id = 4;
+}
+
+message ProposeLessonResponse {
+  Lesson lesson = 1;
+  // False when the same rule already existed in the scope.
+  bool created = 2;
+}
+
+message UpdateLessonRequest {
+  string id = 1;
+  string text = 2;
+}
+
+message UpdateLessonResponse {
+  Lesson lesson = 1;
+}
+
+message ActivateLessonRequest {
+  string id = 1;
+}
+
+message ActivateLessonResponse {
+  Lesson lesson = 1;
+}
+
+message RetireLessonRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message RetireLessonResponse {
+  Lesson lesson = 1;
+}
+
+message ExportLessonToCrewRequest {
+  string id = 1;
+  string crew_id = 2;
+}
+
+message ExportLessonToCrewResponse {
+  // The crew's copy, proposed for the crew to review.
+  Lesson lesson = 1;
+}
+
+message ListPromotionCandidatesRequest {
+  PageRequest page = 1;
+}
+
+message ListPromotionCandidatesResponse {
+  repeated Lesson lessons = 1;
+  // Sessions a lesson must recur in to be a candidate.
+  int32 threshold = 2;
+  PageResponse page = 3;
+}

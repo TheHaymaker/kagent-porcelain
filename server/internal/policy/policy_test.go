@@ -111,3 +111,76 @@ func TestGCPToolServerCatalog(t *testing.T) {
 		t.Error("creating a preview service is new spend")
 	}
 }
+
+func TestLibraryPublishIsOpenedDirectly(t *testing.T) {
+	p := Default("approvers")
+	p.Kinds = append(p.Kinds, KindPolicy{Kind: LibraryPublish, ApproverGroups: []string{"reviewers"}})
+	if err := p.Validate(); err != nil {
+		t.Fatalf("library_publish without rules: %v", err)
+	}
+	if !LibraryPublish.Valid() || !LibraryPublish.AlwaysAsk() || !LibraryPublish.Direct() || ProductionDeploy.Direct() {
+		t.Fatal("library_publish is a valid, always-ask, direct kind")
+	}
+	if p.Classify("library_publish", nil) != Ordinary {
+		t.Fatal("no tool call is classified as a library publish")
+	}
+	if r := p.Route(LibraryPublish, "alice"); r.MayDecide(Decider{ID: "alice", Groups: []string{"reviewers"}}) {
+		t.Fatal("the submitter decided their own publish")
+	}
+	bad := Default("approvers")
+	bad.Kinds = append(bad.Kinds, KindPolicy{Kind: LibraryPublish, Rules: []Rule{{Tools: []string{"*"}}}, ApproverGroups: []string{"x"}})
+	if bad.Validate() == nil {
+		t.Fatal("library_publish with rules accepted")
+	}
+	bad.Kinds[len(bad.Kinds)-1] = KindPolicy{Kind: LibraryPublish, RequesterMayDecide: true}
+	if bad.Validate() == nil {
+		t.Fatal("self-decided library_publish accepted")
+	}
+}
+
+func TestBotChangeNeedsSomeoneElse(t *testing.T) {
+	p := Default("approvers")
+	if got := p.Classify("workbench-api__bot_request_change", nil); got != BotChange {
+		t.Fatalf("bot_request_change classified as %s", got)
+	}
+	if !BotChange.AlwaysAsk() {
+		t.Fatal("a bot change must never be remembered")
+	}
+	r := p.Route(BotChange, "alice")
+	if r.MayDecide(Decider{ID: "alice", Groups: []string{"approvers"}}) {
+		t.Fatal("the person a bot works for must not approve its own change request")
+	}
+	if !r.MayDecide(Decider{ID: "bob", Groups: []string{"approvers"}}) {
+		t.Fatal("an approver must be able to decide a bot change")
+	}
+	if Most(BotChange, DataDeletion) != BotChange || Most(BotChange, IAMChange) != IAMChange {
+		t.Fatal("severity order")
+	}
+}
+
+// TestWorkflowChange mirrors tools/policy's workflow_change class: Jira
+// transitions always ask, and so does a reassignment, but not a label edit.
+func TestWorkflowChange(t *testing.T) {
+	p := Default("approvers")
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+		want Kind
+	}{
+		{"jira-mcp__jira_transition_issue", map[string]any{"transition": "Done"}, WorkflowChange},
+		{"jira_update_fields", map[string]any{"issue": "OPS-1", "assignee": "bob"}, WorkflowChange},
+		{"jira_update_fields", map[string]any{"issue": "OPS-1", "assignee": ""}, Ordinary},
+		{"jira_update_fields", map[string]any{"issue": "OPS-1", "labels": []any{"x"}}, Ordinary},
+		{"jira_get_issue", nil, Ordinary},
+	} {
+		if got := p.Classify(c.tool, c.args); got != c.want {
+			t.Errorf("%s %v: %s, want %s", c.tool, c.args, got, c.want)
+		}
+	}
+	if !WorkflowChange.AlwaysAsk() || WorkflowChange.Direct() {
+		t.Fatal("workflow_change is an always-ask kind matched against calls")
+	}
+	if !p.Route(WorkflowChange, "alice").MayDecide(Decider{ID: "alice"}) {
+		t.Fatal("the person directing the work may move their own ticket")
+	}
+}

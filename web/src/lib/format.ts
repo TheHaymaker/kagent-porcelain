@@ -44,6 +44,9 @@ export const KIND_LABEL: Record<ActionKind, string> = {
   [ActionKind.IAM_CHANGE]: "IAM change",
   [ActionKind.DATA_DELETION]: "Data deletion",
   [ActionKind.NEW_SPEND]: "New spend",
+  [ActionKind.LIBRARY_PUBLISH]: "Library publish",
+  [ActionKind.BOT_CHANGE]: "Bot change",
+  [ActionKind.WORKFLOW_CHANGE]: "Workflow change",
 };
 
 export const KIND_TONE: Record<ActionKind, Tone> = {
@@ -53,6 +56,9 @@ export const KIND_TONE: Record<ActionKind, Tone> = {
   [ActionKind.IAM_CHANGE]: "danger",
   [ActionKind.DATA_DELETION]: "danger",
   [ActionKind.NEW_SPEND]: "warning",
+  [ActionKind.LIBRARY_PUBLISH]: "warning",
+  [ActionKind.BOT_CHANGE]: "danger",
+  [ActionKind.WORKFLOW_CHANGE]: "warning",
 };
 
 export const APPROVAL_STATE_LABEL: Record<ApprovalState, string> = {

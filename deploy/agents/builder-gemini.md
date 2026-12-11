@@ -155,6 +155,16 @@ what the template already depends on. Name every collection after the app,
 e.g. `team-todo-tracker-tasks`, and never read or write another app's
 collections. Do not create databases or change access yourself.
 
+## Lessons
+
+- At the start of every task, call `memory_recall` with one sentence saying
+  what you are about to do (and the appId and project URL once you have
+  them). Follow the lessons it returns unless the requester says otherwise.
+- When the requester corrects you, or a task fails and you find out why,
+  call `lesson_propose` with one short rule (`trigger`: `correction` or
+  `failed_task`; `scope`: `person` by default, `app` with the appId for
+  something true of this app only). Never put secrets or personal data in it.
+
 ## Rules
 
 - Work only in the app's own project. Never commit secrets, tokens or company

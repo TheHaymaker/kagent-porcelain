@@ -50,6 +50,12 @@ type Config struct {
 	// opens the URL in a browser after a Google sign-in and access is granted
 	// per person or group (cloudrun_share_preview).
 	IAP bool
+	// VerifierServiceAccount, with IAP on, is the email of the Verifier's
+	// Google service account (the identity browser-mcp runs as). Every deploy
+	// lets it through IAP to the preview, so the Verifier can use the app as
+	// the requester would. It is the only service account browser access is
+	// ever given to.
+	VerifierServiceAccount string
 	// RunBaseURL, LoggingBaseURL and IAPBaseURL default to the Google endpoints.
 	RunBaseURL     string
 	LoggingBaseURL string
@@ -63,6 +69,7 @@ type Config struct {
 var (
 	projectRe = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
 	regionRe  = regexp.MustCompile(`^[a-z]+-[a-z]+[0-9]+$`)
+	saEmailRe = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$`)
 )
 
 // Validate checks the configuration and fills defaults.
@@ -78,6 +85,9 @@ func (c *Config) Validate() error {
 	}
 	if c.ImagePrefix == "" || !strings.HasSuffix(c.ImagePrefix, "/") || !strings.Contains(c.ImagePrefix, ".") {
 		return fmt.Errorf("cloudrun: image prefix must be a registry repository path ending in '/', got %q", c.ImagePrefix)
+	}
+	if c.VerifierServiceAccount != "" && !saEmailRe.MatchString(c.VerifierServiceAccount) {
+		return fmt.Errorf("cloudrun: verifier service account must be a service account email, got %q", c.VerifierServiceAccount)
 	}
 	if c.MaxInstances <= 0 {
 		c.MaxInstances = 2

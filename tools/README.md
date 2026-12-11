@@ -1,6 +1,6 @@
-# Workbench GCP tool servers
+# Workbench tool servers
 
-Four MCP servers that let Workbench builder agents (Claude Code in a kagent
+MCP servers that let Workbench builder agents (Claude Code in a kagent
 sandbox) scaffold apps in GitLab and deploy them to a Google Cloud **preview**
 environment. Each runs in-cluster, speaks MCP over Streamable HTTP, and holds
 the credentials itself. Credentials never reach the conversation or the
@@ -12,6 +12,12 @@ sandbox.
 | `cmd/cloudrun-mcp` | Cloud Run Admin v2, Cloud Logging v2 | 6 |
 | `cmd/artifactregistry-mcp` | Artifact Registry v1 | 3 (read-only) |
 | `cmd/bigquery-mcp` | BigQuery v2 | 7 |
+| `cmd/jira-mcp` | Jira REST v2 (Cloud or Data Center) | 6 (never deletes) |
+| `cmd/browser-mcp` | headless Chromium (chromedp) | 7 (preview origins only) |
+
+jira-mcp and browser-mcp serve bots and the Verifier (ADR 0016). browser-mcp
+also adds the module's one larger dependency, `github.com/chromedp/chromedp`
+(pure Go, Chrome DevTools Protocol), and its image carries Chromium.
 
 Module: `github.com/thehaymaker/kagent-porcelain/tools` (Go 1.26). Dependencies
 are kept small: `github.com/modelcontextprotocol/go-sdk` v1.8.0 (the version
@@ -45,6 +51,16 @@ annotations match the classes.
 | `cloudrun_set_iam_invoker` |
 | New spend | `*_create_dataset` | `bigquery_create_dataset` |
 | New spend (conditional) | `cloudrun_deploy_preview` with `allow_create: true` | `cloudrun_deploy_preview` |
+| Workflow change | `*_transition_*` | `jira_transition_issue` |
+| Workflow change (conditional) | `jira_update_fields` with a non-empty `assignee` | `jira_update_fields` |
+
+Workflow change is new with jira-mcp: moving or reassigning a ticket changes
+what other people see and act on at once, outside Workbench. Workbench's
+approval policy (`server/internal/policy`) has the matching `workflow_change`
+kind. Bind jira-mcp with `requireApproval: true` so its calls pause at all
+(kagent gates per server); Workbench then asks every time for transitions and
+reassignments, and treats reads and comments as ordinary calls a person can
+answer once (ADR 0016).
 
 `cloudrun_deploy_preview` updates an existing preview service without any
 flag. It refuses to create a service unless `allow_create` is `true`. A policy
@@ -90,9 +106,11 @@ the change reaches the default branch only through a merge request.
   Panics become `internal error`.
 - **Secret redaction.** Before any error text leaves the server or is logged,
   it is scrubbed of:
-  - the current GitLab token (re-read from its file);
+  - the current GitLab or Jira token (re-read from its file), and the Jira
+    basic-auth value built from it;
   - GitLab token shapes (`glpat-…` and similar);
-  - Google access tokens (`ya29.…`);
+  - Google access tokens (`ya29.…`), Atlassian API tokens (`ATATT…`) and
+    JWTs such as Google ID tokens;
   - `Bearer …` and `PRIVATE-TOKEN: …` values.
 
   No tool takes a credential argument; a test asserts that no input schema
@@ -202,7 +220,104 @@ does not rely on tool arguments:
 | `-allow-public-invoker` | `CLOUDRUN_ALLOW_PUBLIC_INVOKER` | `false` | |
 | `-invoker-domains` | `CLOUDRUN_INVOKER_DOMAINS` | – | comma list |
 | `-iap` | `CLOUDRUN_IAP` | `false` | deploy previews with IAP on; `viewers` on deploy and `cloudrun_share_preview` grant browser access |
+| `-verifier-service-account` | `CLOUDRUN_VERIFIER_SERVICE_ACCOUNT` | – | with `-iap`: the Verifier's GSA email; every deploy lets it through IAP (listed in `viewers` of the result), and it is the only service account `cloudrun_share_preview` accepts |
 | `-deploy-wait` | `CLOUDRUN_DEPLOY_WAIT` | `3m` | keep below the RemoteMCPServer `timeout` |
+
+## jira-mcp (write-back, never deletes)
+
+Bots read and search tickets and write results back to them. Every issue a
+tool touches must be in one of the configured projects: keys are checked
+before any call, and the fetched issue's project again (Jira follows a moved
+issue to its new key). Searches are rewritten as
+`project in (<allowed>) AND (<your JQL>) ORDER BY <your order>`; the JQL's
+quotes and parentheses must balance, so it cannot close the parenthesis and
+widen the search, and results outside the projects are dropped anyway.
+
+| Tool | Does | readOnly | destructive | idempotent | openWorld | Always-ask |
+| --- | --- | --- | --- | --- | --- | --- |
+| `jira_get_issue` | summary, status, type, priority, people, labels, components, story points, estimate, description (≤16 KiB), last 20 comments, links | yes | no | yes | no | no |
+| `jira_search_issues` | JQL confined to the projects; ≤50 per page; `next_page_token` | yes | no | yes | no | no |
+| `jira_add_comment` | comment (≤16 KiB) with an attribution line: "Posted by <bot> (Workbench bot), directed by <person>" | no | no | no | no | no |
+| `jira_link_issues` | link two issues with an allowed type (default `Duplicate`: "issue duplicates related_issue"), optional attributed comment; no-op if the link exists | no | no | yes | no | no |
+| `jira_update_fields` | add/remove labels and components, story points, original estimate; an `assignee` is posted as an attributed suggestion comment unless `JIRA_ALLOW_ASSIGN=true`; no other field exists in the schema | no | yes | yes | no | **workflow change when `assignee` is set** |
+| `jira_transition_issue` | apply a workflow transition by name or id (optionally only the allowed ones), optional attributed comment; lists the available ones when it does not match | no | yes | no | no | **workflow change** |
+
+The person in the attribution is the caller's `X-User-Id` when there is one,
+otherwise the `directed_by` argument; the bot is the `bot` argument or
+`JIRA_BOT_NAME`. Both are caller-asserted, like `X-User-Id`, and used for
+attribution only.
+
+| Flag | Env | Default | |
+| --- | --- | --- | --- |
+| `-jira-url` | `JIRA_BASE_URL` | – | required |
+| `-flavor` | `JIRA_FLAVOR` | `cloud` | `cloud`: basic auth with `JIRA_USER` and an API token; `datacenter`: a personal access token as bearer |
+| `-user` | `JIRA_USER` | – | bot account email (cloud) |
+| `-allowed-projects` | `JIRA_ALLOWED_PROJECTS` | – | required, comma list of project keys |
+| `-token-file` | `JIRA_TOKEN_FILE` | `/var/run/secrets/workbench/jira/token` | mounted Secret, re-read on every call; the process exits at start if it is missing |
+| `-bot-name` | `JIRA_BOT_NAME` | `Workbench` | |
+| `-link-types` | `JIRA_LINK_TYPES` | `Duplicate,Relates` | |
+| `-transitions` | `JIRA_ALLOWED_TRANSITIONS` | – | empty: any transition the workflow offers (each still asks) |
+| `-allow-assign` | `JIRA_ALLOW_ASSIGN` | `false` | |
+| `-story-points-field` | `JIRA_STORY_POINTS_FIELD` | – | e.g. `customfield_10016`; empty disables story points |
+
+The bot account needs Browse, Add Comments, Link Issues, Edit Issues and
+Transition Issues on the allowed projects, and nothing else; in particular
+not Delete Issues or Delete Comments.
+
+## browser-mcp (preview origins only)
+
+A headless Chromium driven with chromedp, for the Verifier. Each session is
+its own browser process and profile, pinned to the one origin it opened
+first; the session id comes back from `browser_open_page` and goes into
+every later call. Sessions live in the pod's memory, so the Deployment runs
+one replica; they close after 10 idle minutes.
+
+Two layers keep the browser on the preview:
+
+1. **Request interception** (DevTools `Fetch` domain) in the page: a request
+   to any origin other than the session's fails, and is reported under
+   `blocked` in the next result. A redirect to Google sign-in therefore shows
+   up as "the verifier's identity is not allowed through IAP".
+2. **A dead proxy** for the whole browser, with only the allowed origin
+   patterns bypassing it. This covers what interception does not see: pop-ups,
+   workers and WebSockets. Downloads are refused; file inputs cannot be
+   filled.
+
+With `BROWSER_IAP_ID_TOKEN=true`, browser-mcp asks the GKE metadata server
+for a Google ID token for its own service account (`wb-verifier`) and adds
+it as `Authorization: Bearer` to requests to the session's origin only
+(never when the app sends its own Authorization). cloudrun-mcp gives that
+account IAP access on each preview (`CLOUDRUN_VERIFIER_SERVICE_ACCOUNT`).
+
+| Tool | Does | readOnly | destructive | idempotent | openWorld | Always-ask |
+| --- | --- | --- | --- | --- | --- | --- |
+| `browser_open_page` | open a URL on an allowed origin; new session unless `session` is given; returns title, HTTP status, blocked requests | no | no | no | no | no |
+| `browser_click_element` | click a control found by visible text (exact, then partial) or CSS selector, with a real mouse event | no | no | no | no | no |
+| `browser_fill_field` | type into a field found by label/placeholder or selector; choose a `<select>` option | no | no | yes | no | no |
+| `browser_read_text` | visible text of the page or an element (≤32 KiB) | yes | no | yes | no | no |
+| `browser_take_screenshot` | PNG (viewport or full page, ≤4 MiB) as base64 with a `sha256:` ref; a copy in `BROWSER_ARTIFACT_DIR` if set | yes | no | yes | no | no |
+| `browser_wait_for` | wait ≤30 s for text or a visible selector; `found: false` on timeout | yes | no | yes | no | no |
+| `browser_close_session` | close the browser and its profile | no | no | yes | no | no |
+
+`browser-mcp -run steps.json -out DIR` runs the same actions from a script
+and writes `results.json` and the screenshots, for the Verifier's
+SandboxTemplate (`agents/sandboxtemplate.yaml`).
+
+| Flag | Env | Default | |
+| --- | --- | --- | --- |
+| `-allowed-origins` | `BROWSER_ALLOWED_ORIGINS` | – | required; `scheme://host[:port]`, `*` within one host label, e.g. `https://wb-preview-*.europe-west1.run.app` |
+| `-chrome` | `BROWSER_CHROME_PATH` | looked up | the image sets `/headless-shell/headless-shell` |
+| `-no-sandbox` | `BROWSER_NO_SANDBOX` | `false` | needed in pods without user namespaces |
+| `-max-sessions` | `BROWSER_MAX_SESSIONS` | `4` | |
+| `-idle-timeout` | `BROWSER_IDLE_TIMEOUT` | `10m` | |
+| `-action-timeout` | `BROWSER_ACTION_TIMEOUT` | `30s` | keep below the RemoteMCPServer `timeout` (90s) |
+| `-iap-id-token` | `BROWSER_IAP_ID_TOKEN` | `false` | |
+| `-iap-audience` | `BROWSER_IAP_AUDIENCE` | the session's origin | |
+| `-artifact-dir` | `BROWSER_ARTIFACT_DIR` | – | |
+
+The browser tests drive a real Chromium against an `httptest` app; they look
+for `BROWSER_TEST_CHROME`, then Playwright's Chromium in `/opt/pw-browsers`,
+then `chromium` on the PATH, and skip if there is none.
 
 ## artifactregistry-mcp (read-only)
 
@@ -303,6 +418,7 @@ with its own Google service account. Suggested least-privilege grants:
 | `wb-cloudrun-mcp` | On the **preview project only**: `roles/run.admin`, needed for `setIamPolicy` on services (or a custom role with `run.services.{get,create,update,delete,getIamPolicy,setIamPolicy}`, `run.revisions.list`, `run.operations.get`); `roles/logging.viewer`; `roles/iam.serviceAccountUser` on the preview runtime SA. Nothing on production. |
 | `wb-artifactregistry-mcp` | `roles/artifactregistry.reader` on the builds repository |
 | `wb-bigquery-mcp` | `roles/bigquery.jobUser` and `roles/bigquery.user` on the data project. With `bigquery.user` it owns the datasets it creates, so it can delete tables only there. Add `roles/bigquery.dataViewer` on the source datasets agents may read. |
+| `wb-verifier` (browser-mcp) | No project role. `roles/iap.httpsResourceAccessor` on each preview's IAP resource, which cloudrun-mcp grants on deploy (`CLOUDRUN_VERIFIER_SERVICE_ACCOUNT`); see `deploy/gcp/README.md`, "Letting the Verifier through IAP". |
 
 The preview project's Cloud Run service agent also needs
 `roles/artifactregistry.reader` on the builds repository so it can pull
@@ -314,14 +430,19 @@ read-only at `/var/run/secrets/workbench/gitlab/token`. Create it out of band:
 kubectl -n workbench-tools create secret generic gitlab-mcp-token --from-file=token=./token
 ```
 
+The Jira token lives likewise in `jira-mcp-token` (key `token`), mounted at
+`/var/run/secrets/workbench/jira/token`.
+
 ## Build and deploy
 
 ```sh
 # one image per server
-for s in gitlab-mcp cloudrun-mcp artifactregistry-mcp bigquery-mcp; do
+for s in gitlab-mcp cloudrun-mcp artifactregistry-mcp bigquery-mcp jira-mcp; do
   docker build --build-arg SERVER=$s --build-arg VERSION=$(git rev-parse --short HEAD) \
     -t REGISTRY/workbench/$s:TAG tools/
 done
+# browser-mcp carries Chromium: a different final stage
+docker build --build-arg SERVER=browser-mcp --target browser -t REGISTRY/workbench/browser-mcp:TAG tools/
 kubectl apply -k tools/deploy   # after replacing REGISTRY and WB_* placeholders (use an overlay)
 gcloud iam service-accounts add-iam-policy-binding wb-cloudrun-mcp@WB_PLATFORM_PROJECT.iam.gserviceaccount.com \
   --role roles/iam.workloadIdentityUser \
@@ -351,7 +472,7 @@ spec:
 ```
 
 The RemoteMCPServer `timeout` values are: gitlab 60s, cloudrun 300s,
-artifactregistry 30s, bigquery 120s. Agent namespaces opt in with the label
+artifactregistry 30s, bigquery 120s, jira 30s, browser 90s. Agent namespaces opt in with the label
 `workbench.dev/builder-agents=true`. An AgentTemplate binds the tools across
 namespaces. kagent's `MCPToolBinding` has `tools` and `requireApproval`, so the
 always-ask tools can be split into their own approval-gated binding:
@@ -405,4 +526,6 @@ The tests run a real MCP client against each server over Streamable HTTP
   bytes cap;
 - secret redaction (a fake GitLab echoes the token back in its error);
 - pagination, output bounds, and IAM add/remove/no-op;
+- Jira project confinement, JQL scoping, attribution, the field allowlist, assignee suggestion and transitions against a fake Jira;
+- the browser against a real headless Chromium and an `httptest` app: a walkthrough, origin pinning and blocking, the IAP token only to the app, and scripts;
 - that the `policy` catalog matches the servers and their annotations.

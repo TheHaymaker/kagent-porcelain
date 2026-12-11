@@ -39,3 +39,45 @@ spec:
       location: s3://ate-snapshots/workbench-sandboxes/
   egressPolicyRefs:
     - name: workbench-packages
+---
+# SandboxTemplate for the Verifier (requirement 31, ADR 0016): Chromium and
+# the browser-mcp binary in a disposable sandbox, for a scripted run instead
+# of the long-lived browser-mcp server. The Verifier writes the steps with
+# write_sandbox_file and runs, with start_sandbox_process:
+#
+#   /server -run /data/workspace/verify/steps.json -out /data/workspace/verify/out
+#
+# then reads out/results.json and the screenshots with read_sandbox_file.
+# The script format is the same set of actions as the browser_* tools
+# (tools/internal/browser/script.go), and the same origin rules apply.
+#
+# Identity: a sandbox has no Google identity, and EgressPolicy cannot inject
+# a Google ID token, so this sandbox cannot pass IAP on its own. The Verifier
+# Agent therefore uses browser-mcp (which runs as the wb-verifier service
+# account) for IAP-protected previews, and this template for checks that do
+# not cross IAP. See ADR 0016, "Two ways to run the browser".
+apiVersion: api.kagent.dev/v1alpha3
+kind: SandboxTemplate
+metadata:
+  name: workbench-verifier-browser
+  namespace: workbench-builders
+  labels:
+    app.kubernetes.io/part-of: workbench
+spec:
+  workload:
+    # Built from tools/Dockerfile: --build-arg SERVER=browser-mcp --target browser.
+    image: europe-docker.pkg.dev/workbench-platform/workbench/browser-mcp@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  env:
+    - name: BROWSER_ALLOWED_ORIGINS
+      value: https://wb-preview-*.europe-west1.run.app
+    - name: BROWSER_CHROME_PATH
+      value: /headless-shell/headless-shell
+    - name: BROWSER_NO_SANDBOX
+      value: "true"
+  substrate:
+    workerPoolRef:
+      name: kagent-default
+    snapshotPolicy:
+      location: s3://ate-snapshots/workbench-sandboxes/
+  egressPolicyRefs:
+    - name: workbench-previews

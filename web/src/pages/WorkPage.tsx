@@ -1,0 +1,103 @@
+import { useEffect } from "react";
+import { useSearchParams } from "react-router";
+import { api } from "@/api/clients";
+import { useRpc } from "@/api/useRpc";
+import { GoalStatus } from "@/gen/workbench/v1/work_pb";
+import { Field, Select } from "@/ui/Field";
+import { PageHeader } from "@/ui/PageHeader";
+import { ErrorBanner, Skeleton } from "@/ui/States";
+import { WorkBoard } from "@/work/Board";
+import { GOAL_STATUS_LABEL } from "@/work/logic";
+import type { BoardScope } from "@/work/useBoard";
+
+type ScopeKind = "app" | "crew" | "goal";
+const KINDS: { value: ScopeKind; label: string }[] = [
+  { value: "app", label: "An app" },
+  { value: "crew", label: "A crew" },
+  { value: "goal", label: "One goal" },
+];
+
+/** The work board, one per goal, app or crew, chosen in the address (?app=, ?crew=, ?goal=). */
+export function WorkPage() {
+  const [search, setSearch] = useSearchParams();
+  const kind: ScopeKind = search.get("crew") ? "crew" : search.get("goal") ? "goal" : "app";
+  const id = search.get(kind) ?? "";
+
+  const goals = useRpc(async (signal) => (await api.work.listGoals({ page: { pageSize: 200 } }, { signal })).goals, []);
+  const apps = useRpc(async (signal) => (await api.apps.listApps({}, { signal })).apps, []);
+  const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
+
+  // With nothing chosen, open the board of the app with the newest open goal.
+  useEffect(() => {
+    if (id || !goals.data) return;
+    const open = goals.data.find((g) => g.status === GoalStatus.OPEN && g.appId) ?? goals.data.find((g) => g.appId);
+    const crewGoal = goals.data.find((g) => g.crewId);
+    if (open) setSearch({ app: open.appId }, { replace: true });
+    else if (crewGoal) setSearch({ crew: crewGoal.crewId }, { replace: true });
+  }, [id, goals.data, setSearch]);
+
+  const appsWithWork = (apps.data ?? []).filter((a) => goals.data?.some((g) => g.appId === a.id));
+  const choices =
+    kind === "app"
+      ? appsWithWork.map((a) => ({ value: a.id, label: a.name }))
+      : kind === "crew"
+        ? (crews.data ?? []).map((c) => ({ value: c.id, label: c.name }))
+        : (goals.data ?? []).map((g) => ({ value: g.id, label: `${g.title} (${GOAL_STATUS_LABEL[g.status].toLowerCase()})` }));
+  if (id && !choices.some((c) => c.value === id)) choices.unshift({ value: id, label: id });
+
+  const scope: BoardScope = kind === "app" ? { appId: id } : kind === "crew" ? { crewId: id } : { goalId: id };
+
+  return (
+    <div className="page page-wide">
+      <PageHeader
+        title="Work"
+        description="Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+      />
+      <div className="filters" role="search" aria-label="Choose a board">
+        <Field label="Board for">
+          {(fid) => (
+            <Select
+              id={fid}
+              value={kind}
+              onChange={(e) => {
+                const k = e.target.value as ScopeKind;
+                const first = k === "app" ? appsWithWork[0]?.id : k === "crew" ? crews.data?.[0]?.id : goals.data?.[0]?.id;
+                setSearch(first ? { [k]: first } : { [k]: "" });
+              }}
+            >
+              {KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label={kind === "app" ? "App" : kind === "crew" ? "Crew" : "Goal"}>
+          {(fid) => (
+            <Select id={fid} value={id} onChange={(e) => setSearch({ [kind]: e.target.value })}>
+              {!id && <option value="">Choose…</option>}
+              {choices.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </div>
+      {goals.error && <ErrorBanner message={goals.error} onRetry={goals.reload} />}
+      {!id && goals.loading && <Skeleton lines={4} />}
+      {id ? (
+        <WorkBoard key={`${kind}:${id}`} scope={scope} />
+      ) : (
+        goals.data && (
+          <WorkBoard
+            scope={{}}
+            emptyHint="When you ask for an app, or a bot picks up a ticket, the plan's tasks show up here."
+          />
+        )
+      )}
+    </div>
+  );
+}

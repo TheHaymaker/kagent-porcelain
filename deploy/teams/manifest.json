@@ -1,0 +1,59 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.17",
+  "version": "1.0.0",
+  "id": "${TEAMS_APP_ID}",
+  "developer": {
+    "name": "${ORGANISATION}",
+    "websiteUrl": "https://${PUBLIC_HOST}",
+    "privacyUrl": "https://${PUBLIC_HOST}",
+    "termsOfUseUrl": "https://${PUBLIC_HOST}"
+  },
+  "name": {
+    "short": "Workbench",
+    "full": "Workbench: build and run apps with agents"
+  },
+  "description": {
+    "short": "Talk to your Workbench agents and decide their approvals in Teams.",
+    "full": "Ask Workbench's agents for work in plain language, watch them reply, and approve or refuse what they ask to do, without leaving Teams. Link your Microsoft account once in Workbench's Settings; the same rules apply here as in the web app."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#2F5BEA",
+  "bots": [
+    {
+      "botId": "${BOT_APP_ID}",
+      "scopes": [
+        "personal",
+        "team",
+        "groupChat"
+      ],
+      "supportsFiles": false,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": [
+            "personal",
+            "team",
+            "groupChat"
+          ],
+          "commands": [
+            {
+              "title": "help",
+              "description": "What I can do and how to link your account"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": [
+    "identity",
+    "messageTeamMembers"
+  ],
+  "validDomains": [
+    "${PUBLIC_HOST}"
+  ]
+}
