@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -53,9 +54,15 @@ type Consumer struct {
 	// MaxAttempts marks an item failed after this many failed starts, and
 	// stops redelivery. Default 10.
 	MaxAttempts int
+	// MaxSessions is how many sessions queued starts may run at a time per
+	// integration; default DefaultMaxSessions.
+	MaxSessions int
 	Log         *slog.Logger
 
-	rules atomic.Pointer[Rules]
+	rules      atomic.Pointer[Rules]
+	kickOnce   sync.Once
+	kick       chan struct{}
+	dispatchMu sync.Mutex
 }
 
 // SetRules replaces the routing rules; nil leaves everything unrouted.
@@ -101,11 +108,14 @@ func (c *Consumer) Handle(ctx context.Context, w WorkItem) error {
 	}
 	switch rec.Status {
 	case store.WorkReceived:
-		_, err = c.process(ctx, rec, false)
+		// An imported issue waits for a start slot like a bulk start does
+		// (ADR 0021 decision 11): an import of hundreds must not start
+		// hundreds of sessions at once.
+		_, err = c.process(ctx, rec, false, w.Imported)
 		return err
 	case store.WorkRouted:
-		if rec.SessionID != "" || rec.Bot == "" {
-			return nil // routed by an earlier delivery with nothing left to do
+		if rec.SessionID != "" || rec.Bot == "" || rec.StartQueuedAt != nil {
+			return nil // routed by an earlier delivery with nothing left to do, or waiting for a slot
 		}
 		// An earlier delivery routed it but could not start the bot.
 		_, err = c.start(ctx, rec, "", false)
@@ -156,8 +166,19 @@ func (c *Consumer) acceptIntegration(ctx context.Context, w WorkItem) (bool, err
 	return true, nil
 }
 
+// Routing decision codes: why an item went where it did, in a form pages
+// can act on (ADR 0020 sections 1 and 3).
+const (
+	CodeNoCrew             = "integration.no_crew"
+	CodeNoDefaultBot       = "integration.no_default_bot"
+	CodeDefaultBotInactive = "integration.default_bot_inactive"
+	CodeDefaultBot         = "integration.default_bot"
+)
+
 // integrationRoute sends work no rule routed to its integration's crew and
-// default bot, when it has both.
+// default bot, when it has both and the bot is active. Otherwise the item
+// stays unrouted, and the decision says which setting is missing instead of
+// only "no rule matched".
 func (c *Consumer) integrationRoute(ctx context.Context, rec store.WorkItem, d Decision) (Decision, error) {
 	if d.Outcome != store.RouteUnrouted || rec.IntegrationID == "" {
 		return d, nil
@@ -169,11 +190,27 @@ func (c *Consumer) integrationRoute(ctx context.Context, rec store.WorkItem, d D
 	if err != nil {
 		return d, err
 	}
-	if ig.CrewID == "" || ig.DefaultBot == "" {
+	unrouted := func(code, why string) (Decision, error) {
+		d.Code, d.Reason = code, fmt.Sprintf("%s, and %s", d.Reason, why)
 		return d, nil
 	}
+	switch {
+	case ig.CrewID == "":
+		return unrouted(CodeNoCrew, fmt.Sprintf("integration %s has no crew", ig.Name))
+	case ig.DefaultBot == "":
+		return unrouted(CodeNoDefaultBot, fmt.Sprintf("integration %s has no default bot", ig.Name))
+	}
+	b, err := c.Store.FindBot(ctx, ig.CrewID, ig.DefaultBot)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return unrouted(CodeDefaultBotInactive, fmt.Sprintf("default bot %s of integration %s no longer exists in its crew", ig.DefaultBot, ig.Name))
+	case err != nil:
+		return d, err
+	case b.Status != store.BotActive:
+		return unrouted(CodeDefaultBotInactive, fmt.Sprintf("default bot %s of integration %s is not active (it is %s)", ig.DefaultBot, ig.Name, b.Status))
+	}
 	return Decision{Outcome: store.RouteRouted, Rule: "integration:" + ig.ID, Bot: ig.DefaultBot, Crew: ig.CrewID, Version: d.Version,
-		Reason: "no rule matched; the default bot of integration " + ig.Name}, nil
+		Code: CodeDefaultBot, Reason: fmt.Sprintf("no rule matched; default bot %s of integration %s chosen", ig.DefaultBot, ig.Name)}, nil
 }
 
 // itemCrew is the crew a work item belongs to after routing: the crew the
@@ -212,10 +249,12 @@ func (c *Consumer) Replay(ctx context.Context, by identity.Caller, id string) (s
 	}
 	c.record(ctx, store.AuditEvent{Type: ItemReplayed, ActorID: by.ID, Surface: rec.Source, SessionID: rec.SessionID,
 		Summary: fmt.Sprintf("Work item %s replayed: %s", rec.ID, rec.Title), Detail: c.detail(rec, nil)})
-	return c.process(ctx, rec, true)
+	return c.process(ctx, rec, true, false)
 }
 
-func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay bool) (store.WorkItem, error) {
+// process routes an item and starts its bot. With queue, a routed item
+// waits for a start slot instead of starting now.
+func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queue bool) (store.WorkItem, error) {
 	d, err := c.integrationRoute(ctx, rec, c.Rules().Route(FromRecord(rec)))
 	if err != nil {
 		return rec, err
@@ -233,7 +272,7 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay bool)
 		}
 	}
 	if _, err := c.Store.AddRoutingDecision(ctx, store.RoutingDecision{WorkItemID: rec.ID, RulesVersion: d.Version, Rule: d.Rule,
-		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay}); err != nil {
+		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay, Code: d.Code}); err != nil {
 		return rec, err
 	}
 	crew, err := c.itemCrew(ctx, rec, d)
@@ -250,14 +289,20 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay bool)
 		summary = fmt.Sprintf("%s %s routed to %s in crew %s by rule %s", rec.Source, rec.Kind, d.Bot, d.Crew, d.Rule)
 	}
 	c.record(ctx, store.AuditEvent{Type: ItemRouted, ActorID: identity.SystemPrincipal, Surface: rec.Source, Summary: summary,
-		Detail: c.detail(rec, map[string]any{"outcome": d.Outcome, "rule": d.Rule, "rulesVersion": d.Version, "replay": replay})})
+		Detail: c.detail(rec, map[string]any{"outcome": d.Outcome, "rule": d.Rule, "rulesVersion": d.Version, "replay": replay, "code": d.Code})})
 	if d.Outcome != store.RouteRouted {
 		return rec, nil
+	}
+	if queue {
+		return c.enqueue(ctx, rec, "")
 	}
 	return c.start(ctx, rec, d.Rule, replay)
 }
 
-func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, replay bool) (store.WorkItem, error) {
+// start starts the item's bot. With giveUp (a replay, or a person's
+// Start) a failure marks the item failed at once, for the person to see;
+// otherwise the queue retries until MaxAttempts.
+func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, giveUp bool) (store.WorkItem, error) {
 	resume, err := c.Store.ThreadSession(ctx, rec.ThreadKey, rec.ID)
 	if err != nil {
 		return rec, err
@@ -281,8 +326,8 @@ func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, r
 			maxAttempts = 10
 		}
 		status := store.WorkRouted
-		giveUp := replay || rec.Attempts+1 >= maxAttempts
-		if giveUp {
+		final := giveUp || rec.Attempts+1 >= maxAttempts
+		if final {
 			status = store.WorkFailed
 		}
 		updated, uerr := c.Store.UpdateWorkItem(ctx, rec.ID, store.WorkItemUpdate{Status: status, CrewID: rec.CrewID, Bot: rec.Bot,
@@ -291,13 +336,13 @@ func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, r
 			return rec, uerr
 		}
 		rec = updated
-		if giveUp {
+		if final {
 			c.record(ctx, store.AuditEvent{Type: ItemFailed, ActorID: writeback.BotPrincipal(rec.Bot), OnBehalfOfID: rec.DirectedBy,
 				Surface: rec.Source, Summary: fmt.Sprintf("%s could not start on %s %s", rec.Bot, rec.Source, rec.ExternalID),
 				Detail: c.detail(rec, map[string]any{"error": err.Error(), "attempts": rec.Attempts})})
 		}
-		if giveUp && !replay {
-			return rec, nil // stop redelivery; replay is the way back
+		if final && !giveUp {
+			return rec, nil // stop redelivery; replay or Start is the way back
 		}
 		return rec, fmt.Errorf("start %s for %s: %w", rec.Bot, rec.ID, err)
 	}

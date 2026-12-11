@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -64,18 +65,21 @@ type WorkItem struct {
 	UpdatedAt     time.Time
 	// IntegrationID is the integration it came through (ADR 0017), if any.
 	IntegrationID string
+	// StartQueuedAt is set while a start waits for a free slot (ADR 0021
+	// decision 11); nil otherwise.
+	StartQueuedAt *time.Time
 }
 
 const workItemColumns = `id, source, kind, state, external_id, dedupe_key, thread_key, title, body, links, reporter, directed_by, labels,
 	component, project, pipeline, alert_name, reply_to, raw_payload_ref, crew_id, bot, session_id, status, attempts, last_error,
-	received_at, updated_at, integration_id`
+	received_at, updated_at, integration_id, start_queued_at`
 
 func scanWorkItem(row pgx.Row) (WorkItem, error) {
 	var w WorkItem
 	var reply []byte
 	err := row.Scan(&w.ID, &w.Source, &w.Kind, &w.State, &w.ExternalID, &w.DedupeKey, &w.ThreadKey, &w.Title, &w.Body, &w.Links, &w.Reporter,
 		&w.DirectedBy, &w.Labels, &w.Component, &w.Project, &w.Pipeline, &w.AlertName, &reply, &w.RawPayloadRef, &w.CrewID, &w.Bot,
-		&w.SessionID, &w.Status, &w.Attempts, &w.LastError, &w.ReceivedAt, &w.UpdatedAt, &w.IntegrationID)
+		&w.SessionID, &w.Status, &w.Attempts, &w.LastError, &w.ReceivedAt, &w.UpdatedAt, &w.IntegrationID, &w.StartQueuedAt)
 	if err == nil && len(reply) > 0 {
 		err = json.Unmarshal(reply, &w.ReplyTo)
 	}
@@ -155,6 +159,8 @@ type WorkItemFilter struct {
 	Status string
 	CrewID string
 	Bot    string
+	// IntegrationID limits results to the work one integration brought in.
+	IntegrationID string
 	// CrewIDs, when not nil, limits results to these crews.
 	CrewIDs []string
 }
@@ -163,9 +169,9 @@ type WorkItemFilter struct {
 func (s *Store) ListWorkItems(ctx context.Context, f WorkItemFilter, page Page) ([]WorkItem, error) {
 	rows, err := s.pool.Query(ctx, `SELECT `+workItemColumns+` FROM work_item
 		WHERE ($1 = '' OR source = $1) AND ($2 = '' OR status = $2) AND ($3 = '' OR crew_id = $3) AND ($4 = '' OR bot = $4)
-		  AND ($5::text[] IS NULL OR crew_id = ANY($5))
+		  AND ($5::text[] IS NULL OR crew_id = ANY($5)) AND ($8 = '' OR integration_id = $8)
 		ORDER BY received_at DESC, id LIMIT $6 OFFSET $7`,
-		f.Source, f.Status, f.CrewID, f.Bot, f.CrewIDs, page.limit(), page.Offset)
+		f.Source, f.Status, f.CrewID, f.Bot, f.CrewIDs, page.limit(), page.Offset, f.IntegrationID)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +235,8 @@ type WorkItemUpdate struct {
 	Attempt bool
 }
 
-// UpdateWorkItem records what happened to an item.
+// UpdateWorkItem records what happened to an item. An item waiting for a
+// start slot stops waiting: what happened supersedes the wait.
 func (s *Store) UpdateWorkItem(ctx context.Context, id string, u WorkItemUpdate) (WorkItem, error) {
 	inc := 0
 	if u.Attempt {
@@ -237,8 +244,87 @@ func (s *Store) UpdateWorkItem(ctx context.Context, id string, u WorkItemUpdate)
 	}
 	return scanWorkItem(s.pool.QueryRow(ctx, `UPDATE work_item
 		SET status = $2, crew_id = $3, bot = $4, session_id = CASE WHEN $5 = '' THEN session_id ELSE $5 END,
-		    last_error = $6, attempts = attempts + $7, updated_at = now()
+		    last_error = $6, attempts = attempts + $7, updated_at = now(), start_queued_at = NULL
 		WHERE id = $1 RETURNING `+workItemColumns, id, u.Status, u.CrewID, u.Bot, u.SessionID, u.LastError, inc))
+}
+
+// WorkItemDirection is what a person (or a bulk action) decided for an
+// item: its status, crew and bot, who directed it, and whether its start
+// waits for a free slot.
+type WorkItemDirection struct {
+	Status     string
+	CrewID     string
+	Bot        string
+	DirectedBy string
+	// Queue makes the start wait for a free slot (ADR 0021 decision 11).
+	Queue bool
+	// LastError replaces the item's last error; a person's direction
+	// clears it, since the item is being dealt with again.
+	LastError string
+}
+
+// DirectWorkItem records a person's direction for an item.
+func (s *Store) DirectWorkItem(ctx context.Context, id string, d WorkItemDirection) (WorkItem, error) {
+	return scanWorkItem(s.pool.QueryRow(ctx, `UPDATE work_item
+		SET status = $2, crew_id = $3, bot = $4, directed_by = CASE WHEN $5 = '' THEN directed_by ELSE $5 END, last_error = $7,
+		    start_queued_at = CASE WHEN $6 THEN COALESCE(start_queued_at, now()) ELSE NULL END, updated_at = now()
+		WHERE id = $1 RETURNING `+workItemColumns, id, d.Status, d.CrewID, d.Bot, d.DirectedBy, d.Queue, d.LastError))
+}
+
+// WaitingWorkItems lists, oldest first, the items an integration brought in
+// that wait for a person: unrouted, or assigned to a bot that has not
+// started (and not already waiting for a slot).
+func (s *Store) WaitingWorkItems(ctx context.Context, integrationID string, limit int) ([]WorkItem, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+workItemColumns+` FROM work_item
+		WHERE integration_id = $1 AND start_queued_at IS NULL
+		  AND (status = 'unrouted' OR (status = 'routed' AND session_id = ''))
+		ORDER BY received_at, id LIMIT $2`, integrationID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (WorkItem, error) { return scanWorkItem(r) })
+}
+
+// QueuedStartIntegrations returns the integrations with starts waiting for
+// a slot ("" stands for items that came through none).
+func (s *Store) QueuedStartIntegrations(ctx context.Context) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT DISTINCT integration_id FROM work_item WHERE start_queued_at IS NOT NULL ORDER BY integration_id`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// ActiveIntegrationSessions counts the bot sessions working on an
+// integration's items now: sessions of started items whose bot run has not
+// finished. Items that share a session (one thread) count once.
+func (s *Store) ActiveIntegrationSessions(ctx context.Context, integrationID string) (int, error) {
+	var n int
+	err := s.pool.QueryRow(ctx, `SELECT count(DISTINCT w.session_id) FROM work_item w
+		WHERE w.integration_id = $1 AND w.status = 'started' AND w.session_id <> ''
+		  AND EXISTS (SELECT 1 FROM bot_run r WHERE r.session_id = w.session_id AND r.outcome = 'running')`, integrationID).Scan(&n)
+	return n, err
+}
+
+// ClaimQueuedStarts takes up to n of an integration's queued starts, oldest
+// first, off the queue and returns them.
+func (s *Store) ClaimQueuedStarts(ctx context.Context, integrationID string, n int) ([]WorkItem, error) {
+	if n <= 0 {
+		return nil, nil
+	}
+	rows, err := s.pool.Query(ctx, `UPDATE work_item SET start_queued_at = NULL, updated_at = now()
+		WHERE id IN (SELECT id FROM work_item WHERE integration_id = $1 AND start_queued_at IS NOT NULL
+			ORDER BY start_queued_at, received_at, id LIMIT $2 FOR UPDATE SKIP LOCKED)
+		RETURNING `+workItemColumns, integrationID, n)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (WorkItem, error) { return scanWorkItem(r) })
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(out, func(a, b WorkItem) int { return a.ReceivedAt.Compare(b.ReceivedAt) })
+	return out, nil
 }
 
 // RoutingDecision records which rule matched an item, if any, and what it said.
@@ -253,13 +339,16 @@ type RoutingDecision struct {
 	CrewID       string
 	Reason       string
 	Replay       bool
+	// Code says why, for pages to act on: integration.no_default_bot,
+	// manual.start and so on. Empty for decisions from the rules alone.
+	Code string
 }
 
-const routingColumns = `id, work_item_id, decided_at, rules_version, rule, outcome, bot, crew_id, reason, replay`
+const routingColumns = `id, work_item_id, decided_at, rules_version, rule, outcome, bot, crew_id, reason, replay, code`
 
 func scanRouting(row pgx.Row) (RoutingDecision, error) {
 	var d RoutingDecision
-	err := row.Scan(&d.ID, &d.WorkItemID, &d.DecidedAt, &d.RulesVersion, &d.Rule, &d.Outcome, &d.Bot, &d.CrewID, &d.Reason, &d.Replay)
+	err := row.Scan(&d.ID, &d.WorkItemID, &d.DecidedAt, &d.RulesVersion, &d.Rule, &d.Outcome, &d.Bot, &d.CrewID, &d.Reason, &d.Replay, &d.Code)
 	return d, mapErr(err)
 }
 
@@ -268,9 +357,9 @@ func (s *Store) AddRoutingDecision(ctx context.Context, d RoutingDecision) (Rout
 	if d.ID == "" {
 		d.ID = NewID("rd")
 	}
-	return scanRouting(s.pool.QueryRow(ctx, `INSERT INTO routing_decision (id, work_item_id, rules_version, rule, outcome, bot, crew_id, reason, replay)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING `+routingColumns,
-		d.ID, d.WorkItemID, d.RulesVersion, d.Rule, d.Outcome, d.Bot, d.CrewID, d.Reason, d.Replay))
+	return scanRouting(s.pool.QueryRow(ctx, `INSERT INTO routing_decision (id, work_item_id, rules_version, rule, outcome, bot, crew_id, reason, replay, code)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+routingColumns,
+		d.ID, d.WorkItemID, d.RulesVersion, d.Rule, d.Outcome, d.Bot, d.CrewID, d.Reason, d.Replay, d.Code))
 }
 
 // RoutingFilter narrows ListRoutingDecisions.
