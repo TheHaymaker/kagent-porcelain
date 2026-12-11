@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
 // EventImported records an import of a project's open issues.
@@ -42,6 +43,10 @@ type ImportResult struct {
 	// Anonymous says no token is stored and the project was read as a
 	// public project.
 	Anonymous bool
+	// Warning says why the new items will wait for a person instead of
+	// going to a bot: the integration has no crew, no default bot, or a
+	// default bot that is not active (ADR 0020 section 1). Empty otherwise.
+	Warning string
 }
 
 // importItems turns the listed issues into the work items the webhook
@@ -111,6 +116,11 @@ func (s *Service) ImportOpenIssues(ctx context.Context, a Actor, id string) (Imp
 	if err := s.publishImport(ctx, i.ID, i.Generation, p, issues, &r); err != nil {
 		return ImportResult{}, View{}, err
 	}
+	if r.Queued > 0 {
+		if r.Warning, err = s.waitWarning(ctx, i, r.Queued); err != nil {
+			return ImportResult{}, View{}, err
+		}
+	}
 	summary := fmt.Sprintf("Open issues of integration %s imported: %d found, %d new, %d already there, %d skipped", i.Name, r.Found, r.Queued,
 		r.AlreadyPresent, r.Skipped)
 	if r.Remaining > 0 {
@@ -120,7 +130,8 @@ func (s *Service) ImportOpenIssues(ctx context.Context, a Actor, id string) (Imp
 		summary += fmt.Sprintf(" (only the oldest %d listed)", ImportScanLimit)
 	}
 	s.record(ctx, a, EventImported, i, summary, map[string]any{"found": r.Found, "queued": r.Queued, "alreadyPresent": r.AlreadyPresent,
-		"skipped": r.Skipped, "remaining": r.Remaining, "capped": r.Capped, "anonymous": r.Anonymous, "generation": i.Generation})
+		"skipped": r.Skipped, "remaining": r.Remaining, "capped": r.Capped, "anonymous": r.Anonymous, "generation": i.Generation,
+		"waits": r.Warning != ""})
 	return r, s.view(i, a, roles), nil
 }
 
@@ -153,6 +164,32 @@ func (s *Service) publishImport(ctx context.Context, integrationID string, gener
 		r.Queued++
 	}
 	return nil
+}
+
+// waitWarning says why n new items from i will wait for a person, or ""
+// when its default bot takes them.
+func (s *Service) waitWarning(ctx context.Context, i store.Integration, n int) (string, error) {
+	these := fmt.Sprintf("These %d issues", n)
+	if n == 1 {
+		these = "This issue"
+	}
+	switch {
+	case i.CrewID == "":
+		return these + " will wait on Work items, unless a routing rule claims them: the integration has no crew, so no bot takes its work.", nil
+	case i.DefaultBot == "":
+		return these + " will wait on Work items until you choose a default bot or start them by hand.", nil
+	}
+	b, err := s.Store.FindBot(ctx, i.CrewID, i.DefaultBot)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return fmt.Sprintf("%s will wait on Work items: the default bot %s no longer exists. Choose another, or start them by hand.", these, i.DefaultBot), nil
+	case err != nil:
+		return "", err
+	case b.Status != store.BotActive:
+		return fmt.Sprintf("%s will wait on Work items: the default bot %s is %s. Activate it, then start the waiting items, or start them by hand.",
+			these, b.Name, b.Status), nil
+	}
+	return "", nil
 }
 
 // importError says why GitLab did not list the issues, for a person.

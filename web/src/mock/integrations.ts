@@ -10,6 +10,7 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
+import { BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import {
   IntegrationCheckState,
@@ -353,6 +354,14 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
     s.integration.updatedAt = now();
     world.recordAudit(type, summary, {});
   };
+  // A newly chosen default bot must be active, as the server checks.
+  const checkDefaultBot = (crewId: string, name: string) => {
+    if (!name) return;
+    const b = world.ops.bots.find((x) => x.name === name && x.crewId === crewId && x.status !== BotStatus.RETIRED);
+    if (!b) throw invalid(`${name} isn't one of the crew's bots.`);
+    if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${name} is ${BotStatus[b.status].toLowerCase()}: activate it first`);
+  };
+  world.ops.integrationSource = (id) => state(world).get(id)?.integration;
 
   router.service(IntegrationService, {
     async parseIntegrationURL(req) {
@@ -374,7 +383,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
       if (!canManage(world, req.crewId))
         throw denied(req.crewId ? "Only the crew's maintainers or a platform engineer can add integrations for it." : "Choose a crew you maintain.");
       if (req.crewId && !crewState(world).crews.has(req.crewId)) throw invalid("That crew doesn't exist.");
-      if (req.defaultBot && !world.ops.bots.some((b) => b.name === req.defaultBot && b.crewId === req.crewId)) throw invalid(`${req.defaultBot} isn't one of the crew's bots.`);
+      checkDefaultBot(req.crewId, req.defaultBot);
       let baseUrl = "";
       let target = "";
       if (req.kind === IntegrationKind.GITLAB || req.kind === IntegrationKind.JIRA) {
@@ -426,7 +435,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
         if (!mask.includes("default_bot")) i.defaultBot = "";
       }
       if (mask.includes("default_bot")) {
-        if (req.defaultBot && !world.ops.bots.some((b) => b.name === req.defaultBot && b.crewId === i.crewId)) throw invalid(`${req.defaultBot} isn't one of the crew's bots.`);
+        if (req.defaultBot !== i.defaultBot || mask.includes("crew_id")) checkDefaultBot(i.crewId, req.defaultBot);
         i.defaultBot = req.defaultBot;
       }
       if (mask.includes("name")) {
@@ -539,6 +548,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
         project: i.target,
         crewId: i.crewId,
         bot: i.defaultBot,
+        integrationId: i.id,
         body: `This is a sample work item, not real work. ${world.me.displayName} sent it from Workbench to try integration "${i.name}".`,
       });
       world.recordAudit("integration.sample_sent", `Sent a sample work item through ${i.name}`, {});
@@ -573,6 +583,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
             project: i.target,
             crewId: i.crewId,
             bot: i.defaultBot,
+            integrationId: i.id,
             body: "",
             labels: issue.labels,
             reporter: "dana",
@@ -584,7 +595,17 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
         `Open issues of integration ${i.name} imported: ${OPEN_ISSUES.length} found, ${queued} new, ${alreadyPresent} already there, ${skipped} skipped`,
         {},
       );
-      return { found: OPEN_ISSUES.length, queued, alreadyPresent, skipped, remaining: 0, capped: false, anonymous: false, integration: view(world, s) };
+      const route = world.ops.integrationRoute(i.id, i.crewId, i.defaultBot);
+      const these = queued === 1 ? "This issue" : `These ${queued} issues`;
+      const warning =
+        queued === 0 || route.bot
+          ? ""
+          : route.code === "integration.no_crew"
+            ? `${these} will wait on Work items, unless a routing rule claims them: the integration has no crew, so no bot takes its work.`
+            : route.code === "integration.no_default_bot"
+              ? `${these} will wait on Work items until you choose a default bot or start them by hand.`
+              : `${these} will wait on Work items: the default bot ${i.defaultBot} is not active. Activate it, then start the waiting items, or start them by hand.`;
+      return { found: OPEN_ISSUES.length, queued, alreadyPresent, skipped, remaining: 0, capped: false, anonymous: false, integration: view(world, s), warning };
     },
     async deleteIntegration(req) {
       const s = manage(req.id);

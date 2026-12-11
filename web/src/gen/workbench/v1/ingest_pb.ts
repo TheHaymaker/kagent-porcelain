@@ -2,8 +2,8 @@
 // @generated from file workbench/v1/ingest.proto (package workbench.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { PageRequest, PageResponse, Person } from "./common_pb";
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/ingest.proto.
  */
 export const file_workbench_v1_ingest: GenFile = /*@__PURE__*/
-  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEi+AMKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAki1wEKD1JvdXRpbmdEZWNpc2lvbhIKCgJpZBgBIAEoCRIUCgx3b3JrX2l0ZW1faWQYAiABKAkSLgoKZGVjaWRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNcnVsZXNfdmVyc2lvbhgEIAEoCRIMCgRydWxlGAUgASgJEg8KB291dGNvbWUYBiABKAkSCwoDYm90GAcgASgJEg8KB2NyZXdfaWQYCCABKAkSDgoGcmVhc29uGAkgASgJEg4KBnJlcGxheRgKIAEoCCJ9ChRMaXN0V29ya0l0ZW1zUmVxdWVzdBIOCgZzb3VyY2UYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB2NyZXdfaWQYAyABKAkSCwoDYm90GAQgASgJEicKBHBhZ2UYBSABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiaAoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiAKEkdldFdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKCAQoTR2V0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEjAKCWRlY2lzaW9ucxgCIAMoCzIdLndvcmtiZW5jaC52MS5Sb3V0aW5nRGVjaXNpb24SEwoLcmF3X3BheWxvYWQYAyABKAkifgobTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXF1ZXN0EhQKDHdvcmtfaXRlbV9pZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEg8KB291dGNvbWUYAyABKAkSJwoEcGFnZRgEIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJ6ChxMaXN0Um91dGluZ0RlY2lzaW9uc1Jlc3BvbnNlEjAKCWRlY2lzaW9ucxgBIAMoCzIdLndvcmtiZW5jaC52MS5Sb3V0aW5nRGVjaXNpb24SKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiIwoVUmVwbGF5V29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJIj4KFlJlcGxheVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbTKLAwoPV29ya0l0ZW1TZXJ2aWNlElgKDUxpc3RXb3JrSXRlbXMSIi53b3JrYmVuY2gudjEuTGlzdFdvcmtJdGVtc1JlcXVlc3QaIy53b3JrYmVuY2gudjEuTGlzdFdvcmtJdGVtc1Jlc3BvbnNlElIKC0dldFdvcmtJdGVtEiAud29ya2JlbmNoLnYxLkdldFdvcmtJdGVtUmVxdWVzdBohLndvcmtiZW5jaC52MS5HZXRXb3JrSXRlbVJlc3BvbnNlEm0KFExpc3RSb3V0aW5nRGVjaXNpb25zEikud29ya2JlbmNoLnYxLkxpc3RSb3V0aW5nRGVjaXNpb25zUmVxdWVzdBoqLndvcmtiZW5jaC52MS5MaXN0Um91dGluZ0RlY2lzaW9uc1Jlc3BvbnNlElsKDlJlcGxheVdvcmtJdGVtEiMud29ya2JlbmNoLnYxLlJlcGxheVdvcmtJdGVtUmVxdWVzdBokLndvcmtiZW5jaC52MS5SZXBsYXlXb3JrSXRlbVJlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEipgQKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAkSFgoOaW50ZWdyYXRpb25faWQYGSABKAkSFAoMc3RhcnRfcXVldWVkGBogASgIIuUBCg9Sb3V0aW5nRGVjaXNpb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEi4KCmRlY2lkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJ1bGVzX3ZlcnNpb24YBCABKAkSDAoEcnVsZRgFIAEoCRIPCgdvdXRjb21lGAYgASgJEgsKA2JvdBgHIAEoCRIPCgdjcmV3X2lkGAggASgJEg4KBnJlYXNvbhgJIAEoCRIOCgZyZXBsYXkYCiABKAgSDAoEY29kZRgLIAEoCSKVAQoUTGlzdFdvcmtJdGVtc1JlcXVlc3QSDgoGc291cmNlGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIPCgdjcmV3X2lkGAMgASgJEgsKA2JvdBgEIAEoCRInCgRwYWdlGAUgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAYgASgJImgKFUxpc3RXb3JrSXRlbXNSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIgChJHZXRXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiggEKE0dldFdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIwCglkZWNpc2lvbnMYAiADKAsyHS53b3JrYmVuY2gudjEuUm91dGluZ0RlY2lzaW9uEhMKC3Jhd19wYXlsb2FkGAMgASgJIn4KG0xpc3RSb3V0aW5nRGVjaXNpb25zUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkSDwoHY3Jld19pZBgCIAEoCRIPCgdvdXRjb21lGAMgASgJEicKBHBhZ2UYBCABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiegocTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXNwb25zZRIwCglkZWNpc2lvbnMYASADKAsyHS53b3JrYmVuY2gudjEuUm91dGluZ0RlY2lzaW9uEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiMKFVJlcGxheVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSI+ChZSZXBsYXlXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0iLwoUU3RhcnRXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSCwoDYm90GAIgASgJIj0KFVN0YXJ0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIjAKFUFzc2lnbldvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCRILCgNib3QYAiABKAkiPgoWQXNzaWduV29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIjMKFUlnbm9yZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiPgoWSWdub3JlV29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIicKGVVuZG9JZ25vcmVXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiQgoaVW5kb0lnbm9yZVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSKFAQoUQnVsa1dvcmtJdGVtc1JlcXVlc3QSCwoDaWRzGAEgAygJEiwKBmFjdGlvbhgCIAEoDjIcLndvcmtiZW5jaC52MS5Xb3JrSXRlbUFjdGlvbhILCgNib3QYAyABKAkSDgoGcmVhc29uGAQgASgJEhUKDWNvbmZpcm1fY291bnQYBSABKAUiLgoPV29ya0l0ZW1Qcm9ibGVtEgoKAmlkGAEgASgJEg8KB21lc3NhZ2UYAiABKAkihgEKFUJ1bGtXb3JrSXRlbXNSZXNwb25zZRINCgVjb3VudBgBIAEoBRIPCgdhcHBsaWVkGAIgASgIEg4KBnF1ZXVlZBgDIAEoBRIMCgRkb25lGAQgASgFEi8KCHByb2JsZW1zGAUgAygLMh0ud29ya2JlbmNoLnYxLldvcmtJdGVtUHJvYmxlbSJaChxTdGFydFdhaXRpbmdXb3JrSXRlbXNSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAEgASgJEgsKA2JvdBgCIAEoCRIVCg1jb25maXJtX2NvdW50GAMgASgFIoABCh1TdGFydFdhaXRpbmdXb3JrSXRlbXNSZXNwb25zZRINCgVjb3VudBgBIAEoBRIPCgdhcHBsaWVkGAIgASgIEg4KBnF1ZXVlZBgDIAEoBRIvCghwcm9ibGVtcxgEIAMoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVByb2JsZW0qiAEKDldvcmtJdGVtQWN0aW9uEiAKHFdPUktfSVRFTV9BQ1RJT05fVU5TUEVDSUZJRUQQABIaChZXT1JLX0lURU1fQUNUSU9OX1NUQVJUEAESGwoXV09SS19JVEVNX0FDVElPTl9BU1NJR04QAhIbChdXT1JLX0lURU1fQUNUSU9OX0lHTk9SRRADMtQHCg9Xb3JrSXRlbVNlcnZpY2USWAoNTGlzdFdvcmtJdGVtcxIiLndvcmtiZW5jaC52MS5MaXN0V29ya0l0ZW1zUmVxdWVzdBojLndvcmtiZW5jaC52MS5MaXN0V29ya0l0ZW1zUmVzcG9uc2USUgoLR2V0V29ya0l0ZW0SIC53b3JrYmVuY2gudjEuR2V0V29ya0l0ZW1SZXF1ZXN0GiEud29ya2JlbmNoLnYxLkdldFdvcmtJdGVtUmVzcG9uc2USbQoUTGlzdFJvdXRpbmdEZWNpc2lvbnMSKS53b3JrYmVuY2gudjEuTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXF1ZXN0Gioud29ya2JlbmNoLnYxLkxpc3RSb3V0aW5nRGVjaXNpb25zUmVzcG9uc2USWwoOUmVwbGF5V29ya0l0ZW0SIy53b3JrYmVuY2gudjEuUmVwbGF5V29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLlJlcGxheVdvcmtJdGVtUmVzcG9uc2USWAoNU3RhcnRXb3JrSXRlbRIiLndvcmtiZW5jaC52MS5TdGFydFdvcmtJdGVtUmVxdWVzdBojLndvcmtiZW5jaC52MS5TdGFydFdvcmtJdGVtUmVzcG9uc2USWwoOQXNzaWduV29ya0l0ZW0SIy53b3JrYmVuY2gudjEuQXNzaWduV29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLkFzc2lnbldvcmtJdGVtUmVzcG9uc2USWwoOSWdub3JlV29ya0l0ZW0SIy53b3JrYmVuY2gudjEuSWdub3JlV29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLklnbm9yZVdvcmtJdGVtUmVzcG9uc2USZwoSVW5kb0lnbm9yZVdvcmtJdGVtEicud29ya2JlbmNoLnYxLlVuZG9JZ25vcmVXb3JrSXRlbVJlcXVlc3QaKC53b3JrYmVuY2gudjEuVW5kb0lnbm9yZVdvcmtJdGVtUmVzcG9uc2USWAoNQnVsa1dvcmtJdGVtcxIiLndvcmtiZW5jaC52MS5CdWxrV29ya0l0ZW1zUmVxdWVzdBojLndvcmtiZW5jaC52MS5CdWxrV29ya0l0ZW1zUmVzcG9uc2UScAoVU3RhcnRXYWl0aW5nV29ya0l0ZW1zEioud29ya2JlbmNoLnYxLlN0YXJ0V2FpdGluZ1dvcmtJdGVtc1JlcXVlc3QaKy53b3JrYmVuY2gudjEuU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.WorkItem
@@ -152,6 +152,21 @@ export type WorkItem = Message<"workbench.v1.WorkItem"> & {
    * @generated from field: string dedupe_key = 24;
    */
   dedupeKey: string;
+
+  /**
+   * The integration it came through (ADR 0017), if any.
+   *
+   * @generated from field: string integration_id = 25;
+   */
+  integrationId: string;
+
+  /**
+   * The start waits for a free slot (at most 5 sessions at a time per
+   * integration).
+   *
+   * @generated from field: bool start_queued = 26;
+   */
+  startQueued: boolean;
 };
 
 /**
@@ -220,6 +235,16 @@ export type RoutingDecision = Message<"workbench.v1.RoutingDecision"> & {
    * @generated from field: bool replay = 10;
    */
   replay: boolean;
+
+  /**
+   * Why, for pages to act on: integration.no_crew,
+   * integration.no_default_bot, integration.default_bot_inactive,
+   * integration.default_bot, manual.start, manual.assign, manual.ignore,
+   * manual.unignore or manual.bulk_start. Empty when the rules alone decided.
+   *
+   * @generated from field: string code = 11;
+   */
+  code: string;
 };
 
 /**
@@ -257,6 +282,11 @@ export type ListWorkItemsRequest = Message<"workbench.v1.ListWorkItemsRequest"> 
    * @generated from field: workbench.v1.PageRequest page = 5;
    */
   page?: PageRequest | undefined;
+
+  /**
+   * @generated from field: string integration_id = 6;
+   */
+  integrationId: string;
 };
 
 /**
@@ -423,9 +453,372 @@ export const ReplayWorkItemResponseSchema: GenMessage<ReplayWorkItemResponse> = 
   messageDesc(file_workbench_v1_ingest, 9);
 
 /**
+ * @generated from message workbench.v1.StartWorkItemRequest
+ */
+export type StartWorkItemRequest = Message<"workbench.v1.StartWorkItemRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * A bot of the item's crew; empty for the item's integration's default bot.
+   *
+   * @generated from field: string bot = 2;
+   */
+  bot: string;
+};
+
+/**
+ * Describes the message workbench.v1.StartWorkItemRequest.
+ * Use `create(StartWorkItemRequestSchema)` to create a new message.
+ */
+export const StartWorkItemRequestSchema: GenMessage<StartWorkItemRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 10);
+
+/**
+ * @generated from message workbench.v1.StartWorkItemResponse
+ */
+export type StartWorkItemResponse = Message<"workbench.v1.StartWorkItemResponse"> & {
+  /**
+   * @generated from field: workbench.v1.WorkItem item = 1;
+   */
+  item?: WorkItem | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.StartWorkItemResponse.
+ * Use `create(StartWorkItemResponseSchema)` to create a new message.
+ */
+export const StartWorkItemResponseSchema: GenMessage<StartWorkItemResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 11);
+
+/**
+ * @generated from message workbench.v1.AssignWorkItemRequest
+ */
+export type AssignWorkItemRequest = Message<"workbench.v1.AssignWorkItemRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string bot = 2;
+   */
+  bot: string;
+};
+
+/**
+ * Describes the message workbench.v1.AssignWorkItemRequest.
+ * Use `create(AssignWorkItemRequestSchema)` to create a new message.
+ */
+export const AssignWorkItemRequestSchema: GenMessage<AssignWorkItemRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 12);
+
+/**
+ * @generated from message workbench.v1.AssignWorkItemResponse
+ */
+export type AssignWorkItemResponse = Message<"workbench.v1.AssignWorkItemResponse"> & {
+  /**
+   * @generated from field: workbench.v1.WorkItem item = 1;
+   */
+  item?: WorkItem | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.AssignWorkItemResponse.
+ * Use `create(AssignWorkItemResponseSchema)` to create a new message.
+ */
+export const AssignWorkItemResponseSchema: GenMessage<AssignWorkItemResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 13);
+
+/**
+ * @generated from message workbench.v1.IgnoreWorkItemRequest
+ */
+export type IgnoreWorkItemRequest = Message<"workbench.v1.IgnoreWorkItemRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Required; kept on the item's routing decisions.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message workbench.v1.IgnoreWorkItemRequest.
+ * Use `create(IgnoreWorkItemRequestSchema)` to create a new message.
+ */
+export const IgnoreWorkItemRequestSchema: GenMessage<IgnoreWorkItemRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 14);
+
+/**
+ * @generated from message workbench.v1.IgnoreWorkItemResponse
+ */
+export type IgnoreWorkItemResponse = Message<"workbench.v1.IgnoreWorkItemResponse"> & {
+  /**
+   * @generated from field: workbench.v1.WorkItem item = 1;
+   */
+  item?: WorkItem | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.IgnoreWorkItemResponse.
+ * Use `create(IgnoreWorkItemResponseSchema)` to create a new message.
+ */
+export const IgnoreWorkItemResponseSchema: GenMessage<IgnoreWorkItemResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 15);
+
+/**
+ * @generated from message workbench.v1.UndoIgnoreWorkItemRequest
+ */
+export type UndoIgnoreWorkItemRequest = Message<"workbench.v1.UndoIgnoreWorkItemRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message workbench.v1.UndoIgnoreWorkItemRequest.
+ * Use `create(UndoIgnoreWorkItemRequestSchema)` to create a new message.
+ */
+export const UndoIgnoreWorkItemRequestSchema: GenMessage<UndoIgnoreWorkItemRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 16);
+
+/**
+ * @generated from message workbench.v1.UndoIgnoreWorkItemResponse
+ */
+export type UndoIgnoreWorkItemResponse = Message<"workbench.v1.UndoIgnoreWorkItemResponse"> & {
+  /**
+   * @generated from field: workbench.v1.WorkItem item = 1;
+   */
+  item?: WorkItem | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.UndoIgnoreWorkItemResponse.
+ * Use `create(UndoIgnoreWorkItemResponseSchema)` to create a new message.
+ */
+export const UndoIgnoreWorkItemResponseSchema: GenMessage<UndoIgnoreWorkItemResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 17);
+
+/**
+ * @generated from message workbench.v1.BulkWorkItemsRequest
+ */
+export type BulkWorkItemsRequest = Message<"workbench.v1.BulkWorkItemsRequest"> & {
+  /**
+   * @generated from field: repeated string ids = 1;
+   */
+  ids: string[];
+
+  /**
+   * @generated from field: workbench.v1.WorkItemAction action = 2;
+   */
+  action: WorkItemAction;
+
+  /**
+   * For start and assign; empty for each item's integration's default bot.
+   *
+   * @generated from field: string bot = 3;
+   */
+  bot: string;
+
+  /**
+   * Required to ignore.
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * 0 asks for the count only; otherwise it must equal the count.
+   *
+   * @generated from field: int32 confirm_count = 5;
+   */
+  confirmCount: number;
+};
+
+/**
+ * Describes the message workbench.v1.BulkWorkItemsRequest.
+ * Use `create(BulkWorkItemsRequestSchema)` to create a new message.
+ */
+export const BulkWorkItemsRequestSchema: GenMessage<BulkWorkItemsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 18);
+
+/**
+ * An item a bulk action could not be applied to, and why.
+ *
+ * @generated from message workbench.v1.WorkItemProblem
+ */
+export type WorkItemProblem = Message<"workbench.v1.WorkItemProblem"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string message = 2;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message workbench.v1.WorkItemProblem.
+ * Use `create(WorkItemProblemSchema)` to create a new message.
+ */
+export const WorkItemProblemSchema: GenMessage<WorkItemProblem> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 19);
+
+/**
+ * @generated from message workbench.v1.BulkWorkItemsResponse
+ */
+export type BulkWorkItemsResponse = Message<"workbench.v1.BulkWorkItemsResponse"> & {
+  /**
+   * How many items the action covers.
+   *
+   * @generated from field: int32 count = 1;
+   */
+  count: number;
+
+  /**
+   * False for a count-only request: nothing changed.
+   *
+   * @generated from field: bool applied = 2;
+   */
+  applied: boolean;
+
+  /**
+   * Starts that wait for a free slot.
+   *
+   * @generated from field: int32 queued = 3;
+   */
+  queued: number;
+
+  /**
+   * Other actions carried out (assign, ignore).
+   *
+   * @generated from field: int32 done = 4;
+   */
+  done: number;
+
+  /**
+   * @generated from field: repeated workbench.v1.WorkItemProblem problems = 5;
+   */
+  problems: WorkItemProblem[];
+};
+
+/**
+ * Describes the message workbench.v1.BulkWorkItemsResponse.
+ * Use `create(BulkWorkItemsResponseSchema)` to create a new message.
+ */
+export const BulkWorkItemsResponseSchema: GenMessage<BulkWorkItemsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 20);
+
+/**
+ * @generated from message workbench.v1.StartWaitingWorkItemsRequest
+ */
+export type StartWaitingWorkItemsRequest = Message<"workbench.v1.StartWaitingWorkItemsRequest"> & {
+  /**
+   * @generated from field: string integration_id = 1;
+   */
+  integrationId: string;
+
+  /**
+   * Empty for the integration's default bot.
+   *
+   * @generated from field: string bot = 2;
+   */
+  bot: string;
+
+  /**
+   * @generated from field: int32 confirm_count = 3;
+   */
+  confirmCount: number;
+};
+
+/**
+ * Describes the message workbench.v1.StartWaitingWorkItemsRequest.
+ * Use `create(StartWaitingWorkItemsRequestSchema)` to create a new message.
+ */
+export const StartWaitingWorkItemsRequestSchema: GenMessage<StartWaitingWorkItemsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 21);
+
+/**
+ * @generated from message workbench.v1.StartWaitingWorkItemsResponse
+ */
+export type StartWaitingWorkItemsResponse = Message<"workbench.v1.StartWaitingWorkItemsResponse"> & {
+  /**
+   * @generated from field: int32 count = 1;
+   */
+  count: number;
+
+  /**
+   * @generated from field: bool applied = 2;
+   */
+  applied: boolean;
+
+  /**
+   * @generated from field: int32 queued = 3;
+   */
+  queued: number;
+
+  /**
+   * @generated from field: repeated workbench.v1.WorkItemProblem problems = 4;
+   */
+  problems: WorkItemProblem[];
+};
+
+/**
+ * Describes the message workbench.v1.StartWaitingWorkItemsResponse.
+ * Use `create(StartWaitingWorkItemsResponseSchema)` to create a new message.
+ */
+export const StartWaitingWorkItemsResponseSchema: GenMessage<StartWaitingWorkItemsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 22);
+
+/**
+ * @generated from enum workbench.v1.WorkItemAction
+ */
+export enum WorkItemAction {
+  /**
+   * @generated from enum value: WORK_ITEM_ACTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: WORK_ITEM_ACTION_START = 1;
+   */
+  START = 1,
+
+  /**
+   * @generated from enum value: WORK_ITEM_ACTION_ASSIGN = 2;
+   */
+  ASSIGN = 2,
+
+  /**
+   * @generated from enum value: WORK_ITEM_ACTION_IGNORE = 3;
+   */
+  IGNORE = 3,
+}
+
+/**
+ * Describes the enum workbench.v1.WorkItemAction.
+ */
+export const WorkItemActionSchema: GenEnum<WorkItemAction> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_ingest, 0);
+
+/**
  * WorkItemService shows the work that arrived on its own (tickets, CI
  * events, alerts, Teams mentions), how it was routed, and lets platform
- * engineers replay an item after fixing a rule or a bot (ADR 0009).
+ * engineers replay an item after fixing a rule or a bot (ADR 0009). People
+ * start, assign and ignore items by hand (ADR 0020 section 2): any member of
+ * the item's crew for one item, the crew's maintainers in bulk, platform
+ * engineers for both. Every action is a routing decision with rule "manual"
+ * and an audit event.
  *
  * @generated from service workbench.v1.WorkItemService
  */
@@ -464,6 +857,73 @@ export const WorkItemService: GenService<{
     methodKind: "unary";
     input: typeof ReplayWorkItemRequestSchema;
     output: typeof ReplayWorkItemResponseSchema;
+  },
+  /**
+   * StartWorkItem sets an active bot of the item's crew to work on it now
+   * (the integration's default bot when none is named).
+   *
+   * @generated from rpc workbench.v1.WorkItemService.StartWorkItem
+   */
+  startWorkItem: {
+    methodKind: "unary";
+    input: typeof StartWorkItemRequestSchema;
+    output: typeof StartWorkItemResponseSchema;
+  },
+  /**
+   * AssignWorkItem gives the item to a bot without starting it.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.AssignWorkItem
+   */
+  assignWorkItem: {
+    methodKind: "unary";
+    input: typeof AssignWorkItemRequestSchema;
+    output: typeof AssignWorkItemResponseSchema;
+  },
+  /**
+   * IgnoreWorkItem sets the item aside in Workbench, with a reason. It
+   * changes nothing at the source: a GitLab issue stays open.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.IgnoreWorkItem
+   */
+  ignoreWorkItem: {
+    methodKind: "unary";
+    input: typeof IgnoreWorkItemRequestSchema;
+    output: typeof IgnoreWorkItemResponseSchema;
+  },
+  /**
+   * UndoIgnoreWorkItem takes an ignored item back; it waits unrouted.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.UndoIgnoreWorkItem
+   */
+  undoIgnoreWorkItem: {
+    methodKind: "unary";
+    input: typeof UndoIgnoreWorkItemRequestSchema;
+    output: typeof UndoIgnoreWorkItemResponseSchema;
+  },
+  /**
+   * BulkWorkItems starts, assigns or ignores many items. The count comes
+   * first: with confirm_count 0 nothing changes and only count is returned;
+   * the action runs when confirm_count equals count. Starts wait for a free
+   * slot: at most 5 sessions at a time per integration.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.BulkWorkItems
+   */
+  bulkWorkItems: {
+    methodKind: "unary";
+    input: typeof BulkWorkItemsRequestSchema;
+    output: typeof BulkWorkItemsResponseSchema;
+  },
+  /**
+   * StartWaitingWorkItems starts every waiting item (unrouted, or assigned
+   * and not started) an integration brought in, 5 sessions at a time, with
+   * the same count-then-confirm as BulkWorkItems.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.StartWaitingWorkItems
+   */
+  startWaitingWorkItems: {
+    methodKind: "unary";
+    input: typeof StartWaitingWorkItemsRequestSchema;
+    output: typeof StartWaitingWorkItemsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_ingest, 0);

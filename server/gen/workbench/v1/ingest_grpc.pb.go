@@ -19,10 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkItemService_ListWorkItems_FullMethodName        = "/workbench.v1.WorkItemService/ListWorkItems"
-	WorkItemService_GetWorkItem_FullMethodName          = "/workbench.v1.WorkItemService/GetWorkItem"
-	WorkItemService_ListRoutingDecisions_FullMethodName = "/workbench.v1.WorkItemService/ListRoutingDecisions"
-	WorkItemService_ReplayWorkItem_FullMethodName       = "/workbench.v1.WorkItemService/ReplayWorkItem"
+	WorkItemService_ListWorkItems_FullMethodName         = "/workbench.v1.WorkItemService/ListWorkItems"
+	WorkItemService_GetWorkItem_FullMethodName           = "/workbench.v1.WorkItemService/GetWorkItem"
+	WorkItemService_ListRoutingDecisions_FullMethodName  = "/workbench.v1.WorkItemService/ListRoutingDecisions"
+	WorkItemService_ReplayWorkItem_FullMethodName        = "/workbench.v1.WorkItemService/ReplayWorkItem"
+	WorkItemService_StartWorkItem_FullMethodName         = "/workbench.v1.WorkItemService/StartWorkItem"
+	WorkItemService_AssignWorkItem_FullMethodName        = "/workbench.v1.WorkItemService/AssignWorkItem"
+	WorkItemService_IgnoreWorkItem_FullMethodName        = "/workbench.v1.WorkItemService/IgnoreWorkItem"
+	WorkItemService_UndoIgnoreWorkItem_FullMethodName    = "/workbench.v1.WorkItemService/UndoIgnoreWorkItem"
+	WorkItemService_BulkWorkItems_FullMethodName         = "/workbench.v1.WorkItemService/BulkWorkItems"
+	WorkItemService_StartWaitingWorkItems_FullMethodName = "/workbench.v1.WorkItemService/StartWaitingWorkItems"
 )
 
 // WorkItemServiceClient is the client API for WorkItemService service.
@@ -31,7 +37,11 @@ const (
 //
 // WorkItemService shows the work that arrived on its own (tickets, CI
 // events, alerts, Teams mentions), how it was routed, and lets platform
-// engineers replay an item after fixing a rule or a bot (ADR 0009).
+// engineers replay an item after fixing a rule or a bot (ADR 0009). People
+// start, assign and ignore items by hand (ADR 0020 section 2): any member of
+// the item's crew for one item, the crew's maintainers in bulk, platform
+// engineers for both. Every action is a routing decision with rule "manual"
+// and an audit event.
 type WorkItemServiceClient interface {
 	ListWorkItems(ctx context.Context, in *ListWorkItemsRequest, opts ...grpc.CallOption) (*ListWorkItemsResponse, error)
 	GetWorkItem(ctx context.Context, in *GetWorkItemRequest, opts ...grpc.CallOption) (*GetWorkItemResponse, error)
@@ -39,6 +49,25 @@ type WorkItemServiceClient interface {
 	// ReplayWorkItem routes the item again under the current rules and starts
 	// its bot, whatever happened to it before. Platform engineers only.
 	ReplayWorkItem(ctx context.Context, in *ReplayWorkItemRequest, opts ...grpc.CallOption) (*ReplayWorkItemResponse, error)
+	// StartWorkItem sets an active bot of the item's crew to work on it now
+	// (the integration's default bot when none is named).
+	StartWorkItem(ctx context.Context, in *StartWorkItemRequest, opts ...grpc.CallOption) (*StartWorkItemResponse, error)
+	// AssignWorkItem gives the item to a bot without starting it.
+	AssignWorkItem(ctx context.Context, in *AssignWorkItemRequest, opts ...grpc.CallOption) (*AssignWorkItemResponse, error)
+	// IgnoreWorkItem sets the item aside in Workbench, with a reason. It
+	// changes nothing at the source: a GitLab issue stays open.
+	IgnoreWorkItem(ctx context.Context, in *IgnoreWorkItemRequest, opts ...grpc.CallOption) (*IgnoreWorkItemResponse, error)
+	// UndoIgnoreWorkItem takes an ignored item back; it waits unrouted.
+	UndoIgnoreWorkItem(ctx context.Context, in *UndoIgnoreWorkItemRequest, opts ...grpc.CallOption) (*UndoIgnoreWorkItemResponse, error)
+	// BulkWorkItems starts, assigns or ignores many items. The count comes
+	// first: with confirm_count 0 nothing changes and only count is returned;
+	// the action runs when confirm_count equals count. Starts wait for a free
+	// slot: at most 5 sessions at a time per integration.
+	BulkWorkItems(ctx context.Context, in *BulkWorkItemsRequest, opts ...grpc.CallOption) (*BulkWorkItemsResponse, error)
+	// StartWaitingWorkItems starts every waiting item (unrouted, or assigned
+	// and not started) an integration brought in, 5 sessions at a time, with
+	// the same count-then-confirm as BulkWorkItems.
+	StartWaitingWorkItems(ctx context.Context, in *StartWaitingWorkItemsRequest, opts ...grpc.CallOption) (*StartWaitingWorkItemsResponse, error)
 }
 
 type workItemServiceClient struct {
@@ -89,13 +118,77 @@ func (c *workItemServiceClient) ReplayWorkItem(ctx context.Context, in *ReplayWo
 	return out, nil
 }
 
+func (c *workItemServiceClient) StartWorkItem(ctx context.Context, in *StartWorkItemRequest, opts ...grpc.CallOption) (*StartWorkItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartWorkItemResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_StartWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) AssignWorkItem(ctx context.Context, in *AssignWorkItemRequest, opts ...grpc.CallOption) (*AssignWorkItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AssignWorkItemResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_AssignWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) IgnoreWorkItem(ctx context.Context, in *IgnoreWorkItemRequest, opts ...grpc.CallOption) (*IgnoreWorkItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(IgnoreWorkItemResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_IgnoreWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) UndoIgnoreWorkItem(ctx context.Context, in *UndoIgnoreWorkItemRequest, opts ...grpc.CallOption) (*UndoIgnoreWorkItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UndoIgnoreWorkItemResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_UndoIgnoreWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) BulkWorkItems(ctx context.Context, in *BulkWorkItemsRequest, opts ...grpc.CallOption) (*BulkWorkItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BulkWorkItemsResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_BulkWorkItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) StartWaitingWorkItems(ctx context.Context, in *StartWaitingWorkItemsRequest, opts ...grpc.CallOption) (*StartWaitingWorkItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartWaitingWorkItemsResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_StartWaitingWorkItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkItemServiceServer is the server API for WorkItemService service.
 // All implementations must embed UnimplementedWorkItemServiceServer
 // for forward compatibility.
 //
 // WorkItemService shows the work that arrived on its own (tickets, CI
 // events, alerts, Teams mentions), how it was routed, and lets platform
-// engineers replay an item after fixing a rule or a bot (ADR 0009).
+// engineers replay an item after fixing a rule or a bot (ADR 0009). People
+// start, assign and ignore items by hand (ADR 0020 section 2): any member of
+// the item's crew for one item, the crew's maintainers in bulk, platform
+// engineers for both. Every action is a routing decision with rule "manual"
+// and an audit event.
 type WorkItemServiceServer interface {
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
 	GetWorkItem(context.Context, *GetWorkItemRequest) (*GetWorkItemResponse, error)
@@ -103,6 +196,25 @@ type WorkItemServiceServer interface {
 	// ReplayWorkItem routes the item again under the current rules and starts
 	// its bot, whatever happened to it before. Platform engineers only.
 	ReplayWorkItem(context.Context, *ReplayWorkItemRequest) (*ReplayWorkItemResponse, error)
+	// StartWorkItem sets an active bot of the item's crew to work on it now
+	// (the integration's default bot when none is named).
+	StartWorkItem(context.Context, *StartWorkItemRequest) (*StartWorkItemResponse, error)
+	// AssignWorkItem gives the item to a bot without starting it.
+	AssignWorkItem(context.Context, *AssignWorkItemRequest) (*AssignWorkItemResponse, error)
+	// IgnoreWorkItem sets the item aside in Workbench, with a reason. It
+	// changes nothing at the source: a GitLab issue stays open.
+	IgnoreWorkItem(context.Context, *IgnoreWorkItemRequest) (*IgnoreWorkItemResponse, error)
+	// UndoIgnoreWorkItem takes an ignored item back; it waits unrouted.
+	UndoIgnoreWorkItem(context.Context, *UndoIgnoreWorkItemRequest) (*UndoIgnoreWorkItemResponse, error)
+	// BulkWorkItems starts, assigns or ignores many items. The count comes
+	// first: with confirm_count 0 nothing changes and only count is returned;
+	// the action runs when confirm_count equals count. Starts wait for a free
+	// slot: at most 5 sessions at a time per integration.
+	BulkWorkItems(context.Context, *BulkWorkItemsRequest) (*BulkWorkItemsResponse, error)
+	// StartWaitingWorkItems starts every waiting item (unrouted, or assigned
+	// and not started) an integration brought in, 5 sessions at a time, with
+	// the same count-then-confirm as BulkWorkItems.
+	StartWaitingWorkItems(context.Context, *StartWaitingWorkItemsRequest) (*StartWaitingWorkItemsResponse, error)
 	mustEmbedUnimplementedWorkItemServiceServer()
 }
 
@@ -124,6 +236,24 @@ func (UnimplementedWorkItemServiceServer) ListRoutingDecisions(context.Context, 
 }
 func (UnimplementedWorkItemServiceServer) ReplayWorkItem(context.Context, *ReplayWorkItemRequest) (*ReplayWorkItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReplayWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) StartWorkItem(context.Context, *StartWorkItemRequest) (*StartWorkItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) AssignWorkItem(context.Context, *AssignWorkItemRequest) (*AssignWorkItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AssignWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) IgnoreWorkItem(context.Context, *IgnoreWorkItemRequest) (*IgnoreWorkItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method IgnoreWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) UndoIgnoreWorkItem(context.Context, *UndoIgnoreWorkItemRequest) (*UndoIgnoreWorkItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UndoIgnoreWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) BulkWorkItems(context.Context, *BulkWorkItemsRequest) (*BulkWorkItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BulkWorkItems not implemented")
+}
+func (UnimplementedWorkItemServiceServer) StartWaitingWorkItems(context.Context, *StartWaitingWorkItemsRequest) (*StartWaitingWorkItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartWaitingWorkItems not implemented")
 }
 func (UnimplementedWorkItemServiceServer) mustEmbedUnimplementedWorkItemServiceServer() {}
 func (UnimplementedWorkItemServiceServer) testEmbeddedByValue()                         {}
@@ -218,6 +348,114 @@ func _WorkItemService_ReplayWorkItem_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkItemService_StartWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).StartWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_StartWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).StartWorkItem(ctx, req.(*StartWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_AssignWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AssignWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).AssignWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_AssignWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).AssignWorkItem(ctx, req.(*AssignWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_IgnoreWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IgnoreWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).IgnoreWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_IgnoreWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).IgnoreWorkItem(ctx, req.(*IgnoreWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_UndoIgnoreWorkItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UndoIgnoreWorkItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).UndoIgnoreWorkItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_UndoIgnoreWorkItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).UndoIgnoreWorkItem(ctx, req.(*UndoIgnoreWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_BulkWorkItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BulkWorkItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).BulkWorkItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_BulkWorkItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).BulkWorkItems(ctx, req.(*BulkWorkItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_StartWaitingWorkItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartWaitingWorkItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).StartWaitingWorkItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_StartWaitingWorkItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).StartWaitingWorkItems(ctx, req.(*StartWaitingWorkItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkItemService_ServiceDesc is the grpc.ServiceDesc for WorkItemService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -240,6 +478,30 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReplayWorkItem",
 			Handler:    _WorkItemService_ReplayWorkItem_Handler,
+		},
+		{
+			MethodName: "StartWorkItem",
+			Handler:    _WorkItemService_StartWorkItem_Handler,
+		},
+		{
+			MethodName: "AssignWorkItem",
+			Handler:    _WorkItemService_AssignWorkItem_Handler,
+		},
+		{
+			MethodName: "IgnoreWorkItem",
+			Handler:    _WorkItemService_IgnoreWorkItem_Handler,
+		},
+		{
+			MethodName: "UndoIgnoreWorkItem",
+			Handler:    _WorkItemService_UndoIgnoreWorkItem_Handler,
+		},
+		{
+			MethodName: "BulkWorkItems",
+			Handler:    _WorkItemService_BulkWorkItems_Handler,
+		},
+		{
+			MethodName: "StartWaitingWorkItems",
+			Handler:    _WorkItemService_StartWaitingWorkItems_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

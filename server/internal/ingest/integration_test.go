@@ -138,6 +138,10 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.CreateBot(ctx, store.Bot{Name: "triage", CrewID: crew.ID, Goal: "triage", AgentRef: "crew-ops/triage", Status: store.BotActive,
+		OwnerID: "pat"}); err != nil {
+		t.Fatal(err)
+	}
 	ig, err := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationJira, Name: "OPS", URL: "https://acme.atlassian.net/browse/OPS-1",
 		BaseURL: "https://acme.atlassian.net", Target: "OPS", CrewID: crew.ID, DefaultBot: "triage", Enabled: true, CreatedBy: "pat"})
 	if err != nil {
@@ -156,7 +160,8 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 		t.Fatalf("routed to the default bot: %+v", items)
 	}
 	ds, _ := s.ListRoutingDecisions(ctx, store.RoutingFilter{WorkItemID: items[0].ID}, store.Page{})
-	if len(ds) != 1 || ds[0].Rule != "integration:"+ig.ID || ds[0].Outcome != store.RouteRouted {
+	if len(ds) != 1 || ds[0].Rule != "integration:"+ig.ID || ds[0].Outcome != store.RouteRouted || ds[0].Code != CodeDefaultBot ||
+		ds[0].Reason != "no rule matched; default bot triage of integration OPS chosen" {
 		t.Fatalf("decision %+v", ds)
 	}
 	got, _ := s.GetIntegration(ctx, ig.ID)

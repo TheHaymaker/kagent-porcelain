@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { BellRing, CircleCheck, CircleMinus, CircleX, Download, ExternalLink, Eye, EyeOff, FlaskConical, GitBranch, Info, Siren, Ticket } from "lucide-react";
+import { AlertTriangle, BellRing, CircleCheck, CircleMinus, CircleX, Download, ExternalLink, Eye, EyeOff, FlaskConical, GitBranch, Info, Siren, Ticket } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import {
@@ -16,6 +16,7 @@ import {
 } from "@/gen/workbench/v1/integrations_pb";
 import { describeImport, KIND_LABEL, masked, sourceName, STATUS_LABEL, STATUS_TONE, summarizeTest, WORK_ITEM_SOURCE } from "@/integrations/logic";
 import { ErrorBanner } from "@/ui/States";
+import { SESSIONS_AT_A_TIME } from "@/pages/workItemParts";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { CopyButton } from "@/ui/CopyButton";
@@ -212,7 +213,9 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
   const run = async () => {
     if (
       integration.defaultBot &&
-      !window.confirm(`Import the open issues of ${integration.target}? Each one Workbench doesn't have yet goes to ${integration.defaultBot}, unless a routing rule claims it, and the bot starts on it.`)
+      !window.confirm(
+        `Import the open issues of ${integration.target}? Each one Workbench doesn't have yet goes to ${integration.defaultBot}, unless a routing rule claims it, and the bot starts on them ${SESSIONS_AT_A_TIME} at a time.`,
+      )
     )
       return;
     setBusy(true);
@@ -245,6 +248,17 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
         </p>
       )}
       {error && <ErrorBanner message={error} />}
+      {done?.warning && (
+        <div className="banner banner-warning" role="alert">
+          <AlertTriangle size={18} aria-hidden />
+          <div>
+            <p>{done.warning}</p>
+            <p>
+              <Link to={`/work-items?integration=${integration.id}`}>See the waiting items</Link>
+            </p>
+          </div>
+        </div>
+      )}
       {summary && (
         <div className={`banner banner-${done.queued > 0 ? "success" : "info"}`} role="status">
           {done.queued > 0 ? <CircleCheck size={18} aria-hidden /> : <Info size={18} aria-hidden />}
@@ -254,7 +268,7 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
               {done.queued > 0 && (
                 <>
                   {" "}
-                  They show on <Link to={`/work-items?source=${WORK_ITEM_SOURCE[integration.kind]}`}>Work items</Link> within a few seconds.
+                  They show on <Link to={`/work-items?integration=${integration.id}`}>Work items</Link> within a few seconds.
                 </>
               )}
             </p>
