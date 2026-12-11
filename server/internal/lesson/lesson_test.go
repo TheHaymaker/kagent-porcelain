@@ -400,3 +400,45 @@ func TestNormaliseRepository(t *testing.T) {
 		}
 	}
 }
+
+// fixedEmbedder returns preset vectors by text.
+type fixedEmbedder map[string][]float32
+
+func (f fixedEmbedder) Model() string { return "fixed-2" }
+
+func (f fixedEmbedder) Embed(_ context.Context, texts []string) ([][]float32, error) {
+	out := make([][]float32, len(texts))
+	for i, t := range texts {
+		out[i] = f[t]
+	}
+	return out, nil
+}
+
+// Similarities that differ only in the last bits (float32 arithmetic in
+// pgvector can differ between machines) must not decide the order: the
+// lesson that also matches the words ranks first.
+func TestRecallBreaksNearTiesByText(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+	const query = "store data in Firestore"
+	related := "Use the Firestore store from the template"
+	unrelated := "Dates are shown in UK format"
+	// cos(query, related) = 0.8; cos(query, unrelated) = 0.8 + 1e-7.
+	svc.Embedder = fixedEmbedder{
+		query:     {1, 0},
+		related:   {0.8, 0.6},
+		unrelated: {0.8000001, 0.59999987},
+	}
+	for _, text := range []string{unrelated, related} {
+		if _, _, err := svc.Propose(ctx, agent("alice", "s1"), Proposal{Text: text, Scope: "person"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := svc.Recall(ctx, agent("alice", "s2"), RecallRequest{Query: query})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("recall: %v %d", err, len(got))
+	}
+	if got[0].Text != related {
+		t.Fatalf("a near-tie in similarity should be broken by the text match, got %q first", got[0].Text)
+	}
+}

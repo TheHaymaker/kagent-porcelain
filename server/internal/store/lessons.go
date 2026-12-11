@@ -323,11 +323,14 @@ func (s *Store) RecallLessons(ctx context.Context, q RecallQuery) ([]Lesson, err
 			THEN 1 - (embedding ` + op + ` ($7::text)::` + vec + `) END`
 		args = append(args, q.EmbeddingModel, len(q.Embedding), *vectorText(q.Embedding))
 	}
+	// Similarity is compared to 4 decimal places: pgvector computes it in
+	// float32, whose last bits can differ between machines, and a near-tie
+	// should be decided by the text match rather than by rounding noise.
 	rows, err := s.pool.Query(ctx, `SELECT `+lessonColumns+`, COALESCE(sim, rank) FROM (
 			SELECT *, `+similarity+` AS sim, `+textRank+` AS rank FROM lesson
 			WHERE status = 'active' AND (scope, scope_id) IN (SELECT * FROM unnest($1::text[], $2::text[]))
 		) l
-		ORDER BY sim IS NULL, sim DESC, rank DESC, recurrence_count DESC, updated_at DESC LIMIT $4`, args...)
+		ORDER BY sim IS NULL, round(sim::numeric, 4) DESC, rank DESC, recurrence_count DESC, updated_at DESC LIMIT $4`, args...)
 	if err != nil {
 		return nil, err
 	}
