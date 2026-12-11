@@ -139,6 +139,29 @@ That backend has its own Cloud Armor policy, `workbench-ingest`: the
 sources' egress ranges from `WORKBENCH_INGEST_RANGES`, or any address when
 it is not set (each delivery is still authenticated by its secret).
 
+### Usage and limits
+
+The Usage page shows spend that the model gateway reported: its callback
+(`agents/model-gateway/workbench_usage.py`) posts each call to the hooks
+listener, signed with `usage-secret`, and Workbench keeps the calls whose
+gateway key names a person or a crew (or a conversation Workbench watches).
+On this test cluster that is not yet the builds:
+
+- The builder, its helpers and the check agent use the `workbench-gemini`
+  ModelConfig (`deploy/model/gemini.yaml.tmpl`), which calls Vertex AI
+  directly with an API key, so their calls never pass the gateway and the
+  page stays at $0.00. Metering them needs the agents' model to go through
+  the gateway with a key Workbench can attribute.
+- Workbench's own lessons key names no person; its calls are skipped (a
+  batch that mixes them with attributable calls is still recorded).
+- Cloud Run previews and other cloud costs are not metered.
+
+No spending limits are set by default; the page says so. A platform engineer
+sets a person's or a team's monthly limit with `UsageService.SetLimit`, and a
+crew's budget on the crew's page. `up.sh features-check` reports this month's
+usage records, the limits, which ModelConfigs are metered, and the reporter's
+recent warnings.
+
 ### By hand
 
 - Point each source at `https://<host>/hooks/ingest/<source>` with the
