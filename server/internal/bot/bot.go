@@ -153,10 +153,22 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 // Import creates a bot from an exported definition. It always arrives as a
 // draft owned by the importer: an imported bot starts nothing until someone
 // here reads it and turns it on.
+//
+// It reports every problem with the document in one answer: how it is
+// written (unknown fields, wrong types, apiVersion and kind) and what it
+// says (names, agent, schedules, grants).
 func (s *Service) Import(ctx context.Context, p Person, crewID string, raw []byte) (store.Bot, error) {
-	d, err := ParseDefinition(raw)
-	if err != nil {
-		return store.Bot{}, err
+	d, problems, read := parseDefinition(raw)
+	if len(problems) > 0 {
+		if read {
+			b := store.Bot{MemoryScope: MemoryBot}
+			d.apply(&b)
+			if b.MemoryScope == "" {
+				b.MemoryScope = MemoryBot
+			}
+			problems = append(problems, problemsOf(b)...)
+		}
+		return store.Bot{}, invalidDefinition(problems)
 	}
 	b, err := s.Create(ctx, p, crewID, d)
 	if err != nil {

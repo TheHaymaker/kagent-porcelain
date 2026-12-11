@@ -16,6 +16,7 @@ import { resetMockWorld } from "@/mock/world";
 import { applyPersona } from "@/mock/persona";
 import { useServices } from "@/test/render";
 import { BotDetailPage } from "./BotDetailPage";
+import { BotsPage } from "./BotsPage";
 import { WorkItemDetailPage } from "./WorkItemDetailPage";
 import { WorkItemsPage } from "./WorkItemsPage";
 import { SchedulesPage } from "./SchedulesPage";
@@ -58,6 +59,38 @@ describe("bot detail", () => {
     expect(await screen.findByRole("button", { name: "Export" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+  });
+});
+
+describe("bot import", () => {
+  it("shows an example and lists every problem with a document at once", async () => {
+    renderAs("requester", "/bots", "/bots", <BotsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /Import a bot/ }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    fireEvent.click(within(dialog).getByText("See an example"));
+    expect(within(dialog).getByText(/apiVersion: workbench.dev\/v1/)).toBeInTheDocument();
+
+    const box = within(dialog).getByLabelText(/Exported bot/);
+    fireEvent.change(box, { target: { value: "apiVersion: v0\nkind: Robot\nmetadata:\n  name: X\n" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import as draft", hidden: true }));
+    const alert = await within(dialog).findByRole("alert");
+    const items = within(alert).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([
+      expect.stringMatching(/^apiVersion: must be workbench.dev\/v1/),
+      expect.stringMatching(/^kind: must be Bot/),
+      expect.stringMatching(/^metadata.name: "X" must be/),
+      expect.stringMatching(/^spec.goal: required/),
+      expect.stringMatching(/^spec.agent: required/),
+    ]);
+    expect(alert).toHaveTextContent("the bot definition has 5 problems. Fix these, then import again:");
+
+    // The example imports as it stands.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use this example", hidden: true }));
+    expect((box as HTMLTextAreaElement).value).toContain("agent: crew-pilot/ticket-triager");
+    const imported = vi.spyOn(api.bots, "importBot");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Import as draft", hidden: true }));
+    await waitFor(() => expect(imported).toHaveBeenCalled());
+    await expect(imported.mock.results[0]!.value).resolves.toMatchObject({ bot: { name: expect.stringMatching(/^ticket-triager/) } });
   });
 });
 
