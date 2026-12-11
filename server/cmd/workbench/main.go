@@ -239,6 +239,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, WorkCrews: crews, Work: conductor, Lessons: lessons, Bots: bots}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
+		// A bot's "Takes work from" names the rules that route to it.
+		bots.Rules = ingestion.consumer.Rules
 	}
 	// Readiness reads kagent as the server itself: a person needs to know an
 	// Agent or tool server is missing even where kagent would not show it

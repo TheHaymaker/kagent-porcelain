@@ -240,7 +240,35 @@ func (s *Server) GetBot(ctx context.Context, req *wb.GetBotRequest) (*wb.GetBotR
 	if err != nil {
 		return nil, botErr(err)
 	}
-	return &wb.GetBotResponse{Bot: s.botsOut(ctx, []store.Bot{b})[0]}, nil
+	sources, err := s.Bots.WorkSources(ctx, b)
+	if err != nil {
+		return nil, botErr(err)
+	}
+	out := &wb.GetBotResponse{Bot: s.botsOut(ctx, []store.Bot{b})[0]}
+	for _, w := range sources {
+		out.TakesWorkFrom = append(out.TakesWorkFrom, &wb.BotWorkSource{Kind: w.Kind, Id: w.ID, Name: w.Name})
+	}
+	return out, nil
+}
+
+// ListBotTemplates implements BotService: the seeds built into the server.
+func (s *Server) ListBotTemplates(ctx context.Context, _ *wb.ListBotTemplatesRequest) (*wb.ListBotTemplatesResponse, error) {
+	if _, _, err := s.botPerson(ctx); err != nil {
+		return nil, err
+	}
+	defs, err := bot.Templates()
+	if err != nil {
+		return nil, status.Error(codes.Internal, "internal error")
+	}
+	out := &wb.ListBotTemplatesResponse{ToolAutonomy: bot.ToolAutonomy()}
+	for _, d := range defs {
+		sp := specOut(d.Record())
+		// Which work a bot takes is computed now (decision 16): a new bot
+		// gets no triggers.
+		sp.Triggers = nil
+		out.Templates = append(out.Templates, &wb.BotTemplate{Name: d.Metadata.Name, Spec: sp})
+	}
+	return out, nil
 }
 
 // ListBots implements BotService.

@@ -66,7 +66,7 @@ describe("bot import", () => {
   it("shows an example and lists every problem with a document at once", async () => {
     renderAs("requester", "/bots", "/bots", <BotsPage />);
     fireEvent.click(await screen.findByRole("button", { name: /Import a bot/ }));
-    const dialog = screen.getByRole("dialog", { hidden: true });
+    const dialog = screen.getByRole("dialog", { name: "Import a bot", hidden: true });
     fireEvent.click(within(dialog).getByText("See an example"));
     expect(within(dialog).getByText(/apiVersion: workbench.dev\/v1/)).toBeInTheDocument();
 

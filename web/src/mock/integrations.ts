@@ -368,6 +368,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
     if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${name} is ${BotStatus[b.status].toLowerCase()}: activate it first`);
   };
   world.ops.integrationSource = (id) => state(world).get(id)?.integration;
+  world.ops.integrationsOf = (crewId) => [...state(world).values()].map((s) => s.integration).filter((i) => !!crewId && i.crewId === crewId);
 
   router.service(IntegrationService, {
     async parseIntegrationURL(req) {

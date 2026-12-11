@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { ArrowLeft, Archive, Download, Pause, Pencil, Play, ShieldAlert } from "lucide-react";
 import { api } from "@/api/clients";
@@ -7,9 +7,11 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { ApprovalState, InboxView } from "@/gen/workbench/v1/approvals_pb";
-import { BotStatus, type Bot } from "@/gen/workbench/v1/bots_pb";
+import { BotStatus, type Bot, type GetBotResponse } from "@/gen/workbench/v1/bots_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
+import { describeWorkSource, grantsOf, toolOptions, type Grant } from "@/bots/logic";
+import { ToolPicker } from "@/bots/ToolPicker";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -36,7 +38,7 @@ export function BotDetailPage() {
   const { botId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
-  const bot = useRpc(async (signal) => (await api.bots.getBot({ id: botId }, { signal })).bot, [botId], { pollMs: 20000 });
+  const loaded = useRpc(async (signal) => api.bots.getBot({ id: botId }, { signal }), [botId], { pollMs: 20000 });
   const runs = useRpc(async (signal) => (await api.bots.listBotRuns({ botId, page: { pageSize: 50 } }, { signal })).runs, [botId], { pollMs: 20000 });
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
   const changes = useRpc(
@@ -50,9 +52,11 @@ export function BotDetailPage() {
   const [busy, setBusy] = useState<string>();
   const [editOpen, setEditOpen] = useState(false);
 
-  if (bot.error && !bot.data) return <div className="page"><ErrorBanner message={bot.error} onRetry={bot.reload} /></div>;
-  if (!bot.data) return <div className="page"><Loading label="Loading bot" /></div>;
-  const b = bot.data;
+  if (loaded.error && !loaded.data) return <div className="page"><ErrorBanner message={loaded.error} onRetry={loaded.reload} /></div>;
+  if (!loaded.data?.bot) return <div className="page"><Loading label="Loading bot" /></div>;
+  const b = loaded.data.bot;
+  const sources = loaded.data.takesWorkFrom;
+  const setBot = (next: Bot) => loaded.setData({ ...loaded.data, bot: next } as GetBotResponse);
   const spec = b.spec;
   const canManage = abilities(me).platform || (!!me?.person?.id && b.owner?.id === me.person.id);
   const retired = b.status === BotStatus.RETIRED;
@@ -63,7 +67,7 @@ export function BotDetailPage() {
     setBusy(what);
     try {
       const res = await fn();
-      if (res.bot) bot.setData(res.bot);
+      if (res.bot) setBot(res.bot);
       toast(done, "success");
     } catch (err) {
       toast(friendlyError(err), "danger");
@@ -196,17 +200,17 @@ export function BotDetailPage() {
         <section aria-labelledby="wake-title" className="section">
           <h2 id="wake-title">What wakes it</h2>
           <div>
-            <p className="detail-label">Triggers</p>
-            {spec?.triggers.length ? (
-              <ul className="chips" aria-label="Triggers">
-                {spec.triggers.map((t) => (
-                  <li key={t} className="chip chip-static">
-                    {t}
+            <p className="detail-label">Takes work from</p>
+            {sources.length ? (
+              <ul className="takes-work-from" aria-label="Takes work from">
+                {sources.map((w) => (
+                  <li key={`${w.kind}/${w.id}`} className="small">
+                    {w.kind === "integration" ? <Link to={`/integrations/${w.id}`}>{describeWorkSource(w)}</Link> : describeWorkSource(w)}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="muted small">No routing triggers.</p>
+              <p className="muted small">No integration or routing rule sends it work. Make it an integration's default bot, or name it in a routing rule.</p>
             )}
           </div>
           <div>
@@ -339,7 +343,7 @@ export function BotDetailPage() {
         )}
       </section>
 
-      {canManage && <EditBotDialog open={editOpen} onClose={() => setEditOpen(false)} bot={b} onSaved={(nb) => bot.setData(nb)} />}
+      {canManage && editOpen && <EditBotDialog open={editOpen} onClose={() => setEditOpen(false)} bot={b} onSaved={setBot} />}
     </div>
   );
 }
@@ -373,20 +377,30 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
   const [displayName, setDisplayName] = useState(spec?.displayName ?? "");
   const [goal, setGoal] = useState(spec?.goal ?? "");
   const [model, setModel] = useState(spec?.model ?? "");
-  const [triggers, setTriggers] = useState((spec?.triggers ?? []).join(", "));
   const [memory, setMemory] = useState(spec?.memoryScope ?? "bot");
-  const [grants, setGrants] = useState(formatToolGrants(spec?.toolGrants ?? []));
+  const [grantsText, setGrantsText] = useState(formatToolGrants(spec?.toolGrants ?? []));
+  const [added, setAdded] = useState<Grant[]>([]);
+  const [selected, setSelected] = useState<Set<string>>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // The picker offers the crew's grants; without them (the crew cannot be
+  // read) the tools are edited as text, as before.
+  const crew = useRpc(async (signal) => (await api.crews.getCrew({ id: bot.crewId }, { signal })).grants, [bot.crewId], { enabled: !!bot.crewId });
+  const autonomyMap = useRpc(async (signal) => (await api.bots.listBotTemplates({}, { signal })).toolAutonomy, []);
+  const current = useMemo(() => (spec?.toolGrants ?? []).map((g) => ({ server: g.server, tools: [...g.tools] })), [spec]);
+  const options = useMemo(
+    () => (crew.data && autonomyMap.data ? toolOptions(crew.data, [...current, ...added], autonomyMap.data) : undefined),
+    [crew.data, autonomyMap.data, current, added],
+  );
+  const picked = selected ?? (options ? allTools(current) : undefined);
+  const autonomy = spec?.autonomy || "suggest";
 
   const save = async () => {
-    const nextTriggers = triggers.split(",").map((t) => t.trim()).filter(Boolean);
-    const nextGrants = parseToolGrants(grants);
+    const nextGrants = options && picked ? grantsOf(options, picked) : parseToolGrants(grantsText);
     const paths: string[] = [];
     if (displayName !== spec?.displayName) paths.push("display_name");
     if (goal !== spec?.goal) paths.push("goal");
     if (model !== spec?.model) paths.push("model");
-    if (nextTriggers.join(",") !== (spec?.triggers ?? []).join(",")) paths.push("triggers");
     if (memory !== spec?.memoryScope) paths.push("memory_scope");
     if (formatToolGrants(nextGrants) !== formatToolGrants(spec?.toolGrants ?? [])) paths.push("tool_grants");
     if (paths.length === 0) {
@@ -399,7 +413,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
       const res = await api.bots.updateBot({
         id: bot.id,
         version: bot.version,
-        spec: { displayName, goal, model, triggers: nextTriggers, memoryScope: memory, toolGrants: nextGrants },
+        spec: { displayName, goal, model, memoryScope: memory, toolGrants: nextGrants },
         updateMask: { paths },
       });
       if (res.bot) onSaved(res.bot);
@@ -445,12 +459,30 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
           )}
         </Field>
       </div>
-      <Field label="Triggers" hint="Routing targets whose work items it takes, separated by commas.">
-        {(id, hintId) => <TextInput id={id} value={triggers} onChange={(e) => setTriggers(e.target.value)} aria-describedby={hintId} />}
-      </Field>
-      <Field label="Tools" hint="One MCP server per line: server: tool_a, tool_b. Merge, approve, deploy, access and delete tools are refused.">
-        {(id, hintId) => <TextArea id={id} rows={4} value={grants} onChange={(e) => setGrants(e.target.value)} aria-describedby={hintId} className="mono" spellCheck={false} />}
-      </Field>
+      {options && picked ? (
+        <ToolPicker
+          options={options}
+          selected={picked}
+          onChange={setSelected}
+          autonomy={autonomy}
+          onAddTool={(server, tool) => {
+            setAdded((a) => [...a, { server, tools: [tool] }]);
+            setSelected(new Set(picked).add(`${server}/${tool}`));
+          }}
+        />
+      ) : (
+        <Field label="Tools" hint="One MCP server per line: server: tool_a, tool_b. Merge, approve, deploy, access and delete tools are refused.">
+          {(id, hintId) => (
+            <TextArea id={id} rows={4} value={grantsText} onChange={(e) => setGrantsText(e.target.value)} aria-describedby={hintId} className="mono" spellCheck={false} />
+          )}
+        </Field>
+      )}
+      <p className="small muted">Which work it takes comes from the integrations and routing rules that name it, not from here.</p>
     </Dialog>
   );
+}
+
+/** Every tool of some grants, as picker keys. */
+function allTools(grants: readonly Grant[]): Set<string> {
+  return new Set(grants.flatMap((g) => g.tools.map((t) => `${g.server}/${t}`)));
 }

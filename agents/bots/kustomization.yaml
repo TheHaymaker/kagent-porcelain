@@ -22,9 +22,13 @@
 # stop at the crew's budget (ADR 0019, phase 0). The crew provisioner does
 # not create the Harness or the RemoteMCPServers yet.
 #
-# The manifests only define the agents. A bot exists in Workbench once its
-# record is imported (BotService.ImportBot with seeds/<name>.bot.yaml), and
-# it does nothing until someone resumes the draft.
+# The manifests only define the agents. A bot exists in Workbench once it
+# is made from a template (Bots > New bot, which uses the crew's namespace)
+# or its record is imported (BotService.ImportBot with
+# seeds/<name>.bot.yaml), and it does nothing until someone resumes the
+# draft. The server builds the seeds in as templates: a copy of each lives
+# in server/internal/bot/templates, and the bot package's tests fail when a
+# copy differs from its seed.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
