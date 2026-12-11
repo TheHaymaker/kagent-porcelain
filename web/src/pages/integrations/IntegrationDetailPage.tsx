@@ -14,7 +14,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
-import { useCrewBots, useManagedCrews } from "./AddIntegrationDialog";
+import { DefaultBotField, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
 import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
 
@@ -331,7 +331,6 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const crews = useManagedCrews(platform);
-  const bots = useCrewBots(crewId);
   const crewOptions = [...(crews.data ?? [])];
   const current = integration.crewId && !crewOptions.some((c) => c.id === integration.crewId);
 
@@ -381,18 +380,14 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
         )}
       </Field>
       {crewId && (
-        <Field label="Default bot (optional)" hint="Takes the work no routing rule claims.">
-          {(id, hintId) => (
-            <Select id={id} aria-describedby={hintId} value={defaultBot} onChange={(e) => setDefaultBot(e.target.value)}>
-              <option value="">None</option>
-              {bots.data?.map((b) => (
-                <option key={b.id} value={b.name}>
-                  {b.spec?.displayName || b.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
+        <DefaultBotField
+          crewId={crewId}
+          value={defaultBot}
+          onChange={setDefaultBot}
+          platform={platform}
+          hint="Takes the work no routing rule claims."
+          kept={crewId === integration.crewId ? integration.defaultBot : ""}
+        />
       )}
       <footer className="wizard-footer">
         <Button variant="ghost" onClick={onClose}>

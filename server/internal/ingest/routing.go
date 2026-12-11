@@ -207,6 +207,8 @@ type Decision struct {
 	Crew    string
 	Reason  string
 	Version string
+	// Code says why, for pages to act on (store.RoutingDecision.Code).
+	Code string
 }
 
 // Route applies the rules to an item. The first matching rule wins.

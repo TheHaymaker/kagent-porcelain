@@ -239,7 +239,8 @@ func (s *Server) ImportOpenIssues(ctx context.Context, req *wb.ImportOpenIssuesR
 		return nil, integrationStatus(err)
 	}
 	return &wb.ImportOpenIssuesResponse{Found: int32(r.Found), Queued: int32(r.Queued), AlreadyPresent: int32(r.AlreadyPresent),
-		Skipped: int32(r.Skipped), Remaining: int32(r.Remaining), Capped: r.Capped, Anonymous: r.Anonymous, Integration: s.integrationOut(ctx, v)}, nil
+		Skipped: int32(r.Skipped), Remaining: int32(r.Remaining), Capped: r.Capped, Anonymous: r.Anonymous, Integration: s.integrationOut(ctx, v),
+		Warning: r.Warning}, nil
 }
 
 // DeleteIntegration implements IntegrationService.

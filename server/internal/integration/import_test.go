@@ -123,6 +123,20 @@ func TestImportOpenIssues(t *testing.T) {
 	if len(items) != 20 {
 		t.Fatalf("%d work items, want 20", len(items))
 	}
+	// Imported issues wait for a start slot (ADR 0021 decision 11) until
+	// the dispatcher starts them.
+	if len(starter.Calls) != 0 {
+		t.Fatalf("imported issues started before dispatch: %d", len(starter.Calls))
+	}
+	for _, it := range items {
+		if it.ExternalID != "platform/api#20" && (it.Status != store.WorkRouted || it.StartQueuedAt == nil) {
+			t.Fatalf("queued %+v", it)
+		}
+	}
+	if _, err := c.Dispatch(ctx); err != nil {
+		t.Fatal(err)
+	}
+	items = workItems(t, f.s)
 	// They go where the webhook's would: the integration's default bot,
 	// in its crew. An import is not a delivery: the integration still
 	// waits for its webhook.
@@ -197,7 +211,8 @@ func TestImportPagesCapsAndReadsPublicProjects(t *testing.T) {
 	// issues are left out, and one import queues at most ImportLimit.
 	gl.public = true
 	r, _, err := f.svc.ImportOpenIssues(ctx, maint, v.ID)
-	if err != nil || r != (ImportResult{Found: 650, Queued: ImportLimit, Remaining: 149, Skipped: 1, Capped: true, Anonymous: true}) ||
+	if err != nil || r != (ImportResult{Found: 650, Queued: ImportLimit, Remaining: 149, Skipped: 1, Capped: true, Anonymous: true,
+		Warning: "These 500 issues will wait on Work items until you choose a default bot or start them by hand."}) ||
 		strings.Join(gl.pages, ",") != "1,2,3,4,5,6,7" || len(pub.items) != ImportLimit {
 		t.Fatalf("public import %+v %v, pages %v", r, err, gl.pages)
 	}
@@ -211,7 +226,8 @@ func TestImportPagesCapsAndReadsPublicProjects(t *testing.T) {
 	// Once those are in, importing again queues the rest.
 	consume(t, &ingest.Consumer{Store: f.s}, pub.items...)
 	r, _, err = f.svc.ImportOpenIssues(ctx, maint, v.ID)
-	if err != nil || r != (ImportResult{Found: 650, Queued: 149, AlreadyPresent: ImportLimit, Skipped: 1, Anonymous: true}) ||
+	if err != nil || r != (ImportResult{Found: 650, Queued: 149, AlreadyPresent: ImportLimit, Skipped: 1, Anonymous: true,
+		Warning: "These 149 issues will wait on Work items until you choose a default bot or start them by hand."}) ||
 		pub.items[len(pub.items)-1].ExternalID != "platform/api#650" {
 		t.Fatalf("second import %+v %v", r, err)
 	}
@@ -244,5 +260,39 @@ func TestImportPagesCapsAndReadsPublicProjects(t *testing.T) {
 	}
 	if _, _, err := f.svc.ImportOpenIssues(ctx, maint, v.ID); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "read_api or api scope") {
 		t.Fatalf("refused token: %v", err)
+	}
+}
+
+// An import says when its issues will wait for a person: no default bot, or
+// one that is not active (ADR 0020 section 1).
+func TestImportWarnsWhenItemsWillWait(t *testing.T) {
+	f := newFixture(t)
+	pub := &capture{}
+	f.svc.Publisher = pub
+	gl := newFakeGitLab(t, "glpat-secret-token-0001", "platform/api")
+	gl.addIssues(1)
+	v, _, err := f.svc.Create(ctx, maint, NewIntegration{Kind: KindGitLab, URL: gl.URL + "/platform/api", CrewID: f.crew, DefaultBot: "triage",
+		Credential: &Credential{Token: "glpat-secret-token-0001"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, _, err := f.svc.ImportOpenIssues(ctx, maint, v.ID)
+	if err != nil || r.Queued != 1 || r.Warning != "" {
+		t.Fatalf("active default bot: %+v %v", r, err)
+	}
+	consume(t, &ingest.Consumer{Store: f.s}, pub.items...)
+	// The default bot is paused after it was chosen.
+	b, _ := f.s.FindBot(ctx, f.crew, "triage")
+	if _, err := f.s.SetBotStatus(ctx, b.ID, []string{store.BotActive}, store.BotPaused); err != nil {
+		t.Fatal(err)
+	}
+	gl.addIssues(1)
+	r, _, err = f.svc.ImportOpenIssues(ctx, maint, v.ID)
+	want := "This issue will wait on Work items: the default bot triage is paused. Activate it, then start the waiting items, or start them by hand."
+	if err != nil || r.Warning != want {
+		t.Fatalf("paused default bot: %q %v", r.Warning, err)
+	}
+	if e := f.rec.Events[len(f.rec.Events)-1]; e.Detail["waits"] != true {
+		t.Fatalf("audit %+v", e.Detail)
 	}
 }

@@ -22,6 +22,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type WorkItemAction int32
+
+const (
+	WorkItemAction_WORK_ITEM_ACTION_UNSPECIFIED WorkItemAction = 0
+	WorkItemAction_WORK_ITEM_ACTION_START       WorkItemAction = 1
+	WorkItemAction_WORK_ITEM_ACTION_ASSIGN      WorkItemAction = 2
+	WorkItemAction_WORK_ITEM_ACTION_IGNORE      WorkItemAction = 3
+)
+
+// Enum value maps for WorkItemAction.
+var (
+	WorkItemAction_name = map[int32]string{
+		0: "WORK_ITEM_ACTION_UNSPECIFIED",
+		1: "WORK_ITEM_ACTION_START",
+		2: "WORK_ITEM_ACTION_ASSIGN",
+		3: "WORK_ITEM_ACTION_IGNORE",
+	}
+	WorkItemAction_value = map[string]int32{
+		"WORK_ITEM_ACTION_UNSPECIFIED": 0,
+		"WORK_ITEM_ACTION_START":       1,
+		"WORK_ITEM_ACTION_ASSIGN":      2,
+		"WORK_ITEM_ACTION_IGNORE":      3,
+	}
+)
+
+func (x WorkItemAction) Enum() *WorkItemAction {
+	p := new(WorkItemAction)
+	*p = x
+	return p
+}
+
+func (x WorkItemAction) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkItemAction) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_ingest_proto_enumTypes[0].Descriptor()
+}
+
+func (WorkItemAction) Type() protoreflect.EnumType {
+	return &file_workbench_v1_ingest_proto_enumTypes[0]
+}
+
+func (x WorkItemAction) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkItemAction.Descriptor instead.
+func (WorkItemAction) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{0}
+}
+
 type WorkItem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -49,12 +101,17 @@ type WorkItem struct {
 	Bot        string   `protobuf:"bytes,17,opt,name=bot,proto3" json:"bot,omitempty"`
 	SessionId  string   `protobuf:"bytes,18,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// received, routed, started, unrouted, ignored or failed.
-	Status        string                 `protobuf:"bytes,19,opt,name=status,proto3" json:"status,omitempty"`
-	Attempts      int32                  `protobuf:"varint,20,opt,name=attempts,proto3" json:"attempts,omitempty"`
-	LastError     string                 `protobuf:"bytes,21,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
-	ReceivedAt    *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	DedupeKey     string                 `protobuf:"bytes,24,opt,name=dedupe_key,json=dedupeKey,proto3" json:"dedupe_key,omitempty"`
+	Status     string                 `protobuf:"bytes,19,opt,name=status,proto3" json:"status,omitempty"`
+	Attempts   int32                  `protobuf:"varint,20,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	LastError  string                 `protobuf:"bytes,21,opt,name=last_error,json=lastError,proto3" json:"last_error,omitempty"`
+	ReceivedAt *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	DedupeKey  string                 `protobuf:"bytes,24,opt,name=dedupe_key,json=dedupeKey,proto3" json:"dedupe_key,omitempty"`
+	// The integration it came through (ADR 0017), if any.
+	IntegrationId string `protobuf:"bytes,25,opt,name=integration_id,json=integrationId,proto3" json:"integration_id,omitempty"`
+	// The start waits for a free slot (at most 5 sessions at a time per
+	// integration).
+	StartQueued   bool `protobuf:"varint,26,opt,name=start_queued,json=startQueued,proto3" json:"start_queued,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -257,6 +314,20 @@ func (x *WorkItem) GetDedupeKey() string {
 	return ""
 }
 
+func (x *WorkItem) GetIntegrationId() string {
+	if x != nil {
+		return x.IntegrationId
+	}
+	return ""
+}
+
+func (x *WorkItem) GetStartQueued() bool {
+	if x != nil {
+		return x.StartQueued
+	}
+	return false
+}
+
 type RoutingDecision struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -267,11 +338,16 @@ type RoutingDecision struct {
 	// The rule that matched; "default" for the default; empty when none did.
 	Rule string `protobuf:"bytes,5,opt,name=rule,proto3" json:"rule,omitempty"`
 	// routed, ignored or unrouted.
-	Outcome       string `protobuf:"bytes,6,opt,name=outcome,proto3" json:"outcome,omitempty"`
-	Bot           string `protobuf:"bytes,7,opt,name=bot,proto3" json:"bot,omitempty"`
-	CrewId        string `protobuf:"bytes,8,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
-	Reason        string `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
-	Replay        bool   `protobuf:"varint,10,opt,name=replay,proto3" json:"replay,omitempty"`
+	Outcome string `protobuf:"bytes,6,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Bot     string `protobuf:"bytes,7,opt,name=bot,proto3" json:"bot,omitempty"`
+	CrewId  string `protobuf:"bytes,8,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	Reason  string `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
+	Replay  bool   `protobuf:"varint,10,opt,name=replay,proto3" json:"replay,omitempty"`
+	// Why, for pages to act on: integration.no_crew,
+	// integration.no_default_bot, integration.default_bot_inactive,
+	// integration.default_bot, manual.start, manual.assign, manual.ignore,
+	// manual.unignore or manual.bulk_start. Empty when the rules alone decided.
+	Code          string `protobuf:"bytes,11,opt,name=code,proto3" json:"code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -376,6 +452,13 @@ func (x *RoutingDecision) GetReplay() bool {
 	return false
 }
 
+func (x *RoutingDecision) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
 type ListWorkItemsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
@@ -383,6 +466,7 @@ type ListWorkItemsRequest struct {
 	CrewId        string                 `protobuf:"bytes,3,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
 	Bot           string                 `protobuf:"bytes,4,opt,name=bot,proto3" json:"bot,omitempty"`
 	Page          *PageRequest           `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
+	IntegrationId string                 `protobuf:"bytes,6,opt,name=integration_id,json=integrationId,proto3" json:"integration_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -450,6 +534,13 @@ func (x *ListWorkItemsRequest) GetPage() *PageRequest {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ListWorkItemsRequest) GetIntegrationId() string {
+	if x != nil {
+		return x.IntegrationId
+	}
+	return ""
 }
 
 type ListWorkItemsResponse struct {
@@ -817,11 +908,730 @@ func (x *ReplayWorkItemResponse) GetItem() *WorkItem {
 	return nil
 }
 
+type StartWorkItemRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// A bot of the item's crew; empty for the item's integration's default bot.
+	Bot           string `protobuf:"bytes,2,opt,name=bot,proto3" json:"bot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartWorkItemRequest) Reset() {
+	*x = StartWorkItemRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartWorkItemRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartWorkItemRequest) ProtoMessage() {}
+
+func (x *StartWorkItemRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartWorkItemRequest.ProtoReflect.Descriptor instead.
+func (*StartWorkItemRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *StartWorkItemRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *StartWorkItemRequest) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+type StartWorkItemResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *WorkItem              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartWorkItemResponse) Reset() {
+	*x = StartWorkItemResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartWorkItemResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartWorkItemResponse) ProtoMessage() {}
+
+func (x *StartWorkItemResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartWorkItemResponse.ProtoReflect.Descriptor instead.
+func (*StartWorkItemResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *StartWorkItemResponse) GetItem() *WorkItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+type AssignWorkItemRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Bot           string                 `protobuf:"bytes,2,opt,name=bot,proto3" json:"bot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssignWorkItemRequest) Reset() {
+	*x = AssignWorkItemRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssignWorkItemRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssignWorkItemRequest) ProtoMessage() {}
+
+func (x *AssignWorkItemRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssignWorkItemRequest.ProtoReflect.Descriptor instead.
+func (*AssignWorkItemRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *AssignWorkItemRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AssignWorkItemRequest) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+type AssignWorkItemResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *WorkItem              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssignWorkItemResponse) Reset() {
+	*x = AssignWorkItemResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssignWorkItemResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssignWorkItemResponse) ProtoMessage() {}
+
+func (x *AssignWorkItemResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssignWorkItemResponse.ProtoReflect.Descriptor instead.
+func (*AssignWorkItemResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AssignWorkItemResponse) GetItem() *WorkItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+type IgnoreWorkItemRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Required; kept on the item's routing decisions.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IgnoreWorkItemRequest) Reset() {
+	*x = IgnoreWorkItemRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IgnoreWorkItemRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IgnoreWorkItemRequest) ProtoMessage() {}
+
+func (x *IgnoreWorkItemRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IgnoreWorkItemRequest.ProtoReflect.Descriptor instead.
+func (*IgnoreWorkItemRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *IgnoreWorkItemRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *IgnoreWorkItemRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type IgnoreWorkItemResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *WorkItem              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IgnoreWorkItemResponse) Reset() {
+	*x = IgnoreWorkItemResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IgnoreWorkItemResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IgnoreWorkItemResponse) ProtoMessage() {}
+
+func (x *IgnoreWorkItemResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IgnoreWorkItemResponse.ProtoReflect.Descriptor instead.
+func (*IgnoreWorkItemResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *IgnoreWorkItemResponse) GetItem() *WorkItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+type UndoIgnoreWorkItemRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UndoIgnoreWorkItemRequest) Reset() {
+	*x = UndoIgnoreWorkItemRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UndoIgnoreWorkItemRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UndoIgnoreWorkItemRequest) ProtoMessage() {}
+
+func (x *UndoIgnoreWorkItemRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UndoIgnoreWorkItemRequest.ProtoReflect.Descriptor instead.
+func (*UndoIgnoreWorkItemRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *UndoIgnoreWorkItemRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type UndoIgnoreWorkItemResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Item          *WorkItem              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UndoIgnoreWorkItemResponse) Reset() {
+	*x = UndoIgnoreWorkItemResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UndoIgnoreWorkItemResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UndoIgnoreWorkItemResponse) ProtoMessage() {}
+
+func (x *UndoIgnoreWorkItemResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UndoIgnoreWorkItemResponse.ProtoReflect.Descriptor instead.
+func (*UndoIgnoreWorkItemResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *UndoIgnoreWorkItemResponse) GetItem() *WorkItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+type BulkWorkItemsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Ids    []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	Action WorkItemAction         `protobuf:"varint,2,opt,name=action,proto3,enum=workbench.v1.WorkItemAction" json:"action,omitempty"`
+	// For start and assign; empty for each item's integration's default bot.
+	Bot string `protobuf:"bytes,3,opt,name=bot,proto3" json:"bot,omitempty"`
+	// Required to ignore.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// 0 asks for the count only; otherwise it must equal the count.
+	ConfirmCount  int32 `protobuf:"varint,5,opt,name=confirm_count,json=confirmCount,proto3" json:"confirm_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BulkWorkItemsRequest) Reset() {
+	*x = BulkWorkItemsRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BulkWorkItemsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BulkWorkItemsRequest) ProtoMessage() {}
+
+func (x *BulkWorkItemsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BulkWorkItemsRequest.ProtoReflect.Descriptor instead.
+func (*BulkWorkItemsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *BulkWorkItemsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *BulkWorkItemsRequest) GetAction() WorkItemAction {
+	if x != nil {
+		return x.Action
+	}
+	return WorkItemAction_WORK_ITEM_ACTION_UNSPECIFIED
+}
+
+func (x *BulkWorkItemsRequest) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+func (x *BulkWorkItemsRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *BulkWorkItemsRequest) GetConfirmCount() int32 {
+	if x != nil {
+		return x.ConfirmCount
+	}
+	return 0
+}
+
+// An item a bulk action could not be applied to, and why.
+type WorkItemProblem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkItemProblem) Reset() {
+	*x = WorkItemProblem{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkItemProblem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkItemProblem) ProtoMessage() {}
+
+func (x *WorkItemProblem) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkItemProblem.ProtoReflect.Descriptor instead.
+func (*WorkItemProblem) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *WorkItemProblem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkItemProblem) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type BulkWorkItemsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How many items the action covers.
+	Count int32 `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	// False for a count-only request: nothing changed.
+	Applied bool `protobuf:"varint,2,opt,name=applied,proto3" json:"applied,omitempty"`
+	// Starts that wait for a free slot.
+	Queued int32 `protobuf:"varint,3,opt,name=queued,proto3" json:"queued,omitempty"`
+	// Other actions carried out (assign, ignore).
+	Done          int32              `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
+	Problems      []*WorkItemProblem `protobuf:"bytes,5,rep,name=problems,proto3" json:"problems,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BulkWorkItemsResponse) Reset() {
+	*x = BulkWorkItemsResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BulkWorkItemsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BulkWorkItemsResponse) ProtoMessage() {}
+
+func (x *BulkWorkItemsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BulkWorkItemsResponse.ProtoReflect.Descriptor instead.
+func (*BulkWorkItemsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *BulkWorkItemsResponse) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *BulkWorkItemsResponse) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+func (x *BulkWorkItemsResponse) GetQueued() int32 {
+	if x != nil {
+		return x.Queued
+	}
+	return 0
+}
+
+func (x *BulkWorkItemsResponse) GetDone() int32 {
+	if x != nil {
+		return x.Done
+	}
+	return 0
+}
+
+func (x *BulkWorkItemsResponse) GetProblems() []*WorkItemProblem {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+type StartWaitingWorkItemsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IntegrationId string                 `protobuf:"bytes,1,opt,name=integration_id,json=integrationId,proto3" json:"integration_id,omitempty"`
+	// Empty for the integration's default bot.
+	Bot           string `protobuf:"bytes,2,opt,name=bot,proto3" json:"bot,omitempty"`
+	ConfirmCount  int32  `protobuf:"varint,3,opt,name=confirm_count,json=confirmCount,proto3" json:"confirm_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartWaitingWorkItemsRequest) Reset() {
+	*x = StartWaitingWorkItemsRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartWaitingWorkItemsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartWaitingWorkItemsRequest) ProtoMessage() {}
+
+func (x *StartWaitingWorkItemsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartWaitingWorkItemsRequest.ProtoReflect.Descriptor instead.
+func (*StartWaitingWorkItemsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *StartWaitingWorkItemsRequest) GetIntegrationId() string {
+	if x != nil {
+		return x.IntegrationId
+	}
+	return ""
+}
+
+func (x *StartWaitingWorkItemsRequest) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+func (x *StartWaitingWorkItemsRequest) GetConfirmCount() int32 {
+	if x != nil {
+		return x.ConfirmCount
+	}
+	return 0
+}
+
+type StartWaitingWorkItemsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Count         int32                  `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	Applied       bool                   `protobuf:"varint,2,opt,name=applied,proto3" json:"applied,omitempty"`
+	Queued        int32                  `protobuf:"varint,3,opt,name=queued,proto3" json:"queued,omitempty"`
+	Problems      []*WorkItemProblem     `protobuf:"bytes,4,rep,name=problems,proto3" json:"problems,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartWaitingWorkItemsResponse) Reset() {
+	*x = StartWaitingWorkItemsResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartWaitingWorkItemsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartWaitingWorkItemsResponse) ProtoMessage() {}
+
+func (x *StartWaitingWorkItemsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartWaitingWorkItemsResponse.ProtoReflect.Descriptor instead.
+func (*StartWaitingWorkItemsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *StartWaitingWorkItemsResponse) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+func (x *StartWaitingWorkItemsResponse) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+func (x *StartWaitingWorkItemsResponse) GetQueued() int32 {
+	if x != nil {
+		return x.Queued
+	}
+	return 0
+}
+
+func (x *StartWaitingWorkItemsResponse) GetProblems() []*WorkItemProblem {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
 var File_workbench_v1_ingest_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\n" +
-	"\x19workbench/v1/ingest.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xcf\x05\n" +
+	"\x19workbench/v1/ingest.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\x99\x06\n" +
 	"\bWorkItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x12\n" +
@@ -855,7 +1665,9 @@ const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1d\n" +
 	"\n" +
-	"dedupe_key\x18\x18 \x01(\tR\tdedupeKey\"\xac\x02\n" +
+	"dedupe_key\x18\x18 \x01(\tR\tdedupeKey\x12%\n" +
+	"\x0eintegration_id\x18\x19 \x01(\tR\rintegrationId\x12!\n" +
+	"\fstart_queued\x18\x1a \x01(\bR\vstartQueued\"\xc0\x02\n" +
 	"\x0fRoutingDecision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -869,13 +1681,15 @@ const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\acrew_id\x18\b \x01(\tR\x06crewId\x12\x16\n" +
 	"\x06reason\x18\t \x01(\tR\x06reason\x12\x16\n" +
 	"\x06replay\x18\n" +
-	" \x01(\bR\x06replay\"\xa0\x01\n" +
+	" \x01(\bR\x06replay\x12\x12\n" +
+	"\x04code\x18\v \x01(\tR\x04code\"\xc7\x01\n" +
 	"\x14ListWorkItemsRequest\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x17\n" +
 	"\acrew_id\x18\x03 \x01(\tR\x06crewId\x12\x10\n" +
 	"\x03bot\x18\x04 \x01(\tR\x03bot\x12-\n" +
-	"\x04page\x18\x05 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"u\n" +
+	"\x04page\x18\x05 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\x12%\n" +
+	"\x0eintegration_id\x18\x06 \x01(\tR\rintegrationId\"u\n" +
 	"\x15ListWorkItemsResponse\x12,\n" +
 	"\x05items\x18\x01 \x03(\v2\x16.workbench.v1.WorkItemR\x05items\x12.\n" +
 	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page\"$\n" +
@@ -898,12 +1712,66 @@ const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\x15ReplayWorkItemRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"D\n" +
 	"\x16ReplayWorkItemResponse\x12*\n" +
-	"\x04item\x18\x01 \x01(\v2\x16.workbench.v1.WorkItemR\x04item2\x8b\x03\n" +
+	"\x04item\x18\x01 \x01(\v2\x16.workbench.v1.WorkItemR\x04item\"8\n" +
+	"\x14StartWorkItemRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03bot\x18\x02 \x01(\tR\x03bot\"C\n" +
+	"\x15StartWorkItemResponse\x12*\n" +
+	"\x04item\x18\x01 \x01(\v2\x16.workbench.v1.WorkItemR\x04item\"9\n" +
+	"\x15AssignWorkItemRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03bot\x18\x02 \x01(\tR\x03bot\"D\n" +
+	"\x16AssignWorkItemResponse\x12*\n" +
+	"\x04item\x18\x01 \x01(\v2\x16.workbench.v1.WorkItemR\x04item\"?\n" +
+	"\x15IgnoreWorkItemRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"D\n" +
+	"\x16IgnoreWorkItemResponse\x12*\n" +
+	"\x04item\x18\x01 \x01(\v2\x16.workbench.v1.WorkItemR\x04item\"+\n" +
+	"\x19UndoIgnoreWorkItemRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"H\n" +
+	"\x1aUndoIgnoreWorkItemResponse\x12*\n" +
+	"\x04item\x18\x01 \x01(\v2\x16.workbench.v1.WorkItemR\x04item\"\xad\x01\n" +
+	"\x14BulkWorkItemsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x124\n" +
+	"\x06action\x18\x02 \x01(\x0e2\x1c.workbench.v1.WorkItemActionR\x06action\x12\x10\n" +
+	"\x03bot\x18\x03 \x01(\tR\x03bot\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12#\n" +
+	"\rconfirm_count\x18\x05 \x01(\x05R\fconfirmCount\";\n" +
+	"\x0fWorkItemProblem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xae\x01\n" +
+	"\x15BulkWorkItemsResponse\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x18\n" +
+	"\aapplied\x18\x02 \x01(\bR\aapplied\x12\x16\n" +
+	"\x06queued\x18\x03 \x01(\x05R\x06queued\x12\x12\n" +
+	"\x04done\x18\x04 \x01(\x05R\x04done\x129\n" +
+	"\bproblems\x18\x05 \x03(\v2\x1d.workbench.v1.WorkItemProblemR\bproblems\"|\n" +
+	"\x1cStartWaitingWorkItemsRequest\x12%\n" +
+	"\x0eintegration_id\x18\x01 \x01(\tR\rintegrationId\x12\x10\n" +
+	"\x03bot\x18\x02 \x01(\tR\x03bot\x12#\n" +
+	"\rconfirm_count\x18\x03 \x01(\x05R\fconfirmCount\"\xa2\x01\n" +
+	"\x1dStartWaitingWorkItemsResponse\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x18\n" +
+	"\aapplied\x18\x02 \x01(\bR\aapplied\x12\x16\n" +
+	"\x06queued\x18\x03 \x01(\x05R\x06queued\x129\n" +
+	"\bproblems\x18\x04 \x03(\v2\x1d.workbench.v1.WorkItemProblemR\bproblems*\x88\x01\n" +
+	"\x0eWorkItemAction\x12 \n" +
+	"\x1cWORK_ITEM_ACTION_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16WORK_ITEM_ACTION_START\x10\x01\x12\x1b\n" +
+	"\x17WORK_ITEM_ACTION_ASSIGN\x10\x02\x12\x1b\n" +
+	"\x17WORK_ITEM_ACTION_IGNORE\x10\x032\xd4\a\n" +
 	"\x0fWorkItemService\x12X\n" +
 	"\rListWorkItems\x12\".workbench.v1.ListWorkItemsRequest\x1a#.workbench.v1.ListWorkItemsResponse\x12R\n" +
 	"\vGetWorkItem\x12 .workbench.v1.GetWorkItemRequest\x1a!.workbench.v1.GetWorkItemResponse\x12m\n" +
 	"\x14ListRoutingDecisions\x12).workbench.v1.ListRoutingDecisionsRequest\x1a*.workbench.v1.ListRoutingDecisionsResponse\x12[\n" +
-	"\x0eReplayWorkItem\x12#.workbench.v1.ReplayWorkItemRequest\x1a$.workbench.v1.ReplayWorkItemResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x0eReplayWorkItem\x12#.workbench.v1.ReplayWorkItemRequest\x1a$.workbench.v1.ReplayWorkItemResponse\x12X\n" +
+	"\rStartWorkItem\x12\".workbench.v1.StartWorkItemRequest\x1a#.workbench.v1.StartWorkItemResponse\x12[\n" +
+	"\x0eAssignWorkItem\x12#.workbench.v1.AssignWorkItemRequest\x1a$.workbench.v1.AssignWorkItemResponse\x12[\n" +
+	"\x0eIgnoreWorkItem\x12#.workbench.v1.IgnoreWorkItemRequest\x1a$.workbench.v1.IgnoreWorkItemResponse\x12g\n" +
+	"\x12UndoIgnoreWorkItem\x12'.workbench.v1.UndoIgnoreWorkItemRequest\x1a(.workbench.v1.UndoIgnoreWorkItemResponse\x12X\n" +
+	"\rBulkWorkItems\x12\".workbench.v1.BulkWorkItemsRequest\x1a#.workbench.v1.BulkWorkItemsResponse\x12p\n" +
+	"\x15StartWaitingWorkItems\x12*.workbench.v1.StartWaitingWorkItemsRequest\x1a+.workbench.v1.StartWaitingWorkItemsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_ingest_proto_rawDescOnce sync.Once
@@ -917,50 +1785,84 @@ func file_workbench_v1_ingest_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_ingest_proto_rawDescData
 }
 
-var file_workbench_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_workbench_v1_ingest_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_workbench_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_workbench_v1_ingest_proto_goTypes = []any{
-	(*WorkItem)(nil),                     // 0: workbench.v1.WorkItem
-	(*RoutingDecision)(nil),              // 1: workbench.v1.RoutingDecision
-	(*ListWorkItemsRequest)(nil),         // 2: workbench.v1.ListWorkItemsRequest
-	(*ListWorkItemsResponse)(nil),        // 3: workbench.v1.ListWorkItemsResponse
-	(*GetWorkItemRequest)(nil),           // 4: workbench.v1.GetWorkItemRequest
-	(*GetWorkItemResponse)(nil),          // 5: workbench.v1.GetWorkItemResponse
-	(*ListRoutingDecisionsRequest)(nil),  // 6: workbench.v1.ListRoutingDecisionsRequest
-	(*ListRoutingDecisionsResponse)(nil), // 7: workbench.v1.ListRoutingDecisionsResponse
-	(*ReplayWorkItemRequest)(nil),        // 8: workbench.v1.ReplayWorkItemRequest
-	(*ReplayWorkItemResponse)(nil),       // 9: workbench.v1.ReplayWorkItemResponse
-	(*Person)(nil),                       // 10: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),        // 11: google.protobuf.Timestamp
-	(*PageRequest)(nil),                  // 12: workbench.v1.PageRequest
-	(*PageResponse)(nil),                 // 13: workbench.v1.PageResponse
+	(WorkItemAction)(0),                   // 0: workbench.v1.WorkItemAction
+	(*WorkItem)(nil),                      // 1: workbench.v1.WorkItem
+	(*RoutingDecision)(nil),               // 2: workbench.v1.RoutingDecision
+	(*ListWorkItemsRequest)(nil),          // 3: workbench.v1.ListWorkItemsRequest
+	(*ListWorkItemsResponse)(nil),         // 4: workbench.v1.ListWorkItemsResponse
+	(*GetWorkItemRequest)(nil),            // 5: workbench.v1.GetWorkItemRequest
+	(*GetWorkItemResponse)(nil),           // 6: workbench.v1.GetWorkItemResponse
+	(*ListRoutingDecisionsRequest)(nil),   // 7: workbench.v1.ListRoutingDecisionsRequest
+	(*ListRoutingDecisionsResponse)(nil),  // 8: workbench.v1.ListRoutingDecisionsResponse
+	(*ReplayWorkItemRequest)(nil),         // 9: workbench.v1.ReplayWorkItemRequest
+	(*ReplayWorkItemResponse)(nil),        // 10: workbench.v1.ReplayWorkItemResponse
+	(*StartWorkItemRequest)(nil),          // 11: workbench.v1.StartWorkItemRequest
+	(*StartWorkItemResponse)(nil),         // 12: workbench.v1.StartWorkItemResponse
+	(*AssignWorkItemRequest)(nil),         // 13: workbench.v1.AssignWorkItemRequest
+	(*AssignWorkItemResponse)(nil),        // 14: workbench.v1.AssignWorkItemResponse
+	(*IgnoreWorkItemRequest)(nil),         // 15: workbench.v1.IgnoreWorkItemRequest
+	(*IgnoreWorkItemResponse)(nil),        // 16: workbench.v1.IgnoreWorkItemResponse
+	(*UndoIgnoreWorkItemRequest)(nil),     // 17: workbench.v1.UndoIgnoreWorkItemRequest
+	(*UndoIgnoreWorkItemResponse)(nil),    // 18: workbench.v1.UndoIgnoreWorkItemResponse
+	(*BulkWorkItemsRequest)(nil),          // 19: workbench.v1.BulkWorkItemsRequest
+	(*WorkItemProblem)(nil),               // 20: workbench.v1.WorkItemProblem
+	(*BulkWorkItemsResponse)(nil),         // 21: workbench.v1.BulkWorkItemsResponse
+	(*StartWaitingWorkItemsRequest)(nil),  // 22: workbench.v1.StartWaitingWorkItemsRequest
+	(*StartWaitingWorkItemsResponse)(nil), // 23: workbench.v1.StartWaitingWorkItemsResponse
+	(*Person)(nil),                        // 24: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),         // 25: google.protobuf.Timestamp
+	(*PageRequest)(nil),                   // 26: workbench.v1.PageRequest
+	(*PageResponse)(nil),                  // 27: workbench.v1.PageResponse
 }
 var file_workbench_v1_ingest_proto_depIdxs = []int32{
-	10, // 0: workbench.v1.WorkItem.directed_by:type_name -> workbench.v1.Person
-	11, // 1: workbench.v1.WorkItem.received_at:type_name -> google.protobuf.Timestamp
-	11, // 2: workbench.v1.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
-	11, // 3: workbench.v1.RoutingDecision.decided_at:type_name -> google.protobuf.Timestamp
-	12, // 4: workbench.v1.ListWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
-	0,  // 5: workbench.v1.ListWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
-	13, // 6: workbench.v1.ListWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
-	0,  // 7: workbench.v1.GetWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 8: workbench.v1.GetWorkItemResponse.decisions:type_name -> workbench.v1.RoutingDecision
-	12, // 9: workbench.v1.ListRoutingDecisionsRequest.page:type_name -> workbench.v1.PageRequest
-	1,  // 10: workbench.v1.ListRoutingDecisionsResponse.decisions:type_name -> workbench.v1.RoutingDecision
-	13, // 11: workbench.v1.ListRoutingDecisionsResponse.page:type_name -> workbench.v1.PageResponse
-	0,  // 12: workbench.v1.ReplayWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	2,  // 13: workbench.v1.WorkItemService.ListWorkItems:input_type -> workbench.v1.ListWorkItemsRequest
-	4,  // 14: workbench.v1.WorkItemService.GetWorkItem:input_type -> workbench.v1.GetWorkItemRequest
-	6,  // 15: workbench.v1.WorkItemService.ListRoutingDecisions:input_type -> workbench.v1.ListRoutingDecisionsRequest
-	8,  // 16: workbench.v1.WorkItemService.ReplayWorkItem:input_type -> workbench.v1.ReplayWorkItemRequest
-	3,  // 17: workbench.v1.WorkItemService.ListWorkItems:output_type -> workbench.v1.ListWorkItemsResponse
-	5,  // 18: workbench.v1.WorkItemService.GetWorkItem:output_type -> workbench.v1.GetWorkItemResponse
-	7,  // 19: workbench.v1.WorkItemService.ListRoutingDecisions:output_type -> workbench.v1.ListRoutingDecisionsResponse
-	9,  // 20: workbench.v1.WorkItemService.ReplayWorkItem:output_type -> workbench.v1.ReplayWorkItemResponse
-	17, // [17:21] is the sub-list for method output_type
-	13, // [13:17] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	24, // 0: workbench.v1.WorkItem.directed_by:type_name -> workbench.v1.Person
+	25, // 1: workbench.v1.WorkItem.received_at:type_name -> google.protobuf.Timestamp
+	25, // 2: workbench.v1.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 3: workbench.v1.RoutingDecision.decided_at:type_name -> google.protobuf.Timestamp
+	26, // 4: workbench.v1.ListWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
+	1,  // 5: workbench.v1.ListWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
+	27, // 6: workbench.v1.ListWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
+	1,  // 7: workbench.v1.GetWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	2,  // 8: workbench.v1.GetWorkItemResponse.decisions:type_name -> workbench.v1.RoutingDecision
+	26, // 9: workbench.v1.ListRoutingDecisionsRequest.page:type_name -> workbench.v1.PageRequest
+	2,  // 10: workbench.v1.ListRoutingDecisionsResponse.decisions:type_name -> workbench.v1.RoutingDecision
+	27, // 11: workbench.v1.ListRoutingDecisionsResponse.page:type_name -> workbench.v1.PageResponse
+	1,  // 12: workbench.v1.ReplayWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 13: workbench.v1.StartWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 14: workbench.v1.AssignWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 15: workbench.v1.IgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 16: workbench.v1.UndoIgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	0,  // 17: workbench.v1.BulkWorkItemsRequest.action:type_name -> workbench.v1.WorkItemAction
+	20, // 18: workbench.v1.BulkWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
+	20, // 19: workbench.v1.StartWaitingWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
+	3,  // 20: workbench.v1.WorkItemService.ListWorkItems:input_type -> workbench.v1.ListWorkItemsRequest
+	5,  // 21: workbench.v1.WorkItemService.GetWorkItem:input_type -> workbench.v1.GetWorkItemRequest
+	7,  // 22: workbench.v1.WorkItemService.ListRoutingDecisions:input_type -> workbench.v1.ListRoutingDecisionsRequest
+	9,  // 23: workbench.v1.WorkItemService.ReplayWorkItem:input_type -> workbench.v1.ReplayWorkItemRequest
+	11, // 24: workbench.v1.WorkItemService.StartWorkItem:input_type -> workbench.v1.StartWorkItemRequest
+	13, // 25: workbench.v1.WorkItemService.AssignWorkItem:input_type -> workbench.v1.AssignWorkItemRequest
+	15, // 26: workbench.v1.WorkItemService.IgnoreWorkItem:input_type -> workbench.v1.IgnoreWorkItemRequest
+	17, // 27: workbench.v1.WorkItemService.UndoIgnoreWorkItem:input_type -> workbench.v1.UndoIgnoreWorkItemRequest
+	19, // 28: workbench.v1.WorkItemService.BulkWorkItems:input_type -> workbench.v1.BulkWorkItemsRequest
+	22, // 29: workbench.v1.WorkItemService.StartWaitingWorkItems:input_type -> workbench.v1.StartWaitingWorkItemsRequest
+	4,  // 30: workbench.v1.WorkItemService.ListWorkItems:output_type -> workbench.v1.ListWorkItemsResponse
+	6,  // 31: workbench.v1.WorkItemService.GetWorkItem:output_type -> workbench.v1.GetWorkItemResponse
+	8,  // 32: workbench.v1.WorkItemService.ListRoutingDecisions:output_type -> workbench.v1.ListRoutingDecisionsResponse
+	10, // 33: workbench.v1.WorkItemService.ReplayWorkItem:output_type -> workbench.v1.ReplayWorkItemResponse
+	12, // 34: workbench.v1.WorkItemService.StartWorkItem:output_type -> workbench.v1.StartWorkItemResponse
+	14, // 35: workbench.v1.WorkItemService.AssignWorkItem:output_type -> workbench.v1.AssignWorkItemResponse
+	16, // 36: workbench.v1.WorkItemService.IgnoreWorkItem:output_type -> workbench.v1.IgnoreWorkItemResponse
+	18, // 37: workbench.v1.WorkItemService.UndoIgnoreWorkItem:output_type -> workbench.v1.UndoIgnoreWorkItemResponse
+	21, // 38: workbench.v1.WorkItemService.BulkWorkItems:output_type -> workbench.v1.BulkWorkItemsResponse
+	23, // 39: workbench.v1.WorkItemService.StartWaitingWorkItems:output_type -> workbench.v1.StartWaitingWorkItemsResponse
+	30, // [30:40] is the sub-list for method output_type
+	20, // [20:30] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_ingest_proto_init() }
@@ -974,13 +1876,14 @@ func file_workbench_v1_ingest_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_ingest_proto_rawDesc), len(file_workbench_v1_ingest_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   10,
+			NumEnums:      1,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_workbench_v1_ingest_proto_goTypes,
 		DependencyIndexes: file_workbench_v1_ingest_proto_depIdxs,
+		EnumInfos:         file_workbench_v1_ingest_proto_enumTypes,
 		MessageInfos:      file_workbench_v1_ingest_proto_msgTypes,
 	}.Build()
 	File_workbench_v1_ingest_proto = out.File

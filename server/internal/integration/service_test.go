@@ -446,3 +446,38 @@ func TestSendSample(t *testing.T) {
 		t.Fatalf("disabled: %v", err)
 	}
 }
+
+// A default bot that cannot run cannot be chosen (ADR 0020 build step 2).
+func TestDefaultBotMustBeActive(t *testing.T) {
+	f := newFixture(t)
+	for _, b := range []store.Bot{
+		{Name: "drafty", CrewID: f.crew, Goal: "x", AgentRef: "crew-payments/x", Status: store.BotDraft, OwnerID: "mallory"},
+		{Name: "napping", CrewID: f.crew, Goal: "x", AgentRef: "crew-payments/x", Status: store.BotPaused, OwnerID: "mallory"},
+	} {
+		if _, err := f.s.CreateBot(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	url := "https://gitlab.example.com/platform/api"
+	_, _, err := f.svc.Create(ctx, maint, NewIntegration{Kind: KindGitLab, URL: url, CrewID: f.crew, DefaultBot: "drafty"})
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "the bot drafty is draft: activate it first") {
+		t.Fatalf("draft default bot: %v", err)
+	}
+	v, _, err := f.svc.Create(ctx, maint, NewIntegration{Kind: KindGitLab, URL: url, CrewID: f.crew, DefaultBot: "triage"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Update(ctx, maint, v.ID, []string{"default_bot"}, Update{DefaultBot: "napping"}); !errors.Is(err, ErrInvalid) ||
+		!strings.Contains(err.Error(), "the bot napping is paused: activate it first") {
+		t.Fatalf("paused default bot: %v", err)
+	}
+	// A default bot paused after it was chosen does not block other edits;
+	// routing says why its items wait.
+	b, _ := f.s.FindBot(ctx, f.crew, "triage")
+	if _, err := f.s.SetBotStatus(ctx, b.ID, []string{store.BotActive}, store.BotPaused); err != nil {
+		t.Fatal(err)
+	}
+	if uv, err := f.svc.Update(ctx, maint, v.ID, []string{"name", "default_bot"}, Update{Name: "API", DefaultBot: "triage"}); err != nil || uv.Name != "API" {
+		t.Fatalf("rename with a paused default bot: %+v %v", uv, err)
+	}
+}

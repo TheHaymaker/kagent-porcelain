@@ -61,7 +61,10 @@ func setupIngest(cfg *config.Config, db *store.Store, rec audit.Recorder, google
 	} else {
 		log.Warn("no routing rules: every work item stays unrouted")
 	}
-	in := &ingestion{consumer: c, receivers: &ingest.Receivers{Publisher: queue, Log: log}, workers: []manager.Runnable{c}, queue: queue}
+	// The dispatcher starts queued work (bulk starts, imported issues) at
+	// most ingest.DefaultMaxSessions sessions at a time per integration.
+	in := &ingestion{consumer: c, receivers: &ingest.Receivers{Publisher: queue, Log: log}, workers: []manager.Runnable{c, ingest.Dispatcher{Consumer: c}},
+		queue: queue}
 	r := in.receivers
 	var err error
 	secret := func(field, path string) []byte {

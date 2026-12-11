@@ -326,6 +326,10 @@ message ImportOpenIssuesResponse {
   Integration integration = 7;
   // New issues left for the next import (one import queues at most 500).
   int32 remaining = 8;
+  // Why the new items will wait for a person instead of going to a bot:
+  // the integration has no crew, no default bot, or a default bot that is
+  // not active. Empty when its default bot takes them (5 at a time).
+  string warning = 9;
 }
 
 message DeleteIntegrationRequest {

@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"errors"
+	"slices"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -9,6 +12,7 @@ import (
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
@@ -47,7 +51,7 @@ func (s *Server) ListWorkItems(ctx context.Context, req *wb.ListWorkItemsRequest
 	}
 	pg := page(req.GetPage())
 	items, err := s.Store.ListWorkItems(ctx, store.WorkItemFilter{Source: req.GetSource(), Status: req.GetStatus(), CrewID: req.GetCrewId(),
-		Bot: req.GetBot(), CrewIDs: scope}, pg)
+		Bot: req.GetBot(), IntegrationID: req.GetIntegrationId(), CrewIDs: scope}, pg)
 	if err != nil {
 		return nil, toStatus(err)
 	}
@@ -161,12 +165,157 @@ func (p people) workItem(w store.WorkItem) *wb.WorkItem {
 		Links: w.Links, Reporter: w.Reporter, DirectedBy: p.person(w.DirectedBy), Labels: w.Labels, Component: w.Component,
 		Project: w.Project, Pipeline: w.Pipeline, AlertName: w.AlertName, CrewId: w.CrewID, Bot: w.Bot, SessionId: w.SessionID,
 		Status: w.Status, Attempts: int32(w.Attempts), LastError: w.LastError, ReceivedAt: tsp(w.ReceivedAt), UpdatedAt: tsp(w.UpdatedAt),
-		DedupeKey: w.DedupeKey}
+		DedupeKey: w.DedupeKey, IntegrationId: w.IntegrationID, StartQueued: w.StartQueuedAt != nil}
 }
 
 func routingDecision(d store.RoutingDecision) *wb.RoutingDecision {
 	return &wb.RoutingDecision{Id: d.ID, WorkItemId: d.WorkItemID, DecidedAt: tsp(d.DecidedAt), RulesVersion: d.RulesVersion, Rule: d.Rule,
-		Outcome: d.Outcome, Bot: d.Bot, CrewId: d.CrewID, Reason: d.Reason, Replay: d.Replay}
+		Outcome: d.Outcome, Bot: d.Bot, CrewId: d.CrewID, Reason: d.Reason, Replay: d.Replay, Code: d.Code}
+}
+
+// itemActor is the signed-in person acting on work items. It fails when
+// ingestion, which carries the actions out, is off.
+func (s *Server) itemActor(ctx context.Context) (ingest.Actor, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return ingest.Actor{}, err
+	}
+	if s.Ingest == nil {
+		return ingest.Actor{}, status.Error(codes.FailedPrecondition, "ingestion is not configured")
+	}
+	name := c.Name
+	if name == "" {
+		name = c.Email
+	}
+	if name == "" {
+		name = personName(s.people(ctx, c.ID).person(c.ID))
+	}
+	surface := c.Surface
+	if surface == "" {
+		surface = "web"
+	}
+	return ingest.Actor{ID: c.ID, Name: name, Groups: c.Groups, Surface: surface, Platform: s.has(c, authz.PlatformEngineer)}, nil
+}
+
+func personName(p *wb.Person) string {
+	if p.GetDisplayName() != "" {
+		return p.GetDisplayName()
+	}
+	return p.GetEmail()
+}
+
+// workItemStatus maps the work item actions' errors to status codes, keeping
+// their messages, which are written for the person who will read them.
+func workItemStatus(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, store.ErrNotFound):
+		return status.Error(codes.NotFound, "not found")
+	case errors.Is(err, ingest.ErrPermission):
+		return status.Error(codes.PermissionDenied, err.Error())
+	case errors.Is(err, ingest.ErrInvalid):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, ingest.ErrConflict), errors.Is(err, ingest.ErrCountChanged), errors.Is(err, ingest.ErrStartFailed):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	}
+	return toStatus(err)
+}
+
+func (s *Server) directOne(ctx context.Context, id string, act ingest.Action) (*wb.WorkItem, error) {
+	a, err := s.itemActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if id == "" {
+		return nil, status.Error(codes.InvalidArgument, "id is required")
+	}
+	it, err := s.Ingest.Direct(ctx, a, id, act)
+	if err != nil {
+		return nil, workItemStatus(err)
+	}
+	return s.people(ctx, it.DirectedBy).workItem(it), nil
+}
+
+// StartWorkItem implements WorkItemService.
+func (s *Server) StartWorkItem(ctx context.Context, req *wb.StartWorkItemRequest) (*wb.StartWorkItemResponse, error) {
+	it, err := s.directOne(ctx, req.GetId(), ingest.Action{Kind: ingest.DirectStart, Bot: req.GetBot()})
+	if err != nil {
+		return nil, err
+	}
+	return &wb.StartWorkItemResponse{Item: it}, nil
+}
+
+// AssignWorkItem implements WorkItemService.
+func (s *Server) AssignWorkItem(ctx context.Context, req *wb.AssignWorkItemRequest) (*wb.AssignWorkItemResponse, error) {
+	it, err := s.directOne(ctx, req.GetId(), ingest.Action{Kind: ingest.DirectAssign, Bot: req.GetBot()})
+	if err != nil {
+		return nil, err
+	}
+	return &wb.AssignWorkItemResponse{Item: it}, nil
+}
+
+// IgnoreWorkItem implements WorkItemService.
+func (s *Server) IgnoreWorkItem(ctx context.Context, req *wb.IgnoreWorkItemRequest) (*wb.IgnoreWorkItemResponse, error) {
+	it, err := s.directOne(ctx, req.GetId(), ingest.Action{Kind: ingest.DirectIgnore, Reason: req.GetReason()})
+	if err != nil {
+		return nil, err
+	}
+	return &wb.IgnoreWorkItemResponse{Item: it}, nil
+}
+
+// UndoIgnoreWorkItem implements WorkItemService.
+func (s *Server) UndoIgnoreWorkItem(ctx context.Context, req *wb.UndoIgnoreWorkItemRequest) (*wb.UndoIgnoreWorkItemResponse, error) {
+	it, err := s.directOne(ctx, req.GetId(), ingest.Action{Kind: ingest.DirectUnignore})
+	if err != nil {
+		return nil, err
+	}
+	return &wb.UndoIgnoreWorkItemResponse{Item: it}, nil
+}
+
+var bulkActions = map[wb.WorkItemAction]string{wb.WorkItemAction_WORK_ITEM_ACTION_START: ingest.DirectStart,
+	wb.WorkItemAction_WORK_ITEM_ACTION_ASSIGN: ingest.DirectAssign, wb.WorkItemAction_WORK_ITEM_ACTION_IGNORE: ingest.DirectIgnore}
+
+func problems(m map[string]string) []*wb.WorkItemProblem {
+	out := make([]*wb.WorkItemProblem, 0, len(m))
+	for id, msg := range m {
+		out = append(out, &wb.WorkItemProblem{Id: id, Message: msg})
+	}
+	slices.SortFunc(out, func(a, b *wb.WorkItemProblem) int { return strings.Compare(a.Id, b.Id) })
+	return out
+}
+
+// BulkWorkItems implements WorkItemService.
+func (s *Server) BulkWorkItems(ctx context.Context, req *wb.BulkWorkItemsRequest) (*wb.BulkWorkItemsResponse, error) {
+	a, err := s.itemActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	kind, ok := bulkActions[req.GetAction()]
+	if !ok {
+		return nil, status.Error(codes.InvalidArgument, "choose start, assign or ignore")
+	}
+	r, err := s.Ingest.DirectMany(ctx, a, req.GetIds(), ingest.Action{Kind: kind, Bot: req.GetBot(), Reason: req.GetReason()},
+		int(req.GetConfirmCount()))
+	if err != nil {
+		return nil, workItemStatus(err)
+	}
+	return &wb.BulkWorkItemsResponse{Count: int32(r.Count), Applied: r.Applied, Queued: int32(r.Queued), Done: int32(r.Done),
+		Problems: problems(r.Problems)}, nil
+}
+
+// StartWaitingWorkItems implements WorkItemService.
+func (s *Server) StartWaitingWorkItems(ctx context.Context, req *wb.StartWaitingWorkItemsRequest) (*wb.StartWaitingWorkItemsResponse, error) {
+	a, err := s.itemActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	r, err := s.Ingest.StartWaiting(ctx, a, req.GetIntegrationId(), req.GetBot(), int(req.GetConfirmCount()))
+	if err != nil {
+		return nil, workItemStatus(err)
+	}
+	return &wb.StartWaitingWorkItemsResponse{Count: int32(r.Count), Applied: r.Applied, Queued: int32(r.Queued),
+		Problems: problems(r.Problems)}, nil
 }
 
 var _ wb.WorkItemServiceServer = (*Server)(nil)

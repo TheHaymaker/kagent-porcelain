@@ -52,6 +52,8 @@ export class OpsWorld {
   get crews(): Crew[] {
     return this.crewSource();
   }
+  /** An integration's routing settings, as the integrations mock (mock/integrations.ts) holds them. */
+  integrationSource: (id: string) => { id: string; name: string; crewId: string; defaultBot: string } | undefined = () => undefined;
   /** Runs before every board read; the preview's Verifier (mock/work.ts) moves along here. */
   beforeRead: (() => void) | undefined;
   bots: Bot[] = [];
@@ -87,7 +89,9 @@ export class OpsWorld {
    * integration's default bot when it has one, as the consumer would when no
    * rule claims it, and otherwise left unrouted.
    */
-  addSampleItem(init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body">): WorkItem {
+  addSampleItem(
+    init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body" | "integrationId">,
+  ): WorkItem {
     return this.addIntegrationItem(
       { ...init, labels: ["workbench-sample"], reporter: "workbench-sample", directedBy: this.world.me },
       { workbenchSample: true, dedupeKey: init.dedupeKey },
@@ -97,27 +101,52 @@ export class OpsWorld {
 
   /**
    * An open issue an integration imported (ImportOpenIssues): routed like the
-   * webhook delivery of its opening would be.
+   * webhook delivery of its opening would be, and waiting for a start slot.
    */
   addImportedItem(
-    init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body" | "labels" | "reporter">,
+    init: Pick<
+      WorkItem,
+      "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body" | "labels" | "reporter" | "integrationId"
+    >,
   ): WorkItem {
     return this.addIntegrationItem(init, { object_kind: "issue", workbenchImport: true, dedupeKey: init.dedupeKey }, "import");
   }
 
+  /**
+   * Where the integration fallback sends an item no rule claims, with its
+   * reason and code, as the consumer decides: its default bot when the bot
+   * is active, otherwise unrouted, saying which setting is missing.
+   */
+  integrationRoute(integrationId: string, crewId: string, defaultBot: string): { bot: string; code: string; reason: string } {
+    const name = this.integrationSource(integrationId)?.name ?? integrationId;
+    if (!crewId) return { bot: "", code: "integration.no_crew", reason: `no rule matched, and integration ${name} has no crew` };
+    if (!defaultBot) return { bot: "", code: "integration.no_default_bot", reason: `no rule matched, and integration ${name} has no default bot` };
+    const b = this.bots.find((x) => x.crewId === crewId && x.name === defaultBot && x.status !== BotStatus.RETIRED);
+    if (!b) return { bot: "", code: "integration.default_bot_inactive", reason: `no rule matched, and default bot ${defaultBot} of integration ${name} no longer exists in its crew` };
+    if (b.status !== BotStatus.ACTIVE)
+      return {
+        bot: "",
+        code: "integration.default_bot_inactive",
+        reason: `no rule matched, and default bot ${defaultBot} of integration ${name} is not active (it is ${BotStatus[b.status].toLowerCase()})`,
+      };
+    return { bot: defaultBot, code: "integration.default_bot", reason: `no rule matched; default bot ${defaultBot} of integration ${name} chosen` };
+  }
+
   private addIntegrationItem(
-    init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body"> &
+    init: Pick<WorkItem, "source" | "kind" | "state" | "externalId" | "dedupeKey" | "title" | "project" | "crewId" | "bot" | "body" | "integrationId"> &
       Partial<Pick<WorkItem, "labels" | "reporter" | "directedBy">>,
     raw: object,
     idTag: string,
   ): WorkItem {
     const id = `wi_${idTag}_${uuid().slice(0, 8)}`;
-    const routed = !!(init.crewId && init.bot);
+    const route = this.integrationRoute(init.integrationId, init.crewId, init.bot);
+    const routed = !!route.bot;
     const item = create(WorkItemSchema, {
       ...init,
       id,
       status: routed ? "routed" : "unrouted",
-      bot: routed ? init.bot : "",
+      bot: route.bot,
+      startQueued: routed && idTag === "import",
       attempts: 1,
       receivedAt: now(),
       updatedAt: now(),
@@ -130,11 +159,12 @@ export class OpsWorld {
         workItemId: id,
         decidedAt: now(),
         rulesVersion: "routes.yaml@7c41e2a",
-        rule: routed ? "integration" : "",
+        rule: routed ? `integration:${init.integrationId}` : "",
         outcome: routed ? "routed" : "unrouted",
         bot: item.bot,
         crewId: init.crewId,
-        reason: routed ? "No rule matched; the integration's default bot." : "No rule matched, and the integration has no default bot.",
+        reason: route.reason,
+        code: route.code,
       }),
     );
     this.changed();
@@ -742,6 +772,22 @@ function seedOps(ops: OpsWorld, world: World): void {
       raw: { type: "message", text: "<at>Workbench</at> can the lunch poll close at 2pm instead of 3pm?", channelData: { channel: { name: "finance-general" } } },
     }),
     item({
+      id: "wi_fin_240",
+      source: "jira",
+      kind: "issue",
+      state: "issue_created",
+      externalId: "FIN-240",
+      title: "Overdue reminders skip customers with a credit note",
+      body: "Customers with any open credit note get no reminder at all, even when they still owe money.",
+      links: ["https://acme.atlassian.net/browse/FIN-240"],
+      reporter: "Priya Shah",
+      crewId: "crew_finance",
+      integrationId: "int_fin_jira",
+      status: "unrouted",
+      minutesAgo: 40,
+      raw: { webhookEvent: "jira:issue_created", issue: { key: "FIN-240" } },
+    }),
+    item({
       id: "wi_pipe_48207",
       source: "gitlab",
       kind: "pipeline",
@@ -766,6 +812,16 @@ function seedOps(ops: OpsWorld, world: World): void {
     decision("wi_alert_latency", 140, "alert-payments", "routed", "oncall-investigator", "crew_payments", "Alert payments-latency-p95 maps to the on-call investigator."),
     decision("wi_alert_latency", 110, "alert-payments", "routed", "oncall-investigator", "crew_payments", "Replayed after the alert reopened.", true),
     decision("wi_teams_lunch", 60 * 6, "", "unrouted", "", "crew_finance", "No rule matches Teams messages in finance-general."),
+    create(RoutingDecisionSchema, {
+      id: uuid(),
+      workItemId: "wi_fin_240",
+      decidedAt: ago(40),
+      rulesVersion: "routes.yaml@7c41e2a",
+      outcome: "unrouted",
+      crewId: "crew_finance",
+      code: "integration.default_bot_inactive",
+      reason: "no rule matched, and default bot ticket-triager of integration FIN board is not active (it is paused)",
+    }),
     decision("wi_pipe_48207", 95, "ignore-feature-branches", "ignored", "", "crew_payments", "Pipelines on feature branches are left to their authors."),
   );
 
