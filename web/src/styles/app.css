@@ -248,9 +248,12 @@ legend { padding: 0; }
 /* ---------- Pages ---------- */
 .page { max-width: var(--content-max); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-12); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); align-content: start; }
 .page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+/* Titles and descriptions can carry IDs and URLs with no break in them. */
+.page-header > div { min-width: 0; }
+.page-header h1, .page-desc { overflow-wrap: anywhere; }
 .page-desc { margin-top: var(--space-1); color: var(--text-muted); max-width: 640px; }
 .page-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-.section { display: grid; gap: var(--space-3); align-content: start; }
+.section { display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; }
 .subhead { font-size: var(--text-md); margin-top: var(--space-2); }
 .back-link { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); text-decoration: none; color: var(--text-muted); width: fit-content; }
@@ -273,7 +276,8 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .app-icon-lg { width: 52px; height: 52px; border-radius: 12px; font-size: var(--text-xl); }
 .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--space-3); margin: 0; }
 .kv dt { font-size: var(--text-xs); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
-.kv dd { margin: 2px 0 0; font-weight: 600; }
+.kv > div { min-width: 0; }
+.kv dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .answer-q { display: block; font-size: var(--text-xs); opacity: 0.8; }
 .kv-row { grid-template-columns: repeat(auto-fit, minmax(120px, max-content)); column-gap: var(--space-8); }
 .toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
@@ -291,7 +295,9 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .lift { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: var(--text-sm); text-decoration: none; position: relative; z-index: 1; }
 .lift:hover { text-decoration: underline; }
 .stack { list-style: none; display: grid; gap: var(--space-3); }
-.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-6); align-items: start; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-6); align-items: start; }
+/* Grid items otherwise grow to their longest unbroken word and spill into the next column. */
+.detail-grid > * { min-width: 0; }
 
 /* Sign in */
 .signin { min-height: 100vh; display: grid; place-items: center; padding: var(--space-6); background: radial-gradient(1200px 600px at 50% -10%, var(--accent-soft), var(--bg)); }
@@ -394,6 +400,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .audit-dot { width: 12px; height: 12px; margin: 5px 0 0 4px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
 .audit-body { display: grid; gap: 2px; min-width: 0; }
 .audit-summary { font-weight: 600; }
+.audit-body p { overflow-wrap: anywhere; }
 .audit-links { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; margin-top: 2px; }
 .audit-type { color: var(--text-subtle); font-size: var(--text-xs); }
 
@@ -621,7 +628,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .bots-table td { white-space: normal; }
 .filters-check { align-self: flex-end; min-height: 40px; }
 .inline-h { display: inline; }
-.wi-body { white-space: pre-wrap; }
+.wi-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .bot-goal { font-size: var(--text-md); }
 .grant-list { list-style: none; display: grid; gap: var(--space-3); }
 .grant-server { font-weight: 600; font-size: var(--text-sm); }
