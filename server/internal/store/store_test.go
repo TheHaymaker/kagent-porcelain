@@ -224,6 +224,61 @@ func TestNotificationsDedupe(t *testing.T) {
 	}
 }
 
+func unreadTitles(t *testing.T, s *store.Store, person string) []string {
+	t.Helper()
+	list, unread, err := s.ListNotifications(ctx, person, true, store.Page{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unread != len(list) {
+		t.Fatalf("unread count %d, unread list %d", unread, len(list))
+	}
+	var out []string
+	for _, n := range list {
+		out = append(out, n.Title)
+	}
+	return out
+}
+
+// An "approval needed" notice stops asking once the approval is decided or
+// superseded, and a stale one from before (or for an approval that is gone)
+// is resolved when the bell next reads the list.
+func TestApprovalNoticesResolve(t *testing.T) {
+	s := testdb.New(t)
+	decided, _, _ := s.CreateApproval(ctx, pendingApproval("decided"))
+	old, _, _ := s.CreateApproval(ctx, pendingApproval("old"))
+	waiting, _, _ := s.CreateApproval(ctx, pendingApproval("waiting"))
+	notice := func(person, approvalID, title string) {
+		t.Helper()
+		if _, _, err := s.AddNotification(ctx, store.Notification{PersonID: person, Kind: "approval_needed", Title: title,
+			ApprovalID: approvalID, DedupeKey: "need:" + approvalID + title}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	notice("bob", decided.ID, "decide me")
+	notice("carol", decided.ID, "decide me")
+	notice("bob", old.ID, "superseded")
+	notice("bob", waiting.ID, "still waiting")
+	notice("bob", "apr_gone", "gone")
+	if _, _, err := s.AddNotification(ctx, store.Notification{PersonID: "bob", Kind: "task_finished", Title: "other kind", ApprovalID: decided.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := s.Decide(ctx, decided.ID, "bob", true, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SupersedePending(ctx, "task-1", "waiting"); err != nil {
+		t.Fatal(err)
+	}
+	got := unreadTitles(t, s, "bob")
+	if len(got) != 2 || got[0] != "other kind" || got[1] != "still waiting" {
+		t.Fatalf("bob's unread notices = %q, want the other kind and the one still waiting", got)
+	}
+	if got := unreadTitles(t, s, "carol"); len(got) != 0 {
+		t.Fatalf("carol's notice for the decided approval must be resolved too: %q", got)
+	}
+}
+
 func TestUsage(t *testing.T) {
 	s := testdb.New(t)
 	now := time.Now()

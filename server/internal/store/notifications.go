@@ -41,8 +41,25 @@ func (s *Store) AddNotification(ctx context.Context, n Notification) (Notificati
 	return n, true, nil
 }
 
-// ListNotifications lists a person's notifications, newest first, with their unread count.
+// approvalNeededKind is notify.ApprovalNeeded (store cannot import notify).
+const approvalNeededKind = "approval_needed"
+
+// resolveApprovalNotices is the statement that marks "approval needed"
+// notices read once their approval is no longer waiting. Its WHERE clause
+// continues with the notices to consider.
+const resolveApprovalNotices = `UPDATE notification n SET read = true
+	WHERE n.kind = '` + approvalNeededKind + `' AND n.approval_id <> '' AND NOT n.read AND `
+
+// ListNotifications lists a person's notifications, newest first, with their
+// unread count. "Approval needed" notices whose approval was decided,
+// superseded or is gone are marked read first, so the bell never asks for a
+// decision nobody can make any more; Decide and SupersedePending resolve them
+// as they happen, and this catches notices from before that, or any missed.
 func (s *Store) ListNotifications(ctx context.Context, personID string, unreadOnly bool, page Page) ([]Notification, int, error) {
+	if _, err := s.pool.Exec(ctx, resolveApprovalNotices+`n.person_id = $1
+		AND NOT EXISTS (SELECT 1 FROM approval a WHERE a.id = n.approval_id AND a.state = 'pending')`, personID); err != nil {
+		return nil, 0, err
+	}
 	rows, err := s.pool.Query(ctx, `SELECT id, person_id, kind, title, body, link, session_id, approval_id, app_id, dedupe_key, read, created_at
 		FROM notification WHERE person_id = $1 AND (NOT $2 OR NOT read) ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
 		personID, unreadOnly, page.limit(), page.Offset)

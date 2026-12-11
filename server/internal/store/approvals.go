@@ -195,10 +195,15 @@ func (s *Store) Decide(ctx context.Context, id, deciderID string, approved bool,
 	if err != nil {
 		return Approval{}, err
 	}
+	// The approval's "approval needed" notices are resolved in the same
+	// statement: nobody is asked for a decision already made.
 	a, err := scanApproval(s.pool.QueryRow(ctx, `
-		UPDATE approval SET state = $2, decided_by_id = $3, decisions = $4, reason = $5, decided_at = now()
-		WHERE id = $1 AND state = 'pending'
-		RETURNING `+approvalColumns, id, state, deciderID, d, reason))
+		WITH decided AS (
+			UPDATE approval SET state = $2, decided_by_id = $3, decisions = $4, reason = $5, decided_at = now()
+			WHERE id = $1 AND state = 'pending'
+			RETURNING `+approvalColumns+`
+		), resolved AS (`+resolveApprovalNotices+`n.approval_id IN (SELECT id FROM decided))
+		SELECT `+approvalColumns+` FROM decided`, id, state, deciderID, d, reason))
 	if err == ErrNotFound {
 		if _, getErr := s.GetApproval(ctx, id); getErr != nil {
 			return Approval{}, getErr
@@ -215,10 +220,15 @@ func (s *Store) MarkDelivered(ctx context.Context, id string) error {
 }
 
 // SupersedePending marks a task's pending approvals superseded, except the
-// one with keepFingerprint. It returns the approvals it changed.
+// one with keepFingerprint, and resolves their "approval needed" notices. It
+// returns the approvals it changed.
 func (s *Store) SupersedePending(ctx context.Context, taskID, keepFingerprint string) ([]Approval, error) {
-	return collectApprovals(s.pool.Query(ctx, `UPDATE approval SET state = 'superseded', decided_at = now()
-		WHERE task_id = $1 AND state = 'pending' AND fingerprint <> $2 RETURNING `+approvalColumns, taskID, keepFingerprint))
+	return collectApprovals(s.pool.Query(ctx, `
+		WITH superseded AS (
+			UPDATE approval SET state = 'superseded', decided_at = now()
+			WHERE task_id = $1 AND state = 'pending' AND fingerprint <> $2 RETURNING `+approvalColumns+`
+		), resolved AS (`+resolveApprovalNotices+`n.approval_id IN (SELECT id FROM superseded))
+		SELECT `+approvalColumns+` FROM superseded`, taskID, keepFingerprint))
 }
 
 // Reassign adds a named approver to a pending approval.
