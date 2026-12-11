@@ -8,6 +8,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { api } from "@/api/clients";
 import { setApiTransport } from "@/api/transport";
 import { StaticAuthProvider } from "@/auth/AuthContext";
 import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
@@ -291,7 +292,7 @@ describe("integration detail", () => {
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("goes to dependency-maintainer"));
     expect(await screen.findByText("Imported 4 open issues as new work items")).toBeInTheDocument();
     expect(screen.getByText(/1 confidential issue was skipped/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?source=gitlab");
+    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?integration=int_fin_gitlab");
 
     // Importing again adds nothing.
     fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
@@ -329,5 +330,46 @@ describe("integration detail", () => {
     );
     renderPage("/integrations/int_x", "requester", false);
     expect(await screen.findByText("Integrations aren't set up on this deployment")).toBeInTheDocument();
+  });
+});
+
+describe("default bot (ADR 0020 build step 2)", () => {
+  it("shows each bot's status, keeps inactive ones out of reach, and activates one inline", async () => {
+    renderPage("/integrations/int_fin_gitlab");
+    expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit finance/invoice-reminders", hidden: true });
+    const paused = await within(dialog).findByRole("option", { name: "Ticket triager (paused: activate it first)", hidden: true });
+    expect(paused).toBeDisabled();
+    expect(within(dialog).getByRole("option", { name: "Dependency maintainer (active)", hidden: true })).not.toBeDisabled();
+    // Ava owns ticket-triager, so she may activate it from here.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Activate ticket-triager", hidden: true }));
+    await waitFor(() => expect(within(dialog).getByLabelText("Default bot (optional)")).toHaveValue("ticket-triager"));
+    expect(await within(dialog).findByRole("option", { name: "Ticket triager (active)", hidden: true })).not.toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save", hidden: true }));
+    expect(await screen.findByText("ticket-triager")).toBeInTheDocument();
+  });
+
+  it("is refused by the server when the bot is not active", async () => {
+    renderPage("/integrations/int_fin_gitlab");
+    expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
+    await expect(api.integrations.updateIntegration({ id: "int_fin_gitlab", updateMask: ["default_bot"], defaultBot: "ticket-triager" })).rejects.toThrow(
+      /activate it first/,
+    );
+  });
+
+  it("warns on import when the items will wait for a person", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage("/integrations/int_fin_gitlab");
+    expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
+    await api.integrations.updateIntegration({ id: "int_fin_gitlab", updateMask: ["default_bot"], defaultBot: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("These 4 issues will wait on Work items until you choose a default bot or start them by hand.");
+    expect(screen.getByRole("link", { name: "See the waiting items" })).toHaveAttribute("href", "/work-items?integration=int_fin_gitlab");
+    const waiting = (await api.workItems.listWorkItems({ integrationId: "int_fin_gitlab" })).items;
+    expect(waiting).toHaveLength(4);
+    expect(waiting.every((w) => w.status === "unrouted")).toBe(true);
+    const { decisions } = await api.workItems.getWorkItem({ id: waiting[0]!.id });
+    expect(decisions[0]?.code).toBe("integration.no_default_bot");
   });
 });

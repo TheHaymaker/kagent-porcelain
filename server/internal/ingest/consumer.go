@@ -54,6 +54,12 @@ type Consumer struct {
 	// MaxAttempts marks an item failed after this many failed starts, and
 	// stops redelivery. Default 10.
 	MaxAttempts int
+	// Refused, when set, says a start error is a refusal for a known reason
+	// (a run cap, a spent budget) rather than trouble that may pass. Such an
+	// item is not retried: it fails at once, with the reason as its last
+	// error, and waits for a person. Errors wrapping ErrStartRefused count
+	// as refusals without it.
+	Refused func(error) bool
 	// MaxSessions is how many sessions queued starts may run at a time per
 	// integration; default DefaultMaxSessions.
 	MaxSessions int
@@ -326,7 +332,7 @@ func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, g
 			maxAttempts = 10
 		}
 		status := store.WorkRouted
-		final := giveUp || rec.Attempts+1 >= maxAttempts
+		final := giveUp || c.refused(err) || rec.Attempts+1 >= maxAttempts
 		if final {
 			status = store.WorkFailed
 		}
@@ -365,6 +371,14 @@ func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, g
 			Detail: c.detail(rec, map[string]any{"resumed": res.Resumed})})
 	}
 	return rec, nil
+}
+
+// ErrStartRefused marks a start the bot side refused for a known reason;
+// see Consumer.Refused.
+var ErrStartRefused = errors.New("start refused")
+
+func (c *Consumer) refused(err error) bool {
+	return errors.Is(err, ErrStartRefused) || (c.Refused != nil && c.Refused(err))
 }
 
 func (c *Consumer) detail(rec store.WorkItem, extra map[string]any) map[string]any {

@@ -422,3 +422,28 @@ func TestQueuedStartRetriesWhenThePoolIsWaking(t *testing.T) {
 		t.Fatalf("next pass: %d %v", n, err)
 	}
 }
+
+// A start refused for a known reason is not retried: the item fails at once
+// with the reason and waits for a person, and holds no slot.
+func TestRefusedStartWaitsForAPerson(t *testing.T) {
+	f := newDirectFixture(t, "triage")
+	ctx := context.Background()
+	capped := errors.New("run cap reached for this merge request")
+	f.c.Refused = func(err error) bool { return errors.Is(err, capped) }
+	f.st.err = capped
+	it := f.issues(t, 1, false)[0]
+	if it.Status != store.WorkFailed || it.LastError != capped.Error() || it.Attempts != 1 {
+		t.Fatalf("refused webhook start %+v", it)
+	}
+	f.st.err = fmt.Errorf("%w: crew budget spent", ErrStartRefused)
+	items := f.issues(t, 2, true)
+	if n, err := f.c.Dispatch(ctx); err != nil || n != 0 {
+		t.Fatalf("dispatch %d %v", n, err)
+	}
+	for _, it := range items {
+		got, _ := f.s.GetWorkItem(ctx, it.ID)
+		if got.Status != store.WorkFailed || got.StartQueuedAt != nil || !strings.Contains(got.LastError, "crew budget spent") {
+			t.Fatalf("refused queued start %+v", got)
+		}
+	}
+}
