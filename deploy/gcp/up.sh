@@ -46,6 +46,9 @@
 #   up.sh pause | resume   scale the workload pool to 0 / back by hand
 #   up.sh all        every phase in order
 #   up.sh status     what is running
+#   up.sh backup     pg_dumpall of kagent's bundled PostgreSQL, gzipped, to
+#                    gs://<project>-workbench-backups (private, versioned),
+#                    then read back and checked; run before workbench
 #   up.sh down       delete the cluster (the registry and images stay)
 #
 # Every phase is safe to re-run. Settings come from the environment:
@@ -1875,6 +1878,47 @@ for c, m, n in rows[:15]:
   kubectl top pods -A --sort-by=cpu 2>/dev/null | head -15 || true
 }
 
+# phase_backup dumps every database in kagent's bundled PostgreSQL (roles
+# included) to a private, versioned bucket in the project, then reads the
+# object back and checks it: gzip intact, pg_dumpall's closing line present.
+# The dump is never printed.
+phase_backup() {
+  kubeconfig
+  local bucket="gs://${PROJECT_ID}-workbench-backups"
+  local obj; obj="$bucket/postgres/kagent-postgresql-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database -o name 2>/dev/null | head -1)
+  [[ -n $pg ]] || pg=$(kubectl -n "$NAMESPACE" get pod -o name | grep postgresql | head -1)
+  [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
+
+  say "Backup bucket $bucket"
+  gcloud storage buckets describe "$bucket" >/dev/null 2>&1 ||
+    gcloud storage buckets create "$bucket" --project "$PROJECT_ID" --location "$REGION" \
+      --uniform-bucket-level-access --public-access-prevention
+  gcloud storage buckets update "$bucket" --versioning >/dev/null
+
+  say "Dumping ${pg#pod/} (pg_dumpall)"
+  local tmp; tmp=$(mktemp -d); chmod 700 "$tmp"
+  trap 'rm -rf "$tmp"' RETURN
+  kubectl -n "$NAMESPACE" exec "$pg" -c postgresql -- sh -c 'pg_dumpall -U "$POSTGRES_USER"' \
+    | gzip -9 > "$tmp/dump.sql.gz" || die "pg_dumpall failed"
+  gcloud storage cp --quiet "$tmp/dump.sql.gz" "$obj"
+
+  say "Reading the backup back"
+  gcloud storage cp --quiet "$obj" "$tmp/check.sql.gz"
+  cmp -s "$tmp/dump.sql.gz" "$tmp/check.sql.gz" || die "the stored backup differs from the dump"
+  gzip -t "$tmp/check.sql.gz" || die "the stored backup is not valid gzip"
+  local bytes lines dbs
+  bytes=$(gzip -dc "$tmp/check.sql.gz" | wc -c)
+  lines=$(gzip -dc "$tmp/check.sql.gz" | wc -l)
+  dbs=$(gzip -dc "$tmp/check.sql.gz" | grep -c '^\\connect ' || true)
+  [[ $(gzip -dc "$tmp/check.sql.gz" | tail -5) == *"PostgreSQL database cluster dump complete"* ]] \
+    || die "the backup does not end with pg_dumpall's closing line"
+  (( bytes > 0 )) || die "the backup is empty"
+  echo "  $obj"
+  echo "  $(stat -c %s "$tmp/check.sql.gz") bytes gzipped, $bytes bytes / $lines lines of SQL, $dbs databases"
+  gcloud storage objects describe "$obj" --format='value(generation,md5_hash)' | sed 's/^/  generation, md5: /'
+}
+
 phase_down() {
   say "Deleting cluster $CLUSTER (images and the registry stay)"
   gc container clusters delete "$CLUSTER" --zone "$ZONE"
@@ -1905,6 +1949,7 @@ case ${1:-} in
   pause) phase_pause ;;
   resume) phase_resume ;;
   status) phase_status ;;
+  backup) phase_backup ;;
   down) phase_down ;;
   *) sed -n '2,58p' "$0"; exit 2 ;;
 esac

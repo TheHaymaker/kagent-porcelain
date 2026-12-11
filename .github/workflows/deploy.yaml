@@ -8,7 +8,7 @@ on:
       phase:
         description: up.sh phase
         type: choice
-        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, tools, platform, gateway, builder, web-check, tools-check, expose, unexpose, resize, pause, resume, all, status, down]
+        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, tools, platform, gateway, builder, web-check, tools-check, expose, unexpose, resize, pause, resume, all, status, backup, down]
         default: check
       project_id:
         description: GCP project
@@ -122,8 +122,10 @@ jobs:
           # Optional. A separate project for crews' service accounts (ADR 0007).
           CREW_PROJECT: ${{ vars.CREW_PROJECT }}
           # Optional. The Library's GitOps project (ADR 0012), as gitlab-setup
-          # prints it (<group>/crews-gitops); without it installs are off.
-          GITLAB_GITOPS_PROJECT: ${{ vars.GITLAB_GITOPS_PROJECT }}
+          # prints it (<group>/crews-gitops); without it installs are off. The
+          # fallback is the project gitlab-setup created for this test project;
+          # a variable overrides it.
+          GITLAB_GITOPS_PROJECT: ${{ vars.GITLAB_GITOPS_PROJECT || 'thehaymaker-workbench/crews-gitops' }}
           # Optional. The CLI's OAuth client, a "TVs and Limited Input" client,
           # so `wb login` works (ADR 0014); its secret is masked.
           WORKBENCH_CLI_CLIENT_ID: ${{ vars.WORKBENCH_CLI_CLIENT_ID }}
