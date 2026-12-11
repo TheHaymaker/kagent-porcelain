@@ -1071,6 +1071,12 @@ for r in json.load(sys.stdin)["items"]:
     say "Public address"
     echo "  https://$EXPOSE_HOST"
     gc compute ssl-certificates list --format 'table(name,managed.status,managed.domainStatus)' 2>/dev/null || true
+    gc compute backend-services list --global --format 'table(name,securityPolicy.basename())' 2>/dev/null || true
+    gc compute security-policies rules describe 1000 --security-policy workbench-allowlist \
+      --format 'value(match.config.srcIpRanges.len())' 2>/dev/null | sed 's/^/  allowlist ranges: /' || true
+    gc compute security-policies rules describe 1000 --security-policy workbench-allowlist \
+      --format 'value(match.config.srcIpRanges)' 2>/dev/null | tr ';,' '\n\n' | grep -cE '^0\.0\.0\.0/0$|^::/0$' \
+      | sed 's/^/  ranges open to everyone: /' || true
     curl -sS -m 20 -o /dev/null -w '  /hooks/ingest/gitlab unsigned POST -> HTTP %{http_code} (expect 401/403)\n' -X POST "https://$EXPOSE_HOST/hooks/ingest/gitlab" 2>&1 || true
     curl -sS -m 20 -o /dev/null -w '  / from this runner -> HTTP %{http_code} (403 if the runner is outside the allowlist)\n' "https://$EXPOSE_HOST/" 2>&1 || true
   fi
