@@ -2498,6 +2498,49 @@ print("  posted note %s by %s (bot: %s) at %s" % (n["id"], n["author"]["username
 PYC
 }
 
+# phase_gitlab_ci_watcher_mrs lists (gitlab-ci-watcher-mr-list) or closes
+# (gitlab-ci-watcher-mr-close) the draft merge requests !12 to !15 that the
+# E2E crew's CI watcher opened in the loop set off by closing !2 to !11.
+# Only an open draft MR with one of those numbers, authored by the token's
+# account, from a bot/ci-watcher/ branch, is closed; never !1. Branches
+# are kept.
+phase_gitlab_ci_watcher_mrs() {
+  [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set"
+  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+  say "CI watcher loop merge requests on $GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample} (${CLEANUP:-list})"
+  CLEANUP=${CLEANUP:-list} IIDS=${LOOP_MR_IIDS:-12 13 14 15} GITLAB_PROJECT="$GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}" python3 - <<'PYW'
+import json, os, urllib.parse, urllib.request
+base = os.environ.get("GITLAB_BASE_URL", "https://gitlab.com").rstrip("/") + "/api/v4"
+proj = urllib.parse.quote(os.environ["GITLAB_PROJECT"], safe="")
+hdr = {"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"], "Content-Type": "application/json"}
+close = os.environ["CLEANUP"] == "close"
+iids = {int(x) for x in os.environ["IIDS"].split()} - {1}
+def call(method, path, data=None):
+    req = urllib.request.Request(base + path, method=method, headers=hdr,
+                                 data=json.dumps(data).encode() if data is not None else None)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        b = r.read()
+        return json.loads(b) if b else None
+me = call("GET", "/user")["username"]
+mrs = call("GET", f"/projects/{proj}/merge_requests?state=opened&per_page=100&order_by=created_at&sort=asc")
+def ok(m):
+    return (m["iid"] in iids and m["draft"] and m["author"]["username"] == me
+            and m["source_branch"].startswith("bot/ci-watcher/"))
+pick = [m for m in mrs if ok(m)]
+print("  open MRs: %d; to close: %s" % (len(mrs), ", ".join("!%d" % m["iid"] for m in pick) or "none"))
+for m in mrs:
+    print("    %s !%d draft=%s %s | %s -> %s | by %s | %s" % ("CLOSE" if m in pick else "keep ", m["iid"], m["draft"], m["title"][:60],
+          m["source_branch"], m["target_branch"], m["author"]["username"], m["created_at"][:16]))
+missing = sorted(iids - {m["iid"] for m in pick})
+if missing:
+    print("  not closing (not open, or not a CI watcher draft by %s): %s" % (me, ", ".join("!%d" % i for i in missing)))
+if close:
+    for m in pick:
+        call("PUT", f"/projects/{proj}/merge_requests/{m['iid']}", {"state_event": "close"})
+        print("  closed !%d (branch %s kept)" % (m["iid"], m["source_branch"]))
+PYW
+}
+
 # phase_gitlab_ci_fix_cleanup lists (CLEANUP=list, the default) or closes
 # (gitlab-ci-fix-close) the draft merge requests the CI watcher loop opened
 # on workbench-sample from bot/ci-fix/* branches, and deletes those
@@ -3500,6 +3543,8 @@ case ${1:-} in
   gitlab-mr-comment) phase_gitlab_mr_comment ;;
   gitlab-ci-fix-list) phase_gitlab_ci_fix_cleanup ;;
   gitlab-ci-fix-close) CLEANUP=close phase_gitlab_ci_fix_cleanup ;;
+  gitlab-ci-watcher-mr-list) phase_gitlab_ci_watcher_mrs ;;
+  gitlab-ci-watcher-mr-close) CLEANUP=close phase_gitlab_ci_watcher_mrs ;;
   e2e-bot-show) phase_e2e_bots_show ;;
   e2e-bot-refresh) phase_e2e_bots_refresh ;;
   e2e-ci-watcher-pause) phase_e2e_ci_watcher_status paused "stop the CI fix loop from closed merge requests until closed and merged ones are ignored" ;;
