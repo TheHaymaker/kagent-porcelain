@@ -36,6 +36,10 @@ CANDIDATES = [
     ("gemini", "google", "gemini-3-flash", "gemini", "global"),
     ("gemini", "google", "gemini-3-pro", "gemini", "global"),
     ("gemini", "google", "gemini-3-pro-preview", "gemini", "global"),
+    ("gemini", "google", "gemini-3-flash-preview", "gemini", "global"),
+    ("gemini", "google", "gemini-3.1-pro-preview", "gemini", "global"),
+    ("gemini", "google", "gemini-3.1-flash", "gemini", "global"),
+    ("gemini", "google", "gemini-3.1-flash-lite", "gemini", "global"),
     ("gemini", "google", "gemini-4-hydrogen", "gemini", "global"),
     ("gemini", "google", "gemini-4-neon", "gemini", "global"),
     ("gemini", "google", "gemini-4-carbon", "gemini", "global"),
@@ -79,11 +83,12 @@ def host(loc):
     return "aiplatform.googleapis.com" if loc == "global" else f"{loc}-aiplatform.googleapis.com"
 
 
-def request(method, url, body=None):
+def request(method, url, body=None, bill=True):
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method, headers={
-        "Authorization": "Bearer " + TOKEN, "Content-Type": "application/json",
-        "x-goog-user-project": PROJECT})
+    headers = {"Authorization": "Bearer " + TOKEN, "Content-Type": "application/json"}
+    if bill:
+        headers["x-goog-user-project"] = PROJECT
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return r.status, r.read()
@@ -105,7 +110,7 @@ def reason(code, raw):
 
 
 def catalogue(pub, model):
-    code, raw = request("GET", f"https://aiplatform.googleapis.com/v1beta1/publishers/{pub}/models/{model}")
+    code, raw = request("GET", f"https://aiplatform.googleapis.com/v1beta1/publishers/{pub}/models/{model}", bill=False)
     if code == 200:
         d = json.loads(raw)
         stage = d.get("launchStage", "")
@@ -176,8 +181,8 @@ def main():
         print(f"         price:     {price(pub, model, family)}")
     # What Model Garden lists from partner and open publishers, so a model
     # missing from the candidates above still shows up.
-    for pub in ("anthropic", "moonshotai", "deepseek-ai", "qwen", "meta", "mistralai", "openai", "zai-org", "minimaxai"):
-        code, raw = request("GET", f"https://aiplatform.googleapis.com/v1beta1/publishers/{pub}/models?pageSize=100")
+    for pub in ("google", "anthropic", "moonshotai", "deepseek-ai", "qwen", "meta", "mistralai", "openai", "zai-org", "minimaxai"):
+        code, raw = request("GET", f"https://aiplatform.googleapis.com/v1beta1/publishers/{pub}/models?pageSize=100", bill=False)
         if code != 200:
             print(f"  catalogue {pub}: {reason(code, raw)}")
             continue
