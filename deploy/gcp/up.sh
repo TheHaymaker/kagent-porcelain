@@ -2091,7 +2091,11 @@ SQL
   for id in $ids; do
     say "GitLab integration $id"
     kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -v id="$1"' sh "$id" <<'SQL' | sed 's/^/  /' || true
-select 'name=' || name, 'target=' || target, 'status=' || status from workbench.integration where id = :'id';
+select 'name=' || i.name, 'target=' || i.target, 'status=' || i.status, 'webhook=' || i.webhook_mode,
+       'default_bot=' || coalesce(nullif(i.default_bot, ''), '(none)'), 'crew=' || coalesce(c.name, '(none)')
+  from workbench.integration i left join workbench.crew c on c.id = i.crew_id where i.id = :'id';
+select '  bot ' || b.name || ' ' || b.status || ' agent=' || b.agent_ref
+  from workbench.bot b join workbench.integration i on i.crew_id = b.crew_id where i.id = :'id' order by b.name;
 SQL
     kubectl -n "$NAMESPACE" exec deploy/kagent-controller -- /app --check-integration-access="$id" 2>&1 | sed 's/^/  /' || rc=1
   done
