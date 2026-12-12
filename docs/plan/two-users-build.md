@@ -17,11 +17,14 @@ titles ("P1.3: Start, Assign, Ignore on one item").
   - no restore over, or deletion of, kagent's data;
   - no Debian pgvector image;
   - leave PR #1 alone.
-- Screens: the designs are in the canvas "Workbench screens for makers and
-  engineers" (ADR 0021, Screens). A UI task names its screen and the parts
-  it needs. Build with `web/src/styles/tokens.css` and the existing
-  `AppShell`. Where the canvas has no screen for a task, the task says
-  "needs design".
+- Screens: Brett's design set (12 Dec 2026) is the source of truth: 20
+  screens and `workbench_design_system.md`, in the design artifact under
+  `project/design/` (its README maps each file). Where it differs from the
+  earlier canvas screens M0–E5, his files win. A UI task names its screen
+  file and the parts it needs. Names, offices and figures in the screens
+  are sample data: they set no live budget, cap or name. Where no screen
+  exists for a task, the task says "needs design". See "Design set" below
+  for the map and the decisions the screens raise.
 
 ### What the UI can reuse, and what is new
 
@@ -65,6 +68,7 @@ them. Budgets only notify (`server/internal/usage/usage.go:74-125`).
 | P0.9 | What this project can call on Vertex AI. `up.sh vertex-models` (PR #20) runs from the gateway's pod with its identity: Model Garden entry, one request capped at one output token, LiteLLM's price. A Google One / Google AI subscription plays no part: it covers the Gemini app and AI Studio, not server-side API calls. Result (2026-12-12), USD per 1M tokens in / out: **answer today**: Gemini 4 Hydrogen 1.50/7.50, Neon 3.00/15.00, Carbon and Argon 4.00/20.00; Gemini 3.5 Flash 1.50/9.00, 3.5 Flash Lite 0.30/2.50, 3.7 and 3.8 Flash 0.75/3.75, 3.1 Flash Lite, 3.1 Pro (preview) and 3 Flash (preview, today's agents' model); gpt-oss-120b 0.09/0.36. **Listed, not called** (each call makes an image): Nano Banana 3 and 2.1 $0.034 per image, Gemini 3.1 Flash Image $0.067, Gemini 3 Pro Image $0.134. **Need Brett**: Claude Opus, Sonnet and Haiku 5.5 (4.00/20.00, 2.00/10.00, 0.10/0.50) are refused for quota (zero requests per base model); Claude Fable 5.2 (8.00/40.00) needs data sharing with Anthropic turned on; Kimi K2 Thinking (0.60/2.50), DeepSeek, Qwen, Llama, GLM, MiniMax and Mistral answer "not found or no access" until enabled in Model Garden. **Not callable**: Gemini 2.5 on the global endpoint (the gateway's `gemini-2.5-flash` uses the regional one) and the gateway's `gemini-3-flash` alias (no such model; remove it). | `deploy/model/vertex_models.py`, `deploy/gcp/up.sh` (`phase_vertex_models`) | Done when PR #20 merges; rerun after each of Brett's steps below. | done, pending merge |
 | P0.10 | A short list of models through the gateway, each priced so budgets stop it, with a gateway ModelConfig per entry in kagent's and every crew's namespace. Gemini: `gemini-3.8-flash` (bots' and helpers' default, replacing the preview `gemini-3-flash-preview`), `gemini-3.5-flash-lite` (Triage, lessons merging, cheap passes), `gemini-4-neon` (builder and reviews). Open: `gpt-oss-120b-maas` (cheap third family for the Review panel, works now). Image: Nano Banana 3 (`gemini-nano-banana-3`) for the Designer, behind a per-image price. After Brett's steps: `claude-sonnet-5-5` (reviews and the Implementer), `claude-haiku-5-5` (cheap Claude passes), and Kimi K2 Thinking (`kimi-k2-thinking-maas`, second open family). Each alias is added only once `vertex-models` shows it answering. | `agents/model-gateway/litellm-config.yaml`, `deploy/model/`, `server/internal/crew/provision.go`, `deploy/gcp/up.sh` | CI "Model gateway" green (every alias served). Live: features-check lists a metered ModelConfig per entry, and one call to each answers through a crew key. | todo |
 | P0.11 | Pick a bot's model family. The bot form and Bot detail offer the crew's allowed ModelConfigs (ADR 0019 decisions 3–4); the server refuses one the crew does not allow. Bot detail shows the model beside spend. | `server/internal/bot/definition.go`, `server/internal/crew/ceiling.go`, `web/src/pages/BotDetailPage.tsx`, `web/src/pages/BotsPage.tsx` | Definition test refuses a disallowed model; web test. Live: the MR reviewer runs on a non-default family. | todo |
+| P0.12 | Screen "Usage" (`usage_crew_budgets.html`): crew budget card, the person's maker budget card, per-bot spend bars (with caps if Brett chooses them, see open points), and gateway sessions with their surface (web, chat, `/mcp`, `wb`). Usage rows gain `surface`. | `server/internal/usage/`, `server/internal/store/usage.go`, `proto/workbench/v1/usage.proto`, `web/src/pages/UsagePage.tsx` | API and web tests. Live: a builder chat and a bot run show with their surfaces. | todo |
 
 ## Phase 1: factory basics
 
@@ -96,11 +100,13 @@ on 20 issues). **Needs screen designs:** P1.15 Inbox and P1.16 Bot detail
 | P1.12 | Label filter per integration, set by maintainers (decision 17). Unmatched items are stored but not routed. | `server/internal/ingest/consumer.go`, `server/internal/integration/service.go`, `server/migrations/` | Consumer test. Live: an issue without the label stays unrouted, with the reason "filtered by label". | done, pending deploy |
 | P1.13 | CI watcher: at most two fix attempts per MR, counted on the server. The ticket-triager seed retires. | `agents/bots/prompts/ci-watcher.md`, `server/internal/bot/runs.go`, `agents/bots/seeds/ticket-triager.bot.yaml` | Test that a third attempt is refused. | todo |
 | P1.14 | Factory run on workbench-sample, end to end: Triage as default bot on the E2E crew, the Implementer and MR reviewer active, then import. | No code; setup on the live Workbench | Live: an imported issue → Triage handoff → Implementer draft MR → checks and an MR review comment. | todo |
-| P1.15 | Screen "Inbox" on `/work-items` (its nav label and route rename land in P2.13). Parts: four stat cards (With a bot, Waiting for a person, Draft MRs to review, Ignored), filter pills, the bulk bar ("Send to Triage", "Ignore"), rows with the reason line, a status chip, and progress text or Start/Assign/Ignore, Undo on ignored rows, and the Triage comment preview. | `web/src/pages/WorkItemsPage.tsx`, `web/src/ui/` (bulk bar, filter pills) | Web tests for selection and bulk. Live: matches the canvas. | done, pending deploy |
-| P1.16 | Screen "Bot detail (Implementer)". Parts: dial tiles (radio group with the crew ceiling), the "Takes work from" card, Recent work, and a side column with spend (Meter), skills chips and granted tools. | `web/src/pages/BotDetailPage.tsx`, `web/src/ui/` (dial tiles) | Web tests. Needs Brett: the canvas shows "the bot's limit", but only crew limits exist (see open points). | done, pending deploy |
+| P1.15 | Screen "Inbox" (`shared_board_inbox.html` refines it: MR link and CI fix count per item, "Start with bot"; follow-up in P1.21) on `/work-items` (its nav label and route rename land in P2.13). Parts: four stat cards (With a bot, Waiting for a person, Draft MRs to review, Ignored), filter pills, the bulk bar ("Send to Triage", "Ignore"), rows with the reason line, a status chip, and progress text or Start/Assign/Ignore, Undo on ignored rows, and the Triage comment preview. | `web/src/pages/WorkItemsPage.tsx`, `web/src/ui/` (bulk bar, filter pills) | Web tests for selection and bulk. Live: matches the canvas. | done, pending deploy |
+| P1.16 | Screen "Bot detail (Implementer)" (`implementer_bot.html`: Pause bot, spend against a cap). Parts: dial tiles (radio group with the crew ceiling), the "Takes work from" card, Recent work, and a side column with spend (Meter), skills chips and granted tools. | `web/src/pages/BotDetailPage.tsx`, `web/src/ui/` (dial tiles) | Web tests. Needs Brett: the canvas shows "the bot's limit", but only crew limits exist (see open points). | done, pending deploy |
 | P1.17 | Deploy the bot pack to crew namespaces. A `bots` phase in `up.sh` (also run by `builder`, and in the Deploy workflow) applies `agents/bots` to every active crew's `crew-<slug>` namespace, leaving out a bot whose ModelConfig, Harness or RemoteMCPServers the namespace lacks, and says why; features-check lists each crew's bot AgentTemplates and Agents and whether they are Ready. The seeds' `agent:` stays `crew-pilot/<name>`; ImportBot places it in the crew (P1.18). The Harness and RemoteMCPServers come from P1.18. | `deploy/gcp/up.sh` (`phase_bots`, `phase_features_check`), `.github/workflows/deploy.yaml`, `agents/bots/kustomization.yaml`, `deploy/gcp/README.md` | `bash -n deploy/gcp/up.sh`; the pack renders into another namespace with every object there. Live: `up.sh bots` lists the E2E Test Crew's Triage, Implementer and Docs writer Agents as Ready, or names what the namespace lacks. | done, pending deploy |
 | P1.18 | Crew namespaces can run the bot pack. The crew provisioner and its reconciler (`crews.botPrerequisites`) copy from kagent's namespace into every active crew's: the Harness `kagent-default`, the Substrate WorkerPool it runs on (a Harness's pool must be in its own namespace), and the RemoteMCPServers `workbench-api`, `gitlab-mcp`, `build-mcp` and, where kagent's namespace has them, `cloudrun-mcp` and `jira-mcp`. Copies keep the platform spec (same services, same Actor JWT audiences); hand-made objects are kept; nothing is deleted. No NetworkPolicy or EgressPolicy is needed: actor traffic leaves through Substrate's egress gateway, and bound servers' origins are inferred. ImportBot and CreateBot place a `crew-pilot/<name>` or bare agent in the bot's crew's namespace and refuse any other namespace. The chart's crews role covers the new kinds. Fix (after the first deploy left every crew Agent `ActorTemplatePending`): kagent compiles each Agent's ActorTemplate with a worker selector `kagent.dev/worker-pool-name=<pool>, kagent.dev/worker-pool-namespace=<Agent's namespace>`, and Substrate gives workers their WorkerPool's metadata labels. kagent's chart sets those labels on its own pool; the copy carried none, so no worker matched and no golden snapshot was built. The copy now carries both labels, naming the crew's namespace, and the reconciler relabels existing copies. A shared platform pool is not possible: `harnessRef` is a local reference, the Harness's `workerPoolRef` resolves in its own namespace, and the selector pins the Agent's namespace, so each crew runs its own pool (one warm worker each with `BOT_WORKER_REPLICAS=1`). features-check's bot pack section now shows, per crew, each WorkerPool's readiness and selector labels, the pods, the ActorTemplates kagent recorded and its golden-build failures, and the last 10 Warning events. | `server/internal/crew/provision.go`, `server/internal/crew/clients.go`, `server/internal/crew/crew.go`, `server/internal/bot/bot.go`, `server/internal/config/config.go`, `deploy/helm/workbench/templates/crews-rbac.yaml`, `deploy/gcp/up.sh` | Crew tests copy, skip optional servers, keep hand-made ones, report a platform without a required one and catch up when it appears; bot tests place and refuse agents. Live: after `workbench`, `smoke` and `tools`, `up.sh bots` finds every prerequisite in the E2E Test Crew's namespace and its Agents are Ready. | done, pending deploy |
 | P1.19 | Adversarial MR review: a "Review panel" bot template. It runs only when a crew member asks on a merge request (Brett, 12 Dec 2026): "Ask the Review panel" on the item or MR in Workbench, or a `/review-panel` comment on the MR from someone in the crew; never on every MR and never by size. No routing rule sends work to it, and a request from someone outside the crew is ignored with a reason. Two reviewers on different model families (default Gemini 4 Neon and gpt-oss-120b, Claude or Kimi once enabled; P0.10) review the same MR independently; a third pass, on a family that did neither review, checks each finding against the diff and drops what it can't confirm. One MR comment lists the confirmed findings, each marked with which reviewers raised it, and the disagreements. It never approves or merges (decision 5). Spend counts against the crew; the request button states the rough cost of three passes. | `agents/bots/seeds/`, `agents/bots/agenttemplates.yaml`, `agents/bots/prompts/review-panel.md`, `server/internal/bot/templates/`, `server/internal/ingest/` (on-request trigger), `server/internal/ledger/` (fan-out of sub-tasks), `web/src/pages/WorkItemDetailPage.tsx` | Seed and template tests; ingest tests that an MR opening or update does not start it, a crew member's request does, and a non-member's is ignored; a ledger test that the comment waits for both reviews. Live: asking on a workbench-sample draft MR gets one panel comment naming both reviewers. Depends on P0.10, P0.11. | todo |
+| P1.20 | Screen "MR diff preview" (`mr_diff_preview.html`): a draft MR's diff by file, the MR reviewer's comments inline, its checks, and its preview link. A gitlab-mcp diff read tool and a server read of the diff. "Mark ready and merge" for people only is drawn; see open points before building the merge part. | `tools/internal/gitlab/tools.go`, `server/internal/api/`, `web/src/pages/` (new) | Tool and web tests. Live: the factory run's draft MR shows its diff and review in Workbench. | todo |
+| P1.21 | Inbox and bot data the refined screens need: a work item's MR link and draft state, the CI watcher's fix count ("Fix 1 of 2"), and the bot's model beside spend. | `proto/workbench/v1/ingest.proto`, `server/internal/ingest/`, `web/src/pages/WorkItemsPage.tsx`, `web/src/pages/BotDetailPage.tsx` | API and web tests. | todo |
 
 ## Phase 2: goal-first chat
 
@@ -127,10 +133,13 @@ Made and the nav renames, all in the canvas).
 | P2.9 | Verifier evidence storage: screenshots stored where the board can load them (`docs/status.md:193`). | `server/internal/ledger/`, `tools/internal/browser/`, `server/internal/api/work.go` | Test that a `sha256:` reference resolves to an image for the goal's people only. | todo |
 | P2.10 | Try it card A2UI component: the "You can try" steps, Open the preview, Ask for a change, and the checks-passed chip. | same as P2.5 | Renderer tests. | todo |
 | P2.11 | PR #9 step 10, action part: `work_item_start` and `work_item_ignore` as the requester, asking once per conversation; bulk always asks (decision 8). Also on the Concierge. Depends on P1.3. | `server/internal/mcptools/workitems.go` | Tests that chat and UI permissions match. | todo |
-| P2.12 | Screen "Made" (decision 6): title, filter pills with counts (All, Apps, Reports, Connectors; Linked repos added in P5.2), and a table with type chip, name and users, status and reason, and Change something. Apps only at first. | `web/src/pages/AppsPage.tsx`, `server/internal/api/apps.go` | Web tests; narrow screens scroll in a box. | todo |
-| P2.13 | Nav renames: Apps→Made, Work→Board, Work items→Inbox, "New request"→"New goal" (decisions 6, 18), with redirects from the old routes. | `web/src/layout/AppShell.tsx`, `web/src/App.tsx` | Web test: old URLs redirect. | todo |
-| P2.14 | Screen "New goal": "What do you want to get done?", the app/report/connector chips, the Concierge chip with personal budget left (decision 4), button choices for questions, then the Goal card. | `web/src/pages/HomePage.tsx`, `web/src/pages/conversation/` | Web test. Live: Start creates the goal and one task session per deliverable. | todo |
-| P2.15 | Screen "Goal in chat": header with title, progress chip and "Open on the Board", the Board card, and Try it cards. | `web/src/pages/conversation/`, `web/src/conversation/` | Live: "How's it going?" is answered from the board. | todo |
+| P2.12 | Screen "Made" (decision 6, `made_library.html`, with the Linked repos pill from the start and an Ask an engineer card): title, filter pills with counts (All, Apps, Reports, Connectors; Linked repos added in P5.2), and a table with type chip, name and users, status and reason, and Change something. Apps only at first. | `web/src/pages/AppsPage.tsx`, `server/internal/api/apps.go` | Web tests; narrow screens scroll in a box. | todo |
+| P2.13 | Shell and nav per the design set: the rail holds the wordmark and New goal, then three groups with dividers and no nav icons: Approvals (with a count), Made, Board, Inbox; Bots, Integrations, Crews, Library, Lessons, Schedules; Activity, Usage, Settings. Renames Apps→Made, Work→Board, Work items→Inbox, "New request"→"New goal" (decisions 6, 18), with redirects from the old routes. No Flows item: workflows live under Crews › crew › Routing and control flow (phase 6). Items stay hidden from people their role doesn't cover (today Inbox, Integrations, Crews and Library are crew-only). | `web/src/layout/AppShell.tsx`, `web/src/App.tsx` | Web test: order and groups, old URLs redirect, crew-only items hidden. | todo |
+| P2.18 | Design system: adopt `workbench_design_system.md` in `tokens.css` and `app.css`: Inter and Spline Sans Mono (self-hosted font files), the px type scale (body 14px), the error colours, `#3b4250` nav labels and `#f9fafb` low surface, radius xl 18px, 224px rail, 32px page padding, content max 1080px, hairline borders instead of shadows, motion 120ms ease-out for state and 200ms `cubic-bezier(0.2,0,0,1)` for surfaces. Icons stay lucide unless Brett asks for Material Symbols. Dark mode: see open points. | `web/src/styles/tokens.css`, `web/src/styles/app.css`, `web/public/fonts/`, `web/index.html` | Web build and visual check of three screens against the files. | todo |
+| P2.19 | Phone layouts: New goal (`maker_concierge_mobile.html`, budget pill in the header) and Approvals (`approvals_mobile.html`). | `web/src/pages/HomePage.tsx`, `web/src/pages/ApprovalsPage.tsx`, `web/src/styles/app.css` | Screenshots at 390px match the files. | todo |
+| P2.20 | Chat widgets (`chat_widgets_artifacts.html`): an inline approval card (Approve/Reject in chat, same rules as the Approvals page), a preview thumbnail card, a chart/table toggle on the Analyst card, and a notifications rail. | `catalogue/catalog.json`, `server/internal/components/catalog.json`, `web/src/a2ui/Renderer.tsx`, `web/src/pages/conversation/` | Renderer tests; an approval from chat writes the same audit event as from the page. | todo |
+| P2.14 | Screen "New goal" (`maker_home_concierge.html`; the goal card shows In your words, deliverables in order, who sees it, data it touches, whether an approval is needed and the estimated cost): "What do you want to get done?", the app/report/connector chips, the Concierge chip with personal budget left (decision 4), button choices for questions, then the Goal card. | `web/src/pages/HomePage.tsx`, `web/src/pages/conversation/` | Web test. Live: Start creates the goal and one task session per deliverable. | todo |
+| P2.15 | Screen "Goal in chat" (`goal_in_chat_with_board.html`: lane cards with state, check counts and a steward wait; the Analyst chart inline): header with title, progress chip and "Open on the Board", the Board card, and Try it cards. | `web/src/pages/conversation/`, `web/src/conversation/` | Live: "How's it going?" is answered from the board. | todo |
 | P2.16 | Designer agent and the `designing-screens` skill: turns a request into two or three layout options shown in chat as clickable previews built from Workbench's components and design tokens, in plain words for makers and with component names and spacing for engineers. The chosen option is written into the goal as the app's design brief, and the builder follows it. The Concierge hands off to it when a goal has an app and the person asks about looks. Optional mock images through a Nano Banana model if P0.9 finds one. | `deploy/agents/`, `agents/prompts/designer.md`, `agents/skills/skills/designing-screens/`, `server/internal/mcptools/ledger.go` | Live: "make it look like our intranet" returns options; picking one changes the built app. | todo |
 | P2.17 | Designer bot for crews: a bot template that takes work items labelled `design` (or handed off by Triage) and answers with layout options on the issue, and reviews a draft MR's screens against the brief with the Verifier's screenshots. Suggest autonomy only: it comments, never commits. | `agents/bots/seeds/designer.bot.yaml`, `agents/bots/agenttemplates.yaml`, `agents/bots/prompts/`, `server/internal/bot/templates/` | Seed and template tests. Live: a `design` issue on workbench-sample gets the Designer's options as a comment. | todo |
 
@@ -152,6 +161,8 @@ Report card (in the canvas). The Data steward's review view needs design.
 | P3.5 | "Make it a dashboard": the Analyst hands off to the App builder with the `streamlit-bigquery` scaffold, as a new deliverable on the same goal. | `agents/prompts/`, `server/internal/mcptools/ledger.go` | Live: the goal gains an app lane. | todo |
 | P3.6 | Screen "Report card": title, query caption, bar chart, and the actions Show as a table, Send every Monday, Make it a dashboard. Made lists reports. | `web/src/a2ui/Renderer.tsx`, `web/src/pages/AppsPage.tsx` | Renderer and web tests. | todo |
 | P3.7 | Report design: the Designer (P2.16) proposes chart type, layout and wording for a report card or dashboard before the Analyst builds it, and checks the result reads plainly. | `agents/prompts/designer.md`, `agents/skills/skills/building-reports/` | Live: "make this report easier to read" returns options and the chosen one changes the card. | todo |
+| P3.8 | Screen "Approvals" (`approvals.html`): one queue with Waiting/Decided, kind chips (production deploy, shared connector, personal-data report), "Needs an approver who isn't <requester>", details and evidence. A report-sharing approval kind where the data steward chooses Keep private or Approve sharing, with the query and sample rows to inspect. The steward's role is an open point. | `server/internal/policy/policy.go`, `server/internal/approval/`, `proto/workbench/v1/approvals.proto`, `web/src/pages/ApprovalsPage.tsx` | Approval tests: a requester can't approve their own production deploy (already enforced) or their own sharing. | todo |
+| P3.9 | Screen "Schedules and on-call" (`schedules_on_call.html`): recurring reports and bot runs with their state (including "Waiting for Data steward"), and On-call investigator shift handovers. | `server/internal/schedule/`, `web/src/pages/SchedulesPage.tsx`, `agents/bots/seeds/oncall-investigator.bot.yaml` | Web tests. Live: a scheduled report shows its last and next run. | todo |
 
 ## Phase 4: connectors
 
@@ -172,7 +183,7 @@ who-may-use choice (P4.4, P4.7) are not in the canvas: needs design.
 | P4.4 | Credentials through a secure form that stores a crew secret, never through chat. Needs design. | `server/internal/crew/`, `web/src/a2ui/`, `catalogue/catalog.json` | Test that a secret never appears in a transcript or the audit log. | todo |
 | P4.5 | Test copy: the tester calls each tool against the draft target (ADR 0018) and shows real results. | in-app MCP deploy code, `agents/prompts/` | Live: each tool's result appears in chat before deploy. | todo |
 | P4.6 | Register and deploy into the crew namespace, with an approver (decision 2). | in-app MCP register and deploy code, `server/internal/policy/` | Test: deploy waits for an approval from someone other than the maker. | todo |
-| P4.7 | Library listing with a who-may-use choice: own chats, crew bots, or everyone after platform review (decision 2). Made lists connectors. Needs design. | `server/internal/library/`, `web/src/library/`, `web/src/pages/AppsPage.tsx` | Library tests for each scope. | todo |
+| P4.7 | Library listing (`library_connector.html`: Connectors/Skills, scope chips, tester results per tool, the secret kept as a crew secret with Update secret) with a who-may-use choice: own chats, crew bots, or everyone after platform review (decision 2). Made lists connectors. Needs design. | `server/internal/library/`, `web/src/library/`, `web/src/pages/AppsPage.tsx` | Library tests for each scope; tester results stored per tool. | todo |
 
 ## Phase 5: bridges and setup
 
@@ -192,18 +203,24 @@ Routing page (P5.5) needs design.
 | P5.2 | App Inbox tab, and the "Linked repos" filter on Made. Read tools by app name (rest of step 10). | `web/src/pages/AppDetailPage.tsx`, `web/src/pages/AppsPage.tsx`, `server/internal/mcptools/workitems.go` | Web and mcptools tests. | todo |
 | P5.3 | PR #9 step 11: Plan as a goal from an item, a `ListGoals` filter by source item, and Inbox ↔ Board links. | `web/src/pages/WorkItemDetailPage.tsx`, `server/internal/api/work.go`, `proto/workbench/v1/work.proto` | Live: an item shows its goal's progress. | todo |
 | P5.4 | Ask an engineer (requirement 35, `docs/status.md:137`): hand the app, repo and goal history to an engineering crew's Inbox. This is the card at the bottom of Made. | `server/internal/crew/`, `server/internal/api/apps.go`, `web/src/pages/AppsPage.tsx` | Live: a maker's app lands in the crew's Inbox in one action. | todo |
-| P5.5 | PR #9 step 12: read-only Routing page with a dry run for one item, showing handoffs. Needs design. | `server/internal/ingest/routing.go`, `proto/workbench/v1/ingest.proto`, `web/src/pages/` | Dry-run tests. | todo |
+| P5.5 | PR #9 step 12 (`integrations_routing.html`: label chips, the Triage comment switch, read-only rules, Replay, a `wb` hint; where rules live is an open point): read-only Routing page with a dry run for one item, showing handoffs. Needs design. | `server/internal/ingest/routing.go`, `proto/workbench/v1/ingest.proto`, `web/src/pages/` | Dry-run tests. | todo |
 | P5.6 | Presets on the server: "Software factory" (bots, grants, dial defaults) and "Maker workspace" (automatic for every signed-in person). | `server/internal/bot/`, `server/internal/crew/` | Test: applying a preset twice changes nothing. | todo |
-| P5.7 | PR #9 step 13, screen "Set up a software factory" under Crews: a four-step stepper (Link a project, Pick a preset, Check readiness, Start), the preset's bots with "takes work from" lines and dial chips, the Readiness card, and Start with its batch note (decision 11). | `web/src/pages/crews/CrewDetailPage.tsx`, `web/src/pages/crews/` | Live: a new crew becomes a factory in one sitting. | todo |
+| P5.7 | PR #9 step 13, screen "Set up a software factory" under Crews (`engineer_factory_setup.html`: six preset bots, a write-back token readiness check with Add a token, the label filter, Start the factory or Start without importing): a four-step stepper (Link a project, Pick a preset, Check readiness, Start), the preset's bots with "takes work from" lines and dial chips, the Readiness card, and Start with its batch note (decision 11). | `web/src/pages/crews/CrewDetailPage.tsx`, `web/src/pages/crews/` | Live: a new crew becomes a factory in one sitting. | todo |
 | P5.8 | Person-facing work tools on `/mcp` (list items, start a bot, create a goal, read the board), authorized as the person and audited with surface `mcp`, plus `wb` commands for the same. Today Workbench's tools refuse a person's token (`server/internal/mcptools/mcptools.go:99-104`). | `server/internal/mcptools/`, `server/cmd/wb/`, `docs/cli.md` | Tests for both the runtime and person paths. Live: Claude Code lists the Inbox through `/mcp`. | todo |
 | P5.9 | The Concierge offers Library connectors and skills that engineers publish (E5). | `agents/prompts/`, `server/internal/library/` | Live: a published connector is offered in a new chat. | todo |
 | P5.10 | Fleet graph API, read-only: `GetFleetGraph` returns nodes (integrations as ingestion sources, routing rules, bots with autonomy and model, MCP servers and connectors with their grants, BigQuery datasets, outputs: MRs, comments, apps, reports) and edges (routes, handoffs, tool grants, goal task `DependsOn`, write-back), computed from existing records, with live counts on edges (items routed, waiting, failed in the last 7 days). Visible scope follows crew membership. | `server/internal/api/`, `proto/workbench/v1/` (new `graph.proto`), `server/internal/ingest/routing.go`, `server/internal/ledger/ledger.go` | API test: a crew member sees only their crews' nodes; counts match the Inbox. | todo |
-| P5.11 | Screen "Fleet map": the graph from P5.10 on a pan-and-zoom canvas, laid out left to right (sources → routing → bots → outputs), click a node for its detail page, a goal's tasks drawn as a sub-graph with their states. Read-only; it replaces the table half of P5.5, whose dry run highlights the path one item would take. Uses a graph library (React Flow / xyflow, MIT) with automatic layout. Screen from the design session (to come). | `web/src/pages/` (new `FleetMapPage.tsx`), `web/src/ui/graph/`, `web/package.json` | Web tests for layout of an empty, one-crew and many-crew fleet. Live: workbench-sample's issue → Triage → Implementer → draft MR path is visible with counts. | todo |
+| P5.11 | Read-only control flow under Crews › crew › Routing and control flow: the graph from P5.10 drawn with the same canvas component as the phase 6 editor (`workflow_graph_builder.html`), laid out left to right, click a node for its page, live counts on edges. The dry run of P5.5 highlights one item's path. Uses React Flow (xyflow, MIT) with automatic layout. No separate Fleet map page and no Flows nav item. | `web/src/pages/crews/`, `web/src/ui/graph/`, `web/package.json` | Web tests for an empty, one-crew and many-crew graph. Live: workbench-sample's issue → Triage → Implementer → draft MR path shows with counts. | todo |
+| P5.12 | Screen "Activity" (`activity_audit.html`): surface pills and column. Record the surface of every act as one of web, webhook, `/mcp`, `wb` (today: agent, mcp, system, workbench, approval), with a mapping for old rows. | `server/internal/audit/`, `proto/workbench/v1/audit.proto`, `web/src/pages/AuditPage.tsx` | Audit tests for each surface. | todo |
+| P5.13 | Screen "Settings" (`settings_permissions.html`): crew autonomy ceiling tiles (`GetCrewPolicyCeiling` exists), who may start bots, the locked human-only merge and deploy rule, and gateway enforcement status. | `server/internal/crew/`, `proto/workbench/v1/crews.proto`, `web/src/pages/SettingsPage.tsx` | Tests: the locked rule can't be changed by any role. | todo |
+| P5.14 | Screen "CLI and /mcp" (`cli_mcp_access.html`): endpoint with copy, client tabs, the person-facing tools from P5.8 (names per the screen: `list_work_items`, `start_bot`, `create_goal`, `read_board`), `wb auth login --crew`, a table of personal tokens and CI keys with scopes and Revoke, recent calls. Token types are an open point. | `server/internal/identity/`, `server/cmd/wb/`, `proto/workbench/v1/` (tokens), `web/src/pages/` (new) | Tests: a revoked key is refused at once; a key's scope limits its tools. | todo |
+| P5.15 | Screen "Lessons" (`lessons_conventions.html`): promote review and Verifier notes into the crew's conventions skill (`promoted_from_lesson_id` exists), and "Applied in N MRs". | `server/internal/lesson/`, `server/internal/library/`, `web/src/pages/LessonsPage.tsx` | Lesson tests: promoting twice changes nothing. | todo |
 
 ## Phase 6: workflow canvas
 
-**Goal.** People build graph workflows by dragging bots, connectors,
-ingestion sources and data sources onto the Fleet map, and the canvas
+**Goal.** Makers first (Brett, 12 Dec 2026), then engineers: people build
+graph workflows by dragging bots, connectors, ingestion sources, data
+sources and human approval gates onto the canvas under Crews › crew ›
+Routing and control flow (`workflow_graph_builder.html`), and the canvas
 shows how work flows. A workflow compiles to what already runs (routing
 rules, bot records and grants, goals with dependent tasks, scheduled runs),
 so there is no second workflow engine.
@@ -212,8 +229,8 @@ Implementer → draft MR, Review panel on request", a maker draws "every Monday 
 Analyst on the bookings dataset → report card to Teams", each is published
 after an approval, and the canvas shows each run moving through its nodes.
 **Depends on:** P5.10–P5.11 (graph API and canvas), phase 4 (connectors as
-nodes), P5.5 (dry run). **Needs screen designs:** the canvas editor (the
-design session is drawing it on the same canvas as the other screens).
+nodes), P5.5 (dry run). **Needs screen designs:** none left: `workflow_graph_builder.html` and
+`goal_dependency_graph.html`.
 
 What exists to build on: kagent has no workflow or graph resource; an
 AgentTemplate can call another as a tool (`SubAgentToolBinding`) and runs
@@ -229,21 +246,36 @@ Triage handoffs (P1.10), and the `workflow_change` approval kind
 | --- | --- | --- | --- | --- |
 | P6.1 | Workflow graph definition: the Library `workflow` manifest gains `nodes` (source, bot, connector tool, data query, condition, person approval, output) and `edges`, with the current linear `steps` read as a chain. Server validation: one entry node, no cycles except a bounded retry edge, every bot active in the crew, every tool granted, autonomy within the crew ceiling, a budget estimate per run. | `server/internal/library/manifest.go`, `server/internal/library/library.go`, `proto/workbench/v1/library.proto` | Manifest tests: old linear manifests still install; each refusal has a reason a person can read. | todo |
 | P6.2 | Compile and publish: a workflow compiles to routing rules (as a merge request to `deploy/routing/rules.yaml`, as today), bot records and grants, and a goal template whose tasks follow the edges (`DependsOn`). Publishing is a `workflow_change` approval; unpublishing removes what it added and nothing else. | `server/internal/library/`, `server/internal/ingest/routing.go`, `server/internal/ledger/`, `server/internal/policy/` | Tests: publish then unpublish leaves the fleet as it was; publishing twice changes nothing. Live: the bug workflow above runs on workbench-sample. | todo |
-| P6.3 | Canvas editor: a palette of the crew's bots, connectors, integrations and datasets, drag onto the canvas, connect, set a node's options in a side panel, inline checks from P6.1 on each node, Save draft, Dry run (P5.5 with a sample item), Publish. Makers see plain labels; engineers can open the manifest YAML. | `web/src/pages/` (workflow editor), `web/src/ui/graph/` | Web tests for drag, connect, a refused edge with its reason, and keyboard-only editing. Live: matches the design session's screen. | todo |
+| P6.3 | Canvas editor (`workflow_graph_builder.html`: palette groups ingestion, bots, connectors and data, human approval; ports; inspector with the dial; a validation badge; Auto-layout, Reset, Save workflow). Makers' report and app flows first, engineers' factory flows next. A palette of the crew's bots, connectors, integrations and datasets, drag onto the canvas, connect, set a node's options in a side panel, inline checks from P6.1 on each node, Save draft, Dry run (P5.5 with a sample item), Publish. Makers see plain labels; engineers can open the manifest YAML. | `web/src/pages/` (workflow editor), `web/src/ui/graph/` | Web tests for drag, connect, a refused edge with its reason, and keyboard-only editing. Live: matches the design session's screen. | todo |
 | P6.4 | Runs on the canvas: a running workflow's goal drawn on its graph, each node's state, spend so far and the item it is on, with Stop and Retry on a failed node (through the existing ledger actions). | `web/src/pages/`, `server/internal/api/work.go` | Live: a run's nodes change state as tasks finish. | todo |
 | P6.5 | Words to graph: the Concierge drafts a workflow from a sentence and opens it on the canvas as a draft for the person to check; it never publishes. | `agents/prompts/`, `server/internal/mcptools/library.go` | Live: "when a GitLab bug comes in, fix it and have it reviewed" opens a draft with Triage, Implementer and MR reviewer, and the Review panel as an on-request step (P1.19). | todo |
+| P6.6 | Screen "Goal dependency graph" (`goal_dependency_graph.html`): per goal, sources and packages → connector → deliverables → human gates, with the Dependency maintainer's weekly run. Needs edges between deliverables (P2.3) and package nodes. | `server/internal/ledger/`, `web/src/work/`, `web/src/ui/graph/` | Web test. Live: a goal with two deliverables and a gate draws its graph. | todo |
 
 ## Task count
 
 | Phase | Tasks | UI tasks needing the canvas |
 | --- | --- | --- |
-| 0 Spend is real | 11 | none (P0.11 extends Bot detail) |
-| 1 Factory basics | 19 | P1.15, P1.16 |
-| 2 Goal-first chat | 17 | P2.12–P2.15 (P2.16 previews need design) |
-| 3 Reports | 7 | P3.6 |
-| 4 Connectors | 7 | none in the canvas (P4.4, P4.7 need design) |
-| 5 Bridges and setup | 11 | P5.7, P5.11 (P5.5 needs design) |
-| 6 Workflow canvas | 5 | P6.3 (being drawn) |
+| 0 Spend is real | 12 | P0.12 |
+| 1 Factory basics | 21 | P1.15, P1.16, P1.20 |
+| 2 Goal-first chat | 20 | P2.12–P2.15, P2.18–P2.20 (P2.16 previews need design) |
+| 3 Reports | 9 | P3.6, P3.8, P3.9 |
+| 4 Connectors | 7 | P4.7 (the credential form, P4.4, still needs design) |
+| 5 Bridges and setup | 15 | P5.5, P5.7, P5.11–P5.15 |
+| 6 Workflow canvas | 6 | P6.3, P6.6 |
+
+## Design set (Brett, 12 Dec 2026)
+
+Each screen file and its tasks: `maker_home_concierge` P2.14, P2.5;
+`maker_concierge_mobile` P2.19; `goal_in_chat_with_board` P2.15, P2.6,
+P2.10; `made_library` P2.12, P5.2, P5.4; `engineer_factory_setup` P5.7;
+`shared_board_inbox` P1.15, P1.21; `implementer_bot` P1.16, P1.21, P0.11;
+`workflow_graph_builder` P6.3, P5.11; `approvals` P3.8;
+`approvals_mobile` P2.19; `library_connector` P4.7; `mr_diff_preview`
+P1.20; `integrations_routing` P5.5; `activity_audit` P5.12;
+`usage_crew_budgets` P0.12; `goal_dependency_graph` P6.6;
+`lessons_conventions` P5.15; `schedules_on_call` P3.9;
+`settings_permissions` P5.13; `chat_widgets_artifacts` P2.20;
+`cli_mcp_access` P5.14, P5.8; `workbench_design_system.md` P2.18, P2.13.
 
 ## Open points for Brett
 
@@ -282,8 +314,38 @@ Triage handoffs (P1.10), and the `workflow_change` approval kind
   3. Claude Fable 5.2 needs data sharing with Anthropic turned on for the
      project. Not recommended unless he wants that model specifically.
   4. Image models bill per image; say yes before the Designer uses one.
-- **Workflow canvas (P5.10–P5.11, phase 6).** Should makers publish
-  workflows in their own space without an approval (like their apps), with
-  approval needed only for crew workflows that touch shared sources and
-  bots? And is the first version for engineers' factory flows, makers'
-  report and app flows, or both at once?
+- **Workflow canvas, answered 12 Dec 2026:** makers first. Still open:
+  is Save the same as publish for a maker's own workflow, or does
+  publishing need an approval?
+- **Decisions the design set raises** (the screens show them with sample
+  figures; nothing is set from them):
+  1. Per-bot monthly caps (`implementer_bot`, `usage_crew_budgets`): a bot
+     limit that stops work, or the bot's share of the crew budget shown
+     only?
+  2. Personal maker budget: how much per month, and who sets it?
+  3. Goal card cost estimate before Start: show one, and from what?
+  4. Who may start bots (`settings_permissions`): fixed by decision 7
+     (any crew member), or a per-crew setting?
+  5. Data steward (`approvals`): a person in an approver group, or the
+     agent check in P3.4, or both? Per crew or organisation-wide, and who?
+  6. Connector deploy approver (`chat_widgets_artifacts`): a crew
+     maintainer, or anyone who isn't the requester?
+  7. CI keys (`cli_mcp_access`): which kinds (personal, service), scopes
+     (e.g. `read`, `bot:start`), lifetime, crew span, and who may create
+     them?
+  8. "Mark ready and merge" by a person from Workbench (`mr_diff_preview`):
+     add this merge path? And previews per MR, given bots can't deploy
+     previews (decision 10)?
+  9. Routing rules (`integrations_routing`): per-repo
+     `.workbench/routing.yaml`, or the central `deploy/routing/rules.yaml`
+     used today?
+  10. Dependency maintainer on makers' own apps (`goal_dependency_graph`):
+      may it open MRs there, given decision 4?
+  11. Autonomy (`settings_permissions`): a crew ceiling plus a per-bot
+      choice, as decision 5 reads, or set at crew level only?
+  12. Type chips: one colour (the screens) or three tones (the plan)?
+  13. Shell (`workbench_design_system.md`): no top bar, so where do
+      notifications and sign-out go? Keep dark mode? Material Symbols or
+      the current lucide icons?
+  14. Surface names in Activity: web, webhook, `/mcp`, `wb`, and what
+      for agent and system acts?
