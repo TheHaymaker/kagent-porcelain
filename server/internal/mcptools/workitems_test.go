@@ -91,7 +91,7 @@ func TestRoutedWorkStartsABotThatReplies(t *testing.T) {
 		t.Fatalf("%v", out)
 	}
 	if len(posts.Posts) != 1 || posts.Posts[0].Ref["mergeRequest"] != "7" ||
-		!strings.Contains(posts.Posts[0].Text, "Posted by Workbench bot fixer (crew payments), directed by Alice Smith.") {
+		!strings.Contains(posts.Posts[0].Text, "Posted via Workbench by fixer for crew payments, directed by Alice Smith.") {
 		t.Fatalf("the reply goes to the merge request, attributed: %+v", posts.Posts)
 	}
 

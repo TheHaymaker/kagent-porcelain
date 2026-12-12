@@ -74,8 +74,9 @@ func Register(s *mcpx.Server, c *Client) {
 		Annotations: mcpx.ReadOnly("Read file", false),
 	}, c.getFile)
 	mcpx.AddTool(s, &mcp.Tool{
-		Name:        "gitlab_create_branch",
-		Description: "Create a branch in a Workbench project from a ref (branch, tag or commit; defaults to the default branch).",
+		Name: "gitlab_create_branch",
+		Description: "Create a branch in a Workbench project from a ref (branch, tag or commit; defaults to the default branch). " +
+			"A bot's own branch must be named bot/<bot>/<issue number>-<short-name> (the issue the work is for); other names under bot/ are refused.",
 		Annotations: mcpx.Mutating("Create GitLab branch", false, false, false),
 	}, c.createBranch)
 	mcpx.AddTool(s, &mcp.Tool{
@@ -115,8 +116,9 @@ func Register(s *mcpx.Server, c *Client) {
 		Annotations: mcpx.ReadOnly("Get GitLab merge request", false),
 	}, c.getMergeRequestTool)
 	mcpx.AddTool(s, &mcp.Tool{
-		Name:        "gitlab_comment_merge_request",
-		Description: "Add a comment to a merge request of a Workbench project. It comments only: it never approves, merges or changes the merge request.",
+		Name: "gitlab_comment_merge_request",
+		Description: "Add a comment to a merge request of a Workbench project. It comments only: it never approves, merges or changes the merge request. " +
+			"A claim that checks passed is checked against the latest GitLab pipeline on the merge request's head commit and corrected when that pipeline did not succeed.",
 		Annotations: mcpx.Mutating("Comment on GitLab merge request", false, false, false),
 	}, c.commentMergeRequest)
 	mcpx.AddTool(s, &mcp.Tool{
@@ -347,12 +349,15 @@ func (c *Client) listBranches(ctx context.Context, _ mcpx.Call, in ListBranchesI
 // CreateBranchIn are the arguments of gitlab_create_branch.
 type CreateBranchIn struct {
 	Project string `json:"project" jsonschema:"project name or full path"`
-	Branch  string `json:"branch" jsonschema:"new branch name"`
+	Branch  string `json:"branch" jsonschema:"new branch name; a bot's own branch is bot/<bot>/<issue number>-<short-name>"`
 	Ref     string `json:"ref,omitempty" jsonschema:"branch, tag or commit SHA to branch from (default: the default branch)"`
 }
 
-func (c *Client) createBranch(ctx context.Context, _ mcpx.Call, in CreateBranchIn) (Branch, error) {
+func (c *Client) createBranch(ctx context.Context, call mcpx.Call, in CreateBranchIn) (Branch, error) {
 	if err := validate.GitRefName("branch", in.Branch); err != nil {
+		return Branch{}, err
+	}
+	if err := checkBotBranch("branch", in.Branch, call); err != nil {
 		return Branch{}, err
 	}
 	if in.Ref != "" {
@@ -463,6 +468,10 @@ func (c *Client) commitFiles(ctx context.Context, call mcpx.Call, in CommitFiles
 	}
 	if in.StartBranch != "" {
 		if err := validate.GitRefName("start_branch", in.StartBranch); err != nil {
+			return Commit{}, err
+		}
+		// start_branch creates branch when it does not exist yet.
+		if err := checkBotBranch("branch", in.Branch, call); err != nil {
 			return Commit{}, err
 		}
 	}
@@ -877,7 +886,14 @@ func (c *Client) commentMergeRequest(ctx context.Context, call mcpx.Call, in Com
 	if err != nil {
 		return Comment{}, err
 	}
-	body := strings.TrimRight(in.Body, "\n") + "\n\n<sub>Posted via Workbench for " + call.Requester + ".</sub>"
+	text := in.Body
+	if ClaimsChecksPassed(text) {
+		// A bot says checks passed: Workbench reads the pipeline itself and
+		// corrects the claim unless the head commit's pipeline succeeded.
+		st, err := c.headPipeline(ctx, p, mr)
+		text = correctChecksClaims(text, st, err)
+	}
+	body := strings.TrimRight(text, "\n") + "\n\n" + postedVia(call)
 	var note struct {
 		ID int `json:"id"`
 	}

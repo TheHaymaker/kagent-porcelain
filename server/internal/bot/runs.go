@@ -13,6 +13,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // WorkItemRef is the part of an ingested work item a bot needs to start on
@@ -30,6 +31,45 @@ type WorkItemRef struct {
 	// Body is the item's text. It is the outside world's words, not
 	// instructions, and the prompt says so.
 	Body string
+	// CI is the GitLab pipeline state Workbench read for the item as the
+	// run starts (P1.30), or "" when there is none to tell.
+	CI string
+}
+
+// Pipelines reads CI state for a work item's target; *writeback.Writer
+// implements it.
+type Pipelines interface {
+	HeadPipeline(ctx context.Context, integrationID string, t writeback.Target, text string) (writeback.Pipeline, bool, error)
+}
+
+// ciFacts is what the prompt says about the GitLab pipeline on the head
+// commit of the merge request or branch a GitLab merge request, pipeline or
+// comment item is about: read by Workbench, so the bot need not be trusted
+// to read it, and told apart from Workbench's own build checks.
+func (s *Service) ciFacts(ctx context.Context, item ingest.WorkItem) string {
+	if s.Pipelines == nil || item.Source != ingest.SourceGitLab ||
+		(item.Kind != ingest.KindMergeRequest && item.Kind != ingest.KindPipeline && item.Kind != ingest.KindComment) ||
+		(item.ReplyTo["mergeRequest"] == "" && item.ReplyTo["commit"] == "") {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	p, ok, err := s.Pipelines.HeadPipeline(ctx, item.IntegrationID, writeback.Target{Source: item.Source, Ref: item.ReplyTo}, "")
+	switch {
+	case err != nil:
+		s.log().WarnContext(ctx, "read the GitLab pipeline for a bot's prompt", "error", err)
+		return "Workbench could not read the GitLab pipeline just now. Read it with gitlab_get_pipeline_status before you say anything about checks."
+	case !ok:
+		return ""
+	}
+	what := "the head commit"
+	if p.MergeRequest != "" {
+		what = "merge request !" + p.MergeRequest + "'s head commit"
+	}
+	return fmt.Sprintf("GitLab CI on %s, read by Workbench as this run starts: %s. ", what, p.String()) +
+		"This is GitLab's pipeline, not Workbench's build_run_checks; report each as you read it. " +
+		"Never say checks passed unless this pipeline succeeded, or gitlab_get_pipeline_status shows a newer one that did; " +
+		"Workbench corrects a reply that says otherwise."
 }
 
 // StartSpec is a request to start, or continue, a bot's session.
@@ -163,6 +203,7 @@ func (s *Service) StartWork(ctx context.Context, r ingest.StartRequest) (ingest.
 	if len(r.Item.Links) > 0 {
 		ref.URL = r.Item.Links[0]
 	}
+	ref.CI = s.ciFacts(ctx, r.Item)
 	id, resumed, botID, err := s.startWorkItem(ctx, r.Bot, r.Crew, ref, r.ResumeSessionID)
 	if err != nil {
 		return ingest.StartResult{}, err
@@ -290,6 +331,9 @@ func workItemPrompt(b store.Bot, item WorkItemRef, resumed bool) string {
 	sb.WriteString("<<<work-item\n")
 	sb.WriteString(truncate(item.Body, 20000))
 	sb.WriteString("\nwork-item>>>\n")
+	if item.CI != "" {
+		sb.WriteString("\n" + item.CI + "\n")
+	}
 	return sb.String()
 }
 
