@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// PreferenceService keeps a person's workspace choices across screens and
+// devices (P2.22): the crew they are working in and the Maker or Engineer
+// mode. Mode changes what the rail and search show; it never grants access.
+service PreferenceService {
+  rpc GetWorkspacePreference(GetWorkspacePreferenceRequest) returns (GetWorkspacePreferenceResponse);
+  rpc UpdateWorkspacePreference(UpdateWorkspacePreferenceRequest) returns (UpdateWorkspacePreferenceResponse);
+}
+
+enum WorkspaceMode {
+  // Nothing chosen yet: the web app picks from the person's roles.
+  WORKSPACE_MODE_UNSPECIFIED = 0;
+  WORKSPACE_MODE_MAKER = 1;
+  WORKSPACE_MODE_ENGINEER = 2;
+}
+
+message WorkspacePreference {
+  // The crew the person is working in, or empty for none. A crew the person
+  // has since left reads back as empty.
+  string crew_id = 1;
+  WorkspaceMode mode = 2;
+}
+
+message GetWorkspacePreferenceRequest {}
+
+message GetWorkspacePreferenceResponse {
+  WorkspacePreference preference = 1;
+}
+
+message UpdateWorkspacePreferenceRequest {
+  // Replaces both fields. crew_id must be a crew the caller belongs to
+  // (platform engineers: any crew that is not archived).
+  WorkspacePreference preference = 1;
+}
+
+message UpdateWorkspacePreferenceResponse {
+  WorkspacePreference preference = 1;
+}
