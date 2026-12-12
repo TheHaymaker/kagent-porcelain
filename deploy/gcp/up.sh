@@ -2147,6 +2147,15 @@ SQL
 select target from workbench.integration where id = :'id';
 SQL
 )
+  say "Bot runs in the server's configuration"
+  kubectl -n "$NAMESPACE" get configmap workbench-config -o json 2>/dev/null | python3 -c '
+import json, sys
+d = json.load(sys.stdin)["data"]
+text = next((v for k, v in d.items() if k.endswith(".yaml") and "bots:" in v), "")
+lines = text.splitlines()
+i = next((n for n, l in enumerate(lines) if l.startswith("bots:")), None)
+print("  " + (" ".join(l.strip() for l in lines[i:i + 4]) if i is not None else "no bots section: routed work will not start bots"))
+' || true
   say "Latest work items (newest first)"
   psqlq <<'SQL' 2>&1 | sed 's/^/  /' || true
 select to_char(received_at, 'MM-DD HH24:MI'), external_id, left(title, 50), status, 'bot=' || coalesce(nullif(bot, ''), '-'),
