@@ -2183,6 +2183,16 @@ phase_gitlab_check() {
   mv "$STATE/gitlab.json" "$out/user.json"
   gitlab_api personal_access_tokens/self >/dev/null; mv "$STATE/gitlab.json" "$out/token.json"
   gitlab_api "groups?min_access_level=30&per_page=100&order_by=path" >/dev/null; mv "$STATE/gitlab.json" "$out/groups.json"
+  gitlab_api "projects?membership=true&min_access_level=30&per_page=100&simple=true" >/dev/null; mv "$STATE/gitlab.json" "$out/projects.json"
+  local g="${GITLAB_GROUP:-thehaymaker-workbench}" enc
+  echo "  group lookups (HTTP code = can the token see it):"
+  for path in "$g" "$g/apps" "$g/templates"; do
+    enc=${path//\//%2F}
+    echo "    group $path: HTTP $(gitlab_api "groups/$enc?with_projects=false")"
+  done
+  enc="$g/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}"; enc=${enc//\//%2F}
+  code=$(gitlab_api "projects/$enc"); echo "    project $g/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}: HTTP $code"
+  [[ $code == 200 ]] && mv "$STATE/gitlab.json" "$out/sample.json"
   python3 - "$out" <<'PY'
 import json, os, sys
 d = sys.argv[1]
@@ -2203,6 +2213,22 @@ if isinstance(g, list) and g:
         print("    " + x["full_path"])
 else:
     print("    (none)")
+p = load("projects.json")
+print("  projects with Developer or higher:")
+if isinstance(p, list) and p:
+    for x in p:
+        print("    " + x["path_with_namespace"])
+else:
+    print("    (none)")
+s = load("sample.json")
+if isinstance(s, dict):
+    perms = s.get("permissions") or {}
+    lv = {10: "Guest", 15: "Planner", 20: "Reporter", 30: "Developer", 40: "Maintainer", 50: "Owner"}
+    def show(k):
+        a = perms.get(k) or {}
+        n = a.get("access_level")
+        return lv.get(n, n) if n is not None else "none"
+    print("  workbench-sample access: project %s, group %s" % (show("project_access"), show("group_access")))
 PY
   rm -rf "$out"
   rm -f "$STATE/gitlab.json"
