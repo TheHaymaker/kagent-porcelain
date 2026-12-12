@@ -184,7 +184,7 @@ describe("work item actions (ADR 0020 section 2)", () => {
     // Only active bots of the item's crew are offered.
     const bot = await screen.findByLabelText("Bot");
     const offered = within(bot).getAllByRole("option").map((o) => o.textContent);
-    expect(offered).toEqual(["Dependency maintainer"]);
+    expect(offered).toEqual(["Dependency maintainer", "Triage", "Implementer", "Docs writer"]);
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Why it is waiting" })).toBeNull());
     expect(screen.getByText("Started")).toBeInTheDocument();
@@ -226,7 +226,7 @@ describe("work item actions (ADR 0020 section 2)", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Overdue reminders skip customers with a credit note" }));
     const bar = screen.getByRole("region", { name: "Bulk actions" });
     expect(within(bar).getByText("2 selected")).toBeInTheDocument();
-    fireEvent.click(within(bar).getByRole("button", { name: "Ignore selected" }));
+    fireEvent.click(within(bar).getByRole("button", { name: "Ignore" }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Ignore 2 items in Workbench?")));
     expect(await screen.findByText("2 items ignored.")).toBeInTheDocument();
   });

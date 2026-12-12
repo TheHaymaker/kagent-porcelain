@@ -19,6 +19,7 @@ const notFound = (what: string) => new ConnectError(`${what} not found`, Code.No
 const denied = (why: string) => new ConnectError(why, Code.PermissionDenied);
 const precondition = (why: string) => new ConnectError(why, Code.FailedPrecondition);
 const invalid = (why: string) => new ConnectError(why, Code.InvalidArgument);
+const AUTONOMY_RANK: Record<string, number> = { suggest: 1, draft: 2, ready: 3 };
 
 /** How many sessions queued starts run at a time per integration (ADR 0021 decision 11). */
 export const MAX_SESSIONS_PER_INTEGRATION = 5;
@@ -203,13 +204,32 @@ export function opsServices(router: ConnectRouter, world: World): void {
       if (!next || !b.spec) throw new ConnectError("spec is required", Code.InvalidArgument);
       const forbidden = next.toolGrants.flatMap((g) => g.tools).find((t) => /(approve|deploy|delete|accept_merge|iam)/.test(t));
       if (forbidden) throw new ConnectError(`${forbidden} merges, approves, deploys, changes access or deletes; no bot may use it.`, Code.InvalidArgument);
-      const fields: Record<string, keyof BotSpec> = { display_name: "displayName", goal: "goal", model: "model", triggers: "triggers", memory_scope: "memoryScope", tool_grants: "toolGrants" };
-      for (const path of req.updateMask?.paths ?? []) {
+      const fields: Record<string, keyof BotSpec> = {
+        display_name: "displayName",
+        goal: "goal",
+        model: "model",
+        triggers: "triggers",
+        memory_scope: "memoryScope",
+        tool_grants: "toolGrants",
+        autonomy: "autonomy",
+        handoff: "handoff",
+      };
+      const paths = req.updateMask?.paths ?? [];
+      // The server's rules: the level within the crew's ceiling, and no tool above the level.
+      const level = paths.includes("autonomy") ? next.autonomy || "suggest" : b.spec.autonomy || "suggest";
+      const ceiling = ops.crewCeiling(b.crewId) || "draft";
+      if (paths.includes("autonomy") && AUTONOMY_RANK[level] === undefined) throw invalid(`spec.autonomy: "${level}" must be suggest, draft or ready`);
+      if (paths.includes("autonomy") && AUTONOMY_RANK[level]! > AUTONOMY_RANK[ceiling]!)
+        throw invalid(`spec.autonomy: ${level} is above the crew's ceiling, ${ceiling}: a crew maintainer raises the ceiling first`);
+      const grants = paths.includes("tool_grants") ? next.toolGrants : b.spec.toolGrants;
+      const tooHigh = grants.flatMap((g) => g.tools).find((t) => (AUTONOMY_RANK[TOOL_AUTONOMY[t] ?? "suggest"] ?? 0) > AUTONOMY_RANK[level]!);
+      if (tooHigh) throw invalid(`spec.toolGrants: ${tooHigh} needs spec.autonomy ${TOOL_AUTONOMY[tooHigh]} (it is ${level})`);
+      for (const path of paths) {
         const key = fields[path];
         if (key) (b.spec as unknown as Record<string, unknown>)[key] = next[key];
       }
       b.version += 1;
-      touch(b, "bot.updated", `Changed ${b.name}: ${(req.updateMask?.paths ?? []).join(", ").replace(/_/g, " ")}`);
+      touch(b, "bot.updated", `Changed ${b.name}: ${paths.join(", ").replace(/_/g, " ")}`);
       return { bot: b };
     },
     async pauseBot(req) {

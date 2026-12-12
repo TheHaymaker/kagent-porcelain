@@ -3,7 +3,7 @@
  * the crew's ceiling (ADR 0021), and the computed "Takes work from" line
  * (decision 16).
  */
-import type { BotWorkSource } from "@/gen/workbench/v1/bots_pb";
+import type { Bot, BotTemplate, BotWorkSource } from "@/gen/workbench/v1/bots_pb";
 import type { CrewToolGrant } from "@/gen/workbench/v1/crews_pb";
 
 export type Autonomy = "suggest" | "draft" | "ready";
@@ -121,4 +121,74 @@ export function describeWorkSource(w: BotWorkSource): string {
 export function agentInCrew(templateAgent: string, namespace: string): string {
   const name = templateAgent.includes("/") ? templateAgent.slice(templateAgent.indexOf("/") + 1) : templateAgent;
   return namespace && name ? `${namespace}/${name}` : templateAgent;
+}
+
+/** The dial's three tiles (ADR 0021): what each level lets a bot do. */
+export const DIAL: { id: Autonomy; title: string; description: string }[] = [
+  { id: "suggest", title: "Suggest", description: "Comments on the issue only" },
+  { id: "draft", title: "Draft", description: "Pushes to its own branch and opens a draft MR" },
+  { id: "ready", title: "Ready", description: "Marks its MR ready for review once checks pass" },
+];
+
+/** The Agent's name without its namespace. */
+function agentName(agent: string): string {
+  return agent.includes("/") ? agent.slice(agent.indexOf("/") + 1) : agent;
+}
+
+/**
+ * The template a bot was made from, when it can be told: the bot runs the
+ * template's Agent (the bot pack deploys `<crew namespace>/<template>`). The
+ * bot's record does not keep its template.
+ */
+export function templateOf(bot: Bot, templates: readonly BotTemplate[]): BotTemplate | undefined {
+  const mine = agentName(bot.spec?.agent ?? "");
+  return mine ? templates.find((t) => agentName(t.spec?.agent ?? "") === mine) : undefined;
+}
+
+export interface DialChange {
+  level: Autonomy;
+  grants: Grant[];
+  /** Picker keys (server/tool) the change adds and removes. */
+  added: string[];
+  removed: string[];
+}
+
+/**
+ * What moving the dial does to a bot's tools, as the Tools picker does: the
+ * tools above the new level go, since the server refuses them. Going up, the
+ * tools its template has for the levels it passes come back, where the crew
+ * allows them (without the crew's grants or a template, nothing is added).
+ */
+export function dialChange(
+  current: readonly Grant[],
+  from: string,
+  level: Autonomy,
+  toolAutonomy: Record<string, string>,
+  crewGrants?: readonly CrewToolGrant[],
+  templateGrants?: readonly Grant[],
+): DialChange {
+  const needs = (tool: string) => rank(toolAutonomy[tool] || "suggest");
+  const fits = (tool: string) => needs(tool) <= rank(level);
+  const removed: string[] = [];
+  const grants: Grant[] = current.map((g) => {
+    for (const t of g.tools) if (!fits(t)) removed.push(key(g.server, t));
+    return { server: g.server, tools: g.tools.filter(fits) };
+  });
+  const added: string[] = [];
+  const allows = (server: string, tool: string) => !!crewGrants?.some((g) => g.server === server && (g.tool === "*" || g.tool === tool));
+  for (const g of templateGrants ?? []) {
+    for (const t of g.tools) {
+      // Only what the new level unlocks: a tool a person took away at the old level stays away.
+      if (needs(t) <= rank(from) || !fits(t) || !allows(g.server, t)) continue;
+      let into = grants.find((x) => x.server === g.server);
+      if (!into) {
+        into = { server: g.server, tools: [] };
+        grants.push(into);
+      }
+      if (into.tools.includes(t)) continue;
+      into.tools.push(t);
+      added.push(key(g.server, t));
+    }
+  }
+  return { level, grants: grants.filter((g) => g.tools.length > 0), added, removed };
 }

@@ -366,7 +366,8 @@ describe("default bot (ADR 0020 build step 2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("These 4 issues will wait on Work items until you choose a default bot or start them by hand.");
     expect(screen.getByRole("link", { name: "See the waiting items" })).toHaveAttribute("href", "/work-items?integration=int_fin_gitlab");
-    const waiting = (await api.workItems.listWorkItems({ integrationId: "int_fin_gitlab" })).items;
+    // The issues the import brought in, not the ones the mock's Triage already handled.
+    const waiting = (await api.workItems.listWorkItems({ integrationId: "int_fin_gitlab" })).items.filter((w) => !w.id.startsWith("wi_fin_"));
     expect(waiting).toHaveLength(4);
     expect(waiting.every((w) => w.status === "unrouted")).toBe(true);
     const { decisions } = await api.workItems.getWorkItem({ id: waiting[0]!.id });
