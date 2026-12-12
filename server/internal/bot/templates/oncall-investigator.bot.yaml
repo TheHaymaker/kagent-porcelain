@@ -1,0 +1,42 @@
+# Workbench bot record for the on-call investigator.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: oncall-investigator
+  displayName: On-call investigator
+spec:
+  goal: >-
+    When an alert fires, investigate read-only, record what was ruled out and
+    what is still open, and hand the next shift its notes. Never change,
+    restart or deploy anything.
+  agent: crew-pilot/oncall-investigator
+  triggers: [alerts]
+  schedules:
+    - name: morning-handover
+      cron: "45 8 * * *"
+      timeZone: Europe/London
+      prompt: Write the morning shift handover.
+    - name: evening-handover
+      cron: "45 20 * * *"
+      timeZone: Europe/London
+      prompt: Write the evening shift handover.
+  # Backstop for missed alert webhooks: an internal status endpoint whose
+  # JSON "state" field reads ok, degraded or down.
+  heartbeat:
+    interval: 2m
+    watcher: http_alert
+    config:
+      url: https://status.internal.example.com/api/services/pilot-app
+      field: state
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose]
+    - server: cloudrun-mcp
+      tools: [cloudrun_get_service, cloudrun_list_revisions, cloudrun_read_logs]
+    - server: gitlab-mcp
+      tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_pipeline_status]
+    - server: build-mcp
+      tools: [build_get_status]
+    - server: jira-mcp
+      tools: [jira_search, jira_get_issue, jira_add_comment]

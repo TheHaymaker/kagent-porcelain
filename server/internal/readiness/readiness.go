@@ -1,0 +1,500 @@
+// Package readiness says what an integration, a crew or a bot still needs
+// before work that reaches it can run, and where each fix is (ADR 0020
+// section 3). Each check comes from state that already exists: the stored
+// records, the crew's gateway key and spend, and the objects in kagent.
+// Nothing here changes anything, and nothing here decides who may see what:
+// the API layer checks the caller first.
+package readiness
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+)
+
+// Status is how a check stands.
+type Status int
+
+const (
+	// Ready: nothing to do.
+	Ready Status = iota + 1
+	// NeedsYou: work stops here until someone acts.
+	NeedsYou
+	// Optional: worth knowing, but work runs without it.
+	Optional
+)
+
+// Subject kinds.
+const (
+	KindIntegration = "integration"
+	KindCrew        = "crew"
+	KindBot         = "bot"
+)
+
+// Check codes. Each names the problem the check looks for; a check that
+// passes keeps its code with the status Ready.
+const (
+	IntegrationOff                = "integration.off"
+	IntegrationNoCrew             = "integration.no_crew"
+	IntegrationNoDefaultBot       = "integration.no_default_bot"
+	IntegrationDefaultBotInactive = "integration.default_bot_inactive"
+	IntegrationWaiting            = "integration.waiting"
+	IntegrationNoToken            = "integration.no_token"
+	IntegrationLabelFilter        = "integration.label_filter"
+
+	CrewNotProvisioned       = "crew.not_provisioned"
+	CrewNoGatewayKey         = "crew.no_gateway_key"
+	CrewBudgetSpent          = "crew.budget_spent"
+	CrewNoToolGrants         = "crew.no_tool_grants"
+	CrewPrerequisitesMissing = "crew.prerequisites_missing"
+
+	BotDraft                = "bot.draft"
+	BotPaused               = "bot.paused"
+	BotRetired              = "bot.retired"
+	BotAgentMissing         = "bot.agent_missing"
+	BotAgentNotReady        = "bot.agent_not_ready"
+	BotNoTools              = "bot.no_tools"
+	BotToolsNotGranted      = "bot.tools_not_granted"
+	BotPrerequisitesMissing = "bot.prerequisites_missing"
+)
+
+// Harness is the Harness every bot in the pack runs on (agents/bots).
+const Harness = "kagent-default"
+
+// Fix is where a check's fix is.
+type Fix struct {
+	Label string
+	// Link is a Workbench page; empty when the fix is the deployment's.
+	Link string
+}
+
+// Check is one line of a checklist.
+type Check struct {
+	Code        string
+	Status      Status
+	Message     string
+	Fix         Fix
+	SubjectKind string
+	SubjectID   string
+	SubjectName string
+}
+
+// AllReady reports whether no check needs someone.
+func AllReady(checks []Check) bool {
+	return !slices.ContainsFunc(checks, func(c Check) bool { return c.Status == NeedsYou })
+}
+
+// Store is what the checks read; *store.Store implements it.
+type Store interface {
+	GetIntegration(ctx context.Context, id string) (store.Integration, error)
+	GetCrew(ctx context.Context, id string) (store.Crew, error)
+	GetBot(ctx context.Context, id string) (store.Bot, error)
+	FindBot(ctx context.Context, crewID, name string) (store.Bot, error)
+	CrewToolGrants(ctx context.Context, crewID string) ([]store.CrewToolGrant, error)
+	CrewSpentMicros(ctx context.Context, crewID string, since time.Time) (int64, error)
+}
+
+// Crews is what the checks need from the crew service; *crew.Service
+// implements it.
+type Crews interface {
+	// KeyBudget is what the crew's gateway key may spend a month.
+	KeyBudget(ctx context.Context, c store.Crew) (crew.KeyBudget, error)
+	// Allowed says whether the crew's bots may use a tool.
+	Allowed(ctx context.Context, crewID, server, tool string) (bool, error)
+}
+
+// Cluster is what the checks read from kagent.
+type Cluster interface {
+	Agent(ctx context.Context, namespace, name string) (kagent.AgentState, error)
+	// Harnesses names the Harnesses in a namespace.
+	Harnesses(ctx context.Context, namespace string) ([]string, error)
+	// ToolServers names the tool servers (RemoteMCPServers) in a namespace.
+	ToolServers(ctx context.Context, namespace string) ([]string, error)
+}
+
+// Service runs the checks.
+type Service struct {
+	Store Store
+	Crews Crews
+	// Cluster, when set, checks bots' Agents and the bot pack's objects in
+	// crew namespaces. Nil skips those checks.
+	Cluster Cluster
+	// WriteBack says whether the server can reply on a source's items with
+	// a token of its own (the write-back configuration). Nil means it cannot.
+	WriteBack func(source string) bool
+	Now       func() time.Time
+}
+
+func (s *Service) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+func link(kind, id string) string {
+	switch kind {
+	case KindIntegration:
+		return "/integrations/" + id
+	case KindCrew:
+		return "/crews/" + id
+	case KindBot:
+		return "/bots/" + id
+	}
+	return ""
+}
+
+// list collects one subject's checks.
+type list struct {
+	kind, id, name string
+	checks         []Check
+}
+
+func (l *list) add(code string, st Status, msg string, fix Fix) {
+	l.checks = append(l.checks, Check{Code: code, Status: st, Message: msg, Fix: fix, SubjectKind: l.kind, SubjectID: l.id, SubjectName: l.name})
+}
+
+func (l *list) here(label string) Fix { return Fix{Label: label, Link: link(l.kind, l.id)} }
+
+// Integration checks an integration, then its crew and its default bot.
+func (s *Service) Integration(ctx context.Context, id string) ([]Check, error) {
+	ig, err := s.Store.GetIntegration(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	l := &list{kind: KindIntegration, id: ig.ID, name: ig.Name}
+	if ig.Enabled {
+		l.add(IntegrationOff, Ready, "Turned on: it accepts deliveries.", Fix{})
+	} else {
+		l.add(IntegrationOff, NeedsYou, "Turned off: Workbench refuses its deliveries.", l.here("Turn it on"))
+	}
+	switch ig.Status {
+	case store.IntegrationConnected:
+		l.add(IntegrationWaiting, Ready, "Connected: deliveries arrive.", Fix{})
+	case store.IntegrationNeedsAttention:
+		l.add(IntegrationWaiting, NeedsYou, cmp.Or(ig.StatusDetail, "The connection needs attention."), l.here("Check the setup"))
+	default:
+		l.add(IntegrationWaiting, Optional, "Nothing has arrived yet. Send a sample, or check the webhook setup.", l.here("See the setup"))
+	}
+	s.tokenCheck(l, ig)
+	// Decision 17: a label filter is the maintainers' choice, never required.
+	l.add(IntegrationLabelFilter, Optional, "Every issue reaches the crew. Maintainers can limit this to issues with certain labels.", l.here("Edit the integration"))
+
+	var bot *store.Bot
+	switch {
+	case ig.CrewID == "":
+		l.add(IntegrationNoCrew, NeedsYou, "No crew: only routing rules decide where its work goes.", l.here("Choose a crew"))
+	case ig.DefaultBot == "":
+		l.add(IntegrationNoCrew, Ready, "Its work belongs to a crew.", Fix{})
+		l.add(IntegrationNoDefaultBot, NeedsYou, "No default bot: work no routing rule claims waits for a person.", l.here("Choose a default bot"))
+	default:
+		l.add(IntegrationNoCrew, Ready, "Its work belongs to a crew.", Fix{})
+		l.add(IntegrationNoDefaultBot, Ready, "Default bot: "+ig.DefaultBot+".", Fix{})
+		b, err := s.Store.FindBot(ctx, ig.CrewID, ig.DefaultBot)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			l.add(IntegrationDefaultBotInactive, NeedsYou, "The default bot "+ig.DefaultBot+" no longer exists in the crew.", l.here("Pick another default bot"))
+		case err != nil:
+			return nil, err
+		case b.Status != store.BotActive:
+			l.add(IntegrationDefaultBotInactive, NeedsYou, fmt.Sprintf("The default bot %s is %s, so it cannot start work.", b.Name, statusWord(b.Status)),
+				Fix{Label: activateLabel(b.Status), Link: link(KindBot, b.ID)})
+			bot = &b
+		default:
+			l.add(IntegrationDefaultBotInactive, Ready, "The default bot "+b.Name+" is active.", Fix{})
+			bot = &b
+		}
+	}
+	out := l.checks
+	if ig.CrewID != "" {
+		cc, err := s.crew(ctx, ig.CrewID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+		out = append(out, cc...)
+	}
+	if bot != nil {
+		bc, err := s.botChecks(ctx, *bot)
+		if err != nil {
+			return nil, err
+		}
+		// Whether it is active is already the integration's check.
+		out = append(out, slices.DeleteFunc(bc, func(c Check) bool { return c.Code == BotDraft || c.Code == BotPaused })...)
+	}
+	return out, nil
+}
+
+// tokenCheck: a GitLab or Jira integration without a stored token still
+// receives webhooks, but Workbench cannot add the webhook, test, import or
+// poll, and bots reply on its items only with the server's own write-back
+// token for the source.
+func (s *Service) tokenCheck(l *list, ig store.Integration) {
+	if ig.Kind != store.IntegrationGitLab && ig.Kind != store.IntegrationJira {
+		return
+	}
+	if len(ig.Credential) > 0 {
+		l.add(IntegrationNoToken, Ready, "A token is stored"+hint(ig.CredentialHint)+".", Fix{})
+		return
+	}
+	const base = "No token stored: webhooks still arrive, but Workbench cannot add the webhook, test the connection or import."
+	if s.WriteBack != nil && s.WriteBack(ig.Kind) {
+		l.add(IntegrationNoToken, Optional, base+" Bots reply on its items with this server's own write-back token.", l.here("Add a token"))
+		return
+	}
+	l.add(IntegrationNoToken, NeedsYou, base+" This server has no write-back token for "+ig.Kind+" either, so bots cannot reply on its items.", l.here("Add a token"))
+}
+
+func hint(h string) string {
+	if h == "" {
+		return ""
+	}
+	return " (" + h + ")"
+}
+
+// Crew checks a crew.
+func (s *Service) Crew(ctx context.Context, id string) ([]Check, error) { return s.crew(ctx, id) }
+
+func (s *Service) crew(ctx context.Context, id string) ([]Check, error) {
+	c, err := s.Store.GetCrew(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	l := &list{kind: KindCrew, id: c.ID, name: c.Name}
+	switch c.ProvisionState {
+	case store.CrewReady:
+		l.add(CrewNotProvisioned, Ready, "Its namespace "+c.Namespace+" is ready.", Fix{})
+	case store.CrewFailed:
+		l.add(CrewNotProvisioned, NeedsYou, "Setting up its namespace failed: "+cmp.Or(c.ProvisionError, "no reason given")+".", l.here("Ask a platform engineer to retry"))
+	default:
+		l.add(CrewNotProvisioned, NeedsYou, "Its namespace is not set up yet, so its bots cannot run.", l.here("Ask a platform engineer to set it up"))
+	}
+	if c.LiteLLMKeyRef != "" {
+		l.add(CrewNoGatewayKey, Ready, "Its bots call models through the gateway with the crew's key.", Fix{})
+	} else {
+		l.add(CrewNoGatewayKey, NeedsYou, "No model gateway key: its bots' model calls are not metered or capped by its budget.", l.here("Ask a platform engineer to provision it"))
+	}
+	if err := s.budget(ctx, l, c); err != nil {
+		return nil, err
+	}
+	grants, err := s.Store.CrewToolGrants(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(grants) == 0 {
+		l.add(CrewNoToolGrants, NeedsYou, "No tools are granted to the crew, so its bots may use none.", l.here("Grant tools"))
+	} else {
+		l.add(CrewNoToolGrants, Ready, fmt.Sprintf("Tools granted on %s.", strings.Join(servers(grants), ", ")), Fix{})
+	}
+	if s.Cluster != nil && c.ProvisionState == store.CrewReady {
+		missing, err := s.missing(ctx, c.Namespace, servers(grants))
+		switch {
+		case err != nil:
+			l.add(CrewPrerequisitesMissing, Optional, "Workbench could not check the namespace just now: "+err.Error()+".", Fix{})
+		case len(missing) > 0:
+			l.add(CrewPrerequisitesMissing, NeedsYou, "The namespace "+c.Namespace+" lacks what the bot pack needs: "+strings.Join(missing, ", ")+
+				". A platform engineer deploys them (up.sh bots).", Fix{Label: "Ask a platform engineer"})
+		default:
+			l.add(CrewPrerequisitesMissing, Ready, "The namespace has the bot pack's Harness and tool servers.", Fix{})
+		}
+	}
+	return l.checks, nil
+}
+
+func (s *Service) budget(ctx context.Context, l *list, c store.Crew) error {
+	if s.Crews == nil {
+		return nil
+	}
+	b, err := s.Crews.KeyBudget(ctx, c)
+	if err != nil {
+		return err
+	}
+	spent, err := s.Store.CrewSpentMicros(ctx, c.ID, monthStart(s.now()))
+	if err != nil {
+		return err
+	}
+	cents := spent / 10_000
+	switch {
+	case !b.Capped:
+		l.add(CrewBudgetSpent, Ready, fmt.Sprintf("No monthly cap; %s spent this month.", dollars(cents)), Fix{})
+	case cents >= b.MonthlyCents:
+		l.add(CrewBudgetSpent, NeedsYou, fmt.Sprintf("Spent %s of %s this month: the gateway refuses its bots' model calls until the budget is raised or the month ends.",
+			dollars(cents), dollars(b.MonthlyCents)), l.here("Raise the budget"))
+	default:
+		l.add(CrewBudgetSpent, Ready, fmt.Sprintf("Spent %s of %s this month.", dollars(cents), dollars(b.MonthlyCents)), Fix{})
+	}
+	return nil
+}
+
+func monthStart(t time.Time) time.Time {
+	t = t.UTC()
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+func dollars(cents int64) string { return fmt.Sprintf("$%d.%02d", cents/100, cents%100) }
+
+func servers(grants []store.CrewToolGrant) []string {
+	var out []string
+	for _, g := range grants {
+		if !slices.Contains(out, g.Server) {
+			out = append(out, g.Server)
+		}
+	}
+	return out
+}
+
+// missing names what of the bot pack's Harness and the given tool servers
+// a namespace lacks.
+func (s *Service) missing(ctx context.Context, namespace string, toolServers []string) ([]string, error) {
+	var out []string
+	hs, err := s.Cluster.Harnesses(ctx, namespace)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.Contains(hs, Harness) {
+		out = append(out, "Harness "+Harness)
+	}
+	have, err := s.Cluster.ToolServers(ctx, namespace)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range toolServers {
+		if !slices.Contains(have, t) {
+			out = append(out, "RemoteMCPServer "+t)
+		}
+	}
+	return out, nil
+}
+
+// Bot checks a bot, then its crew.
+func (s *Service) Bot(ctx context.Context, id string, withCrew bool) ([]Check, error) {
+	b, err := s.Store.GetBot(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.botChecks(ctx, b)
+	if err != nil {
+		return nil, err
+	}
+	if withCrew && b.CrewID != "" {
+		cc, err := s.crew(ctx, b.CrewID)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, err
+		}
+		out = append(out, cc...)
+	}
+	return out, nil
+}
+
+func (s *Service) botChecks(ctx context.Context, b store.Bot) ([]Check, error) {
+	l := &list{kind: KindBot, id: b.ID, name: b.Name}
+	switch b.Status {
+	case store.BotDraft:
+		l.add(BotDraft, NeedsYou, "A draft: it starts nothing until it is activated.", l.here("Activate"))
+	case store.BotPaused:
+		l.add(BotPaused, NeedsYou, "Paused: it starts no new work.", l.here("Resume"))
+	case store.BotRetired:
+		l.add(BotRetired, NeedsYou, "Retired: it takes no more work. Make a new bot instead.", Fix{Label: "New bot", Link: "/bots"})
+		return l.checks, nil
+	default:
+		l.add(BotDraft, Ready, "Active.", Fix{})
+	}
+	if err := s.agentCheck(ctx, l, b); err != nil {
+		return nil, err
+	}
+	var granted []string
+	for _, g := range b.ToolGrants {
+		if len(g.Tools) > 0 {
+			granted = append(granted, g.Server)
+		}
+	}
+	if len(granted) == 0 {
+		l.add(BotNoTools, NeedsYou, "No tools: it cannot reply, read code or change anything.", l.here("Add tools"))
+	} else {
+		l.add(BotNoTools, Ready, fmt.Sprintf("Tools on %s.", strings.Join(granted, ", ")), Fix{})
+	}
+	if s.Crews != nil && b.CrewID != "" && len(granted) > 0 {
+		var refused []string
+		for _, g := range b.ToolGrants {
+			for _, t := range g.Tools {
+				ok, err := s.Crews.Allowed(ctx, b.CrewID, g.Server, t)
+				if err != nil {
+					return nil, err
+				}
+				if !ok {
+					refused = append(refused, g.Server+"/"+t)
+				}
+			}
+		}
+		if len(refused) > 0 {
+			l.add(BotToolsNotGranted, NeedsYou, "Its crew may not use "+strings.Join(refused, ", ")+": calls to them are refused.",
+				Fix{Label: "Grant them to the crew", Link: link(KindCrew, b.CrewID)})
+		} else {
+			l.add(BotToolsNotGranted, Ready, "Its crew may use every tool it has.", Fix{})
+		}
+	}
+	return l.checks, nil
+}
+
+// agentCheck looks up the bot's kagent Agent, and the bot pack's objects
+// in the Agent's namespace.
+func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
+	ns, name, ok := strings.Cut(b.AgentRef, "/")
+	if !ok || ns == "" || name == "" {
+		l.add(BotAgentMissing, NeedsYou, "It names no kagent Agent to run as.", l.here("Choose its Agent"))
+		return nil
+	}
+	if s.Cluster == nil {
+		return nil
+	}
+	st, err := s.Cluster.Agent(ctx, ns, name)
+	switch {
+	case err != nil:
+		l.add(BotAgentMissing, Optional, "Workbench could not look up its Agent "+b.AgentRef+" just now: "+err.Error()+".", Fix{})
+		return nil
+	case !st.Found:
+		l.add(BotAgentMissing, NeedsYou, "Its Agent "+b.AgentRef+" does not exist. A platform engineer deploys the bot pack to the crew's namespace (up.sh bots), or pick another Agent.",
+			l.here("Choose its Agent"))
+		return nil
+	case !st.Ready:
+		l.add(BotAgentNotReady, NeedsYou, "Its Agent "+b.AgentRef+" is not ready: "+st.Reason+".", Fix{Label: "Ask a platform engineer"})
+	default:
+		l.add(BotAgentMissing, Ready, "Its Agent "+b.AgentRef+" is ready.", Fix{})
+	}
+	var want []string
+	for _, g := range b.ToolGrants {
+		want = append(want, g.Server)
+	}
+	missing, err := s.missing(ctx, ns, want)
+	switch {
+	case err != nil:
+		l.add(BotPrerequisitesMissing, Optional, "Workbench could not check the namespace "+ns+" just now: "+err.Error()+".", Fix{})
+	case len(missing) > 0:
+		l.add(BotPrerequisitesMissing, NeedsYou, "The namespace "+ns+" lacks "+strings.Join(missing, ", ")+", which it needs. A platform engineer deploys them (up.sh bots).",
+			Fix{Label: "Ask a platform engineer"})
+	default:
+		l.add(BotPrerequisitesMissing, Ready, "Its namespace has the Harness and tool servers it uses.", Fix{})
+	}
+	return nil
+}
+
+func statusWord(s string) string {
+	if s == store.BotDraft {
+		return "a draft"
+	}
+	return s
+}
+
+func activateLabel(s string) string {
+	if s == store.BotPaused {
+		return "Resume the bot"
+	}
+	return "Activate the bot"
+}

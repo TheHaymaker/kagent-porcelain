@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { AlertTriangle, Bot as BotIcon, Upload } from "lucide-react";
+import { AlertTriangle, Bot as BotIcon, Plus, Upload } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -14,6 +14,7 @@ import { Field, Select, TextArea } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { NewBotDialog } from "@/bots/NewBotDialog";
 import { BOT_STATUS_LABEL, BOT_STATUS_TONE } from "@/work/logic";
 
 const STATUSES = [BotStatus.ACTIVE, BotStatus.PAUSED, BotStatus.DRAFT, BotStatus.RETIRED];
@@ -23,6 +24,7 @@ export function BotsPage() {
   const [crew, setCrew] = useState("");
   const [mine, setMine] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
   const bots = useRpc(async (signal) => (await api.bots.listBots({ status, crewId: crew, mine, page: { pageSize: 200 } }, { signal })).bots, [status, crew, mine], {
     pollMs: 30000,
@@ -35,9 +37,14 @@ export function BotsPage() {
         title="Bots"
         description="Bots own a responsibility over time: they watch for work, run on a schedule or heartbeat, and ask before changing their own goal, tools, model or schedule."
         actions={
-          <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>
-            Import a bot
-          </Button>
+          <>
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => setNewOpen(true)}>
+              New bot
+            </Button>
+            <Button icon={<Upload size={16} />} onClick={() => setImportOpen(true)}>
+              Import a bot
+            </Button>
+          </>
         }
       />
       <div className="filters" role="search" aria-label="Filter bots">
@@ -73,7 +80,7 @@ export function BotsPage() {
       {bots.loading && !bots.data && <Skeleton lines={5} />}
       {bots.data && bots.data.length === 0 && (
         <EmptyState icon={<BotIcon size={22} />} title="No bots match">
-          Import one from an exported definition, or change the filters.
+          Make one from a template, import an exported definition, or change the filters.
         </EmptyState>
       )}
       {bots.data && bots.data.length > 0 && (
@@ -111,6 +118,7 @@ export function BotsPage() {
           </table>
         </div>
       )}
+      <NewBotDialog open={newOpen} onClose={() => setNewOpen(false)} crews={crews.data ?? []} />
       <ImportBotDialog open={importOpen} onClose={() => setImportOpen(false)} crews={crews.data ?? []} />
     </div>
   );

@@ -150,6 +150,12 @@ function state(world: World): Map<string, Stored> {
   return s;
 }
 
+/** An integration the caller may see, for the readiness checks; undefined when hidden or missing. */
+export function visibleIntegration(world: World, id: string): Integration | undefined {
+  const s = state(world).get(id);
+  return s && canSee(world, s.integration) ? s.integration : undefined;
+}
+
 const SOURCE_SLUG: Record<IntegrationKind, string> = {
   [IntegrationKind.UNSPECIFIED]: "unknown",
   [IntegrationKind.GITLAB]: "gitlab",
@@ -362,6 +368,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
     if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${name} is ${BotStatus[b.status].toLowerCase()}: activate it first`);
   };
   world.ops.integrationSource = (id) => state(world).get(id)?.integration;
+  world.ops.integrationsOf = (crewId) => [...state(world).values()].map((s) => s.integration).filter((i) => !!crewId && i.crewId === crewId);
 
   router.service(IntegrationService, {
     async parseIntegrationURL(req) {

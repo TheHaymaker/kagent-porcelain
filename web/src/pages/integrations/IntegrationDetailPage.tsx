@@ -7,6 +7,8 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import { IntegrationKind, IntegrationStatus, WebhookMode, type Integration, type TestIntegrationResponse, type WebhookSetup } from "@/gen/workbench/v1/integrations_pb";
+import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
+import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { hasUrl, hostOf, isJiraCloud, isNotSetUp, KIND_LABEL, sourceName } from "@/integrations/logic";
 import { fullTime, personName, relativeTime } from "@/lib/format";
 import { Button } from "@/ui/Button";
@@ -187,6 +189,7 @@ export function IntegrationDetailPage() {
         </p>
       )}
       {!i.canManage && <p className="small muted">You can see this integration but not change it. Its crew's maintainers and platform engineers change it.</p>}
+      <ReadinessPanel kind={ReadinessKind.INTEGRATION} id={i.id} here={`/integrations/${i.id}`} />
 
       <div className="detail-grid">
         <section aria-labelledby="details-title" className="section">

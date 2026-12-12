@@ -14,7 +14,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/bots.proto.
  */
 export const file_workbench_v1_bots: GenFile = /*@__PURE__*/
-  fileDesc("Chd3b3JrYmVuY2gvdjEvYm90cy5wcm90bxIMd29ya2JlbmNoLnYxIioKCVRvb2xHcmFudBIOCgZzZXJ2ZXIYASABKAkSDQoFdG9vbHMYAiADKAkiZgoLQm90U2NoZWR1bGUSDAoEbmFtZRgBIAEoCRIMCgRjcm9uGAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCRIOCgZwcm9tcHQYBCABKAkSGAoQc2NoZWR1bGVkX3J1bl9pZBgFIAEoCSJ1CgxCb3RIZWFydGJlYXQSKwoIaW50ZXJ2YWwYASABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SDwoHd2F0Y2hlchgCIAEoCRInCgZjb25maWcYAyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IncKDEJvdE1pbGVzdG9uZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDAoEbm90ZRgEIAEoCRIuCgp1cGRhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKGAwoHQm90U3BlYxIUCgxkaXNwbGF5X25hbWUYASABKAkSDAoEZ29hbBgCIAEoCRINCgVhZ2VudBgDIAEoCRINCgVtb2RlbBgEIAEoCRIQCgh0cmlnZ2VycxgFIAMoCRIsCglzY2hlZHVsZXMYBiADKAsyGS53b3JrYmVuY2gudjEuQm90U2NoZWR1bGUSLQoJaGVhcnRiZWF0GAcgASgLMhoud29ya2JlbmNoLnYxLkJvdEhlYXJ0YmVhdBIuCgptaWxlc3RvbmVzGAggAygLMhoud29ya2JlbmNoLnYxLkJvdE1pbGVzdG9uZRIUCgxtZW1vcnlfc2NvcGUYCSABKAkSLAoLdG9vbF9ncmFudHMYCiADKAsyFy53b3JrYmVuY2gudjEuVG9vbEdyYW50Eg8KB2xlc3NvbnMYCyADKAkSEAoIYXV0b25vbXkYDCABKAkSDwoHaGFuZG9mZhgNIAEoCBIiChptYXhfcnVuc19wZXJfbWVyZ2VfcmVxdWVzdBgOIAEoBSKwAwoDQm90EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHY3Jld19pZBgDIAEoCRIjCgRzcGVjGAQgASgLMhUud29ya2JlbmNoLnYxLkJvdFNwZWMSJwoGc3RhdHVzGAUgASgOMhcud29ya2JlbmNoLnYxLkJvdFN0YXR1cxIjCgVvd25lchgGIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SDwoHdmVyc2lvbhgHIAEoBRI1ChFsYXN0X2hlYXJ0YmVhdF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLbGFzdF9ydW5fYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKDmxhc3RfY2hhbmdlX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJWChBDcmVhdGVCb3RSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIjCgRzcGVjGAMgASgLMhUud29ya2JlbmNoLnYxLkJvdFNwZWMiMwoRQ3JlYXRlQm90UmVzcG9uc2USHgoDYm90GAEgASgLMhEud29ya2JlbmNoLnYxLkJvdCIbCg1HZXRCb3RSZXF1ZXN0EgoKAmlkGAEgASgJIjAKDkdldEJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QiggEKD0xpc3RCb3RzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEicKBnN0YXR1cxgCIAEoDjIXLndvcmtiZW5jaC52MS5Cb3RTdGF0dXMSDAoEbWluZRgDIAEoCBInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0Il0KEExpc3RCb3RzUmVzcG9uc2USHwoEYm90cxgBIAMoCzIRLndvcmtiZW5jaC52MS5Cb3QSKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UihQEKEFVwZGF0ZUJvdFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoBRIjCgRzcGVjGAMgASgLMhUud29ya2JlbmNoLnYxLkJvdFNwZWMSLwoLdXBkYXRlX21hc2sYBCABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrIjMKEVVwZGF0ZUJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QiLQoPUGF1c2VCb3RSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIyChBQYXVzZUJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QiLgoQUmVzdW1lQm90UmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiMwoRUmVzdW1lQm90UmVzcG9uc2USHgoDYm90GAEgASgLMhEud29ya2JlbmNoLnYxLkJvdCIuChBSZXRpcmVCb3RSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIzChFSZXRpcmVCb3RSZXNwb25zZRIeCgNib3QYASABKAsyES53b3JrYmVuY2gudjEuQm90Iq8CCgZCb3RSdW4SCgoCaWQYASABKAkSDgoGYm90X2lkGAIgASgJEiwKB3RyaWdnZXIYAyABKA4yGy53b3JrYmVuY2gudjEuQm90UnVuVHJpZ2dlchITCgt0cmlnZ2VyX3JlZhgEIAEoCRIPCgdzdW1tYXJ5GAUgASgJEhIKCnNlc3Npb25faWQYBiABKAkSLgoKc3RhcnRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKB291dGNvbWUYCSABKA4yGy53b3JrYmVuY2gudjEuQm90UnVuT3V0Y29tZRISCgpjb3N0X2NlbnRzGAogASgDIk0KEkxpc3RCb3RSdW5zUmVxdWVzdBIOCgZib3RfaWQYASABKAkSJwoEcGFnZRgCIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJjChNMaXN0Qm90UnVuc1Jlc3BvbnNlEiIKBHJ1bnMYASADKAsyFC53b3JrYmVuY2gudjEuQm90UnVuEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIh4KEEV4cG9ydEJvdFJlcXVlc3QSCgoCaWQYASABKAkiJQoRRXhwb3J0Qm90UmVzcG9uc2USEAoIZG9jdW1lbnQYASABKAkiNQoQSW1wb3J0Qm90UmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEhAKCGRvY3VtZW50GAIgASgJIjMKEUltcG9ydEJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QqgwEKCUJvdFN0YXR1cxIaChZCT1RfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFAoQQk9UX1NUQVRVU19EUkFGVBABEhUKEUJPVF9TVEFUVVNfQUNUSVZFEAISFQoRQk9UX1NUQVRVU19QQVVTRUQQAxIWChJCT1RfU1RBVFVTX1JFVElSRUQQBCqoAQoNQm90UnVuVHJpZ2dlchIfChtCT1RfUlVOX1RSSUdHRVJfVU5TUEVDSUZJRUQQABIdChlCT1RfUlVOX1RSSUdHRVJfV09SS19JVEVNEAESHAoYQk9UX1JVTl9UUklHR0VSX1NDSEVEVUxFEAISHQoZQk9UX1JVTl9UUklHR0VSX0hFQVJUQkVBVBADEhoKFkJPVF9SVU5fVFJJR0dFUl9NQU5VQUwQBCqnAQoNQm90UnVuT3V0Y29tZRIfChtCT1RfUlVOX09VVENPTUVfVU5TUEVDSUZJRUQQABIbChdCT1RfUlVOX09VVENPTUVfUlVOTklORxABEh0KGUJPVF9SVU5fT1VUQ09NRV9TVUNDRUVERUQQAhIaChZCT1RfUlVOX09VVENPTUVfRkFJTEVEEAMSHQoZQk9UX1JVTl9PVVRDT01FX1RJTUVEX09VVBAEMo8GCgpCb3RTZXJ2aWNlEkwKCUNyZWF0ZUJvdBIeLndvcmtiZW5jaC52MS5DcmVhdGVCb3RSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLkNyZWF0ZUJvdFJlc3BvbnNlEkMKBkdldEJvdBIbLndvcmtiZW5jaC52MS5HZXRCb3RSZXF1ZXN0Ghwud29ya2JlbmNoLnYxLkdldEJvdFJlc3BvbnNlEkkKCExpc3RCb3RzEh0ud29ya2JlbmNoLnYxLkxpc3RCb3RzUmVxdWVzdBoeLndvcmtiZW5jaC52MS5MaXN0Qm90c1Jlc3BvbnNlEkwKCVVwZGF0ZUJvdBIeLndvcmtiZW5jaC52MS5VcGRhdGVCb3RSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLlVwZGF0ZUJvdFJlc3BvbnNlEkkKCFBhdXNlQm90Eh0ud29ya2JlbmNoLnYxLlBhdXNlQm90UmVxdWVzdBoeLndvcmtiZW5jaC52MS5QYXVzZUJvdFJlc3BvbnNlEkwKCVJlc3VtZUJvdBIeLndvcmtiZW5jaC52MS5SZXN1bWVCb3RSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLlJlc3VtZUJvdFJlc3BvbnNlEkwKCVJldGlyZUJvdBIeLndvcmtiZW5jaC52MS5SZXRpcmVCb3RSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLlJldGlyZUJvdFJlc3BvbnNlElIKC0xpc3RCb3RSdW5zEiAud29ya2JlbmNoLnYxLkxpc3RCb3RSdW5zUmVxdWVzdBohLndvcmtiZW5jaC52MS5MaXN0Qm90UnVuc1Jlc3BvbnNlEkwKCUV4cG9ydEJvdBIeLndvcmtiZW5jaC52MS5FeHBvcnRCb3RSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLkV4cG9ydEJvdFJlc3BvbnNlEkwKCUltcG9ydEJvdBIeLndvcmtiZW5jaC52MS5JbXBvcnRCb3RSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLkltcG9ydEJvdFJlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_field_mask, file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chd3b3JrYmVuY2gvdjEvYm90cy5wcm90bxIMd29ya2JlbmNoLnYxIioKCVRvb2xHcmFudBIOCgZzZXJ2ZXIYASABKAkSDQoFdG9vbHMYAiADKAkiZgoLQm90U2NoZWR1bGUSDAoEbmFtZRgBIAEoCRIMCgRjcm9uGAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCRIOCgZwcm9tcHQYBCABKAkSGAoQc2NoZWR1bGVkX3J1bl9pZBgFIAEoCSJ1CgxCb3RIZWFydGJlYXQSKwoIaW50ZXJ2YWwYASABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SDwoHd2F0Y2hlchgCIAEoCRInCgZjb25maWcYAyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0IncKDEJvdE1pbGVzdG9uZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDAoEbm90ZRgEIAEoCRIuCgp1cGRhdGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKGAwoHQm90U3BlYxIUCgxkaXNwbGF5X25hbWUYASABKAkSDAoEZ29hbBgCIAEoCRINCgVhZ2VudBgDIAEoCRINCgVtb2RlbBgEIAEoCRIQCgh0cmlnZ2VycxgFIAMoCRIsCglzY2hlZHVsZXMYBiADKAsyGS53b3JrYmVuY2gudjEuQm90U2NoZWR1bGUSLQoJaGVhcnRiZWF0GAcgASgLMhoud29ya2JlbmNoLnYxLkJvdEhlYXJ0YmVhdBIuCgptaWxlc3RvbmVzGAggAygLMhoud29ya2JlbmNoLnYxLkJvdE1pbGVzdG9uZRIUCgxtZW1vcnlfc2NvcGUYCSABKAkSLAoLdG9vbF9ncmFudHMYCiADKAsyFy53b3JrYmVuY2gudjEuVG9vbEdyYW50Eg8KB2xlc3NvbnMYCyADKAkSEAoIYXV0b25vbXkYDCABKAkSDwoHaGFuZG9mZhgNIAEoCBIiChptYXhfcnVuc19wZXJfbWVyZ2VfcmVxdWVzdBgOIAEoBSKwAwoDQm90EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDwoHY3Jld19pZBgDIAEoCRIjCgRzcGVjGAQgASgLMhUud29ya2JlbmNoLnYxLkJvdFNwZWMSJwoGc3RhdHVzGAUgASgOMhcud29ya2JlbmNoLnYxLkJvdFN0YXR1cxIjCgVvd25lchgGIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SDwoHdmVyc2lvbhgHIAEoBRI1ChFsYXN0X2hlYXJ0YmVhdF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLbGFzdF9ydW5fYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjIKDmxhc3RfY2hhbmdlX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJWChBDcmVhdGVCb3RSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSDAoEbmFtZRgCIAEoCRIjCgRzcGVjGAMgASgLMhUud29ya2JlbmNoLnYxLkJvdFNwZWMiMwoRQ3JlYXRlQm90UmVzcG9uc2USHgoDYm90GAEgASgLMhEud29ya2JlbmNoLnYxLkJvdCIbCg1HZXRCb3RSZXF1ZXN0EgoKAmlkGAEgASgJImYKDkdldEJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QSNAoPdGFrZXNfd29ya19mcm9tGAIgAygLMhsud29ya2JlbmNoLnYxLkJvdFdvcmtTb3VyY2UiNwoNQm90V29ya1NvdXJjZRIMCgRraW5kGAEgASgJEgoKAmlkGAIgASgJEgwKBG5hbWUYAyABKAkiggEKD0xpc3RCb3RzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEicKBnN0YXR1cxgCIAEoDjIXLndvcmtiZW5jaC52MS5Cb3RTdGF0dXMSDAoEbWluZRgDIAEoCBInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0Il0KEExpc3RCb3RzUmVzcG9uc2USHwoEYm90cxgBIAMoCzIRLndvcmtiZW5jaC52MS5Cb3QSKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UihQEKEFVwZGF0ZUJvdFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoBRIjCgRzcGVjGAMgASgLMhUud29ya2JlbmNoLnYxLkJvdFNwZWMSLwoLdXBkYXRlX21hc2sYBCABKAsyGi5nb29nbGUucHJvdG9idWYuRmllbGRNYXNrIjMKEVVwZGF0ZUJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QiLQoPUGF1c2VCb3RSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIyChBQYXVzZUJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QiLgoQUmVzdW1lQm90UmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiMwoRUmVzdW1lQm90UmVzcG9uc2USHgoDYm90GAEgASgLMhEud29ya2JlbmNoLnYxLkJvdCIuChBSZXRpcmVCb3RSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSIzChFSZXRpcmVCb3RSZXNwb25zZRIeCgNib3QYASABKAsyES53b3JrYmVuY2gudjEuQm90Iq8CCgZCb3RSdW4SCgoCaWQYASABKAkSDgoGYm90X2lkGAIgASgJEiwKB3RyaWdnZXIYAyABKA4yGy53b3JrYmVuY2gudjEuQm90UnVuVHJpZ2dlchITCgt0cmlnZ2VyX3JlZhgEIAEoCRIPCgdzdW1tYXJ5GAUgASgJEhIKCnNlc3Npb25faWQYBiABKAkSLgoKc3RhcnRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKB291dGNvbWUYCSABKA4yGy53b3JrYmVuY2gudjEuQm90UnVuT3V0Y29tZRISCgpjb3N0X2NlbnRzGAogASgDIk0KEkxpc3RCb3RSdW5zUmVxdWVzdBIOCgZib3RfaWQYASABKAkSJwoEcGFnZRgCIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJjChNMaXN0Qm90UnVuc1Jlc3BvbnNlEiIKBHJ1bnMYASADKAsyFC53b3JrYmVuY2gudjEuQm90UnVuEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIh4KEEV4cG9ydEJvdFJlcXVlc3QSCgoCaWQYASABKAkiJQoRRXhwb3J0Qm90UmVzcG9uc2USEAoIZG9jdW1lbnQYASABKAkiNQoQSW1wb3J0Qm90UmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEhAKCGRvY3VtZW50GAIgASgJIjMKEUltcG9ydEJvdFJlc3BvbnNlEh4KA2JvdBgBIAEoCzIRLndvcmtiZW5jaC52MS5Cb3QiGQoXTGlzdEJvdFRlbXBsYXRlc1JlcXVlc3QiQAoLQm90VGVtcGxhdGUSDAoEbmFtZRgBIAEoCRIjCgRzcGVjGAIgASgLMhUud29ya2JlbmNoLnYxLkJvdFNwZWMizgEKGExpc3RCb3RUZW1wbGF0ZXNSZXNwb25zZRIsCgl0ZW1wbGF0ZXMYASADKAsyGS53b3JrYmVuY2gudjEuQm90VGVtcGxhdGUSTwoNdG9vbF9hdXRvbm9teRgCIAMoCzI4LndvcmtiZW5jaC52MS5MaXN0Qm90VGVtcGxhdGVzUmVzcG9uc2UuVG9vbEF1dG9ub215RW50cnkaMwoRVG9vbEF1dG9ub215RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASqDAQoJQm90U3RhdHVzEhoKFkJPVF9TVEFUVVNfVU5TUEVDSUZJRUQQABIUChBCT1RfU1RBVFVTX0RSQUZUEAESFQoRQk9UX1NUQVRVU19BQ1RJVkUQAhIVChFCT1RfU1RBVFVTX1BBVVNFRBADEhYKEkJPVF9TVEFUVVNfUkVUSVJFRBAEKqgBCg1Cb3RSdW5UcmlnZ2VyEh8KG0JPVF9SVU5fVFJJR0dFUl9VTlNQRUNJRklFRBAAEh0KGUJPVF9SVU5fVFJJR0dFUl9XT1JLX0lURU0QARIcChhCT1RfUlVOX1RSSUdHRVJfU0NIRURVTEUQAhIdChlCT1RfUlVOX1RSSUdHRVJfSEVBUlRCRUFUEAMSGgoWQk9UX1JVTl9UUklHR0VSX01BTlVBTBAEKqcBCg1Cb3RSdW5PdXRjb21lEh8KG0JPVF9SVU5fT1VUQ09NRV9VTlNQRUNJRklFRBAAEhsKF0JPVF9SVU5fT1VUQ09NRV9SVU5OSU5HEAESHQoZQk9UX1JVTl9PVVRDT01FX1NVQ0NFRURFRBACEhoKFkJPVF9SVU5fT1VUQ09NRV9GQUlMRUQQAxIdChlCT1RfUlVOX09VVENPTUVfVElNRURfT1VUEAQy8gYKCkJvdFNlcnZpY2USTAoJQ3JlYXRlQm90Eh4ud29ya2JlbmNoLnYxLkNyZWF0ZUJvdFJlcXVlc3QaHy53b3JrYmVuY2gudjEuQ3JlYXRlQm90UmVzcG9uc2USQwoGR2V0Qm90Ehsud29ya2JlbmNoLnYxLkdldEJvdFJlcXVlc3QaHC53b3JrYmVuY2gudjEuR2V0Qm90UmVzcG9uc2USSQoITGlzdEJvdHMSHS53b3JrYmVuY2gudjEuTGlzdEJvdHNSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLkxpc3RCb3RzUmVzcG9uc2USTAoJVXBkYXRlQm90Eh4ud29ya2JlbmNoLnYxLlVwZGF0ZUJvdFJlcXVlc3QaHy53b3JrYmVuY2gudjEuVXBkYXRlQm90UmVzcG9uc2USSQoIUGF1c2VCb3QSHS53b3JrYmVuY2gudjEuUGF1c2VCb3RSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLlBhdXNlQm90UmVzcG9uc2USTAoJUmVzdW1lQm90Eh4ud29ya2JlbmNoLnYxLlJlc3VtZUJvdFJlcXVlc3QaHy53b3JrYmVuY2gudjEuUmVzdW1lQm90UmVzcG9uc2USTAoJUmV0aXJlQm90Eh4ud29ya2JlbmNoLnYxLlJldGlyZUJvdFJlcXVlc3QaHy53b3JrYmVuY2gudjEuUmV0aXJlQm90UmVzcG9uc2USUgoLTGlzdEJvdFJ1bnMSIC53b3JrYmVuY2gudjEuTGlzdEJvdFJ1bnNSZXF1ZXN0GiEud29ya2JlbmNoLnYxLkxpc3RCb3RSdW5zUmVzcG9uc2USTAoJRXhwb3J0Qm90Eh4ud29ya2JlbmNoLnYxLkV4cG9ydEJvdFJlcXVlc3QaHy53b3JrYmVuY2gudjEuRXhwb3J0Qm90UmVzcG9uc2USTAoJSW1wb3J0Qm90Eh4ud29ya2JlbmNoLnYxLkltcG9ydEJvdFJlcXVlc3QaHy53b3JrYmVuY2gudjEuSW1wb3J0Qm90UmVzcG9uc2USYQoQTGlzdEJvdFRlbXBsYXRlcxIlLndvcmtiZW5jaC52MS5MaXN0Qm90VGVtcGxhdGVzUmVxdWVzdBomLndvcmtiZW5jaC52MS5MaXN0Qm90VGVtcGxhdGVzUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_field_mask, file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * ToolGrant lists, one by one, the tools a bot may call on one MCP server.
@@ -183,7 +183,10 @@ export type BotSpec = Message<"workbench.v1.BotSpec"> & {
   model: string;
 
   /**
-   * Routing targets, by name, whose work items the bot takes.
+   * Kept for older exports only: Workbench no longer writes it, and it
+   * routes nothing. Which work a bot takes is computed from the routing
+   * rules and integrations that name it (GetBotResponse.takes_work_from,
+   * ADR 0021 decision 16).
    *
    * @generated from field: repeated string triggers = 5;
    */
@@ -401,6 +404,14 @@ export type GetBotResponse = Message<"workbench.v1.GetBotResponse"> & {
    * @generated from field: workbench.v1.Bot bot = 1;
    */
   bot?: Bot | undefined;
+
+  /**
+   * Where the bot takes work from: the integrations it is the default bot
+   * of and the routing rules that name it. Computed, never stored.
+   *
+   * @generated from field: repeated workbench.v1.BotWorkSource takes_work_from = 2;
+   */
+  takesWorkFrom: BotWorkSource[];
 };
 
 /**
@@ -409,6 +420,42 @@ export type GetBotResponse = Message<"workbench.v1.GetBotResponse"> & {
  */
 export const GetBotResponseSchema: GenMessage<GetBotResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_bots, 9);
+
+/**
+ * BotWorkSource is one place a bot takes work from.
+ *
+ * @generated from message workbench.v1.BotWorkSource
+ */
+export type BotWorkSource = Message<"workbench.v1.BotWorkSource"> & {
+  /**
+   * integration (the bot is its default bot), rule (a routing rule routes
+   * to it) or default_rule (the routing rules' catch-all routes to it).
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * The integration's ID, or the rule's name.
+   *
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * What people read: the integration's or the rule's name.
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message workbench.v1.BotWorkSource.
+ * Use `create(BotWorkSourceSchema)` to create a new message.
+ */
+export const BotWorkSourceSchema: GenMessage<BotWorkSource> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_bots, 10);
 
 /**
  * @generated from message workbench.v1.ListBotsRequest
@@ -442,7 +489,7 @@ export type ListBotsRequest = Message<"workbench.v1.ListBotsRequest"> & {
  * Use `create(ListBotsRequestSchema)` to create a new message.
  */
 export const ListBotsRequestSchema: GenMessage<ListBotsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 10);
+  messageDesc(file_workbench_v1_bots, 11);
 
 /**
  * @generated from message workbench.v1.ListBotsResponse
@@ -464,7 +511,7 @@ export type ListBotsResponse = Message<"workbench.v1.ListBotsResponse"> & {
  * Use `create(ListBotsResponseSchema)` to create a new message.
  */
 export const ListBotsResponseSchema: GenMessage<ListBotsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 11);
+  messageDesc(file_workbench_v1_bots, 12);
 
 /**
  * @generated from message workbench.v1.UpdateBotRequest
@@ -500,7 +547,7 @@ export type UpdateBotRequest = Message<"workbench.v1.UpdateBotRequest"> & {
  * Use `create(UpdateBotRequestSchema)` to create a new message.
  */
 export const UpdateBotRequestSchema: GenMessage<UpdateBotRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 12);
+  messageDesc(file_workbench_v1_bots, 13);
 
 /**
  * @generated from message workbench.v1.UpdateBotResponse
@@ -517,7 +564,7 @@ export type UpdateBotResponse = Message<"workbench.v1.UpdateBotResponse"> & {
  * Use `create(UpdateBotResponseSchema)` to create a new message.
  */
 export const UpdateBotResponseSchema: GenMessage<UpdateBotResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 13);
+  messageDesc(file_workbench_v1_bots, 14);
 
 /**
  * @generated from message workbench.v1.PauseBotRequest
@@ -539,7 +586,7 @@ export type PauseBotRequest = Message<"workbench.v1.PauseBotRequest"> & {
  * Use `create(PauseBotRequestSchema)` to create a new message.
  */
 export const PauseBotRequestSchema: GenMessage<PauseBotRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 14);
+  messageDesc(file_workbench_v1_bots, 15);
 
 /**
  * @generated from message workbench.v1.PauseBotResponse
@@ -556,7 +603,7 @@ export type PauseBotResponse = Message<"workbench.v1.PauseBotResponse"> & {
  * Use `create(PauseBotResponseSchema)` to create a new message.
  */
 export const PauseBotResponseSchema: GenMessage<PauseBotResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 15);
+  messageDesc(file_workbench_v1_bots, 16);
 
 /**
  * @generated from message workbench.v1.ResumeBotRequest
@@ -578,7 +625,7 @@ export type ResumeBotRequest = Message<"workbench.v1.ResumeBotRequest"> & {
  * Use `create(ResumeBotRequestSchema)` to create a new message.
  */
 export const ResumeBotRequestSchema: GenMessage<ResumeBotRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 16);
+  messageDesc(file_workbench_v1_bots, 17);
 
 /**
  * @generated from message workbench.v1.ResumeBotResponse
@@ -595,7 +642,7 @@ export type ResumeBotResponse = Message<"workbench.v1.ResumeBotResponse"> & {
  * Use `create(ResumeBotResponseSchema)` to create a new message.
  */
 export const ResumeBotResponseSchema: GenMessage<ResumeBotResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 17);
+  messageDesc(file_workbench_v1_bots, 18);
 
 /**
  * @generated from message workbench.v1.RetireBotRequest
@@ -617,7 +664,7 @@ export type RetireBotRequest = Message<"workbench.v1.RetireBotRequest"> & {
  * Use `create(RetireBotRequestSchema)` to create a new message.
  */
 export const RetireBotRequestSchema: GenMessage<RetireBotRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 18);
+  messageDesc(file_workbench_v1_bots, 19);
 
 /**
  * @generated from message workbench.v1.RetireBotResponse
@@ -634,7 +681,7 @@ export type RetireBotResponse = Message<"workbench.v1.RetireBotResponse"> & {
  * Use `create(RetireBotResponseSchema)` to create a new message.
  */
 export const RetireBotResponseSchema: GenMessage<RetireBotResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 19);
+  messageDesc(file_workbench_v1_bots, 20);
 
 /**
  * @generated from message workbench.v1.BotRun
@@ -700,7 +747,7 @@ export type BotRun = Message<"workbench.v1.BotRun"> & {
  * Use `create(BotRunSchema)` to create a new message.
  */
 export const BotRunSchema: GenMessage<BotRun> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 20);
+  messageDesc(file_workbench_v1_bots, 21);
 
 /**
  * @generated from message workbench.v1.ListBotRunsRequest
@@ -722,7 +769,7 @@ export type ListBotRunsRequest = Message<"workbench.v1.ListBotRunsRequest"> & {
  * Use `create(ListBotRunsRequestSchema)` to create a new message.
  */
 export const ListBotRunsRequestSchema: GenMessage<ListBotRunsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 21);
+  messageDesc(file_workbench_v1_bots, 22);
 
 /**
  * @generated from message workbench.v1.ListBotRunsResponse
@@ -744,7 +791,7 @@ export type ListBotRunsResponse = Message<"workbench.v1.ListBotRunsResponse"> & 
  * Use `create(ListBotRunsResponseSchema)` to create a new message.
  */
 export const ListBotRunsResponseSchema: GenMessage<ListBotRunsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 22);
+  messageDesc(file_workbench_v1_bots, 23);
 
 /**
  * @generated from message workbench.v1.ExportBotRequest
@@ -761,7 +808,7 @@ export type ExportBotRequest = Message<"workbench.v1.ExportBotRequest"> & {
  * Use `create(ExportBotRequestSchema)` to create a new message.
  */
 export const ExportBotRequestSchema: GenMessage<ExportBotRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 23);
+  messageDesc(file_workbench_v1_bots, 24);
 
 /**
  * @generated from message workbench.v1.ExportBotResponse
@@ -780,7 +827,7 @@ export type ExportBotResponse = Message<"workbench.v1.ExportBotResponse"> & {
  * Use `create(ExportBotResponseSchema)` to create a new message.
  */
 export const ExportBotResponseSchema: GenMessage<ExportBotResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 24);
+  messageDesc(file_workbench_v1_bots, 25);
 
 /**
  * @generated from message workbench.v1.ImportBotRequest
@@ -802,7 +849,7 @@ export type ImportBotRequest = Message<"workbench.v1.ImportBotRequest"> & {
  * Use `create(ImportBotRequestSchema)` to create a new message.
  */
 export const ImportBotRequestSchema: GenMessage<ImportBotRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 25);
+  messageDesc(file_workbench_v1_bots, 26);
 
 /**
  * @generated from message workbench.v1.ImportBotResponse
@@ -819,7 +866,74 @@ export type ImportBotResponse = Message<"workbench.v1.ImportBotResponse"> & {
  * Use `create(ImportBotResponseSchema)` to create a new message.
  */
 export const ImportBotResponseSchema: GenMessage<ImportBotResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_bots, 26);
+  messageDesc(file_workbench_v1_bots, 27);
+
+/**
+ * @generated from message workbench.v1.ListBotTemplatesRequest
+ */
+export type ListBotTemplatesRequest = Message<"workbench.v1.ListBotTemplatesRequest"> & {
+};
+
+/**
+ * Describes the message workbench.v1.ListBotTemplatesRequest.
+ * Use `create(ListBotTemplatesRequestSchema)` to create a new message.
+ */
+export const ListBotTemplatesRequestSchema: GenMessage<ListBotTemplatesRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_bots, 28);
+
+/**
+ * BotTemplate is a bot to start from. Its spec names the template's kagent
+ * Agent as crew-pilot/<name>, a placeholder: the bot pack deploys that
+ * Agent into each crew's namespace, so a bot made from it runs as
+ * <crew namespace>/<name>.
+ *
+ * @generated from message workbench.v1.BotTemplate
+ */
+export type BotTemplate = Message<"workbench.v1.BotTemplate"> & {
+  /**
+   * The template's name, also the suggested bot name.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: workbench.v1.BotSpec spec = 2;
+   */
+  spec?: BotSpec | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.BotTemplate.
+ * Use `create(BotTemplateSchema)` to create a new message.
+ */
+export const BotTemplateSchema: GenMessage<BotTemplate> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_bots, 29);
+
+/**
+ * @generated from message workbench.v1.ListBotTemplatesResponse
+ */
+export type ListBotTemplatesResponse = Message<"workbench.v1.ListBotTemplatesResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.BotTemplate templates = 1;
+   */
+  templates: BotTemplate[];
+
+  /**
+   * Tools that need an autonomy level above suggest, by tool name: draft
+   * or ready. A bot below that level may not be granted the tool.
+   *
+   * @generated from field: map<string, string> tool_autonomy = 2;
+   */
+  toolAutonomy: { [key: string]: string };
+};
+
+/**
+ * Describes the message workbench.v1.ListBotTemplatesResponse.
+ * Use `create(ListBotTemplatesResponseSchema)` to create a new message.
+ */
+export const ListBotTemplatesResponseSchema: GenMessage<ListBotTemplatesResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_bots, 30);
 
 /**
  * @generated from enum workbench.v1.BotStatus
@@ -1037,6 +1151,18 @@ export const BotService: GenService<{
     methodKind: "unary";
     input: typeof ImportBotRequestSchema;
     output: typeof ImportBotResponseSchema;
+  },
+  /**
+   * ListBotTemplates lists the bot templates a new bot starts from: the
+   * seeds in agents/bots/seeds, built into the server. Create a bot from
+   * one with CreateBot.
+   *
+   * @generated from rpc workbench.v1.BotService.ListBotTemplates
+   */
+  listBotTemplates: {
+    methodKind: "unary";
+    input: typeof ListBotTemplatesRequestSchema;
+    output: typeof ListBotTemplatesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_bots, 0);

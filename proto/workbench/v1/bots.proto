@@ -38,6 +38,10 @@ service BotService {
   // ImportBot creates a bot from an exported document, always as a draft
   // owned by the caller.
   rpc ImportBot(ImportBotRequest) returns (ImportBotResponse);
+  // ListBotTemplates lists the bot templates a new bot starts from: the
+  // seeds in agents/bots/seeds, built into the server. Create a bot from
+  // one with CreateBot.
+  rpc ListBotTemplates(ListBotTemplatesRequest) returns (ListBotTemplatesResponse);
 }
 
 enum BotStatus {
@@ -90,7 +94,10 @@ message BotSpec {
   // The kagent Agent, as namespace/name.
   string agent = 3;
   string model = 4;
-  // Routing targets, by name, whose work items the bot takes.
+  // Kept for older exports only: Workbench no longer writes it, and it
+  // routes nothing. Which work a bot takes is computed from the routing
+  // rules and integrations that name it (GetBotResponse.takes_work_from,
+  // ADR 0021 decision 16).
   repeated string triggers = 5;
   repeated BotSchedule schedules = 6;
   BotHeartbeat heartbeat = 7;
@@ -146,6 +153,20 @@ message GetBotRequest {
 
 message GetBotResponse {
   Bot bot = 1;
+  // Where the bot takes work from: the integrations it is the default bot
+  // of and the routing rules that name it. Computed, never stored.
+  repeated BotWorkSource takes_work_from = 2;
+}
+
+// BotWorkSource is one place a bot takes work from.
+message BotWorkSource {
+  // integration (the bot is its default bot), rule (a routing rule routes
+  // to it) or default_rule (the routing rules' catch-all routes to it).
+  string kind = 1;
+  // The integration's ID, or the rule's name.
+  string id = 2;
+  // What people read: the integration's or the rule's name.
+  string name = 3;
 }
 
 message ListBotsRequest {
@@ -258,4 +279,23 @@ message ImportBotRequest {
 
 message ImportBotResponse {
   Bot bot = 1;
+}
+
+message ListBotTemplatesRequest {}
+
+// BotTemplate is a bot to start from. Its spec names the template's kagent
+// Agent as crew-pilot/<name>, a placeholder: the bot pack deploys that
+// Agent into each crew's namespace, so a bot made from it runs as
+// <crew namespace>/<name>.
+message BotTemplate {
+  // The template's name, also the suggested bot name.
+  string name = 1;
+  BotSpec spec = 2;
+}
+
+message ListBotTemplatesResponse {
+  repeated BotTemplate templates = 1;
+  // Tools that need an autonomy level above suggest, by tool name: draft
+  // or ready. A bot below that level may not be granted the tool.
+  map<string, string> tool_autonomy = 2;
 }

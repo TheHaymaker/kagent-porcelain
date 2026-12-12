@@ -6,7 +6,8 @@
  */
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
-import { BotSchema, BotService, BotStatus, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
+import { BotSchema, BotService, BotStatus, BotWorkSourceSchema, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
+import { BOT_TEMPLATES, TOOL_AUTONOMY } from "./botTemplates";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { RoutingDecisionSchema, WorkItemAction, WorkItemService, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
 import { GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
@@ -130,6 +131,22 @@ export function opsServices(router: ConnectRouter, world: World): void {
     world.recordAudit(type, summary, {});
   };
 
+  /**
+   * Where a bot takes work from, computed as the server does: the
+   * integrations it is the default bot of, and the routing rules that name
+   * it. The mock world's rules are the routing targets its fixture bots
+   * were seeded with.
+   */
+  const takesWorkFrom = (b: Bot) => {
+    if (b.status === BotStatus.RETIRED) return [];
+    const out = ops
+      .integrationsOf(b.crewId)
+      .filter((ig) => ig.defaultBot === b.name)
+      .map((ig) => create(BotWorkSourceSchema, { kind: "integration", id: ig.id, name: ig.name }));
+    for (const rule of b.spec?.triggers ?? []) out.push(create(BotWorkSourceSchema, { kind: "rule", id: rule, name: rule }));
+    return out;
+  };
+
   router.service(BotService, {
     async listBots(req) {
       const bots = ops.bots.filter(
@@ -138,7 +155,45 @@ export function opsServices(router: ConnectRouter, world: World): void {
       return { bots };
     },
     async getBot(req) {
-      return { bot: botFor(req.id) };
+      const bot = botFor(req.id);
+      return { bot, takesWorkFrom: takesWorkFrom(bot) };
+    },
+    async listBotTemplates() {
+      return { templates: BOT_TEMPLATES, toolAutonomy: TOOL_AUTONOMY };
+    },
+    async createBot(req) {
+      // The server's checks, in short: a free name, a crew, no forbidden
+      // tool, only tools the crew may use, and a level within its ceiling.
+      const crew = ops.crews.find((c) => c.id === req.crewId);
+      if (!crew) throw invalid("choose the crew the bot works for");
+      if (!/^[a-z][a-z0-9-]{1,38}[a-z0-9]$/.test(req.name)) throw invalid(`metadata.name: "${req.name}" must be 3-40 lowercase letters, digits and dashes, starting with a letter`);
+      if (ops.bots.some((b) => b.crewId === crew.id && b.name === req.name && b.status !== BotStatus.RETIRED))
+        throw precondition(`this crew already has a bot called ${req.name}`);
+      const sp = req.spec;
+      if (!sp?.goal || !sp.agent) throw invalid("spec.goal and spec.agent are required");
+      const tools = sp.toolGrants.flatMap((g) => g.tools.map((t) => ({ server: g.server, tool: t })));
+      const forbidden = tools.find((t) => /(approve|deploy|delete|accept_merge|iam)/.test(t.tool));
+      if (forbidden) throw invalid(`${forbidden.tool} merges, approves, deploys, changes access or deletes; no bot may use it.`);
+      const crewGrants = ops.crewGrants(crew.id);
+      const refused = tools.find((t) => !crewGrants.some((g) => g.server === t.server && (g.tool === "*" || g.tool === t.tool)));
+      if (refused) throw invalid(`the crew may not use ${refused.tool} on ${refused.server}`);
+      const level = ["suggest", "draft", "ready"];
+      const ceiling = ops.crewCeiling(crew.id) || "draft";
+      if (level.indexOf(sp.autonomy || "suggest") > level.indexOf(ceiling)) throw invalid(`spec.autonomy: ${sp.autonomy} is above the crew's ceiling, ${ceiling}`);
+      const bot = create(BotSchema, {
+        id: `bot_${uuid().slice(0, 8)}`,
+        name: req.name,
+        crewId: crew.id,
+        status: BotStatus.DRAFT,
+        owner: ME,
+        version: 1,
+        spec: { ...sp, memoryScope: sp.memoryScope || "bot" },
+        createdAt: now(),
+        updatedAt: now(),
+      });
+      ops.bots.unshift(bot);
+      world.recordAudit("bot.created", `Created bot ${bot.name} as a draft`, {});
+      return { bot };
     },
     async updateBot(req) {
       const b = botFor(req.id, true);

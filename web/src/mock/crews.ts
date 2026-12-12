@@ -243,6 +243,8 @@ export function serveCrews(router: ConnectRouter, world: World): void {
   const state = () => crewState(world);
   // The work ledger, bots and work items (mock/ops.ts) read the same crews.
   world.ops.crewSource = () => [...state().crews.values()].map((c) => view(world, c));
+  world.ops.crewGrants = (crewId) => state().grants.get(crewId) ?? [];
+  world.ops.crewCeiling = (crewId) => state().ceilings.get(crewId)?.maxAutonomy ?? "";
   router.service(CrewService, {
     async createCrew(request) {
       platformOnly(world, "create crews");

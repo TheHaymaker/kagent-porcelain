@@ -19,16 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	BotService_CreateBot_FullMethodName   = "/workbench.v1.BotService/CreateBot"
-	BotService_GetBot_FullMethodName      = "/workbench.v1.BotService/GetBot"
-	BotService_ListBots_FullMethodName    = "/workbench.v1.BotService/ListBots"
-	BotService_UpdateBot_FullMethodName   = "/workbench.v1.BotService/UpdateBot"
-	BotService_PauseBot_FullMethodName    = "/workbench.v1.BotService/PauseBot"
-	BotService_ResumeBot_FullMethodName   = "/workbench.v1.BotService/ResumeBot"
-	BotService_RetireBot_FullMethodName   = "/workbench.v1.BotService/RetireBot"
-	BotService_ListBotRuns_FullMethodName = "/workbench.v1.BotService/ListBotRuns"
-	BotService_ExportBot_FullMethodName   = "/workbench.v1.BotService/ExportBot"
-	BotService_ImportBot_FullMethodName   = "/workbench.v1.BotService/ImportBot"
+	BotService_CreateBot_FullMethodName        = "/workbench.v1.BotService/CreateBot"
+	BotService_GetBot_FullMethodName           = "/workbench.v1.BotService/GetBot"
+	BotService_ListBots_FullMethodName         = "/workbench.v1.BotService/ListBots"
+	BotService_UpdateBot_FullMethodName        = "/workbench.v1.BotService/UpdateBot"
+	BotService_PauseBot_FullMethodName         = "/workbench.v1.BotService/PauseBot"
+	BotService_ResumeBot_FullMethodName        = "/workbench.v1.BotService/ResumeBot"
+	BotService_RetireBot_FullMethodName        = "/workbench.v1.BotService/RetireBot"
+	BotService_ListBotRuns_FullMethodName      = "/workbench.v1.BotService/ListBotRuns"
+	BotService_ExportBot_FullMethodName        = "/workbench.v1.BotService/ExportBot"
+	BotService_ImportBot_FullMethodName        = "/workbench.v1.BotService/ImportBot"
+	BotService_ListBotTemplates_FullMethodName = "/workbench.v1.BotService/ListBotTemplates"
 )
 
 // BotServiceClient is the client API for BotService service.
@@ -63,6 +64,10 @@ type BotServiceClient interface {
 	// ImportBot creates a bot from an exported document, always as a draft
 	// owned by the caller.
 	ImportBot(ctx context.Context, in *ImportBotRequest, opts ...grpc.CallOption) (*ImportBotResponse, error)
+	// ListBotTemplates lists the bot templates a new bot starts from: the
+	// seeds in agents/bots/seeds, built into the server. Create a bot from
+	// one with CreateBot.
+	ListBotTemplates(ctx context.Context, in *ListBotTemplatesRequest, opts ...grpc.CallOption) (*ListBotTemplatesResponse, error)
 }
 
 type botServiceClient struct {
@@ -173,6 +178,16 @@ func (c *botServiceClient) ImportBot(ctx context.Context, in *ImportBotRequest, 
 	return out, nil
 }
 
+func (c *botServiceClient) ListBotTemplates(ctx context.Context, in *ListBotTemplatesRequest, opts ...grpc.CallOption) (*ListBotTemplatesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBotTemplatesResponse)
+	err := c.cc.Invoke(ctx, BotService_ListBotTemplates_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BotServiceServer is the server API for BotService service.
 // All implementations must embed UnimplementedBotServiceServer
 // for forward compatibility.
@@ -205,6 +220,10 @@ type BotServiceServer interface {
 	// ImportBot creates a bot from an exported document, always as a draft
 	// owned by the caller.
 	ImportBot(context.Context, *ImportBotRequest) (*ImportBotResponse, error)
+	// ListBotTemplates lists the bot templates a new bot starts from: the
+	// seeds in agents/bots/seeds, built into the server. Create a bot from
+	// one with CreateBot.
+	ListBotTemplates(context.Context, *ListBotTemplatesRequest) (*ListBotTemplatesResponse, error)
 	mustEmbedUnimplementedBotServiceServer()
 }
 
@@ -244,6 +263,9 @@ func (UnimplementedBotServiceServer) ExportBot(context.Context, *ExportBotReques
 }
 func (UnimplementedBotServiceServer) ImportBot(context.Context, *ImportBotRequest) (*ImportBotResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ImportBot not implemented")
+}
+func (UnimplementedBotServiceServer) ListBotTemplates(context.Context, *ListBotTemplatesRequest) (*ListBotTemplatesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBotTemplates not implemented")
 }
 func (UnimplementedBotServiceServer) mustEmbedUnimplementedBotServiceServer() {}
 func (UnimplementedBotServiceServer) testEmbeddedByValue()                    {}
@@ -446,6 +468,24 @@ func _BotService_ImportBot_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BotService_ListBotTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBotTemplatesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotServiceServer).ListBotTemplates(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotService_ListBotTemplates_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotServiceServer).ListBotTemplates(ctx, req.(*ListBotTemplatesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BotService_ServiceDesc is the grpc.ServiceDesc for BotService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -492,6 +532,10 @@ var BotService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ImportBot",
 			Handler:    _BotService_ImportBot_Handler,
+		},
+		{
+			MethodName: "ListBotTemplates",
+			Handler:    _BotService_ListBotTemplates_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -8,6 +8,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import { CREW_ROLE_LABEL, memberName, PROVISION_LABEL, PROVISION_TONE } from "@/crews/labels";
 import { CrewMemberKind, CrewProvisionState, CrewRole, type Crew, type CrewMember, type CrewToolGrant } from "@/gen/workbench/v1/crews_pb";
+import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
+import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button, IconButton } from "@/ui/Button";
@@ -94,6 +96,7 @@ export function CrewDetailPage() {
           </span>
         </div>
       )}
+      <ReadinessPanel kind={ReadinessKind.CREW} id={crew.id} here={`/crews/${crew.id}`} />
 
       <div className="detail-grid">
         <section aria-labelledby="about-title" className="section">

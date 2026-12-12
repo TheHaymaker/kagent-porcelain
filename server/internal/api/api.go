@@ -30,6 +30,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -58,6 +59,7 @@ type Server struct {
 	wb.UnimplementedBotServiceServer
 	wb.UnimplementedIntegrationServiceServer
 	wb.UnimplementedScheduleServiceServer
+	wb.UnimplementedReadinessServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -89,6 +91,9 @@ type Server struct {
 	// Schedules changes kagent scheduled runs and audits each change; nil
 	// leaves ScheduleService unimplemented.
 	Schedules *schedule.Service
+	// Readiness checks integrations, crews and bots (ADR 0020 section 3);
+	// nil leaves ReadinessService unimplemented.
+	Readiness *readiness.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -110,6 +115,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterBotServiceServer(r, s)
 	wb.RegisterIntegrationServiceServer(r, s)
 	wb.RegisterScheduleServiceServer(r, s)
+	wb.RegisterReadinessServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -121,7 +127,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
-		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc} {
+		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}

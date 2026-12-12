@@ -1,0 +1,70 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// ReadinessService says what an integration, a crew or a bot still needs
+// before work that reaches it can run, and where each fix is (ADR 0020
+// section 3). Pages show it as a checklist; the work item page and chat can
+// reuse it. It only reads: nothing here changes anything.
+service ReadinessService {
+  // GetReadiness checks one integration, crew or bot. An integration's
+  // checks include its crew's and its default bot's; a bot's include its
+  // crew's. The caller must be able to see the subject.
+  rpc GetReadiness(GetReadinessRequest) returns (GetReadinessResponse);
+}
+
+enum ReadinessKind {
+  READINESS_KIND_UNSPECIFIED = 0;
+  READINESS_KIND_INTEGRATION = 1;
+  READINESS_KIND_CREW = 2;
+  READINESS_KIND_BOT = 3;
+}
+
+enum ReadinessStatus {
+  READINESS_STATUS_UNSPECIFIED = 0;
+  // Nothing to do.
+  READINESS_STATUS_READY = 1;
+  // Work stops here until someone acts.
+  READINESS_STATUS_NEEDS_YOU = 2;
+  // Worth knowing, but work runs without it.
+  READINESS_STATUS_OPTIONAL = 3;
+}
+
+// ReadinessFix is where the fix is.
+message ReadinessFix {
+  // What to do, such as "Choose a default bot".
+  string label = 1;
+  // A Workbench page, such as /integrations/<id>. Empty when the fix is a
+  // deployment's, not something a page can do.
+  string link = 2;
+}
+
+// ReadinessCheck is one line of the checklist.
+message ReadinessCheck {
+  // The problem the check looks for, such as integration.no_default_bot or
+  // crew.budget_spent. The code stays the same whatever the status: with
+  // READY it means the problem is not there.
+  string code = 1;
+  ReadinessStatus status = 2;
+  // In plain words, for the person reading the page.
+  string message = 3;
+  ReadinessFix fix = 4;
+  // What the check is about: the subject asked for, or its crew or
+  // default bot.
+  ReadinessKind subject_kind = 5;
+  string subject_id = 6;
+  string subject_name = 7;
+}
+
+message GetReadinessRequest {
+  ReadinessKind kind = 1;
+  string id = 2;
+}
+
+message GetReadinessResponse {
+  repeated ReadinessCheck checks = 1;
+  // True when no check needs you.
+  bool ready = 2;
+}

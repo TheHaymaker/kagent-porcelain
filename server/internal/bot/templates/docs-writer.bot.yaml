@@ -1,0 +1,34 @@
+# Workbench bot record for the Docs writer, ADR 0020's "docs" template. On a
+# new crew it suggests: it says what the documentation should say, in a
+# comment, and changes nothing (decision 5). Import with
+# BotService.ImportBot; it arrives as a draft owned by whoever imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: docs-writer
+  displayName: Docs writer
+spec:
+  goal: >-
+    Keep the crew's documentation true to the code: for each documentation
+    issue or change handed to you, say exactly what to add, fix or remove,
+    and where. Comment only until a person turns the dial up. Never merge,
+    approve or deploy.
+  agent: crew-pilot/docs-writer
+  # Comments only. Moving it to draft means granting, and binding in its
+  # AgentTemplate, gitlab_create_branch, gitlab_commit_files and
+  # gitlab_create_draft_merge_request.
+  autonomy: suggest
+  milestones:
+    - {id: answered, title: Every documentation item answered within a day}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item]
+    - server: gitlab-mcp
+      tools:
+        - gitlab_get_project
+        - gitlab_list_files
+        - gitlab_get_file
+        - gitlab_list_merge_requests
+        - gitlab_get_merge_request
+        - gitlab_comment_merge_request

@@ -23,6 +23,7 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
@@ -79,8 +80,11 @@ type Service struct {
 	// denies. A ceiling can only refuse tools whose calls pause, so this is
 	// what keeps the rest from a crew's bots (ADR 0007).
 	CrewTools CrewTools
-	Now       func() time.Time
-	Log       *slog.Logger
+	// Rules returns the routing rules in force, for WorkSources. Nil, or a
+	// nil result, means no rule routes to any bot.
+	Rules func() *ingest.Rules
+	Now   func() time.Time
+	Log   *slog.Logger
 }
 
 func (s *Service) now() time.Time {
