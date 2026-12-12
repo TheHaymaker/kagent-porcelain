@@ -98,6 +98,8 @@ type Server struct {
 	// DefaultBotModel is the model a bot with no model of its own runs on
 	// (crews.liteLLM.agentModel).
 	DefaultBotModel string
+	// HiddenBotModels are gateway aliases ListBotModels leaves out.
+	HiddenBotModels []string
 	// Integrations connects sources from inside the app (ADR 0017); nil
 	// leaves IntegrationService unimplemented.
 	Integrations *integration.Service

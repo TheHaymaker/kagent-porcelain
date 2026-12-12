@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -293,6 +294,9 @@ func (s *Server) ListBotModels(ctx context.Context, _ *wb.ListBotModelsRequest) 
 		return out, nil
 	}
 	for _, n := range names {
+		if slices.Contains(s.HiddenBotModels, n) {
+			continue
+		}
 		out.Models = append(out.Models, &wb.BotModel{Name: n, Family: crew.ModelFamily(n)})
 	}
 	if len(out.Models) == 0 {
