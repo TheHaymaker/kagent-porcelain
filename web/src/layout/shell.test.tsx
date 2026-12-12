@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import { AuthProvider } from "@/auth/AuthContext";
@@ -59,6 +60,21 @@ describe("the rail", () => {
     renderShell();
     expect(await screen.findByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+  });
+
+  it("switches to the dark theme and back, and remembers it", async () => {
+    applyPersona(useMockWorld(), "platform");
+    window.localStorage.removeItem("workbench.theme");
+    renderShell();
+    const dark = await screen.findByRole("button", { name: "Dark theme" });
+    expect(dark).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(dark);
+    expect(dark).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("workbench.theme")).toBe("dark");
+    await userEvent.click(dark);
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(window.localStorage.getItem("workbench.theme")).toBe("light");
   });
 
   it("hides crew-only items from someone in no crew", async () => {
