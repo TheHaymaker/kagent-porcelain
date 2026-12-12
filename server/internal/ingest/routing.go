@@ -125,7 +125,7 @@ func ParseRules(b []byte) (*Rules, error) {
 	return &r, r.Validate()
 }
 
-var kinds = []string{KindPipeline, KindMergeRequest, KindIssue, KindAlert, KindMessage}
+var kinds = []string{KindPipeline, KindMergeRequest, KindIssue, KindAlert, KindMessage, KindComment}
 
 // Validate checks the rules: every rule named once, says what to do, and
 // matches on something; every pattern is a valid glob.
@@ -209,6 +209,10 @@ type Decision struct {
 	Version string
 	// Code says why, for pages to act on (store.RoutingDecision.Code).
 	Code string
+	// Round, when set, makes the decision a review/fix round of the merge
+	// request (store.ReviewComment or store.ReviewHandBack+reviewer):
+	// counted, at most MaxReviewRounds, and recorded with a numbered rule.
+	Round string
 }
 
 // Route applies the rules to an item. The first matching rule wins.

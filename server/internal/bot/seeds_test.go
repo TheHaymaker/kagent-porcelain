@@ -119,8 +119,9 @@ func TestSeedsMatchTheirAgents(t *testing.T) {
 		if err := WithinCeiling(b.Autonomy, ""); err != nil {
 			t.Errorf("%s: a new crew could not use it: %v", name, err)
 		}
-		// Only Triage hands work on (decision 12).
-		if b.Handoff != (name == "triage") {
+		// Triage hands work on; the MR reviewer hands a merge request back
+		// to the bot whose branch it is on (P1.28).
+		if b.Handoff != (name == "triage" || name == "mr-reviewer") {
 			t.Errorf("%s: handoff %v", name, b.Handoff)
 		}
 		tpl, ok := templates[name]
@@ -201,5 +202,43 @@ func TestCIWatcherSeedHasTwoAttemptsPerMergeRequest(t *testing.T) {
 	}
 	if d.Spec.MaxRunsPerMergeRequest != 2 {
 		t.Fatalf("maxRunsPerMergeRequest %d", d.Spec.MaxRunsPerMergeRequest)
+	}
+}
+
+// The MR reviewer hands a bot's merge request back when its review asks
+// for changes (P1.28): spec.handoff, the tool, and the prompt says when.
+func TestMRReviewerSeedHandsBack(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(pack, "seeds", "mr-reviewer.bot.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ParseDefinition(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	granted := false
+	for _, g := range d.Spec.ToolGrants {
+		granted = granted || (g.Server == "workbench-api" && slices.Contains(g.Tools, "work_item_handoff"))
+	}
+	if !d.Spec.Handoff || !granted {
+		t.Fatalf("handoff %v, work_item_handoff granted %v", d.Spec.Handoff, granted)
+	}
+	prompt, err := os.ReadFile(filepath.Join(pack, "prompts", "mr-reviewer.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"work_item_handoff", "bot/<bot>/<issue>-<short-name>", "two review/fix rounds"} {
+		if !strings.Contains(string(prompt), want) {
+			t.Errorf("the MR reviewer's prompt does not say %q", want)
+		}
+	}
+	impl, err := os.ReadFile(filepath.Join(pack, "prompts", "implementer.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"woken again", "same branch", "Never say checks passed"} {
+		if !strings.Contains(string(impl), want) {
+			t.Errorf("the Implementer's prompt does not say %q", want)
+		}
 	}
 }

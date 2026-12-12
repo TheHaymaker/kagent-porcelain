@@ -11,10 +11,10 @@
 # of the item's labels does; alert labels appear as "key=value".
 #
 # Fields: source (gitlab, jira, cloudmonitoring, grafana, teams), kind
-# (pipeline, merge_request, issue, alert, message), state (pipeline status,
-# merge request action, GitLab issue action open/reopen, alert
-# open/closed/firing/resolved, Jira event), label, component, pipeline
-# (pipeline name), alertName, project.
+# (pipeline, merge_request, issue, alert, message, comment), state (pipeline
+# status, merge request action, GitLab issue action open/reopen, alert
+# open/closed/firing/resolved, Jira event, comment or workbench_comment),
+# label, component, pipeline (pipeline name), alertName, project.
 #
 # GitLab issues (source gitlab, kind issue) arrive only when opened or
 # reopened; updates and closes are dropped at the receiver. No rule below
@@ -29,6 +29,15 @@
 # stays with the crew that holds that issue: the rule below still picks the
 # bot (mr-reviewer, ci-watcher), and that crew runs it if it has the bot
 # active. Otherwise the rule's crew does.
+#
+# Comments on merge requests (source gitlab, kind comment) are not routed
+# by these rules: a person's comment on a bot's own branch goes to that bot
+# in the crew holding its issue, as a review/fix round (two per merge
+# request, then a person takes over). Comments Workbench or its bots posted
+# (state workbench_comment) and comments on other branches are recorded as
+# ignored. The MR reviewer never gets comments: merge-request-review below
+# matches only opened, reopened and updated merge requests. A rule here may
+# still ignore comments.
 #
 # An integration's label filter (set by the crew's maintainers in
 # Workbench) comes before these rules: an issue without one of its labels

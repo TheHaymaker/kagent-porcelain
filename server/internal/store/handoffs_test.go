@@ -119,3 +119,62 @@ func TestWorkItemChain(t *testing.T) {
 		t.Fatalf("unknown session: %v", err)
 	}
 }
+
+// Review/fix rounds on a merge request are counted under a lock: a wake
+// after the merge request changed is a new round, one before it is the
+// same round, and past the limit nothing is recorded. Wakes at once are
+// counted one after the other.
+func TestReviewRounds(t *testing.T) {
+	s := testdb.New(t)
+	thread := "gitlab:mr:7:1"
+	n := 0
+	item := func(kind string) store.WorkItem {
+		t.Helper()
+		n++
+		it, _, err := s.ReceiveWorkItem(ctx, store.WorkItem{Source: "gitlab", Kind: kind, ExternalID: "g/s!1", DedupeKey: thread + ":" + string(rune('a'+n)),
+			ThreadKey: thread, Status: store.WorkRouted, ReceivedAt: time.Now()}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return it
+	}
+	wake := func(it store.WorkItem, how string) (int, error) {
+		t.Helper()
+		d, round, err := s.AddReviewRound(ctx, thread, 2, how, store.RoutingDecision{WorkItemID: it.ID, Outcome: store.RouteRouted, Bot: "implementer"})
+		if err == nil && d.Rule == "" {
+			t.Fatalf("no rule: %+v", d)
+		}
+		return round, err
+	}
+	mr := item("merge_request")
+	if r, err := wake(mr, store.ReviewHandBack+"mr-reviewer"); r != 1 || err != nil {
+		t.Fatalf("first wake: %d %v", r, err)
+	}
+	if handed, _ := s.WorkItemHandedOff(ctx, mr.ID); !handed {
+		t.Fatal("a hand-back is the item's one hop")
+	}
+	if r, err := wake(item("comment"), store.ReviewComment); r != 1 || err != nil {
+		t.Fatalf("before the merge request changed, the same round: %d %v", r, err)
+	}
+	if _, err := s.ThreadHandedOff(ctx, thread, ""); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("a round holds no thread: %v", err)
+	}
+	update := item("merge_request")
+	results := make(chan int, 2)
+	for range 2 {
+		go func() {
+			r, err := wake(update, store.ReviewHandBack+"mr-reviewer")
+			if err != nil {
+				r = -1
+			}
+			results <- r
+		}()
+	}
+	if a, b := <-results, <-results; a != 2 || b != 2 {
+		t.Fatalf("two wakes at once after one change are both round 2: %d %d", a, b)
+	}
+	item("merge_request")
+	if r, err := wake(item("comment"), store.ReviewComment); !errors.Is(err, store.ErrLimit) || r != 3 {
+		t.Fatalf("the third round is refused: %d %v", r, err)
+	}
+}

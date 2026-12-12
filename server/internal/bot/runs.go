@@ -97,7 +97,10 @@ func (s *Service) startWorkItem(ctx context.Context, botName, crewID string, ite
 		limit = b.MaxRunsPerMergeRequest
 	}
 	prompt := workItemPrompt(b, item, resume != "")
-	if b.Handoff {
+	switch {
+	case b.Handoff && IsMergeRequestThread(ref):
+		prompt += handBackPrompt
+	case b.Handoff:
 		prompt += s.crewBotsPrompt(ctx, b)
 	}
 	id, err := s.startRunWithin(ctx, b, store.RunWorkItem, ref, item.Title, resume, prompt, limit)
@@ -113,6 +116,14 @@ func IsMergeRequestThread(ref string) bool { return strings.HasPrefix(ref, "gitl
 // one merge request (spec.maxRunsPerMergeRequest): the merge request waits
 // for a person.
 var ErrRunLimit = errors.New("run limit reached")
+
+// handBackPrompt tells a bot that hands work on (the MR reviewer) what a
+// handoff means on a merge request: only a hand-back to the bot whose own
+// branch it is, when the review requests changes.
+const handBackPrompt = "\nIf your review requests changes and the merge request's source branch is a bot's own " +
+	"(bot/<bot>/<issue>-...), hand the merge request back to that bot with work_item_handoff (to: <bot>) and a one-line reason. " +
+	"It fixes the branch, and its next push comes back to you for review. After two review/fix rounds Workbench leaves the " +
+	"merge request for a person. Otherwise do not hand it off.\n"
 
 // crewBotsPrompt lists the crew's other active bots and their goals, for a
 // bot that hands work on. It is built when the session starts, so it is

@@ -35,6 +35,8 @@ const (
 	KindIssue        = "issue"
 	KindAlert        = "alert"
 	KindMessage      = "message"
+	// KindComment is a person's (or a bot's) comment on a merge request.
+	KindComment = "comment"
 )
 
 // WorkItem is the normalised form every source produces, and the message on

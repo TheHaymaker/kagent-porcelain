@@ -32,7 +32,10 @@ func (t *Tools) registerHandoff(s *mcp.Server) {
 		Description: "Hand the work item this conversation was started for to another active bot of your crew, by its name, with a " +
 			"one-line reason people will read on the item and on the issue. The bot you choose starts its own session; you no longer " +
 			"hold the item. Each item is handed off once, and only by a bot allowed to hand off. Leave `to` empty when you cannot tell " +
-			"who should take it: the item then waits for a person, with your reason, and the crew's maintainers are told.",
+			"who should take it: the item then waits for a person, with your reason, and the crew's maintainers are told. " +
+			"On a merge request on a bot's own branch (bot/<bot>/<issue>-...), handing it to that bot hands it back for a fix: the " +
+			"bot continues its own session, the merge request's next update comes back to the reviewer, and after two review/fix " +
+			"rounds it is left for a person.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, OpenWorldHint: yes}}, t.handoff)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolIgnore, Title: "Set the work item aside",
 		Description: "Mark the work item this conversation was started for as ignored in Workbench, with a one-line reason (spam, a " +

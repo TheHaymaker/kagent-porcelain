@@ -61,13 +61,14 @@ metadata:
 spec:
   description: >-
     Reviews merge requests against the crew's lessons and decisions. Comments
-    and requests changes; never approves or merges.
+    and requests changes, and hands a bot's own merge request back to that
+    bot to fix; never approves or merges.
   modelConfig: {name: workbench-gemini}
   systemPromptFrom: {name: workbench-bot-prompts, key: mr-reviewer.md}
   tools:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose] # last two assumed (lessons)
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff] # memory_recall, lesson_propose assumed (lessons)
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools:

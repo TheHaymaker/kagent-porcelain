@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 
@@ -197,10 +198,6 @@ func (s *Store) ThreadSession(ctx context.Context, threadKey, exceptID, crewID, 
 	return id, err
 }
 
-// ThreadHandedOff returns the latest other item in the thread when it was
-// handed off by a bot (a routing decision whose rule starts "handoff:") or
-// followed such a handoff ("thread:"), so a later event in the thread goes
-// to the bot that holds it. ErrNotFound when the thread's latest item was
 // ThreadCrew is the crew of the newest work item in a thread that has one:
 // the crew holding that issue or conversation. ErrNotFound if none does.
 func (s *Store) ThreadCrew(ctx context.Context, threadKey string) (string, error) {
@@ -216,7 +213,13 @@ func (s *Store) ThreadCrew(ctx context.Context, threadKey string) (string, error
 	return crew, err
 }
 
-// never handed off.
+// ThreadHandedOff returns the latest other item in the thread when it was
+// handed off by a bot (a routing decision whose rule starts "handoff:") or
+// followed such a handoff ("thread:"), so a later event in the thread goes
+// to the bot that holds it. ErrNotFound when the thread's latest item was
+// never handed off. A review round ("review-round:…", a reviewer's hand-back
+// included) does not hold the thread: the merge request's next update goes
+// back to its reviewer.
 func (s *Store) ThreadHandedOff(ctx context.Context, threadKey, exceptID string) (WorkItem, error) {
 	if threadKey == "" {
 		return WorkItem{}, ErrNotFound
@@ -240,12 +243,87 @@ func (s *Store) ThreadHandedOff(ctx context.Context, threadKey, exceptID string)
 	return latest, nil
 }
 
-// WorkItemHandedOff reports whether an item was ever handed off by a bot:
-// one hop per item (ADR 0021 decision 12).
+// WorkItemHandedOff reports whether an item was ever handed off by a bot,
+// or handed back by a reviewer: one hop per item (ADR 0021 decision 12).
 func (s *Store) WorkItemHandedOff(ctx context.Context, id string) (bool, error) {
 	var ok bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM routing_decision WHERE work_item_id = $1 AND rule LIKE 'handoff:%')`, id).Scan(&ok)
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM routing_decision WHERE work_item_id = $1
+		AND (rule LIKE 'handoff:%' OR rule LIKE $2))`, id, RuleReviewRound+"%:"+ReviewHandBack+"%").Scan(&ok)
 	return ok, err
+}
+
+// RuleReviewRound prefixes the rule of a decision that woke the bot whose
+// branch a merge request is on, for a review/fix round:
+// "review-round:<n>:<how>", where how is ReviewComment or
+// ReviewHandBack+"<reviewer>".
+const RuleReviewRound = "review-round:"
+
+// How a review round was started.
+const (
+	// ReviewComment: a person commented on the merge request.
+	ReviewComment = "comment"
+	// ReviewHandBack: the reviewer requested changes and handed the merge
+	// request back ("handback:<reviewer>").
+	ReviewHandBack = "handback:"
+)
+
+// AddReviewRound records d, a decision waking a merge request's branch bot
+// for a review/fix round, as round n of the thread, at most limit rounds.
+// A new round begins with the first wake, and with each wake after the
+// merge request changed (a merge request event arrived since the last
+// wake); a wake before it changed again (a second comment while the bot is
+// still on it) is part of the same round. how is ReviewComment or
+// ReviewHandBack+reviewer. Past the limit nothing is recorded and the error
+// is ErrLimit. Like the CI watcher's runs (StartBotRunWithin) the rounds are
+// counted under a lock, so two wakes at once cannot both slip under it.
+func (s *Store) AddReviewRound(ctx context.Context, threadKey string, limit int, how string, d RoutingDecision) (RoutingDecision, int, error) {
+	if threadKey == "" {
+		return d, 0, errors.New("a review round needs a thread")
+	}
+	if d.ID == "" {
+		d.ID = NewID("rd")
+	}
+	var out RoutingDecision
+	var n int
+	err := s.tx(ctx, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, "review_round:"+threadKey); err != nil {
+			return err
+		}
+		var last int
+		var at time.Time
+		err := tx.QueryRow(ctx, `SELECT split_part(d.rule, ':', 2)::int, d.decided_at FROM routing_decision d
+			JOIN work_item w ON w.id = d.work_item_id
+			WHERE w.thread_key = $1 AND d.rule ~ '^review-round:[0-9]+:'
+			ORDER BY d.decided_at DESC, d.id DESC LIMIT 1`, threadKey).Scan(&last, &at)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			n = 1
+		case err != nil:
+			return err
+		default:
+			var changed bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM work_item WHERE thread_key = $1 AND kind = 'merge_request'
+				AND received_at > $2)`, threadKey, at).Scan(&changed); err != nil {
+				return err
+			}
+			n = last
+			if changed {
+				n = last + 1
+			}
+		}
+		if limit > 0 && n > limit {
+			return fmt.Errorf("%w: %d of %d review rounds used", ErrLimit, n-1, limit)
+		}
+		d.Rule = fmt.Sprintf("%s%d:%s", RuleReviewRound, n, how)
+		// clock_timestamp, not now(): the transaction may have waited for
+		// the lock, and the next round is told apart by this time.
+		out, err = scanRouting(tx.QueryRow(ctx, `INSERT INTO routing_decision
+				(id, work_item_id, rules_version, rule, outcome, bot, crew_id, reason, replay, code, decided_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, clock_timestamp()) RETURNING `+routingColumns,
+			d.ID, d.WorkItemID, d.RulesVersion, d.Rule, d.Outcome, d.Bot, d.CrewID, d.Reason, d.Replay, d.Code))
+		return err
+	})
+	return out, n, err
 }
 
 // ThreadsWithWork returns which of the thread keys already have a work

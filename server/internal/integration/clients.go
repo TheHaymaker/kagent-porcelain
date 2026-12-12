@@ -207,22 +207,25 @@ func (g GitLab) OpenIssues(ctx context.Context, project string, limit int) (issu
 }
 
 type gitlabHook struct {
-	URL                   string `json:"url"`
-	Token                 string `json:"token"`
-	PipelineEvents        bool   `json:"pipeline_events"`
-	MergeRequestsEvents   bool   `json:"merge_requests_events"`
-	IssuesEvents          bool   `json:"issues_events"`
-	PushEvents            bool   `json:"push_events"`
-	EnableSSLVerification bool   `json:"enable_ssl_verification"`
+	URL                 string `json:"url"`
+	Token               string `json:"token"`
+	PipelineEvents      bool   `json:"pipeline_events"`
+	MergeRequestsEvents bool   `json:"merge_requests_events"`
+	IssuesEvents        bool   `json:"issues_events"`
+	// NoteEvents brings comments in: a person's comment on a bot's own
+	// merge request wakes that bot (P1.28).
+	NoteEvents            bool `json:"note_events"`
+	PushEvents            bool `json:"push_events"`
+	EnableSSLVerification bool `json:"enable_ssl_verification"`
 }
 
 func newGitLabHook(hookURL, secret string) gitlabHook {
 	return gitlabHook{URL: hookURL, Token: secret, PipelineEvents: true, MergeRequestsEvents: true, IssuesEvents: true,
-		EnableSSLVerification: true}
+		NoteEvents: true, EnableSSLVerification: true}
 }
 
-// AddHook adds a project webhook for pipeline, merge request and issue
-// events and returns its ID.
+// AddHook adds a project webhook for pipeline, merge request, issue and
+// comment (note) events and returns its ID.
 func (g GitLab) AddHook(ctx context.Context, project, hookURL, secret string) (string, error) {
 	var out struct {
 		ID int64 `json:"id"`
