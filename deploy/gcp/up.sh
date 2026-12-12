@@ -2499,7 +2499,7 @@ PYC
 }
 
 # phase_gitlab_ci_watcher_mrs lists (gitlab-ci-watcher-mr-list) or closes
-# (gitlab-ci-watcher-mr-close) the draft merge requests !12 to !15 that the
+# (gitlab-ci-watcher-mr-close) the draft merge requests !12 to !16 that the
 # E2E crew's CI watcher opened in the loop set off by closing !2 to !11.
 # Only an open draft MR with one of those numbers, authored by the token's
 # account, from a bot/ci-watcher/ branch, is closed; never !1. Branches
@@ -2508,7 +2508,7 @@ phase_gitlab_ci_watcher_mrs() {
   [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set"
   [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
   say "CI watcher loop merge requests on $GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample} (${CLEANUP:-list})"
-  CLEANUP=${CLEANUP:-list} IIDS=${LOOP_MR_IIDS:-12 13 14 15} GITLAB_PROJECT="$GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}" python3 - <<'PYW'
+  CLEANUP=${CLEANUP:-list} IIDS=${LOOP_MR_IIDS:-12 13 14 15 16} GITLAB_PROJECT="$GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}" python3 - <<'PYW'
 import json, os, urllib.parse, urllib.request
 base = os.environ.get("GITLAB_BASE_URL", "https://gitlab.com").rstrip("/") + "/api/v4"
 proj = urllib.parse.quote(os.environ["GITLAB_PROJECT"], safe="")
