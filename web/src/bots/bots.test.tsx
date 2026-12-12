@@ -11,12 +11,13 @@ import type { ReactElement } from "react";
 import { api } from "@/api/clients";
 import { setApiTransport } from "@/api/transport";
 import { StaticAuthProvider } from "@/auth/AuthContext";
+import { ListBotModelsResponseSchema } from "@/gen/workbench/v1/bots_pb";
 import { CrewToolGrantSchema } from "@/gen/workbench/v1/crews_pb";
 import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
 import { createMockTransport } from "@/mock/transport";
 import { resetMockWorld } from "@/mock/world";
 import { applyPersona } from "@/mock/persona";
-import { BotDetailPage } from "@/pages/BotDetailPage";
+import { BotDetailPage, ModelField } from "@/pages/BotDetailPage";
 import { BotsPage } from "@/pages/BotsPage";
 import { agentInCrew, allowedSelection, clampAutonomy, grantsOf, levelsWithin, toolOptions } from "./logic";
 
@@ -106,6 +107,86 @@ describe("bot detail", () => {
     expect(req.updateMask?.paths).toEqual(["tool_grants"]);
     expect(req.spec?.toolGrants?.map((g) => g.server)).toEqual(["gitlab-mcp"]);
     expect(req.spec?.triggers ?? []).toEqual([]);
+  });
+});
+
+describe("bot model", () => {
+  const models = create(ListBotModelsResponseSchema, {
+    models: [
+      { name: "claude-sonnet", family: "claude" },
+      { name: "gemini-2.5-pro", family: "gemini" },
+    ],
+    defaultModel: "gemini-2.5-flash",
+  });
+  const optionsOf = (select: HTMLElement) => within(select).getAllByRole("option", { hidden: true }).map((o) => [(o as HTMLOptionElement).value, o.textContent]);
+
+  it("lists the gateway's models after the agent default, with the bot's model selected", () => {
+    const onChange = vi.fn();
+    render(<ModelField value="gemini-2.5-pro" onChange={onChange} models={models} />);
+    const select = screen.getByLabelText("Model");
+    expect(select.tagName).toBe("SELECT");
+    expect(select).toHaveValue("gemini-2.5-pro");
+    expect(optionsOf(select)).toEqual([
+      ["", "Agent default (gemini-2.5-flash)"],
+      ["claude-sonnet", "claude-sonnet"],
+      ["gemini-2.5-pro", "gemini-2.5-pro"],
+    ]);
+    fireEvent.change(select, { target: { value: "" } });
+    expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  it("selects the agent default for a bot without a model", () => {
+    render(<ModelField value="" onChange={() => {}} models={models} />);
+    expect(screen.getByLabelText("Model")).toHaveValue("");
+    expect(screen.getByRole("option", { name: "Agent default (gemini-2.5-flash)", hidden: true })).toHaveProperty("selected", true);
+  });
+
+  it("keeps a model the gateway does not serve, so saving does not change it", () => {
+    render(<ModelField value="claude-haiku" onChange={() => {}} models={models} />);
+    const select = screen.getByLabelText("Model");
+    expect(select).toHaveValue("claude-haiku");
+    expect(optionsOf(select)[1]).toEqual(["claude-haiku", "claude-haiku (not served by the gateway)"]);
+  });
+
+  it("falls back to typing the model, and says why, when the gateway's list is unavailable", () => {
+    const onChange = vi.fn();
+    const none = create(ListBotModelsResponseSchema, { defaultModel: "gemini-2.5-flash", unavailableReason: "no model gateway is configured" });
+    render(<ModelField value="claude-haiku" onChange={onChange} models={none} />);
+    const input = screen.getByLabelText("Model");
+    expect(input.tagName).toBe("INPUT");
+    expect(input).toHaveValue("claude-haiku");
+    expect(screen.getByText("Models can't be listed: no model gateway is configured.")).toHaveClass("muted");
+    fireEvent.change(input, { target: { value: "gemini-2.5-pro" } });
+    expect(onChange).toHaveBeenCalledWith("gemini-2.5-pro");
+  });
+
+  it("falls back to typing the model when the list cannot be read", () => {
+    render(<ModelField value="" onChange={() => {}} error="unavailable" />);
+    expect(screen.getByLabelText("Model").tagName).toBe("INPUT");
+    expect(screen.getByText("The gateway's models could not be loaded.")).toBeInTheDocument();
+  });
+
+  it("offers the gateway's models in the edit form and saves the one picked", async () => {
+    renderAt("/bots/bot_deps", "/bots/:botId", <BotDetailPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    const select = await within(dialog).findByRole("option", { name: "gemini-2.5-pro", hidden: true });
+    const field = select.closest("select")!;
+    expect(field).toHaveValue("claude-haiku");
+    expect(within(field).getByRole("option", { name: "claude-haiku (not served by the gateway)", hidden: true })).toBeInTheDocument();
+    expect(within(field).getByRole("option", { name: "Agent default (gemini-2.5-flash)", hidden: true })).toBeInTheDocument();
+    fireEvent.change(field, { target: { value: "gemini-2.5-pro" } });
+    const updated = vi.spyOn(api.bots, "updateBot");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save", hidden: true }));
+    await waitFor(() => expect(updated).toHaveBeenCalled());
+    const req = updated.mock.calls[0]![0];
+    expect(req.updateMask?.paths).toEqual(["model"]);
+    expect(req.spec?.model).toBe("gemini-2.5-pro");
+  });
+
+  it("names the agent default on a bot without a model", async () => {
+    renderAt("/bots/bot_notes", "/bots/:botId", <BotDetailPage />);
+    expect(await screen.findByText("Agent default (gemini-2.5-flash)")).toBeInTheDocument();
   });
 });
 

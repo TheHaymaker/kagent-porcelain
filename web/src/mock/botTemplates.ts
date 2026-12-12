@@ -3,7 +3,7 @@
  * agents/bots/seeds, which the real server builds in.
  */
 import { create } from "@bufbuild/protobuf";
-import { BotTemplateSchema, type BotTemplate } from "@/gen/workbench/v1/bots_pb";
+import { BotModelSchema, BotTemplateSchema, type BotModel, type BotTemplate } from "@/gen/workbench/v1/bots_pb";
 
 const reply = ["bot_request_change", "bot_milestone", "memory_recall", "workbench_reply_to_work_item"];
 const read = ["gitlab_get_project", "gitlab_list_files", "gitlab_get_file"];
@@ -64,3 +64,17 @@ export const TOOL_AUTONOMY: Record<string, string> = {
   gitlab_create_draft_merge_request: "draft",
   gitlab_mark_merge_request_ready: "ready",
 };
+
+/**
+ * The chat models the mock gateway serves (ListBotModels). The fixture bots
+ * on claude-haiku show a model the gateway does not list.
+ */
+export const BOT_MODELS: BotModel[] = [
+  ["claude-sonnet", "claude"],
+  ["gemini-2.5-flash", "gemini"],
+  ["gemini-2.5-pro", "gemini"],
+  ["gpt-oss-120b", "gpt-oss"],
+].map(([name, family]) => create(BotModelSchema, { name, family }));
+
+/** The model crews' agents run on: what an empty bot model means. */
+export const DEFAULT_BOT_MODEL = "gemini-2.5-flash";

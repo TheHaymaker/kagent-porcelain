@@ -8,7 +8,7 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { ApprovalState, InboxView } from "@/gen/workbench/v1/approvals_pb";
-import { BotStatus, type Bot, type BotRun, type GetBotResponse } from "@/gen/workbench/v1/bots_pb";
+import { BotStatus, type Bot, type BotRun, type GetBotResponse, type ListBotModelsResponse } from "@/gen/workbench/v1/bots_pb";
 import type { Crew } from "@/gen/workbench/v1/crews_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
@@ -47,6 +47,7 @@ export function BotDetailPage() {
   const runs = useRpc(async (signal) => (await api.bots.listBotRuns({ botId, page: { pageSize: 50 } }, { signal })).runs, [botId], { pollMs: 20000 });
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
   const templates = useRpc(async (signal) => api.bots.listBotTemplates({}, { signal }), []);
+  const models = useRpc(async (signal) => api.bots.listBotModels({}, { signal }), []);
   const crewId = loaded.data?.bot?.crewId ?? "";
   const crewBots = useRpc(async (signal) => (await api.bots.listBots({ crewId, page: { pageSize: 200 } }, { signal })).bots, [crewId], { enabled: !!crewId });
   const changes = useRpc(
@@ -308,7 +309,7 @@ export function BotDetailPage() {
             </div>
             <div>
               <dt>Model</dt>
-              <dd>{spec?.model || "Agent default"}</dd>
+              <dd>{spec?.model || agentDefaultLabel(models.data?.defaultModel)}</dd>
             </div>
             <div>
               <dt>Remembers</dt>
@@ -632,6 +633,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
   const [selected, setSelected] = useState<Set<string>>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const models = useRpc(async (signal) => api.bots.listBotModels({ crewId: bot.crewId }, { signal }), [bot.crewId]);
   // The picker offers the crew's grants; without them (the crew cannot be
   // read) the tools are edited as text, as before.
   const crew = useRpc(async (signal) => (await api.crews.getCrew({ id: bot.crewId }, { signal })).grants, [bot.crewId], { enabled: !!bot.crewId });
@@ -695,9 +697,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
       <Field label="Name people see">{(id) => <TextInput id={id} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />}</Field>
       <Field label="Goal">{(id) => <TextArea id={id} rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} />}</Field>
       <div className="form-row">
-        <Field label="Model" hint="Empty uses the agent's default.">
-          {(id, hintId) => <TextInput id={id} value={model} onChange={(e) => setModel(e.target.value)} aria-describedby={hintId} />}
-        </Field>
+        <ModelField value={model} onChange={setModel} models={models.data} error={models.error} loading={models.loading} />
         <Field label="Remembers">
           {(id) => (
             <Select id={id} value={memory} onChange={(e) => setMemory(e.target.value)}>
@@ -728,6 +728,55 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
       )}
       <p className="small muted">Which work it takes comes from the integrations and routing rules that name it, not from here.</p>
     </Dialog>
+  );
+}
+
+/** What an empty model means: the agent's default, named when the server says which it is. */
+function agentDefaultLabel(defaultModel?: string): string {
+  return defaultModel ? `Agent default (${defaultModel})` : "Agent default";
+}
+
+/**
+ * A bot's model: one the model gateway serves, or empty for the agent's
+ * default. A model the gateway does not list stays selected so saving
+ * keeps it. Without the gateway's list the model is typed, as before.
+ */
+export function ModelField({
+  value,
+  onChange,
+  models,
+  error,
+  loading,
+}: {
+  value: string;
+  onChange: (model: string) => void;
+  models?: ListBotModelsResponse;
+  error?: string;
+  loading?: boolean;
+}) {
+  const names = models?.models.map((m) => m.name) ?? [];
+  const unavailable = error ? "The gateway's models could not be loaded." : models?.unavailableReason ? `Models can't be listed: ${models.unavailableReason}.` : undefined;
+  if (unavailable || (!loading && names.length === 0)) {
+    return (
+      <Field label="Model" hint={<>Empty uses the agent's default. <span className="muted">{unavailable ?? "Models can't be listed."}</span></>}>
+        {(id, hintId) => <TextInput id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hintId} />}
+      </Field>
+    );
+  }
+  return (
+    <Field label="Model" hint="Models the model gateway serves.">
+      {(id, hintId) => (
+        <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hintId} disabled={loading && names.length === 0}>
+          <option value="">{agentDefaultLabel(models?.defaultModel)}</option>
+          {value && !names.includes(value) && <option value={value}>{loading ? value : `${value} (not served by the gateway)`}</option>}
+          {names.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
   );
 }
 

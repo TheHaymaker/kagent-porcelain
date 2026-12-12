@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -267,6 +269,34 @@ func (s *Server) ListBotTemplates(ctx context.Context, _ *wb.ListBotTemplatesReq
 		// gets no triggers.
 		sp.Triggers = nil
 		out.Templates = append(out.Templates, &wb.BotTemplate{Name: d.Metadata.Name, Spec: sp})
+	}
+	return out, nil
+}
+
+// ListBotModels implements BotService: the gateway's chat models, read by
+// the server with the gateway's master key. A gateway that is not
+// configured or does not answer is reported, not an error, so the web app
+// can fall back to a text field.
+func (s *Server) ListBotModels(ctx context.Context, _ *wb.ListBotModelsRequest) (*wb.ListBotModelsResponse, error) {
+	if _, _, err := s.botPerson(ctx); err != nil {
+		return nil, err
+	}
+	out := &wb.ListBotModelsResponse{DefaultModel: s.DefaultBotModel}
+	if s.Models == nil {
+		out.UnavailableReason = "no model gateway is configured"
+		return out, nil
+	}
+	names, err := s.Models.ChatModels(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "list gateway models", "error", err)
+		out.UnavailableReason = "the model gateway did not answer"
+		return out, nil
+	}
+	for _, n := range names {
+		out.Models = append(out.Models, &wb.BotModel{Name: n, Family: crew.ModelFamily(n)})
+	}
+	if len(out.Models) == 0 {
+		out.UnavailableReason = "the model gateway serves no chat models"
 	}
 	return out, nil
 }

@@ -2104,6 +2104,172 @@ func (x *ListBotTemplatesResponse) GetToolAutonomy() map[string]string {
 	return nil
 }
 
+type ListBotModelsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional: the crew the bot belongs to. Every crew is served by the same
+	// gateway today, so the list does not depend on it yet.
+	CrewId        string `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotModelsRequest) Reset() {
+	*x = ListBotModelsRequest{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotModelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotModelsRequest) ProtoMessage() {}
+
+func (x *ListBotModelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotModelsRequest.ProtoReflect.Descriptor instead.
+func (*ListBotModelsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *ListBotModelsRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+// BotModel is a chat model the gateway serves.
+type BotModel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The gateway's model alias, as spec.model takes it.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The model family, from the name: gemini, claude, gpt-oss or other.
+	Family        string `protobuf:"bytes,2,opt,name=family,proto3" json:"family,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotModel) Reset() {
+	*x = BotModel{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotModel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotModel) ProtoMessage() {}
+
+func (x *BotModel) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotModel.ProtoReflect.Descriptor instead.
+func (*BotModel) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *BotModel) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *BotModel) GetFamily() string {
+	if x != nil {
+		return x.Family
+	}
+	return ""
+}
+
+type ListBotModelsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Sorted by name.
+	Models []*BotModel `protobuf:"bytes,1,rep,name=models,proto3" json:"models,omitempty"`
+	// The model crews' agents run on (crews.liteLLM.agentModel): what an
+	// empty spec.model means. Empty when not configured.
+	DefaultModel string `protobuf:"bytes,2,opt,name=default_model,json=defaultModel,proto3" json:"default_model,omitempty"`
+	// Set when the gateway's models could not be read (no gateway is
+	// configured, or it did not answer); models is then empty.
+	UnavailableReason string `protobuf:"bytes,3,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ListBotModelsResponse) Reset() {
+	*x = ListBotModelsResponse{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotModelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotModelsResponse) ProtoMessage() {}
+
+func (x *ListBotModelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotModelsResponse.ProtoReflect.Descriptor instead.
+func (*ListBotModelsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *ListBotModelsResponse) GetModels() []*BotModel {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+func (x *ListBotModelsResponse) GetDefaultModel() string {
+	if x != nil {
+		return x.DefaultModel
+	}
+	return ""
+}
+
+func (x *ListBotModelsResponse) GetUnavailableReason() string {
+	if x != nil {
+		return x.UnavailableReason
+	}
+	return ""
+}
+
 var File_workbench_v1_bots_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_bots_proto_rawDesc = "" +
@@ -2251,7 +2417,16 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\rtool_autonomy\x18\x02 \x03(\v28.workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntryR\ftoolAutonomy\x1a?\n" +
 	"\x11ToolAutonomyEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x83\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"/\n" +
+	"\x14ListBotModelsRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"6\n" +
+	"\bBotModel\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06family\x18\x02 \x01(\tR\x06family\"\x9b\x01\n" +
+	"\x15ListBotModelsResponse\x12.\n" +
+	"\x06models\x18\x01 \x03(\v2\x16.workbench.v1.BotModelR\x06models\x12#\n" +
+	"\rdefault_model\x18\x02 \x01(\tR\fdefaultModel\x12-\n" +
+	"\x12unavailable_reason\x18\x03 \x01(\tR\x11unavailableReason*\x83\x01\n" +
 	"\tBotStatus\x12\x1a\n" +
 	"\x16BOT_STATUS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10BOT_STATUS_DRAFT\x10\x01\x12\x15\n" +
@@ -2269,7 +2444,7 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\x17BOT_RUN_OUTCOME_RUNNING\x10\x01\x12\x1d\n" +
 	"\x19BOT_RUN_OUTCOME_SUCCEEDED\x10\x02\x12\x1a\n" +
 	"\x16BOT_RUN_OUTCOME_FAILED\x10\x03\x12\x1d\n" +
-	"\x19BOT_RUN_OUTCOME_TIMED_OUT\x10\x042\xf2\x06\n" +
+	"\x19BOT_RUN_OUTCOME_TIMED_OUT\x10\x042\xcc\a\n" +
 	"\n" +
 	"BotService\x12L\n" +
 	"\tCreateBot\x12\x1e.workbench.v1.CreateBotRequest\x1a\x1f.workbench.v1.CreateBotResponse\x12C\n" +
@@ -2282,7 +2457,8 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\vListBotRuns\x12 .workbench.v1.ListBotRunsRequest\x1a!.workbench.v1.ListBotRunsResponse\x12L\n" +
 	"\tExportBot\x12\x1e.workbench.v1.ExportBotRequest\x1a\x1f.workbench.v1.ExportBotResponse\x12L\n" +
 	"\tImportBot\x12\x1e.workbench.v1.ImportBotRequest\x1a\x1f.workbench.v1.ImportBotResponse\x12a\n" +
-	"\x10ListBotTemplates\x12%.workbench.v1.ListBotTemplatesRequest\x1a&.workbench.v1.ListBotTemplatesResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x10ListBotTemplates\x12%.workbench.v1.ListBotTemplatesRequest\x1a&.workbench.v1.ListBotTemplatesResponse\x12X\n" +
+	"\rListBotModels\x12\".workbench.v1.ListBotModelsRequest\x1a#.workbench.v1.ListBotModelsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_bots_proto_rawDescOnce sync.Once
@@ -2297,7 +2473,7 @@ func file_workbench_v1_bots_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_bots_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_workbench_v1_bots_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_workbench_v1_bots_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_workbench_v1_bots_proto_goTypes = []any{
 	(BotStatus)(0),                   // 0: workbench.v1.BotStatus
 	(BotRunTrigger)(0),               // 1: workbench.v1.BotRunTrigger
@@ -2333,83 +2509,89 @@ var file_workbench_v1_bots_proto_goTypes = []any{
 	(*ListBotTemplatesRequest)(nil),  // 31: workbench.v1.ListBotTemplatesRequest
 	(*BotTemplate)(nil),              // 32: workbench.v1.BotTemplate
 	(*ListBotTemplatesResponse)(nil), // 33: workbench.v1.ListBotTemplatesResponse
-	nil,                              // 34: workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
-	(*durationpb.Duration)(nil),      // 35: google.protobuf.Duration
-	(*structpb.Struct)(nil),          // 36: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),    // 37: google.protobuf.Timestamp
-	(*Person)(nil),                   // 38: workbench.v1.Person
-	(*PageRequest)(nil),              // 39: workbench.v1.PageRequest
-	(*PageResponse)(nil),             // 40: workbench.v1.PageResponse
-	(*fieldmaskpb.FieldMask)(nil),    // 41: google.protobuf.FieldMask
+	(*ListBotModelsRequest)(nil),     // 34: workbench.v1.ListBotModelsRequest
+	(*BotModel)(nil),                 // 35: workbench.v1.BotModel
+	(*ListBotModelsResponse)(nil),    // 36: workbench.v1.ListBotModelsResponse
+	nil,                              // 37: workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
+	(*durationpb.Duration)(nil),      // 38: google.protobuf.Duration
+	(*structpb.Struct)(nil),          // 39: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),    // 40: google.protobuf.Timestamp
+	(*Person)(nil),                   // 41: workbench.v1.Person
+	(*PageRequest)(nil),              // 42: workbench.v1.PageRequest
+	(*PageResponse)(nil),             // 43: workbench.v1.PageResponse
+	(*fieldmaskpb.FieldMask)(nil),    // 44: google.protobuf.FieldMask
 }
 var file_workbench_v1_bots_proto_depIdxs = []int32{
-	35, // 0: workbench.v1.BotHeartbeat.interval:type_name -> google.protobuf.Duration
-	36, // 1: workbench.v1.BotHeartbeat.config:type_name -> google.protobuf.Struct
-	37, // 2: workbench.v1.BotMilestone.updated_at:type_name -> google.protobuf.Timestamp
+	38, // 0: workbench.v1.BotHeartbeat.interval:type_name -> google.protobuf.Duration
+	39, // 1: workbench.v1.BotHeartbeat.config:type_name -> google.protobuf.Struct
+	40, // 2: workbench.v1.BotMilestone.updated_at:type_name -> google.protobuf.Timestamp
 	4,  // 3: workbench.v1.BotSpec.schedules:type_name -> workbench.v1.BotSchedule
 	5,  // 4: workbench.v1.BotSpec.heartbeat:type_name -> workbench.v1.BotHeartbeat
 	6,  // 5: workbench.v1.BotSpec.milestones:type_name -> workbench.v1.BotMilestone
 	3,  // 6: workbench.v1.BotSpec.tool_grants:type_name -> workbench.v1.ToolGrant
 	7,  // 7: workbench.v1.Bot.spec:type_name -> workbench.v1.BotSpec
 	0,  // 8: workbench.v1.Bot.status:type_name -> workbench.v1.BotStatus
-	38, // 9: workbench.v1.Bot.owner:type_name -> workbench.v1.Person
-	37, // 10: workbench.v1.Bot.last_heartbeat_at:type_name -> google.protobuf.Timestamp
-	37, // 11: workbench.v1.Bot.last_run_at:type_name -> google.protobuf.Timestamp
-	37, // 12: workbench.v1.Bot.last_change_at:type_name -> google.protobuf.Timestamp
-	37, // 13: workbench.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
-	37, // 14: workbench.v1.Bot.updated_at:type_name -> google.protobuf.Timestamp
+	41, // 9: workbench.v1.Bot.owner:type_name -> workbench.v1.Person
+	40, // 10: workbench.v1.Bot.last_heartbeat_at:type_name -> google.protobuf.Timestamp
+	40, // 11: workbench.v1.Bot.last_run_at:type_name -> google.protobuf.Timestamp
+	40, // 12: workbench.v1.Bot.last_change_at:type_name -> google.protobuf.Timestamp
+	40, // 13: workbench.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
+	40, // 14: workbench.v1.Bot.updated_at:type_name -> google.protobuf.Timestamp
 	7,  // 15: workbench.v1.CreateBotRequest.spec:type_name -> workbench.v1.BotSpec
 	8,  // 16: workbench.v1.CreateBotResponse.bot:type_name -> workbench.v1.Bot
 	8,  // 17: workbench.v1.GetBotResponse.bot:type_name -> workbench.v1.Bot
 	13, // 18: workbench.v1.GetBotResponse.takes_work_from:type_name -> workbench.v1.BotWorkSource
 	0,  // 19: workbench.v1.ListBotsRequest.status:type_name -> workbench.v1.BotStatus
-	39, // 20: workbench.v1.ListBotsRequest.page:type_name -> workbench.v1.PageRequest
+	42, // 20: workbench.v1.ListBotsRequest.page:type_name -> workbench.v1.PageRequest
 	8,  // 21: workbench.v1.ListBotsResponse.bots:type_name -> workbench.v1.Bot
-	40, // 22: workbench.v1.ListBotsResponse.page:type_name -> workbench.v1.PageResponse
+	43, // 22: workbench.v1.ListBotsResponse.page:type_name -> workbench.v1.PageResponse
 	7,  // 23: workbench.v1.UpdateBotRequest.spec:type_name -> workbench.v1.BotSpec
-	41, // 24: workbench.v1.UpdateBotRequest.update_mask:type_name -> google.protobuf.FieldMask
+	44, // 24: workbench.v1.UpdateBotRequest.update_mask:type_name -> google.protobuf.FieldMask
 	8,  // 25: workbench.v1.UpdateBotResponse.bot:type_name -> workbench.v1.Bot
 	8,  // 26: workbench.v1.PauseBotResponse.bot:type_name -> workbench.v1.Bot
 	8,  // 27: workbench.v1.ResumeBotResponse.bot:type_name -> workbench.v1.Bot
 	8,  // 28: workbench.v1.RetireBotResponse.bot:type_name -> workbench.v1.Bot
 	1,  // 29: workbench.v1.BotRun.trigger:type_name -> workbench.v1.BotRunTrigger
-	37, // 30: workbench.v1.BotRun.started_at:type_name -> google.protobuf.Timestamp
-	37, // 31: workbench.v1.BotRun.finished_at:type_name -> google.protobuf.Timestamp
+	40, // 30: workbench.v1.BotRun.started_at:type_name -> google.protobuf.Timestamp
+	40, // 31: workbench.v1.BotRun.finished_at:type_name -> google.protobuf.Timestamp
 	2,  // 32: workbench.v1.BotRun.outcome:type_name -> workbench.v1.BotRunOutcome
-	39, // 33: workbench.v1.ListBotRunsRequest.page:type_name -> workbench.v1.PageRequest
+	42, // 33: workbench.v1.ListBotRunsRequest.page:type_name -> workbench.v1.PageRequest
 	24, // 34: workbench.v1.ListBotRunsResponse.runs:type_name -> workbench.v1.BotRun
-	40, // 35: workbench.v1.ListBotRunsResponse.page:type_name -> workbench.v1.PageResponse
+	43, // 35: workbench.v1.ListBotRunsResponse.page:type_name -> workbench.v1.PageResponse
 	8,  // 36: workbench.v1.ImportBotResponse.bot:type_name -> workbench.v1.Bot
 	7,  // 37: workbench.v1.BotTemplate.spec:type_name -> workbench.v1.BotSpec
 	32, // 38: workbench.v1.ListBotTemplatesResponse.templates:type_name -> workbench.v1.BotTemplate
-	34, // 39: workbench.v1.ListBotTemplatesResponse.tool_autonomy:type_name -> workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
-	9,  // 40: workbench.v1.BotService.CreateBot:input_type -> workbench.v1.CreateBotRequest
-	11, // 41: workbench.v1.BotService.GetBot:input_type -> workbench.v1.GetBotRequest
-	14, // 42: workbench.v1.BotService.ListBots:input_type -> workbench.v1.ListBotsRequest
-	16, // 43: workbench.v1.BotService.UpdateBot:input_type -> workbench.v1.UpdateBotRequest
-	18, // 44: workbench.v1.BotService.PauseBot:input_type -> workbench.v1.PauseBotRequest
-	20, // 45: workbench.v1.BotService.ResumeBot:input_type -> workbench.v1.ResumeBotRequest
-	22, // 46: workbench.v1.BotService.RetireBot:input_type -> workbench.v1.RetireBotRequest
-	25, // 47: workbench.v1.BotService.ListBotRuns:input_type -> workbench.v1.ListBotRunsRequest
-	27, // 48: workbench.v1.BotService.ExportBot:input_type -> workbench.v1.ExportBotRequest
-	29, // 49: workbench.v1.BotService.ImportBot:input_type -> workbench.v1.ImportBotRequest
-	31, // 50: workbench.v1.BotService.ListBotTemplates:input_type -> workbench.v1.ListBotTemplatesRequest
-	10, // 51: workbench.v1.BotService.CreateBot:output_type -> workbench.v1.CreateBotResponse
-	12, // 52: workbench.v1.BotService.GetBot:output_type -> workbench.v1.GetBotResponse
-	15, // 53: workbench.v1.BotService.ListBots:output_type -> workbench.v1.ListBotsResponse
-	17, // 54: workbench.v1.BotService.UpdateBot:output_type -> workbench.v1.UpdateBotResponse
-	19, // 55: workbench.v1.BotService.PauseBot:output_type -> workbench.v1.PauseBotResponse
-	21, // 56: workbench.v1.BotService.ResumeBot:output_type -> workbench.v1.ResumeBotResponse
-	23, // 57: workbench.v1.BotService.RetireBot:output_type -> workbench.v1.RetireBotResponse
-	26, // 58: workbench.v1.BotService.ListBotRuns:output_type -> workbench.v1.ListBotRunsResponse
-	28, // 59: workbench.v1.BotService.ExportBot:output_type -> workbench.v1.ExportBotResponse
-	30, // 60: workbench.v1.BotService.ImportBot:output_type -> workbench.v1.ImportBotResponse
-	33, // 61: workbench.v1.BotService.ListBotTemplates:output_type -> workbench.v1.ListBotTemplatesResponse
-	51, // [51:62] is the sub-list for method output_type
-	40, // [40:51] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	37, // 39: workbench.v1.ListBotTemplatesResponse.tool_autonomy:type_name -> workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
+	35, // 40: workbench.v1.ListBotModelsResponse.models:type_name -> workbench.v1.BotModel
+	9,  // 41: workbench.v1.BotService.CreateBot:input_type -> workbench.v1.CreateBotRequest
+	11, // 42: workbench.v1.BotService.GetBot:input_type -> workbench.v1.GetBotRequest
+	14, // 43: workbench.v1.BotService.ListBots:input_type -> workbench.v1.ListBotsRequest
+	16, // 44: workbench.v1.BotService.UpdateBot:input_type -> workbench.v1.UpdateBotRequest
+	18, // 45: workbench.v1.BotService.PauseBot:input_type -> workbench.v1.PauseBotRequest
+	20, // 46: workbench.v1.BotService.ResumeBot:input_type -> workbench.v1.ResumeBotRequest
+	22, // 47: workbench.v1.BotService.RetireBot:input_type -> workbench.v1.RetireBotRequest
+	25, // 48: workbench.v1.BotService.ListBotRuns:input_type -> workbench.v1.ListBotRunsRequest
+	27, // 49: workbench.v1.BotService.ExportBot:input_type -> workbench.v1.ExportBotRequest
+	29, // 50: workbench.v1.BotService.ImportBot:input_type -> workbench.v1.ImportBotRequest
+	31, // 51: workbench.v1.BotService.ListBotTemplates:input_type -> workbench.v1.ListBotTemplatesRequest
+	34, // 52: workbench.v1.BotService.ListBotModels:input_type -> workbench.v1.ListBotModelsRequest
+	10, // 53: workbench.v1.BotService.CreateBot:output_type -> workbench.v1.CreateBotResponse
+	12, // 54: workbench.v1.BotService.GetBot:output_type -> workbench.v1.GetBotResponse
+	15, // 55: workbench.v1.BotService.ListBots:output_type -> workbench.v1.ListBotsResponse
+	17, // 56: workbench.v1.BotService.UpdateBot:output_type -> workbench.v1.UpdateBotResponse
+	19, // 57: workbench.v1.BotService.PauseBot:output_type -> workbench.v1.PauseBotResponse
+	21, // 58: workbench.v1.BotService.ResumeBot:output_type -> workbench.v1.ResumeBotResponse
+	23, // 59: workbench.v1.BotService.RetireBot:output_type -> workbench.v1.RetireBotResponse
+	26, // 60: workbench.v1.BotService.ListBotRuns:output_type -> workbench.v1.ListBotRunsResponse
+	28, // 61: workbench.v1.BotService.ExportBot:output_type -> workbench.v1.ExportBotResponse
+	30, // 62: workbench.v1.BotService.ImportBot:output_type -> workbench.v1.ImportBotResponse
+	33, // 63: workbench.v1.BotService.ListBotTemplates:output_type -> workbench.v1.ListBotTemplatesResponse
+	36, // 64: workbench.v1.BotService.ListBotModels:output_type -> workbench.v1.ListBotModelsResponse
+	53, // [53:65] is the sub-list for method output_type
+	41, // [41:53] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_bots_proto_init() }
@@ -2424,7 +2606,7 @@ func file_workbench_v1_bots_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_bots_proto_rawDesc), len(file_workbench_v1_bots_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   32,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
