@@ -29,6 +29,8 @@
 #   up.sh gitlab-check what GITLAB_TOKEN acts as and can reach (read-only)
 #   up.sh integration-access  each GitLab integration's stored token: scopes and
 #                    project role (read-only; INTEGRATION_ID for one)
+#   up.sh factory-status  a factory run on a GitLab integration: work items,
+#                    routing, audit, and the project's issues and MRs (read-only)
 #   up.sh vertex-models  what Vertex AI models this project can call, with
 #                    prices (one capped call each; enables nothing)
 #   up.sh gitlab-setup GitLab group, apps/templates subgroups, scaffolds
@@ -2118,6 +2120,77 @@ phase_vertex_models() {
     python3 - ${VERTEX_FAMILIES:-} < "$ROOT/deploy/model/vertex_models.py"
 }
 
+# phase_factory_status shows a factory run on one GitLab integration
+# (INTEGRATION_ID, default: the first GitLab one with a default bot): the
+# integration's switches, its latest work items with bot, status and error,
+# their routing decisions and handoffs, recent audit events, and on GitLab
+# (GITLAB_TOKEN, read-only) the project's newest issues, their notes and the
+# open merge requests. Read-only.
+phase_factory_status() {
+  kubeconfig
+  deploy_hold
+  local pg id proj
+  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "kagent's database pod not found"
+  psqlq() { kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " | " -v ON_ERROR_STOP=1 -v id="$1"' sh "$id"; }
+  id=${INTEGRATION_ID:-$(id= psqlq <<'SQL'
+select id from workbench.integration where kind = 'gitlab' and default_bot <> '' order by created_at limit 1;
+SQL
+)}
+  [[ -n $id ]] || die "no GitLab integration with a default bot"
+  say "Integration $id"
+  psqlq <<'SQL' 2>&1 | sed 's/^/  /' || true
+select name, target, status, 'default_bot=' || default_bot, 'handoff_comments=' || handoff_comments, 'labels=' || array_to_string(label_filter, ',')
+  from workbench.integration where id = :'id';
+SQL
+  proj=$(psqlq <<'SQL'
+select target from workbench.integration where id = :'id';
+SQL
+)
+  say "Latest work items (newest first)"
+  psqlq <<'SQL' 2>&1 | sed 's/^/  /' || true
+select to_char(received_at, 'MM-DD HH24:MI'), external_id, left(title, 50), status, 'bot=' || coalesce(nullif(bot, ''), '-'),
+       'attempts=' || attempts, 'session=' || coalesce(nullif(session_id, ''), '-'), left(coalesce(last_error, ''), 160)
+  from workbench.work_item where integration_id = :'id' order by received_at desc limit 8;
+SQL
+  say "Routing decisions for the newest 5 items"
+  psqlq <<'SQL' 2>&1 | sed 's/^/  /' | cut -c1-400 || true
+select left(row_to_json(d)::text, 380) from workbench.routing_decision d
+ where d.work_item_id in (select id from workbench.work_item where integration_id = :'id' order by received_at desc limit 5)
+ order by 1 desc limit 15;
+SQL
+  say "Audit events in the last 3 hours (work items, bots, handoffs)"
+  psqlq <<'SQL' 2>&1 | sed 's/^/  /' | cut -c1-300 || true
+select to_char(time, 'HH24:MI:SS'), type, surface, left(summary, 200) from workbench.audit_event
+ where time > now() - interval '3 hours' and (type like 'work_item%' or type like 'bot%' or type like '%handoff%' or type like 'integration%')
+ order by seq desc limit 25;
+SQL
+  if [[ -n ${GITLAB_TOKEN:-} && -n $proj ]]; then
+    [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+    say "GitLab $proj (read-only)"
+    GITLAB_PROJECT=$proj python3 - <<'PY2' || echo "  (GitLab read failed)"
+import json, os, urllib.parse, urllib.request
+base = os.environ.get("GITLAB_BASE_URL", "https://gitlab.com").rstrip("/") + "/api/v4/projects/" + urllib.parse.quote(os.environ["GITLAB_PROJECT"], safe="")
+def get(p):
+    r = urllib.request.Request(base + p, headers={"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"]})
+    with urllib.request.urlopen(r, timeout=30) as f:
+        return json.load(f)
+issues = get("/issues?order_by=created_at&sort=desc&per_page=3")
+for i in issues:
+    print("  issue #%s %s [%s] %s labels=%s" % (i["iid"], i["title"][:60], i["state"], i["created_at"][:16], ",".join(i.get("labels", []))))
+    for n in get("/issues/%s/notes?sort=asc&per_page=20" % i["iid"]):
+        if not n.get("system"):
+            print("    note by %s %s: %s" % (n["author"]["username"], n["created_at"][11:16], " ".join(n["body"].split())[:200]))
+for m in get("/merge_requests?state=opened&order_by=created_at&sort=desc&per_page=5"):
+    print("  MR !%s %s draft=%s by %s %s source=%s pipeline=%s" % (m["iid"], m["title"][:60], m.get("draft"), m["author"]["username"],
+          m["created_at"][:16], m["source_branch"], (m.get("head_pipeline") or {}).get("status", "-")))
+    for n in get("/merge_requests/%s/notes?sort=asc&per_page=20" % m["iid"]):
+        if not n.get("system"):
+            print("    note by %s %s: %s" % (n["author"]["username"], n["created_at"][11:16], " ".join(n["body"].split())[:200]))
+PY2
+  fi
+}
+
 # phase_gitlab_setup creates <GITLAB_GROUP>, its apps and templates
 # subgroups, and publishes the scaffolds as template projects. The group
 # paths (not secret) are kept in the state directory for later phases.
@@ -3064,6 +3137,7 @@ case ${1:-} in
   gitlab-sample) phase_gitlab_sample ;;
   integration-access) phase_check >/dev/null; phase_integration_access ;;
   vertex-models) phase_check >/dev/null; phase_vertex_models ;;
+  factory-status) phase_check >/dev/null; phase_factory_status ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
