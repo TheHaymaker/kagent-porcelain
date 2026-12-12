@@ -1377,6 +1377,7 @@ for k in keys:
     echo "    copied from $NAMESPACE by the server: $(kubectl -n "$bns" get harnesses,workerpools,remotemcpservers \
       -l workbench.dev/copied-from -o jsonpath='{range .items[*]}{.kind} {.metadata.name}, {end}' 2>/dev/null | sed 's/, $//')"
     bot_pack_status "$bns" "$expected"
+    crew_runtime_status "$bns" "$pg"
   done < <(kubectl get ns -l workbench.dev/crew \
     -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.metadata.labels.workbench\.dev/crew}{"\n"}{end}' 2>/dev/null || true)
   [[ -n $(kubectl get ns -l workbench.dev/crew -o name 2>/dev/null) ]] || echo "  no crew namespaces (label workbench.dev/crew)"
@@ -2449,6 +2450,83 @@ for name in sorted(set(expected) | set(agents)):
         print("    %-22s not Ready (%s)" % (name, why))
 print("    %d of %d Agents Ready" % (ready, len(agents)))
 PY
+  rm -f "$f"
+}
+
+# crew_runtime_status NS PG prints why a crew's Agents may not become Ready
+# (ActorTemplatePending): each WorkerPool's readiness and the selector
+# labels kagent's ActorTemplates match workers by (they must name the pool
+# and NS, or no golden snapshot is ever built), the namespace's pods, the
+# ActorTemplates kagent recorded for NS in its database (PG is the bundled
+# PostgreSQL pod; ActorTemplates live in Substrate's API, not Kubernetes)
+# with kagent's golden-build failures from its log, and the last 10
+# Warning events. Read-only.
+crew_runtime_status() {
+  local ns=$1 pg=${2:-} f
+  f=$(mktemp)
+  echo "    WorkerPools:"
+  kubectl -n "$ns" get workerpools -o json > "$f" 2>/dev/null || echo '{"items": []}' > "$f"
+  python3 - "$f" "$ns" <<'PY' || true
+import json, sys
+ns = sys.argv[2]
+items = json.load(open(sys.argv[1]))["items"]
+if not items:
+    print("      none (kagent cannot place Agents here: the Harness's workerPoolRef resolves in this namespace)")
+for p in items:
+    md, spec, st = p["metadata"], p.get("spec") or {}, p.get("status") or {}
+    labels = md.get("labels") or {}
+    want = {"kagent.dev/worker-pool-name": md["name"], "kagent.dev/worker-pool-namespace": ns}
+    bad = ["%s=%s (want %s)" % (k, labels.get(k, "<unset>"), v) for k, v in want.items() if labels.get(k) != v]
+    sa = (spec.get("template") or {}).get("serviceAccountName") or "ateworker (Substrate's default)"
+    print("      %s: %s/%s ready (spec %s), runs as %s" % (md["name"], st.get("readyReplicas", 0), st.get("replicas", 0),
+          spec.get("replicas", "?"), sa))
+    print("        selector labels: %s" % ("OK" if not bad else "WRONG, no ActorTemplate here selects its workers: " + ", ".join(bad)))
+    for sc in st.get("sandboxClasses") or []:
+        for c in sc.get("conditions") or []:
+            print("        sandbox class %s: %s=%s %s %s" % (sc.get("name"), c.get("type"), c.get("status"),
+                  c.get("reason", ""), (c.get("message") or "")[:160]))
+PY
+  echo "    Pods:"
+  kubectl -n "$ns" get pods -o json > "$f" 2>/dev/null || echo '{"items": []}' > "$f"
+  python3 - "$f" <<'PY' || true
+import json, sys
+items = json.load(open(sys.argv[1]))["items"]
+if not items:
+    print("      none (a WorkerPool with replicas > 0 should have worker pods here)")
+for p in items:
+    st = p.get("status") or {}
+    cs = st.get("containerStatuses") or []
+    restarts = sum(c.get("restartCount", 0) for c in cs)
+    reasons = [st.get("reason")] if st.get("reason") else []
+    for c in cs:
+        s = c.get("state") or {}
+        for k in ("waiting", "terminated"):
+            if s.get(k, {}).get("reason"):
+                reasons.append("%s %s" % (c["name"], s[k]["reason"]))
+    for c in st.get("conditions") or []:
+        if c.get("type") == "PodScheduled" and c.get("status") != "True":
+            reasons.append("unschedulable: " + (c.get("message") or c.get("reason") or "")[:160])
+    print("      %-48s %-9s restarts %-3d %s" % (p["metadata"]["name"], st.get("phase", "?"), restarts, "; ".join(reasons)))
+PY
+  echo "    ActorTemplates kagent recorded for $ns (golden snapshot builds):"
+  if [[ -n $pg ]]; then
+    kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- \
+      sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -v ON_ERROR_STOP=1 -v ns="$1"' sh "$ns" 2>&1 <<'SQL' | sed 's/^/      /' | head -20 || true
+select r.actor_template_name, 'uid=' || coalesce(nullif(r.actor_template_uid, ''), '(not created yet)'),
+       'golden_retries=' || r.golden_retries,
+       'golden_failed_at=' || coalesce(r.golden_failed_at::text, '-'),
+       case when r.deleted_at is null then '' else 'deleted' end
+  from runtime_revision r where r.namespace = :'ns' order by r.created_at desc limit 12;
+SQL
+  else
+    echo "      (kagent's database pod not found)"
+  fi
+  kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=6h 2>/dev/null \
+    | grep -E 'golden build failed|ActorTemplate' | grep -F "$ns" | tail -5 | cut -c1-300 | sed 's/^/      log: /' || true
+  echo "    Last 10 Warning events:"
+  kubectl -n "$ns" get events --field-selector type=Warning --sort-by=.lastTimestamp \
+    -o custom-columns='LAST:.lastTimestamp,OBJECT:.involvedObject.kind,NAME:.involvedObject.name,REASON:.reason,MESSAGE:.message' \
+    2>/dev/null | tail -n 10 | cut -c1-220 | sed 's/^/      /' || true
   rm -f "$f"
 }
 

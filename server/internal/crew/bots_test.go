@@ -23,11 +23,14 @@ func platformObjects(k *FakeKube, servers ...string) {
 		"kagent":    map[string]any{},
 		"substrate": map[string]any{"workerPoolRef": map[string]any{"name": "kagent-default"}, "snapshotPolicy": map[string]any{"location": "gs://snapshots/kagent/"}},
 	}})
+	// kagent's chart labels its pool for kagent's worker selector, naming
+	// the pool's own namespace.
 	k.PutObject(WorkerPoolGVK, "kagent", "kagent-default", Object{Spec: map[string]any{
 		"replicas": int64(2), "workerImage": "ateworker@sha256:00",
 		"template":       map[string]any{"serviceAccountName": "kagent-worker", "nodeSelector": map[string]any{"pool": "workload"}},
 		"sandboxClasses": []any{map[string]any{"name": "gvisor"}},
-	}})
+	}, Labels: map[string]string{"app.kubernetes.io/managed-by": "Helm",
+		"kagent.dev/worker-pool-name": "kagent-default", "kagent.dev/worker-pool-namespace": "kagent"}})
 	for _, s := range servers {
 		k.PutObject(RemoteMCPServerGVK, "kagent", s, Object{Spec: map[string]any{
 			"protocol": "STREAMABLE_HTTP", "url": "http://" + s + ".workbench-tools.svc.cluster.local:8080/mcp"}})
@@ -69,6 +72,12 @@ func TestBotPrerequisitesCopied(t *testing.T) {
 		wp.Spec["workerImage"] != "ateworker@sha256:00" {
 		t.Fatalf("WorkerPool copy %+v", wp.Spec)
 	}
+	// kagent's ActorTemplates in crew-payments select workers labelled
+	// with that namespace; without it no golden snapshot is ever built.
+	if wp.Labels["kagent.dev/worker-pool-name"] != "kagent-default" || wp.Labels["kagent.dev/worker-pool-namespace"] != "crew-payments" ||
+		wp.Labels["app.kubernetes.io/managed-by"] != "workbench" {
+		t.Fatalf("WorkerPool copy labels %+v", wp.Labels)
+	}
 	for _, s := range []string{"workbench-api", "build-mcp", "cloudrun-mcp"} {
 		got, ok := r.kube.Object(RemoteMCPServerGVK, "crew-payments", s)
 		if !ok || got.Spec["url"] != "http://"+s+".workbench-tools.svc.cluster.local:8080/mcp" {
@@ -101,6 +110,30 @@ func TestBotPrerequisitesCopied(t *testing.T) {
 	c.Archived = true
 	if steps, err := r.svc.Provisioner.SyncBots(ctx, c); err != nil || len(steps) != 0 {
 		t.Fatal(steps, err)
+	}
+}
+
+// A copy made before the pool was labelled for its namespace (P1.18 as
+// first shipped: its Agents stayed ActorTemplatePending) is relabelled by
+// the reconciler's next pass.
+func TestBotWorkerPoolRelabelled(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	platformObjects(r.kube, "workbench-api", "gitlab-mcp", "build-mcp")
+	r.svc.Provisioner.Bots = botPrerequisites()
+	c := r.create(t)
+	key := objectKey(WorkerPoolGVK, "crew-payments", "kagent-default")
+	old := r.kube.Objects[key]
+	old.Labels = CopyLabels("kagent")
+	old.Labels["kagent.dev/worker-pool-namespace"] = "kagent"
+	r.kube.Objects[key] = old
+
+	if _, err := r.svc.Provisioner.SyncBots(ctx, c); err != nil {
+		t.Fatal(err)
+	}
+	wp, _ := r.kube.Object(WorkerPoolGVK, "crew-payments", "kagent-default")
+	if wp.Labels["kagent.dev/worker-pool-namespace"] != "crew-payments" || wp.Labels["kagent.dev/worker-pool-name"] != "kagent-default" {
+		t.Fatalf("relabelled %+v", wp.Labels)
 	}
 }
 
@@ -210,5 +243,9 @@ func TestKubeCopiesObjects(t *testing.T) {
 	wp = get(WorkerPoolGVK, "kagent-default")
 	if img, _, _ := unstructured.NestedString(wp.Object, "spec", "workerImage"); img != "w@sha256:11" || wp.GetLabels()["team"] != "payments" {
 		t.Fatalf("%s %+v", img, wp.GetLabels())
+	}
+	// The selector labels kagent's ActorTemplates need come back too.
+	if l := wp.GetLabels(); l["kagent.dev/worker-pool-namespace"] != "crew-payments" || l["kagent.dev/worker-pool-name"] != "kagent-default" {
+		t.Fatalf("selector labels %+v", l)
 	}
 }
