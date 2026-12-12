@@ -2165,6 +2165,23 @@ select to_char(time, 'HH24:MI:SS'), type, surface, left(summary, 200) from workb
  where time > now() - interval '3 hours' and (type like 'work_item%' or type like 'bot%' or type like '%handoff%' or type like 'integration%')
  order by seq desc limit 25;
 SQL
+  say "Logs in the last 90 minutes for the newest 3 work items, and bot starts"
+  local wids
+  wids=$(psqlq <<'SQL' 2>/dev/null | paste -sd'|' || true
+select id from workbench.work_item where integration_id = :'id' order by received_at desc limit 3;
+SQL
+)
+  if [[ -n $wids ]]; then
+    for d in kagent-controller workbench-ingest; do
+      kubectl -n "$NAMESPACE" logs deploy/$d --all-containers --since=90m 2>/dev/null \
+        | grep -E "$wids|bot run|start bot|StartBot|session start|dispatch" | cut -c1-400 | tail -25 | sed "s/^/  $d: /" || true
+    done
+  fi
+  say "Crew namespaces: pods and recent warnings"
+  for ns in $(kubectl get ns -o name | sed -n 's#^namespace/\(crew-.*\)#\1#p'); do
+    kubectl -n "$ns" get pods --no-headers 2>/dev/null | sed "s/^/  $ns: /" | head -10 || true
+    kubectl -n "$ns" get events --field-selector type=Warning --sort-by=.lastTimestamp 2>/dev/null | tail -5 | cut -c1-250 | sed "s/^/  $ns: /" || true
+  done
   if [[ -n ${GITLAB_TOKEN:-} && -n $proj ]]; then
     [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
     say "GitLab $proj (read-only)"
