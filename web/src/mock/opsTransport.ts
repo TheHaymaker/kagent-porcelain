@@ -453,6 +453,10 @@ export function opsServices(router: ConnectRouter, world: World): void {
       if (!ops.isAuditor() && !ops.myCrews().includes(item.crewId)) throw notFound("work item");
       return { item, decisions: ops.decisions.filter((d) => d.workItemId === item.id), rawPayload: ops.isPlatform() ? (ops.rawPayloads.get(item.id) ?? "") : "" };
     },
+    async getSessionHandoffs() {
+      // The mock's bot sessions hand nothing on.
+      return {};
+    },
     async listRoutingDecisions(req) {
       return { decisions: ops.decisions.filter((d) => (!req.workItemId || d.workItemId === req.workItemId) && (!req.crewId || d.crewId === req.crewId) && (!req.outcome || d.outcome === req.outcome)) };
     },

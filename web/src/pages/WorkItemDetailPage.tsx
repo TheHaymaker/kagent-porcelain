@@ -14,6 +14,8 @@ import { JsonView } from "@/ui/JsonView";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
+import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/handoff";
+import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
 import { WhyWaiting, WorkItemActions } from "./workItemParts";
 
 export function WorkItemDetailPage() {
@@ -190,6 +192,14 @@ export function WorkItemDetailPage() {
         </section>
       </div>
 
+      {got.data.sessions.length > 0 && (
+        <section aria-labelledby="wi-sessions" className="section">
+          <h2 id="wi-sessions">Sessions</h2>
+          <p className="muted small">The bot sessions that worked on it, oldest first.</p>
+          <SessionChain sessions={got.data.sessions} />
+        </section>
+      )}
+
       <section aria-labelledby="wi-decisions" className="section">
         <h2 id="wi-decisions">Routing decisions</h2>
         {decisions.length === 0 && <p className="muted">Not routed yet.</p>}
@@ -237,6 +247,41 @@ export function WorkItemDetailPage() {
         </section>
       )}
     </div>
+  );
+}
+
+/** The item's chain of bot sessions, oldest first, with the handoffs between them. */
+export function SessionChain({ sessions }: { sessions: WorkItemSession[] }) {
+  return (
+    <ol className="chain-list" aria-label="Sessions, oldest first">
+      {sessions.map((s, i) => {
+        const bot = botLabel(s.bot, s.botDisplayName);
+        const state = handoffState(s.state);
+        return (
+          <li key={s.sessionId || `${s.bot}-${i}`} className="chain-item">
+            {s.handedOver && (
+              <p className="muted small">
+                Handed over by {botLabel(s.handedOver.fromBot, s.handedOver.fromBotDisplayName)} · {fullTime(s.handedOver.at)}
+                {s.handedOver.note && `: ${s.handedOver.note}`}
+              </p>
+            )}
+            <p>
+              {s.sessionId ? <Link to={`/c/${s.sessionId}`}>{bot} session</Link> : <strong>{bot}</strong>}{" "}
+              <Badge tone={STATE_TONE[state]}>{STATE_LABEL[state]}</Badge>
+            </p>
+            <p className="muted small">
+              {state === "could_not_start" ? `Tried ${fullTime(s.startedAt)}` : `Started ${fullTime(s.startedAt)}`}
+              {s.error && ` · ${s.error}`}
+            </p>
+            {s.next?.leftForPerson && (
+              <p className="small">
+                Left for a person{s.next.note && `: ${s.next.note}`}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

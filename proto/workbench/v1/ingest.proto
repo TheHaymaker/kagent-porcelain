@@ -40,6 +40,12 @@ service WorkItemService {
   // and not started) an integration brought in, 5 sessions at a time, with
   // the same count-then-confirm as BulkWorkItems.
   rpc StartWaitingWorkItems(StartWaitingWorkItemsRequest) returns (StartWaitingWorkItemsResponse);
+  // GetSessionHandoffs returns the work item a bot session worked on and
+  // the handoffs on either side of it: who handed the item over to the
+  // session, and whom the session handed it to (or that it left it for a
+  // person), with the next session's live state. Whoever may read the work
+  // item may read them.
+  rpc GetSessionHandoffs(GetSessionHandoffsRequest) returns (GetSessionHandoffsResponse);
 }
 
 message WorkItem {
@@ -125,6 +131,73 @@ message GetWorkItemResponse {
   repeated RoutingDecision decisions = 2;
   // The payload as received, as JSON. Only platform engineers see it.
   string raw_payload = 3;
+  // The bot sessions that worked on the item's thread, oldest first, each
+  // with the handoff that gave it the item and what it did with it.
+  repeated WorkItemSession sessions = 4;
+}
+
+// A bot handing a work item on to another bot, or leaving it for a person
+// (ADR 0020 section 8).
+message SessionHandoff {
+  // The bot that handed the item on, and the session it handed from.
+  string from_bot = 1;
+  string from_bot_display_name = 2;
+  string from_session_id = 3;
+  // The bot it went to; empty when it was left for a person.
+  string to_bot = 4;
+  string to_bot_display_name = 5;
+  // The session the bot started for it; empty until it starts, and when it
+  // could not start.
+  string to_session_id = 6;
+  // The next session's live state: starting, running, succeeded, failed or
+  // could_not_start. Empty when the item was left for a person.
+  string to_state = 7;
+  // Why the next session could not start, when it could not.
+  string to_error = 8;
+  bool left_for_person = 9;
+  // The note the bot passed on: why that bot, or what a person must decide.
+  string note = 10;
+  google.protobuf.Timestamp at = 11;
+  // The work item handed on.
+  string work_item_id = 12;
+}
+
+// One bot session in a work item's chain.
+message WorkItemSession {
+  string bot = 1;
+  string bot_display_name = 2;
+  string bot_id = 3;
+  // Empty when the session has not started yet, or could not start.
+  string session_id = 4;
+  // starting, running, succeeded, failed or could_not_start.
+  string state = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp finished_at = 7;
+  // Why it could not start, when it could not.
+  string error = 8;
+  // The handoff that gave this session the item, when a bot handed it over.
+  SessionHandoff handed_over = 9;
+  // What this session did with the item: handed it on or left it for a
+  // person. Unset when it did neither.
+  SessionHandoff next = 10;
+}
+
+message GetSessionHandoffsRequest {
+  string session_id = 1;
+}
+
+message GetSessionHandoffsResponse {
+  // The work item the session worked on; empty when it worked on none, and
+  // then the rest is empty too. A work item the caller may not see is
+  // NotFound.
+  string work_item_id = 1;
+  // The session itself, as the chain sees it.
+  WorkItemSession session = 2;
+  // Who handed the item over to this session; unset when no bot did.
+  SessionHandoff previous = 3;
+  // Whom the session handed it to, or that it left it for a person; unset
+  // when it did neither.
+  SessionHandoff next = 4;
 }
 
 message ListRoutingDecisionsRequest {
