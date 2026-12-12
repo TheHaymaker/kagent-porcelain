@@ -1,0 +1,19 @@
+{{- if not .Values.config }}
+{{- fail "config is required; start from deploy/workbench.example.yaml" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: workbench-config
+  labels:
+    app.kubernetes.io/name: workbench
+    app.kubernetes.io/instance: {{ .Release.Name }}
+data:
+  workbench.yaml: |
+    {{- toYaml .Values.config | nindent 4 }}
+  {{- with .Values.routingRules }}
+  # Work-ingestion routing rules (ADR 0009), deploy/routing/rules.yaml: the
+  # server reads them at start from /etc/workbench/routing-rules.yaml.
+  routing-rules.yaml: |
+    {{- . | nindent 4 }}
+  {{- end }}

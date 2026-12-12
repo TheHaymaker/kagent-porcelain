@@ -1,0 +1,95 @@
+# Routing rules: which bot in which crew takes which incoming work (ADR 0009).
+#
+# These are reviewed like the approval policy: change them by merge request,
+# with a platform engineer's review. The server reads this file at start
+# (ingest.routingRulesFile, mounted from a ConfigMap) and records the file's
+# hash with every routing decision.
+#
+# Rules are tried in order and the FIRST match wins. Every field given under
+# match must match; a list matches any of its values; values are globs
+# ("apps/*" matches apps/cat-todo but not apps/x/y). label matches when any
+# of the item's labels does; alert labels appear as "key=value".
+#
+# Fields: source (gitlab, jira, cloudmonitoring, grafana, teams), kind
+# (pipeline, merge_request, issue, alert, message), state (pipeline status,
+# merge request action, GitLab issue action open/reopen, alert
+# open/closed/firing/resolved, Jira event), label, component, pipeline
+# (pipeline name), alertName, project.
+#
+# GitLab issues (source gitlab, kind issue) arrive only when opened or
+# reopened; updates and closes are dropped at the receiver. No rule below
+# routes them, so they go to their integration's default bot, or stay
+# unrouted for a rule to be added. The Triage bot
+# (agents/bots/seeds/triage.bot.yaml) is made to be that default bot. Triage
+# hands each item to one of its crew's bots once, or leaves it for a person
+# (ADR 0020 section 8). Later events in a thread Triage handed off go to the
+# bot holding it, before any rule here, unless a rule ignores them.
+#
+# An integration's label filter (set by the crew's maintainers in
+# Workbench) comes before these rules: an issue without one of its labels
+# is stored, not routed.
+#
+# action: route (default; needs bot and crew) or ignore (drop it, recorded).
+
+rules:
+  # Successful and cancelled pipelines are not work.
+  - name: quiet-pipelines
+    match:
+      source: gitlab
+      kind: pipeline
+      state: [success, canceled, skipped]
+    action: ignore
+
+  - name: failed-pipelines
+    match:
+      source: gitlab
+      kind: pipeline
+      state: failed
+      project: "thehaymaker-workbench/apps/*"
+    bot: ci-watcher
+    crew: platform
+
+  - name: merge-request-review
+    match:
+      source: gitlab
+      kind: merge_request
+      state: [open, reopen, update]
+      project: "thehaymaker-workbench/*/*"
+    bot: mr-reviewer
+    crew: platform
+
+  # New OPS tickets go to Triage, which hands each to the right bot.
+  - name: new-tickets
+    match:
+      source: jira
+      project: OPS
+      state: [issue_created, polled]
+    bot: triage
+    crew: platform
+
+  - name: payments-alerts
+    match:
+      source: [cloudmonitoring, grafana]
+      label: "team=payments"
+    bot: oncall-investigator
+    crew: payments
+
+  - name: alerts
+    match:
+      kind: alert
+      state: [open, firing]
+    bot: oncall-investigator
+    crew: platform
+
+  - name: teams-mentions
+    match:
+      source: teams
+      label: "@platform"
+    bot: concierge
+    crew: platform
+
+# Work no rule matches. unrouted (the default) keeps it visible in the work
+# item list for someone to add a rule and replay; ignore drops it; route
+# sends it to a catch-all bot.
+default:
+  action: unrouted

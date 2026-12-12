@@ -1,0 +1,301 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// BotService manages bots: a kagent Agent plus a responsibility it owns over
+// time (ADR 0010). People with rights over a bot (its owner, or a platform
+// engineer) change it directly here, and every change is audited. A bot that
+// wants to change its own goal, tools, model or schedule asks through the
+// bot_request_change MCP tool instead, which opens a bot_change approval.
+service BotService {
+  // CreateBot adds a bot as a draft owned by the caller.
+  rpc CreateBot(CreateBotRequest) returns (CreateBotResponse);
+  rpc GetBot(GetBotRequest) returns (GetBotResponse);
+  rpc ListBots(ListBotsRequest) returns (ListBotsResponse);
+  // UpdateBot applies a change at once. Only the owner or a platform
+  // engineer may; tools that merge, approve, deploy, change access or delete
+  // are refused for every bot.
+  rpc UpdateBot(UpdateBotRequest) returns (UpdateBotResponse);
+  rpc PauseBot(PauseBotRequest) returns (PauseBotResponse);
+  // ResumeBot activates a draft or resumes a paused bot.
+  rpc ResumeBot(ResumeBotRequest) returns (ResumeBotResponse);
+  // RetireBot is final. The name becomes free for a new bot.
+  rpc RetireBot(RetireBotRequest) returns (RetireBotResponse);
+  // ListBotRuns is a bot's run history: work items, schedule executions and
+  // heartbeat-started sessions, newest first.
+  rpc ListBotRuns(ListBotRunsRequest) returns (ListBotRunsResponse);
+  // ExportBot returns the bot's definition and lesson references as a
+  // document. It never contains memory, transcripts or credentials.
+  rpc ExportBot(ExportBotRequest) returns (ExportBotResponse);
+  // ImportBot creates a bot from an exported document, always as a draft
+  // owned by the caller.
+  rpc ImportBot(ImportBotRequest) returns (ImportBotResponse);
+  // ListBotTemplates lists the bot templates a new bot starts from: the
+  // seeds in agents/bots/seeds, built into the server. Create a bot from
+  // one with CreateBot.
+  rpc ListBotTemplates(ListBotTemplatesRequest) returns (ListBotTemplatesResponse);
+}
+
+enum BotStatus {
+  BOT_STATUS_UNSPECIFIED = 0;
+  BOT_STATUS_DRAFT = 1;
+  BOT_STATUS_ACTIVE = 2;
+  BOT_STATUS_PAUSED = 3;
+  BOT_STATUS_RETIRED = 4;
+}
+
+// ToolGrant lists, one by one, the tools a bot may call on one MCP server.
+message ToolGrant {
+  string server = 1;
+  repeated string tools = 2;
+}
+
+message BotSchedule {
+  string name = 1;
+  // Five-field cron expression.
+  string cron = 2;
+  string time_zone = 3;
+  string prompt = 4;
+  // Output only: kagent's scheduled run, while the bot is not a draft.
+  string scheduled_run_id = 5;
+}
+
+// BotHeartbeat checks for change in code and starts a session only when
+// something changed.
+message BotHeartbeat {
+  google.protobuf.Duration interval = 1;
+  // gitlab_pipeline, gitlab_merge_requests, jira_jql or http_alert.
+  string watcher = 2;
+  // The watcher's settings (project and ref, JQL, URL). Never credentials.
+  google.protobuf.Struct config = 3;
+}
+
+message BotMilestone {
+  string id = 1;
+  string title = 2;
+  // open or done.
+  string status = 3;
+  string note = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// BotSpec is what a bot is for and what it may use.
+message BotSpec {
+  string display_name = 1;
+  string goal = 2;
+  // The kagent Agent, as namespace/name.
+  string agent = 3;
+  string model = 4;
+  // Kept for older exports only: Workbench no longer writes it, and it
+  // routes nothing. Which work a bot takes is computed from the routing
+  // rules and integrations that name it (GetBotResponse.takes_work_from,
+  // ADR 0021 decision 16).
+  repeated string triggers = 5;
+  repeated BotSchedule schedules = 6;
+  BotHeartbeat heartbeat = 7;
+  repeated BotMilestone milestones = 8;
+  // bot, crew or none.
+  string memory_scope = 9;
+  repeated ToolGrant tool_grants = 10;
+  // Lesson IDs the bot works under.
+  repeated string lessons = 11;
+  // The autonomy dial: suggest (comments only), draft (its own branch and
+  // draft merge requests) or ready (also marks its own merge request ready
+  // once checks pass). Empty on create means suggest. It must match the
+  // tools granted, and the crew's ceiling (PolicyCeiling.max_autonomy) caps
+  // it. No level merges, approves or deploys.
+  string autonomy = 12;
+  // The bot may hand a work item to another bot of its crew, once. Set by
+  // the Triage template.
+  bool handoff = 13;
+  // How many times the bot may be set to work on one merge request before
+  // the merge request waits for a person; 0 is no limit.
+  int32 max_runs_per_merge_request = 14;
+}
+
+message Bot {
+  string id = 1;
+  string name = 2;
+  string crew_id = 3;
+  BotSpec spec = 4;
+  BotStatus status = 5;
+  Person owner = 6;
+  // Bumped on every definition change; send it back with UpdateBot.
+  int32 version = 7;
+  google.protobuf.Timestamp last_heartbeat_at = 8;
+  google.protobuf.Timestamp last_run_at = 9;
+  google.protobuf.Timestamp last_change_at = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message CreateBotRequest {
+  string crew_id = 1;
+  string name = 2;
+  BotSpec spec = 3;
+}
+
+message CreateBotResponse {
+  Bot bot = 1;
+}
+
+message GetBotRequest {
+  string id = 1;
+}
+
+message GetBotResponse {
+  Bot bot = 1;
+  // Where the bot takes work from: the integrations it is the default bot
+  // of and the routing rules that name it. Computed, never stored.
+  repeated BotWorkSource takes_work_from = 2;
+}
+
+// BotWorkSource is one place a bot takes work from.
+message BotWorkSource {
+  // integration (the bot is its default bot), rule (a routing rule routes
+  // to it) or default_rule (the routing rules' catch-all routes to it).
+  string kind = 1;
+  // The integration's ID, or the rule's name.
+  string id = 2;
+  // What people read: the integration's or the rule's name.
+  string name = 3;
+}
+
+message ListBotsRequest {
+  string crew_id = 1;
+  BotStatus status = 2;
+  // Only bots the caller owns.
+  bool mine = 3;
+  PageRequest page = 4;
+}
+
+message ListBotsResponse {
+  repeated Bot bots = 1;
+  PageResponse page = 2;
+}
+
+message UpdateBotRequest {
+  string id = 1;
+  // The version the caller read; 0 skips the check.
+  int32 version = 2;
+  BotSpec spec = 3;
+  // Which spec fields to change, e.g. "goal", "tool_grants", "heartbeat".
+  google.protobuf.FieldMask update_mask = 4;
+}
+
+message UpdateBotResponse {
+  Bot bot = 1;
+}
+
+message PauseBotRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message PauseBotResponse {
+  Bot bot = 1;
+}
+
+message ResumeBotRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message ResumeBotResponse {
+  Bot bot = 1;
+}
+
+message RetireBotRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message RetireBotResponse {
+  Bot bot = 1;
+}
+
+enum BotRunTrigger {
+  BOT_RUN_TRIGGER_UNSPECIFIED = 0;
+  BOT_RUN_TRIGGER_WORK_ITEM = 1;
+  BOT_RUN_TRIGGER_SCHEDULE = 2;
+  BOT_RUN_TRIGGER_HEARTBEAT = 3;
+  BOT_RUN_TRIGGER_MANUAL = 4;
+}
+
+enum BotRunOutcome {
+  BOT_RUN_OUTCOME_UNSPECIFIED = 0;
+  BOT_RUN_OUTCOME_RUNNING = 1;
+  BOT_RUN_OUTCOME_SUCCEEDED = 2;
+  BOT_RUN_OUTCOME_FAILED = 3;
+  BOT_RUN_OUTCOME_TIMED_OUT = 4;
+}
+
+message BotRun {
+  string id = 1;
+  string bot_id = 2;
+  BotRunTrigger trigger = 3;
+  // The work item's dedupe key or the schedule execution's ID.
+  string trigger_ref = 4;
+  string summary = 5;
+  string session_id = 6;
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp finished_at = 8;
+  BotRunOutcome outcome = 9;
+  // Model cost of the run's session in US cents (live while running).
+  int64 cost_cents = 10;
+}
+
+message ListBotRunsRequest {
+  string bot_id = 1;
+  PageRequest page = 2;
+}
+
+message ListBotRunsResponse {
+  repeated BotRun runs = 1;
+  PageResponse page = 2;
+}
+
+message ExportBotRequest {
+  string id = 1;
+}
+
+message ExportBotResponse {
+  // A YAML document (apiVersion workbench.dev/v1, kind Bot).
+  string document = 1;
+}
+
+message ImportBotRequest {
+  string crew_id = 1;
+  string document = 2;
+}
+
+message ImportBotResponse {
+  Bot bot = 1;
+}
+
+message ListBotTemplatesRequest {}
+
+// BotTemplate is a bot to start from. Its spec names the template's kagent
+// Agent as crew-pilot/<name>, a placeholder: the bot pack deploys that
+// Agent into each crew's namespace, so a bot made from it runs as
+// <crew namespace>/<name>.
+message BotTemplate {
+  // The template's name, also the suggested bot name.
+  string name = 1;
+  BotSpec spec = 2;
+}
+
+message ListBotTemplatesResponse {
+  repeated BotTemplate templates = 1;
+  // Tools that need an autonomy level above suggest, by tool name: draft
+  // or ready. A bot below that level may not be granted the tool.
+  map<string, string> tool_autonomy = 2;
+}

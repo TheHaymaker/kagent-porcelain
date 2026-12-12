@@ -1,0 +1,320 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/approvals.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// CrewService manages crews: shared workspaces with members (by directory
+// group or by person), their own Kubernetes namespace, GCP service account
+// and model gateway key, a budget, tool grants, a policy ceiling that can
+// only narrow the organisation's approval policy, and the sessions shared
+// with them (ADR 0007).
+//
+// Platform engineers create, archive and provision crews, and set their tool
+// grants and budgets. A crew's maintainers manage its membership and policy
+// ceiling. Membership never grants approval rights: approvals still route by
+// role, with separation of duties.
+service CrewService {
+  rpc CreateCrew(CreateCrewRequest) returns (CreateCrewResponse);
+  rpc GetCrew(GetCrewRequest) returns (GetCrewResponse);
+  rpc ListCrews(ListCrewsRequest) returns (ListCrewsResponse);
+  rpc UpdateCrew(UpdateCrewRequest) returns (UpdateCrewResponse);
+  rpc ArchiveCrew(ArchiveCrewRequest) returns (ArchiveCrewResponse);
+  // ProvisionCrew (re)runs the crew's provisioning plan: namespace, service
+  // account bound through Workload Identity, model gateway key. Every step
+  // is idempotent.
+  rpc ProvisionCrew(ProvisionCrewRequest) returns (ProvisionCrewResponse);
+
+  rpc AddCrewMember(AddCrewMemberRequest) returns (AddCrewMemberResponse);
+  rpc RemoveCrewMember(RemoveCrewMemberRequest) returns (RemoveCrewMemberResponse);
+
+  rpc SetCrewToolGrants(SetCrewToolGrantsRequest) returns (SetCrewToolGrantsResponse);
+  rpc SetCrewBudget(SetCrewBudgetRequest) returns (SetCrewBudgetResponse);
+
+  rpc GetCrewPolicyCeiling(GetCrewPolicyCeilingRequest) returns (GetCrewPolicyCeilingResponse);
+  // SetCrewPolicyCeiling replaces the ceiling. Anything that would widen the
+  // organisation's policy is refused with INVALID_ARGUMENT.
+  rpc SetCrewPolicyCeiling(SetCrewPolicyCeilingRequest) returns (SetCrewPolicyCeilingResponse);
+
+  // ShareSessionToCrew makes one of the caller's own sessions visible to,
+  // and steerable by, every member. Personal sessions stay outside the crew
+  // until their creator shares them.
+  rpc ShareSessionToCrew(ShareSessionToCrewRequest) returns (ShareSessionToCrewResponse);
+  rpc UnshareSessionFromCrew(UnshareSessionFromCrewRequest) returns (UnshareSessionFromCrewResponse);
+  rpc ListCrewSessions(ListCrewSessionsRequest) returns (ListCrewSessionsResponse);
+  // SteerCrewSession sends a member's message into a crew session. kagent
+  // records the session's creator as the principal and the member as the
+  // actor; Workbench's audit records both.
+  rpc SteerCrewSession(SteerCrewSessionRequest) returns (SteerCrewSessionResponse);
+}
+
+enum CrewRole {
+  CREW_ROLE_UNSPECIFIED = 0;
+  CREW_ROLE_MEMBER = 1;
+  CREW_ROLE_MAINTAINER = 2;
+}
+
+enum CrewMemberKind {
+  CREW_MEMBER_KIND_UNSPECIFIED = 0;
+  // A directory group: everyone in it is a member.
+  CREW_MEMBER_KIND_GROUP = 1;
+  // One person, by principal ID.
+  CREW_MEMBER_KIND_PERSON = 2;
+}
+
+enum CrewProvisionState {
+  CREW_PROVISION_STATE_UNSPECIFIED = 0;
+  CREW_PROVISION_STATE_PENDING = 1;
+  CREW_PROVISION_STATE_READY = 2;
+  CREW_PROVISION_STATE_FAILED = 3;
+}
+
+message Crew {
+  string id = 1;
+  // Lowercase DNS label; the namespace is crew-<slug>.
+  string slug = 2;
+  string name = 3;
+  string description = 4;
+  string namespace = 5;
+  // The crew's GCP service account email, bound to its Kubernetes service
+  // account through Workload Identity.
+  string gcp_service_account = 6;
+  // Where the crew's model gateway key is kept (namespace/secret), never the key.
+  string litellm_key_ref = 7;
+  Person created_by = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  bool archived = 11;
+  CrewProvisionState provision_state = 12;
+  string provision_error = 13;
+  // The caller's role in this crew; unspecified when not a member.
+  CrewRole caller_role = 14;
+  // Zero means no crew budget.
+  int64 monthly_budget_cents = 15;
+  int64 spent_cents_mtd = 16;
+}
+
+message CrewMember {
+  CrewMemberKind kind = 1;
+  // A group name or a principal ID.
+  string subject = 2;
+  CrewRole role = 3;
+  // Set for person members Workbench has seen.
+  Person person = 4;
+  Person added_by = 5;
+  google.protobuf.Timestamp added_at = 6;
+}
+
+// CrewToolGrant lets a crew's bots use one tool server, or one tool on it.
+message CrewToolGrant {
+  // The MCP server's name (a RemoteMCPServer).
+  string server = 1;
+  // A tool name, or "*" for every tool the server exposes.
+  string tool = 2;
+}
+
+// CeilingRule makes more tool calls ask, as the given always-ask kind.
+message CeilingRule {
+  ActionKind kind = 1;
+  // Glob patterns on the tool name.
+  repeated string tools = 2;
+}
+
+// KindOverride narrows who may decide one always-ask kind.
+message KindOverride {
+  ActionKind kind = 1;
+  // May only be set to false (or left unset). Setting true where the
+  // organisation's policy bars the requester widens it and is refused.
+  optional bool requester_may_decide = 2;
+  // A non-empty subset of the organisation's approver groups for the kind.
+  repeated string approver_groups = 3;
+}
+
+// PolicyCeiling is what a crew adds to the organisation's approval policy
+// for its own bots. It can only narrow.
+message PolicyCeiling {
+  // Glob patterns of tools the crew's bots may never call.
+  repeated string denied_tools = 1;
+  repeated CeilingRule extra_rules = 2;
+  repeated KindOverride overrides = 3;
+  // Every call asks, ordinary ones included, and no answer is remembered.
+  bool ask_every_call = 4;
+  Person updated_by = 5;
+  google.protobuf.Timestamp updated_at = 6;
+  // The highest autonomy a bot of the crew may be set to: suggest, draft or
+  // ready. Empty means draft: Ready stays off until the crew turns it on.
+  string max_autonomy = 7;
+}
+
+message CrewSession {
+  string session_id = 1;
+  string crew_id = 2;
+  // namespace/name
+  string agent = 3;
+  Person creator = 4;
+  Person added_by = 5;
+  google.protobuf.Timestamp added_at = 6;
+  // A read-only kagent share token the creator minted, if any. Members
+  // present it as X-Share-Token to read the transcript through kagent.
+  string share_token = 7;
+}
+
+message CreateCrewRequest {
+  string slug = 1;
+  string name = 2;
+  string description = 3;
+  // Initial members; the creator is always added as a maintainer.
+  repeated CrewMember members = 4;
+}
+
+message CreateCrewResponse {
+  Crew crew = 1;
+}
+
+message GetCrewRequest {
+  string id = 1;
+}
+
+message GetCrewResponse {
+  Crew crew = 1;
+  repeated CrewMember members = 2;
+  repeated CrewToolGrant grants = 3;
+}
+
+message ListCrewsRequest {
+  // Only crews the caller belongs to. Platform engineers see every crew otherwise.
+  bool mine = 1;
+  bool include_archived = 2;
+  PageRequest page = 3;
+}
+
+message ListCrewsResponse {
+  repeated Crew crews = 1;
+  PageResponse page = 2;
+}
+
+message UpdateCrewRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message UpdateCrewResponse {
+  Crew crew = 1;
+}
+
+message ArchiveCrewRequest {
+  string id = 1;
+}
+
+message ArchiveCrewResponse {
+  Crew crew = 1;
+}
+
+message ProvisionCrewRequest {
+  string id = 1;
+}
+
+message ProvisionCrewResponse {
+  Crew crew = 1;
+  // What was done, in order, in plain words.
+  repeated string steps = 2;
+}
+
+message AddCrewMemberRequest {
+  string crew_id = 1;
+  CrewMember member = 2;
+}
+
+message AddCrewMemberResponse {
+  repeated CrewMember members = 1;
+}
+
+message RemoveCrewMemberRequest {
+  string crew_id = 1;
+  CrewMemberKind kind = 2;
+  string subject = 3;
+}
+
+message RemoveCrewMemberResponse {
+  repeated CrewMember members = 1;
+}
+
+message SetCrewToolGrantsRequest {
+  string crew_id = 1;
+  // Replaces every grant.
+  repeated CrewToolGrant grants = 2;
+}
+
+message SetCrewToolGrantsResponse {
+  repeated CrewToolGrant grants = 1;
+}
+
+message SetCrewBudgetRequest {
+  string crew_id = 1;
+  int64 monthly_cents = 2;
+}
+
+message SetCrewBudgetResponse {
+  Crew crew = 1;
+}
+
+message GetCrewPolicyCeilingRequest {
+  string crew_id = 1;
+}
+
+message GetCrewPolicyCeilingResponse {
+  PolicyCeiling ceiling = 1;
+}
+
+message SetCrewPolicyCeilingRequest {
+  string crew_id = 1;
+  PolicyCeiling ceiling = 2;
+}
+
+message SetCrewPolicyCeilingResponse {
+  PolicyCeiling ceiling = 1;
+}
+
+message ShareSessionToCrewRequest {
+  string crew_id = 1;
+  string session_id = 2;
+  // Optional read-only kagent share token for the session.
+  string share_token = 3;
+}
+
+message ShareSessionToCrewResponse {
+  CrewSession session = 1;
+}
+
+message UnshareSessionFromCrewRequest {
+  string crew_id = 1;
+  string session_id = 2;
+}
+
+message UnshareSessionFromCrewResponse {}
+
+message ListCrewSessionsRequest {
+  string crew_id = 1;
+  PageRequest page = 2;
+}
+
+message ListCrewSessionsResponse {
+  repeated CrewSession sessions = 1;
+  PageResponse page = 2;
+}
+
+message SteerCrewSessionRequest {
+  string crew_id = 1;
+  string session_id = 2;
+  string text = 3;
+  // The task to continue, when the session has one waiting; empty starts a
+  // new task in the session.
+  string task_id = 4;
+}
+
+message SteerCrewSessionResponse {}

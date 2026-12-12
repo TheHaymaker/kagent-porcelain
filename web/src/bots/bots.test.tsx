@@ -1,0 +1,141 @@
+/**
+ * New bot from a template, the Tools picker built from the crew's grants,
+ * and the computed "Takes work from" line (ADR 0020 section 4, ADR 0021
+ * decision 16), over the mock world.
+ */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router";
+import { create } from "@bufbuild/protobuf";
+import type { ReactElement } from "react";
+import { api } from "@/api/clients";
+import { setApiTransport } from "@/api/transport";
+import { StaticAuthProvider } from "@/auth/AuthContext";
+import { CrewToolGrantSchema } from "@/gen/workbench/v1/crews_pb";
+import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
+import { createMockTransport } from "@/mock/transport";
+import { resetMockWorld } from "@/mock/world";
+import { applyPersona } from "@/mock/persona";
+import { BotDetailPage } from "@/pages/BotDetailPage";
+import { BotsPage } from "@/pages/BotsPage";
+import { agentInCrew, allowedSelection, clampAutonomy, grantsOf, levelsWithin, toolOptions } from "./logic";
+
+afterEach(() => {
+  setApiTransport(undefined);
+  vi.restoreAllMocks();
+});
+
+function renderAt(path: string, route: string, page: ReactElement) {
+  const world = resetMockWorld(0);
+  applyPersona(world, "requester");
+  setApiTransport(createMockTransport(world));
+  const me = create(GetMeResponseSchema, { person: world.me, roles: world.roles });
+  return render(
+    <StaticAuthProvider me={me}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path={route} element={page} />
+          <Route path="/bots/:botId" element={<p>bot page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </StaticAuthProvider>,
+  );
+}
+
+describe("new bot from a template", () => {
+  it("makes an Implementer in the crew's namespace with the crew's tools, through CreateBot", async () => {
+    renderAt("/bots", "/bots", <BotsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "New bot" }));
+    const dialog = screen.getByRole("dialog", { name: "New bot", hidden: true });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /^Implementer/, hidden: true }));
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("implementer");
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "fixer" } });
+    fireEvent.change(within(dialog).getByLabelText("Crew"), { target: { value: "crew_finance" } });
+
+    // The crew allows up to draft (no ceiling set), the template's level.
+    const level = await within(dialog).findByLabelText("How far it goes on its own");
+    expect(level).toHaveValue("draft");
+    expect(within(level).queryByRole("option", { name: /^Ready/, hidden: true })).toBeNull();
+    expect(within(dialog).getByText("crew-finance-systems/implementer")).toBeInTheDocument();
+
+    // Tools come from the crew's grants: GitLab is granted whole, the
+    // Workbench API not at all.
+    const commit = within(dialog).getByRole("checkbox", { name: /gitlab_commit_files/, hidden: true });
+    expect(commit).toBeChecked();
+    const reply = within(dialog).getByRole("checkbox", { name: /workbench_reply_to_work_item/, hidden: true });
+    expect(reply).not.toBeChecked();
+    expect(reply).toBeDisabled();
+    expect(within(dialog).getAllByText("(not granted to the crew)").length).toBeGreaterThan(0);
+
+    // Comments only: the tools that change code go, and cannot come back.
+    fireEvent.change(level, { target: { value: "suggest" } });
+    expect(commit).not.toBeChecked();
+    expect(commit).toBeDisabled();
+    fireEvent.change(level, { target: { value: "draft" } });
+    fireEvent.click(commit);
+
+    const created = vi.spyOn(api.bots, "createBot");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the bot", hidden: true }));
+    await waitFor(() => expect(created).toHaveBeenCalled());
+    const req = created.mock.calls[0]![0];
+    expect(req).toMatchObject({ crewId: "crew_finance", name: "fixer", spec: { agent: "crew-finance-systems/implementer", autonomy: "draft", triggers: [] } });
+    const servers = (req.spec?.toolGrants ?? []).map((g) => g.server);
+    expect(servers).toEqual(["gitlab-mcp", "build-mcp"]);
+    expect(req.spec?.toolGrants?.[0]?.tools).toContain("gitlab_commit_files");
+    expect(await screen.findByText("bot page")).toBeInTheDocument();
+  });
+});
+
+describe("bot detail", () => {
+  it("shows where the bot takes work from instead of a Triggers box", async () => {
+    renderAt("/bots/bot_deps", "/bots/:botId", <BotDetailPage />);
+    const line = await screen.findByRole("list", { name: "Takes work from" });
+    expect(within(line).getByRole("link", { name: "Default bot of integration finance/invoice-reminders" })).toHaveAttribute("href", "/integrations/int_fin_gitlab");
+    expect(screen.queryByText("Triggers")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    expect(within(dialog).queryByLabelText("Triggers")).toBeNull();
+    // The picker, from Finance Systems' grants, holds the bot's own tools.
+    expect(await within(dialog).findByRole("checkbox", { name: /gitlab_get_file/, hidden: true })).toBeChecked();
+    const updated = vi.spyOn(api.bots, "updateBot");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /build_run_checks/, hidden: true }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save", hidden: true }));
+    await waitFor(() => expect(updated).toHaveBeenCalled());
+    const req = updated.mock.calls[0]![0];
+    expect(req.updateMask?.paths).toEqual(["tool_grants"]);
+    expect(req.spec?.toolGrants?.map((g) => g.server)).toEqual(["gitlab-mcp"]);
+    expect(req.spec?.triggers ?? []).toEqual([]);
+  });
+});
+
+describe("bot form logic", () => {
+  const grant = (server: string, tool: string) => create(CrewToolGrantSchema, { server, tool });
+  const autonomy = { gitlab_commit_files: "draft", gitlab_mark_merge_request_ready: "ready" };
+
+  it("offers the crew's tools, and flags known ones it may not use", () => {
+    const opts = toolOptions([grant("gitlab-mcp", "*"), grant("jira-mcp", "jira_get_issue")], [{ server: "gitlab-mcp", tools: ["gitlab_get_file", "gitlab_commit_files"] }, { server: "workbench-api", tools: ["memory_recall"] }], autonomy);
+    expect(opts.map((s) => [s.server, s.whole, s.tools.map((t) => `${t.tool}:${t.granted}:${t.needs ?? ""}`)])).toEqual([
+      ["gitlab-mcp", true, ["gitlab_get_file:true:", "gitlab_commit_files:true:draft"]],
+      ["jira-mcp", false, ["jira_get_issue:true:"]],
+      ["workbench-api", false, ["memory_recall:false:"]],
+    ]);
+    const start = allowedSelection(opts, [{ server: "gitlab-mcp", tools: ["gitlab_get_file", "gitlab_commit_files"] }, { server: "workbench-api", tools: ["memory_recall"] }], "suggest");
+    expect([...start]).toEqual(["gitlab-mcp/gitlab_get_file"]);
+    expect(grantsOf(opts, new Set(["jira-mcp/jira_get_issue", "gitlab-mcp/gitlab_commit_files"]))).toEqual([
+      { server: "gitlab-mcp", tools: ["gitlab_commit_files"] },
+      { server: "jira-mcp", tools: ["jira_get_issue"] },
+    ]);
+  });
+
+  it("keeps the dial within the crew's ceiling", () => {
+    expect(levelsWithin("")).toEqual(["suggest", "draft"]);
+    expect(levelsWithin("ready")).toEqual(["suggest", "draft", "ready"]);
+    expect(clampAutonomy("draft", "suggest")).toBe("suggest");
+    expect(clampAutonomy("", "")).toBe("suggest");
+  });
+
+  it("runs a template's Agent in the crew's namespace", () => {
+    expect(agentInCrew("crew-pilot/implementer", "crew-e2e")).toBe("crew-e2e/implementer");
+  });
+});

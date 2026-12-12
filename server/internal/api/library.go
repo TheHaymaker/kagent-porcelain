@@ -1,0 +1,309 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+)
+
+var libraryKinds = map[wb.LibraryEntryKind]library.Kind{
+	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_AGENT: library.KindAgent, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_SKILL: library.KindSkill,
+	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_MCP_SERVER: library.KindMCPServer, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_WORKFLOW: library.KindWorkflow,
+	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_APP_VIEW: library.KindAppView,
+}
+
+var libraryScopes = map[wb.LibraryScope]library.Scope{
+	wb.LibraryScope_LIBRARY_SCOPE_PERSONAL: library.ScopePersonal, wb.LibraryScope_LIBRARY_SCOPE_CREW: library.ScopeCrew,
+	wb.LibraryScope_LIBRARY_SCOPE_ORGANISATION: library.ScopeOrganisation,
+}
+
+var libraryStatuses = map[string]wb.LibraryVersionStatus{
+	store.LibraryDraft: wb.LibraryVersionStatus_LIBRARY_VERSION_STATUS_DRAFT, store.LibraryInReview: wb.LibraryVersionStatus_LIBRARY_VERSION_STATUS_IN_REVIEW,
+	store.LibraryPublished: wb.LibraryVersionStatus_LIBRARY_VERSION_STATUS_PUBLISHED, store.LibraryDeprecated: wb.LibraryVersionStatus_LIBRARY_VERSION_STATUS_DEPRECATED,
+	store.LibraryRetired: wb.LibraryVersionStatus_LIBRARY_VERSION_STATUS_RETIRED,
+}
+
+var installStatuses = map[string]wb.LibraryInstallStatus{
+	store.InstallOpened: wb.LibraryInstallStatus_LIBRARY_INSTALL_STATUS_OPENED, store.InstallMerged: wb.LibraryInstallStatus_LIBRARY_INSTALL_STATUS_MERGED,
+	store.InstallClosed: wb.LibraryInstallStatus_LIBRARY_INSTALL_STATUS_CLOSED, store.InstallFailed: wb.LibraryInstallStatus_LIBRARY_INSTALL_STATUS_FAILED,
+}
+
+var (
+	kindsToProto  = reverse(libraryKinds)
+	scopesToProto = reverse(libraryScopes)
+)
+
+// libStatus maps the Library's errors, then the shared ones.
+func libStatus(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, library.ErrInvalid):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, library.ErrPermission):
+		return status.Error(codes.PermissionDenied, err.Error())
+	case errors.Is(err, library.ErrNotAllowed):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	}
+	return toStatus(err)
+}
+
+func (s *Server) library() (*library.Service, error) {
+	if s.Library == nil {
+		return nil, status.Error(codes.Unimplemented, "the Library is not configured on this server")
+	}
+	return s.Library, nil
+}
+
+func (p people) libraryVersion(v store.LibraryVersion, withFiles bool) *wb.LibraryVersion {
+	out := &wb.LibraryVersion{
+		Id: v.ID, EntryId: v.EntryID, Semver: v.Semver, OciRef: v.OCIRef, Digest: v.Digest, Status: libraryStatuses[v.Status],
+		ApprovalId: v.ApprovalID, Author: p.person(v.AuthorID), SubmittedBy: p.person(v.SubmittedByID), PublishedBy: p.person(v.PublishedByID),
+		ReviewNote: v.ReviewNote, CreatedAt: tsp(v.CreatedAt),
+	}
+	var m map[string]any
+	if json.Unmarshal(v.Manifest, &m) == nil {
+		out.Manifest = toStruct(m)
+	}
+	if withFiles {
+		out.Files = v.Files
+	}
+	if v.SubmittedAt != nil {
+		out.SubmittedAt = tsp(*v.SubmittedAt)
+	}
+	if v.PublishedAt != nil {
+		out.PublishedAt = tsp(*v.PublishedAt)
+	}
+	if v.DeprecatedAt != nil {
+		out.DeprecatedAt = tsp(*v.DeprecatedAt)
+	}
+	if v.RetiredAt != nil {
+		out.RetiredAt = tsp(*v.RetiredAt)
+	}
+	return out
+}
+
+func libraryPeople(entries []library.Entry) []string {
+	var ids []string
+	add := func(v store.LibraryVersion) { ids = append(ids, v.AuthorID, v.SubmittedByID, v.PublishedByID) }
+	for _, e := range entries {
+		ids = append(ids, e.OwnerID, e.AuthorID)
+		for _, v := range e.Versions {
+			add(v)
+		}
+		if e.Latest != nil {
+			add(*e.Latest)
+		}
+	}
+	return ids
+}
+
+func (p people) libraryEntry(e library.Entry, full bool) *wb.LibraryEntry {
+	out := &wb.LibraryEntry{
+		Id: e.ID, Kind: kindsToProto[library.Kind(e.Kind)], Name: e.Name, Description: e.Description, Scope: scopesToProto[library.Scope(e.Scope)],
+		ScopeId: e.ScopeID, Owner: p.person(e.OwnerID), Author: p.person(e.AuthorID), PromotedFromLessonId: e.PromotedFromLessonID,
+		CreatedAt: tsp(e.CreatedAt), UpdatedAt: tsp(e.UpdatedAt),
+	}
+	if e.Latest != nil {
+		out.LatestPublished = p.libraryVersion(*e.Latest, false)
+	}
+	for _, v := range e.Versions {
+		out.Versions = append(out.Versions, p.libraryVersion(v, full))
+	}
+	return out
+}
+
+func (p people) libraryInstall(i store.LibraryInstall) *wb.LibraryInstall {
+	return &wb.LibraryInstall{Id: i.ID, VersionId: i.VersionID, EntryId: i.EntryID, CrewId: i.CrewID, Namespace: i.Namespace,
+		Target: i.Target, RequestedBy: p.person(i.RequestedByID), Branch: i.Branch, MergeRequestUrl: i.MergeRequestURL,
+		Status: installStatuses[i.Status], Error: i.Error, CreatedAt: tsp(i.CreatedAt)}
+}
+
+// CreateLibraryEntry implements LibraryService.
+func (s *Server) CreateLibraryEntry(ctx context.Context, req *wb.CreateLibraryEntryRequest) (*wb.CreateLibraryEntryResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	e, err := lib.CreateEntry(ctx, c, library.EntryInput{Kind: libraryKinds[req.GetKind()], Name: req.GetName(),
+		Description: req.GetDescription(), Scope: libraryScopes[req.GetScope()], ScopeID: req.GetScopeId()})
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	return &wb.CreateLibraryEntryResponse{Entry: s.people(ctx, e.OwnerID).libraryEntry(library.Entry{LibraryEntry: e}, false)}, nil
+}
+
+// GetLibraryEntry implements LibraryService.
+func (s *Server) GetLibraryEntry(ctx context.Context, req *wb.GetLibraryEntryRequest) (*wb.GetLibraryEntryResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	e, err := lib.GetEntry(ctx, c, req.GetId())
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	return &wb.GetLibraryEntryResponse{Entry: s.people(ctx, libraryPeople([]library.Entry{e})...).libraryEntry(e, true)}, nil
+}
+
+// ListLibraryEntries implements LibraryService.
+func (s *Server) ListLibraryEntries(ctx context.Context, req *wb.ListLibraryEntriesRequest) (*wb.ListLibraryEntriesResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	pg := page(req.GetPage())
+	list, err := lib.ListEntries(ctx, c, library.ListFilter{Kind: libraryKinds[req.GetKind()], Scope: libraryScopes[req.GetScope()],
+		ScopeID: req.GetScopeId(), Query: req.GetQuery(), PublishedOnly: req.GetPublishedOnly()}, pg)
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	p := s.people(ctx, libraryPeople(list)...)
+	out := &wb.ListLibraryEntriesResponse{Page: nextPage(pg, len(list))}
+	for _, e := range list {
+		out.Entries = append(out.Entries, p.libraryEntry(e, false))
+	}
+	return out, nil
+}
+
+// CreateLibraryVersion implements LibraryService.
+func (s *Server) CreateLibraryVersion(ctx context.Context, req *wb.CreateLibraryVersionRequest) (*wb.CreateLibraryVersionResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	var manifest []byte
+	if m := req.GetManifest(); m != nil {
+		if manifest, err = m.MarshalJSON(); err != nil {
+			return nil, status.Error(codes.InvalidArgument, "manifest is not valid JSON")
+		}
+	}
+	v, err := lib.CreateVersion(ctx, c, req.GetEntryId(), library.VersionInput{Semver: req.GetSemver(), Manifest: manifest, Files: req.GetFiles()})
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	return &wb.CreateLibraryVersionResponse{Version: s.people(ctx, v.AuthorID).libraryVersion(v, true)}, nil
+}
+
+// SubmitLibraryVersion implements LibraryService.
+func (s *Server) SubmitLibraryVersion(ctx context.Context, req *wb.SubmitLibraryVersionRequest) (*wb.SubmitLibraryVersionResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	v, a, err := lib.SubmitForReview(ctx, c, req.GetVersionId(), req.GetNote())
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	p := s.people(ctx, v.AuthorID, v.SubmittedByID, a.RequesterID)
+	return &wb.SubmitLibraryVersionResponse{Version: p.libraryVersion(v, false), Approval: p.approval(approval.ViewFor(c, a))}, nil
+}
+
+// DeprecateLibraryVersion implements LibraryService.
+func (s *Server) DeprecateLibraryVersion(ctx context.Context, req *wb.DeprecateLibraryVersionRequest) (*wb.DeprecateLibraryVersionResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	v, err := lib.Deprecate(ctx, c, req.GetVersionId(), req.GetNote())
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	return &wb.DeprecateLibraryVersionResponse{Version: s.people(ctx, v.AuthorID, v.SubmittedByID, v.PublishedByID).libraryVersion(v, false)}, nil
+}
+
+// RetireLibraryVersion implements LibraryService.
+func (s *Server) RetireLibraryVersion(ctx context.Context, req *wb.RetireLibraryVersionRequest) (*wb.RetireLibraryVersionResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	v, err := lib.Retire(ctx, c, req.GetVersionId(), req.GetNote())
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	return &wb.RetireLibraryVersionResponse{Version: s.people(ctx, v.AuthorID, v.SubmittedByID, v.PublishedByID).libraryVersion(v, false)}, nil
+}
+
+// InstallLibraryVersion implements LibraryService.
+func (s *Server) InstallLibraryVersion(ctx context.Context, req *wb.InstallLibraryVersionRequest) (*wb.InstallLibraryVersionResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	i, err := lib.Install(ctx, c, library.InstallInput{VersionID: req.GetVersionId(), CrewID: req.GetCrewId(), Target: req.GetTarget()})
+	if err != nil {
+		if i.Status == store.InstallFailed {
+			return nil, status.Error(codes.Unavailable, err.Error())
+		}
+		return nil, libStatus(err)
+	}
+	return &wb.InstallLibraryVersionResponse{Install: s.people(ctx, i.RequestedByID).libraryInstall(i)}, nil
+}
+
+// ListLibraryInstalls implements LibraryService.
+func (s *Server) ListLibraryInstalls(ctx context.Context, req *wb.ListLibraryInstallsRequest) (*wb.ListLibraryInstallsResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	pg := page(req.GetPage())
+	list, err := lib.ListInstalls(ctx, c, store.InstallFilter{CrewID: req.GetCrewId(), EntryID: req.GetEntryId()}, pg)
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	var ids []string
+	for _, i := range list {
+		ids = append(ids, i.RequestedByID)
+	}
+	p := s.people(ctx, ids...)
+	out := &wb.ListLibraryInstallsResponse{Page: nextPage(pg, len(list))}
+	for _, i := range list {
+		out.Installs = append(out.Installs, p.libraryInstall(i))
+	}
+	return out, nil
+}

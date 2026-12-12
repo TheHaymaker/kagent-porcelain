@@ -1,0 +1,195 @@
+package crew
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+)
+
+func TestKubeProvisioning(t *testing.T) {
+	ctx := context.Background()
+	cl := fake.NewClientBuilder().Build()
+	model := &GatewayModel{Name: "workbench-gemini", BaseURL: "http://model-gateway.workbench-system.svc.cluster.local:4000/v1", Model: "gemini-2.5-flash"}
+	p := &Provisioner{Kube: Kube{Client: cl}, IAM: &FakeIAM{Project: "p"}, Keys: &FakeKeys{}, Project: "p", Model: model}
+	c := store.Crew{ID: "crew_1", Slug: "payments", Name: "Payments", Namespace: "crew-payments"}
+	// A ModelConfig of the same name that called Vertex AI directly, as
+	// crews set up by hand before phase 0 had.
+	direct := &unstructured.Unstructured{Object: map[string]any{"spec": map[string]any{"provider": "Gemini", "model": "gemini-2.5-flash",
+		"apiKeySecret": "workbench-gemini", "apiKeySecretKey": "GOOGLE_API_KEY", "gemini": map[string]any{"baseUrl": "https://aiplatform.googleapis.com"}}}}
+	direct.SetGroupVersionKind(ModelConfigGVK)
+	direct.SetNamespace("crew-payments")
+	direct.SetName("workbench-gemini")
+	direct.SetLabels(map[string]string{"team": "payments"})
+	if err := cl.Create(ctx, direct); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := p.Provision(ctx, c, KeyBudget{Capped: true, MonthlyCents: 5000}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ns := &corev1.Namespace{}
+	if err := cl.Get(ctx, client.ObjectKey{Name: "crew-payments"}, ns); err != nil || ns.Labels["workbench.dev/crew-id"] != "crew_1" {
+		t.Fatalf("%v %+v", err, ns.Labels)
+	}
+	sa := &corev1.ServiceAccount{}
+	if err := cl.Get(ctx, client.ObjectKey{Namespace: "crew-payments", Name: "crew"}, sa); err != nil ||
+		sa.Annotations[WorkloadIdentityAnnotation] != "crew-payments@p.iam.gserviceaccount.com" {
+		t.Fatalf("%v %+v", err, sa.Annotations)
+	}
+	sec := &corev1.Secret{}
+	if err := cl.Get(ctx, client.ObjectKey{Namespace: "crew-payments", Name: KeySecret}, sec); err != nil || !strings.HasPrefix(string(sec.Data[KeySecretField]), "sk-fake-") {
+		t.Fatalf("%v", err)
+	}
+	if p.Keys.(*FakeKeys).Issued != 1 {
+		t.Fatal("a second run must not issue another key")
+	}
+	if b, _ := p.Keys.(*FakeKeys).Budget("crew-payments"); b != (KeyBudget{Capped: true, MonthlyCents: 5000}) {
+		t.Fatalf("key budget %+v", b)
+	}
+	mc := &unstructured.Unstructured{}
+	mc.SetGroupVersionKind(ModelConfigGVK)
+	if err := cl.Get(ctx, client.ObjectKey{Namespace: "crew-payments", Name: "workbench-gemini"}, mc); err != nil {
+		t.Fatal(err)
+	}
+	spec, _, _ := unstructured.NestedMap(mc.Object, "spec")
+	base, _, _ := unstructured.NestedString(spec, "openAI", "baseUrl")
+	if spec["provider"] != "OpenAI" || spec["apiKeySecret"] != KeySecret || spec["apiKeySecretKey"] != KeySecretField ||
+		base != model.BaseURL || spec["gemini"] != nil {
+		t.Fatalf("the crew's ModelConfig must call the gateway with the crew's key: %+v", spec)
+	}
+	if l := mc.GetLabels(); l["workbench.dev/metering"] != "gateway" || l["team"] != "payments" {
+		t.Fatalf("labels %+v", l)
+	}
+	if len(p.Plan(c)) != 6 {
+		t.Fatal(p.Plan(c))
+	}
+
+	// The gateway lost its keys (its database was replaced): the next sync
+	// issues a new one into the same secret.
+	p.Keys.(*FakeKeys).Forget()
+	if _, err := p.SyncGateway(ctx, c, KeyBudget{}); err != nil {
+		t.Fatal(err)
+	}
+	if b, ok := p.Keys.(*FakeKeys).Budget("crew-payments"); !ok || b.Capped {
+		t.Fatalf("reissued key %+v %v", b, ok)
+	}
+	if err := cl.Get(ctx, client.ObjectKey{Namespace: "crew-payments", Name: KeySecret}, sec); err != nil ||
+		string(sec.Data[KeySecretField]) != p.Keys.(*FakeKeys).Live["crew-payments"] {
+		t.Fatal("the secret must hold the reissued key")
+	}
+
+	// An archived crew gets nothing new.
+	p.Keys.(*FakeKeys).Forget()
+	gone := store.Crew{ID: "crew_2", Slug: "gone", Name: "Gone", Namespace: "crew-gone", Archived: true}
+	if steps, err := p.SyncGateway(ctx, gone, KeyBudget{Capped: true}); err != nil || len(steps) != 0 || p.Keys.(*FakeKeys).Issued != 2 {
+		t.Fatal(steps, err)
+	}
+}
+
+func TestGCPIAM(t *testing.T) {
+	var mu sync.Mutex
+	var calls []string
+	var setBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, r.URL.Path)
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/serviceAccounts"):
+			w.WriteHeader(http.StatusConflict) // already exists
+		case strings.HasSuffix(r.URL.Path, ":getIamPolicy"):
+			_, _ = w.Write([]byte(`{"etag":"abc","bindings":[{"role":"roles/viewer","members":["user:x"]}]}`))
+		case strings.HasSuffix(r.URL.Path, ":setIamPolicy"):
+			_ = json.NewDecoder(r.Body).Decode(&setBody)
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	defer srv.Close()
+	g := GCPIAM{Client: srv.Client(), Project: "p", BaseURL: srv.URL}
+	email, err := g.EnsureServiceAccount(context.Background(), "crew-payments", "Payments")
+	if err != nil || email != "crew-payments@p.iam.gserviceaccount.com" {
+		t.Fatal(email, err)
+	}
+	if err := g.AllowWorkloadIdentity(context.Background(), email, "crew-payments", "crew"); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(setBody)
+	if !strings.Contains(string(b), `"etag":"abc"`) || !strings.Contains(string(b), "serviceAccount:p.svc.id.goog[crew-payments/crew]") ||
+		!strings.Contains(string(b), "user:x") {
+		t.Fatalf("set policy keeps existing bindings and the etag: %s", b)
+	}
+}
+
+func TestLiteLLM(t *testing.T) {
+	var paths []string
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		if r.Header.Get("Authorization") != "Bearer master" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies = append(bodies, body)
+		switch r.URL.Path {
+		case "/key/delete":
+			w.WriteHeader(http.StatusNotFound)
+		case "/key/update":
+			if body["key"] != "sk-123" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_, _ = w.Write([]byte(`{}`))
+		default:
+			meta, _ := body["metadata"].(map[string]any)
+			if body["key_alias"] != "crew-payments" || meta["crew_id"] != "crew_1" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = w.Write([]byte(`{"key":"sk-123"}`))
+		}
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+	l := LiteLLM{Client: srv.Client(), URL: srv.URL, MasterKey: "master"}
+	key, err := l.CreateKey(ctx, "crew-payments", map[string]string{"crew_id": "crew_1"}, KeyBudget{Capped: true, MonthlyCents: 2550})
+	if err != nil || key != "sk-123" || strings.Join(paths, ",") != "/key/delete,/key/generate" {
+		t.Fatal(key, err, paths)
+	}
+	if gen := bodies[1]; gen["max_budget"] != 25.5 || gen["budget_duration"] != "1mo" {
+		t.Fatalf("generate carries the budget in dollars, reset monthly: %v", gen)
+	}
+	if err := l.SetBudget(ctx, "sk-123", KeyBudget{}); err != nil {
+		t.Fatal(err)
+	}
+	if upd := bodies[2]; upd["max_budget"] != nil || upd["budget_duration"] != "1mo" {
+		t.Fatalf("no budget is max_budget null: %v", upd)
+	}
+	if v, ok := bodies[2]["max_budget"]; !ok || v != nil {
+		t.Fatal("max_budget must be sent as null to remove a cap")
+	}
+	if err := l.SetBudget(ctx, "sk-unknown", KeyBudget{Capped: true}); !errors.Is(err, ErrUnknownKey) {
+		t.Fatal(err)
+	}
+	l.MasterKey = "wrong"
+	if _, err := l.CreateKey(ctx, "crew-payments", nil, KeyBudget{}); err == nil {
+		t.Fatal("unauthorized must fail")
+	}
+	if err := l.SetBudget(ctx, "sk-123", KeyBudget{}); err == nil || errors.Is(err, ErrUnknownKey) {
+		t.Fatal("unauthorized is not an unknown key", err)
+	}
+}

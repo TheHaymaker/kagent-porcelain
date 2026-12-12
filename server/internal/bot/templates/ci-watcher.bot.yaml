@@ -1,0 +1,48 @@
+# Workbench bot record for the CI watcher. Import with BotService.ImportBot;
+# it arrives as a draft owned by whoever imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: ci-watcher
+  displayName: CI watcher
+spec:
+  goal: >-
+    When a pipeline fails, tell the people who own the change what failed,
+    whether it is flaky, a dependency problem or a real failure, and propose
+    a fix branch for real failures. Never merge or deploy.
+  agent: crew-pilot/ci-watcher
+  # Ingestion routes failed-pipeline events here.
+  triggers: [ci-failures]
+  # Backstop for missed webhooks: watch the main branch of the pilot app.
+  heartbeat:
+    interval: 5m
+    watcher: gitlab_pipeline
+    config:
+      project: workbench/apps/pilot-app
+      ref: main
+      notifyOn: [failed]
+  milestones:
+    - {id: classify, title: Every failed pipeline classified within 15 minutes}
+    - {id: flaky-list, title: Known flaky tests recorded as lessons}
+  memoryScope: crew
+  # Fix branches and draft merge requests, never more (decision 5).
+  autonomy: draft
+  # At most two fix attempts on one merge request, counted by the server;
+  # a third failure there waits for a person (ADR 0021, E2).
+  maxRunsPerMergeRequest: 2
+  toolGrants:
+    - server: workbench-api
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose]
+    - server: build-mcp
+      tools: [build_get_status, build_run_checks]
+    - server: gitlab-mcp
+      tools:
+        - gitlab_get_project
+        - gitlab_get_pipeline_status
+        - gitlab_list_files
+        - gitlab_get_file
+        - gitlab_list_branches
+        - gitlab_create_branch
+        - gitlab_commit_files
+        - gitlab_create_draft_merge_request
+        - gitlab_comment_merge_request

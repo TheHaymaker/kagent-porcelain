@@ -1,0 +1,618 @@
+// Command workbench is the Workbench server: kagent's controller with
+// Workbench's authenticator, authorizer, tables, gRPC services and MCP tools
+// compiled in. One process, one API, one database, one audit stream.
+//
+// It reads kagent's controller configuration exactly as kagent's own binary
+// does, plus a Workbench configuration file.
+package main
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/smtp"
+	"os"
+	"os/signal"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	configv1 "github.com/kagent-dev/kagent/go/api/gen/kagent/config/v1"
+	"github.com/kagent-dev/kagent/go/core/pkg/app"
+	kconfig "github.com/kagent-dev/kagent/go/core/pkg/config"
+	"github.com/kagent-dev/kagent/go/core/pkg/migrations"
+	"github.com/kagent-dev/kagent/go/core/pkg/postgres"
+	"golang.org/x/oauth2/google"
+	"golang.org/x/sync/errgroup"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
+	"sigs.k8s.io/controller-runtime/pkg/manager"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/api"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/messaging"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/messaging/teams"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
+	wbmigrations "github.com/thehaymaker/kagent-porcelain/server/migrations"
+)
+
+func main() {
+	kagentPath := flag.String("config", "/etc/kagent/controller.yaml", "kagent controller configuration")
+	wbPath := flag.String("workbench-config", "/etc/workbench/workbench.yaml", "Workbench configuration")
+	check := flag.Bool("check-config", false, "validate both configurations and exit")
+	access := flag.String("check-integration-access", "", "report a GitLab integration's token scopes and project role, then exit")
+	flag.Parse()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	runServer := run
+	if *access != "" {
+		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
+			return checkIntegrationAccess(ctx, kagentPath, wbPath, *access, os.Stdout)
+		}
+	}
+	if err := runServer(ctx, *kagentPath, *wbPath, *check); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// keepConversations turns kagent's idle-session expiry off unless the
+// configuration sets it. kagent deletes a session a week after its last turn
+// by default, but Workbench keeps pointing at sessions long after: an app's
+// "Open the conversation", work items, approvals and the audit log. An
+// explicit sessions.idleTtl is respected.
+func keepConversations(cfg *configv1.ControllerConfig) {
+	if cfg.Sessions == nil {
+		cfg.Sessions = &configv1.SessionsConfig{}
+	}
+	if cfg.Sessions.IdleTtl == nil {
+		cfg.Sessions.IdleTtl = durationpb.New(0)
+	}
+}
+
+func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
+	kcfg := &configv1.ControllerConfig{}
+	if err := kconfig.Load(kagentPath, kcfg); err != nil {
+		return err
+	}
+	keepConversations(kcfg)
+	kconfig.DefaultController(kcfg)
+	if err := kconfig.Validate(kcfg); err != nil {
+		return err
+	}
+	kconfig.ResolveControllerPaths(kcfg, kagentPath)
+	cfg, err := config.Load(wbPath)
+	if err != nil {
+		return err
+	}
+	if check {
+		return nil
+	}
+	log := slog.Default()
+
+	internalKey, err := readSecret(cfg.Identity.InternalKeyFile)
+	if err != nil {
+		return fmt.Errorf("identity.internalKeyFile: %w", err)
+	}
+
+	// Workbench's tables share kagent's database and login, in their own
+	// schema. kagent migrates them (ExtraMigrations) before serving.
+	dbURL, err := kconfig.ReadSecret(kcfg.GetDatabase().GetReadWrite().GetUrlFile())
+	if err != nil {
+		return fmt.Errorf("database.readWrite.urlFile: %w", err)
+	}
+	// Same login and role as kagent's read/write pool; see
+	// deploy/database/grants.sql for the privileges that role needs.
+	poolCfg, err := postgres.PoolConfig(strings.TrimSpace(dbURL), kcfg.GetDatabase().GetReadWrite().GetRole())
+	if err != nil {
+		return fmt.Errorf("database.readWrite: %w", err)
+	}
+	poolCfg.ConnConfig.RuntimeParams["search_path"] = pgx.Identifier{wbmigrations.Schema}.Sanitize()
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	db := store.New(pool)
+
+	pol := cfg.Policy()
+	authorizer, err := authz.New(cfg.Authorization, cfg.ApproverGroups())
+	if err != nil {
+		return err
+	}
+	authn, err := identity.New(cfg.Identity.Issuers, identity.NewDiscoveryKeySet(ctx, nil), &links{store: db, seen: map[string]time.Time{}}, internalKey)
+	if err != nil {
+		return err
+	}
+	authn.SystemGroups = cfg.Authorization.PlatformGroups
+
+	kc, err := kagent.Dial(kcfg.GetServer().GetBindAddress(), authn)
+	if err != nil {
+		return err
+	}
+	defer kc.Close()
+
+	recorder := audit.StoreRecorder{Store: db, Log: log}
+	notifier := &notify.Notifier{Store: db, BaseURL: cfg.PublicURL, Log: log}
+	googleClient := func() *http.Client {
+		c, err := google.DefaultClient(ctx, "https://www.googleapis.com/auth/cloud-platform")
+		if err != nil {
+			log.Error("google credentials unavailable", "error", err)
+			return http.DefaultClient
+		}
+		return c
+	}
+	if s := cfg.Notifications.SMTP; s != nil {
+		notifier.Deliverers = append(notifier.Deliverers, notify.SMTP{Addr: s.Addr, From: s.From, Auth: smtpAuth(s.Addr)})
+	}
+	if t := cfg.Notifications.Teams; t != nil {
+		secret, err := readSecret(t.SecretFile)
+		if err != nil {
+			return fmt.Errorf("notifications.teams.secretFile: %w", err)
+		}
+		notifier.Deliverers = append(notifier.Deliverers, notify.Webhook{Name: notify.Teams, URL: t.URL, Secret: secret})
+	}
+	if cfg.Notifications.FCMProject != "" {
+		notifier.Deliverers = append(notifier.Deliverers, notify.FCM{Project: cfg.Notifications.FCMProject, Client: googleClient(), Store: db})
+	}
+
+	var deployer registry.Deployer = registry.LogDeployer{}
+	if cfg.Production.Deployer == "cloudrun" {
+		deployer = &registry.CloudRun{Config: cfg.Production.CloudRun, Client: googleClient()}
+	} else {
+		log.Warn("production deployer is \"log\": promotions are recorded but nothing is deployed")
+	}
+	reg := &registry.Registry{Store: db, Deployer: deployer, Audit: recorder, Notify: notifier}
+	approvals := &approval.Service{Store: db, Policy: pol, Kagent: kc, Audit: recorder, Notify: notifier, Promoter: reg,
+		CallbackURL: cfg.Hooks.CallbackURL, Log: log}
+	validator, err := components.NewValidator()
+	if err != nil {
+		return err
+	}
+	meter := &usage.Meter{Store: db, Notify: notifier}
+	provisioner, err := crewProvisioner(cfg.Crews, googleClient)
+	if err != nil {
+		return err
+	}
+	// Crews answer membership for work items, lessons, the Library and the
+	// work ledger, and their ceilings narrow approvals in the sessions they
+	// own (ADR 0007).
+	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner,
+		DefaultBudgetCents: cfg.Crews.DefaultMonthlyBudgetCents, Log: log}
+	approvals.Crews = crews
+	lessons, consolidator, err := newLessons(cfg.Lessons, db, recorder, log)
+	if err != nil {
+		return err
+	}
+	lessons.Crews = crews
+	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, CrewTools: crews, Log: log}
+	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
+	crews.BotCrew = botCrew(bots)
+	// The conductor starts task sessions as the goal's requester over
+	// loopback A2A, like every other Workbench call into kagent; a task
+	// assigned to a bot runs as the bot's agent.
+	conductor := &ledger.Conductor{Store: db, Sessions: kc, Bots: bots, Audit: recorder, CallbackURL: cfg.Hooks.CallbackURL,
+		Phases: cfg.Work.PhaseAgents, MaxAttempts: cfg.Work.MaxAttempts, Log: log}
+	ingestion, err := setupIngest(cfg, db, recorder, googleClient, log)
+	if err != nil {
+		return err
+	}
+	integrations, err := setupIntegrations(cfg, ingestion, db, recorder, log)
+	if err != nil {
+		return err
+	}
+	var runFinished func(context.Context, store.Bot, store.BotRun, string)
+	if ingestion != nil {
+		runFinished = triageFinished(ingestion.consumer, log)
+	}
+	botRunners, closeBots, err := botRunnables(ctx, cfg.Bots, bots, kcfg.GetServer().GetBindAddress(), authn, kc, runFinished, log)
+	if err != nil {
+		return err
+	}
+	defer closeBots()
+	if ingestion != nil {
+		ingestion.consumer.Crews = crews
+		// A crew's maintainers hear about items Triage leaves for a person.
+		ingestion.consumer.Notify = notifier
+		if botRunners != nil {
+			// Bots run: routed work starts them (ADR 0009, 0010).
+			ingestion.consumer.Starter = bots
+			// A bot that used its runs on a merge request is a refusal, not
+			// trouble that may pass: the item waits for a person at once
+			// instead of being retried.
+			ingestion.consumer.Refused = func(err error) bool { return errors.Is(err, bot.ErrRunLimit) }
+		}
+	}
+	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
+		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, WorkCrews: crews, Work: conductor, Lessons: lessons, Bots: bots}
+	if ingestion != nil {
+		server.Ingest = ingestion.consumer
+		// A bot's "Takes work from" names the rules that route to it.
+		bots.Rules = ingestion.consumer.Rules
+	}
+	// Readiness reads kagent as the server itself: a person needs to know an
+	// Agent or tool server is missing even where kagent would not show it
+	// to them.
+	server.Readiness = &readiness.Service{Store: db, Crews: crews,
+		Cluster: readiness.KagentCluster{Kagent: kc, As: identity.SystemPrincipal}}
+	server.Integrations = integrations
+	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
+	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
+	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
+	if err != nil {
+		return err
+	}
+	if lib != nil {
+		server.Library, tools.Library = lib, lib
+		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
+		consolidator.Library = library.LessonSkills{Library: lib}
+	}
+
+	var hookExtras []route
+	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, Work: conductor, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
+		Bots: bots, Log: log, Ready: func(ctx context.Context) error { return pool.Ping(ctx) }}
+	if cfg.Hooks.CallbackURL != "" {
+		hookHandler.PushKeys = hooks.RemoteKeys(ctx, "http://"+loopback(kcfg.GetServer().GetBindAddress())+"/.well-known/jwks.json")
+	}
+	if cfg.Hooks.UsageSecretFile != "" {
+		if hookHandler.UsageSecret, err = readSecret(cfg.Hooks.UsageSecretFile); err != nil {
+			return fmt.Errorf("hooks.usageSecretFile: %w", err)
+		}
+	}
+	if ingestion != nil {
+		hookHandler.Ingest = ingestion.receivers
+	}
+
+	// Chat over Teams (ADR 0015): a channel-neutral driver, the Bot
+	// Framework transport on its own listener, and Teams notifications
+	// through the same bot.
+	var messagingMux *http.ServeMux
+	var teamsReplier writeback.TeamsReplier
+	if t := cfg.Messaging.Teams; t != nil {
+		password, err := readSecret(t.AppPasswordFile)
+		if err != nil {
+			return fmt.Errorf("messaging.teams.appPasswordFile: %w", err)
+		}
+		var work messaging.WorkSink = messaging.NoWork{}
+		if ingestion != nil {
+			// A channel message that mentions a crew is that crew's work.
+			work = teams.WorkSink{Ingest: ingestion.receivers, Crews: crews}
+		}
+		driver := &messaging.Driver{Store: db, Agent: kc, Approvals: approvals, Audit: recorder, Components: validator,
+			Work: work, DefaultAgent: cfg.Messaging.DefaultAgent, PublicURL: cfg.PublicURL,
+			StreamInterval: cfg.Messaging.StreamInterval.D(), Log: log}
+		transport := &teams.Transport{
+			Verifier:     &teams.Verifier{AppID: t.AppID, Issuers: t.Issuers, Keys: teams.NewOpenIDKeys(ctx, t.OpenIDMetadataURL, nil)},
+			Connector:    &teams.RESTConnector{Client: teams.TokenClient(ctx, t.AppID, string(password), t.AppTenant), ServiceHosts: t.ServiceHosts},
+			Driver:       driver,
+			LinkedIssuer: t.LinkedIssuer,
+			Tenants:      t.Tenants,
+			Log:          log,
+		}
+		driver.AddChannel(messaging.Channel{Transport: transport, Renderer: teams.Renderer{BaseURL: cfg.PublicURL}})
+		teamsReplier = transport
+		teamsNotifier := messaging.Notifier{Driver: driver, Name: notify.Teams, Transport: teams.ChannelName}
+		notifier.Deliverers = append(notifier.Deliverers, teamsNotifier)
+		messagingMux = http.NewServeMux()
+		messagingMux.Handle("POST "+teams.MessagesPath, transport)
+		messagingMux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+		if t.NotifySecretFile != "" {
+			secret, err := readSecret(t.NotifySecretFile)
+			if err != nil {
+				return fmt.Errorf("messaging.teams.notifySecretFile: %w", err)
+			}
+			hookExtras = append(hookExtras, route{"POST /hooks/teams/notify", messaging.WebhookReceiver{Notifier: teamsNotifier, Store: db, Secret: secret}})
+		}
+	}
+
+	// Bots reply where their work came from (requirement 28); Teams replies
+	// go through the messaging transport.
+	tools.WriteBack = writeback.New(cfg.WriteBack, &http.Client{Timeout: 30 * time.Second}, teamsReplier, recorder)
+	server.Readiness.WriteBack = func(source string) bool { _, ok := tools.WriteBack.Adapters[source]; return ok }
+	if integrations != nil {
+		// A GitLab integration with a stored credential posts with it; the
+		// server-wide writeBack.gitlab token covers the rest.
+		tools.WriteBack.Integrations = integrations
+	}
+	if ingestion != nil {
+		// Triage hands off through the consumer and posts its reason on
+		// the issue (ADR 0020 section 8).
+		tools.Ingest = ingestion.consumer
+		ingestion.consumer.WriteBack = tools.WriteBack
+	}
+
+	opts := app.Options{
+		Authenticator: authn,
+		Authorizer:    authorizer,
+		ExtraMigrations: []migrations.Source{{Name: "workbench", Schema: wbmigrations.Schema,
+			TrackingTable: wbmigrations.TrackingTable, FS: wbmigrations.FS, Dir: "."}},
+		GRPCServices:   server.Register,
+		MethodPolicies: api.MethodPolicies(),
+		MCPExtensions:  tools.Register,
+		SetupWithManager: func(m manager.Manager) error {
+			if err := m.Add(approval.Redeliver{Service: approvals, Interval: cfg.RedeliverInterval.D()}); err != nil {
+				return err
+			}
+			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {
+				return err
+			}
+			if provisioner != nil && (provisioner.Keys != nil || provisioner.Bots != nil) {
+				// Crews' gateway keys carry their budgets (ADR 0019, phase 0),
+				// and their namespaces hold what the bot pack needs (P1.18).
+				if err := m.Add(crew.GatewayReconciler{Service: crews, Interval: cfg.Crews.SyncInterval.D()}); err != nil {
+					return err
+				}
+			}
+			if ingestion != nil {
+				for _, w := range ingestion.workers {
+					if err := m.Add(w); err != nil {
+						return err
+					}
+				}
+			}
+			if lib != nil {
+				if err := m.Add(library.Reconciler{Service: lib, Interval: cfg.Library.ReconcileInterval.D()}); err != nil {
+					return err
+				}
+			}
+			if err := m.Add(consolidator); err != nil {
+				return err
+			}
+			for _, r := range botRunners {
+				if err := m.Add(r); err != nil {
+					return err
+				}
+			}
+			if bq := cfg.Audit.BigQuery; bq != nil {
+				return m.Add(&audit.BigQueryExporter{Store: db, Client: googleClient(), Config: *bq, Log: log})
+			}
+			return nil
+		},
+	}
+
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { return app.Run(ctx, kcfg, opts) })
+	hookMux := hookHandler.ServeMux()
+	for _, r := range hookExtras {
+		hookMux.Handle(r.pattern, r.handler)
+	}
+	group.Go(func() error { return serveHooks(ctx, cfg.Hooks.BindAddress, hookMux) })
+	if messagingMux != nil {
+		group.Go(func() error { return serveMessaging(ctx, cfg.Messaging.BindAddress, messagingMux) })
+	}
+	return group.Wait()
+}
+
+// crewProvisioner builds crew provisioning from configuration. Each part is
+// optional; with Kubernetes off, crews are records only and stay pending.
+func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*crew.Provisioner, error) {
+	if !c.Kubernetes {
+		return nil, nil
+	}
+	rc, err := ctrlconfig.GetConfig()
+	if err != nil {
+		return nil, fmt.Errorf("crews.kubernetes: %w", err)
+	}
+	kube, err := client.New(rc, client.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("crews.kubernetes: %w", err)
+	}
+	p := &crew.Provisioner{Kube: crew.Kube{Client: kube}, Project: c.GCPProject}
+	if c.GCPProject != "" {
+		p.IAM = crew.GCPIAM{Client: googleClient(), Project: c.GCPProject}
+	}
+	if l := c.LiteLLM; l != nil {
+		master, err := readSecret(l.MasterKeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("crews.liteLLM.masterKeyFile: %w", err)
+		}
+		p.Keys = crew.LiteLLM{Client: &http.Client{Timeout: 30 * time.Second}, URL: l.URL, MasterKey: string(master)}
+		if l.AgentModel != "" {
+			p.Model = &crew.GatewayModel{Name: cmp.Or(l.ModelConfigName, "workbench-gemini"),
+				BaseURL: cmp.Or(l.AgentURL, strings.TrimRight(l.URL, "/")+"/v1"), Model: l.AgentModel}
+		}
+	}
+	if b := c.BotPrerequisites; b != nil {
+		p.Bots = &crew.BotPrerequisites{From: b.From, Harness: cmp.Or(b.Harness, crew.DefaultBotHarness),
+			Servers: b.Servers, OptionalServers: b.OptionalServers, WorkerPoolReplicas: b.WorkerPoolReplicas}
+		if p.Bots.Servers == nil {
+			p.Bots.Servers = crew.DefaultBotServers
+		}
+		if p.Bots.OptionalServers == nil {
+			p.Bots.OptionalServers = crew.DefaultOptionalBotServers
+		}
+	}
+	return p, nil
+}
+
+// newLibrary builds the Library from its configuration, or returns nil when
+// it is not configured.
+func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approvals *approval.Service, authorizer *authz.Authorizer,
+	validator *components.Validator, crews library.CrewRecords, recorder audit.Recorder, googleClient func() *http.Client,
+	log *slog.Logger) (*library.Service, error) {
+	lc := cfg.Library
+	if lc == nil {
+		return nil, nil
+	}
+	reviewers := lc.ReviewerGroups
+	if len(reviewers) == 0 {
+		reviewers = pol.For(policy.LibraryPublish).ApproverGroups
+	}
+	if len(reviewers) == 0 && cfg.DefaultApproverGroup != "" {
+		reviewers = []string{cfg.DefaultApproverGroup}
+	}
+	lib := &library.Service{Store: db, Approvals: approvals, Repository: lc.Repository, Audit: recorder,
+		IsPlatform:     func(groups []string) bool { return authorizer.Has(groups, authz.PlatformEngineer) },
+		Crews:          library.DirectoryCrews{Records: crews, PathTemplate: lc.GitOps.PathTemplate},
+		PlatformGroups: cfg.Authorization.PlatformGroups, ReviewerGroups: reviewers,
+		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}},
+		Log:   log}
+	if lc.InMemory {
+		log.Warn("library is in memory: versions are not pushed and installs open no merge requests")
+		lib.Pusher, lib.GitOps = &library.MemoryPusher{}, &library.MemoryGitOps{}
+		if lib.Repository == "" {
+			lib.Repository = "memory.invalid/workbench-library"
+		}
+		return lib, nil
+	}
+	lib.Pusher = &library.Registry{Client: googleClient()}
+	g := lc.GitOps.GitLab
+	token, err := readSecret(g.TokenFile)
+	if err != nil {
+		return nil, fmt.Errorf("library.gitops.gitlab.tokenFile: %w", err)
+	}
+	lib.GitOps = &library.GitLab{BaseURL: g.BaseURL, Project: g.Project, TargetBranch: g.TargetBranch, Token: token,
+		Client: &http.Client{Timeout: 30 * time.Second}}
+	return lib, nil
+}
+
+// newLessons builds the learning loop. Without a model gateway lessons are
+// recalled by text search and consolidation only backfills. Without the
+// Library (ADR 0012), which run sets as the submitter, promotion candidates
+// are listed but not submitted.
+func newLessons(cfg config.Lessons, db *store.Store, rec audit.Recorder, log *slog.Logger) (*lesson.Service, *lesson.Consolidator, error) {
+	svc := &lesson.Service{Store: db, Audit: rec, PromoteAfter: cfg.PromoteAfter, Log: log}
+	con := &lesson.Consolidator{Service: svc, Interval: cfg.ConsolidateInterval.D(), Similarity: cfg.Similarity}
+	if g := cfg.Gateway; g != nil {
+		gw := &lesson.Gateway{BaseURL: g.URL, EmbeddingModel: g.EmbeddingModel, ChatModel: g.ChatModel}
+		if g.APIKeyFile != "" {
+			key, err := readSecret(g.APIKeyFile)
+			if err != nil {
+				return nil, nil, fmt.Errorf("lessons.gateway.apiKeyFile: %w", err)
+			}
+			gw.APIKey = string(key)
+		}
+		if g.EmbeddingModel != "" {
+			svc.Embedder = gw.Embedder()
+		}
+		if g.ChatModel != "" {
+			con.Summarizer = gw.Summarizer()
+		}
+	}
+	return svc, con, nil
+}
+
+func serveHooks(ctx context.Context, addr string, h http.Handler) error {
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("hooks listener: %w", err)
+	}
+	return nil
+}
+
+// route is an extra handler on the internal hooks listener.
+type route struct {
+	pattern string
+	handler http.Handler
+}
+
+// serveMessaging runs the channel webhook listener. It is the one Workbench
+// listener the web app's public host proxies to (ADR 0015), and it serves
+// nothing but channel endpoints.
+func serveMessaging(ctx context.Context, addr string, h http.Handler) error {
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("messaging listener: %w", err)
+	}
+	return nil
+}
+
+func loopback(addr string) string {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || host == "" || host == "0.0.0.0" || host == "::" {
+		return "127.0.0.1:" + port
+	}
+	return addr
+}
+
+func readSecret(path string) ([]byte, error) {
+	s, err := kconfig.ReadSecret(path)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(strings.TrimSpace(s)), nil
+}
+
+// smtpAuth uses SMTP_USERNAME and SMTP_PASSWORD from the environment, where
+// a Kubernetes Secret puts them, or no authentication (an IP-allowlisted relay).
+func smtpAuth(addr string) smtp.Auth {
+	user, pass := os.Getenv("SMTP_USERNAME"), os.Getenv("SMTP_PASSWORD")
+	if user == "" {
+		return nil
+	}
+	host, _, _ := net.SplitHostPort(addr)
+	return smtp.PlainAuth("", user, pass, host)
+}
+
+// links adapts the store to the authenticator. Sign-ins are recorded at most
+// once every five minutes per person, so a busy client does not write on
+// every request.
+type links struct {
+	store *store.Store
+	mu    sync.Mutex
+	seen  map[string]time.Time
+}
+
+func (l *links) ResolveLink(ctx context.Context, issuer, subject string) (string, error) {
+	return l.store.ResolveLink(ctx, issuer, subject)
+}
+
+func (l *links) PersonGroups(ctx context.Context, id string) (string, string, []string, error) {
+	p, err := l.store.GetPerson(ctx, id)
+	return p.Email, p.DisplayName, p.Groups, err
+}
+
+func (l *links) Seen(ctx context.Context, id, email, name string, groups []string) {
+	l.mu.Lock()
+	last, ok := l.seen[id]
+	if ok && time.Since(last) < 5*time.Minute {
+		l.mu.Unlock()
+		return
+	}
+	l.seen[id] = time.Now()
+	l.mu.Unlock()
+	if err := l.store.UpsertPerson(ctx, store.Person{ID: id, Email: email, DisplayName: name, Groups: groups}); err != nil {
+		slog.Default().WarnContext(ctx, "record sign-in", "error", err)
+	}
+}

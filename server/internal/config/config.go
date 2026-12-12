@@ -1,0 +1,501 @@
+// Package config is Workbench's own configuration, kept beside kagent's
+// controller configuration rather than inside it, so kagent's file stays
+// exactly what kagent documents.
+package config
+
+import (
+	"fmt"
+	"net/url"
+	"os"
+	"path"
+	"strings"
+	"time"
+
+	"sigs.k8s.io/yaml"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
+)
+
+// Config is the Workbench configuration file.
+type Config struct {
+	// PublicURL is the web app's address, for links in email and push.
+	PublicURL string `json:"publicUrl"`
+	// PublicExposure declares the web app reachable from the internet. Test
+	// issuers (keys read from a file) are then refused (ADR 0005).
+	PublicExposure bool `json:"publicExposure,omitempty"`
+	Identity       struct {
+		Issuers []identity.Issuer `json:"issuers"`
+		// InternalKeyFile holds at least 32 random bytes for delegation tokens.
+		InternalKeyFile string `json:"internalKeyFile"`
+	} `json:"identity"`
+	Authorization authz.Config `json:"authorization"`
+	// Approvals is the approval policy. Omitted, the strict default applies
+	// with DefaultApproverGroup.
+	Approvals            *policy.Policy `json:"approvals,omitempty"`
+	DefaultApproverGroup string         `json:"defaultApproverGroup"`
+	Hooks                struct {
+		// BindAddress is the internal listener for kagent push and gateway usage.
+		BindAddress string `json:"bindAddress"`
+		// CallbackURL is the push URL kagent should call, as kagent reaches it.
+		CallbackURL string `json:"callbackUrl"`
+		// PushIssuer is kagent's push.issuer.
+		PushIssuer      string `json:"pushIssuer"`
+		UsageSecretFile string `json:"usageSecretFile"`
+	} `json:"hooks"`
+	Production struct {
+		// Deployer is "cloudrun" or "log" (development only).
+		Deployer string                  `json:"deployer"`
+		CloudRun registry.CloudRunConfig `json:"cloudRun"`
+	} `json:"production"`
+	Audit struct {
+		BigQuery *audit.BigQueryConfig `json:"bigQuery,omitempty"`
+	} `json:"audit"`
+	Notifications struct {
+		SMTP *struct {
+			Addr string `json:"addr"`
+			From string `json:"from"`
+		} `json:"smtp,omitempty"`
+		Teams *struct {
+			URL        string `json:"url"`
+			SecretFile string `json:"secretFile"`
+		} `json:"teams,omitempty"`
+		FCMProject string `json:"fcmProject,omitempty"`
+	} `json:"notifications"`
+	RedeliverInterval duration.Duration `json:"redeliverInterval"`
+	// Crews configures crew provisioning (ADR 0007). Omitted, crews still
+	// work as records, but stay pending: nothing is created in the cluster,
+	// GCP or the model gateway.
+	Crews CrewsConfig `json:"crews,omitempty"`
+	// Work configures the work ledger (ADR 0008). It runs without any of
+	// this; PhaseAgents enables the builder phase template.
+	Work struct {
+		// PhaseAgents names the template's agents as namespace/name.
+		PhaseAgents ledger.PhaseAgents `json:"phaseAgents"`
+		// MaxAttempts bounds automatic retries per task (default 3).
+		MaxAttempts int `json:"maxAttempts,omitempty"`
+		// SweepInterval is how often running tasks are read back from
+		// kagent, in case a push notification was lost (default 30s).
+		SweepInterval duration.Duration `json:"sweepInterval,omitempty"`
+	} `json:"work"`
+	// Ingest turns on work ingestion from GitLab, Jira, alerts and Teams
+	// (ADR 0009). Omitted, it is off.
+	Ingest *ingest.Config `json:"ingest,omitempty"`
+	// WriteBack lets bots reply where their work came from. Each source is
+	// optional.
+	WriteBack writeback.Config `json:"writeBack,omitempty"`
+	// Messaging carries conversations over chat channels (ADR 0015). Omitted,
+	// no channel is served.
+	Messaging Messaging `json:"messaging,omitempty"`
+	// Library is the definitions registry (ADR 0012); omitted, it is off.
+	Library *library.Config `json:"library,omitempty"`
+	// Lessons configures the learning loop (ADR 0011). Omitted, lessons
+	// still work, recalled by text search and never merged by a model.
+	Lessons Lessons `json:"lessons,omitempty"`
+	// Bots configures bot runs (ADR 0010). Omitted, bots can be defined
+	// through BotService but none of them runs.
+	Bots *BotsConfig `json:"bots,omitempty"`
+	// Integrations lets people connect Jira, GitLab and alert sources from
+	// inside the app (ADR 0017). Omitted, IntegrationService answers
+	// Unimplemented. It needs ingest.integrationKeyFile.
+	Integrations *IntegrationsConfig `json:"integrations,omitempty"`
+}
+
+// IntegrationsConfig configures integrations.
+type IntegrationsConfig struct {
+	// PublicURL is how sources reach /hooks/ingest; default publicUrl.
+	PublicURL string `json:"publicUrl,omitempty"`
+	// CredentialKeyFile holds the 32-byte key (raw, hex or base64) that
+	// encrypts the credentials people give. Only the server reads it.
+	CredentialKeyFile string `json:"credentialKeyFile"`
+	// AllowedHosts narrows the hosts Workbench calls with a credential
+	// (globs: *.atlassian.net, gitlab.com). Empty: any public host.
+	AllowedHosts []string `json:"allowedHosts,omitempty"`
+	// AllowInsecure lets Workbench call http and private addresses. For
+	// tests only; refused with publicExposure.
+	AllowInsecure bool `json:"allowInsecure,omitempty"`
+}
+
+// CrewsConfig says which of a crew's resources Workbench provisions.
+type CrewsConfig struct {
+	// Kubernetes creates each crew's namespace (crew-<slug>), service
+	// account and key secret with the server's in-cluster credentials.
+	Kubernetes bool `json:"kubernetes,omitempty"`
+	// GCPProject, if set, gives each crew a GCP service account in this
+	// project, bound to its Kubernetes service account by Workload Identity.
+	GCPProject string `json:"gcpProject,omitempty"`
+	// LiteLLM, if set, issues each crew a virtual key on the model gateway,
+	// with the crew's budget as the key's monthly budget, so the gateway
+	// refuses the crew's calls once the budget is spent.
+	LiteLLM *CrewsLiteLLM `json:"liteLLM,omitempty"`
+	// DefaultMonthlyBudgetCents caps the gateway key of a crew that has no
+	// budget of its own. Zero (the default) leaves such crews uncapped.
+	DefaultMonthlyBudgetCents int64 `json:"defaultMonthlyBudgetCents,omitempty"`
+	// SyncInterval is how often every crew's key budget and ModelConfig,
+	// and its copies of the bot pack's prerequisites, are brought back in
+	// line (default 10m).
+	SyncInterval duration.Duration `json:"syncInterval,omitempty"`
+	// BotPrerequisites, if set, copies what the bot pack (agents/bots)
+	// needs from the platform namespace into every crew's namespace.
+	BotPrerequisites *CrewsBotPrerequisites `json:"botPrerequisites,omitempty"`
+}
+
+// CrewsBotPrerequisites are the platform objects copied into every crew's
+// namespace so the bot pack can run there (P1.18): the Harness its Agents
+// name and the WorkerPool that Harness runs on, and the RemoteMCPServers
+// its templates bind.
+type CrewsBotPrerequisites struct {
+	// From is the namespace holding them: kagent's, where up.sh creates
+	// the tool servers' RemoteMCPServers.
+	From string `json:"from"`
+	// Harness defaults to kagent-default.
+	Harness string `json:"harness,omitempty"`
+	// Servers are copied into every crew, and reported while the platform
+	// lacks one (default workbench-api, gitlab-mcp, build-mcp).
+	Servers []string `json:"servers,omitempty"`
+	// OptionalServers are copied only when the platform has them (default
+	// cloudrun-mcp, jira-mcp).
+	OptionalServers []string `json:"optionalServers,omitempty"`
+	// WorkerPoolReplicas, if set, is each crew's WorkerPool's replicas;
+	// otherwise the platform pool's.
+	WorkerPoolReplicas *int32 `json:"workerPoolReplicas,omitempty"`
+}
+
+// CrewsLiteLLM is the model gateway crews' keys are issued on.
+type CrewsLiteLLM struct {
+	URL           string `json:"url"`
+	MasterKeyFile string `json:"masterKeyFile"`
+	// AgentModel, if set, is the gateway model alias written into a
+	// ModelConfig in every crew's namespace (ADR 0019, phase 0): provider
+	// OpenAI, the gateway's OpenAI-compatible API, the crew's key. Its
+	// bots' calls are then metered and stop at the crew's budget.
+	AgentModel string `json:"agentModel,omitempty"`
+	// AgentURL is the gateway's OpenAI-compatible root as agents reach it
+	// (default: url + "/v1").
+	AgentURL string `json:"agentUrl,omitempty"`
+	// ModelConfigName names that ModelConfig (default workbench-gemini, the
+	// name the bot templates in agents/bots use).
+	ModelConfigName string `json:"modelConfigName,omitempty"`
+}
+
+// Messaging configures the channel-neutral chat layer and its channels.
+type Messaging struct {
+	// BindAddress is the listener for channel webhooks (the Teams bot's
+	// messaging endpoint). Unlike the hooks listener it is reached from the
+	// channel's cloud, through the web app's public host (ADR 0015).
+	BindAddress string `json:"bindAddress,omitempty"`
+	// DefaultAgent (namespace/name) answers new channel conversations.
+	DefaultAgent string `json:"defaultAgent,omitempty"`
+	// StreamInterval is how often a growing reply is redrawn in place; zero
+	// posts each reply once, when the agent stops or shows a card.
+	StreamInterval duration.Duration `json:"streamInterval,omitempty"`
+	Teams          *TeamsBot         `json:"teams,omitempty"`
+}
+
+// TeamsBot configures the Microsoft Teams channel: an Azure Bot whose
+// messaging endpoint is https://<public host>/bot/teams/messages.
+type TeamsBot struct {
+	// AppID is the bot's Microsoft App ID; Bot Framework tokens must name it
+	// as their audience.
+	AppID string `json:"appId"`
+	// AppPasswordFile holds the app's client secret, for replying through
+	// the Bot Connector.
+	AppPasswordFile string `json:"appPasswordFile"`
+	// AppTenant is the bot's home tenant for a single-tenant app registration.
+	// Empty means a multi-tenant registration (botframework.com).
+	AppTenant string `json:"appTenant,omitempty"`
+	// Tenants are the Entra tenants whose people may use the bot. Activities
+	// from any other tenant are dropped.
+	Tenants []string `json:"tenants"`
+	// LinkedIssuer is the linked identity issuer Teams users resolve through;
+	// {tenant} is replaced. Defaults to
+	// https://login.microsoftonline.com/{tenant}/v2.0, which must then be a
+	// "linked" issuer under identity.issuers for every tenant.
+	LinkedIssuer string `json:"linkedIssuer,omitempty"`
+	// OpenIDMetadataURL and Issuers override the Bot Framework's (for a
+	// sovereign cloud). Rarely needed.
+	OpenIDMetadataURL string   `json:"openIdMetadataUrl,omitempty"`
+	Issuers           []string `json:"issuers,omitempty"`
+	// ServiceHosts are the Bot Connector hosts replies may go to.
+	ServiceHosts []string `json:"serviceHosts,omitempty"`
+	// NotifySecretFile, when set, also accepts notify.Webhook posts (from
+	// another process) on the hooks listener at /hooks/teams/notify.
+	NotifySecretFile string `json:"notifySecretFile,omitempty"`
+}
+
+// Lessons configures the learning loop.
+type Lessons struct {
+	// Gateway is the model gateway's OpenAI-compatible API, used for
+	// embeddings and for the cheap model that consolidates lessons.
+	Gateway *struct {
+		// URL is the API root, e.g. http://model-gateway:4000/v1.
+		URL string `json:"url"`
+		// APIKeyFile holds the gateway's virtual key for Workbench, if any.
+		APIKeyFile     string `json:"apiKeyFile,omitempty"`
+		EmbeddingModel string `json:"embeddingModel,omitempty"`
+		ChatModel      string `json:"chatModel,omitempty"`
+	} `json:"gateway,omitempty"`
+	// ConsolidateInterval is how often duplicates are merged and recurring
+	// lessons drafted into skills. Default one hour.
+	ConsolidateInterval duration.Duration `json:"consolidateInterval,omitempty"`
+	// PromoteAfter is how many sessions a lesson must recur in before a
+	// skill is drafted from it. Default 3.
+	PromoteAfter int `json:"promoteAfter,omitempty"`
+	// Similarity is the cosine similarity above which consolidation asks
+	// the model whether two lessons are duplicates. Default 0.85.
+	Similarity float64 `json:"similarity,omitempty"`
+}
+
+// BotsConfig turns on bot runs and gives heartbeat watchers the read-only
+// credentials they need. Credentials live here, never in a bot definition.
+type BotsConfig struct {
+	// Run lets active bots start sessions, keeps their schedules in kagent,
+	// and records their runs.
+	Run bool `json:"run"`
+	// HeartbeatTick is how often due heartbeats are looked for; default 30s.
+	HeartbeatTick duration.Duration `json:"heartbeatTick,omitempty"`
+	// TrackInterval is how often finished runs and schedule executions are
+	// recorded; default 1m.
+	TrackInterval duration.Duration `json:"trackInterval,omitempty"`
+	GitLab        *struct {
+		BaseURL   string `json:"baseUrl"`
+		TokenFile string `json:"tokenFile"`
+	} `json:"gitlab,omitempty"`
+	Jira *struct {
+		BaseURL   string `json:"baseUrl"`
+		Email     string `json:"email"`
+		TokenFile string `json:"tokenFile"`
+	} `json:"jira,omitempty"`
+}
+
+// Load reads and validates a configuration file.
+func Load(path string) (*Config, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var c Config
+	if err := yaml.UnmarshalStrict(b, &c); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return &c, c.Validate()
+}
+
+// Policy returns the configured or default approval policy.
+func (c *Config) Policy() policy.Policy {
+	if c.Approvals != nil {
+		return *c.Approvals
+	}
+	return policy.Default(c.DefaultApproverGroup)
+}
+
+// ApproverGroups lists every group named by the policy.
+func (c *Config) ApproverGroups() []string {
+	var out []string
+	for _, k := range c.Policy().Kinds {
+		out = append(out, k.ApproverGroups...)
+	}
+	return out
+}
+
+// DefaultLinkedIssuer is the Microsoft issuer Teams users link through.
+const DefaultLinkedIssuer = "https://login.microsoftonline.com/{tenant}/v2.0"
+
+func (c *Config) validateMessaging(add func(string, ...any)) {
+	m := &c.Messaging
+	t := m.Teams
+	if t == nil {
+		return
+	}
+	if m.BindAddress == "" {
+		m.BindAddress = ":8091"
+	}
+	if m.BindAddress == c.Hooks.BindAddress {
+		add("messaging.bindAddress must differ from hooks.bindAddress: the hooks listener is never public")
+	}
+	if ns, name, ok := strings.Cut(m.DefaultAgent, "/"); !ok || ns == "" || name == "" {
+		add("messaging.defaultAgent must be namespace/name")
+	}
+	if t.AppID == "" || t.AppPasswordFile == "" {
+		add("messaging.teams.appId and appPasswordFile are required")
+	}
+	if len(t.Tenants) == 0 {
+		add("messaging.teams.tenants: list the Entra tenants whose people may use the bot")
+	}
+	if c.Notifications.Teams != nil {
+		add("notifications.teams posts to an external bot; with messaging.teams the built-in bot delivers Teams notifications. Remove one")
+	}
+	if t.LinkedIssuer == "" {
+		t.LinkedIssuer = DefaultLinkedIssuer
+	}
+	for _, tenant := range t.Tenants {
+		want := strings.ReplaceAll(t.LinkedIssuer, "{tenant}", tenant)
+		found := false
+		for _, is := range c.Identity.Issuers {
+			if is.Kind == identity.Linked && strings.TrimRight(is.URL, "/") == strings.TrimRight(want, "/") {
+				found = true
+			}
+		}
+		if !found {
+			add("messaging.teams: tenant %s needs a linked issuer %s under identity.issuers, or nobody there can link an account", tenant, want)
+		}
+	}
+}
+
+func (c *Config) validateIntegrations(add func(string, ...any)) {
+	in := c.Integrations
+	if in == nil {
+		return
+	}
+	if in.CredentialKeyFile == "" {
+		add("integrations.credentialKeyFile is required")
+	}
+	if c.Ingest == nil || c.Ingest.IntegrationKeyFile == "" {
+		add("integrations need ingest.integrationKeyFile: the receivers check each integration's webhook secret with it")
+	}
+	if in.PublicURL == "" {
+		in.PublicURL = c.PublicURL
+	}
+	// http only for tests, or for a deployment nobody outside reaches
+	// (localhost behind a port-forward), where no source could post anyway.
+	u, err := url.Parse(in.PublicURL)
+	local := err == nil && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+	if err != nil || u.Host == "" || u.RawQuery != "" || !(u.Scheme == "https" || u.Scheme == "http" && (in.AllowInsecure || local)) {
+		add("integrations.publicUrl (or publicUrl) must be the https address sources reach Workbench at")
+	}
+	if in.AllowInsecure && c.PublicExposure {
+		add("integrations.allowInsecure is for tests; it is refused with publicExposure")
+	}
+	for _, h := range in.AllowedHosts {
+		if _, err := path.Match(h, "x"); err != nil || h == "" || strings.ContainsAny(h, "/: ") || h != strings.ToLower(h) {
+			add("integrations.allowedHosts: %q must be a lower-case host name or glob, e.g. *.atlassian.net", h)
+		}
+	}
+}
+
+// Validate checks the configuration.
+func (c *Config) Validate() error {
+	var errs []string
+	add := func(f string, a ...any) { errs = append(errs, fmt.Sprintf(f, a...)) }
+	if len(c.Identity.Issuers) == 0 {
+		add("identity.issuers: at least one issuer is required")
+	}
+	if c.PublicExposure {
+		for _, is := range c.Identity.Issuers {
+			if is.JWKSFile != "" {
+				add("identity.issuers: %s reads its keys from a file, which only test issuers do; remove it or set publicExposure: false", is.URL)
+			}
+		}
+	}
+	if c.Identity.InternalKeyFile == "" {
+		add("identity.internalKeyFile is required")
+	}
+	if c.Approvals == nil && c.DefaultApproverGroup == "" {
+		add("set approvals or defaultApproverGroup")
+	}
+	if err := c.Policy().Validate(); err != nil {
+		add("%v", err)
+	}
+	if len(c.Authorization.PlatformGroups) == 0 || len(c.Authorization.AgentNamespaces) == 0 {
+		add("authorization.platformGroups and authorization.agentNamespaces are required")
+	}
+	if c.Hooks.BindAddress == "" {
+		c.Hooks.BindAddress = ":8090"
+	}
+	if c.Hooks.CallbackURL != "" {
+		if u, err := url.Parse(c.Hooks.CallbackURL); err != nil || !strings.HasSuffix(u.Path, "/hooks/a2a") {
+			add("hooks.callbackUrl must be an absolute URL ending in /hooks/a2a")
+		}
+		if c.Hooks.PushIssuer == "" {
+			add("hooks.pushIssuer is required with hooks.callbackUrl: push notifications are always verified")
+		}
+	}
+	switch c.Production.Deployer {
+	case "cloudrun":
+		if c.Production.CloudRun.Project == "" || c.Production.CloudRun.Region == "" {
+			add("production.cloudRun.project and region are required")
+		}
+	case "log", "":
+		c.Production.Deployer = "log"
+	default:
+		add("production.deployer must be cloudrun or log")
+	}
+	if !c.Crews.Kubernetes && (c.Crews.GCPProject != "" || c.Crews.LiteLLM != nil) {
+		add("crews.gcpProject and crews.liteLLM need crews.kubernetes: the crew's identity and key live in its namespace")
+	}
+	if l := c.Crews.LiteLLM; l != nil && (l.URL == "" || l.MasterKeyFile == "") {
+		add("crews.liteLLM.url and crews.liteLLM.masterKeyFile are required")
+	}
+	if c.Crews.DefaultMonthlyBudgetCents < 0 {
+		add("crews.defaultMonthlyBudgetCents cannot be negative")
+	}
+	if b := c.Crews.BotPrerequisites; b != nil {
+		if !c.Crews.Kubernetes {
+			add("crews.botPrerequisites needs crews.kubernetes: the copies live in each crew's namespace")
+		}
+		if b.From == "" || strings.HasPrefix(b.From, "crew-") {
+			add("crews.botPrerequisites.from is required: the platform namespace (kagent's), not a crew's")
+		}
+		if b.WorkerPoolReplicas != nil && *b.WorkerPoolReplicas < 0 {
+			add("crews.botPrerequisites.workerPoolReplicas cannot be negative")
+		}
+	}
+	pa := c.Work.PhaseAgents
+	for name, agent := range map[string]string{"planner": pa.Planner, "builder": pa.Builder, "tester": pa.Tester, "reviewer": pa.Reviewer, "verifier": pa.Verifier} {
+		if ns, n, ok := strings.Cut(agent, "/"); agent != "" && (!ok || ns == "" || n == "") {
+			add("work.phaseAgents.%s must be namespace/name", name)
+		}
+	}
+	if (pa.Planner == "") != (pa.Builder == "") {
+		add("work.phaseAgents needs both planner and builder, or neither")
+	}
+	if c.Work.MaxAttempts < 0 {
+		add("work.maxAttempts must not be negative")
+	}
+	if c.Ingest != nil {
+		errs = append(errs, c.Ingest.Validate()...)
+	}
+	errs = append(errs, c.WriteBack.Validate()...)
+	c.validateMessaging(add)
+	if c.Library != nil {
+		errs = append(errs, c.Library.Validate()...)
+	}
+	if g := c.Lessons.Gateway; g != nil {
+		if u, err := url.Parse(g.URL); err != nil || u.Scheme == "" || u.Host == "" {
+			add("lessons.gateway.url must be an absolute URL")
+		}
+		if g.EmbeddingModel == "" && g.ChatModel == "" {
+			add("lessons.gateway needs embeddingModel, chatModel or both")
+		}
+	}
+	if c.Lessons.PromoteAfter < 0 || c.Lessons.Similarity < 0 || c.Lessons.Similarity > 1 {
+		add("lessons.promoteAfter must be positive and lessons.similarity between 0 and 1")
+	}
+	if c.Lessons.ConsolidateInterval == 0 {
+		c.Lessons.ConsolidateInterval = duration.Duration(time.Hour)
+	}
+	if b := c.Bots; b != nil {
+		if g := b.GitLab; g != nil && (!strings.HasPrefix(g.BaseURL, "https://") || g.TokenFile == "") {
+			add("bots.gitlab needs an https baseUrl and a tokenFile")
+		}
+		if j := b.Jira; j != nil && (!strings.HasPrefix(j.BaseURL, "https://") || j.Email == "" || j.TokenFile == "") {
+			add("bots.jira needs an https baseUrl, email and tokenFile")
+		}
+	}
+	c.validateIntegrations(add)
+	if c.RedeliverInterval == 0 {
+		c.RedeliverInterval = duration.Duration(5 * time.Second)
+	}
+	if len(errs) > 0 {
+		return fmt.Errorf("workbench config:\n  %s", strings.Join(errs, "\n  "))
+	}
+	return nil
+}

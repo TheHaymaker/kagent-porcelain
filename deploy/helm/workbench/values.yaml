@@ -1,0 +1,117 @@
+# The kagent release this chart sits beside.
+kagent:
+  # helm release name of kagent's chart
+  release: kagent
+  # kagent's fullname (the release name when it contains "kagent")
+  fullname: kagent
+
+# Rendered as /etc/workbench/workbench.yaml. See deploy/workbench.example.yaml.
+config: {}
+
+hooks:
+  port: 8090
+  # Where the model gateway runs; its usage reporter posts to the hooks port.
+  gatewayNamespace: workbench-system
+
+# The channel webhook listener (messaging.bindAddress): the Teams bot's
+# endpoint, proxied from the web app's public host at /bot/teams/messages
+# (ADR 0015). Enable with messaging.teams in config.
+messaging:
+  enabled: false
+  port: 8091
+
+# deploy/routing/rules.yaml, as text (helm --set-file routingRules=...).
+# Mounted beside the configuration as /etc/workbench/routing-rules.yaml;
+# point config.ingest.routingRulesFile there.
+routingRules: ""
+
+# The work-ingestion webhook receivers on their own (ADR 0009), on the web
+# app's always-on pool unless placed otherwise. With web.ingress enabled the
+# Ingress routes /hooks/ingest/ (only) to them. config.ingest must use
+# queue: pubsub, and its secret files must live under
+# /var/run/secrets/workbench-ingest (the Secret below, which the server
+# mounts too: deploy/helm/values-workbench.yaml).
+ingest:
+  enabled: false
+  image: ""
+  replicas: 1
+  port: 8090
+  secretName: workbench-ingest
+  # e.g. iam.gke.io/gcp-service-account; up.sh grants this account's
+  # Workload Identity principal Pub/Sub publish on the topic directly.
+  serviceAccountAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  gke:
+    # Cloud Armor policy for /hooks/ingest/* (the sources' egress ranges).
+    securityPolicy: ""
+
+# Crew provisioning (ADR 0007): RBAC for the server's service account (kagent's
+# controller) to create crew-* namespaces and their service accounts and Secrets.
+crews:
+  rbac: false
+  # Default: <kagent.fullname>-controller.
+  serviceAccount: ""
+  # A ValidatingAdmissionPolicy (Kubernetes 1.30+) limiting the namespaces
+  # the server may create or change to crew-*.
+  restrictNamespaces: true
+
+web:
+  enabled: true
+  replicas: 2
+  image: europe-docker.pkg.dev/acme-platform/workbench/workbench-web:0.1.0
+  host: workbench.example.com
+  # Served to the browser as /config.json.
+  runtimeConfig:
+    oidcIssuer: https://accounts.google.com
+    oidcClientId: workbench-web.apps.googleusercontent.com
+    apiBaseUrl: /api
+    defaultAgent: workbench-builders/workbench-builder
+    # Read by `wb login --server <host>` (ADR 0014). The client must offer
+    # the device authorization grant, and identity.issuers must list it
+    # among the issuer's audiences. Google's secret for such a client is
+    # not confidential; omit it for issuers that do not ask for one.
+    # cli:
+    #   issuer: https://accounts.google.com
+    #   clientId: workbench-cli.apps.googleusercontent.com
+    #   clientSecret: ""
+    # The preview proxy's own origin, never Workbench's; {app} becomes the
+    # app's name. Unset, the preview panel offers "open in a new tab".
+    # previewOrigin: https://{app}.preview.workbench.example.com
+  # Proxy /mcp to the server so engineers' own coding agents reach the crew
+  # (ADR 0005 amendment). Authentication is the server's, as for /api/.
+  publicMCP: true
+  ingress:
+    enabled: true
+    className: gce
+    annotations: {}
+    tlsSecretName: workbench-tls
+  # GKE-specific load balancer settings (ADR 0005). Omit on other clusters.
+  # gke:
+  #   staticIPName: workbench-web        # a reserved global address
+  #   managedCertificate: true           # Google-managed TLS for web.host
+  #   backendConfig:
+  #     timeoutSec: 3600                 # chat turns stream for minutes
+  #     securityPolicy: workbench-allowlist   # Cloud Armor
+  gke: {}
+  # https://<project>.firebaseapp.com when the web app signs in with Identity
+  # Platform: nginx serves its handler at /__/ on the app's own host.
+  authHandlerUpstream: ""
+  # Pods' placement, e.g. the small always-on node pool when the waker is on.
+  nodeSelector: {}
+  tolerations: []
+  # Pause the workload node pool after an idle period and start it on the next
+  # request (tools/internal/waker). Runs beside nginx; needs a Kubernetes
+  # service account with Workload Identity rights to resize the pool.
+  waker:
+    enabled: false
+    image: ""
+    project: ""
+    location: ""
+    cluster: ""
+    pool: workload
+    nodes: 2
+    idle: 1h
+    # Served on the pod (Service workbench-waker) for the server's ingest
+    # consumer and the ingest receivers; nginx uses loopback.
+    port: 8081

@@ -1,0 +1,308 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// WorkItemService shows the work that arrived on its own (tickets, CI
+// events, alerts, Teams mentions), how it was routed, and lets platform
+// engineers replay an item after fixing a rule or a bot (ADR 0009). People
+// start, assign and ignore items by hand (ADR 0020 section 2): any member of
+// the item's crew for one item, the crew's maintainers in bulk, platform
+// engineers for both. Every action is a routing decision with rule "manual"
+// and an audit event.
+service WorkItemService {
+  rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
+  rpc GetWorkItem(GetWorkItemRequest) returns (GetWorkItemResponse);
+  rpc ListRoutingDecisions(ListRoutingDecisionsRequest) returns (ListRoutingDecisionsResponse);
+  // ReplayWorkItem routes the item again under the current rules and starts
+  // its bot, whatever happened to it before. Platform engineers only.
+  rpc ReplayWorkItem(ReplayWorkItemRequest) returns (ReplayWorkItemResponse);
+  // StartWorkItem sets an active bot of the item's crew to work on it now
+  // (the integration's default bot when none is named).
+  rpc StartWorkItem(StartWorkItemRequest) returns (StartWorkItemResponse);
+  // AssignWorkItem gives the item to a bot without starting it.
+  rpc AssignWorkItem(AssignWorkItemRequest) returns (AssignWorkItemResponse);
+  // IgnoreWorkItem sets the item aside in Workbench, with a reason. It
+  // changes nothing at the source: a GitLab issue stays open.
+  rpc IgnoreWorkItem(IgnoreWorkItemRequest) returns (IgnoreWorkItemResponse);
+  // UndoIgnoreWorkItem takes an ignored item back; it waits unrouted.
+  rpc UndoIgnoreWorkItem(UndoIgnoreWorkItemRequest) returns (UndoIgnoreWorkItemResponse);
+  // BulkWorkItems starts, assigns or ignores many items. The count comes
+  // first: with confirm_count 0 nothing changes and only count is returned;
+  // the action runs when confirm_count equals count. Starts wait for a free
+  // slot: at most 5 sessions at a time per integration.
+  rpc BulkWorkItems(BulkWorkItemsRequest) returns (BulkWorkItemsResponse);
+  // StartWaitingWorkItems starts every waiting item (unrouted, or assigned
+  // and not started) an integration brought in, 5 sessions at a time, with
+  // the same count-then-confirm as BulkWorkItems.
+  rpc StartWaitingWorkItems(StartWaitingWorkItemsRequest) returns (StartWaitingWorkItemsResponse);
+  // GetSessionHandoffs returns the work item a bot session worked on and
+  // the handoffs on either side of it: who handed the item over to the
+  // session, and whom the session handed it to (or that it left it for a
+  // person), with the next session's live state. Whoever may read the work
+  // item may read them.
+  rpc GetSessionHandoffs(GetSessionHandoffsRequest) returns (GetSessionHandoffsResponse);
+}
+
+message WorkItem {
+  string id = 1;
+  // gitlab, jira, cloudmonitoring, grafana or teams.
+  string source = 2;
+  // pipeline, merge_request, issue, alert or message.
+  string kind = 3;
+  // The source's own state: a pipeline's status, a merge request's action,
+  // an alert's open or closed.
+  string state = 4;
+  string external_id = 5;
+  string title = 6;
+  string body = 7;
+  repeated string links = 8;
+  // The source's name for who raised it.
+  string reporter = 9;
+  // The Workbench person who directed the work, when there is one.
+  Person directed_by = 10;
+  repeated string labels = 11;
+  string component = 12;
+  string project = 13;
+  string pipeline = 14;
+  string alert_name = 15;
+  string crew_id = 16;
+  string bot = 17;
+  string session_id = 18;
+  // received, routed, started, unrouted, ignored or failed.
+  string status = 19;
+  int32 attempts = 20;
+  string last_error = 21;
+  google.protobuf.Timestamp received_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+  string dedupe_key = 24;
+  // The integration it came through (ADR 0017), if any.
+  string integration_id = 25;
+  // The start waits for a free slot (at most 5 sessions at a time per
+  // integration).
+  bool start_queued = 26;
+}
+
+message RoutingDecision {
+  string id = 1;
+  string work_item_id = 2;
+  google.protobuf.Timestamp decided_at = 3;
+  // Identifies the rules file that decided.
+  string rules_version = 4;
+  // The rule that matched; "default" for the default; empty when none did.
+  string rule = 5;
+  // routed, ignored or unrouted.
+  string outcome = 6;
+  string bot = 7;
+  string crew_id = 8;
+  string reason = 9;
+  bool replay = 10;
+  // Why, for pages to act on: integration.no_crew,
+  // integration.no_default_bot, integration.default_bot_inactive,
+  // integration.default_bot, manual.start, manual.assign, manual.ignore,
+  // manual.unignore or manual.bulk_start. Empty when the rules alone decided.
+  string code = 11;
+}
+
+message ListWorkItemsRequest {
+  string source = 1;
+  string status = 2;
+  string crew_id = 3;
+  string bot = 4;
+  PageRequest page = 5;
+  string integration_id = 6;
+}
+
+message ListWorkItemsResponse {
+  repeated WorkItem items = 1;
+  PageResponse page = 2;
+}
+
+message GetWorkItemRequest {
+  string id = 1;
+}
+
+message GetWorkItemResponse {
+  WorkItem item = 1;
+  repeated RoutingDecision decisions = 2;
+  // The payload as received, as JSON. Only platform engineers see it.
+  string raw_payload = 3;
+  // The bot sessions that worked on the item's thread, oldest first, each
+  // with the handoff that gave it the item and what it did with it.
+  repeated WorkItemSession sessions = 4;
+}
+
+// A bot handing a work item on to another bot, or leaving it for a person
+// (ADR 0020 section 8).
+message SessionHandoff {
+  // The bot that handed the item on, and the session it handed from.
+  string from_bot = 1;
+  string from_bot_display_name = 2;
+  string from_session_id = 3;
+  // The bot it went to; empty when it was left for a person.
+  string to_bot = 4;
+  string to_bot_display_name = 5;
+  // The session the bot started for it; empty until it starts, and when it
+  // could not start.
+  string to_session_id = 6;
+  // The next session's live state: starting, running, succeeded, failed or
+  // could_not_start. Empty when the item was left for a person.
+  string to_state = 7;
+  // Why the next session could not start, when it could not.
+  string to_error = 8;
+  bool left_for_person = 9;
+  // The note the bot passed on: why that bot, or what a person must decide.
+  string note = 10;
+  google.protobuf.Timestamp at = 11;
+  // The work item handed on.
+  string work_item_id = 12;
+}
+
+// One bot session in a work item's chain.
+message WorkItemSession {
+  string bot = 1;
+  string bot_display_name = 2;
+  string bot_id = 3;
+  // Empty when the session has not started yet, or could not start.
+  string session_id = 4;
+  // starting, running, succeeded, failed or could_not_start.
+  string state = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp finished_at = 7;
+  // Why it could not start, when it could not.
+  string error = 8;
+  // The handoff that gave this session the item, when a bot handed it over.
+  SessionHandoff handed_over = 9;
+  // What this session did with the item: handed it on or left it for a
+  // person. Unset when it did neither.
+  SessionHandoff next = 10;
+}
+
+message GetSessionHandoffsRequest {
+  string session_id = 1;
+}
+
+message GetSessionHandoffsResponse {
+  // The work item the session worked on; empty when it worked on none, and
+  // then the rest is empty too. A work item the caller may not see is
+  // NotFound.
+  string work_item_id = 1;
+  // The session itself, as the chain sees it.
+  WorkItemSession session = 2;
+  // Who handed the item over to this session; unset when no bot did.
+  SessionHandoff previous = 3;
+  // Whom the session handed it to, or that it left it for a person; unset
+  // when it did neither.
+  SessionHandoff next = 4;
+}
+
+message ListRoutingDecisionsRequest {
+  string work_item_id = 1;
+  string crew_id = 2;
+  string outcome = 3;
+  PageRequest page = 4;
+}
+
+message ListRoutingDecisionsResponse {
+  repeated RoutingDecision decisions = 1;
+  PageResponse page = 2;
+}
+
+message ReplayWorkItemRequest {
+  string id = 1;
+}
+
+message ReplayWorkItemResponse {
+  WorkItem item = 1;
+}
+
+message StartWorkItemRequest {
+  string id = 1;
+  // A bot of the item's crew; empty for the item's integration's default bot.
+  string bot = 2;
+}
+
+message StartWorkItemResponse {
+  WorkItem item = 1;
+}
+
+message AssignWorkItemRequest {
+  string id = 1;
+  string bot = 2;
+}
+
+message AssignWorkItemResponse {
+  WorkItem item = 1;
+}
+
+message IgnoreWorkItemRequest {
+  string id = 1;
+  // Required; kept on the item's routing decisions.
+  string reason = 2;
+}
+
+message IgnoreWorkItemResponse {
+  WorkItem item = 1;
+}
+
+message UndoIgnoreWorkItemRequest {
+  string id = 1;
+}
+
+message UndoIgnoreWorkItemResponse {
+  WorkItem item = 1;
+}
+
+enum WorkItemAction {
+  WORK_ITEM_ACTION_UNSPECIFIED = 0;
+  WORK_ITEM_ACTION_START = 1;
+  WORK_ITEM_ACTION_ASSIGN = 2;
+  WORK_ITEM_ACTION_IGNORE = 3;
+}
+
+message BulkWorkItemsRequest {
+  repeated string ids = 1;
+  WorkItemAction action = 2;
+  // For start and assign; empty for each item's integration's default bot.
+  string bot = 3;
+  // Required to ignore.
+  string reason = 4;
+  // 0 asks for the count only; otherwise it must equal the count.
+  int32 confirm_count = 5;
+}
+
+// An item a bulk action could not be applied to, and why.
+message WorkItemProblem {
+  string id = 1;
+  string message = 2;
+}
+
+message BulkWorkItemsResponse {
+  // How many items the action covers.
+  int32 count = 1;
+  // False for a count-only request: nothing changed.
+  bool applied = 2;
+  // Starts that wait for a free slot.
+  int32 queued = 3;
+  // Other actions carried out (assign, ignore).
+  int32 done = 4;
+  repeated WorkItemProblem problems = 5;
+}
+
+message StartWaitingWorkItemsRequest {
+  string integration_id = 1;
+  // Empty for the integration's default bot.
+  string bot = 2;
+  int32 confirm_count = 3;
+}
+
+message StartWaitingWorkItemsResponse {
+  int32 count = 1;
+  bool applied = 2;
+  int32 queued = 3;
+  repeated WorkItemProblem problems = 4;
+}

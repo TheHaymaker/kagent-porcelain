@@ -1,0 +1,73 @@
+# One Agent per bot, on kagent's default harness (which enforces each
+# binding's tool list; see agenttemplates.yaml). Workbench starts each bot's
+# sessions as the bot's owner and records them as bot runs.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: ci-watcher
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: ci-watcher}
+spec:
+  template: {ref: {name: ci-watcher}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: mr-reviewer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: mr-reviewer}
+spec:
+  template: {ref: {name: mr-reviewer}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: dependency-maintainer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: dependency-maintainer}
+spec:
+  template: {ref: {name: dependency-maintainer}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: oncall-investigator
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: oncall-investigator}
+spec:
+  template: {ref: {name: oncall-investigator}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: triage
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: triage}
+spec:
+  template: {ref: {name: triage}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: implementer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: implementer}
+spec:
+  template: {ref: {name: implementer}}
+  harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: docs-writer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: docs-writer}
+spec:
+  template: {ref: {name: docs-writer}}
+  harnessRef: {name: kagent-default}
