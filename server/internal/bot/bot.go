@@ -345,7 +345,12 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 	if c.Schedules != nil {
 		updated = s.syncSchedules(ctx, updated, before.Schedules)
 	}
-	ev.Summary = fmt.Sprintf("Changed bot %s: %s", b.Name, c.Fields())
+	if ev.Summary == "" {
+		ev.Summary = fmt.Sprintf("Changed bot %s: %s", b.Name, c.Fields())
+	} else {
+		// A caller's note says how the change came about.
+		ev.Summary = fmt.Sprintf("Changed bot %s: %s (%s)", b.Name, strings.Join(c.Fields(), ", "), ev.Summary)
+	}
 	ev.Detail = map[string]any{"bot": b.ID, "fields": c.Fields(), "before": c.pick(before), "after": c.pick(updated), "version": updated.Version}
 	if ev.OnBehalfOfID == "" && ev.ActorID != b.OwnerID {
 		ev.OnBehalfOfID = b.OwnerID
