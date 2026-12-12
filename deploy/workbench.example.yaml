@@ -74,7 +74,7 @@ crews:
     # Every crew's namespace gets ModelConfig workbench-gemini calling this
     # gateway alias with the crew's key, so its bots are metered and stop
     # at the crew's budget (the key's monthly budget at the gateway).
-    agentModel: gemini-2.5-flash
+    agentModel: gemini-3.5-flash-lite
   # A crew without a budget of its own may spend this much a month; omit
   # to leave such crews uncapped.
   defaultMonthlyBudgetCents: 2000
@@ -187,7 +187,7 @@ lessons:
     url: http://model-gateway.workbench-system.svc.cluster.local:4000/v1
     apiKeyFile: /var/run/secrets/workbench/gateway-key
     embeddingModel: text-embedding-005
-    chatModel: gemini-2.5-flash
+    chatModel: gemini-3.5-flash-lite
   consolidateInterval: 1h
   promoteAfter: 3
 
