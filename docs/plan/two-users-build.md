@@ -150,7 +150,7 @@ Made and the nav renames, all in the canvas).
 | P2.17 | Designer bot for crews: a bot template that takes work items labelled `design` (or handed off by Triage) and answers with layout options on the issue, and reviews a draft MR's screens against the brief with the Verifier's screenshots. Suggest autonomy only: it comments, never commits. | `agents/bots/seeds/designer.bot.yaml`, `agents/bots/agenttemplates.yaml`, `agents/bots/prompts/`, `server/internal/bot/templates/` | Seed and template tests. Live: a `design` issue on workbench-sample gets the Designer's options as a comment. | todo |
 | P2.21 | Global search and command bar (v2.1): a Search button in the rail and Ctrl/Cmd+K open one box over pages, goals, bots and connectors, with keyboard navigation and a no-results state. It searches the current crew and says so; in Maker mode engineer pages (Bots, Integrations, Routing, Activity detail) are left out. A server search endpoint over goals, bots and Library items, filtered by what the person may see. | `server/internal/api/` (new search handler), `proto/workbench/v1/` (new `Search` RPC), `web/src/layout/CommandBar.tsx` (new), `web/src/layout/AppShell.tsx` | API test that results respect crew and role; web tests for the shortcut, arrow keys, Esc and no results. | todo |
 | P2.22 | Crew switcher and Maker/Engineer mode kept across screens (v2.1): the chosen crew and mode live in the URL-independent session state and a per-person preference, so moving between screens keeps them. Mode changes what the rail and search show; it never grants access (roles still decide). | `web/src/layout/AppShell.tsx`, `server/internal/api/` (preference read/write), `server/migrations/` (person preference) | Web test: switch crew and mode, move across three screens, both stay. Test that Maker mode hides but does not block a page the role allows. | todo |
-| P2.23 | Shared confirm and Undo (v2.1): one confirm dialog (with a reason field where the action needs one) and an Undo toast. Used by Ignore and bulk Ignore (Undo), Pause bot, autonomy change, delete lesson or schedule, Settings changes, merge, Redeliver, Replay, Start goal, raise budget and reconnect secret. Reasons go into the audit event. Save and Cancel bars show the number of changes; filter chips are single-select; tabs and expandable rows share one component. | `web/src/ui/ConfirmDialog.tsx` (new), `web/src/ui/UndoToast.tsx` (new), `web/src/ui/` (save bar, chips, tabs), the pages that use them | Web tests per action list; audit test that a reason is stored. | todo |
+| P2.23 | Shared confirm and Undo (v2.1): one confirm dialog (with a reason field where the action needs one) and an Undo toast. Used by Ignore and bulk Ignore (Undo for 10 seconds, then reopen from Ignored), Pause bot, autonomy change, delete lesson or schedule, Settings changes, merge, Redeliver, Replay, bulk Start and raise budget, and reconnect secret. Start goal from the goal card stays one click (decision 8). A reason is required on Pause bot, autonomy change, Redeliver, Replay, raise budget and merge, and goes into the audit event (Brett, 12 Dec 2026). Save and Cancel bars show the number of changes; filter chips are single-select; tabs and expandable rows share one component. | `web/src/ui/ConfirmDialog.tsx` (new), `web/src/ui/UndoToast.tsx` (new), `web/src/ui/` (save bar, chips, tabs), the pages that use them | Web tests per action list; audit test that a reason is stored. | todo |
 | P2.24 | Loading, empty and error states on every desktop screen (v2.1), from one set of state components, plus the screen-specific ones: Concierge (P2.14), connector secret expired (P4.7), budget used up (P0.12), MR checks still running (P1.20). | `web/src/ui/` (Skeleton, EmptyState, ErrorState), each page in `web/src/pages/` | Web test per page for the three states. | todo |
 | P2.25 | Breadcrumbs and board naming (v2.1): Board › goal › Dependencies and Library › Connectors › connector; the crew Board lists every goal; the goal screen titles its board "This goal's board". | `web/src/ui/Breadcrumbs.tsx` (new), `web/src/pages/WorkPage.tsx`, `web/src/work/`, `web/src/library/` | Web tests for the trails and the full goal list. | todo |
 
@@ -359,19 +359,16 @@ screens (`CHANGES.md`): P2.21–P2.25.
       schedule, handoff); people's acts show web, mobile, `/mcp` or `wb`
       (P5.12).
   15. See the workflow canvas point above.
-- **Design v2.1 decisions, open** (from `CHANGES.md`; the plan uses the
-  default in brackets until Brett says otherwise):
-  1. Start goal: v2.1 adds a confirm step, but decision 8 made Start on the
-     goal card the confirmation. Confirm again, or keep one click? [one
-     click from the goal card; confirm only for bulk starts]
-  2. Maker/Engineer mode: a per-person choice anyone can switch, or set by
-     role? [per-person choice; roles still decide access] (P2.22)
-  3. Search scope: current crew only, or all of the person's crews? [current
-     crew, labelled] (P2.21)
-  4. Undo window for Ignore and bulk Ignore. [10 seconds, then the toast
-     goes; the item can still be reopened from Ignored] (P2.23)
-  5. Which confirms need a reason: [Pause bot, autonomy change, Redeliver,
-     Replay, raise budget, merge; not for delete lesson or schedule]
-     (P2.23)
-  6. Budget used up: may makers only ask a maintainer, or also see what is
-     paused? [both] (P0.12)
+- **Design v2.1 decisions, answered by Brett, 12 Dec 2026** (from
+  `CHANGES.md`):
+  1. Start goal stays one click from the goal card (decision 8); a confirm
+     step only for bulk starts (P2.5, P2.23).
+  2. Maker/Engineer mode is a per-person choice; roles still decide access
+     (P2.22).
+  3. Search covers the current crew, labelled as such (P2.21).
+  4. Undo on Ignore and bulk Ignore lasts 10 seconds; after that the item
+     is reopened from Ignored (P2.23).
+  5. A reason is required on Pause bot, autonomy change, Redeliver, Replay,
+     raise budget and merge; not on deleting a lesson or schedule (P2.23).
+  6. When the crew budget is used up, makers see what is paused and get Ask
+     a maintainer (P0.12).
