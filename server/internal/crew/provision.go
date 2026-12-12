@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -237,7 +238,7 @@ func (p *Provisioner) Plan(c store.Crew) []string {
 		if len(b.OptionalServers) > 0 {
 			servers += " and, where the platform has them, " + strings.Join(b.OptionalServers, ", ")
 		}
-		steps = append(steps, "Copy Harness "+b.Harness+" and its WorkerPool from "+b.From+" into "+c.Namespace,
+		steps = append(steps, "Copy Harness "+b.Harness+" and its WorkerPool from "+b.From+" into "+c.Namespace+", the pool labelled for "+c.Namespace+" so kagent places its Agents there",
 			"Copy RemoteMCPServers "+servers+" from "+b.From+" into "+c.Namespace)
 	}
 	return steps
@@ -299,7 +300,7 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 	}
 	b := p.Bots
 	var steps, missing []string
-	copyObject := func(gvk schema.GroupVersionKind, name string, spec map[string]any) error {
+	copyObject := func(gvk schema.GroupVersionKind, name string, spec map[string]any, extra map[string]string) error {
 		have, found, err := p.Kube.GetObject(ctx, gvk, c.Namespace, name)
 		if err != nil {
 			return fmt.Errorf("%s %s: %w", gvk.Kind, name, err)
@@ -308,7 +309,9 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 			steps = append(steps, gvk.Kind+" "+c.Namespace+"/"+name+" was made by hand; kept as it is")
 			return nil
 		}
-		if err := p.Kube.EnsureObject(ctx, gvk, c.Namespace, name, spec, CopyLabels(b.From)); err != nil {
+		labels := CopyLabels(b.From)
+		maps.Copy(labels, extra)
+		if err := p.Kube.EnsureObject(ctx, gvk, c.Namespace, name, spec, labels); err != nil {
 			return fmt.Errorf("%s %s: %w", gvk.Kind, name, err)
 		}
 		steps = append(steps, gvk.Kind+" "+c.Namespace+"/"+name+" is a copy of "+b.From+"/"+name)
@@ -335,12 +338,12 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 			}
 			if !found {
 				missing, ok = append(missing, "WorkerPool "+pool+" (Harness "+b.Harness+" runs on it)"), false
-			} else if err := copyObject(WorkerPoolGVK, pool, workerPoolCopy(wp.Spec, b.WorkerPoolReplicas)); err != nil {
+			} else if err := copyObject(WorkerPoolGVK, pool, workerPoolCopy(wp.Spec, b.WorkerPoolReplicas), WorkerPoolLabels(c.Namespace, pool)); err != nil {
 				return steps, err
 			}
 		}
 		if ok {
-			if err := copyObject(HarnessGVK, b.Harness, runtime.DeepCopyJSON(harness.Spec)); err != nil {
+			if err := copyObject(HarnessGVK, b.Harness, runtime.DeepCopyJSON(harness.Spec), nil); err != nil {
 				return steps, err
 			}
 		}
@@ -360,7 +363,7 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 			case !found:
 				missing = append(missing, "RemoteMCPServer "+name)
 			default:
-				if err := copyObject(RemoteMCPServerGVK, name, runtime.DeepCopyJSON(srv.Spec)); err != nil {
+				if err := copyObject(RemoteMCPServerGVK, name, runtime.DeepCopyJSON(srv.Spec), nil); err != nil {
 					return steps, err
 				}
 			}
@@ -370,6 +373,25 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 		return steps, fmt.Errorf("%w: %s has no %s", ErrPlatformIncomplete, b.From, strings.Join(missing, ", "))
 	}
 	return steps, nil
+}
+
+// The labels kagent's ActorTemplates select workers by. kagent compiles an
+// Agent's ActorTemplate with a worker selector of exactly these two labels,
+// naming the Harness's WorkerPool and the Agent's namespace; Substrate gives
+// each worker its WorkerPool's metadata labels (not its pod template's) and
+// matches the selector against them. kagent's chart sets them on the
+// platform pool; a copy that lacks them, or keeps the platform's namespace,
+// has workers no template in the crew's namespace selects, so no golden
+// snapshot is ever built and every Agent stays ActorTemplatePending.
+const (
+	WorkerPoolNameLabel      = "kagent.dev/worker-pool-name"
+	WorkerPoolNamespaceLabel = "kagent.dev/worker-pool-namespace"
+)
+
+// WorkerPoolLabels are the selector labels a WorkerPool named pool in
+// namespace must carry for kagent's Agents there to run on it.
+func WorkerPoolLabels(namespace, pool string) map[string]string {
+	return map[string]string{WorkerPoolNameLabel: pool, WorkerPoolNamespaceLabel: namespace}
 }
 
 // workerPoolCopy is a crew's copy of the platform WorkerPool's spec. Its
