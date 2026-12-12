@@ -172,6 +172,13 @@ func setBotBranch(reply map[string]string, branch string) {
 // group-wide rule would hand the bot its own work back.
 const ReplyBadBotBranch = "badBotBranch"
 
+// ReplyMergeRequestState is the ReplyTo key carrying a merge request's
+// state as GitLab sent it (object_attributes.state: opened, closed, merged,
+// locked). Routing ignores events for closed or merged merge requests: a
+// person closing a bot's draft MR must not wake a bot (the closed-MR loop
+// of 12 Dec 2026). Like ReplyOriginIssue it is read by routing only.
+const ReplyMergeRequestState = "mergeRequestState"
+
 func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 	var m struct {
 		User    gitlabUser    `json:"user"`
@@ -181,6 +188,7 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 			Title        string `json:"title"`
 			Description  string `json:"description"`
 			Action       string `json:"action"`
+			State        string `json:"state"`
 			URL          string `json:"url"`
 			SourceBranch string `json:"source_branch"`
 			TargetBranch string `json:"target_branch"`
@@ -215,6 +223,9 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 		w.Links = []string{a.URL}
 	}
 	setBotBranch(w.ReplyTo, a.SourceBranch)
+	if a.State != "" {
+		w.ReplyTo[ReplyMergeRequestState] = a.State
+	}
 	if a.LastCommit.ID != "" {
 		// Routing compares it with the commit last reviewed (P1.30).
 		w.ReplyTo[store.ReplyHeadSHA] = a.LastCommit.ID

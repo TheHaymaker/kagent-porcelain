@@ -204,6 +204,11 @@ const (
 	// CodeBadBotBranch: a merge request or pipeline on a branch under bot/
 	// that is not named bot/<bot>/<issue>-… is ignored.
 	CodeBadBotBranch = "branch.bad_bot_name"
+	// CodeClosedMergeRequest and CodeMergedMergeRequest: an event for a
+	// merge request that is closed or merged is ignored; comments on it
+	// are routed as before.
+	CodeClosedMergeRequest = "merge_request.closed"
+	CodeMergedMergeRequest = "merge_request.merged"
 	// CodeCrewMissing: the rule names a crew Workbench does not have. The
 	// item waits, unrouted, until someone presses Create (P1.24); the
 	// decision's MissingCrew and MissingBot say what Create makes.
@@ -275,6 +280,34 @@ const RuleBotBranch = "bot-branch:"
 // branch under bot/ that breaks the naming rule.
 const RuleBadBotBranch = "bad-bot-branch"
 
+// RuleClosedMergeRequest is the rule of a decision that ignored an event
+// for a closed or merged merge request.
+const RuleClosedMergeRequest = "closed-merge-request"
+
+// closedMergeRequest is "closed" or "merged" when rec is a GitLab merge
+// request event for a merge request in that state, else "". The state
+// GitLab sent (ReplyMergeRequestState) decides; the action (close, merge)
+// covers events without it, such as items stored before the key existed.
+// A reopen of a now-open merge request is "".
+func closedMergeRequest(rec store.WorkItem) string {
+	if rec.Source != SourceGitLab || rec.Kind != KindMergeRequest {
+		return ""
+	}
+	switch rec.ReplyTo[ReplyMergeRequestState] {
+	case "closed":
+		return "closed"
+	case "merged":
+		return "merged"
+	}
+	switch rec.State {
+	case "close":
+		return "closed"
+	case "merge":
+		return "merged"
+	}
+	return ""
+}
+
 // route decides where an item goes: its integration's label filter first,
 // then the routing rules, then the bot that holds the thread after a
 // handoff, then the integration's default bot.
@@ -295,6 +328,17 @@ func (c *Consumer) route(ctx context.Context, rec store.WorkItem) (Decision, err
 	// on, never to a thread's holder or the integration's default bot.
 	if rec.Kind == KindComment {
 		return c.commentRoute(ctx, rec, d)
+	}
+	// An event for a closed or merged merge request wakes no bot: not a
+	// rule's, a thread holder, a bot branch's crew or the integration's
+	// default bot (closing a bot's draft MR once started a CI-fix loop).
+	if st := closedMergeRequest(rec); st != "" && d.Outcome != store.RouteIgnored {
+		code := CodeClosedMergeRequest
+		if st == "merged" {
+			code = CodeMergedMergeRequest
+		}
+		return Decision{Outcome: store.RouteIgnored, Rule: RuleClosedMergeRequest, Version: d.Version, Code: code,
+			Reason: fmt.Sprintf("merge request !%s is %s; events for closed or merged merge requests are ignored", rec.ReplyTo["mergeRequest"], st)}, nil
 	}
 	// A merge request or pipeline on a branch under bot/ that breaks the
 	// bot/<bot>/<issue>- naming rule is ignored with a reason, never sent

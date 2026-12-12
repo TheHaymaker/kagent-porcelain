@@ -623,3 +623,106 @@ rules:
 		t.Fatalf("a person's branch is routed by the rules: %+v %+v", theirs, d)
 	}
 }
+
+// An event for a closed or merged merge request wakes no bot (the closed
+// draft MRs that Triage handed to a CI watcher, which opened new fix MRs):
+// it is ignored before the rules, a thread holder, a bot branch's crew or
+// the integration's default bot see it. Comments on it, and a reopened
+// merge request, route as before.
+func TestClosedMergeRequestsAreIgnored(t *testing.T) {
+	f := newHandoffFixture(t)
+	ctx := context.Background()
+	for _, n := range []string{"ci-watcher", "mr-reviewer"} {
+		if _, err := f.s.CreateBot(ctx, store.Bot{Name: n, CrewID: f.crew, Goal: n, AgentRef: "crew-apps/" + n, Status: store.BotActive, OwnerID: "mallory"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := ParseRules([]byte(`
+rules:
+  - name: merge-request-review
+    match: {source: gitlab, kind: merge_request, state: [open, reopen, update]}
+    bot: mr-reviewer
+    crew: apps
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.c.SetRules(r)
+	f.issue(t, 21, "open")
+	deliver := func(body string) (store.WorkItem, store.RoutingDecision) {
+		t.Helper()
+		items, err := parseGitLab([]byte(body), time.Now())
+		if err != nil || len(items) != 1 {
+			t.Fatalf("%v %v", items, err)
+		}
+		w := items[0]
+		w.IntegrationID, w.IntegrationGeneration = f.ig.ID, 1
+		if err := f.c.Handle(ctx, w); err != nil {
+			t.Fatal(err)
+		}
+		it, err := f.s.ListWorkItems(ctx, store.WorkItemFilter{}, store.Page{Size: 1})
+		if err != nil || len(it) != 1 {
+			t.Fatalf("%v %v", it, err)
+		}
+		return it[0], lastDecision(t, f.s, it[0].ID)
+	}
+	n := 0
+	mrEvent := func(iid int, branch, action, state string) string {
+		n++
+		return fmt.Sprintf(`{"object_kind":"merge_request","user":{"username":"pat"},"project":{"id":7,"path_with_namespace":"g/sample"},
+"object_attributes":{"iid":%d,"title":"Draft: fix","action":%q,"state":%q,"source_branch":%q,"target_branch":"main",
+"updated_at":"2026-12-12T10:00:%02dZ","last_commit":{"id":"c%d"}}}`, iid, action, state, branch, n, n)
+	}
+	note := func(iid int, branch, state string) string {
+		n++
+		return fmt.Sprintf(`{"object_kind":"note","user":{"username":"alice"},"project":{"id":7,"path_with_namespace":"g/sample"},
+"object_attributes":{"id":%d,"note":"please look again","noteable_type":"MergeRequest"},
+"merge_request":{"iid":%d,"title":"Draft: fix","state":%q,"source_branch":%q,"target_branch":"main"}}`, 900+n, iid, state, branch)
+	}
+	for _, tc := range []struct {
+		name, branch string
+		iid          int
+	}{
+		{"a person's branch", "feature/x", 12},
+		{"a bot's branch", "bot/ci-watcher/21-fix-timezone-tests", 13},
+	} {
+		for _, c := range []struct{ action, state, code, word string }{
+			{"close", "closed", CodeClosedMergeRequest, "closed"},
+			{"update", "closed", CodeClosedMergeRequest, "closed"},
+			{"merge", "merged", CodeMergedMergeRequest, "merged"},
+			{"close", "", CodeClosedMergeRequest, "closed"},
+		} {
+			got, d := deliver(mrEvent(tc.iid, tc.branch, c.action, c.state))
+			want := fmt.Sprintf("merge request !%d is %s; events for closed or merged merge requests are ignored", tc.iid, c.word)
+			if got.Status != store.WorkIgnored || d.Outcome != store.RouteIgnored || d.Rule != RuleClosedMergeRequest || d.Code != c.code ||
+				d.Reason != want || got.Bot != "" || f.st.last().WorkItemID == got.ID {
+				t.Fatalf("%s: %s with state %q is ignored: %+v %+v", tc.name, c.action, c.state, got, d)
+			}
+		}
+		// A comment on the closed merge request routes as it did.
+		got, d := deliver(note(tc.iid, tc.branch, "closed"))
+		if tc.branch == "feature/x" {
+			if d.Code != CodeCommentNotBotBranch {
+				t.Fatalf("%s: a comment is set aside as before: %+v %+v", tc.name, got, d)
+			}
+		} else if d.Code != CodeReviewComment || got.Bot != "ci-watcher" || got.CrewID != f.crew {
+			t.Fatalf("%s: a comment wakes the branch's bot as before: %+v %+v", tc.name, got, d)
+		}
+		// Reopened and open merge requests route.
+		for _, c := range []struct{ action, state string }{{"reopen", "opened"}, {"open", "opened"}, {"update", "opened"}} {
+			got, d := deliver(mrEvent(tc.iid, tc.branch, c.action, c.state))
+			if d.Code == CodeClosedMergeRequest || d.Code == CodeMergedMergeRequest || got.Status == store.WorkIgnored || got.Bot != "mr-reviewer" {
+				t.Fatalf("%s: %s routes: %+v %+v", tc.name, c.action, got, d)
+			}
+			if tc.branch != "feature/x" && d.Code != CodeBotBranch {
+				t.Fatalf("%s: %s stays with the issue's crew: %+v %+v", tc.name, c.action, got, d)
+			}
+		}
+	}
+	// A pipeline is not touched by the rule.
+	pl, d := deliver(`{"object_kind":"pipeline","object_attributes":{"id":77,"ref":"feature/x","sha":"ddd","status":"failed"},
+"merge_request":{"iid":12,"source_branch":"feature/x","state":"closed"},"project":{"id":7,"path_with_namespace":"g/sample"}}`)
+	if d.Rule == RuleClosedMergeRequest || pl.ReplyTo[ReplyMergeRequestState] != "" {
+		t.Fatalf("a pipeline is routed as before: %+v %+v", pl, d)
+	}
+}
