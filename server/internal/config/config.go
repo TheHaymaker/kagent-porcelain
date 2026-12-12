@@ -184,6 +184,11 @@ type CrewsLiteLLM struct {
 	// ModelConfigName names that ModelConfig (default workbench-gemini, the
 	// name the bot templates in agents/bots use).
 	ModelConfigName string `json:"modelConfigName,omitempty"`
+	// HiddenModels are gateway aliases the bot form does not offer: ones
+	// the gateway lists but the provider refuses (no quota, not served in
+	// this project). A bot already set to one keeps it and shows it as not
+	// served. Take an alias off the list to offer it again.
+	HiddenModels []string `json:"hiddenModels,omitempty"`
 }
 
 // Messaging configures the channel-neutral chat layer and its channels.
