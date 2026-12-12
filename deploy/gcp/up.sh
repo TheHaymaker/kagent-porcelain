@@ -2303,6 +2303,21 @@ phase_e2e_bots_refresh() {
   return "$rc"
 }
 
+# phase_e2e_ci_watcher_status pauses (e2e-ci-watcher-pause) or resumes
+# (e2e-ci-watcher-resume) the E2E Test Crew's CI watcher through the
+# server's audited bot path (/app --set-bot-status), showing both E2E bots
+# before and after. No other bot changes.
+phase_e2e_ci_watcher_status() {
+  kubeconfig
+  deploy_hold
+  say "Before"; phase_e2e_bots_show
+  say "Setting the CI watcher $1"
+  kubectl -n "$NAMESPACE" exec deploy/kagent-controller -- /app --set-bot-status="$E2E_CI_WATCHER:$1:$2" 2>&1 | sed 's/^/  /'
+  local rc=${PIPESTATUS[0]}
+  say "After"; phase_e2e_bots_show
+  return "$rc"
+}
+
 # phase_vertex_models lists what this project can call on Vertex AI, from
 # the model gateway's pod and with its identity: Gemini, Claude, partner and
 # open models, and image models, each with its Model Garden entry, the
@@ -3487,6 +3502,8 @@ case ${1:-} in
   gitlab-ci-fix-close) CLEANUP=close phase_gitlab_ci_fix_cleanup ;;
   e2e-bot-show) phase_e2e_bots_show ;;
   e2e-bot-refresh) phase_e2e_bots_refresh ;;
+  e2e-ci-watcher-pause) phase_e2e_ci_watcher_status paused "stop the CI fix loop from closed merge requests until closed and merged ones are ignored" ;;
+  e2e-ci-watcher-resume) phase_e2e_ci_watcher_status active "turned back on after the loop fix" ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
