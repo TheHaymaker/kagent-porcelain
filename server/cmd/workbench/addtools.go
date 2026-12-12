@@ -93,32 +93,11 @@ func addBotTools(ctx context.Context, kagentPath, wbPath, spec string, out io.Wr
 	if err != nil {
 		return err
 	}
-	kcfg := &configv1.ControllerConfig{}
-	if err := kconfig.Load(kagentPath, kcfg); err != nil {
-		return err
-	}
-	kconfig.DefaultController(kcfg)
-	kconfig.ResolveControllerPaths(kcfg, kagentPath)
-	cfg, err := config.Load(wbPath)
+	db, bots, done, err := deployBots(ctx, kagentPath, wbPath, out)
 	if err != nil {
 		return err
 	}
-	log := slog.Default()
-	pool, err := openDB(ctx, kcfg)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	db := store.New(pool)
-	provisioner, _, err := crewProvisioner(cfg.Crews, googleClients(ctx, log))
-	if err != nil {
-		return err
-	}
-	// No kagent sessions: changing a bot's grants starts none.
-	_, bots := newCrewsAndBots(cfg, db, audit.StoreRecorder{Store: db, Log: log}, nil, provisioner, log)
-	if bots.Agents == nil {
-		fmt.Fprintln(out, "note: bot Agents are not applied by this server (crews.kubernetes or crews.botAgents is off); the records change only")
-	}
+	defer done()
 	for _, c := range changes {
 		r, err := applyBotTools(ctx, bots, c)
 		if err != nil {
@@ -130,6 +109,40 @@ func addBotTools(ctx context.Context, kagentPath, wbPath, spec string, out io.Wr
 		}
 	}
 	return nil
+}
+
+// deployBots builds the bot service as the server runs it, for the
+// one-shot operator flags (--add-bot-tools, --set-bot-status): the store,
+// the audit recorder, the crew tool checks and the Agents setup. done
+// closes the database.
+func deployBots(ctx context.Context, kagentPath, wbPath string, out io.Writer) (*store.Store, *bot.Service, func(), error) {
+	kcfg := &configv1.ControllerConfig{}
+	if err := kconfig.Load(kagentPath, kcfg); err != nil {
+		return nil, nil, nil, err
+	}
+	kconfig.DefaultController(kcfg)
+	kconfig.ResolveControllerPaths(kcfg, kagentPath)
+	cfg, err := config.Load(wbPath)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	log := slog.Default()
+	pool, err := openDB(ctx, kcfg)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	db := store.New(pool)
+	provisioner, _, err := crewProvisioner(cfg.Crews, googleClients(ctx, log))
+	if err != nil {
+		pool.Close()
+		return nil, nil, nil, err
+	}
+	// No kagent sessions: these flags change bot records and start none.
+	_, bots := newCrewsAndBots(cfg, db, audit.StoreRecorder{Store: db, Log: log}, nil, provisioner, log)
+	if bots.Agents == nil {
+		fmt.Fprintln(out, "note: bot Agents are not applied by this server (crews.kubernetes or crews.botAgents is off); the records change only")
+	}
+	return db, bots, pool.Close, nil
 }
 
 // applyBotTools makes one bot's change, attributed to the deploy.
