@@ -4,13 +4,15 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { CreateOffer } from "./common_pb";
+import { file_workbench_v1_common } from "./common_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file workbench/v1/readiness.proto.
  */
 export const file_workbench_v1_readiness: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrYmVuY2gvdjEvcmVhZGluZXNzLnByb3RvEgx3b3JrYmVuY2gudjEiKwoMUmVhZGluZXNzRml4Eg0KBWxhYmVsGAEgASgJEgwKBGxpbmsYAiABKAki5AEKDlJlYWRpbmVzc0NoZWNrEgwKBGNvZGUYASABKAkSLQoGc3RhdHVzGAIgASgOMh0ud29ya2JlbmNoLnYxLlJlYWRpbmVzc1N0YXR1cxIPCgdtZXNzYWdlGAMgASgJEicKA2ZpeBgEIAEoCzIaLndvcmtiZW5jaC52MS5SZWFkaW5lc3NGaXgSMQoMc3ViamVjdF9raW5kGAUgASgOMhsud29ya2JlbmNoLnYxLlJlYWRpbmVzc0tpbmQSEgoKc3ViamVjdF9pZBgGIAEoCRIUCgxzdWJqZWN0X25hbWUYByABKAkiTAoTR2V0UmVhZGluZXNzUmVxdWVzdBIpCgRraW5kGAEgASgOMhsud29ya2JlbmNoLnYxLlJlYWRpbmVzc0tpbmQSCgoCaWQYAiABKAkiUwoUR2V0UmVhZGluZXNzUmVzcG9uc2USLAoGY2hlY2tzGAEgAygLMhwud29ya2JlbmNoLnYxLlJlYWRpbmVzc0NoZWNrEg0KBXJlYWR5GAIgASgIKoABCg1SZWFkaW5lc3NLaW5kEh4KGlJFQURJTkVTU19LSU5EX1VOU1BFQ0lGSUVEEAASHgoaUkVBRElORVNTX0tJTkRfSU5URUdSQVRJT04QARIXChNSRUFESU5FU1NfS0lORF9DUkVXEAISFgoSUkVBRElORVNTX0tJTkRfQk9UEAMqjgEKD1JlYWRpbmVzc1N0YXR1cxIgChxSRUFESU5FU1NfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGgoWUkVBRElORVNTX1NUQVRVU19SRUFEWRABEh4KGlJFQURJTkVTU19TVEFUVVNfTkVFRFNfWU9VEAISHQoZUkVBRElORVNTX1NUQVRVU19PUFRJT05BTBADMmkKEFJlYWRpbmVzc1NlcnZpY2USVQoMR2V0UmVhZGluZXNzEiEud29ya2JlbmNoLnYxLkdldFJlYWRpbmVzc1JlcXVlc3QaIi53b3JrYmVuY2gudjEuR2V0UmVhZGluZXNzUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM");
+  fileDesc("Chx3b3JrYmVuY2gvdjEvcmVhZGluZXNzLnByb3RvEgx3b3JrYmVuY2gudjEiKwoMUmVhZGluZXNzRml4Eg0KBWxhYmVsGAEgASgJEgwKBGxpbmsYAiABKAkijwIKDlJlYWRpbmVzc0NoZWNrEgwKBGNvZGUYASABKAkSLQoGc3RhdHVzGAIgASgOMh0ud29ya2JlbmNoLnYxLlJlYWRpbmVzc1N0YXR1cxIPCgdtZXNzYWdlGAMgASgJEicKA2ZpeBgEIAEoCzIaLndvcmtiZW5jaC52MS5SZWFkaW5lc3NGaXgSMQoMc3ViamVjdF9raW5kGAUgASgOMhsud29ya2JlbmNoLnYxLlJlYWRpbmVzc0tpbmQSEgoKc3ViamVjdF9pZBgGIAEoCRIUCgxzdWJqZWN0X25hbWUYByABKAkSKQoGY3JlYXRlGAggASgLMhkud29ya2JlbmNoLnYxLkNyZWF0ZU9mZmVyIkwKE0dldFJlYWRpbmVzc1JlcXVlc3QSKQoEa2luZBgBIAEoDjIbLndvcmtiZW5jaC52MS5SZWFkaW5lc3NLaW5kEgoKAmlkGAIgASgJIlMKFEdldFJlYWRpbmVzc1Jlc3BvbnNlEiwKBmNoZWNrcxgBIAMoCzIcLndvcmtiZW5jaC52MS5SZWFkaW5lc3NDaGVjaxINCgVyZWFkeRgCIAEoCCqiAQoNUmVhZGluZXNzS2luZBIeChpSRUFESU5FU1NfS0lORF9VTlNQRUNJRklFRBAAEh4KGlJFQURJTkVTU19LSU5EX0lOVEVHUkFUSU9OEAESFwoTUkVBRElORVNTX0tJTkRfQ1JFVxACEhYKElJFQURJTkVTU19LSU5EX0JPVBADEiAKHFJFQURJTkVTU19LSU5EX1JPVVRJTkdfUlVMRVMQBCqOAQoPUmVhZGluZXNzU3RhdHVzEiAKHFJFQURJTkVTU19TVEFUVVNfVU5TUEVDSUZJRUQQABIaChZSRUFESU5FU1NfU1RBVFVTX1JFQURZEAESHgoaUkVBRElORVNTX1NUQVRVU19ORUVEU19ZT1UQAhIdChlSRUFESU5FU1NfU1RBVFVTX09QVElPTkFMEAMyaQoQUmVhZGluZXNzU2VydmljZRJVCgxHZXRSZWFkaW5lc3MSIS53b3JrYmVuY2gudjEuR2V0UmVhZGluZXNzUmVxdWVzdBoiLndvcmtiZW5jaC52MS5HZXRSZWFkaW5lc3NSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_workbench_v1_common]);
 
 /**
  * ReadinessFix is where the fix is.
@@ -90,6 +92,15 @@ export type ReadinessCheck = Message<"workbench.v1.ReadinessCheck"> & {
    * @generated from field: string subject_name = 7;
    */
   subjectName: string;
+
+  /**
+   * Set when the check is a crew or bot that does not exist and Create
+   * can make it (codes crew.missing, bot.missing and
+   * integration.default_bot_inactive, P1.24).
+   *
+   * @generated from field: workbench.v1.CreateOffer create = 8;
+   */
+  create?: CreateOffer | undefined;
 };
 
 /**
@@ -168,6 +179,14 @@ export enum ReadinessKind {
    * @generated from enum value: READINESS_KIND_BOT = 3;
    */
   BOT = 3,
+
+  /**
+   * The routing rules file (deploy/routing/rules.yaml): that every crew
+   * and bot it routes to exists. Its id is empty.
+   *
+   * @generated from enum value: READINESS_KIND_ROUTING_RULES = 4;
+   */
+  ROUTING_RULES = 4,
 }
 
 /**
@@ -214,16 +233,17 @@ export const ReadinessStatusSchema: GenEnum<ReadinessStatus> = /*@__PURE__*/
   enumDesc(file_workbench_v1_readiness, 1);
 
 /**
- * ReadinessService says what an integration, a crew or a bot still needs
- * before work that reaches it can run, and where each fix is (ADR 0020
- * section 3). Pages show it as a checklist; the work item page and chat can
+ * ReadinessService says what an integration, a crew, a bot or the routing
+ * rules still need before work that reaches them can run, and where each
+ * fix is (ADR 0020 section 3). Pages show it as a checklist; the work item page and chat can
  * reuse it. It only reads: nothing here changes anything.
  *
  * @generated from service workbench.v1.ReadinessService
  */
 export const ReadinessService: GenService<{
   /**
-   * GetReadiness checks one integration, crew or bot. An integration's
+   * GetReadiness checks one integration, crew or bot, or the routing
+   * rules. An integration's
    * checks include its crew's and its default bot's; a bot's include its
    * crew's. The caller must be able to see the subject.
    *

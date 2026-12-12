@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -30,6 +31,15 @@ func (f *fakeStore) GetIntegration(_ context.Context, id string) (store.Integrat
 func (f *fakeStore) GetCrew(_ context.Context, id string) (store.Crew, error) {
 	if c, ok := f.crews[id]; ok {
 		return c, nil
+	}
+	return store.Crew{}, store.ErrNotFound
+}
+
+func (f *fakeStore) GetCrewBySlug(_ context.Context, slug string) (store.Crew, error) {
+	for _, c := range f.crews {
+		if c.Slug == slug {
+			return c, nil
+		}
 	}
 	return store.Crew{}, store.ErrNotFound
 }
@@ -440,4 +450,100 @@ func (inventory) Agent(context.Context, string, string, string) (kagent.AgentSta
 func (inventory) Harnesses(context.Context, string, string) ([]string, error) { return nil, nil }
 func (inventory) ToolServers(context.Context, string) ([]kagent.ToolServerRef, error) {
 	return []kagent.ToolServerRef{{Namespace: "crew-e2e", Name: "gitlab-mcp"}, {Namespace: "kagent", Name: "workbench-api"}}, nil
+}
+
+func rules(t *testing.T, text string) func() *ingest.Rules {
+	t.Helper()
+	r, err := ingest.ParseRules([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() *ingest.Rules { return r }
+}
+
+const missingRules = `
+rules:
+  - name: failed-pipelines
+    match: {source: gitlab, kind: pipeline}
+    bot: ci-watcher
+    crew: platform
+  - name: docs
+    match: {source: gitlab, label: docs}
+    bot: docs-writer
+    crew: e2e
+  - name: odd
+    match: {source: jira}
+    bot: no-such-bot
+    crew: e2e
+`
+
+// P1.24: the rules file, integration and crew pages flag a rule naming a
+// crew or bot that does not exist before any item arrives, and offer Create
+// only where a template makes the bot.
+func TestRulesNameMissingCrewsAndBots(t *testing.T) {
+	s, _, _ := world()
+	s.Rules = rules(t, missingRules)
+	s.HasTemplate = func(n string) bool { return n == "ci-watcher" || n == "docs-writer" }
+	checks, err := s.RoutingRules(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := find(t, checks, CrewMissing)
+	wantStatus(t, c, NeedsYou, "Rule failed-pipelines names crew platform, which does not exist")
+	if c.Create == nil || *c.Create != (Create{Crew: "platform", Bot: "ci-watcher", Rule: "rule failed-pipelines"}) || c.Fix.Label != "Create" || c.SubjectKind != KindRules {
+		t.Fatalf("%+v", c)
+	}
+	b := find(t, checks, BotMissing)
+	wantStatus(t, b, NeedsYou, "names bot docs-writer, which crew e2e does not have")
+	if b.Create == nil || b.Create.Crew != "c1" || b.Create.Bot != "docs-writer" {
+		t.Fatalf("%+v", b)
+	}
+	n := find(t, checks, NoTemplate)
+	wantStatus(t, n, NeedsYou, "no template makes")
+	if n.Create != nil {
+		t.Fatal("an unknown template is offered Create")
+	}
+
+	// The GitLab integration sees the GitLab rules, not the Jira one
+	// (which shows only as its crew's line).
+	ic := integration(t, s)
+	find(t, ic, CrewMissing)
+	find(t, ic, BotMissing)
+	if c := find(t, ic, NoTemplate); c.SubjectKind != KindCrew {
+		t.Fatalf("%+v", c)
+	}
+	if AllReady(ic) {
+		t.Fatal("ready with a missing crew")
+	}
+	// The crew page sees the rules naming it, as its own lines.
+	cc := crewChecks(t, s)
+	if c := find(t, cc, BotMissing); c.SubjectKind != KindCrew || c.Create == nil {
+		t.Fatalf("%+v", c)
+	}
+	find(t, cc, NoTemplate)
+	absent(t, cc, CrewMissing)
+
+	// Once they exist, one line says so.
+	s.Rules = rules(t, `
+rules:
+  - name: triage
+    match: {source: gitlab}
+    bot: triage
+    crew: e2e
+`)
+	checks, _ = s.RoutingRules(context.Background())
+	if len(checks) != 1 || checks[0].Status != Ready || checks[0].Code != CrewMissing {
+		t.Fatalf("%+v", checks)
+	}
+}
+
+func TestIntegrationDefaultBotMissingOffersCreate(t *testing.T) {
+	s, fs, _ := world()
+	delete(fs.bots, "b1")
+	s.HasTemplate = func(n string) bool { return n == "triage" }
+	c := find(t, integration(t, s), IntegrationDefaultBotInactive)
+	wantStatus(t, c, NeedsYou, "does not exist in the crew")
+	if c.Create == nil || c.Create.Crew != "c1" || c.Create.Bot != "triage" {
+		t.Fatalf("%+v", c)
+	}
 }

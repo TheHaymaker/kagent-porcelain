@@ -2,14 +2,17 @@ syntax = "proto3";
 
 package workbench.v1;
 
+import "workbench/v1/common.proto";
+
 option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
 
-// ReadinessService says what an integration, a crew or a bot still needs
-// before work that reaches it can run, and where each fix is (ADR 0020
-// section 3). Pages show it as a checklist; the work item page and chat can
+// ReadinessService says what an integration, a crew, a bot or the routing
+// rules still need before work that reaches them can run, and where each
+// fix is (ADR 0020 section 3). Pages show it as a checklist; the work item page and chat can
 // reuse it. It only reads: nothing here changes anything.
 service ReadinessService {
-  // GetReadiness checks one integration, crew or bot. An integration's
+  // GetReadiness checks one integration, crew or bot, or the routing
+  // rules. An integration's
   // checks include its crew's and its default bot's; a bot's include its
   // crew's. The caller must be able to see the subject.
   rpc GetReadiness(GetReadinessRequest) returns (GetReadinessResponse);
@@ -20,6 +23,9 @@ enum ReadinessKind {
   READINESS_KIND_INTEGRATION = 1;
   READINESS_KIND_CREW = 2;
   READINESS_KIND_BOT = 3;
+  // The routing rules file (deploy/routing/rules.yaml): that every crew
+  // and bot it routes to exists. Its id is empty.
+  READINESS_KIND_ROUTING_RULES = 4;
 }
 
 enum ReadinessStatus {
@@ -56,6 +62,10 @@ message ReadinessCheck {
   ReadinessKind subject_kind = 5;
   string subject_id = 6;
   string subject_name = 7;
+  // Set when the check is a crew or bot that does not exist and Create
+  // can make it (codes crew.missing, bot.missing and
+  // integration.default_bot_inactive, P1.24).
+  CreateOffer create = 8;
 }
 
 message GetReadinessRequest {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CreatePrompt } from "@/crews/CreatePrompt";
 import { Link } from "react-router";
 import { AlertTriangle, Ban, Hourglass, Play, Undo2, UserCheck } from "lucide-react";
 import { api } from "@/api/clients";
@@ -28,7 +29,23 @@ export function isStartable(w: WorkItem): boolean {
  * "Why it is waiting" (ADR 0020 section 1): the latest decision's reason in
  * plain words, and one link to where it is fixed.
  */
-export function WhyWaiting({ item, decision, integration, bots }: { item: WorkItem; decision?: RoutingDecision; integration?: Integration; bots: Bot[] }) {
+export function WhyWaiting({
+  item,
+  decision,
+  integration,
+  bots,
+  crewName,
+  onCreated,
+}: {
+  item: WorkItem;
+  decision?: RoutingDecision;
+  integration?: Integration;
+  bots: Bot[];
+  /** The name of the crew the latest decision names, for its Create prompt. */
+  crewName?: string;
+  /** Called after Create made what the item waits for (P1.24). */
+  onCreated?: () => void;
+}) {
   if (!isWaiting(item)) return null;
   const reason = decision?.reason ? capitalize(decision.reason) + "." : "";
   let why: string;
@@ -52,7 +69,9 @@ export function WhyWaiting({ item, decision, integration, bots }: { item: WorkIt
       break;
     }
   }
-  if (!fix && integrationLink && item.status !== "ignored" && !item.startQueued) fix = { to: integrationLink, label: "Open the integration" };
+  // A crew or bot the rules name that does not exist: Create, never silently (P1.24).
+  const offer = item.status === "unrouted" ? decision?.create : undefined;
+  if (!fix && !offer && integrationLink && item.status !== "ignored" && !item.startQueued) fix = { to: integrationLink, label: "Open the integration" };
 
   return (
     <section aria-labelledby="wi-why" className={`banner banner-${item.status === "failed" ? "danger" : item.status === "ignored" ? "info" : "warning"}`}>
@@ -63,6 +82,7 @@ export function WhyWaiting({ item, decision, integration, bots }: { item: WorkIt
         </h2>
         <p>{why}</p>
         {item.status === "ignored" && <p className="small">Ignored in Workbench only: the issue stays open at its source.</p>}
+        {offer && <CreatePrompt offer={offer} workItemId={item.id} crewName={crewName} onCreated={() => onCreated?.()} />}
         {fix && (
           <p>
             <Link to={fix.to}>{fix.label}</Link>

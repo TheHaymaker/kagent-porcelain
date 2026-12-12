@@ -93,7 +93,18 @@ export function WorkItemDetailPage() {
         </div>
       </header>
 
-      <WhyWaiting item={w} decision={decisions[0]} integration={ig} bots={bots.data ?? []} />
+      <WhyWaiting
+        item={w}
+        decision={decisions[0]}
+        integration={ig}
+        bots={bots.data ?? []}
+        crewName={crews.data?.find((c) => c.id === decisions[0]?.crewId)?.name}
+        onCreated={() => {
+          got.reload();
+          crews.reload();
+          bots.reload();
+        }}
+      />
       {w.lastError && w.status !== "failed" && w.status !== "routed" && <ErrorBanner message={w.lastError} />}
       {canAct && w.status !== "ignored" && bots.data && <WorkItemActions key={`${w.status}:${defaultBot}`} item={w} bots={bots.data} defaultBot={defaultBot} onDone={acted} />}
 

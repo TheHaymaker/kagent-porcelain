@@ -193,6 +193,14 @@ type NewCrew struct {
 	Name        string
 	Description string
 	Members     []store.CrewMember
+	// Owners, when set, are the crew's maintainers instead of its creator
+	// (Platform admins own the Platform crew, P1.24).
+	Owners []store.CrewMember
+	// MonthlyBudgetCents, when above zero, is the crew's budget from the
+	// start, before its gateway key is issued.
+	MonthlyBudgetCents int64
+	// Grants are the tools the crew's bots may use from the start.
+	Grants []store.CrewToolGrant
 }
 
 // Create makes a crew and runs its provisioning plan. Only platform
@@ -212,12 +220,25 @@ func (s *Service) Create(ctx context.Context, a Actor, n NewCrew) (store.Crew, [
 		return store.Crew{}, nil, fmt.Errorf("%w: a crew needs a name", ErrInvalid)
 	}
 	members := []store.CrewMember{{Kind: store.CrewMemberPerson, Subject: a.ID, Role: store.CrewRoleMaint, AddedBy: a.ID}}
+	if len(n.Owners) > 0 {
+		members = nil
+		for _, m := range n.Owners {
+			m.AddedBy, m.Role = a.ID, store.CrewRoleMaint
+			if err := checkMember(m); err != nil {
+				return store.Crew{}, nil, err
+			}
+			members = append(members, m)
+		}
+	}
+	if n.MonthlyBudgetCents < 0 {
+		return store.Crew{}, nil, fmt.Errorf("%w: a budget cannot be negative", ErrInvalid)
+	}
 	for _, m := range n.Members {
 		m.AddedBy = a.ID
 		if err := checkMember(m); err != nil {
 			return store.Crew{}, nil, err
 		}
-		if m.Kind == store.CrewMemberPerson && m.Subject == a.ID {
+		if slices.ContainsFunc(members, func(o store.CrewMember) bool { return o.Kind == m.Kind && o.Subject == m.Subject }) {
 			continue
 		}
 		members = append(members, m)
@@ -227,6 +248,18 @@ func (s *Service) Create(ctx context.Context, a Actor, n NewCrew) (store.Crew, [
 		return c, nil, err
 	}
 	s.record(ctx, a, EventCreated, c, "Created crew "+c.Name, map[string]any{"namespace": c.Namespace, "members": len(members)})
+	if n.MonthlyBudgetCents > 0 {
+		if err := s.Store.SetLimit(ctx, store.Limit{Subject: "crew", SubjectID: c.ID, MonthlyCents: n.MonthlyBudgetCents}); err != nil {
+			return c, nil, err
+		}
+		s.record(ctx, a, EventBudgetSet, c, fmt.Sprintf("Set crew %s's monthly budget to $%.2f", c.Name, float64(n.MonthlyBudgetCents)/100),
+			map[string]any{"monthlyCents": n.MonthlyBudgetCents})
+	}
+	if len(n.Grants) > 0 {
+		if _, err := s.SetGrants(ctx, a, c.ID, n.Grants); err != nil {
+			return c, nil, err
+		}
+	}
 	c, steps := s.provision(ctx, a, c)
 	return c, steps, nil
 }
@@ -557,10 +590,20 @@ func (s *Service) syncBots(ctx context.Context, c store.Crew) error {
 // had them, and platform changes, reach every crew. It returns how many
 // crews failed.
 func (s *Service) SyncGateways(ctx context.Context) int {
-	if s.Provisioner == nil || (s.Provisioner.Keys == nil && s.Provisioner.Bots == nil) {
+	if s.Provisioner == nil || (s.Provisioner.Keys == nil && s.Provisioner.Bots == nil && s.Provisioner.Credentials == nil) {
 		return 0
 	}
 	failed := 0
+	var namespaces []string
+	defer func() {
+		// One policy change for every crew, so the credential provider
+		// restarts at most once a pass (and only when an entry was added).
+		if s.Provisioner.Credentials != nil && len(namespaces) > 0 {
+			if _, err := s.Provisioner.Credentials.Allow(ctx, namespaces); err != nil && !errors.Is(err, ErrNoCredentialProvider) {
+				s.log().WarnContext(ctx, "credential provider policy not in line", "error", err)
+			}
+		}
+	}()
 	for page := (store.Page{Size: 200}); ; page.Offset += page.Size {
 		crews, err := s.Store.ListCrews(ctx, store.CrewFilter{IncludeArchived: true}, page)
 		if err != nil {
@@ -568,6 +611,9 @@ func (s *Service) SyncGateways(ctx context.Context) int {
 			return failed + 1
 		}
 		for _, c := range crews {
+			if c.ProvisionState == store.CrewReady && !c.Archived {
+				namespaces = append(namespaces, c.Namespace)
+			}
 			gerr := s.syncGateway(ctx, c)
 			if gerr != nil {
 				s.log().WarnContext(ctx, "crew model gateway key not in line", "crew", c.ID, "error", gerr)
@@ -853,3 +899,7 @@ func (s *Service) Steer(ctx context.Context, a Actor, crewID, sessionID, taskID,
 		Detail: map[string]any{"crewId": c.ID, "crewSlug": c.Slug, "agent": cs.Agent, "chars": len(text)}})
 	return nil
 }
+
+// ValidSlug reports whether s may be a crew's slug: 2 to 40 lowercase
+// letters, digits and dashes, starting with a letter.
+func ValidSlug(s string) bool { return slugRE.MatchString(s) }

@@ -84,6 +84,8 @@ export function reasonLine(w: WorkItem, latest: RoutingDecision | undefined, han
   if (d && (d.code === "bot.undecided" || d.code === "bot.ignore")) return sentence(d.reason);
   // A later decision (a person restarting it) after a handoff: the handoff still says why this bot has it.
   if (handoff && w.bot && handoff.bot === w.bot && inboxState(w) === "bot") return said(handoff);
+  // A crew or bot the rules name that does not exist: the item page asks to create it (P1.24).
+  if (d?.reason && w.status === "unrouted" && (d.code === "crew.missing" || d.code === "bot.missing")) return `${sentence(d.reason)}. Open the item to create it.`;
   if (d?.reason) return sentence(d.reason);
   if (w.status === "unrouted") return "No rule matched, and nothing else routed it.";
   return "";

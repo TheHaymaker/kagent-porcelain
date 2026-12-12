@@ -114,6 +114,9 @@ func (c *Consumer) handoff(ctx context.Context, a Actor, rec store.WorkItem, act
 		return rec, fmt.Errorf("%w: work item %s was handed off once already; a person decides from here", ErrConflict, rec.ID)
 	}
 	target, err := c.Store.FindBot(ctx, rec.CrewID, to)
+	if errors.Is(err, store.ErrNotFound) && c.hasTemplate(to) {
+		return c.handoffToMissing(ctx, a, rec, to, reason)
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		return rec, invalidf("the crew has no bot named %s", to)
 	}
@@ -144,6 +147,30 @@ func (c *Consumer) handoff(ctx context.Context, a Actor, rec store.WorkItem, act
 	}
 	c.handoffComment(ctx, started, *b, target, reason)
 	return started, nil
+}
+
+// handoffToMissing leaves an item for a person when the bot handing it on
+// names a bot its crew does not have but a template makes: the decision
+// (code bot.missing) lets the work item page offer Create, which adds the
+// bot and starts it on the item (P1.24). Nothing is created silently. The
+// handing bot is told, as an ErrConflict, that a person takes it from here.
+func (c *Consumer) handoffToMissing(ctx context.Context, a Actor, rec store.WorkItem, to, reason string) (store.WorkItem, error) {
+	b := a.Bot
+	why := fmt.Sprintf("%s would hand it to %s, which the crew does not have; it waits until someone adds the bot (Create adds it from its template). %s's reason: %s",
+		b.label(), to, b.Name, reason)
+	if _, err := c.Store.AddRoutingDecision(ctx, store.RoutingDecision{WorkItemID: rec.ID, Rule: RuleHandoff + b.Name, Outcome: store.RouteUnrouted,
+		CrewID: rec.CrewID, Reason: why, Code: CodeBotMissing, MissingBot: to}); err != nil {
+		return rec, err
+	}
+	left, err := c.Store.DirectWorkItem(ctx, rec.ID, store.WorkItemDirection{Status: store.WorkUnrouted, CrewID: rec.CrewID})
+	if err != nil {
+		return rec, err
+	}
+	c.record(ctx, store.AuditEvent{Type: ItemLeftForPerson, ActorID: a.ID, OnBehalfOfID: a.onBehalfOf(rec), SessionID: b.SessionID, Surface: a.Surface,
+		Summary: fmt.Sprintf("%s left %s %s for a person: the crew has no bot %s", b.label(), rec.Source, rec.ExternalID, to),
+		Detail:  c.detail(left, map[string]any{"from": b.Name, "fromBotId": b.ID, "to": to, "reason": reason, "code": CodeBotMissing})})
+	c.tellMaintainers(ctx, left, b.label(), fmt.Sprintf("it should go to %s, which the crew does not have yet; open the item to create it", to))
+	return left, fmt.Errorf("%w: the crew has no bot named %s; the item is left for a person, who can add it from its template", ErrConflict, to)
 }
 
 // ItemHandedBack records a reviewer handing a merge request back to the

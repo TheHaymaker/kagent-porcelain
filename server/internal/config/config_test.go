@@ -170,3 +170,29 @@ func TestIntegrationsConfig(t *testing.T) {
 		t.Fatalf("integrations are optional: %v", err)
 	}
 }
+
+func TestCreatedCrewBudget(t *testing.T) {
+	env := map[string]string{}
+	get := func(k string) string { return env[k] }
+	for _, tc := range []struct {
+		setting int64
+		env     string
+		want    int64
+		bad     bool
+	}{
+		{want: DefaultCreatedCrewBudgetCents},
+		{setting: 5000, want: 5000},
+		{setting: 5000, env: "1500", want: 1500},
+		{env: "twenty", bad: true},
+		{env: "0", bad: true},
+	} {
+		env[CreatedCrewBudgetEnv] = tc.env
+		got, err := CrewsConfig{CreatedCrewBudgetCents: tc.setting}.CreatedCrewBudget(get)
+		if (err != nil) != tc.bad || (!tc.bad && got != tc.want) {
+			t.Errorf("%+v: %d %v", tc, got, err)
+		}
+	}
+	if DefaultCreatedCrewBudgetCents != 2000 {
+		t.Fatal("the created-crew budget defaults to $20 a month")
+	}
+}

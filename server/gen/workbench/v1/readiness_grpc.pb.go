@@ -26,12 +26,13 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// ReadinessService says what an integration, a crew or a bot still needs
-// before work that reaches it can run, and where each fix is (ADR 0020
-// section 3). Pages show it as a checklist; the work item page and chat can
+// ReadinessService says what an integration, a crew, a bot or the routing
+// rules still need before work that reaches them can run, and where each
+// fix is (ADR 0020 section 3). Pages show it as a checklist; the work item page and chat can
 // reuse it. It only reads: nothing here changes anything.
 type ReadinessServiceClient interface {
-	// GetReadiness checks one integration, crew or bot. An integration's
+	// GetReadiness checks one integration, crew or bot, or the routing
+	// rules. An integration's
 	// checks include its crew's and its default bot's; a bot's include its
 	// crew's. The caller must be able to see the subject.
 	GetReadiness(ctx context.Context, in *GetReadinessRequest, opts ...grpc.CallOption) (*GetReadinessResponse, error)
@@ -59,12 +60,13 @@ func (c *readinessServiceClient) GetReadiness(ctx context.Context, in *GetReadin
 // All implementations must embed UnimplementedReadinessServiceServer
 // for forward compatibility.
 //
-// ReadinessService says what an integration, a crew or a bot still needs
-// before work that reaches it can run, and where each fix is (ADR 0020
-// section 3). Pages show it as a checklist; the work item page and chat can
+// ReadinessService says what an integration, a crew, a bot or the routing
+// rules still need before work that reaches them can run, and where each
+// fix is (ADR 0020 section 3). Pages show it as a checklist; the work item page and chat can
 // reuse it. It only reads: nothing here changes anything.
 type ReadinessServiceServer interface {
-	// GetReadiness checks one integration, crew or bot. An integration's
+	// GetReadiness checks one integration, crew or bot, or the routing
+	// rules. An integration's
 	// checks include its crew's and its default bot's; a bot's include its
 	// crew's. The caller must be able to see the subject.
 	GetReadiness(context.Context, *GetReadinessRequest) (*GetReadinessResponse, error)

@@ -104,8 +104,17 @@ message RoutingDecision {
   // Why, for pages to act on: integration.no_crew,
   // integration.no_default_bot, integration.default_bot_inactive,
   // integration.default_bot, manual.start, manual.assign, manual.ignore,
-  // manual.unignore or manual.bulk_start. Empty when the rules alone decided.
+  // manual.unignore or manual.bulk_start; crew.missing, bot.missing or
+  // bot.no_template when what the rule, handoff or integration names does
+  // not exist (P1.24). Empty when the rules alone decided.
   string code = 11;
+  // The crew (by slug, when it is missing) and bot the decision wanted but
+  // Workbench does not have.
+  string missing_crew = 12;
+  string missing_bot = 13;
+  // What Create would make, and whether the caller may press it; set for
+  // crew.missing and bot.missing.
+  CreateOffer create = 14;
 }
 
 message ListWorkItemsRequest {

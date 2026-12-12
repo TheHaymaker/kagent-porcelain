@@ -20,6 +20,7 @@ const SUBJECT_LABEL: Record<ReadinessKind, string> = {
   [ReadinessKind.INTEGRATION]: "Integration",
   [ReadinessKind.CREW]: "Crew",
   [ReadinessKind.BOT]: "Bot",
+  [ReadinessKind.ROUTING_RULES]: "",
 };
 
 export interface ReadinessGroup {

@@ -11,11 +11,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -37,6 +39,8 @@ const (
 	KindIntegration = "integration"
 	KindCrew        = "crew"
 	KindBot         = "bot"
+	// KindRules is the routing rules file (deploy/routing/rules.yaml).
+	KindRules = "rules"
 )
 
 // Check codes. Each names the problem the check looks for; a check that
@@ -64,6 +68,12 @@ const (
 	BotNoTools              = "bot.no_tools"
 	BotToolsNotGranted      = "bot.tools_not_granted"
 	BotPrerequisitesMissing = "bot.prerequisites_missing"
+
+	// Routing rules that name a crew or bot Workbench does not have
+	// (P1.24). The codes are the routing decisions' for the same gap.
+	CrewMissing = "crew.missing"
+	BotMissing  = "bot.missing"
+	NoTemplate  = "bot.no_template"
 )
 
 // Harness is the Harness every bot in the pack runs on (agents/bots).
@@ -85,6 +95,19 @@ type Check struct {
 	SubjectKind string
 	SubjectID   string
 	SubjectName string
+	// Create, when set, is what pressing Create would make: the crew (by
+	// slug, or the ID of one that exists) and bot a rule or integration
+	// names but Workbench does not have (P1.24). Whether the reader may
+	// press it is the API layer's to say.
+	Create *Create
+}
+
+// Create is the crew and bot a check offers to create, and the rule (or
+// integration) that names them.
+type Create struct {
+	Crew string
+	Bot  string
+	Rule string
 }
 
 // AllReady reports whether no check needs someone.
@@ -98,6 +121,7 @@ type Store interface {
 	GetCrew(ctx context.Context, id string) (store.Crew, error)
 	GetBot(ctx context.Context, id string) (store.Bot, error)
 	FindBot(ctx context.Context, crewID, name string) (store.Bot, error)
+	GetCrewBySlug(ctx context.Context, slug string) (store.Crew, error)
 	CrewToolGrants(ctx context.Context, crewID string) ([]store.CrewToolGrant, error)
 	CrewSpentMicros(ctx context.Context, crewID string, since time.Time) (int64, error)
 }
@@ -130,7 +154,13 @@ type Service struct {
 	// WriteBack says whether the server can reply on a source's items with
 	// a token of its own (the write-back configuration). Nil means it cannot.
 	WriteBack func(source string) bool
-	Now       func() time.Time
+	// Rules returns the routing rules in force; nil, or a nil result, means
+	// there are none to check.
+	Rules func() *ingest.Rules
+	// HasTemplate says whether a bot template of that name exists, so a
+	// missing bot can be offered Create. Nil means none does.
+	HasTemplate func(name string) bool
+	Now         func() time.Time
 }
 
 func (s *Service) now() time.Time {
@@ -160,6 +190,12 @@ type list struct {
 
 func (l *list) add(code string, st Status, msg string, fix Fix) {
 	l.checks = append(l.checks, Check{Code: code, Status: st, Message: msg, Fix: fix, SubjectKind: l.kind, SubjectID: l.id, SubjectName: l.name})
+}
+
+// offer adds a check that offers Create.
+func (l *list) offer(code, msg string, c Create) {
+	l.add(code, NeedsYou, msg, Fix{Label: "Create"})
+	l.checks[len(l.checks)-1].Create = &c
 }
 
 func (l *list) here(label string) Fix { return Fix{Label: label, Link: link(l.kind, l.id)} }
@@ -200,6 +236,9 @@ func (s *Service) Integration(ctx context.Context, id string) ([]Check, error) {
 		l.add(IntegrationNoDefaultBot, Ready, "Default bot: "+ig.DefaultBot+".", Fix{})
 		b, err := s.Store.FindBot(ctx, ig.CrewID, ig.DefaultBot)
 		switch {
+		case errors.Is(err, store.ErrNotFound) && s.hasTemplate(ig.DefaultBot):
+			l.offer(IntegrationDefaultBotInactive, "The default bot "+ig.DefaultBot+" does not exist in the crew: its work waits until someone creates it from its template, or picks another default bot.",
+				Create{Crew: ig.CrewID, Bot: ig.DefaultBot, Rule: "integration " + ig.Name})
 		case errors.Is(err, store.ErrNotFound):
 			l.add(IntegrationDefaultBotInactive, NeedsYou, "The default bot "+ig.DefaultBot+" no longer exists in the crew.", l.here("Pick another default bot"))
 		case err != nil:
@@ -213,7 +252,11 @@ func (s *Service) Integration(ctx context.Context, id string) ([]Check, error) {
 			bot = &b
 		}
 	}
-	out := l.checks
+	rc, err := s.ruleChecks(ctx, func(r ingest.Rule) bool { return matchesSource(r.Match.Source, ig.Kind) }, true)
+	if err != nil {
+		return nil, err
+	}
+	out := append(l.checks, rc...)
 	if ig.CrewID != "" {
 		cc, err := s.crew(ctx, ig.CrewID)
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
@@ -229,7 +272,18 @@ func (s *Service) Integration(ctx context.Context, id string) ([]Check, error) {
 		// Whether it is active is already the integration's check.
 		out = append(out, slices.DeleteFunc(bc, func(c Check) bool { return c.Code == BotDraft || c.Code == BotPaused })...)
 	}
-	return out, nil
+	// A rule naming the integration's crew shows under the rules and the
+	// crew; say it once.
+	seen := map[string]bool{}
+	return slices.DeleteFunc(out, func(c Check) bool {
+		if c.Create == nil && c.Code != NoTemplate {
+			return false
+		}
+		k := c.Code + "\x00" + c.Message
+		dup := seen[k]
+		seen[k] = true
+		return dup
+	}), nil
 }
 
 // tokenCheck: a GitLab or Jira integration without a stored token still
@@ -292,6 +346,15 @@ func (s *Service) crew(ctx context.Context, id string) ([]Check, error) {
 		l.add(CrewNoToolGrants, NeedsYou, "No tools are granted to the crew, so its bots may use none.", l.here("Grant tools"))
 	} else {
 		l.add(CrewNoToolGrants, Ready, fmt.Sprintf("Tools granted on %s.", strings.Join(servers(grants), ", ")), Fix{})
+	}
+	rc, err := s.ruleChecks(ctx, func(r ingest.Rule) bool { return r.Crew == c.ID || r.Crew == c.Slug }, false)
+	if err != nil {
+		return nil, err
+	}
+	// The rules naming this crew are the crew's own lines.
+	for _, ch := range rc {
+		ch.SubjectKind, ch.SubjectID, ch.SubjectName = l.kind, l.id, l.name
+		l.checks = append(l.checks, ch)
 	}
 	if s.Cluster != nil && c.ProvisionState == store.CrewReady {
 		missing, err := s.missing(ctx, c.Namespace, servers(grants))
@@ -497,4 +560,93 @@ func activateLabel(s string) string {
 		return "Resume the bot"
 	}
 	return "Activate the bot"
+}
+
+func (s *Service) hasTemplate(name string) bool {
+	return s.HasTemplate != nil && name != "" && s.HasTemplate(name)
+}
+
+// RoutingRules checks the routing rules in force: that every crew and bot they
+// route to exists, offering Create for those a template makes (P1.24).
+func (s *Service) RoutingRules(ctx context.Context) ([]Check, error) {
+	return s.ruleChecks(ctx, func(ingest.Rule) bool { return true }, true)
+}
+
+// matchesSource reports whether a rule's source match can match an
+// integration's items: no source, or a pattern matching its kind.
+func matchesSource(sources ingest.Values, kind string) bool {
+	if len(sources) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(sources, func(p string) bool { ok, _ := path.Match(p, kind); return ok })
+}
+
+// ruleChecks checks the route rules (and a routing default) that want
+// keeps. With ready, a passing set adds one Ready line; without, only what
+// needs someone is listed.
+func (s *Service) ruleChecks(ctx context.Context, want func(ingest.Rule) bool, ready bool) ([]Check, error) {
+	if s.Rules == nil {
+		return nil, nil
+	}
+	rules := s.Rules()
+	if rules == nil {
+		return nil, nil
+	}
+	var routes []ingest.Rule
+	for _, r := range rules.Rules {
+		if (r.Action == "" || r.Action == ingest.ActionRoute) && want(r) {
+			routes = append(routes, r)
+		}
+	}
+	if d := rules.Default; d != nil && d.Action == ingest.ActionRoute {
+		if r := (ingest.Rule{Name: "default", Bot: d.Bot, Crew: d.Crew}); want(r) {
+			routes = append(routes, r)
+		}
+	}
+	if len(routes) == 0 {
+		return nil, nil
+	}
+	l := &list{kind: KindRules, name: "Routing rules"}
+	needs := 0
+	for _, r := range routes {
+		rule := "Rule " + r.Name
+		if r.Name == "default" {
+			rule = "The routing rules' default"
+		}
+		c, err := s.Store.GetCrew(ctx, r.Crew)
+		if errors.Is(err, store.ErrNotFound) {
+			c, err = s.Store.GetCrewBySlug(ctx, r.Crew)
+		}
+		switch {
+		case errors.Is(err, store.ErrNotFound) && s.hasTemplate(r.Bot):
+			l.offer(CrewMissing, fmt.Sprintf("%s names crew %s, which does not exist: its work waits, unrouted, until someone creates the crew (with bot %s).",
+				rule, r.Crew, r.Bot), Create{Crew: r.Crew, Bot: r.Bot, Rule: "rule " + r.Name})
+			needs++
+			continue
+		case errors.Is(err, store.ErrNotFound):
+			l.add(NoTemplate, NeedsYou, fmt.Sprintf("%s names crew %s, which does not exist, and bot %s, which no template makes: create them by hand, or fix the rule.",
+				rule, r.Crew, r.Bot), Fix{Label: "Fix the rule (deploy/routing/rules.yaml)"})
+			needs++
+			continue
+		case err != nil:
+			return nil, err
+		}
+		_, err = s.Store.FindBot(ctx, c.ID, r.Bot)
+		switch {
+		case errors.Is(err, store.ErrNotFound) && s.hasTemplate(r.Bot):
+			l.offer(BotMissing, fmt.Sprintf("%s names bot %s, which crew %s does not have: its work waits, unrouted, until someone adds it from its template.",
+				rule, r.Bot, c.Slug), Create{Crew: c.ID, Bot: r.Bot, Rule: "rule " + r.Name})
+			needs++
+		case errors.Is(err, store.ErrNotFound):
+			l.add(NoTemplate, NeedsYou, fmt.Sprintf("%s names bot %s, which crew %s does not have and no template makes: add it by hand, or fix the rule.",
+				rule, r.Bot, c.Slug), Fix{Label: "Fix the rule (deploy/routing/rules.yaml)"})
+			needs++
+		case err != nil:
+			return nil, err
+		}
+	}
+	if needs == 0 && ready {
+		l.add(CrewMissing, Ready, "Every crew and bot the routing rules name exists.", Fix{})
+	}
+	return l.checks, nil
 }

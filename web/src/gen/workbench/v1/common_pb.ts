@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/common.proto.
  */
 export const file_workbench_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("Chl3b3JrYmVuY2gvdjEvY29tbW9uLnByb3RvEgx3b3JrYmVuY2gudjEiOQoGUGVyc29uEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCSI0CgtQYWdlUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSInCgxQYWdlUmVzcG9uc2USFwoPbmV4dF9wYWdlX3Rva2VuGAEgASgJQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z");
+  fileDesc("Chl3b3JrYmVuY2gvdjEvY29tbW9uLnByb3RvEgx3b3JrYmVuY2gudjEiOQoGUGVyc29uEgoKAmlkGAEgASgJEg0KBWVtYWlsGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCSI0CgtQYWdlUmVxdWVzdBIRCglwYWdlX3NpemUYASABKAUSEgoKcGFnZV90b2tlbhgCIAEoCSInCgxQYWdlUmVzcG9uc2USFwoPbmV4dF9wYWdlX3Rva2VuGAEgASgJInsKC0NyZWF0ZU9mZmVyEgwKBGNyZXcYASABKAkSCwoDYm90GAIgASgJEgwKBHJ1bGUYAyABKAkSEAoIbmV3X2NyZXcYBCABKAgSDAoEYm90cxgFIAMoCRISCgpjYW5fY3JlYXRlGAYgASgIEg8KB3doeV9ub3QYByABKAlCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM");
 
 /**
  * Person is a Workbench user as other people see them.
@@ -81,4 +81,68 @@ export type PageResponse = Message<"workbench.v1.PageResponse"> & {
  */
 export const PageResponseSchema: GenMessage<PageResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_common, 2);
+
+/**
+ * CreateOffer is a crew or bot that a routing rule, a handoff or an
+ * integration names but Workbench does not have, which pressing Create
+ * (CrewService.CreateMissing) makes from the standard templates (P1.24).
+ * Nothing is created until someone presses it.
+ *
+ * @generated from message workbench.v1.CreateOffer
+ */
+export type CreateOffer = Message<"workbench.v1.CreateOffer"> & {
+  /**
+   * The crew: its slug when it is missing (new_crew), else its ID.
+   *
+   * @generated from field: string crew = 1;
+   */
+  crew: string;
+
+  /**
+   * The bot the rule names.
+   *
+   * @generated from field: string bot = 2;
+   */
+  bot: string;
+
+  /**
+   * What names them, such as "rule failed-pipelines".
+   *
+   * @generated from field: string rule = 3;
+   */
+  rule: string;
+
+  /**
+   * True when Create makes the crew too.
+   *
+   * @generated from field: bool new_crew = 4;
+   */
+  newCrew: boolean;
+
+  /**
+   * The bots Create would make, in order.
+   *
+   * @generated from field: repeated string bots = 5;
+   */
+  bots: string[];
+
+  /**
+   * Whether the caller may press Create; why_not says why not.
+   *
+   * @generated from field: bool can_create = 6;
+   */
+  canCreate: boolean;
+
+  /**
+   * @generated from field: string why_not = 7;
+   */
+  whyNot: string;
+};
+
+/**
+ * Describes the message workbench.v1.CreateOffer.
+ * Use `create(CreateOfferSchema)` to create a new message.
+ */
+export const CreateOfferSchema: GenMessage<CreateOffer> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_common, 3);
 

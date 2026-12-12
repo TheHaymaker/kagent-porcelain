@@ -346,8 +346,17 @@ type RoutingDecision struct {
 	// Why, for pages to act on: integration.no_crew,
 	// integration.no_default_bot, integration.default_bot_inactive,
 	// integration.default_bot, manual.start, manual.assign, manual.ignore,
-	// manual.unignore or manual.bulk_start. Empty when the rules alone decided.
-	Code          string `protobuf:"bytes,11,opt,name=code,proto3" json:"code,omitempty"`
+	// manual.unignore or manual.bulk_start; crew.missing, bot.missing or
+	// bot.no_template when what the rule, handoff or integration names does
+	// not exist (P1.24). Empty when the rules alone decided.
+	Code string `protobuf:"bytes,11,opt,name=code,proto3" json:"code,omitempty"`
+	// The crew (by slug, when it is missing) and bot the decision wanted but
+	// Workbench does not have.
+	MissingCrew string `protobuf:"bytes,12,opt,name=missing_crew,json=missingCrew,proto3" json:"missing_crew,omitempty"`
+	MissingBot  string `protobuf:"bytes,13,opt,name=missing_bot,json=missingBot,proto3" json:"missing_bot,omitempty"`
+	// What Create would make, and whether the caller may press it; set for
+	// crew.missing and bot.missing.
+	Create        *CreateOffer `protobuf:"bytes,14,opt,name=create,proto3" json:"create,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -457,6 +466,27 @@ func (x *RoutingDecision) GetCode() string {
 		return x.Code
 	}
 	return ""
+}
+
+func (x *RoutingDecision) GetMissingCrew() string {
+	if x != nil {
+		return x.MissingCrew
+	}
+	return ""
+}
+
+func (x *RoutingDecision) GetMissingBot() string {
+	if x != nil {
+		return x.MissingBot
+	}
+	return ""
+}
+
+func (x *RoutingDecision) GetCreate() *CreateOffer {
+	if x != nil {
+		return x.Create
+	}
+	return nil
 }
 
 type ListWorkItemsRequest struct {
@@ -2062,7 +2092,7 @@ const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\n" +
 	"dedupe_key\x18\x18 \x01(\tR\tdedupeKey\x12%\n" +
 	"\x0eintegration_id\x18\x19 \x01(\tR\rintegrationId\x12!\n" +
-	"\fstart_queued\x18\x1a \x01(\bR\vstartQueued\"\xc0\x02\n" +
+	"\fstart_queued\x18\x1a \x01(\bR\vstartQueued\"\xb7\x03\n" +
 	"\x0fRoutingDecision\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
 	"\fwork_item_id\x18\x02 \x01(\tR\n" +
@@ -2077,7 +2107,11 @@ const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\x06reason\x18\t \x01(\tR\x06reason\x12\x16\n" +
 	"\x06replay\x18\n" +
 	" \x01(\bR\x06replay\x12\x12\n" +
-	"\x04code\x18\v \x01(\tR\x04code\"\xc7\x01\n" +
+	"\x04code\x18\v \x01(\tR\x04code\x12!\n" +
+	"\fmissing_crew\x18\f \x01(\tR\vmissingCrew\x12\x1f\n" +
+	"\vmissing_bot\x18\r \x01(\tR\n" +
+	"missingBot\x121\n" +
+	"\x06create\x18\x0e \x01(\v2\x19.workbench.v1.CreateOfferR\x06create\"\xc7\x01\n" +
 	"\x14ListWorkItemsRequest\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x17\n" +
@@ -2255,66 +2289,68 @@ var file_workbench_v1_ingest_proto_goTypes = []any{
 	(*StartWaitingWorkItemsResponse)(nil), // 27: workbench.v1.StartWaitingWorkItemsResponse
 	(*Person)(nil),                        // 28: workbench.v1.Person
 	(*timestamppb.Timestamp)(nil),         // 29: google.protobuf.Timestamp
-	(*PageRequest)(nil),                   // 30: workbench.v1.PageRequest
-	(*PageResponse)(nil),                  // 31: workbench.v1.PageResponse
+	(*CreateOffer)(nil),                   // 30: workbench.v1.CreateOffer
+	(*PageRequest)(nil),                   // 31: workbench.v1.PageRequest
+	(*PageResponse)(nil),                  // 32: workbench.v1.PageResponse
 }
 var file_workbench_v1_ingest_proto_depIdxs = []int32{
 	28, // 0: workbench.v1.WorkItem.directed_by:type_name -> workbench.v1.Person
 	29, // 1: workbench.v1.WorkItem.received_at:type_name -> google.protobuf.Timestamp
 	29, // 2: workbench.v1.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
 	29, // 3: workbench.v1.RoutingDecision.decided_at:type_name -> google.protobuf.Timestamp
-	30, // 4: workbench.v1.ListWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
-	1,  // 5: workbench.v1.ListWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
-	31, // 6: workbench.v1.ListWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
-	1,  // 7: workbench.v1.GetWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	2,  // 8: workbench.v1.GetWorkItemResponse.decisions:type_name -> workbench.v1.RoutingDecision
-	8,  // 9: workbench.v1.GetWorkItemResponse.sessions:type_name -> workbench.v1.WorkItemSession
-	29, // 10: workbench.v1.SessionHandoff.at:type_name -> google.protobuf.Timestamp
-	29, // 11: workbench.v1.WorkItemSession.started_at:type_name -> google.protobuf.Timestamp
-	29, // 12: workbench.v1.WorkItemSession.finished_at:type_name -> google.protobuf.Timestamp
-	7,  // 13: workbench.v1.WorkItemSession.handed_over:type_name -> workbench.v1.SessionHandoff
-	7,  // 14: workbench.v1.WorkItemSession.next:type_name -> workbench.v1.SessionHandoff
-	8,  // 15: workbench.v1.GetSessionHandoffsResponse.session:type_name -> workbench.v1.WorkItemSession
-	7,  // 16: workbench.v1.GetSessionHandoffsResponse.previous:type_name -> workbench.v1.SessionHandoff
-	7,  // 17: workbench.v1.GetSessionHandoffsResponse.next:type_name -> workbench.v1.SessionHandoff
-	30, // 18: workbench.v1.ListRoutingDecisionsRequest.page:type_name -> workbench.v1.PageRequest
-	2,  // 19: workbench.v1.ListRoutingDecisionsResponse.decisions:type_name -> workbench.v1.RoutingDecision
-	31, // 20: workbench.v1.ListRoutingDecisionsResponse.page:type_name -> workbench.v1.PageResponse
-	1,  // 21: workbench.v1.ReplayWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 22: workbench.v1.StartWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 23: workbench.v1.AssignWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 24: workbench.v1.IgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 25: workbench.v1.UndoIgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	0,  // 26: workbench.v1.BulkWorkItemsRequest.action:type_name -> workbench.v1.WorkItemAction
-	24, // 27: workbench.v1.BulkWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
-	24, // 28: workbench.v1.StartWaitingWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
-	3,  // 29: workbench.v1.WorkItemService.ListWorkItems:input_type -> workbench.v1.ListWorkItemsRequest
-	5,  // 30: workbench.v1.WorkItemService.GetWorkItem:input_type -> workbench.v1.GetWorkItemRequest
-	11, // 31: workbench.v1.WorkItemService.ListRoutingDecisions:input_type -> workbench.v1.ListRoutingDecisionsRequest
-	13, // 32: workbench.v1.WorkItemService.ReplayWorkItem:input_type -> workbench.v1.ReplayWorkItemRequest
-	15, // 33: workbench.v1.WorkItemService.StartWorkItem:input_type -> workbench.v1.StartWorkItemRequest
-	17, // 34: workbench.v1.WorkItemService.AssignWorkItem:input_type -> workbench.v1.AssignWorkItemRequest
-	19, // 35: workbench.v1.WorkItemService.IgnoreWorkItem:input_type -> workbench.v1.IgnoreWorkItemRequest
-	21, // 36: workbench.v1.WorkItemService.UndoIgnoreWorkItem:input_type -> workbench.v1.UndoIgnoreWorkItemRequest
-	23, // 37: workbench.v1.WorkItemService.BulkWorkItems:input_type -> workbench.v1.BulkWorkItemsRequest
-	26, // 38: workbench.v1.WorkItemService.StartWaitingWorkItems:input_type -> workbench.v1.StartWaitingWorkItemsRequest
-	9,  // 39: workbench.v1.WorkItemService.GetSessionHandoffs:input_type -> workbench.v1.GetSessionHandoffsRequest
-	4,  // 40: workbench.v1.WorkItemService.ListWorkItems:output_type -> workbench.v1.ListWorkItemsResponse
-	6,  // 41: workbench.v1.WorkItemService.GetWorkItem:output_type -> workbench.v1.GetWorkItemResponse
-	12, // 42: workbench.v1.WorkItemService.ListRoutingDecisions:output_type -> workbench.v1.ListRoutingDecisionsResponse
-	14, // 43: workbench.v1.WorkItemService.ReplayWorkItem:output_type -> workbench.v1.ReplayWorkItemResponse
-	16, // 44: workbench.v1.WorkItemService.StartWorkItem:output_type -> workbench.v1.StartWorkItemResponse
-	18, // 45: workbench.v1.WorkItemService.AssignWorkItem:output_type -> workbench.v1.AssignWorkItemResponse
-	20, // 46: workbench.v1.WorkItemService.IgnoreWorkItem:output_type -> workbench.v1.IgnoreWorkItemResponse
-	22, // 47: workbench.v1.WorkItemService.UndoIgnoreWorkItem:output_type -> workbench.v1.UndoIgnoreWorkItemResponse
-	25, // 48: workbench.v1.WorkItemService.BulkWorkItems:output_type -> workbench.v1.BulkWorkItemsResponse
-	27, // 49: workbench.v1.WorkItemService.StartWaitingWorkItems:output_type -> workbench.v1.StartWaitingWorkItemsResponse
-	10, // 50: workbench.v1.WorkItemService.GetSessionHandoffs:output_type -> workbench.v1.GetSessionHandoffsResponse
-	40, // [40:51] is the sub-list for method output_type
-	29, // [29:40] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	30, // 4: workbench.v1.RoutingDecision.create:type_name -> workbench.v1.CreateOffer
+	31, // 5: workbench.v1.ListWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
+	1,  // 6: workbench.v1.ListWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
+	32, // 7: workbench.v1.ListWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
+	1,  // 8: workbench.v1.GetWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	2,  // 9: workbench.v1.GetWorkItemResponse.decisions:type_name -> workbench.v1.RoutingDecision
+	8,  // 10: workbench.v1.GetWorkItemResponse.sessions:type_name -> workbench.v1.WorkItemSession
+	29, // 11: workbench.v1.SessionHandoff.at:type_name -> google.protobuf.Timestamp
+	29, // 12: workbench.v1.WorkItemSession.started_at:type_name -> google.protobuf.Timestamp
+	29, // 13: workbench.v1.WorkItemSession.finished_at:type_name -> google.protobuf.Timestamp
+	7,  // 14: workbench.v1.WorkItemSession.handed_over:type_name -> workbench.v1.SessionHandoff
+	7,  // 15: workbench.v1.WorkItemSession.next:type_name -> workbench.v1.SessionHandoff
+	8,  // 16: workbench.v1.GetSessionHandoffsResponse.session:type_name -> workbench.v1.WorkItemSession
+	7,  // 17: workbench.v1.GetSessionHandoffsResponse.previous:type_name -> workbench.v1.SessionHandoff
+	7,  // 18: workbench.v1.GetSessionHandoffsResponse.next:type_name -> workbench.v1.SessionHandoff
+	31, // 19: workbench.v1.ListRoutingDecisionsRequest.page:type_name -> workbench.v1.PageRequest
+	2,  // 20: workbench.v1.ListRoutingDecisionsResponse.decisions:type_name -> workbench.v1.RoutingDecision
+	32, // 21: workbench.v1.ListRoutingDecisionsResponse.page:type_name -> workbench.v1.PageResponse
+	1,  // 22: workbench.v1.ReplayWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 23: workbench.v1.StartWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 24: workbench.v1.AssignWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 25: workbench.v1.IgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 26: workbench.v1.UndoIgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	0,  // 27: workbench.v1.BulkWorkItemsRequest.action:type_name -> workbench.v1.WorkItemAction
+	24, // 28: workbench.v1.BulkWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
+	24, // 29: workbench.v1.StartWaitingWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
+	3,  // 30: workbench.v1.WorkItemService.ListWorkItems:input_type -> workbench.v1.ListWorkItemsRequest
+	5,  // 31: workbench.v1.WorkItemService.GetWorkItem:input_type -> workbench.v1.GetWorkItemRequest
+	11, // 32: workbench.v1.WorkItemService.ListRoutingDecisions:input_type -> workbench.v1.ListRoutingDecisionsRequest
+	13, // 33: workbench.v1.WorkItemService.ReplayWorkItem:input_type -> workbench.v1.ReplayWorkItemRequest
+	15, // 34: workbench.v1.WorkItemService.StartWorkItem:input_type -> workbench.v1.StartWorkItemRequest
+	17, // 35: workbench.v1.WorkItemService.AssignWorkItem:input_type -> workbench.v1.AssignWorkItemRequest
+	19, // 36: workbench.v1.WorkItemService.IgnoreWorkItem:input_type -> workbench.v1.IgnoreWorkItemRequest
+	21, // 37: workbench.v1.WorkItemService.UndoIgnoreWorkItem:input_type -> workbench.v1.UndoIgnoreWorkItemRequest
+	23, // 38: workbench.v1.WorkItemService.BulkWorkItems:input_type -> workbench.v1.BulkWorkItemsRequest
+	26, // 39: workbench.v1.WorkItemService.StartWaitingWorkItems:input_type -> workbench.v1.StartWaitingWorkItemsRequest
+	9,  // 40: workbench.v1.WorkItemService.GetSessionHandoffs:input_type -> workbench.v1.GetSessionHandoffsRequest
+	4,  // 41: workbench.v1.WorkItemService.ListWorkItems:output_type -> workbench.v1.ListWorkItemsResponse
+	6,  // 42: workbench.v1.WorkItemService.GetWorkItem:output_type -> workbench.v1.GetWorkItemResponse
+	12, // 43: workbench.v1.WorkItemService.ListRoutingDecisions:output_type -> workbench.v1.ListRoutingDecisionsResponse
+	14, // 44: workbench.v1.WorkItemService.ReplayWorkItem:output_type -> workbench.v1.ReplayWorkItemResponse
+	16, // 45: workbench.v1.WorkItemService.StartWorkItem:output_type -> workbench.v1.StartWorkItemResponse
+	18, // 46: workbench.v1.WorkItemService.AssignWorkItem:output_type -> workbench.v1.AssignWorkItemResponse
+	20, // 47: workbench.v1.WorkItemService.IgnoreWorkItem:output_type -> workbench.v1.IgnoreWorkItemResponse
+	22, // 48: workbench.v1.WorkItemService.UndoIgnoreWorkItem:output_type -> workbench.v1.UndoIgnoreWorkItemResponse
+	25, // 49: workbench.v1.WorkItemService.BulkWorkItems:output_type -> workbench.v1.BulkWorkItemsResponse
+	27, // 50: workbench.v1.WorkItemService.StartWaitingWorkItems:output_type -> workbench.v1.StartWaitingWorkItemsResponse
+	10, // 51: workbench.v1.WorkItemService.GetSessionHandoffs:output_type -> workbench.v1.GetSessionHandoffsResponse
+	41, // [41:52] is the sub-list for method output_type
+	30, // [30:41] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_ingest_proto_init() }

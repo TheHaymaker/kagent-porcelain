@@ -7,6 +7,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 )
 
@@ -14,7 +15,16 @@ var readinessStatusToProto = map[readiness.Status]wb.ReadinessStatus{readiness.R
 	readiness.NeedsYou: wb.ReadinessStatus_READINESS_STATUS_NEEDS_YOU, readiness.Optional: wb.ReadinessStatus_READINESS_STATUS_OPTIONAL}
 
 var readinessKindToProto = map[string]wb.ReadinessKind{readiness.KindIntegration: wb.ReadinessKind_READINESS_KIND_INTEGRATION,
-	readiness.KindCrew: wb.ReadinessKind_READINESS_KIND_CREW, readiness.KindBot: wb.ReadinessKind_READINESS_KIND_BOT}
+	readiness.KindCrew: wb.ReadinessKind_READINESS_KIND_CREW, readiness.KindBot: wb.ReadinessKind_READINESS_KIND_BOT,
+	readiness.KindRules: wb.ReadinessKind_READINESS_KIND_ROUTING_RULES}
+
+// checkOffer is a check's Create offer for the caller, nil when it has none.
+func (s *Server) checkOffer(ctx context.Context, c readiness.Check) *wb.CreateOffer {
+	if c.Create == nil {
+		return nil
+	}
+	return s.offer(ctx, autocreate.Target{Crew: c.Create.Crew, Bot: c.Create.Bot, Rule: c.Create.Rule})
+}
 
 // GetReadiness implements ReadinessService. The caller must be able to see
 // the subject, exactly as through its own service: an integration or a
@@ -59,8 +69,12 @@ func (s *Server) GetReadiness(ctx context.Context, req *wb.GetReadinessRequest) 
 			return nil, botErr(berr)
 		}
 		checks, err = s.Readiness.Bot(ctx, b.ID, s.seesCrew(ctx, b.CrewID))
+	case wb.ReadinessKind_READINESS_KIND_ROUTING_RULES:
+		// The rules live in Git and are everyone's to read; Create is
+		// still offered only to those who may press it.
+		checks, err = s.Readiness.RoutingRules(ctx)
 	default:
-		return nil, status.Error(codes.InvalidArgument, "kind must be integration, crew or bot")
+		return nil, status.Error(codes.InvalidArgument, "kind must be integration, crew, bot or routing rules")
 	}
 	if err != nil {
 		return nil, toStatus(err)
@@ -69,7 +83,7 @@ func (s *Server) GetReadiness(ctx context.Context, req *wb.GetReadinessRequest) 
 	for _, c := range checks {
 		out.Checks = append(out.Checks, &wb.ReadinessCheck{Code: c.Code, Status: readinessStatusToProto[c.Status], Message: c.Message,
 			Fix: &wb.ReadinessFix{Label: c.Fix.Label, Link: c.Fix.Link}, SubjectKind: readinessKindToProto[c.SubjectKind],
-			SubjectId: c.SubjectID, SubjectName: c.SubjectName})
+			SubjectId: c.SubjectID, SubjectName: c.SubjectName, Create: s.checkOffer(ctx, c)})
 	}
 	return out, nil
 }

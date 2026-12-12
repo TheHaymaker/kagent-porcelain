@@ -35,6 +35,7 @@ const (
 	CrewService_UnshareSessionFromCrew_FullMethodName = "/workbench.v1.CrewService/UnshareSessionFromCrew"
 	CrewService_ListCrewSessions_FullMethodName       = "/workbench.v1.CrewService/ListCrewSessions"
 	CrewService_SteerCrewSession_FullMethodName       = "/workbench.v1.CrewService/SteerCrewSession"
+	CrewService_CreateMissing_FullMethodName          = "/workbench.v1.CrewService/CreateMissing"
 )
 
 // CrewServiceClient is the client API for CrewService service.
@@ -79,6 +80,18 @@ type CrewServiceClient interface {
 	// records the session's creator as the principal and the member as the
 	// actor; Workbench's audit records both.
 	SteerCrewSession(ctx context.Context, in *SteerCrewSessionRequest, opts ...grpc.CallOption) (*SteerCrewSessionResponse, error)
+	// CreateMissing makes a crew or bot that a routing rule, a handoff or an
+	// integration names but Workbench does not have, from the standard
+	// templates (P1.24): the Create button on a readiness check or a waiting
+	// work item. A new crew is provisioned as CreateCrew does, owned by the
+	// caller (Platform admins own the Platform crew), on the server's
+	// default budget for created crews; only platform engineers create
+	// crews. A missing bot is added by the crew's maintainers or a platform
+	// engineer. With work_item_id, the crew and bot are the item's latest
+	// routing decision's, and the item is then routed again under the
+	// current rules and started. An unknown template is refused with
+	// FAILED_PRECONDITION.
+	CreateMissing(ctx context.Context, in *CreateMissingRequest, opts ...grpc.CallOption) (*CreateMissingResponse, error)
 }
 
 type crewServiceClient struct {
@@ -249,6 +262,16 @@ func (c *crewServiceClient) SteerCrewSession(ctx context.Context, in *SteerCrewS
 	return out, nil
 }
 
+func (c *crewServiceClient) CreateMissing(ctx context.Context, in *CreateMissingRequest, opts ...grpc.CallOption) (*CreateMissingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateMissingResponse)
+	err := c.cc.Invoke(ctx, CrewService_CreateMissing_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CrewServiceServer is the server API for CrewService service.
 // All implementations must embed UnimplementedCrewServiceServer
 // for forward compatibility.
@@ -291,6 +314,18 @@ type CrewServiceServer interface {
 	// records the session's creator as the principal and the member as the
 	// actor; Workbench's audit records both.
 	SteerCrewSession(context.Context, *SteerCrewSessionRequest) (*SteerCrewSessionResponse, error)
+	// CreateMissing makes a crew or bot that a routing rule, a handoff or an
+	// integration names but Workbench does not have, from the standard
+	// templates (P1.24): the Create button on a readiness check or a waiting
+	// work item. A new crew is provisioned as CreateCrew does, owned by the
+	// caller (Platform admins own the Platform crew), on the server's
+	// default budget for created crews; only platform engineers create
+	// crews. A missing bot is added by the crew's maintainers or a platform
+	// engineer. With work_item_id, the crew and bot are the item's latest
+	// routing decision's, and the item is then routed again under the
+	// current rules and started. An unknown template is refused with
+	// FAILED_PRECONDITION.
+	CreateMissing(context.Context, *CreateMissingRequest) (*CreateMissingResponse, error)
 	mustEmbedUnimplementedCrewServiceServer()
 }
 
@@ -348,6 +383,9 @@ func (UnimplementedCrewServiceServer) ListCrewSessions(context.Context, *ListCre
 }
 func (UnimplementedCrewServiceServer) SteerCrewSession(context.Context, *SteerCrewSessionRequest) (*SteerCrewSessionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SteerCrewSession not implemented")
+}
+func (UnimplementedCrewServiceServer) CreateMissing(context.Context, *CreateMissingRequest) (*CreateMissingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateMissing not implemented")
 }
 func (UnimplementedCrewServiceServer) mustEmbedUnimplementedCrewServiceServer() {}
 func (UnimplementedCrewServiceServer) testEmbeddedByValue()                     {}
@@ -658,6 +696,24 @@ func _CrewService_SteerCrewSession_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CrewService_CreateMissing_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateMissingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CrewServiceServer).CreateMissing(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CrewService_CreateMissing_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CrewServiceServer).CreateMissing(ctx, req.(*CreateMissingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CrewService_ServiceDesc is the grpc.ServiceDesc for CrewService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -728,6 +784,10 @@ var CrewService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SteerCrewSession",
 			Handler:    _CrewService_SteerCrewSession_Handler,
+		},
+		{
+			MethodName: "CreateMissing",
+			Handler:    _CrewService_CreateMissing_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

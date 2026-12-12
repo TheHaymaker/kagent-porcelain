@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { AlertTriangle, CheckCircle2, Circle } from "lucide-react";
 import { api } from "@/api/clients";
+import { CreatePrompt } from "@/crews/CreatePrompt";
 import { useRpc } from "@/api/useRpc";
 import { ReadinessStatus, type ReadinessCheck, type ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { isNotSetUp } from "@/integrations/logic";
@@ -44,8 +45,8 @@ export function ReadinessPanel({ kind, id, here }: { kind: ReadinessKind; id: st
         <div key={g.key} className="readiness-group">
           {g.title && <p className="detail-label">{g.title}</p>}
           <ul className="readiness-list">
-            {g.checks.map((c) => (
-              <CheckLine key={c.code} check={c} here={here} />
+            {g.checks.map((c, i) => (
+              <CheckLine key={`${c.code}:${i}`} check={c} here={here} onCreated={res.reload} />
             ))}
           </ul>
         </div>
@@ -77,9 +78,21 @@ export function ReadinessPanel({ kind, id, here }: { kind: ReadinessKind; id: st
   );
 }
 
-function CheckLine({ check: c, here }: { check: ReadinessCheck; here: string }) {
+function CheckLine({ check: c, here, onCreated }: { check: ReadinessCheck; here: string; onCreated: () => void }) {
   const Icon = ICON[c.status];
   const link = c.fix?.link;
+  if (c.create && c.status !== ReadinessStatus.READY) {
+    return (
+      <li className={`readiness-line readiness-${READINESS_STATUS_TONE[c.status]}`} data-code={c.code}>
+        <Icon size={16} aria-hidden />
+        <div className="readiness-text">
+          <span>{c.message}</span>
+          <CreatePrompt offer={c.create} onCreated={onCreated} />
+        </div>
+        <Badge tone={READINESS_STATUS_TONE[c.status]}>{READINESS_STATUS_LABEL[c.status]}</Badge>
+      </li>
+    );
+  }
   return (
     <li className={`readiness-line readiness-${READINESS_STATUS_TONE[c.status]}`} data-code={c.code}>
       <Icon size={16} aria-hidden />

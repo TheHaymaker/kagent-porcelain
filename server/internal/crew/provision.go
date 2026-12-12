@@ -147,6 +147,9 @@ type Provisioner struct {
 	// Bots, when set, copies into every crew's namespace what the bot pack
 	// (agents/bots) needs there besides Model.
 	Bots *BotPrerequisites
+	// Credentials, when set, lets each crew's agents use their namespace's
+	// Secrets (the gateway key) through Substrate's credential provider.
+	Credentials CredentialAccess
 }
 
 // BotPrerequisites are the platform objects the bot pack (agents/bots)
@@ -233,6 +236,9 @@ func (p *Provisioner) Plan(c store.Crew) []string {
 			steps = append(steps, "Point ModelConfig "+c.Namespace+"/"+p.Model.Name+" at the model gateway with that key")
 		}
 	}
+	if p.Credentials != nil {
+		steps = append(steps, "Let "+c.Namespace+"'s agents use its Secrets through Substrate's credential provider, restarting the provider if its policy changes")
+	}
 	if b := p.Bots; b != nil {
 		servers := strings.Join(b.Servers, ", ")
 		if len(b.OptionalServers) > 0 {
@@ -278,6 +284,7 @@ func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBud
 	if p.Keys != nil {
 		r.KeyRef = c.Namespace + "/" + KeySecret
 	}
+	r.Steps = append(r.Steps, p.SyncCredentials(ctx, []string{c.Namespace})...)
 	steps, err = p.SyncBots(ctx, c)
 	r.Steps = append(r.Steps, steps...)
 	if errors.Is(err, ErrPlatformIncomplete) {
@@ -286,6 +293,29 @@ func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBud
 		return r, fmt.Errorf("bot prerequisites: %w", err)
 	}
 	return r, nil
+}
+
+// SyncCredentials lets the namespaces' agents use their own Secrets through
+// Substrate's credential provider (CredentialAccess). It never fails a
+// provisioning run: a crew whose policy entry could not be written still
+// exists, its bots' model calls are refused until the entry is there, and
+// the step says so (deploy/gcp/up.sh crew-credentials writes it too).
+func (p *Provisioner) SyncCredentials(ctx context.Context, namespaces []string) []string {
+	if p == nil || p.Credentials == nil || len(namespaces) == 0 {
+		return nil
+	}
+	which := strings.Join(namespaces, ", ")
+	changed, err := p.Credentials.Allow(ctx, namespaces)
+	switch {
+	case errors.Is(err, ErrNoCredentialProvider):
+		return []string{"Credential provider policy skipped: Substrate is not installed"}
+	case err != nil:
+		return []string{"Not yet: the credential provider's policy does not list " + which + " (" + err.Error() +
+			"); its bots' model calls are refused until it does. The reconciler retries, or run up.sh crew-credentials"}
+	case changed:
+		return []string{"Credential provider policy now lets " + which + " use its own Secrets; the provider was restarted"}
+	}
+	return []string{"Credential provider policy already lets " + which + " use its own Secrets"}
 }
 
 // SyncBots copies the bot pack's prerequisites (BotPrerequisites) from the

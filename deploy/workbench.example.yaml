@@ -78,6 +78,20 @@ crews:
   # A crew without a budget of its own may spend this much a month; omit
   # to leave such crews uncapped.
   defaultMonthlyBudgetCents: 2000
+  # A crew Workbench creates when someone presses Create for a crew a
+  # routing rule names (P1.24) gets this monthly budget; a platform
+  # engineer raises it on the crew page. Default 2000 ($20). The
+  # environment variable WORKBENCH_CREATED_CREW_BUDGET_CENTS overrides it.
+  createdCrewBudgetCents: 2000
+  # Provisioning adds each crew's namespace to Substrate's credential
+  # provider policy (ConfigMap k8s-credential-provider-namespace-policy in
+  # ate-system) and restarts the provider when it changed, as up.sh
+  # crew-credentials does; the chart's crews.credentialProvider grants it.
+  # Skipped where Substrate is not installed. These are the defaults.
+  credentialProvider:
+    namespace: ate-system
+    configMap: k8s-credential-provider-namespace-policy
+    deployment: k8s-credential-provider
   # Every crew's namespace gets a copy of what the bot pack (agents/bots)
   # needs from kagent's: the Harness kagent-default, the WorkerPool it runs
   # on, and the RemoteMCPServers workbench-api, gitlab-mcp, build-mcp and,
