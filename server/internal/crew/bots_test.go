@@ -83,6 +83,11 @@ func TestBotPrerequisitesCopied(t *testing.T) {
 		if !ok || got.Spec["url"] != "http://"+s+".workbench-tools.svc.cluster.local:8080/mcp" {
 			t.Fatalf("%s: %+v", s, got)
 		}
+		// Each copy tells its tool server which crew calls (P1.30), so a
+		// GitLab comment's footer names the crew instead of "unknown".
+		if h, _ := got.Spec["headersFrom"].([]any); len(h) != 1 || h[0].(map[string]any)["name"] != CrewHeader || h[0].(map[string]any)["value"] != c.Slug {
+			t.Fatalf("%s: the crew header: %+v", s, got.Spec)
+		}
 	}
 	if got, _ := r.kube.Object(RemoteMCPServerGVK, "crew-payments", "gitlab-mcp"); got.Spec["url"] != "http://own-gitlab/mcp" {
 		t.Fatalf("a hand-made server is kept: %+v", got)
@@ -247,5 +252,26 @@ func TestKubeCopiesObjects(t *testing.T) {
 	// The selector labels kagent's ActorTemplates need come back too.
 	if l := wp.GetLabels(); l["kagent.dev/worker-pool-namespace"] != "crew-payments" || l["kagent.dev/worker-pool-name"] != "kagent-default" {
 		t.Fatalf("selector labels %+v", l)
+	}
+}
+
+// The crew header joins the platform server's headers, replacing a value
+// it had for it, and keeps the rest (workbench-api's Authorization
+// placeholder).
+func TestWithCrewHeader(t *testing.T) {
+	spec := map[string]any{"url": "http://workbench/mcp", "headersFrom": []any{
+		map[string]any{"name": "Authorization", "value": "Bearer kagent-credential-injected"},
+		map[string]any{"name": "x-workbench-crew", "value": "platform"},
+	}}
+	got := WithCrewHeader(spec, "payments")["headersFrom"].([]any)
+	if len(got) != 2 || got[0].(map[string]any)["name"] != "Authorization" ||
+		got[1].(map[string]any)["name"] != CrewHeader || got[1].(map[string]any)["value"] != "payments" {
+		t.Fatalf("%+v", got)
+	}
+	if again := WithCrewHeader(spec, "payments")["headersFrom"].([]any); len(again) != 2 {
+		t.Fatalf("idempotent: %+v", again)
+	}
+	if WithCrewHeader(nil, "payments") != nil {
+		t.Fatal("nil spec")
 	}
 }

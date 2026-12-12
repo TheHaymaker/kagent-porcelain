@@ -17,14 +17,16 @@ import (
 )
 
 type headerRT struct {
-	base   http.RoundTripper
-	userID string
+	base    http.RoundTripper
+	headers map[string]string
 }
 
 func (h headerRT) RoundTrip(r *http.Request) (*http.Response, error) {
 	r = r.Clone(r.Context())
-	if h.userID != "" {
-		r.Header.Set(mcpx.UserIDHeader, h.userID)
+	for k, v := range h.headers {
+		if v != "" {
+			r.Header.Set(k, v)
+		}
 	}
 	return h.base.RoundTrip(r)
 }
@@ -33,12 +35,19 @@ func (h headerRT) RoundTrip(r *http.Request) (*http.Response, error) {
 // session that sends X-User-Id: userID (omitted when empty).
 func Connect(t testing.TB, s *mcpx.Server, userID string) *mcp.ClientSession {
 	t.Helper()
+	return ConnectWith(t, s, map[string]string{mcpx.UserIDHeader: userID})
+}
+
+// ConnectWith is Connect sending the given request headers (empty values
+// are omitted), e.g. mcpx.CrewHeader as a crew's RemoteMCPServer sets it.
+func ConnectWith(t testing.TB, s *mcpx.Server, headers map[string]string) *mcp.ClientSession {
+	t.Helper()
 	ts := httptest.NewServer(s.HTTPHandler())
 	t.Cleanup(ts.Close)
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 	tr := &mcp.StreamableClientTransport{
 		Endpoint:             ts.URL + "/mcp",
-		HTTPClient:           &http.Client{Transport: headerRT{base: http.DefaultTransport, userID: userID}},
+		HTTPClient:           &http.Client{Transport: headerRT{base: http.DefaultTransport, headers: headers}},
 		MaxRetries:           -1,
 		DisableStandaloneSSE: true,
 	}

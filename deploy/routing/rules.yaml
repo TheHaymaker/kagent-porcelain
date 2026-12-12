@@ -29,6 +29,11 @@
 # stays with the crew that holds that issue: the rule below still picks the
 # bot (mr-reviewer, ci-watcher), and that crew runs it if it has the bot
 # active. Otherwise the rule's crew does.
+# That includes the CI watcher's own fix branches (bot/ci-watcher/<issue>-...;
+# gitlab-mcp refuses other names under bot/). A merge request event whose
+# head commit the bot it would go to has already reviewed (an edit, a label)
+# is recorded as ignored, "no new commits since the last review", and starts
+# nothing; opening and reopening are always reviewed.
 #
 # Comments on merge requests (source gitlab, kind comment) are not routed
 # by these rules: a person's comment on a bot's own branch goes to that bot
@@ -81,13 +86,6 @@ rules:
     bot: triage
     crew: platform
 
-  - name: payments-alerts
-    match:
-      source: [cloudmonitoring, grafana]
-      label: "team=payments"
-    bot: oncall-investigator
-    crew: payments
-
   - name: alerts
     match:
       kind: alert
@@ -99,7 +97,7 @@ rules:
     match:
       source: teams
       label: "@platform"
-    bot: concierge
+    bot: triage
     crew: platform
 
 # Work no rule matches. unrouted (the default) keeps it visible in the work

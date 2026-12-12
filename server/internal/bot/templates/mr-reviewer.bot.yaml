@@ -27,7 +27,7 @@ spec:
   memoryScope: crew
   toolGrants:
     - server: workbench-api
-      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff]
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff, workbench_reply_to_work_item]
     - server: gitlab-mcp
       tools:
         - gitlab_get_project

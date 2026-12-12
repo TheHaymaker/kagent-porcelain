@@ -50,11 +50,15 @@ type Attribution struct {
 	Trigger string
 }
 
-// Line is the sentence appended to every message.
+// Line is the sentence appended to every message: "Posted via Workbench by
+// <bot> for crew <crew>", then who directed it or what started it. It
+// starts as gitlab-mcp's comment footer does, so a reader sees one form
+// whichever way a bot posted, and ingestion's PostedByWorkbench knows both
+// (and the older "Posted by Workbench bot …") as Workbench's own.
 func (a Attribution) Line() string {
-	bot := "Workbench bot " + a.Bot
+	bot := "Posted via Workbench by " + a.Bot
 	if a.Crew != "" {
-		bot += " (crew " + a.Crew + ")"
+		bot += " for crew " + a.Crew
 	}
 	switch {
 	case a.PersonID != "":
@@ -62,11 +66,11 @@ func (a Attribution) Line() string {
 		if who == "" {
 			who = a.PersonID
 		}
-		return "Posted by " + bot + ", directed by " + who + "."
+		return bot + ", directed by " + who + "."
 	case a.Trigger != "":
-		return "Posted by " + bot + ", acting on its own on: " + a.Trigger + ". No person directed this."
+		return bot + ", acting on its own on: " + a.Trigger + ". No person directed this."
 	}
-	return "Posted by " + bot + ", acting on its own. No person directed this."
+	return bot + ", acting on its own. No person directed this."
 }
 
 // Target addresses a reply in the source's terms. Keys by source:
@@ -160,11 +164,28 @@ func (w *Writer) Write(ctx context.Context, m Message) (string, error) {
 	}
 	var ref string
 	a, via, err := w.adapter(ctx, m)
+	corrected := ""
 	if err == nil {
+		if r, ok := a.(PipelineReader); ok && ClaimsChecksPassed(m.Body) {
+			// The bot says checks passed: Workbench reads the pipeline
+			// itself, and the claim stands only if it succeeded (P1.30).
+			p, ok, perr := r.HeadPipeline(ctx, m.Target.Ref, m.Body)
+			if ok {
+				if body := CorrectChecksClaims(m.Body, p, perr); body != m.Body {
+					m.Body, corrected = body, p.String()
+					if perr != nil {
+						corrected = "unconfirmed: " + perr.Error()
+					}
+				}
+			}
+		}
 		ref, err = a.Post(ctx, m.Target.Ref, Compose(m))
 	}
 	ev := store.AuditEvent{ActorID: BotPrincipal(cmp.Or(m.By.BotID, m.By.Bot)), OnBehalfOfID: m.By.PersonID, SessionID: m.SessionID, Surface: m.Target.Source,
 		Detail: map[string]any{"workItemId": m.WorkItemID, "crew": m.By.Crew, "target": m.Target.Ref, "attribution": m.By.Line(), "credential": via}}
+	if corrected != "" {
+		ev.Detail["checksCorrected"] = corrected
+	}
 	if err != nil {
 		ev.Type, ev.Summary = Failed, fmt.Sprintf("%s could not reply on %s", m.By.Bot, m.Target.Source)
 		ev.Detail["error"] = err.Error()

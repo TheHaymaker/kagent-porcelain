@@ -149,14 +149,14 @@ the group. Writes then use the numeric id.
 | `gitlab_list_branches` | branches with `next_page` pagination (max 100/page) | yes | no | yes | no | no |
 | `gitlab_list_files` | file paths at a ref, recursive, optionally under a directory, paginated | yes | no | yes | no | no |
 | `gitlab_get_file` | one text file at a ref (≤256 KiB; binary refused) | yes | no | yes | no | no |
-| `gitlab_create_branch` | branch from ref (default: default branch) | no | no | no | no | no |
+| `gitlab_create_branch` | branch from ref (default: default branch); a name under `bot/` must be `bot/<bot>/<issue>-<short-name>` (and `<bot>` the caller's `X-Workbench-Bot` when sent), as must a branch `gitlab_commit_files` creates with `start_branch` | no | no | no | no | no |
 | `gitlab_commit_files` | one commit with ≤100 create/update/delete/move actions, ≤5 MiB; text or base64; appends `Workbench-Requester` trailer | no | yes | no | no | no |
 | `gitlab_restore_from_template` | puts ≤20 files (≤4 MiB) back as the project's template has them, in one commit; the template is the project the app was forked from and must be in the template group; for lockfiles and build files an agent cannot regenerate | no | yes | no | no | no |
 | `gitlab_create_merge_request` | MR within the same project (`target_project_id` pinned, never the template upstream); optional draft | no | no | no | no | no |
 | `gitlab_create_draft_merge_request` | as `gitlab_create_merge_request`, but always a draft (no switch); `issue_iid` adds `Closes #<iid>`. Bots are granted this one, never the other (ADR 0021, autonomy dial) | no | no | no | no | no |
 | `gitlab_list_merge_requests` | the project's merge requests (state, branches, search), newest activity first, paginated | yes | no | yes | no | no |
 | `gitlab_get_merge_request` | one merge request: description, draft state, head pipeline, labels; with `include_diffs`, ≤50 file diffs (≤32 KiB each, ≤256 KiB in all) | yes | no | yes | no | no |
-| `gitlab_comment_merge_request` | adds a comment (≤20,000 bytes) with a "Posted via Workbench for …" line; never approves or merges | no | no | no | no | no |
+| `gitlab_comment_merge_request` | adds a comment (≤20,000 bytes) ending "Posted via Workbench by <bot> for crew <crew>" (from `X-Workbench-Bot`/`X-Workbench-Crew`; "for <requester>" when only `X-User-Id` is sent); a claim that checks passed is checked against the latest pipeline on the MR's head commit and struck through with the real state unless it succeeded; never approves or merges | no | no | no | no | no |
 | `gitlab_mark_merge_request_ready` | removes the draft marker from a merge request Workbench opened for the same requester (author is the token's user, description has the "Opened via Workbench for" line), only once its head pipeline succeeded; never merges | no | no | yes | no | no |
 | `gitlab_get_pipeline_status` | latest pipeline for a ref (or by id) + ≤50 jobs with failure reasons | yes | no | yes | no | no |
 
@@ -511,6 +511,14 @@ Set it to `"true"` once identity is forwarded.
 An alternative is a per-user or per-app RemoteMCPServer whose `headersFrom`
 holds a literal `X-User-Id` value set by Workbench. kagent allows that for
 literal headers; credential-injection rules apply only to Secret-backed ones.
+
+Workbench does that for the crew: its copy of each RemoteMCPServer in a
+crew's namespace (server/internal/crew, `WithCrewHeader`) sends a literal
+`X-Workbench-Crew: <crew slug>`, so every call from that crew's bots says
+which crew it is for. The servers log it with `crew` (and `bot`, from
+`X-Workbench-Bot` when a caller sends it) and gitlab-mcp names them in its
+comment footer. Like `X-User-Id` they are asserted by the caller:
+attribution and naming checks only, never authorization.
 
 ## Tests
 
