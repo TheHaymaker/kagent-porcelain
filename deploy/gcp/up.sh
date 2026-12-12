@@ -2346,7 +2346,9 @@ for m in get("/merge_requests?state=opened&order_by=created_at&sort=desc&per_pag
           m["created_at"][:16], m["source_branch"], (m.get("head_pipeline") or {}).get("status", "-")))
     for n in get("/merge_requests/%s/notes?sort=asc&per_page=20" % m["iid"]):
         if not n.get("system"):
-            print("    note by %s %s: %s" % (n["author"]["username"], n["created_at"][11:16], " ".join(n["body"].split())[:200]))
+            print("    note by %s %s:" % (n["author"]["username"], n["created_at"][11:16]))
+            for line in n["body"][:6000].splitlines():
+                print("      " + line)
 PY2
   fi
 }
