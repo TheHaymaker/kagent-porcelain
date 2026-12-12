@@ -950,6 +950,22 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 }
 .pill:hover { background: var(--surface-2); }
 .pill[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--surface); }
+/* Save bar and expandable rows (P2.23) */
+.save-bar {
+  position: sticky; bottom: var(--space-4); z-index: 10; display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+.save-bar-count { flex: 1; font-size: var(--text-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.expandable { border-bottom: 1px solid var(--border); }
+.expandable-summary {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3);
+  border: 0; background: none; text-align: left; cursor: pointer; color: var(--text);
+}
+.expandable-summary:hover { background: var(--surface-2); }
+.expandable-title { flex: 1; min-width: 0; }
+.expandable.is-open > .expandable-summary .chev { transform: rotate(90deg); }
+.expandable-body { padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 24px); }
 .pill-count { font-size: var(--text-xs); color: inherit; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .stat-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .stat-card { padding: 14px var(--space-4); display: grid; gap: 2px; }
