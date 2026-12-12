@@ -501,6 +501,7 @@ function seedOps(ops: OpsWorld, world: World): void {
         triggers: ["gitlab-pipeline-failed"],
         memoryScope: "crew",
         lessons: ["les_go_flaky_time", "les_payments_float"],
+        autonomy: "draft",
         heartbeat: { seconds: 900, watcher: "gitlab_pipeline", config: { project: "payments/payments-api", ref: "main" } },
         toolGrants: {
           "gitlab-mcp": ["gitlab_get_pipeline", "gitlab_get_job_log", "gitlab_create_branch", "gitlab_commit_files", "gitlab_create_merge_request"],
@@ -544,6 +545,7 @@ function seedOps(ops: OpsWorld, world: World): void {
         goal: "Keep the finance apps' dependencies current: bump patch and minor versions every week, run the checks, and open one merge request per app.",
         agent: "crew-finance-apps/dependency-maintainer",
         model: "claude-haiku",
+        autonomy: "draft",
         schedules: [{ name: "weekly-bumps", cron: "0 6 * * 1", timeZone: "Europe/London", prompt: "Check every finance app for outdated dependencies and open merge requests." }],
         toolGrants: {
           "gitlab-mcp": ["gitlab_get_file", "gitlab_create_branch", "gitlab_commit_files", "gitlab_create_merge_request"],
@@ -881,7 +883,153 @@ function seedOps(ops: OpsWorld, world: World): void {
   audit(40, "work.task.failed", "“Try the summary email in preview” failed its Verifier check", person("agent:workbench/verifier", "workbench-verifier (agent)", ""), { onBehalfOf: ME, appId: "app_invoice", sessionId: sInvVerify });
   audit(48, "bot.run.started", "ci-watcher started on pipeline #48213", botActor("ci-watcher"), { onBehalfOf: SAM, sessionId: sCi });
   audit(95, "bot.change.requested", "dependency-maintainer asked to add jira_create_issue", botActor("dependency-maintainer"), { onBehalfOf: ME, approvalId: "apr_bot_deps_tools" });
+  seedFactory(ops, run, bot, botRun, item);
   world.audit.sort((a, b) => Number(b.time?.seconds ?? 0n) - Number(a.time?.seconds ?? 0n));
+}
+
+/**
+ * Finance Systems as a small software factory (ADR 0021): Triage hands
+ * issues from finance/invoice-reminders to the Implementer or the Docs
+ * writer, leaves product questions for a person and sets duplicates aside.
+ */
+function seedFactory(
+  ops: OpsWorld,
+  run: (title: string, ask: string, reply: string) => string,
+  bot: (init: Partial<Omit<Bot, "$typeName">> & { id: string; name: string; spec: BotSpec }) => Bot,
+  botRun: (botId: string, minutesAgo: number, trigger: BotRunTrigger, ref: string, summary: string, outcome: BotRunOutcome, cents: number, sessionId?: string) => BotRun,
+  item: (init: Partial<Omit<WorkItem, "$typeName">> & { id: string; minutesAgo: number; raw: JsonObject }) => WorkItem,
+): void {
+  const FIN = "crew_finance";
+  const IG = "int_fin_gitlab";
+  const PROJECT = "acme/finance/invoice-reminders";
+  const issue = (iid: number) => `https://gitlab.com/${PROJECT}/-/issues/${iid}`;
+  const read = ["gitlab_get_project", "gitlab_list_files", "gitlab_get_file"];
+  const mr = ["gitlab_list_merge_requests", "gitlab_get_merge_request", "gitlab_comment_merge_request"];
+
+  const sTriage = run("triage: #41", "New issue #41 on finance/invoice-reminders: Let customers pick the reminder language.", "A small feature in the reminder emails: handing it to the Implementer.");
+  const sImpl = run("implementer: #41", "Triage handed you #41: Let customers pick the reminder language.", "Opened draft merge request !58 with a language setting per customer and a test per template. Checks are running.");
+  const sDocs = run("docs-writer: #38", "Triage handed you #38: README setup skips the SMTP settings.", "Posted the missing SMTP section as a suggestion on the issue.");
+
+  ops.bots.push(
+    bot({
+      id: "bot_fin_triage",
+      name: "triage",
+      crewId: FIN,
+      status: BotStatus.ACTIVE,
+      owner: ME,
+      lastRunAt: ago(30),
+      lastChangeAt: ago(60 * 24 * 2),
+      spec: spec({
+        displayName: "Triage",
+        goal: "Read each new item that reaches the crew, decide which of the crew's bots should take it, and hand it to that bot with a one-line reason.",
+        agent: "crew-finance-systems/triage",
+        memoryScope: "crew",
+        autonomy: "suggest",
+        handoff: true,
+      }),
+    }),
+    bot({
+      id: "bot_fin_impl",
+      name: "implementer",
+      crewId: FIN,
+      status: BotStatus.ACTIVE,
+      owner: ME,
+      version: 2,
+      lastRunAt: ago(28),
+      lastChangeAt: ago(60 * 24 * 2),
+      spec: spec({
+        displayName: "Implementer",
+        goal: "Turn each issue handed to you into a change: small work as a draft merge request that links the issue, with the checks run; big work as a goal on the board.",
+        agent: "crew-finance-systems/implementer",
+        memoryScope: "crew",
+        autonomy: "draft",
+        lessons: ["les_uv", "les_sender"],
+        toolGrants: {
+          "gitlab-mcp": [...read, "gitlab_list_branches", "gitlab_create_branch", "gitlab_commit_files", "gitlab_create_draft_merge_request", ...mr],
+          "build-mcp": ["build_run_checks", "build_get_status"],
+        },
+      }),
+    }),
+    bot({
+      id: "bot_fin_docs",
+      name: "docs-writer",
+      crewId: FIN,
+      status: BotStatus.ACTIVE,
+      owner: ME,
+      lastRunAt: ago(60 * 3),
+      lastChangeAt: ago(60 * 24 * 2),
+      spec: spec({
+        displayName: "Docs writer",
+        goal: "Keep the crew's documentation true to the code: say exactly what to add, fix or remove, and where.",
+        agent: "crew-finance-systems/docs-writer",
+        memoryScope: "crew",
+        autonomy: "suggest",
+        toolGrants: { "gitlab-mcp": [...read, ...mr] },
+      }),
+    }),
+  );
+
+  ops.runs.push(
+    botRun("bot_fin_impl", 28, BotRunTrigger.WORK_ITEM, "gitlab:issue:41", "#41 Let customers pick the reminder language: draft MR !58, checks running", BotRunOutcome.RUNNING, 74, sImpl),
+    botRun("bot_fin_impl", 60 * 24 * 2, BotRunTrigger.WORK_ITEM, "gitlab:issue:35", "#35 Reminder footer shows the wrong VAT number: checks failed twice on the PDF test; left for a person", BotRunOutcome.FAILED, 96),
+    botRun("bot_fin_impl", 60 * 24 * 5, BotRunTrigger.WORK_ITEM, "gitlab:issue:33", "#33 Put the invoice number in the reminder subject: MR !52, merged by a maintainer", BotRunOutcome.SUCCEEDED, 120),
+    botRun("bot_fin_impl", 60 * 24 * 8, BotRunTrigger.WORK_ITEM, "gitlab:issue:29", "#29 Send reminders in the customer's time zone: too big for one change, planned as a goal", BotRunOutcome.SUCCEEDED, 41),
+    botRun("bot_fin_docs", 60 * 3, BotRunTrigger.WORK_ITEM, "gitlab:issue:38", "#38 README setup skips the SMTP settings: suggestion posted on the issue", BotRunOutcome.SUCCEEDED, 12, sDocs),
+    botRun("bot_fin_triage", 30, BotRunTrigger.WORK_ITEM, "gitlab:issue:41", "Handed #41 to the Implementer", BotRunOutcome.SUCCEEDED, 3, sTriage),
+  );
+
+  const gl = (iid: number, title: string, minutesAgo: number, rest: Partial<Omit<WorkItem, "$typeName">>) =>
+    item({
+      id: `wi_fin_gl_${iid}`,
+      source: "gitlab",
+      kind: "issue",
+      state: "opened",
+      externalId: String(iid),
+      title,
+      links: [issue(iid)],
+      reporter: "Priya Shah",
+      project: PROJECT,
+      crewId: FIN,
+      integrationId: IG,
+      minutesAgo,
+      raw: { object_kind: "issue", object_attributes: { iid, title, action: "open" }, project: { path_with_namespace: PROJECT } },
+      ...rest,
+    });
+  ops.items.unshift(
+    item({
+      id: "wi_fin_mr_58",
+      source: "gitlab",
+      kind: "merge_request",
+      state: "open",
+      externalId: "58",
+      title: "!58 Draft: Let customers pick the reminder language",
+      links: [`https://gitlab.com/${PROJECT}/-/merge_requests/58`],
+      reporter: "implementer (bot)",
+      project: PROJECT,
+      crewId: FIN,
+      integrationId: IG,
+      bot: "implementer",
+      sessionId: sImpl,
+      status: "started",
+      minutesAgo: 20,
+      raw: { object_kind: "merge_request", object_attributes: { iid: 58, action: "open", draft: true, source_branch: "implementer/41-reminder-language" } },
+    }),
+    gl(41, "Let customers pick the reminder language", 32, { bot: "implementer", sessionId: sImpl, status: "started", labels: ["workbench"] }),
+    gl(38, "README setup skips the SMTP settings", 60 * 3 + 10, { bot: "docs-writer", sessionId: sDocs, status: "started", labels: ["workbench", "docs"] }),
+    gl(44, "Should reminders pause over public holidays?", 60 * 4, { status: "unrouted", labels: ["workbench"] }),
+    gl(36, "Reminder emails go out twice (same as #31)", 60 * 5, { status: "ignored", labels: ["workbench"] }),
+  );
+  const at = (minutesAgo: number, workItemId: string, rule: string, outcome: string, bot: string, code: string, reason: string) =>
+    create(RoutingDecisionSchema, { id: uuid(), workItemId, decidedAt: ago(minutesAgo), rulesVersion: "routes.yaml@7c41e2a", rule, outcome, bot, crewId: FIN, reason, code });
+  ops.decisions.push(
+    at(32, "wi_fin_gl_41", "issues-to-triage", "routed", "triage", "", "New issues on finance/invoice-reminders go to Triage."),
+    at(30, "wi_fin_gl_41", "handoff:triage", "routed", "implementer", "bot.handoff", "This is a small feature in the reminder emails"),
+    at(60 * 3 + 10, "wi_fin_gl_38", "issues-to-triage", "routed", "triage", "", "New issues on finance/invoice-reminders go to Triage."),
+    at(60 * 3 + 8, "wi_fin_gl_38", "handoff:triage", "routed", "docs-writer", "bot.handoff", "Docs only"),
+    at(60 * 4, "wi_fin_gl_44", "bot:triage", "unrouted", "", "bot.undecided", "Triage left it for a person: a product decision, not a code change. The crew's maintainers were told"),
+    at(60 * 5, "wi_fin_gl_36", "bot:triage", "ignored", "", "bot.ignore", "ignored by Triage: same request as #31, which is still open"),
+    at(20, "wi_fin_mr_58", "mr-opened-finance", "routed", "implementer", "", "A merge request from the Implementer's own branch: review comments go back to it."),
+  );
 }
 
 /** Who may act on a goal's tasks: the person it is for, or a platform engineer. */

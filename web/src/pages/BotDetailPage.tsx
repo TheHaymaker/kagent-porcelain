@@ -1,16 +1,18 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, Archive, Download, Pause, Pencil, Play, ShieldAlert } from "lucide-react";
+import { Archive, Download, Pause, Pencil, Play, ShieldAlert } from "lucide-react";
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { ApprovalState, InboxView } from "@/gen/workbench/v1/approvals_pb";
-import { BotStatus, type Bot, type GetBotResponse } from "@/gen/workbench/v1/bots_pb";
+import { BotStatus, type Bot, type BotRun, type GetBotResponse } from "@/gen/workbench/v1/bots_pb";
+import type { Crew } from "@/gen/workbench/v1/crews_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
-import { describeWorkSource, grantsOf, toolOptions, type Grant } from "@/bots/logic";
+import { DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
 import { ToolPicker } from "@/bots/ToolPicker";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
@@ -18,6 +20,8 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { JsonView } from "@/ui/JsonView";
+import { Meter } from "@/ui/Meter";
+import { RadioTiles } from "@/ui/RadioTiles";
 import { EmptyState, ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import {
@@ -34,6 +38,7 @@ import {
 } from "@/work/logic";
 import { describeCron } from "./SchedulesPage";
 
+/** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
   const { botId = "" } = useParams();
   const { me } = useAuth();
@@ -41,6 +46,9 @@ export function BotDetailPage() {
   const loaded = useRpc(async (signal) => api.bots.getBot({ id: botId }, { signal }), [botId], { pollMs: 20000 });
   const runs = useRpc(async (signal) => (await api.bots.listBotRuns({ botId, page: { pageSize: 50 } }, { signal })).runs, [botId], { pollMs: 20000 });
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
+  const templates = useRpc(async (signal) => api.bots.listBotTemplates({}, { signal }), []);
+  const crewId = loaded.data?.bot?.crewId ?? "";
+  const crewBots = useRpc(async (signal) => (await api.bots.listBots({ crewId, page: { pageSize: 200 } }, { signal })).bots, [crewId], { enabled: !!crewId });
   const changes = useRpc(
     async (signal) =>
       (await api.approvals.listInbox({ view: InboxView.UNSPECIFIED, page: { pageSize: 200 } }, { signal })).approvals.filter(
@@ -60,7 +68,11 @@ export function BotDetailPage() {
   const spec = b.spec;
   const canManage = abilities(me).platform || (!!me?.person?.id && b.owner?.id === me.person.id);
   const retired = b.status === BotStatus.RETIRED;
-  const crewName = crews.data?.find((c) => c.id === b.crewId)?.name ?? b.crewId;
+  const crew = crews.data?.find((c) => c.id === b.crewId);
+  const crewName = crew?.name ?? b.crewId;
+  // Who hands it work: the crew's active Triage (only Triage hands off, decision 12).
+  const handsOn = (crewBots.data ?? []).filter((x) => x.id !== b.id && x.status === BotStatus.ACTIVE && x.spec?.handoff);
+  const template = templateOf(b, templates.data?.templates ?? []);
   const totalCents = (runs.data ?? []).reduce((s, r) => s + r.costCents, 0n);
 
   const act = async (what: string, fn: () => Promise<{ bot?: Bot }>, done: string) => {
@@ -90,23 +102,24 @@ export function BotDetailPage() {
 
   return (
     <div className="page app-detail">
-      <Link to="/bots" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> All bots
-      </Link>
+      <nav aria-label="Breadcrumb" className="crumbs">
+        <Link to="/bots">Bots</Link>
+        <span aria-hidden>›</span>
+        {b.crewId ? <Link to={`/crews/${b.crewId}`}>{crewName}</Link> : <span>No crew</span>}
+      </nav>
       <header className="page-header">
-        <div className="app-detail-title">
-          <span className="app-icon app-icon-lg" aria-hidden>
-            {(spec?.displayName || b.name).slice(0, 1).toUpperCase()}
-          </span>
-          <div>
-            <h1>{spec?.displayName || b.name}</h1>
-            <p className="page-desc">
-              <code>{b.name}</code> · {crewName ? `${crewName} crew` : "no crew"} · owned by {personName(b.owner)}
-            </p>
-          </div>
+        <div>
+          <h1>{spec?.displayName || b.name}</h1>
+          <p className="page-desc">{spec?.goal || "No goal set."}</p>
+          <p className="small muted">
+            <code>{b.name}</code> · owned by {personName(b.owner)}
+          </p>
         </div>
         <div className="page-actions">
-          <Badge tone={BOT_STATUS_TONE[b.status]}>{BOT_STATUS_LABEL[b.status]}</Badge>
+          <Badge tone={BOT_STATUS_TONE[b.status]}>
+            {BOT_STATUS_LABEL[b.status]}
+            {template && ` · from the ${template.spec?.displayName || template.name} template`}
+          </Badge>
           {canManage && !retired && (
             <>
               <Button icon={<Pencil size={16} />} onClick={() => setEditOpen(true)}>
@@ -169,10 +182,123 @@ export function BotDetailPage() {
         </section>
       )}
 
+      <div className="bot-columns">
+        <div className="bot-main">
+          <AutonomyCard
+            bot={b}
+            canChange={canManage && !retired}
+            toolAutonomy={templates.data?.toolAutonomy}
+            templateGrants={template?.spec?.toolGrants.map((g) => ({ server: g.server, tools: [...g.tools] }))}
+            onSaved={setBot}
+          />
+
+          <section aria-labelledby="takes-title" className="card bot-card">
+            <h2 id="takes-title">Takes work from</h2>
+            <ul className="takes-work-from" aria-label="Takes work from">
+              {sources.map((w) => (
+                <li key={`${w.kind}/${w.id}`}>
+                  {w.kind === "integration" ? <Link to={`/integrations/${w.id}`}>{describeWorkSource(w)}</Link> : describeWorkSource(w)}
+                </li>
+              ))}
+              {handsOn.map((t) => (
+                <li key={t.id}>
+                  Handoffs from <Link to={`/bots/${t.id}`}>{t.spec?.displayName || t.name}</Link>
+                </li>
+              ))}
+              <li>Anyone on the crew pressing Start with bot on an item in the Inbox</li>
+            </ul>
+            {sources.length === 0 && handsOn.length === 0 && (
+              <p className="small muted">No integration, routing rule or Triage sends it work. Make it an integration's default bot, or name it in a routing rule.</p>
+            )}
+            <p className="small muted">
+              {spec?.handoff
+                ? "It hands each item to one bot of the crew, once, with a one-line reason. If no bot fits, the item waits for a person with the reason."
+                : "It can't hand work on. If it's stuck, the item waits for a person with the reason."}
+            </p>
+            {(spec?.schedules.length || spec?.heartbeat) && (
+              <div className="stack">
+                {spec.schedules.map((s) => (
+                  <p key={s.name} className="small">
+                    Schedule <strong>{s.name}</strong>: {describeCron(s.cron)}
+                    {s.timeZone && ` (${s.timeZone})`} · {s.prompt}
+                  </p>
+                ))}
+                {spec.heartbeat && (
+                  <div className="small">
+                    <p>
+                      Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))} and starts a session only when something
+                      changed. Last checked {b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : "never"}.
+                    </p>
+                    {spec.heartbeat.config && Object.keys(spec.heartbeat.config).length > 0 && (
+                      <details>
+                        <summary className="small">Watcher settings</summary>
+                        <JsonView value={spec.heartbeat.config} />
+                      </details>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section aria-labelledby="recent-title" className="card bot-card">
+            <h2 id="recent-title">Recent work</h2>
+            {runs.error && <ErrorBanner message={runs.error} onRetry={runs.reload} />}
+            {runs.data && runs.data.length === 0 && <p className="muted small">No runs yet. They appear here when work, a schedule or the heartbeat wakes it.</p>}
+            {runs.data && runs.data.length > 0 && (
+              <ul className="recent-work" aria-label="Recent work">
+                {runs.data.slice(0, 5).map((r) => (
+                  <li key={r.id}>
+                    <span>
+                      {r.summary || RUN_TRIGGER_LABEL[r.trigger]}
+                      <span className="muted small">
+                        {" · "}
+                        <span title={fullTime(r.startedAt)}>{relativeTime(r.startedAt)}</span>
+                        {r.sessionId && (
+                          <>
+                            {" · "}
+                            <Link to={`/c/${r.sessionId}`}>Session</Link>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    <Badge tone={RUN_OUTCOME_TONE[r.outcome]}>{RUN_OUTCOME_LABEL[r.outcome]}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <aside className="bot-side" aria-label="About this bot">
+          <SpendCard runs={runs.data} crew={crew} />
+          <SkillsCard lessons={spec?.lessons ?? []} />
+          <section aria-labelledby="tools-title" className="card bot-card">
+            <h2 id="tools-title">Tools granted</h2>
+            {spec?.toolGrants.length ? (
+              <ul className="tool-lines">
+                {spec.toolGrants.map((g) => (
+                  <li key={g.server}>
+                    <strong>{g.server}</strong>: {g.tools.map((t, i) => (
+                      <span key={t}>
+                        {i > 0 && ", "}
+                        <code>{t}</code>
+                      </span>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="small">No tools granted.</p>
+            )}
+            <p className="small muted">No merge, approve or deploy tools</p>
+          </section>
+        </aside>
+      </div>
+
       <div className="detail-grid">
         <section aria-labelledby="goal-title" className="section">
-          <h2 id="goal-title">What it's for</h2>
-          <p className="bot-goal">{spec?.goal || <span className="muted">No goal set.</span>}</p>
+          <h2 id="goal-title">How it runs</h2>
           <dl className="kv">
             <div>
               <dt>Agent</dt>
@@ -197,87 +323,6 @@ export function BotDetailPage() {
             </div>
           </dl>
         </section>
-        <section aria-labelledby="wake-title" className="section">
-          <h2 id="wake-title">What wakes it</h2>
-          <div>
-            <p className="detail-label">Takes work from</p>
-            {sources.length ? (
-              <ul className="takes-work-from" aria-label="Takes work from">
-                {sources.map((w) => (
-                  <li key={`${w.kind}/${w.id}`} className="small">
-                    {w.kind === "integration" ? <Link to={`/integrations/${w.id}`}>{describeWorkSource(w)}</Link> : describeWorkSource(w)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted small">No integration or routing rule sends it work. Make it an integration's default bot, or name it in a routing rule.</p>
-            )}
-          </div>
-          <div>
-            <p className="detail-label">Schedules</p>
-            {spec?.schedules.length ? (
-              <ul className="list compact">
-                {spec.schedules.map((s) => (
-                  <li key={s.name} className="list-row static">
-                    <div className="list-main">
-                      <span className="list-title">{s.name}</span>
-                      <span className="list-sub">
-                        {describeCron(s.cron)}
-                        {s.timeZone && ` (${s.timeZone})`} · {s.prompt}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="muted small">No schedules.</p>
-            )}
-          </div>
-          <div>
-            <p className="detail-label">Heartbeat</p>
-            {spec?.heartbeat ? (
-              <>
-                <p className="small">
-                  Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))} and starts a session only when something
-                  changed. Last checked {b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : "never"}.
-                </p>
-                {spec.heartbeat.config && Object.keys(spec.heartbeat.config).length > 0 && (
-                  <details>
-                    <summary className="small">Watcher settings</summary>
-                    <JsonView value={spec.heartbeat.config} />
-                  </details>
-                )}
-              </>
-            ) : (
-              <p className="muted small">No heartbeat.</p>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <div className="detail-grid">
-        <section aria-labelledby="tools-title" className="section">
-          <h2 id="tools-title">Tools it may use</h2>
-          {spec?.toolGrants.length ? (
-            <ul className="grant-list">
-              {spec.toolGrants.map((g) => (
-                <li key={g.server}>
-                  <p className="grant-server">{g.server}</p>
-                  <ul className="chips">
-                    {g.tools.map((t) => (
-                      <li key={t} className="chip chip-static">
-                        <code>{t}</code>
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No tools granted.</p>
-          )}
-          <p className="small muted">No bot may merge, approve, deploy, change access or delete, whatever is listed here.</p>
-        </section>
         <section aria-labelledby="ms-title" className="section">
           <h2 id="ms-title">Milestones</h2>
           {spec?.milestones.length ? (
@@ -295,7 +340,6 @@ export function BotDetailPage() {
           ) : (
             <p className="muted">No milestones.</p>
           )}
-          {spec?.lessons.length ? <p className="small muted">Works under {spec.lessons.length === 1 ? "1 lesson" : `${spec.lessons.length} lessons`}.</p> : null}
         </section>
       </div>
 
@@ -304,7 +348,6 @@ export function BotDetailPage() {
           <h2 id="runs-title">Run history</h2>
           {runs.data && runs.data.length > 0 && <span className="muted small">{money(totalCents)} across these runs</span>}
         </div>
-        {runs.error && <ErrorBanner message={runs.error} onRetry={runs.reload} />}
         {runs.data && runs.data.length === 0 && <EmptyState title="No runs yet">Runs appear here when work, a schedule or the heartbeat wakes the bot.</EmptyState>}
         {runs.data && runs.data.length > 0 && (
           <div className="table-wrap">
@@ -345,6 +388,212 @@ export function BotDetailPage() {
 
       {canManage && editOpen && <EditBotDialog open={editOpen} onClose={() => setEditOpen(false)} bot={b} onSaved={setBot} />}
     </div>
+  );
+}
+
+const LEVEL_TITLE: Record<Autonomy, string> = { suggest: "Suggest", draft: "Draft", ready: "Ready" };
+
+/**
+ * "How far it goes on its own": the dial as three tiles, within the crew's
+ * ceiling. Moving it also changes the tools, as the Tools picker does, and
+ * says what will be added or removed before anything is saved.
+ */
+function AutonomyCard({
+  bot,
+  canChange,
+  toolAutonomy,
+  templateGrants,
+  onSaved,
+}: {
+  bot: Bot;
+  canChange: boolean;
+  toolAutonomy?: Record<string, string>;
+  templateGrants?: Grant[];
+  onSaved: (bot: Bot) => void;
+}) {
+  const toast = useToast();
+  const crew = useRpc(
+    async (signal) => {
+      const [ceiling, detail] = await Promise.all([
+        api.crews.getCrewPolicyCeiling({ crewId: bot.crewId }, { signal }).then((r) => r.ceiling?.maxAutonomy ?? "", () => ""),
+        api.crews.getCrew({ id: bot.crewId }, { signal }).then((r) => r.grants, () => undefined),
+      ]);
+      return { ceiling, grants: detail };
+    },
+    [bot.crewId],
+    { enabled: !!bot.crewId },
+  );
+  const current = (rank(bot.spec?.autonomy ?? "") < 0 ? "suggest" : bot.spec?.autonomy || "suggest") as Autonomy;
+  const [picked, setPicked] = useState<Autonomy>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const ceiling = (crew.data?.ceiling || DEFAULT_CEILING) as Autonomy;
+  const level = picked ?? current;
+  const grants = useMemo(() => (bot.spec?.toolGrants ?? []).map((g) => ({ server: g.server, tools: [...g.tools] })), [bot.spec]);
+  const change = useMemo(
+    () => (picked && picked !== current && toolAutonomy ? dialChange(grants, current, picked, toolAutonomy, crew.data?.grants, templateGrants) : undefined),
+    [picked, current, toolAutonomy, grants, crew.data, templateGrants],
+  );
+
+  const save = async () => {
+    if (!change) return;
+    setBusy(true);
+    setError(undefined);
+    const toolsChange = change.added.length > 0 || change.removed.length > 0;
+    try {
+      const res = await api.bots.updateBot({
+        id: bot.id,
+        version: bot.version,
+        spec: { autonomy: change.level, toolGrants: change.grants },
+        updateMask: { paths: toolsChange ? ["autonomy", "tool_grants"] : ["autonomy"] },
+      });
+      if (res.bot) onSaved(res.bot);
+      setPicked(undefined);
+      toast(`Now ${LEVEL_TITLE[change.level]}. The change is in the audit trail.`, "success");
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section aria-labelledby="dial-title" className="card bot-card">
+      <div className="bot-card-head">
+        <h2 id="dial-title">How far it goes on its own</h2>
+        <span className="muted small">
+          Crew ceiling: {LEVEL_TITLE[ceiling]}
+          {!crew.data?.ceiling && crew.data && " (the default)"}
+        </span>
+      </div>
+      <RadioTiles
+        label="Autonomy"
+        value={level}
+        onChange={(l) => {
+          setError(undefined);
+          setPicked(l === current ? undefined : l);
+        }}
+        readOnly={!canChange}
+        tiles={DIAL.map((d) => ({
+          id: d.id,
+          title: d.title,
+          description: d.description,
+          disabledReason: rank(d.id) > rank(ceiling) ? "Above the crew's ceiling: a crew maintainer raises it" : undefined,
+        }))}
+      />
+      {change && (
+        <div className="dial-diff" role="region" aria-label="What changes">
+          <p>
+            <strong>
+              From {LEVEL_TITLE[current]} to {LEVEL_TITLE[change.level]}.
+            </strong>{" "}
+            {change.added.length === 0 && change.removed.length === 0 && "Its tools stay as they are."}
+          </p>
+          {change.added.length > 0 && (
+            <div>
+              <p className="small">Adds these tools:</p>
+              <ul aria-label="Tools added">
+                {change.added.map((k) => (
+                  <li key={k} className="tag-chip">
+                    + {k}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {change.removed.length > 0 && (
+            <div>
+              <p className="small">Removes these tools, which need a higher level:</p>
+              <ul aria-label="Tools removed">
+                {change.removed.map((k) => (
+                  <li key={k} className="tag-chip">
+                    − {k}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {error && <ErrorBanner message={error} />}
+          <div className="row-actions">
+            <Button variant="primary" size="sm" busy={busy} onClick={() => void save()}>
+              Save
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setPicked(undefined)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      <p className="muted small">Merging, approving and production deploys are never on this dial. People do those.</p>
+      {!canChange && <p className="muted small">Only the bot's owner or a platform engineer can move it.</p>}
+    </section>
+  );
+}
+
+/** The first day of this month, local time. */
+function monthStart(now = new Date()): number {
+  return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+}
+
+/**
+ * Spend this month. Usage has no per-bot figure, so the bot's own number is
+ * the cost of its runs this month; the bar is its crew's budget, which is
+ * what stops it. There is no per-bot limit (an open decision).
+ */
+function SpendCard({ runs, crew }: { runs?: BotRun[]; crew?: Crew }) {
+  const from = monthStart();
+  const cents = (runs ?? []).filter((r) => r.startedAt && timestampMs(r.startedAt) >= from).reduce((s, r) => s + r.costCents, 0n);
+  const budget = crew?.monthlyBudgetCents ?? 0n;
+  const spent = crew?.spentCentsMtd ?? 0n;
+  return (
+    <section aria-labelledby="spend-title" className="card bot-card">
+      <h2 id="spend-title">Spend this month</h2>
+      <p className="spend">
+        {runs ? money(cents) : "…"} <span className="muted">from its runs</span>
+      </p>
+      {crew &&
+        (budget > 0n ? (
+          <>
+            <Meter value={Number(spent)} max={Number(budget)} label={`${crew.name} crew budget used`} />
+            <p className="small">
+              {crew.name} crew: {money(spent)} of {money(budget)}
+            </p>
+          </>
+        ) : (
+          <p className="small">{crew.name} has no monthly budget set.</p>
+        ))}
+      <p className="muted small">Counted at the model gateway. At the limit it stops and the item says so.</p>
+    </section>
+  );
+}
+
+/** The lessons it works under, as chips: the skills a bot's record names. */
+function SkillsCard({ lessons }: { lessons: string[] }) {
+  const loaded = useRpc(
+    async (signal) =>
+      Promise.all(lessons.map((id) => api.lessons.getLesson({ id }, { signal }).then((r) => ({ id, text: r.lesson?.text ?? id }), () => ({ id, text: id })))),
+    [lessons.join(",")],
+    { enabled: lessons.length > 0 },
+  );
+  const shown = loaded.data ?? lessons.map((id) => ({ id, text: id }));
+  return (
+    <section aria-labelledby="skills-title" className="card bot-card">
+      <h2 id="skills-title">Skills it uses</h2>
+      {shown.length > 0 ? (
+        <ul className="chips" aria-label="Skills it uses">
+          {shown.map((l) => (
+            <li key={l.id}>
+              <Link className="tag-chip" to="/lessons" title={l.text}>
+                {l.text.length > 42 ? `${l.text.slice(0, 40).trimEnd()}…` : l.text}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="small">No lessons bound to it; its agent's own skills come with the agent.</p>
+      )}
+      <p className="muted small">Crew conventions grow from lessons in review comments.</p>
+    </section>
   );
 }
 

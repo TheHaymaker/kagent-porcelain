@@ -101,7 +101,7 @@ export const ENV_LABEL: Record<EnvironmentName, string> = {
   [EnvironmentName.PRODUCTION]: "Production",
 };
 
-export type Tone = "neutral" | "info" | "success" | "warning" | "danger";
+export type Tone = "neutral" | "accent" | "info" | "success" | "warning" | "danger";
 
 /** Only https links are ever put in an href. */
 export function safeHttpsUrl(url: unknown): string | undefined {
