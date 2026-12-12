@@ -40,6 +40,28 @@ rules:
       state: [success, canceled, skipped]
     action: ignore
 
+  # The E2E test crew's sample app (integration "E2E test: workbench-sample
+  # GitLab"): its bots' own merge requests and failed pipelines go to its
+  # crew, not to platform. Before the group-wide rules, as the first match
+  # wins.
+  - name: e2e-sample-failed-pipelines
+    match:
+      source: gitlab
+      kind: pipeline
+      state: failed
+      project: thehaymaker-workbench/apps/workbench-sample
+    bot: ci-watcher
+    crew: e2e-test
+
+  - name: e2e-sample-merge-request-review
+    match:
+      source: gitlab
+      kind: merge_request
+      state: [open, reopen, update]
+      project: thehaymaker-workbench/apps/workbench-sample
+    bot: mr-reviewer
+    crew: e2e-test
+
   - name: failed-pipelines
     match:
       source: gitlab

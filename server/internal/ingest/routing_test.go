@@ -26,6 +26,9 @@ func TestShippedRulesLoad(t *testing.T) {
 		{WorkItem{Source: SourceGrafana, Kind: KindAlert, State: "firing", Labels: []string{"alertname=x", "team=payments"}}, store.RouteRouted, "oncall-investigator", "payments"},
 		{WorkItem{Source: SourceCloudMonitoring, Kind: KindAlert, State: "open"}, store.RouteRouted, "oncall-investigator", "platform"},
 		{WorkItem{Source: SourceTeams, Kind: KindMessage, Labels: []string{"@platform"}}, store.RouteRouted, "concierge", "platform"},
+		{WorkItem{Source: SourceGitLab, Kind: KindPipeline, State: "failed", Project: "thehaymaker-workbench/apps/workbench-sample"}, store.RouteRouted, "ci-watcher", "e2e-test"},
+		{WorkItem{Source: SourceGitLab, Kind: KindMergeRequest, State: "open", Project: "thehaymaker-workbench/apps/workbench-sample"}, store.RouteRouted, "mr-reviewer", "e2e-test"},
+		{WorkItem{Source: SourceGitLab, Kind: KindMergeRequest, State: "open", Project: "thehaymaker-workbench/apps/cat-todo"}, store.RouteRouted, "mr-reviewer", "platform"},
 	}
 	for i, c := range cases {
 		d := r.Route(c.item)
