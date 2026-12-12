@@ -21,6 +21,7 @@ import { BotService } from "@/gen/workbench/v1/bots_pb";
 import { IntegrationService } from "@/gen/workbench/v1/integrations_pb";
 import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
 import { ReadinessService } from "@/gen/workbench/v1/readiness_pb";
+import { SearchService } from "@/gen/workbench/v1/search_pb";
 import { PreferenceService } from "@/gen/workbench/v1/preferences_pb";
 
 export const api = {
@@ -50,4 +51,6 @@ export const api = {
   get readiness() { return serviceClient(ReadinessService); },
   /** The person's crew and Maker/Engineer mode, kept across screens and devices. */
   get preferences() { return serviceClient(PreferenceService); },
+  /** Goals, bots and Library entries the person may open, in one crew (P2.21). */
+  get search() { return serviceClient(SearchService); },
 };

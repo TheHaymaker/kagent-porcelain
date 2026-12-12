@@ -28,6 +28,7 @@ import { serveCrews } from "./crews";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
+import { serveSearch } from "./search";
 import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
 import { serveReadiness } from "./readiness";
@@ -45,7 +46,8 @@ function textOf(message: { parts: { content: { case?: string; value?: unknown } 
 }
 
 export function createMockTransport(world: World = mockWorld()): Transport {
-  return createRouterTransport((router) => {
+  // SearchService asks the other services, through this same transport.
+  const self: Transport = createRouterTransport((router) => {
     const { service } = router;
     service(A2AService, {
       async *sendStreamingMessage(request, context) {
@@ -642,5 +644,7 @@ export function createMockTransport(world: World = mockWorld()): Transport {
     opsServices(router, world);
     serveIntegrations(router, world);
     serveReadiness(router, world);
+    serveSearch(router, () => self);
   });
+  return self;
 }

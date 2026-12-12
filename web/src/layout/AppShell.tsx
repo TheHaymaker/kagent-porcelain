@@ -8,6 +8,7 @@ import { abilities } from "@/auth/roles";
 import { InboxView } from "@/gen/workbench/v1/approvals_pb";
 import { personName } from "@/lib/format";
 import { IconButton } from "@/ui/Button";
+import { CommandBar } from "./CommandBar";
 import { NotificationsBell } from "./NotificationsBell";
 import { useWorkspace, WorkspaceProvider, type Mode } from "./Workspace";
 
@@ -123,6 +124,7 @@ function Shell({ children }: { children: ReactNode }) {
   const groups = NAV_GROUPS.map((group) =>
     group.filter((item) => (item.audience !== "crews" || auditor || inCrew.data) && (mode === "engineer" || !item.engineer)),
   ).filter((g) => g.length > 0);
+  const pages: NavItem[] = [{ to: "/", label: "New goal" }, ...groups.flat()];
   const waiting = toDecide.data ?? 0;
   const name = me?.person ? personName(me.person) : "";
 
@@ -191,6 +193,7 @@ function Shell({ children }: { children: ReactNode }) {
           </IconButton>
           {brand}
           <div className="topbar-right">
+            <CommandBar pages={pages} compact />
             <NotificationsBell />
           </div>
         </header>
@@ -198,6 +201,7 @@ function Shell({ children }: { children: ReactNode }) {
         <aside className="sidebar">
           <div className="rail-brand">{brand}</div>
           <WorkspaceControls />
+          <CommandBar pages={pages} />
           {nav}
           <div className="rail-foot">
             <NotificationsBell />
