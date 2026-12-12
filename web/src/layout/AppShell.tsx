@@ -10,6 +10,7 @@ import { personName } from "@/lib/format";
 import { readTheme, setTheme, type Theme } from "@/lib/theme";
 import { IconButton } from "@/ui/Button";
 import { NotificationsBell } from "./NotificationsBell";
+import { useWorkspace, WorkspaceProvider, type Mode } from "./Workspace";
 
 /**
  * Who sees an entry: everyone, or crew members, platform engineers and
@@ -23,6 +24,8 @@ export interface NavItem {
   label: string;
   badge?: boolean;
   audience?: Audience;
+  /** Left out of the rail in Maker mode (the design's engineer pages). Still reachable by link. */
+  engineer?: boolean;
 }
 
 /**
@@ -34,19 +37,19 @@ export const NAV_GROUPS: NavItem[][] = [
     { to: "/approvals", label: "Approvals", badge: true },
     { to: "/made", label: "Made" },
     { to: "/board", label: "Board" },
-    { to: "/inbox", label: "Inbox", audience: "crews" },
+    { to: "/inbox", label: "Inbox", audience: "crews", engineer: true },
   ],
   [
-    { to: "/bots", label: "Bots" },
-    { to: "/integrations", label: "Integrations", audience: "crews" },
-    { to: "/crews", label: "Crews", audience: "crews" },
-    { to: "/library", label: "Library", audience: "crews" },
-    { to: "/lessons", label: "Lessons" },
-    { to: "/schedules", label: "Schedules" },
+    { to: "/bots", label: "Bots", engineer: true },
+    { to: "/integrations", label: "Integrations", audience: "crews", engineer: true },
+    { to: "/crews", label: "Crews", audience: "crews", engineer: true },
+    { to: "/library", label: "Library", audience: "crews", engineer: true },
+    { to: "/lessons", label: "Lessons", engineer: true },
+    { to: "/schedules", label: "Schedules", engineer: true },
   ],
   [
     { to: "/audit", label: "Activity" },
-    { to: "/usage", label: "Usage" },
+    { to: "/usage", label: "Usage", engineer: true },
     { to: "/settings", label: "Settings" },
   ],
 ];
@@ -67,6 +70,44 @@ function useMedia(query: string): boolean {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <WorkspaceProvider>
+      <Shell>{children}</Shell>
+    </WorkspaceProvider>
+  );
+}
+
+/** The crew switcher and Maker/Engineer mode, under the wordmark (P2.22). */
+function WorkspaceControls() {
+  const { crewId, crews, mode, setCrew, setMode } = useWorkspace();
+  return (
+    <div className="rail-workspace">
+      {crews.length > 0 && (
+        <>
+          <label className="sr-only" htmlFor="crew-switcher">
+            Crew you're working in
+          </label>
+          <select id="crew-switcher" className="input select rail-crew" value={crewId} onChange={(e) => setCrew(e.target.value)}>
+            {crews.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <div className="mode-toggle" role="group" aria-label="Mode">
+        {(["maker", "engineer"] as Mode[]).map((m) => (
+          <button key={m} type="button" className="mode-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
+            {m === "maker" ? "Maker" : "Engineer"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   const phone = useMedia(PHONE);
@@ -84,9 +125,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     { pollMs: 30000 },
   );
   const { auditor } = abilities(me);
+  const { mode } = useWorkspace();
   // Crew members see their crews' Inbox; the server enforces it either way.
   const inCrew = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews.length > 0, [], { enabled: !!me && !auditor });
-  const groups = NAV_GROUPS.map((group) => group.filter((item) => item.audience !== "crews" || auditor || inCrew.data)).filter((g) => g.length > 0);
+  const groups = NAV_GROUPS.map((group) =>
+    group.filter((item) => (item.audience !== "crews" || auditor || inCrew.data) && (mode === "engineer" || !item.engineer)),
+  ).filter((g) => g.length > 0);
   const waiting = toDecide.data ?? 0;
   const name = me?.person ? personName(me.person) : "";
 
@@ -166,6 +210,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       ) : (
         <aside className="sidebar">
           <div className="rail-brand">{brand}</div>
+          <WorkspaceControls />
           {nav}
           <div className="rail-foot">
             <NotificationsBell />
@@ -183,6 +228,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <X size={20} />
               </IconButton>
             </div>
+            <WorkspaceControls />
             {nav}
             <div className="rail-foot">{account}</div>
           </div>

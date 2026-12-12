@@ -1,8 +1,11 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
-import { describe, expect, it } from "vitest";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import { api } from "@/api/clients";
+import { WorkspaceMode } from "@/gen/workbench/v1/preferences_pb";
 import { AuthProvider } from "@/auth/AuthContext";
+import { crewState } from "@/mock/crews";
 import { applyPersona } from "@/mock/persona";
 import { useMockWorld } from "@/test/render";
 import { ToastProvider } from "@/ui/Toast";
@@ -31,6 +34,13 @@ function renderShell(path = "/") {
       </ToastProvider>
     </AuthProvider>,
   );
+}
+
+/** A requester who belongs to no crew. */
+function useNoCrewWorld() {
+  const world = useMockWorld();
+  applyPersona(world, "requester");
+  crewState(world).members.clear();
 }
 
 function groups() {
@@ -77,15 +87,93 @@ describe("the rail", () => {
     expect(window.localStorage.getItem("workbench.theme")).toBe("light");
   });
 
-  it("hides crew-only items from someone in no crew", async () => {
-    // The mock requester is in no crew.
-    applyPersona(useMockWorld(), "requester");
+  it("hides crew-only items from someone in no crew, even in Engineer mode", async () => {
+    useNoCrewWorld();
     renderShell();
+    await userEvent.click(await screen.findByRole("button", { name: "Engineer" }));
     await waitFor(() => expect(groups()[0]).toEqual(["Approvals", "Made", "Board"]));
     expect(groups()[1]).toEqual(["Bots", "Lessons", "Schedules"]);
     for (const name of ["Inbox", "Integrations", "Crews", "Library"]) {
       expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("crew and mode (P2.22)", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  function NavTo({ to }: { to: string }) {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => navigate(to)}>
+        go {to}
+      </button>
+    );
+  }
+
+  function renderWithLinks(path = "/") {
+    return render(
+      <AuthProvider>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <AppShell>
+              <NavTo to="/board" />
+              <NavTo to="/approvals" />
+              <NavTo to="/bots" />
+              <Where />
+            </AppShell>
+          </MemoryRouter>
+        </ToastProvider>
+      </AuthProvider>,
+    );
+  }
+
+  it("starts someone in no crew in Maker mode, which leaves engineer pages out of the rail", async () => {
+    useNoCrewWorld();
+    renderWithLinks();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Maker" })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() => expect(groups()).toEqual([["Approvals", "Made", "Board"], ["Activity", "Settings"]]));
+    expect(screen.queryByRole("combobox", { name: "Crew you're working in" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the crew and mode while moving across screens, and saves them", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    renderWithLinks();
+    const crew = await screen.findByRole("combobox", { name: "Crew you're working in" });
+    await waitFor(() => expect(within(crew).getAllByRole("option").length).toBeGreaterThan(1));
+    const second = within(crew).getAllByRole("option")[1]!.getAttribute("value")!;
+    await userEvent.selectOptions(crew, second);
+    await userEvent.click(screen.getByRole("button", { name: "Maker" }));
+
+    for (const to of ["/board", "/approvals", "/bots"]) {
+      await userEvent.click(screen.getByRole("button", { name: `go ${to}` }));
+      expect(screen.getByTestId("where")).toHaveTextContent(to);
+      expect(screen.getByRole("combobox", { name: "Crew you're working in" })).toHaveValue(second);
+      expect(screen.getByRole("button", { name: "Maker" })).toHaveAttribute("aria-pressed", "true");
+    }
+    expect(JSON.parse(window.localStorage.getItem("workbench.workspace")!)).toEqual({ crewId: second, mode: "maker" });
+    await waitFor(async () => {
+      const p = (await api.preferences.getWorkspacePreference({})).preference!;
+      expect(p.crewId).toBe(second);
+      expect(p.mode).toBe(WorkspaceMode.MAKER);
+    });
+  });
+
+  it("hides engineer pages in Maker mode without blocking them", async () => {
+    applyPersona(useMockWorld(), "platform");
+    renderWithLinks("/bots");
+    await userEvent.click(await screen.findByRole("button", { name: "Maker" }));
+    expect(screen.queryByRole("link", { name: "Bots" })).not.toBeInTheDocument();
+    // The page itself still opens: mode is a view choice, roles decide access.
+    expect(screen.getByTestId("where")).toHaveTextContent("/bots");
+  });
+
+  it("takes the choice saved on the server, from another device", async () => {
+    applyPersona(useMockWorld(), "platform");
+    await api.preferences.updateWorkspacePreference({ preference: { crewId: "", mode: WorkspaceMode.MAKER } });
+    renderWithLinks();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Maker" })).toHaveAttribute("aria-pressed", "true"));
   });
 });
 

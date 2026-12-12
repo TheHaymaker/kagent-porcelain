@@ -27,6 +27,7 @@ import { makeApproval, ME, mockWorld, now, type World } from "./world";
 import { serveCrews } from "./crews";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
+import { servePreferences } from "./preferences";
 import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
 import { serveReadiness } from "./readiness";
@@ -634,6 +635,7 @@ export function createMockTransport(world: World = mockWorld()): Transport {
     });
 
     serveCrews(router, world);
+    servePreferences(router, world);
     serveLessons(router, world);
     serveLibrary(router, world);
     attachPreviewVerifier(world);

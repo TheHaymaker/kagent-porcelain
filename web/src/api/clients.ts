@@ -21,6 +21,7 @@ import { BotService } from "@/gen/workbench/v1/bots_pb";
 import { IntegrationService } from "@/gen/workbench/v1/integrations_pb";
 import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
 import { ReadinessService } from "@/gen/workbench/v1/readiness_pb";
+import { PreferenceService } from "@/gen/workbench/v1/preferences_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
@@ -47,4 +48,6 @@ export const api = {
   get integrations() { return serviceClient(IntegrationService); },
   /** What an integration, crew or bot still needs before its work can run. */
   get readiness() { return serviceClient(ReadinessService); },
+  /** The person's crew and Maker/Engineer mode, kept across screens and devices. */
+  get preferences() { return serviceClient(PreferenceService); },
 };

@@ -220,6 +220,16 @@ legend { padding: 0; }
 .rail-brand .brand-mark { width: 28px; height: 28px; border-radius: var(--radius-sm); font-size: var(--text-xs); font-weight: 600; }
 .rail-brand .brand-name { font-size: var(--text-title); font-weight: 600; letter-spacing: -0.1px; }
 .nav { display: flex; flex-direction: column; }
+/* Crew switcher and Maker/Engineer mode (P2.22) */
+.rail-workspace { display: grid; gap: var(--space-2); padding: 0 var(--space-1); }
+.rail-crew { min-height: 32px; padding: 4px 8px; font-size: var(--text-xs); font-weight: 600; border-color: var(--border); background: var(--surface-low); border-radius: var(--radius-sm); }
+.mode-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: 4px; background: var(--surface-2); border-radius: var(--radius); }
+.mode-btn {
+  min-height: 26px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted);
+  font-size: var(--text-2xs, 11px); font-weight: 600; cursor: pointer; transition: color var(--dur-state) var(--ease-state);
+}
+.mode-btn:hover { color: var(--text); }
+.mode-btn[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
 .nav ul { list-style: none; display: grid; gap: var(--space-1); margin-top: var(--space-4); }
 .nav-divider { border: 0; border-top: 1px solid var(--border); margin: var(--space-2) 0 0; }
 .nav-divider + ul { margin-top: var(--space-2); }
