@@ -2415,6 +2415,37 @@ print("  filed #%s %s" % (i["iid"], i["web_url"]))
 PY2
 }
 
+# phase_gitlab_mr_comment posts ONE test comment on workbench-sample's MR !1
+# with GITLAB_TOKEN, to test that a review comment wakes the branch's bot
+# (P1.28). It posts nothing if a note with the same text is already there,
+# so a re-run never posts twice. The token is never printed.
+phase_gitlab_mr_comment() {
+  [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set"
+  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+  say "One test comment on $GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}!1"
+  GITLAB_PROJECT="$GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}" python3 - <<'PYC'
+import json, os, urllib.parse, urllib.request
+base = os.environ.get("GITLAB_BASE_URL", "https://gitlab.com").rstrip("/") + "/api/v4"
+proj = urllib.parse.quote(os.environ["GITLAB_PROJECT"], safe="")
+hdr = {"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"], "Content-Type": "application/json"}
+body = ("Please make the review's required fix: in `app/store.py`, `get_next_meeting` "
+        "returns the oldest meeting. It should return the first meeting from now on: "
+        "keep only meetings whose time is now or later, then take the earliest.")
+def call(method, path, data=None):
+    req = urllib.request.Request(base + path, method=method, headers=hdr,
+                                 data=json.dumps(data).encode() if data is not None else None)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+notes = call("GET", f"/projects/{proj}/merge_requests/1/notes?per_page=100&sort=desc")
+for n in notes:
+    if n.get("body", "").strip() == body:
+        print("  already posted: note %s by %s at %s; nothing posted" % (n["id"], n["author"]["username"], n["created_at"]))
+        raise SystemExit(0)
+n = call("POST", f"/projects/{proj}/merge_requests/1/notes", {"body": body})
+print("  posted note %s by %s (bot: %s) at %s" % (n["id"], n["author"]["username"], n["author"].get("bot", "?"), n["created_at"]))
+PYC
+}
+
 # phase_gitlab_setup creates <GITLAB_GROUP>, its apps and templates
 # subgroups, and publishes the scaffolds as template projects. The group
 # paths (not secret) are kept in the state directory for later phases.
@@ -3363,6 +3394,7 @@ case ${1:-} in
   vertex-models) phase_check >/dev/null; phase_vertex_models ;;
   factory-status) phase_check >/dev/null; phase_factory_status ;;
   gitlab-test-issue) phase_gitlab_test_issue ;;
+  gitlab-mr-comment) phase_gitlab_mr_comment ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
