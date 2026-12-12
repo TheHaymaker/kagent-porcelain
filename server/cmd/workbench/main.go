@@ -71,6 +71,8 @@ func main() {
 	wbPath := flag.String("workbench-config", "/etc/workbench/workbench.yaml", "Workbench configuration")
 	check := flag.Bool("check-config", false, "validate both configurations and exit")
 	access := flag.String("check-integration-access", "", "report a GitLab integration's token scopes and project role, then exit")
+	addTools := flag.String("add-bot-tools", "", "grant bots tools, and turn handoff on, then exit: "+
+		"<bot id>:<server>:<tool>[,<tool>...][;<bot id>:<server>:<tool>...] or <bot id>:+handoff")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -78,6 +80,11 @@ func main() {
 	if *access != "" {
 		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
 			return checkIntegrationAccess(ctx, kagentPath, wbPath, *access, os.Stdout)
+		}
+	}
+	if *addTools != "" {
+		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
+			return addBotTools(ctx, kagentPath, wbPath, *addTools, os.Stdout)
 		}
 	}
 	if err := runServer(ctx, *kagentPath, *wbPath, *check); err != nil {
@@ -127,18 +134,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 
 	// Workbench's tables share kagent's database and login, in their own
 	// schema. kagent migrates them (ExtraMigrations) before serving.
-	dbURL, err := kconfig.ReadSecret(kcfg.GetDatabase().GetReadWrite().GetUrlFile())
-	if err != nil {
-		return fmt.Errorf("database.readWrite.urlFile: %w", err)
-	}
-	// Same login and role as kagent's read/write pool; see
-	// deploy/database/grants.sql for the privileges that role needs.
-	poolCfg, err := postgres.PoolConfig(strings.TrimSpace(dbURL), kcfg.GetDatabase().GetReadWrite().GetRole())
-	if err != nil {
-		return fmt.Errorf("database.readWrite: %w", err)
-	}
-	poolCfg.ConnConfig.RuntimeParams["search_path"] = pgx.Identifier{wbmigrations.Schema}.Sanitize()
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	pool, err := openDB(ctx, kcfg)
 	if err != nil {
 		return err
 	}
@@ -164,14 +160,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 
 	recorder := audit.StoreRecorder{Store: db, Log: log}
 	notifier := &notify.Notifier{Store: db, BaseURL: cfg.PublicURL, Log: log}
-	googleClient := func() *http.Client {
-		c, err := google.DefaultClient(ctx, "https://www.googleapis.com/auth/cloud-platform")
-		if err != nil {
-			log.Error("google credentials unavailable", "error", err)
-			return http.DefaultClient
-		}
-		return c
-	}
+	googleClient := googleClients(ctx, log)
 	if s := cfg.Notifications.SMTP; s != nil {
 		notifier.Deliverers = append(notifier.Deliverers, notify.SMTP{Addr: s.Addr, From: s.From, Auth: smtpAuth(s.Addr)})
 	}
@@ -204,26 +193,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if err != nil {
 		return err
 	}
-	// Crews answer membership for work items, lessons, the Library and the
-	// work ledger, and their ceilings narrow approvals in the sessions they
-	// own (ADR 0007).
-	crews := &crew.Service{Store: db, Audit: recorder, Org: pol, Kagent: kc, Provisioner: provisioner,
-		DefaultBudgetCents: cfg.Crews.DefaultMonthlyBudgetCents, Log: log}
+	crews, bots := newCrewsAndBots(cfg, db, recorder, kc, provisioner, log)
 	approvals.Crews = crews
 	lessons, consolidator, err := newLessons(cfg.Lessons, db, recorder, log)
 	if err != nil {
 		return err
 	}
 	lessons.Crews = crews
-	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, CrewTools: crews, Log: log}
-	if kube, ok := provisionerKube(provisioner); ok && (cfg.Crews.BotAgents == nil || *cfg.Crews.BotAgents) {
-		// The server applies each bot's Agent in its crew's namespace
-		// (P1.29), after crew provisioning has put its prerequisites there.
-		bots.Agents = &bot.Agents{Kube: kube, Models: provisioner}
-		if provisioner.Bots != nil {
-			bots.Agents.Harness = provisioner.Bots.Harness
-		}
-	}
+	bots.Approvals = approvals
 	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
 	crews.BotCrew = botCrew(bots)
 	// The conductor starts task sessions as the goal's requester over
@@ -448,6 +425,58 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		group.Go(func() error { return serveMessaging(ctx, cfg.Messaging.BindAddress, messagingMux) })
 	}
 	return group.Wait()
+}
+
+// openDB opens Workbench's tables: kagent's database and login, with
+// Workbench's schema on the search path.
+func openDB(ctx context.Context, kcfg *configv1.ControllerConfig) (*pgxpool.Pool, error) {
+	dbURL, err := kconfig.ReadSecret(kcfg.GetDatabase().GetReadWrite().GetUrlFile())
+	if err != nil {
+		return nil, fmt.Errorf("database.readWrite.urlFile: %w", err)
+	}
+	// Same login and role as kagent's read/write pool; see
+	// deploy/database/grants.sql for the privileges that role needs.
+	poolCfg, err := postgres.PoolConfig(strings.TrimSpace(dbURL), kcfg.GetDatabase().GetReadWrite().GetRole())
+	if err != nil {
+		return nil, fmt.Errorf("database.readWrite: %w", err)
+	}
+	poolCfg.ConnConfig.RuntimeParams["search_path"] = pgx.Identifier{wbmigrations.Schema}.Sanitize()
+	return pgxpool.NewWithConfig(ctx, poolCfg)
+}
+
+// googleClients returns Google Cloud clients with the pod's default
+// credentials, or the plain client when there are none.
+func googleClients(ctx context.Context, log *slog.Logger) func() *http.Client {
+	return func() *http.Client {
+		c, err := google.DefaultClient(ctx, "https://www.googleapis.com/auth/cloud-platform")
+		if err != nil {
+			log.Error("google credentials unavailable", "error", err)
+			return http.DefaultClient
+		}
+		return c
+	}
+}
+
+// newCrewsAndBots builds the crew and bot services as the server runs them.
+// The caller sets the bot service's Approvals, and whatever else it needs
+// (sessions, schedules, rules).
+func newCrewsAndBots(cfg *config.Config, db *store.Store, recorder audit.Recorder, kc crew.Sessions, provisioner *crew.Provisioner,
+	log *slog.Logger) (*crew.Service, *bot.Service) {
+	// Crews answer membership for work items, lessons, the Library and the
+	// work ledger, and their ceilings narrow approvals in the sessions they
+	// own (ADR 0007).
+	crews := &crew.Service{Store: db, Audit: recorder, Org: cfg.Policy(), Kagent: kc, Provisioner: provisioner,
+		DefaultBudgetCents: cfg.Crews.DefaultMonthlyBudgetCents, Log: log}
+	bots := &bot.Service{Store: db, Audit: recorder, CrewTools: crews, Log: log}
+	if kube, ok := provisionerKube(provisioner); ok && (cfg.Crews.BotAgents == nil || *cfg.Crews.BotAgents) {
+		// The server applies each bot's Agent in its crew's namespace
+		// (P1.29), after crew provisioning has put its prerequisites there.
+		bots.Agents = &bot.Agents{Kube: kube, Models: provisioner}
+		if provisioner.Bots != nil {
+			bots.Agents.Harness = provisioner.Bots.Harness
+		}
+	}
+	return crews, bots
 }
 
 // provisionerKube is the cluster crew provisioning uses, when it is a real

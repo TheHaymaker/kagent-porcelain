@@ -4,18 +4,13 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"strings"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	configv1 "github.com/kagent-dev/kagent/go/api/gen/kagent/config/v1"
 	kconfig "github.com/kagent-dev/kagent/go/core/pkg/config"
-	"github.com/kagent-dev/kagent/go/core/pkg/postgres"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
-	wbmigrations "github.com/thehaymaker/kagent-porcelain/server/migrations"
 )
 
 // checkIntegrationAccess reports what a GitLab integration's stored token
@@ -41,16 +36,7 @@ func checkIntegrationAccess(ctx context.Context, kagentPath, wbPath, id string, 
 	if err != nil {
 		return fmt.Errorf("integrations.credentialKeyFile: %w", err)
 	}
-	dbURL, err := kconfig.ReadSecret(kcfg.GetDatabase().GetReadWrite().GetUrlFile())
-	if err != nil {
-		return fmt.Errorf("database.readWrite.urlFile: %w", err)
-	}
-	poolCfg, err := postgres.PoolConfig(strings.TrimSpace(dbURL), kcfg.GetDatabase().GetReadWrite().GetRole())
-	if err != nil {
-		return fmt.Errorf("database.readWrite: %w", err)
-	}
-	poolCfg.ConnConfig.RuntimeParams["search_path"] = pgx.Identifier{wbmigrations.Schema}.Sanitize()
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	pool, err := openDB(ctx, kcfg)
 	if err != nil {
 		return err
 	}
