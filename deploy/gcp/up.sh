@@ -1513,6 +1513,27 @@ phase_gateway_denials() {
   say "Gateway log lines with errors in the last 2 hours"
   kubectl -n workbench-system logs deploy/model-gateway -c litellm --since=2h 2>&1 |
     grep -iE '403|forbidden|denied|permission|exceed|budget|error' | grep -vi 'usage report' | tail -40 | cut -c1-700 || true
+  say "Agent triage in $ns (spec, no secrets)"
+  kubectl -n "$ns" get agent triage -o json | python3 -c '
+import json,sys
+a=json.load(sys.stdin); s=a.get("spec",{})
+s.get("declarative",{}).pop("systemMessage",None)
+print(json.dumps({"spec":s,"status":a.get("status")},indent=1)[:4000])' || true
+  say "Runtime pods in $ns: env names and model-related values"
+  kubectl -n "$ns" get pods -o json | python3 -c '
+import json,sys
+for p in json.load(sys.stdin)["items"]:
+  for c in p["spec"]["containers"]:
+    print(p["metadata"]["name"], c["name"], c.get("image"))
+    for e in c.get("env",[]):
+      v=e.get("value")
+      if v and any(k in e["name"].upper() for k in ("URL","BASE","PROXY","HOST","MODEL","ENDPOINT")): print("   ",e["name"],"=",v[:200])
+      else: print("   ",e["name"])' || true
+  say "Crew pod log lines about 403 or the model in the last 2 hours"
+  for pod in $(kubectl -n "$ns" get pods -o name); do
+    kubectl -n "$ns" logs "$pod" --all-containers --since=2h 2>&1 |
+      grep -iE -B3 -A3 '403|forbidden|STREAM_ERROR|llm error' | tail -60 | cut -c1-700 | sed "s|^|  ${pod#pod/}: |" || true
+  done
   say "Crew key: models, budget, spend (key not shown)"
   local key
   key=$(kubectl -n "$ns" get secret litellm-key -o jsonpath='{.data.key}' 2>/dev/null | base64 -d || true)
