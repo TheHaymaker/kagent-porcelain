@@ -19,6 +19,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
@@ -108,6 +109,10 @@ type Server struct {
 	// Readiness checks integrations, crews and bots (ADR 0020 section 3);
 	// nil leaves ReadinessService unimplemented.
 	Readiness *readiness.Service
+	// Missing creates the crews and bots routing names but Workbench does
+	// not have, when someone presses Create (P1.24); nil leaves
+	// CreateMissing unimplemented and offers no Create.
+	Missing *autocreate.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }

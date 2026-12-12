@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -146,6 +147,54 @@ type CrewsConfig struct {
 	// BotPrerequisites, if set, copies what the bot pack (agents/bots)
 	// needs from the platform namespace into every crew's namespace.
 	BotPrerequisites *CrewsBotPrerequisites `json:"botPrerequisites,omitempty"`
+	// CreatedCrewBudgetCents is the monthly budget of a crew Workbench
+	// creates when someone presses Create for a crew a routing rule names
+	// (P1.24); an admin raises it on the crew page. Default
+	// DefaultCreatedCrewBudgetCents ($20). The environment variable
+	// WORKBENCH_CREATED_CREW_BUDGET_CENTS, when set, overrides it.
+	CreatedCrewBudgetCents int64 `json:"createdCrewBudgetCents,omitempty"`
+	// CredentialProvider is Substrate's credential provider, whose policy
+	// must list every crew's namespace before its bots' model calls get
+	// their key. With crews.kubernetes it is on unless disabled.
+	CredentialProvider CrewsCredentialProvider `json:"credentialProvider,omitempty"`
+}
+
+// DefaultCreatedCrewBudgetCents is CreatedCrewBudgetCents's default: $20 a
+// month.
+const DefaultCreatedCrewBudgetCents = 2000
+
+// CreatedCrewBudgetEnv overrides crews.createdCrewBudgetCents.
+const CreatedCrewBudgetEnv = "WORKBENCH_CREATED_CREW_BUDGET_CENTS"
+
+// CreatedCrewBudget is the budget of a crew Workbench creates: the
+// environment variable, else the setting, else the default.
+func (c CrewsConfig) CreatedCrewBudget(getenv func(string) string) (int64, error) {
+	if v := strings.TrimSpace(getenv(CreatedCrewBudgetEnv)); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n <= 0 {
+			return 0, fmt.Errorf("%s must be a whole number of cents above zero, not %q", CreatedCrewBudgetEnv, v)
+		}
+		return n, nil
+	}
+	if c.CreatedCrewBudgetCents > 0 {
+		return c.CreatedCrewBudgetCents, nil
+	}
+	return DefaultCreatedCrewBudgetCents, nil
+}
+
+// CrewsCredentialProvider names Substrate's credential provider (defaults:
+// ConfigMap k8s-credential-provider-namespace-policy and Deployment
+// k8s-credential-provider in ate-system). Provisioning adds each crew's
+// namespace to the policy and restarts the provider when it changed; with
+// no such ConfigMap (no Substrate) it does nothing.
+type CrewsCredentialProvider struct {
+	Disabled   bool   `json:"disabled,omitempty"`
+	Namespace  string `json:"namespace,omitempty"`
+	ConfigMap  string `json:"configMap,omitempty"`
+	Deployment string `json:"deployment,omitempty"`
+	// Keep are atespaces always allowed their own namespace (default:
+	// crews.botPrerequisites.from, else kagent).
+	Keep []string `json:"keep,omitempty"`
 }
 
 // CrewsBotPrerequisites are the platform objects copied into every crew's
@@ -441,6 +490,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Crews.DefaultMonthlyBudgetCents < 0 {
 		add("crews.defaultMonthlyBudgetCents cannot be negative")
+	}
+	if c.Crews.CreatedCrewBudgetCents < 0 {
+		add("crews.createdCrewBudgetCents cannot be negative")
 	}
 	if b := c.Crews.BotPrerequisites; b != nil {
 		if !c.Crews.Kubernetes {

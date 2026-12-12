@@ -6,8 +6,10 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import { WebhookMode } from "@/gen/workbench/v1/integrations_pb";
+import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { isNotSetUp, targetLabel } from "@/integrations/logic";
 import { fullTime, relativeTime } from "@/lib/format";
+import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
@@ -66,6 +68,8 @@ export function IntegrationsPage() {
           )
         }
       />
+      {/* The routing rules file (deploy/routing/rules.yaml): crews and bots it names that do not exist, with Create (P1.24). */}
+      <ReadinessPanel kind={ReadinessKind.ROUTING_RULES} id="" here="/integrations" />
       {notSetUp ? (
         <NotSetUp />
       ) : (

@@ -475,13 +475,19 @@ type RoutingDecision struct {
 	// Code says why, for pages to act on: integration.no_default_bot,
 	// manual.start and so on. Empty for decisions from the rules alone.
 	Code string
+	// MissingCrew and MissingBot name what the decision wanted but
+	// Workbench does not have (codes crew.missing, bot.missing and
+	// bot.no_template, P1.24): the crew's slug when the crew is missing,
+	// and the bot's name.
+	MissingCrew string
+	MissingBot  string
 }
 
-const routingColumns = `id, work_item_id, decided_at, rules_version, rule, outcome, bot, crew_id, reason, replay, code`
+const routingColumns = `id, work_item_id, decided_at, rules_version, rule, outcome, bot, crew_id, reason, replay, code, missing_crew, missing_bot`
 
 func scanRouting(row pgx.Row) (RoutingDecision, error) {
 	var d RoutingDecision
-	err := row.Scan(&d.ID, &d.WorkItemID, &d.DecidedAt, &d.RulesVersion, &d.Rule, &d.Outcome, &d.Bot, &d.CrewID, &d.Reason, &d.Replay, &d.Code)
+	err := row.Scan(&d.ID, &d.WorkItemID, &d.DecidedAt, &d.RulesVersion, &d.Rule, &d.Outcome, &d.Bot, &d.CrewID, &d.Reason, &d.Replay, &d.Code, &d.MissingCrew, &d.MissingBot)
 	return d, mapErr(err)
 }
 
@@ -490,9 +496,10 @@ func (s *Store) AddRoutingDecision(ctx context.Context, d RoutingDecision) (Rout
 	if d.ID == "" {
 		d.ID = NewID("rd")
 	}
-	return scanRouting(s.pool.QueryRow(ctx, `INSERT INTO routing_decision (id, work_item_id, rules_version, rule, outcome, bot, crew_id, reason, replay, code)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING `+routingColumns,
-		d.ID, d.WorkItemID, d.RulesVersion, d.Rule, d.Outcome, d.Bot, d.CrewID, d.Reason, d.Replay, d.Code))
+	return scanRouting(s.pool.QueryRow(ctx, `INSERT INTO routing_decision (id, work_item_id, rules_version, rule, outcome, bot, crew_id, reason, replay, code,
+			missing_crew, missing_bot)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING `+routingColumns,
+		d.ID, d.WorkItemID, d.RulesVersion, d.Rule, d.Outcome, d.Bot, d.CrewID, d.Reason, d.Replay, d.Code, d.MissingCrew, d.MissingBot))
 }
 
 // RoutingFilter narrows ListRoutingDecisions.

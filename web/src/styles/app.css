@@ -923,6 +923,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .readiness-groups { display: grid; gap: var(--space-3); margin-top: var(--space-2); }
 .readiness-list { list-style: none; display: grid; gap: 6px; margin-top: var(--space-1); }
 .readiness-line { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); }
+.create-prompt { display: grid; gap: var(--space-1); justify-items: start; margin-top: var(--space-1); }
 .readiness-line > svg { flex: none; margin-top: 2px; }
 .readiness-line > .badge { flex: none; }
 .readiness-text { flex: 1; display: grid; gap: 2px; min-width: 0; }

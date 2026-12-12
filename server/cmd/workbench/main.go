@@ -41,6 +41,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
@@ -270,8 +271,21 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	// Readiness reads kagent as the server itself: a person needs to know an
 	// Agent or tool server is missing even where kagent would not show it
 	// to them.
-	server.Readiness = &readiness.Service{Store: db, Crews: crews,
+	server.Readiness = &readiness.Service{Store: db, Crews: crews, HasTemplate: bot.HasTemplate,
 		Cluster: readiness.KagentCluster{Kagent: kc, As: identity.SystemPrincipal}}
+	// Create, on a readiness check or a waiting work item, makes the crews
+	// and bots routing names but Workbench does not have (P1.24).
+	createdBudget, err := cfg.Crews.CreatedCrewBudget(os.Getenv)
+	if err != nil {
+		return err
+	}
+	server.Missing = &autocreate.Service{Store: db, Crews: crews, Bots: bots, Notify: notifier, Audit: recorder,
+		PlatformGroups: cfg.Authorization.PlatformGroups, BudgetCents: createdBudget}
+	if ingestion != nil {
+		server.Readiness.Rules = ingestion.consumer.Rules
+		server.Missing.Items = ingestion.consumer
+		ingestion.consumer.HasTemplate = bot.HasTemplate
+	}
 	server.Integrations = integrations
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
@@ -373,7 +387,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {
 				return err
 			}
-			if provisioner != nil && (provisioner.Keys != nil || provisioner.Bots != nil) {
+			if provisioner != nil && (provisioner.Keys != nil || provisioner.Bots != nil || provisioner.Credentials != nil) {
 				// Crews' gateway keys carry their budgets (ADR 0019, phase 0),
 				// and their namespaces hold what the bot pack needs (P1.18).
 				if err := m.Add(crew.GatewayReconciler{Service: crews, Interval: cfg.Crews.SyncInterval.D()}); err != nil {
@@ -452,6 +466,16 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 			p.Model = &crew.GatewayModel{Name: cmp.Or(l.ModelConfigName, "workbench-gemini"),
 				BaseURL: cmp.Or(l.AgentURL, strings.TrimRight(l.URL, "/")+"/v1"), Model: l.AgentModel}
 		}
+	}
+	if cp := c.CredentialProvider; !cp.Disabled {
+		keep := cp.Keep
+		if len(keep) == 0 {
+			keep = []string{"kagent"}
+			if b := c.BotPrerequisites; b != nil && b.From != "" {
+				keep = []string{b.From}
+			}
+		}
+		p.Credentials = crew.KubeCredentialAccess{Client: kube, Namespace: cp.Namespace, ConfigMap: cp.ConfigMap, Deployment: cp.Deployment, Keep: keep}
 	}
 	if b := c.BotPrerequisites; b != nil {
 		p.Bots = &crew.BotPrerequisites{From: b.From, Harness: cmp.Or(b.Harness, crew.DefaultBotHarness),

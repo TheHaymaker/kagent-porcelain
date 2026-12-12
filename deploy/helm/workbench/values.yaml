@@ -55,6 +55,16 @@ crews:
   # A ValidatingAdmissionPolicy (Kubernetes 1.30+) limiting the namespaces
   # the server may create or change to crew-*.
   restrictNamespaces: true
+  # Substrate's credential provider (P1.24): with rbac, the server may read
+  # and patch its namespace policy ConfigMap and restart its Deployment,
+  # and nothing else in that namespace, so a crew created at runtime can
+  # use its gateway key without a deploy. Match the server's
+  # crews.credentialProvider settings (the defaults are these).
+  credentialProvider:
+    rbac: true
+    namespace: ate-system
+    configMap: k8s-credential-provider-namespace-policy
+    deployment: k8s-credential-provider
 
 web:
   enabled: true

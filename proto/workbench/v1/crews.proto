@@ -5,6 +5,7 @@ package workbench.v1;
 import "google/protobuf/timestamp.proto";
 import "workbench/v1/approvals.proto";
 import "workbench/v1/common.proto";
+import "workbench/v1/ingest.proto";
 
 option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
 
@@ -50,6 +51,19 @@ service CrewService {
   // records the session's creator as the principal and the member as the
   // actor; Workbench's audit records both.
   rpc SteerCrewSession(SteerCrewSessionRequest) returns (SteerCrewSessionResponse);
+
+  // CreateMissing makes a crew or bot that a routing rule, a handoff or an
+  // integration names but Workbench does not have, from the standard
+  // templates (P1.24): the Create button on a readiness check or a waiting
+  // work item. A new crew is provisioned as CreateCrew does, owned by the
+  // caller (Platform admins own the Platform crew), on the server's
+  // default budget for created crews; only platform engineers create
+  // crews. A missing bot is added by the crew's maintainers or a platform
+  // engineer. With work_item_id, the crew and bot are the item's latest
+  // routing decision's, and the item is then routed again under the
+  // current rules and started. An unknown template is refused with
+  // FAILED_PRECONDITION.
+  rpc CreateMissing(CreateMissingRequest) returns (CreateMissingResponse);
 }
 
 enum CrewRole {
@@ -318,3 +332,28 @@ message SteerCrewSessionRequest {
 }
 
 message SteerCrewSessionResponse {}
+
+message CreateMissingRequest {
+  // The crew, by slug or ID, and the bot, as a CreateOffer names them.
+  // Ignored with work_item_id.
+  string crew = 1;
+  string bot = 2;
+  // What names them, for the audit trail, such as "rule failed-pipelines".
+  string rule = 3;
+  // The waiting work item Create was pressed on.
+  string work_item_id = 4;
+}
+
+message CreateMissingResponse {
+  Crew crew = 1;
+  // True when the crew was created.
+  bool new_crew = 2;
+  // The bots made, by name.
+  repeated string bots = 3;
+  // What was not made, each with why.
+  repeated string skipped = 4;
+  // A new crew's provisioning steps.
+  repeated string steps = 5;
+  // The work item, routed and started again; unset without work_item_id.
+  WorkItem item = 6;
+}

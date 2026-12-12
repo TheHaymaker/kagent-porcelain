@@ -84,3 +84,26 @@ func TestToolAutonomy(t *testing.T) {
 		t.Fatal(ta)
 	}
 }
+
+func TestTemplateAtMost(t *testing.T) {
+	d, ok := Template("implementer")
+	if !ok || !HasTemplate("triage") || HasTemplate("no-such-bot") {
+		t.Fatal("templates")
+	}
+	same, dropped := d.AtMost(store.AutonomyDraft)
+	if same.Spec.Autonomy != store.AutonomyDraft || len(dropped) != 0 {
+		t.Fatalf("%v %v", same.Spec.Autonomy, dropped)
+	}
+	low, dropped := d.AtMost(store.AutonomySuggest)
+	if low.Spec.Autonomy != store.AutonomySuggest || len(dropped) == 0 {
+		t.Fatalf("%v %v", low.Spec.Autonomy, dropped)
+	}
+	b := low.Record()
+	if err := validate(b); err != nil {
+		t.Fatalf("a lowered template is still valid: %v", err)
+	}
+	// The template itself is untouched.
+	if again, _ := Template("implementer"); again.Spec.Autonomy != store.AutonomyDraft {
+		t.Fatal("template changed")
+	}
+}

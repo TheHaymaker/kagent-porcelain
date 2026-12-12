@@ -209,6 +209,10 @@ type Decision struct {
 	Version string
 	// Code says why, for pages to act on (store.RoutingDecision.Code).
 	Code string
+	// MissingCrew and MissingBot name the crew (by slug) and bot the
+	// decision wanted but Workbench does not have (P1.24).
+	MissingCrew string
+	MissingBot  string
 	// Round, when set, makes the decision a review/fix round of the merge
 	// request (store.ReviewComment or store.ReviewHandBack+reviewer):
 	// counted, at most MaxReviewRounds, and recorded with a numbered rule.

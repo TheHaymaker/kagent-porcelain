@@ -84,6 +84,13 @@ describe("inbox logic", () => {
     expect(reasonLine(item({ status: "unrouted" }), undefined, undefined, label)).toBe("No rule matched, and nothing else routed it.");
   });
 
+  it("points at the item page when the crew or bot the rules name does not exist", () => {
+    const missing = decision({ rule: "platform-issues", code: "crew.missing", reason: "rule platform-issues names crew platform, which does not exist" });
+    expect(reasonLine(item({ status: "unrouted" }), missing, undefined, label)).toBe("Rule platform-issues names crew platform, which does not exist. Open the item to create it.");
+    // Once routed, the hint goes away.
+    expect(reasonLine(item({ status: "failed", lastError: "boom" }), missing, undefined, label)).toBe("boom");
+  });
+
   it("writes Triage's comment as the server does", () => {
     const tail = "A draft merge request will link here. Anyone on the crew can take it back from the Workbench Inbox.";
     expect(handoffComment("Triage", "Implementer", "The export job drops rows since 2.3.")).toBe(

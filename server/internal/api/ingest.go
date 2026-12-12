@@ -83,8 +83,14 @@ func (s *Server) GetWorkItem(ctx context.Context, req *wb.GetWorkItemRequest) (*
 		return nil, toStatus(err)
 	}
 	out := &wb.GetWorkItemResponse{Item: s.people(ctx, it.DirectedBy).workItem(it)}
-	for _, d := range decisions {
-		out.Decisions = append(out.Decisions, routingDecision(d))
+	for i, d := range decisions {
+		rd := routingDecision(d)
+		if i == 0 && it.Status == store.WorkUnrouted {
+			// The item waits for what its latest decision found missing:
+			// offer Create, if a template makes it (P1.24).
+			rd.Create = s.decisionOffer(ctx, d)
+		}
+		out.Decisions = append(out.Decisions, rd)
 	}
 	if s.has(c, authz.PlatformEngineer) && it.RawPayloadRef != "" {
 		if raw, err := s.Store.WorkItemPayload(ctx, it.RawPayloadRef); err == nil {
@@ -226,7 +232,8 @@ func (p people) workItem(w store.WorkItem) *wb.WorkItem {
 
 func routingDecision(d store.RoutingDecision) *wb.RoutingDecision {
 	return &wb.RoutingDecision{Id: d.ID, WorkItemId: d.WorkItemID, DecidedAt: tsp(d.DecidedAt), RulesVersion: d.RulesVersion, Rule: d.Rule,
-		Outcome: d.Outcome, Bot: d.Bot, CrewId: d.CrewID, Reason: d.Reason, Replay: d.Replay, Code: d.Code}
+		Outcome: d.Outcome, Bot: d.Bot, CrewId: d.CrewID, Reason: d.Reason, Replay: d.Replay, Code: d.Code,
+		MissingCrew: d.MissingCrew, MissingBot: d.MissingBot}
 }
 
 // itemActor is the signed-in person acting on work items. It fails when

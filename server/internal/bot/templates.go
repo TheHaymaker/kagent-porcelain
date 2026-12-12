@@ -71,3 +71,57 @@ func (d Definition) Record() store.Bot {
 	d.apply(&b)
 	return b
 }
+
+// Template returns the template of that name; false when there is none.
+func Template(name string) (Definition, bool) {
+	defs, err := Templates()
+	if err != nil {
+		return Definition{}, false
+	}
+	for _, d := range defs {
+		if d.Metadata.Name == name {
+			return d, true
+		}
+	}
+	return Definition{}, false
+}
+
+// HasTemplate reports whether a template of that name exists.
+func HasTemplate(name string) bool {
+	_, ok := Template(name)
+	return ok
+}
+
+// AtMost lowers the definition's autonomy to level when it is above it,
+// and drops the tools the lower level may not hold, so the bot stays valid
+// (a bot created for a crew starts at or below the crew's ceiling, P1.24).
+// It reports the tools it dropped. A definition at or below level is
+// returned as it is.
+func (d Definition) AtMost(level string) (Definition, []string) {
+	have := d.Spec.Autonomy
+	if have == "" {
+		have = store.AutonomySuggest
+	}
+	if store.AutonomyRank(level) == 0 || store.AutonomyRank(have) <= store.AutonomyRank(level) {
+		return d, nil
+	}
+	need := ToolAutonomy()
+	var dropped []string
+	grants := make([]store.ToolGrant, 0, len(d.Spec.ToolGrants))
+	for _, g := range d.Spec.ToolGrants {
+		kept := store.ToolGrant{Server: g.Server}
+		for _, t := range g.Tools {
+			if lv, ok := need[t]; ok && store.AutonomyRank(lv) > store.AutonomyRank(level) {
+				dropped = append(dropped, g.Server+"/"+t)
+				continue
+			}
+			kept.Tools = append(kept.Tools, t)
+		}
+		if len(kept.Tools) > 0 {
+			grants = append(grants, kept)
+		}
+	}
+	d.Spec.ToolGrants = grants
+	d.Spec.Autonomy = level
+	return d, dropped
+}

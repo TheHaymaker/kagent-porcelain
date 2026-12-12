@@ -71,7 +71,11 @@ type Consumer struct {
 	// WriteBack, when set, posts a handoff's reason on the item's source
 	// (decision 15).
 	WriteBack Writer
-	Log       *slog.Logger
+	// HasTemplate says whether a bot template of that name exists, so a
+	// rule naming a missing crew or bot can be offered Create (P1.24). Nil
+	// means none does.
+	HasTemplate func(name string) bool
+	Log         *slog.Logger
 
 	rules      atomic.Pointer[Rules]
 	kickOnce   sync.Once
@@ -197,6 +201,18 @@ const (
 	// to the rule's bot in the crew that holds the issue the branch was made
 	// for, not the rule's crew (P1.24).
 	CodeBotBranch = "thread.bot_branch"
+	// CodeCrewMissing: the rule names a crew Workbench does not have. The
+	// item waits, unrouted, until someone presses Create (P1.24); the
+	// decision's MissingCrew and MissingBot say what Create makes.
+	CodeCrewMissing = "crew.missing"
+	// CodeBotMissing: the rule, handoff or integration names a bot its crew
+	// does not have, and a template of that name exists, so Create can add
+	// it (P1.24).
+	CodeBotMissing = "bot.missing"
+	// CodeNoTemplate: the rule names a crew or bot Workbench does not have,
+	// and no template makes the bot, so nothing can be created; someone
+	// adds the bot by hand or fixes the rule.
+	CodeNoTemplate = "bot.no_template"
 )
 
 // Decision codes for comments on merge requests (P1.28).
@@ -443,6 +459,9 @@ func (c *Consumer) integrationRoute(ctx context.Context, rec store.WorkItem, d D
 	}
 	b, err := c.Store.FindBot(ctx, ig.CrewID, ig.DefaultBot)
 	switch {
+	case errors.Is(err, store.ErrNotFound) && c.hasTemplate(ig.DefaultBot):
+		d.MissingBot, d.Crew = ig.DefaultBot, ig.CrewID
+		return unrouted(CodeBotMissing, fmt.Sprintf("default bot %s of integration %s does not exist in its crew; Create adds it from its template", ig.DefaultBot, ig.Name))
 	case errors.Is(err, store.ErrNotFound):
 		return unrouted(CodeDefaultBotInactive, fmt.Sprintf("default bot %s of integration %s no longer exists in its crew", ig.DefaultBot, ig.Name))
 	case err != nil:
@@ -452,6 +471,63 @@ func (c *Consumer) integrationRoute(ctx context.Context, rec store.WorkItem, d D
 	}
 	return Decision{Outcome: store.RouteRouted, Rule: "integration:" + ig.ID, Bot: ig.DefaultBot, Crew: ig.CrewID, Version: d.Version,
 		Code: CodeDefaultBot, Reason: fmt.Sprintf("no rule matched; default bot %s of integration %s chosen", ig.DefaultBot, ig.Name)}, nil
+}
+
+func (c *Consumer) hasTemplate(name string) bool {
+	return c.HasTemplate != nil && name != "" && c.HasTemplate(name)
+}
+
+// ruleWords names the rule a decision came from, for a reason.
+func ruleWords(rule string) string {
+	if rule == "default" {
+		return "the routing rules' default"
+	}
+	return "rule " + rule
+}
+
+// missingCrew is the decision for a routed item whose crew does not exist:
+// unrouted, saying what Create would make, or that nothing can be made
+// because no template makes the bot (P1.24).
+func (c *Consumer) missingCrew(d Decision) Decision {
+	out := Decision{Outcome: store.RouteUnrouted, Rule: d.Rule, Version: d.Version, MissingCrew: d.Crew, MissingBot: d.Bot}
+	if c.hasTemplate(d.Bot) {
+		out.Code = CodeCrewMissing
+		out.Reason = fmt.Sprintf("%s names crew %s, which does not exist; it waits until someone creates the crew (Create makes it with bot %s from its template)",
+			ruleWords(d.Rule), d.Crew, d.Bot)
+		return out
+	}
+	out.Code = CodeNoTemplate
+	out.Reason = fmt.Sprintf("%s names crew %s, which does not exist, and bot %s, which no template makes; create the crew and bot by hand, or fix the rule",
+		ruleWords(d.Rule), d.Crew, d.Bot)
+	return out
+}
+
+// missingBot turns a routed decision whose bot its crew lacks into an
+// unrouted one, saying whether Create can add the bot from a template
+// (P1.24). Any other decision is returned as it is.
+func (c *Consumer) missingBot(ctx context.Context, d Decision) (Decision, error) {
+	if d.Bot == "" || d.Crew == "" {
+		return d, nil
+	}
+	_, err := c.Store.FindBot(ctx, d.Crew, d.Bot)
+	if err == nil || !errors.Is(err, store.ErrNotFound) {
+		return d, err
+	}
+	out := Decision{Outcome: store.RouteUnrouted, Rule: d.Rule, Crew: d.Crew, Version: d.Version, MissingBot: d.Bot}
+	name := d.Crew
+	if cr, err := c.Store.GetCrew(ctx, d.Crew); err == nil {
+		name = cr.Slug
+	}
+	if c.hasTemplate(d.Bot) {
+		out.Code = CodeBotMissing
+		out.Reason = fmt.Sprintf("%s names bot %s, which crew %s does not have; it waits until someone adds it (Create adds it from its template)",
+			ruleWords(d.Rule), d.Bot, name)
+		return out, nil
+	}
+	out.Code = CodeNoTemplate
+	out.Reason = fmt.Sprintf("%s names bot %s, which crew %s does not have and no template makes; add the bot by hand, or fix the rule",
+		ruleWords(d.Rule), d.Bot, name)
+	return out, nil
 }
 
 // itemCrew is the crew a work item belongs to after routing: the crew the
@@ -505,15 +581,24 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 		switch {
 		case err == nil:
 			d.Crew = id
+			if d.Outcome == store.RouteRouted {
+				if d, err = c.missingBot(ctx, d); err != nil {
+					return rec, err
+				}
+			}
+		case errors.Is(err, store.ErrNotFound) && d.Outcome == store.RouteRouted:
+			// Never created silently: the item waits for someone to press
+			// Create (P1.24).
+			c.log().WarnContext(ctx, "routing rule names a crew that does not exist", "rule", d.Rule, "crew", d.Crew)
+			d = c.missingCrew(d)
 		case errors.Is(err, store.ErrNotFound):
-			// Recorded as named; the bot start fails and says so.
-			c.log().WarnContext(ctx, "routing rule names an unknown crew", "rule", d.Rule, "crew", d.Crew)
 		default:
 			return rec, err
 		}
 	}
 	rd := store.RoutingDecision{WorkItemID: rec.ID, RulesVersion: d.Version, Rule: d.Rule,
-		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay, Code: d.Code}
+		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay, Code: d.Code,
+		MissingCrew: d.MissingCrew, MissingBot: d.MissingBot}
 	limited := false
 	if d.Round != "" {
 		got, _, err := c.Store.AddReviewRound(ctx, rec.ThreadKey, MaxReviewRounds, d.Round, rd)

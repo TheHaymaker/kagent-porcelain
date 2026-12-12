@@ -36,6 +36,41 @@ metadata:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: workbench-crews}
 subjects:
   - {kind: ServiceAccount, name: {{ $sa }}, namespace: {{ .Release.Namespace }}}
+{{- with .Values.crews.credentialProvider }}
+{{- if .rbac }}
+---
+# Substrate's credential provider hands a crew's agents their namespace's
+# Secrets (the gateway key) only when its policy lists the namespace. The
+# server adds each crew's namespace when it provisions the crew, and
+# restarts the provider (which reads the policy at start) only when the
+# policy changed (P1.24; deploy/gcp/up.sh crew_credential_policy does the
+# same at deploy). It may read and patch that one ConfigMap and patch that
+# one Deployment, nothing else in {{ .namespace }}.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workbench-crew-credentials
+  namespace: {{ .namespace }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ .configMap }}]
+    verbs: [get, patch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [{{ .deployment }}]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workbench-crew-credentials
+  namespace: {{ .namespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: workbench-crew-credentials}
+subjects:
+  - {kind: ServiceAccount, name: {{ $sa }}, namespace: {{ $.Release.Namespace }}}
+{{- end }}
+{{- end }}
 {{- if .Values.crews.restrictNamespaces }}
 ---
 # The server may create or relabel only crew namespaces.

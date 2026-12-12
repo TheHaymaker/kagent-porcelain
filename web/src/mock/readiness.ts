@@ -19,6 +19,7 @@ const links: Record<ReadinessKind, string> = {
   [ReadinessKind.INTEGRATION]: "/integrations/",
   [ReadinessKind.CREW]: "/crews/",
   [ReadinessKind.BOT]: "/bots/",
+  [ReadinessKind.ROUTING_RULES]: "/integrations",
 };
 
 function list(kind: ReadinessKind, id: string, name: string) {
@@ -143,8 +144,12 @@ export function serveReadiness(router: ConnectRouter, world: World): void {
           checks = [...botChecks(world, b), ...(b.crewId && b.status !== BotStatus.RETIRED && seesCrew(world, b.crewId) ? crewChecks(world, b.crewId) : [])];
           break;
         }
+        case ReadinessKind.ROUTING_RULES:
+          // The mock world has no routing rules file.
+          checks = [];
+          break;
         default:
-          throw new ConnectError("kind must be integration, crew or bot", Code.InvalidArgument);
+          throw new ConnectError("kind must be integration, crew, bot or routing rules", Code.InvalidArgument);
       }
       return { checks, ready: !checks.some((c) => c.status === NEEDS_YOU) };
     },

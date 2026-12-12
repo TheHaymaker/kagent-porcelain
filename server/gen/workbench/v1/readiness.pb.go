@@ -28,6 +28,9 @@ const (
 	ReadinessKind_READINESS_KIND_INTEGRATION ReadinessKind = 1
 	ReadinessKind_READINESS_KIND_CREW        ReadinessKind = 2
 	ReadinessKind_READINESS_KIND_BOT         ReadinessKind = 3
+	// The routing rules file (deploy/routing/rules.yaml): that every crew
+	// and bot it routes to exists. Its id is empty.
+	ReadinessKind_READINESS_KIND_ROUTING_RULES ReadinessKind = 4
 )
 
 // Enum value maps for ReadinessKind.
@@ -37,12 +40,14 @@ var (
 		1: "READINESS_KIND_INTEGRATION",
 		2: "READINESS_KIND_CREW",
 		3: "READINESS_KIND_BOT",
+		4: "READINESS_KIND_ROUTING_RULES",
 	}
 	ReadinessKind_value = map[string]int32{
-		"READINESS_KIND_UNSPECIFIED": 0,
-		"READINESS_KIND_INTEGRATION": 1,
-		"READINESS_KIND_CREW":        2,
-		"READINESS_KIND_BOT":         3,
+		"READINESS_KIND_UNSPECIFIED":   0,
+		"READINESS_KIND_INTEGRATION":   1,
+		"READINESS_KIND_CREW":          2,
+		"READINESS_KIND_BOT":           3,
+		"READINESS_KIND_ROUTING_RULES": 4,
 	}
 )
 
@@ -197,9 +202,13 @@ type ReadinessCheck struct {
 	Fix     *ReadinessFix `protobuf:"bytes,4,opt,name=fix,proto3" json:"fix,omitempty"`
 	// What the check is about: the subject asked for, or its crew or
 	// default bot.
-	SubjectKind   ReadinessKind `protobuf:"varint,5,opt,name=subject_kind,json=subjectKind,proto3,enum=workbench.v1.ReadinessKind" json:"subject_kind,omitempty"`
-	SubjectId     string        `protobuf:"bytes,6,opt,name=subject_id,json=subjectId,proto3" json:"subject_id,omitempty"`
-	SubjectName   string        `protobuf:"bytes,7,opt,name=subject_name,json=subjectName,proto3" json:"subject_name,omitempty"`
+	SubjectKind ReadinessKind `protobuf:"varint,5,opt,name=subject_kind,json=subjectKind,proto3,enum=workbench.v1.ReadinessKind" json:"subject_kind,omitempty"`
+	SubjectId   string        `protobuf:"bytes,6,opt,name=subject_id,json=subjectId,proto3" json:"subject_id,omitempty"`
+	SubjectName string        `protobuf:"bytes,7,opt,name=subject_name,json=subjectName,proto3" json:"subject_name,omitempty"`
+	// Set when the check is a crew or bot that does not exist and Create
+	// can make it (codes crew.missing, bot.missing and
+	// integration.default_bot_inactive, P1.24).
+	Create        *CreateOffer `protobuf:"bytes,8,opt,name=create,proto3" json:"create,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -281,6 +290,13 @@ func (x *ReadinessCheck) GetSubjectName() string {
 		return x.SubjectName
 	}
 	return ""
+}
+
+func (x *ReadinessCheck) GetCreate() *CreateOffer {
+	if x != nil {
+		return x.Create
+	}
+	return nil
 }
 
 type GetReadinessRequest struct {
@@ -392,10 +408,10 @@ var File_workbench_v1_readiness_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_readiness_proto_rawDesc = "" +
 	"\n" +
-	"\x1cworkbench/v1/readiness.proto\x12\fworkbench.v1\"8\n" +
+	"\x1cworkbench/v1/readiness.proto\x12\fworkbench.v1\x1a\x19workbench/v1/common.proto\"8\n" +
 	"\fReadinessFix\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x12\n" +
-	"\x04link\x18\x02 \x01(\tR\x04link\"\xa5\x02\n" +
+	"\x04link\x18\x02 \x01(\tR\x04link\"\xd8\x02\n" +
 	"\x0eReadinessCheck\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x125\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x1d.workbench.v1.ReadinessStatusR\x06status\x12\x18\n" +
@@ -404,18 +420,20 @@ const file_workbench_v1_readiness_proto_rawDesc = "" +
 	"\fsubject_kind\x18\x05 \x01(\x0e2\x1b.workbench.v1.ReadinessKindR\vsubjectKind\x12\x1d\n" +
 	"\n" +
 	"subject_id\x18\x06 \x01(\tR\tsubjectId\x12!\n" +
-	"\fsubject_name\x18\a \x01(\tR\vsubjectName\"V\n" +
+	"\fsubject_name\x18\a \x01(\tR\vsubjectName\x121\n" +
+	"\x06create\x18\b \x01(\v2\x19.workbench.v1.CreateOfferR\x06create\"V\n" +
 	"\x13GetReadinessRequest\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.workbench.v1.ReadinessKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\"b\n" +
 	"\x14GetReadinessResponse\x124\n" +
 	"\x06checks\x18\x01 \x03(\v2\x1c.workbench.v1.ReadinessCheckR\x06checks\x12\x14\n" +
-	"\x05ready\x18\x02 \x01(\bR\x05ready*\x80\x01\n" +
+	"\x05ready\x18\x02 \x01(\bR\x05ready*\xa2\x01\n" +
 	"\rReadinessKind\x12\x1e\n" +
 	"\x1aREADINESS_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aREADINESS_KIND_INTEGRATION\x10\x01\x12\x17\n" +
 	"\x13READINESS_KIND_CREW\x10\x02\x12\x16\n" +
-	"\x12READINESS_KIND_BOT\x10\x03*\x8e\x01\n" +
+	"\x12READINESS_KIND_BOT\x10\x03\x12 \n" +
+	"\x1cREADINESS_KIND_ROUTING_RULES\x10\x04*\x8e\x01\n" +
 	"\x0fReadinessStatus\x12 \n" +
 	"\x1cREADINESS_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16READINESS_STATUS_READY\x10\x01\x12\x1e\n" +
@@ -445,20 +463,22 @@ var file_workbench_v1_readiness_proto_goTypes = []any{
 	(*ReadinessCheck)(nil),       // 3: workbench.v1.ReadinessCheck
 	(*GetReadinessRequest)(nil),  // 4: workbench.v1.GetReadinessRequest
 	(*GetReadinessResponse)(nil), // 5: workbench.v1.GetReadinessResponse
+	(*CreateOffer)(nil),          // 6: workbench.v1.CreateOffer
 }
 var file_workbench_v1_readiness_proto_depIdxs = []int32{
 	1, // 0: workbench.v1.ReadinessCheck.status:type_name -> workbench.v1.ReadinessStatus
 	2, // 1: workbench.v1.ReadinessCheck.fix:type_name -> workbench.v1.ReadinessFix
 	0, // 2: workbench.v1.ReadinessCheck.subject_kind:type_name -> workbench.v1.ReadinessKind
-	0, // 3: workbench.v1.GetReadinessRequest.kind:type_name -> workbench.v1.ReadinessKind
-	3, // 4: workbench.v1.GetReadinessResponse.checks:type_name -> workbench.v1.ReadinessCheck
-	4, // 5: workbench.v1.ReadinessService.GetReadiness:input_type -> workbench.v1.GetReadinessRequest
-	5, // 6: workbench.v1.ReadinessService.GetReadiness:output_type -> workbench.v1.GetReadinessResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	6, // 3: workbench.v1.ReadinessCheck.create:type_name -> workbench.v1.CreateOffer
+	0, // 4: workbench.v1.GetReadinessRequest.kind:type_name -> workbench.v1.ReadinessKind
+	3, // 5: workbench.v1.GetReadinessResponse.checks:type_name -> workbench.v1.ReadinessCheck
+	4, // 6: workbench.v1.ReadinessService.GetReadiness:input_type -> workbench.v1.GetReadinessRequest
+	5, // 7: workbench.v1.ReadinessService.GetReadiness:output_type -> workbench.v1.GetReadinessResponse
+	7, // [7:8] is the sub-list for method output_type
+	6, // [6:7] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_readiness_proto_init() }
@@ -466,6 +486,7 @@ func file_workbench_v1_readiness_proto_init() {
 	if File_workbench_v1_readiness_proto != nil {
 		return
 	}
+	file_workbench_v1_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
