@@ -25,6 +25,11 @@
 # (ADR 0020 section 8). Later events in a thread Triage handed off go to the
 # bot holding it, before any rule here, unless a rule ignores them.
 #
+# A merge request or pipeline on a bot's own branch (bot/<bot>/<issue>-...)
+# stays with the crew that holds that issue: the rule below still picks the
+# bot (mr-reviewer, ci-watcher), and that crew runs it if it has the bot
+# active. Otherwise the rule's crew does.
+#
 # An integration's label filter (set by the crew's maintainers in
 # Workbench) comes before these rules: an issue without one of its labels
 # is stored, not routed.

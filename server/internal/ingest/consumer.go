@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -192,10 +193,18 @@ const (
 	// CodeThread: a later event in a thread whose item was handed off goes
 	// to the bot that holds it (ADR 0020 section 8).
 	CodeThread = "thread.held"
+	// CodeBotBranch: a merge request or pipeline on a bot's own branch goes
+	// to the rule's bot in the crew that holds the issue the branch was made
+	// for, not the rule's crew (P1.24).
+	CodeBotBranch = "thread.bot_branch"
 )
 
 // RuleThread prefixes the rule of a decision that follows a thread's holder.
 const RuleThread = "thread:"
+
+// RuleBotBranch prefixes the rule of a decision that kept a bot branch's
+// event with the crew of its issue; the rest is the rule that chose the bot.
+const RuleBotBranch = "bot-branch:"
 
 // route decides where an item goes: its integration's label filter first,
 // then the routing rules, then the bot that holds the thread after a
@@ -232,7 +241,65 @@ func (c *Consumer) route(ctx context.Context, rec store.WorkItem) (Decision, err
 			}
 		}
 	}
+	if bd, ok, err := c.botBranchRoute(ctx, rec, d); err != nil || ok {
+		return bd, err
+	}
 	return c.integrationRoute(ctx, rec, d)
+}
+
+// botBranchRoute keeps a merge request or pipeline on a bot's own branch
+// (bot/<bot>/<issue>-…) with the crew that holds the issue it was made for:
+// the rule still chooses the bot (an MR reviewer, a CI watcher), and the
+// issue's crew runs it if that crew has the bot active. Otherwise the
+// rule's own decision stands.
+func (c *Consumer) botBranchRoute(ctx context.Context, rec store.WorkItem, d Decision) (Decision, bool, error) {
+	if d.Outcome != store.RouteRouted || d.Bot == "" || rec.Source != SourceGitLab ||
+		(rec.Kind != KindMergeRequest && rec.Kind != KindPipeline) {
+		return d, false, nil
+	}
+	iid := originIssue(rec)
+	pid, err := strconv.ParseInt(rec.ReplyTo["project"], 10, 64)
+	if err != nil || iid <= 0 || pid <= 0 {
+		return d, false, nil
+	}
+	crew, err := c.Store.ThreadCrew(ctx, GitLabIssueThread(pid, iid))
+	if errors.Is(err, store.ErrNotFound) || crew == "" {
+		return d, false, nil
+	}
+	if err != nil {
+		return d, false, err
+	}
+	b, err := c.Store.FindBot(ctx, crew, d.Bot)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && b.Status != store.BotActive) {
+		return d, false, nil
+	}
+	if err != nil {
+		return d, false, err
+	}
+	return Decision{Outcome: store.RouteRouted, Rule: RuleBotBranch + d.Rule, Bot: d.Bot, Crew: crew, Version: d.Version, Code: CodeBotBranch,
+		Reason: fmt.Sprintf("on a bot's branch for issue #%d, so %s of the crew holding that issue takes it (rule %s chose the bot)", iid, d.Bot, d.Rule)}, true, nil
+}
+
+// originIssue is the issue a merge request or pipeline's bot branch was
+// made for, or 0. Items stored before ReplyOriginIssue existed (and so
+// replayed without it) carry the branch only in their text: a merge
+// request's body starts "<source> → <target>", a pipeline's title reads
+// "Pipeline <id> <status> on <ref> in <project>".
+func originIssue(rec store.WorkItem) int64 {
+	if v, err := strconv.ParseInt(rec.ReplyTo[ReplyOriginIssue], 10, 64); err == nil && v > 0 {
+		return v
+	}
+	var branch string
+	switch rec.Kind {
+	case KindMergeRequest:
+		branch, _, _ = strings.Cut(rec.Body, " → ")
+	case KindPipeline:
+		if _, rest, ok := strings.Cut(rec.Title, " on "); ok {
+			branch, _, _ = strings.Cut(rest, " in ")
+		}
+	}
+	iid, _ := BotBranchIssue(strings.TrimSpace(branch))
+	return iid
 }
 
 // labelsMatch reports whether an issue passes an integration's label filter:

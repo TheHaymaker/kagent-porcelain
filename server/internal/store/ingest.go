@@ -201,6 +201,21 @@ func (s *Store) ThreadSession(ctx context.Context, threadKey, exceptID, crewID, 
 // handed off by a bot (a routing decision whose rule starts "handoff:") or
 // followed such a handoff ("thread:"), so a later event in the thread goes
 // to the bot that holds it. ErrNotFound when the thread's latest item was
+// ThreadCrew is the crew of the newest work item in a thread that has one:
+// the crew holding that issue or conversation. ErrNotFound if none does.
+func (s *Store) ThreadCrew(ctx context.Context, threadKey string) (string, error) {
+	if threadKey == "" {
+		return "", ErrNotFound
+	}
+	var crew string
+	err := s.pool.QueryRow(ctx, `SELECT crew_id FROM work_item WHERE thread_key = $1 AND crew_id <> ''
+		ORDER BY received_at DESC, id DESC LIMIT 1`, threadKey).Scan(&crew)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return crew, err
+}
+
 // never handed off.
 func (s *Store) ThreadHandedOff(ctx context.Context, threadKey, exceptID string) (WorkItem, error) {
 	if threadKey == "" {

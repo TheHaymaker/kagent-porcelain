@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -55,9 +56,10 @@ func parseGitLabPipeline(body []byte, now time.Time) ([]WorkItem, error) {
 			URL    string `json:"url"`
 		} `json:"object_attributes"`
 		MergeRequest *struct {
-			IID   int64  `json:"iid"`
-			Title string `json:"title"`
-			URL   string `json:"url"`
+			IID          int64  `json:"iid"`
+			Title        string `json:"title"`
+			URL          string `json:"url"`
+			SourceBranch string `json:"source_branch"`
 		} `json:"merge_request"`
 		User    gitlabUser    `json:"user"`
 		Project gitlabProject `json:"project"`
@@ -105,7 +107,34 @@ func parseGitLabPipeline(body []byte, now time.Time) ([]WorkItem, error) {
 		w.ThreadKey = fmt.Sprintf("gitlab:ref:%s:%s", pid, a.Ref)
 		w.ReplyTo["commit"] = a.SHA
 	}
+	branch := a.Ref
+	if mr := p.MergeRequest; mr != nil && mr.SourceBranch != "" {
+		branch = mr.SourceBranch
+	}
+	if iid, ok := BotBranchIssue(branch); ok {
+		w.ReplyTo[ReplyOriginIssue] = strconv.FormatInt(iid, 10)
+	}
 	return []WorkItem{w}, nil
+}
+
+// ReplyOriginIssue is the ReplyTo key naming the issue (its IID, in the
+// same project) a bot's own branch was made for. It is not a write-back
+// target; routing reads it to keep the branch's merge requests and
+// pipelines with the crew that holds that issue.
+const ReplyOriginIssue = "originIssue"
+
+var botBranch = regexp.MustCompile(`^bot/[a-z0-9][a-z0-9-]*/([0-9]+)-`)
+
+// BotBranchIssue reports the issue a bot's own branch was made for: bots
+// name their branches bot/<bot>/<issue number>-<short-name>
+// (agents/bots/prompts/implementer.md).
+func BotBranchIssue(branch string) (int64, bool) {
+	m := botBranch.FindStringSubmatch(strings.TrimPrefix(branch, "refs/heads/"))
+	if m == nil {
+		return 0, false
+	}
+	iid, err := strconv.ParseInt(m[1], 10, 64)
+	return iid, err == nil && iid > 0
 }
 
 func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
@@ -149,6 +178,9 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 		ReplyTo: map[string]string{"project": pid, "mergeRequest": strconv.FormatInt(a.IID, 10)}}
 	if a.URL != "" {
 		w.Links = []string{a.URL}
+	}
+	if iid, ok := BotBranchIssue(a.SourceBranch); ok {
+		w.ReplyTo[ReplyOriginIssue] = strconv.FormatInt(iid, 10)
 	}
 	for _, l := range m.Labels {
 		w.Labels = append(w.Labels, l.Title)
