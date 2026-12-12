@@ -23,9 +23,9 @@ func TestShippedRulesLoad(t *testing.T) {
 		{WorkItem{Source: SourceGitLab, Kind: KindPipeline, State: "failed", Project: "thehaymaker-workbench/apps/cat-todo"}, store.RouteRouted, "ci-watcher", "platform"},
 		{WorkItem{Source: SourceGitLab, Kind: KindPipeline, State: "success", Project: "thehaymaker-workbench/apps/cat-todo"}, store.RouteIgnored, "", ""},
 		{WorkItem{Source: SourceGitLab, Kind: KindPipeline, State: "failed", Project: "elsewhere/x"}, store.RouteUnrouted, "", ""},
-		{WorkItem{Source: SourceGrafana, Kind: KindAlert, State: "firing", Labels: []string{"alertname=x", "team=payments"}}, store.RouteRouted, "oncall-investigator", "payments"},
+		{WorkItem{Source: SourceGrafana, Kind: KindAlert, State: "firing", Labels: []string{"alertname=x", "team=payments"}}, store.RouteRouted, "oncall-investigator", "platform"},
 		{WorkItem{Source: SourceCloudMonitoring, Kind: KindAlert, State: "open"}, store.RouteRouted, "oncall-investigator", "platform"},
-		{WorkItem{Source: SourceTeams, Kind: KindMessage, Labels: []string{"@platform"}}, store.RouteRouted, "concierge", "platform"},
+		{WorkItem{Source: SourceTeams, Kind: KindMessage, Labels: []string{"@platform"}}, store.RouteRouted, "triage", "platform"},
 		{WorkItem{Source: SourceGitLab, Kind: KindMergeRequest, State: "update", Project: "thehaymaker-workbench/apps/workbench-sample"}, store.RouteRouted, "mr-reviewer", "platform"},
 		// Comments never reach the MR reviewer through the rules (P1.28).
 		{WorkItem{Source: SourceGitLab, Kind: KindComment, State: StateComment, Project: "thehaymaker-workbench/apps/workbench-sample"}, store.RouteUnrouted, "", ""},

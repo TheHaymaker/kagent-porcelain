@@ -86,13 +86,6 @@ rules:
     bot: triage
     crew: platform
 
-  - name: payments-alerts
-    match:
-      source: [cloudmonitoring, grafana]
-      label: "team=payments"
-    bot: oncall-investigator
-    crew: payments
-
   - name: alerts
     match:
       kind: alert
@@ -104,7 +97,7 @@ rules:
     match:
       source: teams
       label: "@platform"
-    bot: concierge
+    bot: triage
     crew: platform
 
 # Work no rule matches. unrouted (the default) keeps it visible in the work
