@@ -73,6 +73,7 @@ func main() {
 	access := flag.String("check-integration-access", "", "report a GitLab integration's token scopes and project role, then exit")
 	addTools := flag.String("add-bot-tools", "", "grant bots tools, and turn handoff on, then exit: "+
 		"<bot id>:<server>:<tool>[,<tool>...][;<bot id>:<server>:<tool>...] or <bot id>:+handoff")
+	setStatus := flag.String("set-bot-status", "", "pause or resume a bot, then exit: <bot id>:<paused|active>[:<reason>]")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -85,6 +86,11 @@ func main() {
 	if *addTools != "" {
 		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
 			return addBotTools(ctx, kagentPath, wbPath, *addTools, os.Stdout)
+		}
+	}
+	if *setStatus != "" {
+		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
+			return setBotStatus(ctx, kagentPath, wbPath, *setStatus, os.Stdout)
 		}
 	}
 	if err := runServer(ctx, *kagentPath, *wbPath, *check); err != nil {
