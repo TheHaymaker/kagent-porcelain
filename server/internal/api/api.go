@@ -42,6 +42,12 @@ type LinkVerifier interface {
 	VerifyLinkToken(ctx context.Context, raw string) (issuer, subject, hint string, err error)
 }
 
+// BotModels lists the chat models the model gateway serves. crew.LiteLLM
+// implements it.
+type BotModels interface {
+	ChatModels(ctx context.Context) ([]string, error)
+}
+
 // Server implements every Workbench service.
 type Server struct {
 	wb.UnimplementedIdentityServiceServer
@@ -85,6 +91,12 @@ type Server struct {
 	// Lessons is the learning loop (requirement 37).
 	Lessons *lesson.Service
 	Bots    *bot.Service
+	// Models lists the model gateway's chat models for a bot's model
+	// field; nil when no gateway is configured.
+	Models BotModels
+	// DefaultBotModel is the model a bot with no model of its own runs on
+	// (crews.liteLLM.agentModel).
+	DefaultBotModel string
 	// Integrations connects sources from inside the app (ADR 0017); nil
 	// leaves IntegrationService unimplemented.
 	Integrations *integration.Service

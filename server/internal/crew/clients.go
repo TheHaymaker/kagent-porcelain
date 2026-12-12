@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
@@ -272,11 +274,110 @@ func (g GCPIAM) AllowWorkloadIdentity(ctx context.Context, email, namespace, ksa
 }
 
 // LiteLLM implements ModelKeys over LiteLLM's key management API
-// (/key/delete, /key/generate, /key/update) with the proxy's master key.
+// (/key/delete, /key/generate, /key/update) with the proxy's master key,
+// and lists the gateway's chat models (/model/info).
 type LiteLLM struct {
 	Client    *http.Client
 	URL       string
 	MasterKey string
+	// models caches ChatModels; NewLiteLLM sets it. Without it every call
+	// reads the gateway.
+	models *modelCache
+}
+
+// NewLiteLLM returns a LiteLLM whose ChatModels answers from a cache for
+// ModelCacheTTL.
+func NewLiteLLM(c *http.Client, url, masterKey string) LiteLLM {
+	return LiteLLM{Client: c, URL: url, MasterKey: masterKey, models: &modelCache{now: time.Now}}
+}
+
+// ModelCacheTTL is how long ChatModels keeps the gateway's model list.
+const ModelCacheTTL = 60 * time.Second
+
+type modelCache struct {
+	mu      sync.Mutex
+	now     func() time.Time
+	names   []string
+	fetched time.Time
+}
+
+// nonChatModes are LiteLLM model_info.mode values a bot cannot converse
+// with. Chat, completion and an unset mode are kept.
+var nonChatModes = map[string]bool{"embedding": true, "image_generation": true, "audio_transcription": true,
+	"audio_speech": true, "rerank": true}
+
+// ChatModels returns the model aliases the gateway serves for chat, sorted
+// and without duplicates, read from /model/info with the master key. A
+// failed read is not cached.
+func (l LiteLLM) ChatModels(ctx context.Context) ([]string, error) {
+	c := l.models
+	if c == nil {
+		return l.readChatModels(ctx)
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.fetched.IsZero() && c.now().Sub(c.fetched) < ModelCacheTTL {
+		return slices.Clone(c.names), nil
+	}
+	names, err := l.readChatModels(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.names, c.fetched = names, c.now()
+	return slices.Clone(names), nil
+}
+
+func (l LiteLLM) readChatModels(ctx context.Context) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(l.URL, "/")+"/model/info", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+l.MasterKey)
+	hc := l.Client
+	if hc == nil {
+		hc = http.DefaultClient
+	}
+	resp, err := hc.Do(req)
+	if err != nil {
+		// The error names the URL, never the key.
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode/100 != 2 {
+		return nil, fmt.Errorf("GET /model/info: %s", resp.Status)
+	}
+	var out struct {
+		Data []struct {
+			ModelName string `json:"model_name"`
+			ModelInfo struct {
+				Mode string `json:"mode"`
+			} `json:"model_info"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&out); err != nil {
+		return nil, fmt.Errorf("read /model/info: %w", err)
+	}
+	names := []string{}
+	for _, m := range out.Data {
+		if m.ModelName == "" || nonChatModes[strings.ToLower(m.ModelInfo.Mode)] {
+			continue
+		}
+		names = append(names, m.ModelName)
+	}
+	slices.Sort(names)
+	return slices.Compact(names), nil
+}
+
+// ModelFamily names a gateway model alias's family from the alias: gemini,
+// claude, gpt-oss or other.
+func ModelFamily(name string) string {
+	n := strings.ToLower(name)
+	for _, f := range []string{"gemini", "claude", "gpt-oss"} {
+		if strings.Contains(n, f) {
+			return f
+		}
+	}
+	return "other"
 }
 
 // BudgetDuration resets a key's spend on the first of each calendar month

@@ -199,7 +199,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	meter := &usage.Meter{Store: db, Notify: notifier}
-	provisioner, err := crewProvisioner(cfg.Crews, googleClient)
+	provisioner, gateway, err := crewProvisioner(cfg.Crews, googleClient)
 	if err != nil {
 		return err
 	}
@@ -254,6 +254,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, WorkCrews: crews, Work: conductor, Lessons: lessons, Bots: bots}
+	if gateway != nil {
+		// The bot form offers the models the gateway serves.
+		server.Models = gateway
+	}
+	if cfg.Crews.LiteLLM != nil {
+		server.DefaultBotModel = cfg.Crews.LiteLLM.AgentModel
+	}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
 		// A bot's "Takes work from" names the rules that route to it.
@@ -414,18 +421,21 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 
 // crewProvisioner builds crew provisioning from configuration. Each part is
 // optional; with Kubernetes off, crews are records only and stay pending.
-func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*crew.Provisioner, error) {
+// The model gateway's client is returned too, nil when none is configured:
+// it also lists the models a bot may use.
+func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*crew.Provisioner, *crew.LiteLLM, error) {
 	if !c.Kubernetes {
-		return nil, nil
+		return nil, nil, nil
 	}
 	rc, err := ctrlconfig.GetConfig()
 	if err != nil {
-		return nil, fmt.Errorf("crews.kubernetes: %w", err)
+		return nil, nil, fmt.Errorf("crews.kubernetes: %w", err)
 	}
 	kube, err := client.New(rc, client.Options{})
 	if err != nil {
-		return nil, fmt.Errorf("crews.kubernetes: %w", err)
+		return nil, nil, fmt.Errorf("crews.kubernetes: %w", err)
 	}
+	var gateway *crew.LiteLLM
 	p := &crew.Provisioner{Kube: crew.Kube{Client: kube}, Project: c.GCPProject}
 	if c.GCPProject != "" {
 		p.IAM = crew.GCPIAM{Client: googleClient(), Project: c.GCPProject}
@@ -433,9 +443,10 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 	if l := c.LiteLLM; l != nil {
 		master, err := readSecret(l.MasterKeyFile)
 		if err != nil {
-			return nil, fmt.Errorf("crews.liteLLM.masterKeyFile: %w", err)
+			return nil, nil, fmt.Errorf("crews.liteLLM.masterKeyFile: %w", err)
 		}
-		p.Keys = crew.LiteLLM{Client: &http.Client{Timeout: 30 * time.Second}, URL: l.URL, MasterKey: string(master)}
+		lite := crew.NewLiteLLM(&http.Client{Timeout: 30 * time.Second}, l.URL, string(master))
+		p.Keys, gateway = lite, &lite
 		if l.AgentModel != "" {
 			p.Model = &crew.GatewayModel{Name: cmp.Or(l.ModelConfigName, "workbench-gemini"),
 				BaseURL: cmp.Or(l.AgentURL, strings.TrimRight(l.URL, "/")+"/v1"), Model: l.AgentModel}
@@ -451,7 +462,7 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 			p.Bots.OptionalServers = crew.DefaultOptionalBotServers
 		}
 	}
-	return p, nil
+	return p, gateway, nil
 }
 
 // newLibrary builds the Library from its configuration, or returns nil when
