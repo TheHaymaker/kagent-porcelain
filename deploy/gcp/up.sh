@@ -29,6 +29,8 @@
 #   up.sh gitlab-check what GITLAB_TOKEN acts as and can reach (read-only)
 #   up.sh integration-access  each GitLab integration's stored token: scopes and
 #                    project role (read-only; INTEGRATION_ID for one)
+#   up.sh vertex-models  what Vertex AI models this project can call, with
+#                    prices (one capped call each; enables nothing)
 #   up.sh gitlab-setup GitLab group, apps/templates subgroups, scaffolds
 #   up.sh gitlab-republish  the same, replacing the template projects' files with scaffolds/
 #   up.sh gitlab-sample  a sample app project in the apps group (the
@@ -2102,6 +2104,20 @@ SQL
   return $rc
 }
 
+# phase_vertex_models lists what this project can call on Vertex AI, from
+# the model gateway's pod and with its identity: Gemini, Claude, partner and
+# open models, and image models, each with its Model Garden entry, the
+# answer to one request capped at one output token (image models are never
+# called), and LiteLLM's price. Enables nothing and accepts no terms.
+# VERTEX_FAMILIES narrows it (gemini claude open image).
+phase_vertex_models() {
+  kubeconfig
+  deploy_hold
+  say "Vertex AI models this project can call (through the gateway's identity)"
+  kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- \
+    python3 - ${VERTEX_FAMILIES:-} < "$ROOT/deploy/model/vertex_models.py"
+}
+
 # phase_gitlab_setup creates <GITLAB_GROUP>, its apps and templates
 # subgroups, and publishes the scaffolds as template projects. The group
 # paths (not secret) are kept in the state directory for later phases.
@@ -3047,6 +3063,7 @@ case ${1:-} in
   gitlab-republish) GITLAB_REPUBLISH=1 phase_gitlab_setup ;;
   gitlab-sample) phase_gitlab_sample ;;
   integration-access) phase_check >/dev/null; phase_integration_access ;;
+  vertex-models) phase_check >/dev/null; phase_vertex_models ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
