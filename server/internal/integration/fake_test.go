@@ -29,6 +29,10 @@ type fakeGitLab struct {
 	pages    []string         // the issue list pages asked for
 	noPaging bool             // leave out X-Next-Page, as some proxies do
 	notes    []string         // issue notes posted, as "<iid>: <body>"
+	scopes   []string         // the token's scopes; nil refuses the lookup
+	access   int              // project_access level on the project
+	group    int              // group_access level on the project
+	member   int              // level in members/all when permissions are empty
 }
 
 func newFakeGitLab(t *testing.T, token, project string) *fakeGitLab {
@@ -47,6 +51,19 @@ func (f *fakeGitLab) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"message":"401 Unauthorized"}`))
 		return
 	}
+	switch r.URL.EscapedPath() {
+	case "/api/v4/personal_access_tokens/self":
+		if f.scopes == nil {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"message":"403 Forbidden"}`))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"scopes": f.scopes})
+		return
+	case "/api/v4/user":
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 7})
+		return
+	}
 	rest, ok := strings.CutPrefix(r.URL.EscapedPath(), "/api/v4/projects/")
 	if !ok {
 		http.NotFound(w, r)
@@ -61,7 +78,21 @@ func (f *fakeGitLab) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case len(parts) == 1 && r.Method == http.MethodGet:
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": 42, "path_with_namespace": f.project, "web_url": "https://x/" + f.project})
+		perm := map[string]any{"project_access": nil, "group_access": nil}
+		if f.access > 0 {
+			perm["project_access"] = map[string]any{"access_level": f.access}
+		}
+		if f.group > 0 {
+			perm["group_access"] = map[string]any{"access_level": f.group}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": 42, "path_with_namespace": f.project, "web_url": "https://x/" + f.project,
+			"permissions": perm})
+	case len(parts) == 4 && parts[1] == "members" && parts[2] == "all" && parts[3] == "7" && r.Method == http.MethodGet:
+		if f.member == 0 {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_level": f.member})
 	case len(parts) == 2 && parts[1] == "issues" && r.Method == http.MethodGet:
 		q := r.URL.Query()
 		if q.Get("state") != "opened" || q.Get("per_page") != "100" {

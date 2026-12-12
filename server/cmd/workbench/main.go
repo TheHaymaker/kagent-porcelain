@@ -69,10 +69,17 @@ func main() {
 	kagentPath := flag.String("config", "/etc/kagent/controller.yaml", "kagent controller configuration")
 	wbPath := flag.String("workbench-config", "/etc/workbench/workbench.yaml", "Workbench configuration")
 	check := flag.Bool("check-config", false, "validate both configurations and exit")
+	access := flag.String("check-integration-access", "", "report a GitLab integration's token scopes and project role, then exit")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, *kagentPath, *wbPath, *check); err != nil {
+	runServer := run
+	if *access != "" {
+		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
+			return checkIntegrationAccess(ctx, kagentPath, wbPath, *access, os.Stdout)
+		}
+	}
+	if err := runServer(ctx, *kagentPath, *wbPath, *check); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
