@@ -7,7 +7,7 @@
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { BotSchema, BotService, BotStatus, BotWorkSourceSchema, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
-import { BOT_TEMPLATES, TOOL_AUTONOMY } from "./botTemplates";
+import { BOT_MODELS, BOT_TEMPLATES, DEFAULT_BOT_MODEL, TOOL_AUTONOMY } from "./botTemplates";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { RoutingDecisionSchema, WorkItemAction, WorkItemService, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
 import { GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
@@ -161,6 +161,9 @@ export function opsServices(router: ConnectRouter, world: World): void {
     },
     async listBotTemplates() {
       return { templates: BOT_TEMPLATES, toolAutonomy: TOOL_AUTONOMY };
+    },
+    async listBotModels() {
+      return { models: BOT_MODELS, defaultModel: DEFAULT_BOT_MODEL };
     },
     async createBot(req) {
       // The server's checks, in short: a free name, a crew, no forbidden

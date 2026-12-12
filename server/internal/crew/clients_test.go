@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -191,5 +192,64 @@ func TestLiteLLM(t *testing.T) {
 	}
 	if err := l.SetBudget(ctx, "sk-123", KeyBudget{}); err == nil || errors.Is(err, ErrUnknownKey) {
 		t.Fatal("unauthorized is not an unknown key", err)
+	}
+}
+
+// ChatModels lists the gateway's chat models once a minute, with the
+// master key, leaving out models a bot cannot converse with.
+func TestLiteLLMChatModels(t *testing.T) {
+	var calls int
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+		if r.Method != http.MethodGet || r.URL.Path != "/model/info" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer master" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":[
+			{"model_name":"gemini-2.5-pro","model_info":{"mode":"chat"}},
+			{"model_name":"claude-sonnet","model_info":{"mode":"chat"}},
+			{"model_name":"gemini-2.5-pro","model_info":{"mode":"chat"}},
+			{"model_name":"text-embedding-005","model_info":{"mode":"embedding"}},
+			{"model_name":"imagen","model_info":{"mode":"image_generation"}},
+			{"model_name":"whisper","model_info":{"mode":"audio_transcription"}},
+			{"model_name":"tts","model_info":{"mode":"audio_speech"}},
+			{"model_name":"ranker","model_info":{"mode":"rerank"}},
+			{"model_name":"gpt-oss-120b","model_info":{"mode":"completion"}},
+			{"model_name":"llama","model_info":{}}
+		]}`))
+	}))
+	defer srv.Close()
+	ctx := context.Background()
+	l := NewLiteLLM(srv.Client(), srv.URL+"/", "master")
+	now := time.Unix(1000, 0)
+	l.models.now = func() time.Time { return now }
+	want := "claude-sonnet,gemini-2.5-pro,gpt-oss-120b,llama"
+	got, err := l.ChatModels(ctx)
+	if err != nil || strings.Join(got, ",") != want {
+		t.Fatal(got, err)
+	}
+	now = now.Add(30 * time.Second)
+	if got, err = l.ChatModels(ctx); err != nil || strings.Join(got, ",") != want || calls != 1 {
+		t.Fatalf("within a minute the list is cached: %v %v, %d calls", got, err, calls)
+	}
+	now = now.Add(31 * time.Second)
+	if _, err = l.ChatModels(ctx); err != nil || calls != 2 {
+		t.Fatalf("after a minute the gateway is read again: %v, %d calls", err, calls)
+	}
+
+	bad := NewLiteLLM(srv.Client(), srv.URL, "wrong")
+	if _, err := bad.ChatModels(ctx); err == nil || strings.Contains(err.Error(), "wrong") {
+		t.Fatalf("a refused key is an error that does not name the key: %v", err)
+	}
+	if ModelFamily("gemini-2.5-pro") != "gemini" || ModelFamily("Claude-Sonnet") != "claude" || ModelFamily("gpt-oss-120b") != "gpt-oss" ||
+		ModelFamily("llama") != "other" {
+		t.Fatal("families")
 	}
 }

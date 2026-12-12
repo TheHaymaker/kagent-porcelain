@@ -30,6 +30,7 @@ const (
 	BotService_ExportBot_FullMethodName        = "/workbench.v1.BotService/ExportBot"
 	BotService_ImportBot_FullMethodName        = "/workbench.v1.BotService/ImportBot"
 	BotService_ListBotTemplates_FullMethodName = "/workbench.v1.BotService/ListBotTemplates"
+	BotService_ListBotModels_FullMethodName    = "/workbench.v1.BotService/ListBotModels"
 )
 
 // BotServiceClient is the client API for BotService service.
@@ -68,6 +69,10 @@ type BotServiceClient interface {
 	// seeds in agents/bots/seeds, built into the server. Create a bot from
 	// one with CreateBot.
 	ListBotTemplates(ctx context.Context, in *ListBotTemplatesRequest, opts ...grpc.CallOption) (*ListBotTemplatesResponse, error)
+	// ListBotModels lists the chat models the model gateway serves, the
+	// names a bot's spec.model may take, and the model a bot with no model
+	// of its own runs on.
+	ListBotModels(ctx context.Context, in *ListBotModelsRequest, opts ...grpc.CallOption) (*ListBotModelsResponse, error)
 }
 
 type botServiceClient struct {
@@ -188,6 +193,16 @@ func (c *botServiceClient) ListBotTemplates(ctx context.Context, in *ListBotTemp
 	return out, nil
 }
 
+func (c *botServiceClient) ListBotModels(ctx context.Context, in *ListBotModelsRequest, opts ...grpc.CallOption) (*ListBotModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBotModelsResponse)
+	err := c.cc.Invoke(ctx, BotService_ListBotModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BotServiceServer is the server API for BotService service.
 // All implementations must embed UnimplementedBotServiceServer
 // for forward compatibility.
@@ -224,6 +239,10 @@ type BotServiceServer interface {
 	// seeds in agents/bots/seeds, built into the server. Create a bot from
 	// one with CreateBot.
 	ListBotTemplates(context.Context, *ListBotTemplatesRequest) (*ListBotTemplatesResponse, error)
+	// ListBotModels lists the chat models the model gateway serves, the
+	// names a bot's spec.model may take, and the model a bot with no model
+	// of its own runs on.
+	ListBotModels(context.Context, *ListBotModelsRequest) (*ListBotModelsResponse, error)
 	mustEmbedUnimplementedBotServiceServer()
 }
 
@@ -266,6 +285,9 @@ func (UnimplementedBotServiceServer) ImportBot(context.Context, *ImportBotReques
 }
 func (UnimplementedBotServiceServer) ListBotTemplates(context.Context, *ListBotTemplatesRequest) (*ListBotTemplatesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListBotTemplates not implemented")
+}
+func (UnimplementedBotServiceServer) ListBotModels(context.Context, *ListBotModelsRequest) (*ListBotModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBotModels not implemented")
 }
 func (UnimplementedBotServiceServer) mustEmbedUnimplementedBotServiceServer() {}
 func (UnimplementedBotServiceServer) testEmbeddedByValue()                    {}
@@ -486,6 +508,24 @@ func _BotService_ListBotTemplates_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BotService_ListBotModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBotModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotServiceServer).ListBotModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotService_ListBotModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotServiceServer).ListBotModels(ctx, req.(*ListBotModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BotService_ServiceDesc is the grpc.ServiceDesc for BotService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -536,6 +576,10 @@ var BotService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListBotTemplates",
 			Handler:    _BotService_ListBotTemplates_Handler,
+		},
+		{
+			MethodName: "ListBotModels",
+			Handler:    _BotService_ListBotModels_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

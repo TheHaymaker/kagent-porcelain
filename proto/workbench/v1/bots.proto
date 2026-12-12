@@ -42,6 +42,10 @@ service BotService {
   // seeds in agents/bots/seeds, built into the server. Create a bot from
   // one with CreateBot.
   rpc ListBotTemplates(ListBotTemplatesRequest) returns (ListBotTemplatesResponse);
+  // ListBotModels lists the chat models the model gateway serves, the
+  // names a bot's spec.model may take, and the model a bot with no model
+  // of its own runs on.
+  rpc ListBotModels(ListBotModelsRequest) returns (ListBotModelsResponse);
 }
 
 enum BotStatus {
@@ -298,4 +302,29 @@ message ListBotTemplatesResponse {
   // Tools that need an autonomy level above suggest, by tool name: draft
   // or ready. A bot below that level may not be granted the tool.
   map<string, string> tool_autonomy = 2;
+}
+
+message ListBotModelsRequest {
+  // Optional: the crew the bot belongs to. Every crew is served by the same
+  // gateway today, so the list does not depend on it yet.
+  string crew_id = 1;
+}
+
+// BotModel is a chat model the gateway serves.
+message BotModel {
+  // The gateway's model alias, as spec.model takes it.
+  string name = 1;
+  // The model family, from the name: gemini, claude, gpt-oss or other.
+  string family = 2;
+}
+
+message ListBotModelsResponse {
+  // Sorted by name.
+  repeated BotModel models = 1;
+  // The model crews' agents run on (crews.liteLLM.agentModel): what an
+  // empty spec.model means. Empty when not configured.
+  string default_model = 2;
+  // Set when the gateway's models could not be read (no gateway is
+  // configured, or it did not answer); models is then empty.
+  string unavailable_reason = 3;
 }

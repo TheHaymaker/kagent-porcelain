@@ -2,8 +2,12 @@ package api
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
+
+	"github.com/kagent-dev/kagent/go/core/pkg/auth"
+	"google.golang.org/grpc/codes"
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
@@ -79,5 +83,52 @@ func TestListBotTemplates(t *testing.T) {
 		len(impl.GetSpec().GetTriggers()) != 0 ||
 		res.GetToolAutonomy()["gitlab_commit_files"] != "draft" {
 		t.Fatalf("%v", res)
+	}
+}
+
+type fakeModels struct {
+	names []string
+	err   error
+}
+
+func (f fakeModels) ChatModels(context.Context) ([]string, error) { return f.names, f.err }
+
+// ListBotModels is a read anyone who may see bots makes; without a gateway,
+// or when it fails, it says why instead of failing.
+func TestListBotModels(t *testing.T) {
+	if p := MethodPolicies()["/workbench.v1.BotService/ListBotModels"]; p != auth.AccessRead {
+		t.Fatalf("ListBotModels is a read: %q", p)
+	}
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	if _, err := srv.ListBotModels(ctx, &wb.ListBotModelsRequest{}); code(err) != codes.Unauthenticated {
+		t.Fatal(err)
+	}
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	if _, err := srv.ListBotModels(ctx, &wb.ListBotModelsRequest{}); code(err) != codes.Unavailable {
+		t.Fatalf("bots off: %v", err)
+	}
+	srv.Bots = &bot.Service{Store: s, Audit: srv.Audit, Approvals: srv.Approvals}
+	srv.DefaultBotModel = "gemini-2.5-flash"
+	res, err := srv.ListBotModels(ctx, &wb.ListBotModelsRequest{})
+	if err != nil || res.GetUnavailableReason() == "" || len(res.GetModels()) != 0 || res.GetDefaultModel() != "gemini-2.5-flash" {
+		t.Fatalf("no gateway: %v %v", res, err)
+	}
+	srv.Models = fakeModels{names: []string{"claude-sonnet", "gemini-2.5-flash", "gpt-oss-120b", "llama"}}
+	res, err = srv.ListBotModels(ctx, &wb.ListBotModelsRequest{CrewId: "crew_1"})
+	if err != nil || res.GetUnavailableReason() != "" {
+		t.Fatal(res, err)
+	}
+	var got []string
+	for _, m := range res.GetModels() {
+		got = append(got, m.GetName()+":"+m.GetFamily())
+	}
+	if want := []string{"claude-sonnet:claude", "gemini-2.5-flash:gemini", "gpt-oss-120b:gpt-oss", "llama:other"}; !slices.Equal(got, want) {
+		t.Fatalf("models %v, want %v", got, want)
+	}
+	srv.Models = fakeModels{err: errors.New("dial tcp: refused")}
+	res, err = srv.ListBotModels(ctx, &wb.ListBotModelsRequest{})
+	if err != nil || res.GetUnavailableReason() == "" || len(res.GetModels()) != 0 {
+		t.Fatalf("gateway down: %v %v", res, err)
 	}
 }
