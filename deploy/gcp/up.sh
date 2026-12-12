@@ -1551,6 +1551,30 @@ for p in json.load(sys.stdin)["items"]:
     printf '  %s get secrets in %s: %s\n' "${sa#serviceaccount/}" "$NAMESPACE" \
       "$(kubectl auth can-i get secrets -n "$NAMESPACE" --as "system:serviceaccount:ate-system:${sa#serviceaccount/}" 2>&1)"
   done
+  say "k8s-credential-provider: args, env, mounted config"
+  kubectl -n ate-system get deploy k8s-credential-provider -o json | python3 -c '
+import json,sys
+d=json.load(sys.stdin)["spec"]["template"]["spec"]
+for c in d["containers"]:
+  print("  image:",c.get("image")); print("  command:",c.get("command")); print("  args:",c.get("args"))
+  for e in c.get("env",[]): print("  env",e.get("name"),"=",(e.get("value") or "(from "+str(list((e.get("valueFrom") or {}).keys()))+")")[:200])
+  for m in c.get("volumeMounts",[]): print("  mount",m["mountPath"],m["name"])
+for v in d.get("volumes",[]): print("  volume",v["name"],{k:v[k] for k in v if k!="name"})' || true
+  for cm in $(kubectl -n ate-system get configmap -o name | grep -i -E 'cred|provider'); do
+    echo "  --- $cm"; kubectl -n ate-system get "$cm" -o jsonpath='{.data}' | head -c 3000; echo
+  done
+  say "Namespace labels and annotations: kagent vs $ns"
+  for n in "$NAMESPACE" "$ns"; do
+    echo "  $n labels: $(kubectl get ns "$n" -o jsonpath='{.metadata.labels}')"
+    echo "  $n annotations: $(kubectl get ns "$n" -o jsonpath='{.metadata.annotations}' | cut -c1-400)"
+  done
+  say "Substrate custom resources that name namespaces or atespaces"
+  kubectl api-resources --api-group=ate.dev -o name 2>/dev/null | tr '\n' ' '; echo
+  for r in $(kubectl api-resources --api-group=ate.dev -o name 2>/dev/null | grep -iE 'atespace|binding|credential|namespace'); do
+    echo "  --- $r"; kubectl get "$r" -A -o yaml 2>&1 | grep -vE '^\s+(uid|resourceVersion|creationTimestamp|generation|managedFields)' | head -80
+  done
+  say "credential provider's recent decisions"
+  kubectl -n ate-system logs deploy/k8s-credential-provider --since=3h 2>&1 | grep -vi 'debug' | tail -25 | cut -c1-400 || true
   say "Crew key: models, budget, spend (key not shown)"
   local key
   key=$(kubectl -n "$ns" get secret litellm-key -o jsonpath='{.data.key}' 2>/dev/null | base64 -d || true)
