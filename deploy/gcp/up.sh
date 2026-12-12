@@ -1494,6 +1494,34 @@ phase_gateway_check() {
   kubectl -n workbench-system logs deploy/model-gateway -c litellm --tail=20 2>&1 | cut -c1-400 || true
 }
 
+# phase_gateway_models (read-only, about a cent) calls every chat model the
+# gateway serves once, capped at one output token, with the master key, and
+# shows whether it answered and the cost LiteLLM put on it: a model it can't
+# price is metered at $0, which no budget stops.
+phase_gateway_models() {
+  kubeconfig
+  deploy_hold
+  say "The gateway's chat models: one capped call each"
+  kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
+import json, os, urllib.request
+m = os.environ["LITELLM_MASTER_KEY"]
+def req(path, body=None):
+    r = urllib.request.Request("http://localhost:4000" + path, data=json.dumps(body).encode() if body else None,
+        headers={"Authorization": "Bearer " + m, "Content-Type": "application/json"})
+    return urllib.request.urlopen(r, timeout=120)
+info = json.load(req("/model/info"))["data"]
+for e in sorted(info, key=lambda e: e["model_name"]):
+    name, mode = e["model_name"], (e.get("model_info") or {}).get("mode") or "chat"
+    if mode not in ("chat", "completion"):
+        print("  %-24s skipped (%s)" % (name, mode)); continue
+    try:
+        r = req("/v1/chat/completions", {"model": name, "max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]})
+        print("  %-24s OK   cost %s" % (name, r.headers.get("x-litellm-response-cost", "?")))
+    except urllib.error.HTTPError as x:
+        print("  %-24s HTTP %d %s" % (name, x.code, x.read().decode()[:160].replace("\n", " ")))
+'
+}
+
 phase_gateway() {
   kubeconfig
   deploy_hold
@@ -3124,6 +3152,7 @@ case ${1:-} in
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
+  gateway-models) phase_check >/dev/null; phase_gateway_models ;;
   db-check) phase_check >/dev/null; phase_db_check ;;
   controller-check) phase_check >/dev/null; phase_controller_check ;;
   features-check) phase_check >/dev/null; phase_features_check ;;
