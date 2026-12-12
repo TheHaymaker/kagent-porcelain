@@ -91,7 +91,63 @@ func (s *Server) GetWorkItem(ctx context.Context, req *wb.GetWorkItemRequest) (*
 			out.RawPayload = string(raw)
 		}
 	}
+	chain, err := s.Store.WorkItemChain(ctx, it)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	for _, cs := range chain.Sessions {
+		out.Sessions = append(out.Sessions, chainSession(cs))
+	}
 	return out, nil
+}
+
+// GetSessionHandoffs implements WorkItemService: the handoff card in a bot's
+// session. The links are the work item's, so whoever may read the item
+// may read them; an item the caller may not see is not found.
+func (s *Server) GetSessionHandoffs(ctx context.Context, req *wb.GetSessionHandoffsRequest) (*wb.GetSessionHandoffsResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.GetSessionId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "session_id is required")
+	}
+	it, chain, err := s.Store.SessionWorkItem(ctx, req.GetSessionId())
+	if errors.Is(err, store.ErrNotFound) {
+		// Not a bot's session on a work item: no handoffs to show.
+		return &wb.GetSessionHandoffsResponse{}, nil
+	}
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	if _, err := s.visibleWorkItem(ctx, c, it.ID); err != nil {
+		return nil, err
+	}
+	out := &wb.GetSessionHandoffsResponse{WorkItemId: it.ID}
+	if cs := chain.Find(req.GetSessionId()); cs != nil {
+		out.Session = chainSession(*cs)
+		out.Previous = sessionHandoff(cs.HandedOver)
+		out.Next = sessionHandoff(cs.Next)
+	}
+	return out, nil
+}
+
+func chainSession(cs store.ChainSession) *wb.WorkItemSession {
+	out := &wb.WorkItemSession{Bot: cs.Bot, BotDisplayName: cs.BotDisplayName, BotId: cs.BotID, SessionId: cs.SessionID, State: cs.State,
+		StartedAt: tsp(cs.StartedAt), Error: cs.Error, HandedOver: sessionHandoff(cs.HandedOver), Next: sessionHandoff(cs.Next)}
+	if cs.FinishedAt != nil {
+		out.FinishedAt = tsp(*cs.FinishedAt)
+	}
+	return out
+}
+
+func sessionHandoff(h *store.Handoff) *wb.SessionHandoff {
+	if h == nil {
+		return nil
+	}
+	return &wb.SessionHandoff{FromBot: h.FromBot, FromBotDisplayName: h.FromBotDisplayName, FromSessionId: h.FromSessionID, ToBot: h.ToBot,
+		ToBotDisplayName: h.ToBotDisplayName, ToSessionId: h.ToSessionID, ToState: h.ToState, ToError: h.ToError, LeftForPerson: h.LeftForPerson,
+		Note: h.Note, At: tsp(h.At), WorkItemId: h.WorkItemID}
 }
 
 func (s *Server) visibleWorkItem(ctx context.Context, c identity.Caller, id string) (store.WorkItem, error) {

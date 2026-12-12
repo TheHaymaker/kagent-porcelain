@@ -24,6 +24,8 @@ import { takeFirstMessage } from "./firstMessage";
 import { QuestionCard } from "./QuestionCard";
 import { ShareDialog } from "./ShareDialog";
 import { forkFromTurn } from "./tryAgain";
+import { HandedOverCard, HandedToCard, useSessionHandoffs } from "./HandoffCard";
+import { isHandoffTool } from "@/conversation/handoff";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import type { SurfaceStore } from "@/a2ui/store";
@@ -114,6 +116,14 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const cardApprovals = store.approvalIds();
   const tools = useMemo(() => Object.values(state.tools), [state.tools]);
   const groups = useMemo(() => groupEntries(state.entries), [state.entries]);
+
+  // A bot's session on a work item: where the item came from and went (P1.23).
+  const handoffs = useSessionHandoffs(sessionId);
+  const handoffGroup = useMemo(
+    () => groups.findLastIndex((g) => g.type === "tools" && g.ids.some((id) => isHandoffTool(state.tools[id]?.name))),
+    [groups, state.tools],
+  );
+  const handedTo = handoffs?.next ? <HandedToCard handoff={handoffs.next} workItemId={handoffs.workItemId} /> : undefined;
 
   // The app this conversation builds, and its work board: the board replaces
   // progress cards (ADR 0008). Until the app is registered, look again now and then.
@@ -249,7 +259,12 @@ function Conversation({ sessionId }: { sessionId: string }) {
           <div className="timeline" aria-live="polite" aria-busy={busy}>
             {convo.loading && <Loading label="Opening conversation" />}
             {convo.loadError && <ErrorBanner message={convo.loadError} />}
-            {groups.map((group) => {
+            {handoffs?.previous && (
+              <div className="timeline-item">
+                <HandedOverCard handoff={handoffs.previous} workItemId={handoffs.workItemId} />
+              </div>
+            )}
+            {groups.map((group, index) => {
               const end = turnEnds.get(group.lastIndex);
               return (
                 <div key={group.key} className="timeline-item">
@@ -272,6 +287,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
                     boardCard,
                     boardSurface,
                   })}
+                  {index === handoffGroup && handedTo}
                   {end && !busy && (
                     <div className="turn-end">
                       <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} busy={forking === end} onClick={() => void tryAgain(end)}>
@@ -282,6 +298,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
                 </div>
               );
             })}
+            {handedTo && handoffGroup < 0 && !convo.loading && <div className="timeline-item">{handedTo}</div>}
             {boardCard && !boardSurface && <div className="timeline-item surface-wrap">{boardCard}</div>}
             {busy && !awaiting && (
               <div className="thinking" role="status">

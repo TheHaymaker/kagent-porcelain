@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/ingest.proto.
  */
 export const file_workbench_v1_ingest: GenFile = /*@__PURE__*/
-  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEipgQKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAkSFgoOaW50ZWdyYXRpb25faWQYGSABKAkSFAoMc3RhcnRfcXVldWVkGBogASgIIuUBCg9Sb3V0aW5nRGVjaXNpb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEi4KCmRlY2lkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJ1bGVzX3ZlcnNpb24YBCABKAkSDAoEcnVsZRgFIAEoCRIPCgdvdXRjb21lGAYgASgJEgsKA2JvdBgHIAEoCRIPCgdjcmV3X2lkGAggASgJEg4KBnJlYXNvbhgJIAEoCRIOCgZyZXBsYXkYCiABKAgSDAoEY29kZRgLIAEoCSKVAQoUTGlzdFdvcmtJdGVtc1JlcXVlc3QSDgoGc291cmNlGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIPCgdjcmV3X2lkGAMgASgJEgsKA2JvdBgEIAEoCRInCgRwYWdlGAUgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAYgASgJImgKFUxpc3RXb3JrSXRlbXNSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIgChJHZXRXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiggEKE0dldFdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIwCglkZWNpc2lvbnMYAiADKAsyHS53b3JrYmVuY2gudjEuUm91dGluZ0RlY2lzaW9uEhMKC3Jhd19wYXlsb2FkGAMgASgJIn4KG0xpc3RSb3V0aW5nRGVjaXNpb25zUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkSDwoHY3Jld19pZBgCIAEoCRIPCgdvdXRjb21lGAMgASgJEicKBHBhZ2UYBCABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiegocTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXNwb25zZRIwCglkZWNpc2lvbnMYASADKAsyHS53b3JrYmVuY2gudjEuUm91dGluZ0RlY2lzaW9uEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiMKFVJlcGxheVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSI+ChZSZXBsYXlXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0iLwoUU3RhcnRXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSCwoDYm90GAIgASgJIj0KFVN0YXJ0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIjAKFUFzc2lnbldvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCRILCgNib3QYAiABKAkiPgoWQXNzaWduV29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIjMKFUlnbm9yZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiPgoWSWdub3JlV29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIicKGVVuZG9JZ25vcmVXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiQgoaVW5kb0lnbm9yZVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSKFAQoUQnVsa1dvcmtJdGVtc1JlcXVlc3QSCwoDaWRzGAEgAygJEiwKBmFjdGlvbhgCIAEoDjIcLndvcmtiZW5jaC52MS5Xb3JrSXRlbUFjdGlvbhILCgNib3QYAyABKAkSDgoGcmVhc29uGAQgASgJEhUKDWNvbmZpcm1fY291bnQYBSABKAUiLgoPV29ya0l0ZW1Qcm9ibGVtEgoKAmlkGAEgASgJEg8KB21lc3NhZ2UYAiABKAkihgEKFUJ1bGtXb3JrSXRlbXNSZXNwb25zZRINCgVjb3VudBgBIAEoBRIPCgdhcHBsaWVkGAIgASgIEg4KBnF1ZXVlZBgDIAEoBRIMCgRkb25lGAQgASgFEi8KCHByb2JsZW1zGAUgAygLMh0ud29ya2JlbmNoLnYxLldvcmtJdGVtUHJvYmxlbSJaChxTdGFydFdhaXRpbmdXb3JrSXRlbXNSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAEgASgJEgsKA2JvdBgCIAEoCRIVCg1jb25maXJtX2NvdW50GAMgASgFIoABCh1TdGFydFdhaXRpbmdXb3JrSXRlbXNSZXNwb25zZRINCgVjb3VudBgBIAEoBRIPCgdhcHBsaWVkGAIgASgIEg4KBnF1ZXVlZBgDIAEoBRIvCghwcm9ibGVtcxgEIAMoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVByb2JsZW0qiAEKDldvcmtJdGVtQWN0aW9uEiAKHFdPUktfSVRFTV9BQ1RJT05fVU5TUEVDSUZJRUQQABIaChZXT1JLX0lURU1fQUNUSU9OX1NUQVJUEAESGwoXV09SS19JVEVNX0FDVElPTl9BU1NJR04QAhIbChdXT1JLX0lURU1fQUNUSU9OX0lHTk9SRRADMtQHCg9Xb3JrSXRlbVNlcnZpY2USWAoNTGlzdFdvcmtJdGVtcxIiLndvcmtiZW5jaC52MS5MaXN0V29ya0l0ZW1zUmVxdWVzdBojLndvcmtiZW5jaC52MS5MaXN0V29ya0l0ZW1zUmVzcG9uc2USUgoLR2V0V29ya0l0ZW0SIC53b3JrYmVuY2gudjEuR2V0V29ya0l0ZW1SZXF1ZXN0GiEud29ya2JlbmNoLnYxLkdldFdvcmtJdGVtUmVzcG9uc2USbQoUTGlzdFJvdXRpbmdEZWNpc2lvbnMSKS53b3JrYmVuY2gudjEuTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXF1ZXN0Gioud29ya2JlbmNoLnYxLkxpc3RSb3V0aW5nRGVjaXNpb25zUmVzcG9uc2USWwoOUmVwbGF5V29ya0l0ZW0SIy53b3JrYmVuY2gudjEuUmVwbGF5V29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLlJlcGxheVdvcmtJdGVtUmVzcG9uc2USWAoNU3RhcnRXb3JrSXRlbRIiLndvcmtiZW5jaC52MS5TdGFydFdvcmtJdGVtUmVxdWVzdBojLndvcmtiZW5jaC52MS5TdGFydFdvcmtJdGVtUmVzcG9uc2USWwoOQXNzaWduV29ya0l0ZW0SIy53b3JrYmVuY2gudjEuQXNzaWduV29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLkFzc2lnbldvcmtJdGVtUmVzcG9uc2USWwoOSWdub3JlV29ya0l0ZW0SIy53b3JrYmVuY2gudjEuSWdub3JlV29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLklnbm9yZVdvcmtJdGVtUmVzcG9uc2USZwoSVW5kb0lnbm9yZVdvcmtJdGVtEicud29ya2JlbmNoLnYxLlVuZG9JZ25vcmVXb3JrSXRlbVJlcXVlc3QaKC53b3JrYmVuY2gudjEuVW5kb0lnbm9yZVdvcmtJdGVtUmVzcG9uc2USWAoNQnVsa1dvcmtJdGVtcxIiLndvcmtiZW5jaC52MS5CdWxrV29ya0l0ZW1zUmVxdWVzdBojLndvcmtiZW5jaC52MS5CdWxrV29ya0l0ZW1zUmVzcG9uc2UScAoVU3RhcnRXYWl0aW5nV29ya0l0ZW1zEioud29ya2JlbmNoLnYxLlN0YXJ0V2FpdGluZ1dvcmtJdGVtc1JlcXVlc3QaKy53b3JrYmVuY2gudjEuU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEipgQKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAkSFgoOaW50ZWdyYXRpb25faWQYGSABKAkSFAoMc3RhcnRfcXVldWVkGBogASgIIuUBCg9Sb3V0aW5nRGVjaXNpb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEi4KCmRlY2lkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJ1bGVzX3ZlcnNpb24YBCABKAkSDAoEcnVsZRgFIAEoCRIPCgdvdXRjb21lGAYgASgJEgsKA2JvdBgHIAEoCRIPCgdjcmV3X2lkGAggASgJEg4KBnJlYXNvbhgJIAEoCRIOCgZyZXBsYXkYCiABKAgSDAoEY29kZRgLIAEoCSKVAQoUTGlzdFdvcmtJdGVtc1JlcXVlc3QSDgoGc291cmNlGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIPCgdjcmV3X2lkGAMgASgJEgsKA2JvdBgEIAEoCRInCgRwYWdlGAUgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAYgASgJImgKFUxpc3RXb3JrSXRlbXNSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIgChJHZXRXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiswEKE0dldFdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIwCglkZWNpc2lvbnMYAiADKAsyHS53b3JrYmVuY2gudjEuUm91dGluZ0RlY2lzaW9uEhMKC3Jhd19wYXlsb2FkGAMgASgJEi8KCHNlc3Npb25zGAQgAygLMh0ud29ya2JlbmNoLnYxLldvcmtJdGVtU2Vzc2lvbiKnAgoOU2Vzc2lvbkhhbmRvZmYSEAoIZnJvbV9ib3QYASABKAkSHQoVZnJvbV9ib3RfZGlzcGxheV9uYW1lGAIgASgJEhcKD2Zyb21fc2Vzc2lvbl9pZBgDIAEoCRIOCgZ0b19ib3QYBCABKAkSGwoTdG9fYm90X2Rpc3BsYXlfbmFtZRgFIAEoCRIVCg10b19zZXNzaW9uX2lkGAYgASgJEhAKCHRvX3N0YXRlGAcgASgJEhAKCHRvX2Vycm9yGAggASgJEhcKD2xlZnRfZm9yX3BlcnNvbhgJIAEoCBIMCgRub3RlGAogASgJEiYKAmF0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgx3b3JrX2l0ZW1faWQYDCABKAkiugIKD1dvcmtJdGVtU2Vzc2lvbhILCgNib3QYASABKAkSGAoQYm90X2Rpc3BsYXlfbmFtZRgCIAEoCRIOCgZib3RfaWQYAyABKAkSEgoKc2Vzc2lvbl9pZBgEIAEoCRINCgVzdGF0ZRgFIAEoCRIuCgpzdGFydGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYCCABKAkSMQoLaGFuZGVkX292ZXIYCSABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYSKgoEbmV4dBgKIAEoCzIcLndvcmtiZW5jaC52MS5TZXNzaW9uSGFuZG9mZiIvChlHZXRTZXNzaW9uSGFuZG9mZnNSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkivgEKGkdldFNlc3Npb25IYW5kb2Zmc1Jlc3BvbnNlEhQKDHdvcmtfaXRlbV9pZBgBIAEoCRIuCgdzZXNzaW9uGAIgASgLMh0ud29ya2JlbmNoLnYxLldvcmtJdGVtU2Vzc2lvbhIuCghwcmV2aW91cxgDIAEoCzIcLndvcmtiZW5jaC52MS5TZXNzaW9uSGFuZG9mZhIqCgRuZXh0GAQgASgLMhwud29ya2JlbmNoLnYxLlNlc3Npb25IYW5kb2ZmIn4KG0xpc3RSb3V0aW5nRGVjaXNpb25zUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkSDwoHY3Jld19pZBgCIAEoCRIPCgdvdXRjb21lGAMgASgJEicKBHBhZ2UYBCABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiegocTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXNwb25zZRIwCglkZWNpc2lvbnMYASADKAsyHS53b3JrYmVuY2gudjEuUm91dGluZ0RlY2lzaW9uEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiMKFVJlcGxheVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSI+ChZSZXBsYXlXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0iLwoUU3RhcnRXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSCwoDYm90GAIgASgJIj0KFVN0YXJ0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIjAKFUFzc2lnbldvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCRILCgNib3QYAiABKAkiPgoWQXNzaWduV29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIjMKFUlnbm9yZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiPgoWSWdub3JlV29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIicKGVVuZG9JZ25vcmVXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiQgoaVW5kb0lnbm9yZVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSKFAQoUQnVsa1dvcmtJdGVtc1JlcXVlc3QSCwoDaWRzGAEgAygJEiwKBmFjdGlvbhgCIAEoDjIcLndvcmtiZW5jaC52MS5Xb3JrSXRlbUFjdGlvbhILCgNib3QYAyABKAkSDgoGcmVhc29uGAQgASgJEhUKDWNvbmZpcm1fY291bnQYBSABKAUiLgoPV29ya0l0ZW1Qcm9ibGVtEgoKAmlkGAEgASgJEg8KB21lc3NhZ2UYAiABKAkihgEKFUJ1bGtXb3JrSXRlbXNSZXNwb25zZRINCgVjb3VudBgBIAEoBRIPCgdhcHBsaWVkGAIgASgIEg4KBnF1ZXVlZBgDIAEoBRIMCgRkb25lGAQgASgFEi8KCHByb2JsZW1zGAUgAygLMh0ud29ya2JlbmNoLnYxLldvcmtJdGVtUHJvYmxlbSJaChxTdGFydFdhaXRpbmdXb3JrSXRlbXNSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAEgASgJEgsKA2JvdBgCIAEoCRIVCg1jb25maXJtX2NvdW50GAMgASgFIoABCh1TdGFydFdhaXRpbmdXb3JrSXRlbXNSZXNwb25zZRINCgVjb3VudBgBIAEoBRIPCgdhcHBsaWVkGAIgASgIEg4KBnF1ZXVlZBgDIAEoBRIvCghwcm9ibGVtcxgEIAMoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVByb2JsZW0qiAEKDldvcmtJdGVtQWN0aW9uEiAKHFdPUktfSVRFTV9BQ1RJT05fVU5TUEVDSUZJRUQQABIaChZXT1JLX0lURU1fQUNUSU9OX1NUQVJUEAESGwoXV09SS19JVEVNX0FDVElPTl9BU1NJR04QAhIbChdXT1JLX0lURU1fQUNUSU9OX0lHTk9SRRADMr0ICg9Xb3JrSXRlbVNlcnZpY2USWAoNTGlzdFdvcmtJdGVtcxIiLndvcmtiZW5jaC52MS5MaXN0V29ya0l0ZW1zUmVxdWVzdBojLndvcmtiZW5jaC52MS5MaXN0V29ya0l0ZW1zUmVzcG9uc2USUgoLR2V0V29ya0l0ZW0SIC53b3JrYmVuY2gudjEuR2V0V29ya0l0ZW1SZXF1ZXN0GiEud29ya2JlbmNoLnYxLkdldFdvcmtJdGVtUmVzcG9uc2USbQoUTGlzdFJvdXRpbmdEZWNpc2lvbnMSKS53b3JrYmVuY2gudjEuTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXF1ZXN0Gioud29ya2JlbmNoLnYxLkxpc3RSb3V0aW5nRGVjaXNpb25zUmVzcG9uc2USWwoOUmVwbGF5V29ya0l0ZW0SIy53b3JrYmVuY2gudjEuUmVwbGF5V29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLlJlcGxheVdvcmtJdGVtUmVzcG9uc2USWAoNU3RhcnRXb3JrSXRlbRIiLndvcmtiZW5jaC52MS5TdGFydFdvcmtJdGVtUmVxdWVzdBojLndvcmtiZW5jaC52MS5TdGFydFdvcmtJdGVtUmVzcG9uc2USWwoOQXNzaWduV29ya0l0ZW0SIy53b3JrYmVuY2gudjEuQXNzaWduV29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLkFzc2lnbldvcmtJdGVtUmVzcG9uc2USWwoOSWdub3JlV29ya0l0ZW0SIy53b3JrYmVuY2gudjEuSWdub3JlV29ya0l0ZW1SZXF1ZXN0GiQud29ya2JlbmNoLnYxLklnbm9yZVdvcmtJdGVtUmVzcG9uc2USZwoSVW5kb0lnbm9yZVdvcmtJdGVtEicud29ya2JlbmNoLnYxLlVuZG9JZ25vcmVXb3JrSXRlbVJlcXVlc3QaKC53b3JrYmVuY2gudjEuVW5kb0lnbm9yZVdvcmtJdGVtUmVzcG9uc2USWAoNQnVsa1dvcmtJdGVtcxIiLndvcmtiZW5jaC52MS5CdWxrV29ya0l0ZW1zUmVxdWVzdBojLndvcmtiZW5jaC52MS5CdWxrV29ya0l0ZW1zUmVzcG9uc2UScAoVU3RhcnRXYWl0aW5nV29ya0l0ZW1zEioud29ya2JlbmNoLnYxLlN0YXJ0V2FpdGluZ1dvcmtJdGVtc1JlcXVlc3QaKy53b3JrYmVuY2gudjEuU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVzcG9uc2USZwoSR2V0U2Vzc2lvbkhhbmRvZmZzEicud29ya2JlbmNoLnYxLkdldFNlc3Npb25IYW5kb2Zmc1JlcXVlc3QaKC53b3JrYmVuY2gudjEuR2V0U2Vzc2lvbkhhbmRvZmZzUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.WorkItem
@@ -355,6 +355,14 @@ export type GetWorkItemResponse = Message<"workbench.v1.GetWorkItemResponse"> & 
    * @generated from field: string raw_payload = 3;
    */
   rawPayload: string;
+
+  /**
+   * The bot sessions that worked on the item's thread, oldest first, each
+   * with the handoff that gave it the item and what it did with it.
+   *
+   * @generated from field: repeated workbench.v1.WorkItemSession sessions = 4;
+   */
+  sessions: WorkItemSession[];
 };
 
 /**
@@ -363,6 +371,232 @@ export type GetWorkItemResponse = Message<"workbench.v1.GetWorkItemResponse"> & 
  */
 export const GetWorkItemResponseSchema: GenMessage<GetWorkItemResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_ingest, 5);
+
+/**
+ * A bot handing a work item on to another bot, or leaving it for a person
+ * (ADR 0020 section 8).
+ *
+ * @generated from message workbench.v1.SessionHandoff
+ */
+export type SessionHandoff = Message<"workbench.v1.SessionHandoff"> & {
+  /**
+   * The bot that handed the item on, and the session it handed from.
+   *
+   * @generated from field: string from_bot = 1;
+   */
+  fromBot: string;
+
+  /**
+   * @generated from field: string from_bot_display_name = 2;
+   */
+  fromBotDisplayName: string;
+
+  /**
+   * @generated from field: string from_session_id = 3;
+   */
+  fromSessionId: string;
+
+  /**
+   * The bot it went to; empty when it was left for a person.
+   *
+   * @generated from field: string to_bot = 4;
+   */
+  toBot: string;
+
+  /**
+   * @generated from field: string to_bot_display_name = 5;
+   */
+  toBotDisplayName: string;
+
+  /**
+   * The session the bot started for it; empty until it starts, and when it
+   * could not start.
+   *
+   * @generated from field: string to_session_id = 6;
+   */
+  toSessionId: string;
+
+  /**
+   * The next session's live state: starting, running, succeeded, failed or
+   * could_not_start. Empty when the item was left for a person.
+   *
+   * @generated from field: string to_state = 7;
+   */
+  toState: string;
+
+  /**
+   * Why the next session could not start, when it could not.
+   *
+   * @generated from field: string to_error = 8;
+   */
+  toError: string;
+
+  /**
+   * @generated from field: bool left_for_person = 9;
+   */
+  leftForPerson: boolean;
+
+  /**
+   * The note the bot passed on: why that bot, or what a person must decide.
+   *
+   * @generated from field: string note = 10;
+   */
+  note: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 11;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * The work item handed on.
+   *
+   * @generated from field: string work_item_id = 12;
+   */
+  workItemId: string;
+};
+
+/**
+ * Describes the message workbench.v1.SessionHandoff.
+ * Use `create(SessionHandoffSchema)` to create a new message.
+ */
+export const SessionHandoffSchema: GenMessage<SessionHandoff> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 6);
+
+/**
+ * One bot session in a work item's chain.
+ *
+ * @generated from message workbench.v1.WorkItemSession
+ */
+export type WorkItemSession = Message<"workbench.v1.WorkItemSession"> & {
+  /**
+   * @generated from field: string bot = 1;
+   */
+  bot: string;
+
+  /**
+   * @generated from field: string bot_display_name = 2;
+   */
+  botDisplayName: string;
+
+  /**
+   * @generated from field: string bot_id = 3;
+   */
+  botId: string;
+
+  /**
+   * Empty when the session has not started yet, or could not start.
+   *
+   * @generated from field: string session_id = 4;
+   */
+  sessionId: string;
+
+  /**
+   * starting, running, succeeded, failed or could_not_start.
+   *
+   * @generated from field: string state = 5;
+   */
+  state: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp started_at = 6;
+   */
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp finished_at = 7;
+   */
+  finishedAt?: Timestamp | undefined;
+
+  /**
+   * Why it could not start, when it could not.
+   *
+   * @generated from field: string error = 8;
+   */
+  error: string;
+
+  /**
+   * The handoff that gave this session the item, when a bot handed it over.
+   *
+   * @generated from field: workbench.v1.SessionHandoff handed_over = 9;
+   */
+  handedOver?: SessionHandoff | undefined;
+
+  /**
+   * What this session did with the item: handed it on or left it for a
+   * person. Unset when it did neither.
+   *
+   * @generated from field: workbench.v1.SessionHandoff next = 10;
+   */
+  next?: SessionHandoff | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.WorkItemSession.
+ * Use `create(WorkItemSessionSchema)` to create a new message.
+ */
+export const WorkItemSessionSchema: GenMessage<WorkItemSession> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 7);
+
+/**
+ * @generated from message workbench.v1.GetSessionHandoffsRequest
+ */
+export type GetSessionHandoffsRequest = Message<"workbench.v1.GetSessionHandoffsRequest"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetSessionHandoffsRequest.
+ * Use `create(GetSessionHandoffsRequestSchema)` to create a new message.
+ */
+export const GetSessionHandoffsRequestSchema: GenMessage<GetSessionHandoffsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 8);
+
+/**
+ * @generated from message workbench.v1.GetSessionHandoffsResponse
+ */
+export type GetSessionHandoffsResponse = Message<"workbench.v1.GetSessionHandoffsResponse"> & {
+  /**
+   * The work item the session worked on; empty when it worked on none, and
+   * then the rest is empty too. A work item the caller may not see is
+   * NotFound.
+   *
+   * @generated from field: string work_item_id = 1;
+   */
+  workItemId: string;
+
+  /**
+   * The session itself, as the chain sees it.
+   *
+   * @generated from field: workbench.v1.WorkItemSession session = 2;
+   */
+  session?: WorkItemSession | undefined;
+
+  /**
+   * Who handed the item over to this session; unset when no bot did.
+   *
+   * @generated from field: workbench.v1.SessionHandoff previous = 3;
+   */
+  previous?: SessionHandoff | undefined;
+
+  /**
+   * Whom the session handed it to, or that it left it for a person; unset
+   * when it did neither.
+   *
+   * @generated from field: workbench.v1.SessionHandoff next = 4;
+   */
+  next?: SessionHandoff | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.GetSessionHandoffsResponse.
+ * Use `create(GetSessionHandoffsResponseSchema)` to create a new message.
+ */
+export const GetSessionHandoffsResponseSchema: GenMessage<GetSessionHandoffsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 9);
 
 /**
  * @generated from message workbench.v1.ListRoutingDecisionsRequest
@@ -394,7 +628,7 @@ export type ListRoutingDecisionsRequest = Message<"workbench.v1.ListRoutingDecis
  * Use `create(ListRoutingDecisionsRequestSchema)` to create a new message.
  */
 export const ListRoutingDecisionsRequestSchema: GenMessage<ListRoutingDecisionsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 6);
+  messageDesc(file_workbench_v1_ingest, 10);
 
 /**
  * @generated from message workbench.v1.ListRoutingDecisionsResponse
@@ -416,7 +650,7 @@ export type ListRoutingDecisionsResponse = Message<"workbench.v1.ListRoutingDeci
  * Use `create(ListRoutingDecisionsResponseSchema)` to create a new message.
  */
 export const ListRoutingDecisionsResponseSchema: GenMessage<ListRoutingDecisionsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 7);
+  messageDesc(file_workbench_v1_ingest, 11);
 
 /**
  * @generated from message workbench.v1.ReplayWorkItemRequest
@@ -433,7 +667,7 @@ export type ReplayWorkItemRequest = Message<"workbench.v1.ReplayWorkItemRequest"
  * Use `create(ReplayWorkItemRequestSchema)` to create a new message.
  */
 export const ReplayWorkItemRequestSchema: GenMessage<ReplayWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 8);
+  messageDesc(file_workbench_v1_ingest, 12);
 
 /**
  * @generated from message workbench.v1.ReplayWorkItemResponse
@@ -450,7 +684,7 @@ export type ReplayWorkItemResponse = Message<"workbench.v1.ReplayWorkItemRespons
  * Use `create(ReplayWorkItemResponseSchema)` to create a new message.
  */
 export const ReplayWorkItemResponseSchema: GenMessage<ReplayWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 9);
+  messageDesc(file_workbench_v1_ingest, 13);
 
 /**
  * @generated from message workbench.v1.StartWorkItemRequest
@@ -474,7 +708,7 @@ export type StartWorkItemRequest = Message<"workbench.v1.StartWorkItemRequest"> 
  * Use `create(StartWorkItemRequestSchema)` to create a new message.
  */
 export const StartWorkItemRequestSchema: GenMessage<StartWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 10);
+  messageDesc(file_workbench_v1_ingest, 14);
 
 /**
  * @generated from message workbench.v1.StartWorkItemResponse
@@ -491,7 +725,7 @@ export type StartWorkItemResponse = Message<"workbench.v1.StartWorkItemResponse"
  * Use `create(StartWorkItemResponseSchema)` to create a new message.
  */
 export const StartWorkItemResponseSchema: GenMessage<StartWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 11);
+  messageDesc(file_workbench_v1_ingest, 15);
 
 /**
  * @generated from message workbench.v1.AssignWorkItemRequest
@@ -513,7 +747,7 @@ export type AssignWorkItemRequest = Message<"workbench.v1.AssignWorkItemRequest"
  * Use `create(AssignWorkItemRequestSchema)` to create a new message.
  */
 export const AssignWorkItemRequestSchema: GenMessage<AssignWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 12);
+  messageDesc(file_workbench_v1_ingest, 16);
 
 /**
  * @generated from message workbench.v1.AssignWorkItemResponse
@@ -530,7 +764,7 @@ export type AssignWorkItemResponse = Message<"workbench.v1.AssignWorkItemRespons
  * Use `create(AssignWorkItemResponseSchema)` to create a new message.
  */
 export const AssignWorkItemResponseSchema: GenMessage<AssignWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 13);
+  messageDesc(file_workbench_v1_ingest, 17);
 
 /**
  * @generated from message workbench.v1.IgnoreWorkItemRequest
@@ -554,7 +788,7 @@ export type IgnoreWorkItemRequest = Message<"workbench.v1.IgnoreWorkItemRequest"
  * Use `create(IgnoreWorkItemRequestSchema)` to create a new message.
  */
 export const IgnoreWorkItemRequestSchema: GenMessage<IgnoreWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 14);
+  messageDesc(file_workbench_v1_ingest, 18);
 
 /**
  * @generated from message workbench.v1.IgnoreWorkItemResponse
@@ -571,7 +805,7 @@ export type IgnoreWorkItemResponse = Message<"workbench.v1.IgnoreWorkItemRespons
  * Use `create(IgnoreWorkItemResponseSchema)` to create a new message.
  */
 export const IgnoreWorkItemResponseSchema: GenMessage<IgnoreWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 15);
+  messageDesc(file_workbench_v1_ingest, 19);
 
 /**
  * @generated from message workbench.v1.UndoIgnoreWorkItemRequest
@@ -588,7 +822,7 @@ export type UndoIgnoreWorkItemRequest = Message<"workbench.v1.UndoIgnoreWorkItem
  * Use `create(UndoIgnoreWorkItemRequestSchema)` to create a new message.
  */
 export const UndoIgnoreWorkItemRequestSchema: GenMessage<UndoIgnoreWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 16);
+  messageDesc(file_workbench_v1_ingest, 20);
 
 /**
  * @generated from message workbench.v1.UndoIgnoreWorkItemResponse
@@ -605,7 +839,7 @@ export type UndoIgnoreWorkItemResponse = Message<"workbench.v1.UndoIgnoreWorkIte
  * Use `create(UndoIgnoreWorkItemResponseSchema)` to create a new message.
  */
 export const UndoIgnoreWorkItemResponseSchema: GenMessage<UndoIgnoreWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 17);
+  messageDesc(file_workbench_v1_ingest, 21);
 
 /**
  * @generated from message workbench.v1.BulkWorkItemsRequest
@@ -648,7 +882,7 @@ export type BulkWorkItemsRequest = Message<"workbench.v1.BulkWorkItemsRequest"> 
  * Use `create(BulkWorkItemsRequestSchema)` to create a new message.
  */
 export const BulkWorkItemsRequestSchema: GenMessage<BulkWorkItemsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 18);
+  messageDesc(file_workbench_v1_ingest, 22);
 
 /**
  * An item a bulk action could not be applied to, and why.
@@ -672,7 +906,7 @@ export type WorkItemProblem = Message<"workbench.v1.WorkItemProblem"> & {
  * Use `create(WorkItemProblemSchema)` to create a new message.
  */
 export const WorkItemProblemSchema: GenMessage<WorkItemProblem> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 19);
+  messageDesc(file_workbench_v1_ingest, 23);
 
 /**
  * @generated from message workbench.v1.BulkWorkItemsResponse
@@ -717,7 +951,7 @@ export type BulkWorkItemsResponse = Message<"workbench.v1.BulkWorkItemsResponse"
  * Use `create(BulkWorkItemsResponseSchema)` to create a new message.
  */
 export const BulkWorkItemsResponseSchema: GenMessage<BulkWorkItemsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 20);
+  messageDesc(file_workbench_v1_ingest, 24);
 
 /**
  * @generated from message workbench.v1.StartWaitingWorkItemsRequest
@@ -746,7 +980,7 @@ export type StartWaitingWorkItemsRequest = Message<"workbench.v1.StartWaitingWor
  * Use `create(StartWaitingWorkItemsRequestSchema)` to create a new message.
  */
 export const StartWaitingWorkItemsRequestSchema: GenMessage<StartWaitingWorkItemsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 21);
+  messageDesc(file_workbench_v1_ingest, 25);
 
 /**
  * @generated from message workbench.v1.StartWaitingWorkItemsResponse
@@ -778,7 +1012,7 @@ export type StartWaitingWorkItemsResponse = Message<"workbench.v1.StartWaitingWo
  * Use `create(StartWaitingWorkItemsResponseSchema)` to create a new message.
  */
 export const StartWaitingWorkItemsResponseSchema: GenMessage<StartWaitingWorkItemsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 22);
+  messageDesc(file_workbench_v1_ingest, 26);
 
 /**
  * @generated from enum workbench.v1.WorkItemAction
@@ -924,6 +1158,20 @@ export const WorkItemService: GenService<{
     methodKind: "unary";
     input: typeof StartWaitingWorkItemsRequestSchema;
     output: typeof StartWaitingWorkItemsResponseSchema;
+  },
+  /**
+   * GetSessionHandoffs returns the work item a bot session worked on and
+   * the handoffs on either side of it: who handed the item over to the
+   * session, and whom the session handed it to (or that it left it for a
+   * person), with the next session's live state. Whoever may read the work
+   * item may read them.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.GetSessionHandoffs
+   */
+  getSessionHandoffs: {
+    methodKind: "unary";
+    input: typeof GetSessionHandoffsRequestSchema;
+    output: typeof GetSessionHandoffsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_ingest, 0);

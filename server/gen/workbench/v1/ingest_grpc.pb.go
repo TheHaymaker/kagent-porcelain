@@ -29,6 +29,7 @@ const (
 	WorkItemService_UndoIgnoreWorkItem_FullMethodName    = "/workbench.v1.WorkItemService/UndoIgnoreWorkItem"
 	WorkItemService_BulkWorkItems_FullMethodName         = "/workbench.v1.WorkItemService/BulkWorkItems"
 	WorkItemService_StartWaitingWorkItems_FullMethodName = "/workbench.v1.WorkItemService/StartWaitingWorkItems"
+	WorkItemService_GetSessionHandoffs_FullMethodName    = "/workbench.v1.WorkItemService/GetSessionHandoffs"
 )
 
 // WorkItemServiceClient is the client API for WorkItemService service.
@@ -68,6 +69,12 @@ type WorkItemServiceClient interface {
 	// and not started) an integration brought in, 5 sessions at a time, with
 	// the same count-then-confirm as BulkWorkItems.
 	StartWaitingWorkItems(ctx context.Context, in *StartWaitingWorkItemsRequest, opts ...grpc.CallOption) (*StartWaitingWorkItemsResponse, error)
+	// GetSessionHandoffs returns the work item a bot session worked on and
+	// the handoffs on either side of it: who handed the item over to the
+	// session, and whom the session handed it to (or that it left it for a
+	// person), with the next session's live state. Whoever may read the work
+	// item may read them.
+	GetSessionHandoffs(ctx context.Context, in *GetSessionHandoffsRequest, opts ...grpc.CallOption) (*GetSessionHandoffsResponse, error)
 }
 
 type workItemServiceClient struct {
@@ -178,6 +185,16 @@ func (c *workItemServiceClient) StartWaitingWorkItems(ctx context.Context, in *S
 	return out, nil
 }
 
+func (c *workItemServiceClient) GetSessionHandoffs(ctx context.Context, in *GetSessionHandoffsRequest, opts ...grpc.CallOption) (*GetSessionHandoffsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSessionHandoffsResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_GetSessionHandoffs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkItemServiceServer is the server API for WorkItemService service.
 // All implementations must embed UnimplementedWorkItemServiceServer
 // for forward compatibility.
@@ -215,6 +232,12 @@ type WorkItemServiceServer interface {
 	// and not started) an integration brought in, 5 sessions at a time, with
 	// the same count-then-confirm as BulkWorkItems.
 	StartWaitingWorkItems(context.Context, *StartWaitingWorkItemsRequest) (*StartWaitingWorkItemsResponse, error)
+	// GetSessionHandoffs returns the work item a bot session worked on and
+	// the handoffs on either side of it: who handed the item over to the
+	// session, and whom the session handed it to (or that it left it for a
+	// person), with the next session's live state. Whoever may read the work
+	// item may read them.
+	GetSessionHandoffs(context.Context, *GetSessionHandoffsRequest) (*GetSessionHandoffsResponse, error)
 	mustEmbedUnimplementedWorkItemServiceServer()
 }
 
@@ -254,6 +277,9 @@ func (UnimplementedWorkItemServiceServer) BulkWorkItems(context.Context, *BulkWo
 }
 func (UnimplementedWorkItemServiceServer) StartWaitingWorkItems(context.Context, *StartWaitingWorkItemsRequest) (*StartWaitingWorkItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartWaitingWorkItems not implemented")
+}
+func (UnimplementedWorkItemServiceServer) GetSessionHandoffs(context.Context, *GetSessionHandoffsRequest) (*GetSessionHandoffsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSessionHandoffs not implemented")
 }
 func (UnimplementedWorkItemServiceServer) mustEmbedUnimplementedWorkItemServiceServer() {}
 func (UnimplementedWorkItemServiceServer) testEmbeddedByValue()                         {}
@@ -456,6 +482,24 @@ func _WorkItemService_StartWaitingWorkItems_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkItemService_GetSessionHandoffs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSessionHandoffsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).GetSessionHandoffs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_GetSessionHandoffs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).GetSessionHandoffs(ctx, req.(*GetSessionHandoffsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkItemService_ServiceDesc is the grpc.ServiceDesc for WorkItemService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -502,6 +546,10 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StartWaitingWorkItems",
 			Handler:    _WorkItemService_StartWaitingWorkItems_Handler,
+		},
+		{
+			MethodName: "GetSessionHandoffs",
+			Handler:    _WorkItemService_GetSessionHandoffs_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
