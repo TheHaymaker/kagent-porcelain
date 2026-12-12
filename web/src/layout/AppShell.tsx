@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { AppWindow, BookOpen, Bot, CalendarClock, CheckSquare, Gauge, History, Inbox, KanbanSquare, Lightbulb, Menu, Plug, Plus, Settings, Users, X } from "lucide-react";
+import { LogOut, Menu, Plus, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
@@ -12,30 +12,63 @@ import { NotificationsBell } from "./NotificationsBell";
 
 /**
  * Who sees an entry: everyone, or crew members, platform engineers and
- * auditors (crews, the Library, work items). Everyone sees the lessons that
- * apply to them.
+ * auditors (crews, the Library, the Inbox). Everyone sees the lessons that
+ * apply to them. Hiding is for clarity only: the server enforces access.
  */
 type Audience = "all" | "crews";
 
-const NAV: { to: string; label: string; icon: typeof AppWindow; badge?: boolean; audience?: Audience }[] = [
-  { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: true },
-  { to: "/apps", label: "Apps", icon: AppWindow },
-  { to: "/work", label: "Work", icon: KanbanSquare },
-  { to: "/bots", label: "Bots", icon: Bot },
-  { to: "/work-items", label: "Work items", icon: Inbox, audience: "crews" },
-  { to: "/integrations", label: "Integrations", icon: Plug, audience: "crews" },
-  { to: "/crews", label: "Crews", icon: Users, audience: "crews" },
-  { to: "/library", label: "Library", icon: BookOpen, audience: "crews" },
-  { to: "/lessons", label: "Lessons", icon: Lightbulb },
-  { to: "/schedules", label: "Schedules", icon: CalendarClock },
-  { to: "/audit", label: "Activity", icon: History },
-  { to: "/usage", label: "Usage", icon: Gauge },
-  { to: "/settings", label: "Settings", icon: Settings },
+export interface NavItem {
+  to: string;
+  label: string;
+  badge?: boolean;
+  audience?: Audience;
+}
+
+/**
+ * The rail, in the design set's three groups (P2.13). No nav icons, and no
+ * Flows item: workflows live under Crews › crew › Routing.
+ */
+export const NAV_GROUPS: NavItem[][] = [
+  [
+    { to: "/approvals", label: "Approvals", badge: true },
+    { to: "/made", label: "Made" },
+    { to: "/board", label: "Board" },
+    { to: "/inbox", label: "Inbox", audience: "crews" },
+  ],
+  [
+    { to: "/bots", label: "Bots" },
+    { to: "/integrations", label: "Integrations", audience: "crews" },
+    { to: "/crews", label: "Crews", audience: "crews" },
+    { to: "/library", label: "Library", audience: "crews" },
+    { to: "/lessons", label: "Lessons" },
+    { to: "/schedules", label: "Schedules" },
+  ],
+  [
+    { to: "/audit", label: "Activity" },
+    { to: "/usage", label: "Usage" },
+    { to: "/settings", label: "Settings" },
+  ],
 ];
+
+const PHONE = "(max-width: 760px)";
+
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== "function") return () => {};
+      const mq = window.matchMedia(query);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => typeof window.matchMedia === "function" && window.matchMedia(query).matches,
+    () => false,
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  const phone = useMedia(PHONE);
   const { me, signOut } = useAuth();
   const toDecide = useRpc(
     async (signal) => (await api.approvals.listInbox({ view: InboxView.TO_DECIDE }, { signal })).approvals.length,
@@ -43,34 +76,63 @@ export function AppShell({ children }: { children: ReactNode }) {
     { pollMs: 30000 },
   );
   const { auditor } = abilities(me);
-  // Crew members see their crews' work items; the server enforces it either way.
+  // Crew members see their crews' Inbox; the server enforces it either way.
   const inCrew = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews.length > 0, [], { enabled: !!me && !auditor });
-  const shown = NAV.filter((item) => item.audience !== "crews" || auditor || inCrew.data);
+  const groups = NAV_GROUPS.map((group) => group.filter((item) => item.audience !== "crews" || auditor || inCrew.data)).filter((g) => g.length > 0);
+  const waiting = toDecide.data ?? 0;
+  const name = me?.person ? personName(me.person) : "";
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  const brand = (
+    <NavLink to="/" className="brand" aria-label="Workbench home">
+      <span className="brand-mark" aria-hidden>
+        W
+      </span>
+      <span className="brand-name">Workbench</span>
+    </NavLink>
+  );
 
   const nav = (
     <nav aria-label="Main" className="nav">
       <NavLink to="/" end className="nav-new">
         <Plus size={18} aria-hidden />
-        <span>New request</span>
+        <span>New goal</span>
       </NavLink>
-      <ul>
-        {shown.map((item) => (
-          <li key={item.to}>
-            <NavLink to={item.to} className="nav-link">
-              <item.icon size={18} aria-hidden />
-              <span>{item.label}</span>
-              {item.badge && (toDecide.data ?? 0) > 0 && (
-                <span className="nav-badge" aria-label={`${toDecide.data} waiting for you`}>
-                  {toDecide.data}
-                </span>
-              )}
-            </NavLink>
-          </li>
-        ))}
-      </ul>
+      {groups.map((group, i) => (
+        <Fragment key={i}>
+          {i > 0 && <hr className="nav-divider" />}
+          <ul>
+            {group.map((item) => (
+              <li key={item.to}>
+                <NavLink to={item.to} className="nav-link">
+                  <span>{item.label}</span>
+                  {item.badge && waiting > 0 && (
+                    <span className="nav-badge" aria-label={`${waiting} waiting for you`}>
+                      {waiting}
+                    </span>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
     </nav>
+  );
+
+  const account = (
+    <div className="rail-account">
+      <div className="me" title={me?.person?.email}>
+        <span className="avatar" aria-hidden>
+          {initials(name)}
+        </span>
+        <span className="me-name">{name}</span>
+      </div>
+      <IconButton label="Sign out" onClick={() => void signOut()}>
+        <LogOut size={18} aria-hidden />
+      </IconButton>
+    </div>
   );
 
   return (
@@ -78,28 +140,27 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="topbar">
-        <IconButton label="Open menu" className="menu-btn" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
-          <Menu size={20} />
-        </IconButton>
-        <NavLink to="/" className="brand" aria-label="Workbench home">
-          <span className="brand-mark" aria-hidden>
-            W
-          </span>
-          <span className="brand-name">Workbench</span>
-        </NavLink>
-        <div className="topbar-right">
-          <NotificationsBell />
-          <div className="me" title={me?.person?.email}>
-            <span className="avatar" aria-hidden>
-              {initials(personName(me?.person))}
-            </span>
-            <span className="me-name">{me?.person ? personName(me.person) : ""}</span>
+      {phone ? (
+        <header className="topbar">
+          <IconButton label="Open menu" className="menu-btn" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
+            <Menu size={20} />
+          </IconButton>
+          {brand}
+          <div className="topbar-right">
+            <NotificationsBell />
           </div>
-        </div>
-      </header>
-      <aside className="sidebar">{nav}</aside>
-      {menuOpen && (
+        </header>
+      ) : (
+        <aside className="sidebar">
+          <div className="rail-brand">{brand}</div>
+          {nav}
+          <div className="rail-foot">
+            <NotificationsBell />
+            {account}
+          </div>
+        </aside>
+      )}
+      {phone && menuOpen && (
         <div className="mobile-nav" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="mobile-nav-backdrop" onClick={() => setMenuOpen(false)} />
           <div className="mobile-nav-panel">
@@ -110,9 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               </IconButton>
             </div>
             {nav}
-            <button type="button" className="nav-link signout" onClick={() => void signOut()}>
-              Sign out
-            </button>
+            <div className="rail-foot">{account}</div>
           </div>
         </div>
       )}

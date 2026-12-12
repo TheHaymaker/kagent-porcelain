@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
+import { Renamed } from "./layout/Renamed";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { StartingBanner } from "./layout/StartingBanner";
 import { AuthCallback, SignIn } from "./auth/SignIn";
@@ -40,13 +41,13 @@ function Protected() {
         <Route path="/c/:sessionId" element={<ConversationPage />} />
         <Route path="/approvals" element={<ApprovalsPage />} />
         <Route path="/approvals/:approvalId" element={<ApprovalsPage />} />
-        <Route path="/apps" element={<AppsPage />} />
-        <Route path="/apps/:appId" element={<AppDetailPage />} />
-        <Route path="/work" element={<WorkPage />} />
+        <Route path="/made" element={<AppsPage />} />
+        <Route path="/made/:appId" element={<AppDetailPage />} />
+        <Route path="/board" element={<WorkPage />} />
         <Route path="/bots" element={<BotsPage />} />
         <Route path="/bots/:botId" element={<BotDetailPage />} />
-        <Route path="/work-items" element={<WorkItemsPage />} />
-        <Route path="/work-items/:itemId" element={<WorkItemDetailPage />} />
+        <Route path="/inbox" element={<WorkItemsPage />} />
+        <Route path="/inbox/:itemId" element={<WorkItemDetailPage />} />
         <Route path="/integrations" element={<IntegrationsPage />} />
         <Route path="/integrations/:integrationId" element={<IntegrationDetailPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
@@ -59,6 +60,10 @@ function Protected() {
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/library/:entryId" element={<LibraryEntryPage />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
+        {/* Renamed in P2.13 (decisions 6, 18): old links keep working. */}
+        <Route path="/apps/*" element={<Renamed from="/apps" to="/made" />} />
+        <Route path="/work/*" element={<Renamed from="/work" to="/board" />} />
+        <Route path="/work-items/*" element={<Renamed from="/work-items" to="/inbox" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>
