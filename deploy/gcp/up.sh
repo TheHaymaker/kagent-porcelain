@@ -1005,6 +1005,15 @@ $( [[ -n $EXPOSED ]] && printf '    publicUrl: https://%s\n' "$EXPOSE_HOST" )
       dataset: $AUDIT_DATASET
       table: $AUDIT_TABLE
       interval: 30s
+  # Bots (ADR 0010): active bots start sessions for routed work, and their
+  # schedules and heartbeats run. Without this, routed work only logs
+  # "no bot starter is configured" and waits. Heartbeat watchers get no
+  # GitLab or Jira credentials yet, so a watcher-based heartbeat reports an
+  # error instead of reading.
+  bots:
+    run: true
+    heartbeatTick: 30s
+    trackInterval: 1m
 W
     if [[ -n $HAVE_GITOPS ]]; then
       cat <<W
