@@ -1534,6 +1534,23 @@ for p in json.load(sys.stdin)["items"]:
     kubectl -n "$ns" logs "$pod" --all-containers --since=2h 2>&1 |
       grep -iE -B3 -A3 '403|forbidden|STREAM_ERROR|llm error' | tail -60 | cut -c1-700 | sed "s|^|  ${pod#pod/}: |" || true
   done
+  say "Substrate (ate-system) pods"
+  kubectl -n ate-system get pods -o wide 2>&1 | head -20 || true
+  say "ate-system log lines about $ns, the model gateway or 403 in the last 2 hours"
+  for pod in $(kubectl -n ate-system get pods -o name 2>/dev/null); do
+    kubectl -n ate-system logs "$pod" --all-containers --since=2h 2>&1 |
+      grep -iE "$ns|model-gateway|403|forbidden|denied|secret" | grep -v 'level=debug' | tail -40 | cut -c1-600 | sed "s|^|  ${pod#pod/}: |" || true
+  done
+  say "Can the egress gateway read $ns/litellm-key?"
+  for sa in $(kubectl -n ate-system get sa -o name 2>/dev/null); do
+    printf '  %s get secrets in %s: %s\n' "${sa#serviceaccount/}" "$ns" \
+      "$(kubectl auth can-i get secrets -n "$ns" --as "system:serviceaccount:ate-system:${sa#serviceaccount/}" 2>&1)"
+  done
+  say "Same for the kagent namespace (platform agents, which work)"
+  for sa in $(kubectl -n ate-system get sa -o name 2>/dev/null); do
+    printf '  %s get secrets in %s: %s\n' "${sa#serviceaccount/}" "$NAMESPACE" \
+      "$(kubectl auth can-i get secrets -n "$NAMESPACE" --as "system:serviceaccount:ate-system:${sa#serviceaccount/}" 2>&1)"
+  done
   say "Crew key: models, budget, spend (key not shown)"
   local key
   key=$(kubectl -n "$ns" get secret litellm-key -o jsonpath='{.data.key}' 2>/dev/null | base64 -d || true)
