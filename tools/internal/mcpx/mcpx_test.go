@@ -123,3 +123,27 @@ func TestToolNameConventionEnforced(t *testing.T) {
 
 // fakeGitLabToken is built from pieces so secret scanners do not mistake it for a real token.
 const fakeGitLabToken = "glpat" + "-" + "abcdefghijklmnopqrstu"
+
+// The crew and bot headers reach the handler and the audit line; absent,
+// they are empty (never "unknown").
+func TestCrewAndBotHeaders(t *testing.T) {
+	s, logs := newTestServer(t, false)
+	var got mcpx.Call
+	mcpx.AddTool(s, &mcp.Tool{Name: "test_get_call", Description: "call", Annotations: mcpx.ReadOnly("Call", false)},
+		func(ctx context.Context, c mcpx.Call, in echoIn) (echoOut, error) {
+			got = c
+			return echoOut{}, nil
+		})
+	cs := mcpxtest.ConnectWith(t, s, map[string]string{mcpx.CrewHeader: " e2e ", mcpx.BotHeader: "implementer"})
+	mcpxtest.MustOK(t, cs, "test_get_call", map[string]any{"msg": "x"}, nil)
+	if got.Crew != "e2e" || got.Bot != "implementer" || got.Requester != mcpx.UnknownRequester {
+		t.Fatalf("%+v", got)
+	}
+	if !strings.Contains(logs.String(), `"crew":"e2e"`) || !strings.Contains(logs.String(), `"bot":"implementer"`) {
+		t.Fatalf("audit log: %s", logs.String())
+	}
+	mcpxtest.MustOK(t, mcpxtest.Connect(t, s, "alice"), "test_get_call", map[string]any{"msg": "x"}, nil)
+	if got.Crew != "" || got.Bot != "" {
+		t.Fatalf("%+v", got)
+	}
+}

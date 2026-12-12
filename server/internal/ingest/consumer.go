@@ -235,7 +235,18 @@ const (
 	// CodeReviewLimit: the merge request has had its review/fix rounds; a
 	// person takes it from here.
 	CodeReviewLimit = "review.limit"
+	// CodeNoNewCommits: a merge request event whose head commit the bot
+	// routed to already reviewed; it is ignored and starts no run (P1.30).
+	CodeNoNewCommits = store.CodeNoNewCommits
 )
+
+// RuleNoNewCommits prefixes the rule of a decision that skipped a review
+// because the merge request has no new commits; the rest is the rule that
+// would have started it.
+const RuleNoNewCommits = "no-new-commits:"
+
+// NoNewCommitsReason starts the reason of such a decision.
+const NoNewCommitsReason = "no new commits since the last review"
 
 // MaxReviewRounds is how many review/fix rounds a merge request on a bot's
 // branch gets before it is left for a person, counted by the store like the
@@ -596,6 +607,9 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 			return rec, err
 		}
 	}
+	if d, err = c.sameCommitReviewed(ctx, rec, d); err != nil {
+		return rec, err
+	}
 	rd := store.RoutingDecision{WorkItemID: rec.ID, RulesVersion: d.Version, Rule: d.Rule,
 		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay, Code: d.Code,
 		MissingCrew: d.MissingCrew, MissingBot: d.MissingBot}
@@ -643,6 +657,35 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 		return c.enqueue(ctx, rec, "")
 	}
 	return c.start(ctx, rec, d.Rule, replay)
+}
+
+// sameCommitReviewed turns a routed merge request event into an ignored
+// one when the bot it goes to last reviewed the same head commit: a
+// description edit, a label or a re-target is not worth a re-review
+// (P1.30). An opening or reopening is always reviewed, as is an event
+// without a commit, a review/fix round, and a commit whose last review run
+// failed or timed out.
+func (c *Consumer) sameCommitReviewed(ctx context.Context, rec store.WorkItem, d Decision) (Decision, error) {
+	sha := rec.ReplyTo[store.ReplyHeadSHA]
+	if d.Outcome != store.RouteRouted || d.Round != "" || d.Bot == "" || rec.Kind != KindMergeRequest || sha == "" ||
+		rec.State == "open" || rec.State == "reopen" {
+		return d, nil
+	}
+	last, session, err := c.Store.LastReviewedCommit(ctx, rec.ThreadKey, rec.ID, d.Crew, d.Bot)
+	if err != nil || last != sha {
+		return d, err
+	}
+	if r, err := c.Store.BotRunForSession(ctx, session); err == nil && (r.Outcome == store.RunFailed || r.Outcome == store.RunTimedOut) {
+		return d, nil
+	} else if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return d, err
+	}
+	sha7 := sha
+	if len(sha7) > 8 {
+		sha7 = sha7[:8]
+	}
+	return Decision{Outcome: store.RouteIgnored, Rule: RuleNoNewCommits + d.Rule, Crew: d.Crew, Version: d.Version, Code: CodeNoNewCommits,
+		Reason: fmt.Sprintf("%s (%s)", NoNewCommitsReason, sha7)}, nil
 }
 
 // start starts the item's bot. With giveUp (a replay, or a person's

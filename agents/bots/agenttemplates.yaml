@@ -35,7 +35,7 @@ spec:
   tools:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose] # last two assumed (lessons)
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item] # memory_recall, lesson_propose assumed (lessons)
     - mcp:
         server: {kind: RemoteMCPServer, name: build-mcp}
         tools: [build_get_status, build_run_checks]
@@ -68,7 +68,7 @@ spec:
   tools:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff] # memory_recall, lesson_propose assumed (lessons)
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff, workbench_reply_to_work_item] # memory_recall, lesson_propose assumed (lessons)
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools:

@@ -22,6 +22,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/testdb"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 type nopNotify struct{}
@@ -809,5 +810,58 @@ func TestStartWorkResumesOnlyTheBotsOwnSession(t *testing.T) {
 	}
 	if !again.Resumed || again.SessionID != second.SessionID {
 		t.Fatalf("the implementer continues its own session: %+v", again)
+	}
+}
+
+type fakePipelines struct {
+	p   writeback.Pipeline
+	err error
+	got []writeback.Target
+}
+
+func (f *fakePipelines) HeadPipeline(_ context.Context, _ string, t writeback.Target, _ string) (writeback.Pipeline, bool, error) {
+	f.got = append(f.got, t)
+	return f.p, f.p.Found || f.err != nil, f.err
+}
+
+// A bot started on a GitLab merge request, pipeline or comment is told the
+// head commit's pipeline as Workbench read it, apart from its own build
+// checks (P1.30). Issues, and items with nothing to read it for, are not.
+func TestStartWorkTellsTheBotThePipeline(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	impl, err := e.svc.Create(ctx, alice, "crew_pilot", implementer(store.AutonomyDraft, "gitlab_create_draft_merge_request"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, impl)
+	pl := &fakePipelines{p: writeback.Pipeline{MergeRequest: "1", SHA: "2c3a18e8aa11", Found: true, ID: 900, Status: "failed", FailedJobs: []string{"test"}}}
+	e.svc.Pipelines = pl
+	start := func(n int, item ingest.WorkItem) string {
+		t.Helper()
+		if _, err := e.svc.StartWork(ctx, ingest.StartRequest{WorkItemID: fmt.Sprintf("wi_%d", n), Item: item, Bot: "implementer", Crew: "crew_pilot"}); err != nil {
+			t.Fatal(err)
+		}
+		return e.sessions.starts[len(e.sessions.starts)-1].Prompt
+	}
+	comment := ingest.WorkItem{Source: "gitlab", Kind: ingest.KindComment, ExternalID: "g/p!1#note_9", DedupeKey: "gitlab:note:42:9",
+		ThreadKey: "gitlab:mr:42:1", Title: "Comment on !1", ReplyTo: map[string]string{"project": "42", "mergeRequest": "1"}}
+	p := start(1, comment)
+	if !strings.Contains(p, "GitLab CI on merge request !1's head commit, read by Workbench as this run starts: GitLab pipeline #900 on 2c3a18e8: failed (jobs: test).") ||
+		!strings.Contains(p, "not Workbench's build_run_checks") || strings.Index(p, "GitLab CI on") < strings.Index(p, "work-item>>>") {
+		t.Fatalf("prompt:\n%s", p)
+	}
+	if len(pl.got) != 1 || pl.got[0].Ref["mergeRequest"] != "1" {
+		t.Fatalf("%+v", pl.got)
+	}
+	issue := ingest.WorkItem{Source: "gitlab", Kind: "issue", ExternalID: "g/p#21", DedupeKey: "gitlab:issue:42:21:open",
+		ThreadKey: "gitlab:issue:42:21", Title: "Next meeting date", ReplyTo: map[string]string{"project": "42", "issue": "21"}}
+	if p := start(2, issue); strings.Contains(p, "GitLab CI") || len(pl.got) != 1 {
+		t.Fatalf("an issue is not read: %s", p)
+	}
+	pl.err = errors.New("502")
+	comment.ThreadKey, comment.DedupeKey = "gitlab:mr:42:2", "gitlab:note:42:10"
+	if p := start(3, comment); !strings.Contains(p, "Workbench could not read the GitLab pipeline just now") {
+		t.Fatalf("prompt:\n%s", p)
 	}
 }

@@ -302,8 +302,11 @@ func (s *Store) AddReviewRound(ctx context.Context, threadKey string, limit int,
 			return err
 		default:
 			var changed bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM work_item WHERE thread_key = $1 AND kind = 'merge_request'
-				AND received_at > $2)`, threadKey, at).Scan(&changed); err != nil {
+			// An update skipped for having no new commits (CodeNoNewCommits)
+			// changed nothing, so it starts no round.
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM work_item w WHERE w.thread_key = $1 AND w.kind = 'merge_request'
+				AND w.received_at > $2 AND NOT EXISTS (SELECT 1 FROM routing_decision rd WHERE rd.work_item_id = w.id AND rd.code = $3))`,
+				threadKey, at, CodeNoNewCommits).Scan(&changed); err != nil {
 				return err
 			}
 			n = last
@@ -324,6 +327,35 @@ func (s *Store) AddReviewRound(ctx context.Context, threadKey string, limit int,
 		return err
 	})
 	return out, n, err
+}
+
+// CodeNoNewCommits is the routing decision code of a merge request event
+// that was not reviewed because the bot routed to it last reviewed the same
+// head commit (P1.30). Ingestion records it; review rounds do not count
+// such an event as a change.
+const CodeNoNewCommits = "review.no_new_commits"
+
+// ReplyHeadSHA is the work item ReplyTo key holding a merge request
+// event's head commit (GitLab's object_attributes.last_commit.id). It is
+// not a write-back target.
+const ReplyHeadSHA = "headSha"
+
+// LastReviewedCommit returns the head commit recorded on the newest other
+// merge request event in a thread that was routed to bot of crewID and
+// started a session, and that session: what the bot last reviewed. ""
+// when it reviewed none, or the event recorded no commit.
+func (s *Store) LastReviewedCommit(ctx context.Context, threadKey, exceptID, crewID, bot string) (sha, sessionID string, err error) {
+	if threadKey == "" || bot == "" {
+		return "", "", nil
+	}
+	err = s.pool.QueryRow(ctx, `SELECT COALESCE(w.reply_to->>$5, ''), w.session_id FROM work_item w
+		WHERE w.thread_key = $1 AND w.id <> $2 AND w.kind = 'merge_request' AND w.session_id <> ''
+		  AND EXISTS (SELECT 1 FROM routing_decision d WHERE d.work_item_id = w.id AND d.outcome = 'routed' AND d.bot = $4 AND d.crew_id = $3)
+		ORDER BY w.received_at DESC, w.id DESC LIMIT 1`, threadKey, exceptID, crewID, bot, ReplyHeadSHA).Scan(&sha, &sessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	return sha, sessionID, err
 }
 
 // ThreadsWithWork returns which of the thread keys already have a work

@@ -135,6 +135,11 @@ func TestParseGitLabNote(t *testing.T) {
 		"**MR reviewer:** changes requested\n\n<sub>Posted via Workbench for bot:mr-reviewer.</sub>",
 		"**MR reviewer:** changes requested\r\n\r\n<sub>Posted via Workbench for alice.</sub>\r\n",
 		"Handed back.\n\n---\n_Posted by Workbench bot mr-reviewer (crew apps), acting on its own. No person directed this._",
+		// P1.30's footers: gitlab-mcp's and write-back's name the bot and crew.
+		"**MR reviewer:** no blocking findings\n\n<sub>Posted via Workbench by mr-reviewer for crew e2e, directed by brett.</sub>",
+		"Fixed.\n\n<sub>Posted via Workbench for crew e2e.</sub>",
+		"Fixed.\n\n<sub>Posted via Workbench.</sub>",
+		"Handed back.\n\n---\n_Posted via Workbench by mr-reviewer for crew apps, acting on its own. No person directed this._",
 	} {
 		items, err := parseGitLab([]byte(noteEvent(56, "workbench-bot", botBranchName, note)), now)
 		if err != nil || len(items) != 1 || items[0].State != StateWorkbenchComment {
@@ -339,5 +344,76 @@ func TestReviewerRunEndsWithoutHandBack(t *testing.T) {
 	}
 	if got, _ := f.s.GetWorkItem(ctx, f.mr.ID); got.Status != store.WorkStarted || got.Bot != "mr-reviewer" {
 		t.Fatalf("no blocking findings: the merge request stays as it is: %+v", got)
+	}
+}
+
+func (f *reviewFixture) mrEventAt(action, sha string) store.WorkItem {
+	f.t.Helper()
+	f.n++
+	return f.deliver(fmt.Sprintf(`{"object_kind":"merge_request","user":{"username":"workbench-bot"},
+"project":{"id":7,"path_with_namespace":"g/sample"},
+"object_attributes":{"iid":1,"title":"Draft: next meeting date","action":%q,"source_branch":%q,"target_branch":"main",
+"updated_at":"2026-12-12 17:52:%02d UTC","last_commit":{"id":%q}}}`, action, botBranchName, f.n, sha))
+}
+
+// The live run of P1.30: an update to MR !1 with no new commit started a
+// pointless re-review. Now the event is ignored, saying why, and no run
+// starts; an opening, a reopening or a new commit is still reviewed, and
+// a skipped event is no review/fix round.
+func TestNoReReviewWithoutNewCommits(t *testing.T) {
+	f := newReviewFixture(t)
+	ctx := context.Background()
+	head := f.mr.ReplyTo[store.ReplyHeadSHA]
+	if head != "c1" {
+		t.Fatalf("the head commit is kept on the item: %+v", f.mr.ReplyTo)
+	}
+	calls := len(f.st.calls)
+
+	same := f.mrEventAt("update", head)
+	d := lastDecision(t, f.s, same.ID)
+	if same.Status != store.WorkIgnored || same.Bot != "" || same.CrewID != f.crew || d.Code != CodeNoNewCommits ||
+		d.Reason != "no new commits since the last review (c1)" || d.Rule != RuleNoNewCommits+"bot-branch:merge-request-review" ||
+		len(f.st.calls) != calls {
+		t.Fatalf("ignored, nothing started: %+v %+v %d", same, d, len(f.st.calls)-calls)
+	}
+
+	// A long SHA is shown short.
+	long := "2c3a18e8aa11bb22cc33dd44ee55ff6677889900"
+	if pushed := f.mrEventAt("update", long); pushed.Status != store.WorkStarted || pushed.Bot != "mr-reviewer" {
+		t.Fatalf("a new commit is reviewed: %+v", pushed)
+	}
+	if again := f.mrEventAt("update", long); lastDecision(t, f.s, again.ID).Reason != "no new commits since the last review (2c3a18e8)" {
+		t.Fatalf("%+v", lastDecision(t, f.s, again.ID))
+	}
+
+	// Reopening is always reviewed, whatever the commit.
+	if re := f.mrEventAt("reopen", long); re.Status != store.WorkStarted || re.Bot != "mr-reviewer" {
+		t.Fatalf("a reopen is reviewed: %+v", re)
+	}
+
+	// A skipped update is not a change: a person's two comments around it
+	// are one review/fix round.
+	if c := f.comment("brett", botBranchName, "Off by one in December."); c.Bot != "implementer" ||
+		lastDecision(t, f.s, c.ID).Rule != store.RuleReviewRound+"1:"+store.ReviewComment {
+		t.Fatalf("round 1: %+v %+v", c, lastDecision(t, f.s, c.ID))
+	}
+	if s := f.mrEventAt("update", long); s.Status != store.WorkIgnored {
+		t.Fatalf("%+v", s)
+	}
+	if c := f.comment("brett", botBranchName, "And in the tests."); lastDecision(t, f.s, c.ID).Rule != store.RuleReviewRound+"1:"+store.ReviewComment {
+		t.Fatalf("still round 1: %+v", lastDecision(t, f.s, c.ID))
+	}
+
+	// The last review of that commit failed: it is reviewed again.
+	rv := f.bots["mr-reviewer"]
+	run, err := f.s.StartBotRun(ctx, store.BotRun{BotID: rv.ID, Trigger: store.RunWorkItem, TriggerRef: f.mr.ThreadKey, SessionID: f.mr.SessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.FinishBotRun(ctx, run.ID, store.RunFailed, "model error", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if retry := f.mrEventAt("update", long); retry.Status != store.WorkStarted || retry.Bot != "mr-reviewer" {
+		t.Fatalf("a failed review is not a review: %+v %+v", retry, lastDecision(t, f.s, retry.ID))
 	}
 }

@@ -393,7 +393,7 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 			case !found:
 				missing = append(missing, "RemoteMCPServer "+name)
 			default:
-				if err := copyObject(RemoteMCPServerGVK, name, runtime.DeepCopyJSON(srv.Spec), nil); err != nil {
+				if err := copyObject(RemoteMCPServerGVK, name, WithCrewHeader(runtime.DeepCopyJSON(srv.Spec), c.Slug), nil); err != nil {
 					return steps, err
 				}
 			}
@@ -403,6 +403,37 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 		return steps, fmt.Errorf("%w: %s has no %s", ErrPlatformIncomplete, b.From, strings.Join(missing, ", "))
 	}
 	return steps, nil
+}
+
+// CrewHeader is the request header a crew's copy of each RemoteMCPServer
+// sends with every tool call its agents make: the crew's slug. The tool
+// servers (tools/internal/mcpx) read it to say whom a bot works for, e.g.
+// the footer of a GitLab comment; it is for attribution, never
+// authorization.
+const CrewHeader = "X-Workbench-Crew"
+
+// WithCrewHeader sets CrewHeader to the crew's slug in a RemoteMCPServer
+// spec's headersFrom, as a literal value (kagent forwards literal headers to
+// the server; only Secret-backed ones go through the egress gateway),
+// replacing any value the platform's server had for it. spec is changed in
+// place and returned.
+func WithCrewHeader(spec map[string]any, slug string) map[string]any {
+	if spec == nil || slug == "" {
+		return spec
+	}
+	var headers []any
+	if have, ok := spec["headersFrom"].([]any); ok {
+		for _, h := range have {
+			if m, ok := h.(map[string]any); ok {
+				if n, _ := m["name"].(string); strings.EqualFold(n, CrewHeader) {
+					continue
+				}
+			}
+			headers = append(headers, h)
+		}
+	}
+	spec["headersFrom"] = append(headers, map[string]any{"name": CrewHeader, "value": slug})
+	return spec
 }
 
 // The labels kagent's ActorTemplates select workers by. kagent compiles an

@@ -87,8 +87,13 @@ type Service struct {
 	// Rules returns the routing rules in force, for WorkSources. Nil, or a
 	// nil result, means no rule routes to any bot.
 	Rules func() *ingest.Rules
-	Now   func() time.Time
-	Log   *slog.Logger
+	// Pipelines, when set, reads the latest GitLab pipeline on the head
+	// commit of the merge request or branch a work item is about, so the
+	// bot's prompt states it as a fact (P1.30); *writeback.Writer
+	// implements it. Nil leaves the bot to read it with its tools.
+	Pipelines Pipelines
+	Now       func() time.Time
+	Log       *slog.Logger
 }
 
 func (s *Service) now() time.Time {
