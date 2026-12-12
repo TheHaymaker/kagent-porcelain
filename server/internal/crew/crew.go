@@ -638,6 +638,9 @@ func (s *Service) SyncGateways(ctx context.Context) int {
 type GatewayReconciler struct {
 	Service  *Service
 	Interval time.Duration
+	// After, if set, runs after each pass, once every crew's prerequisites
+	// are copied: the bots' Agents are applied there (P1.29).
+	After func(ctx context.Context)
 }
 
 // Start implements controller-runtime's Runnable.
@@ -650,6 +653,9 @@ func (r GatewayReconciler) Start(ctx context.Context) error {
 	defer t.Stop()
 	for {
 		r.Service.SyncGateways(ctx)
+		if r.After != nil {
+			r.After(ctx)
+		}
 		select {
 		case <-ctx.Done():
 			return nil

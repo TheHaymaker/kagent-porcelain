@@ -13,6 +13,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -251,5 +252,63 @@ func TestLiteLLMChatModels(t *testing.T) {
 	if ModelFamily("gemini-2.5-pro") != "gemini" || ModelFamily("Claude-Sonnet") != "claude" || ModelFamily("gpt-oss-120b") != "gpt-oss" ||
 		ModelFamily("llama") != "other" {
 		t.Fatal("families")
+	}
+}
+
+// The bot service's calls (P1.29): a ConfigMap is created, then updated
+// only where it differs with other labels kept, and an Agent is deleted,
+// a second time without error.
+func TestKubeConfigMapsAndDeletes(t *testing.T) {
+	ctx := context.Background()
+	k := Kube{Client: fake.NewClientBuilder().Build()}
+	if err := k.EnsureConfigMap(ctx, "crew-a", "prompts", map[string]string{"a.md": "one"}, map[string]string{"app.kubernetes.io/part-of": "workbench"}); err != nil {
+		t.Fatal(err)
+	}
+	cm := &corev1.ConfigMap{}
+	if err := k.Client.Get(ctx, client.ObjectKey{Namespace: "crew-a", Name: "prompts"}, cm); err != nil {
+		t.Fatal(err)
+	}
+	cm.Labels["team"] = "a"
+	if err := k.Client.Update(ctx, cm); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.EnsureConfigMap(ctx, "crew-a", "prompts", map[string]string{"a.md": "two"}, map[string]string{"app.kubernetes.io/part-of": "workbench"}); err != nil {
+		t.Fatal(err)
+	}
+	data, labels, found, err := k.GetConfigMap(ctx, "crew-a", "prompts")
+	if err != nil || !found || data["a.md"] != "two" || labels["team"] != "a" || labels["app.kubernetes.io/part-of"] != "workbench" {
+		t.Fatalf("%v %v %v %v", data, labels, found, err)
+	}
+	if _, _, found, err := k.GetConfigMap(ctx, "crew-a", "none"); found || err != nil {
+		t.Fatalf("%v %v", found, err)
+	}
+
+	agent := schema.GroupVersionKind{Group: "api.kagent.dev", Version: "v1alpha3", Kind: "Agent"}
+	if err := k.EnsureObject(ctx, agent, "crew-a", "triage", map[string]any{"harnessRef": map[string]any{"name": "kagent-default"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := k.DeleteObject(ctx, agent, "crew-a", "triage"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, found, err := k.GetObject(ctx, agent, "crew-a", "triage"); found || err != nil {
+		t.Fatalf("%v %v", found, err)
+	}
+}
+
+func TestModelConfigName(t *testing.T) {
+	for in, want := range map[string]string{
+		"claude-x":              "workbench-model-claude-x",
+		"vertex_ai/Gemini 3":    "workbench-model-vertex-ai-gemini-3",
+		strings.Repeat("a", 80): "",
+	} {
+		got := ModelConfigName(in)
+		if want != "" && got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+		if len(got) > 63 {
+			t.Errorf("%q: %d characters", in, len(got))
+		}
 	}
 }

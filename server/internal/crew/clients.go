@@ -28,7 +28,9 @@ import (
 // server's Kubernetes service account needs create, get and update on
 // namespaces, and on service accounts, secrets, kagent ModelConfigs,
 // Harnesses and RemoteMCPServers and Substrate WorkerPools in crew-*
-// namespaces, and get on the last three in the platform namespace
+// namespaces, and get on the last three in the platform namespace; for the
+// bots' Agents (P1.29), get, create and update on ConfigMaps and get,
+// create, update and delete on kagent Agents and AgentTemplates
 // (deploy/helm/workbench/templates/crews-rbac.yaml).
 type Kube struct {
 	Client client.Client
@@ -184,6 +186,59 @@ func (k Kube) EnsureObject(ctx context.Context, gvk schema.GroupVersionKind, nam
 	u.Object["spec"] = runtime.DeepCopyJSON(spec)
 	u.SetLabels(merged)
 	return k.Client.Update(ctx, u)
+}
+
+// DeleteObject deletes a namespaced custom object; one already gone is not
+// an error. The bot service uses it only for Agents and AgentTemplates the
+// server labelled as its own (P1.29).
+func (k Kube) DeleteObject(ctx context.Context, gvk schema.GroupVersionKind, namespace, name string) error {
+	u := &unstructured.Unstructured{}
+	u.SetGroupVersionKind(gvk)
+	u.SetNamespace(namespace)
+	u.SetName(name)
+	return client.IgnoreNotFound(k.Client.Delete(ctx, u))
+}
+
+// GetConfigMap returns a ConfigMap's data and labels; found is false when
+// it does not exist.
+func (k Kube) GetConfigMap(ctx context.Context, namespace, name string) (map[string]string, map[string]string, bool, error) {
+	cm := &corev1.ConfigMap{}
+	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, cm)
+	if apierrors.IsNotFound(err) {
+		return nil, nil, false, nil
+	}
+	if err != nil {
+		return nil, nil, false, err
+	}
+	return cm.Data, cm.Labels, true, nil
+}
+
+// EnsureConfigMap creates a ConfigMap or replaces its data when it differs,
+// and sets the given labels on it; other labels and annotations are kept.
+func (k Kube) EnsureConfigMap(ctx context.Context, namespace, name string, data, labels map[string]string) error {
+	cm := &corev1.ConfigMap{}
+	err := k.Client.Get(ctx, client.ObjectKey{Namespace: namespace, Name: name}, cm)
+	if apierrors.IsNotFound(err) {
+		return k.Client.Create(ctx, &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name, Labels: maps.Clone(labels)},
+			Data: maps.Clone(data)})
+	}
+	if err != nil {
+		return err
+	}
+	changed := !maps.Equal(cm.Data, data)
+	if cm.Labels == nil {
+		cm.Labels = map[string]string{}
+	}
+	for key, v := range labels {
+		if cm.Labels[key] != v {
+			cm.Labels[key], changed = v, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	cm.Data = maps.Clone(data)
+	return k.Client.Update(ctx, cm)
 }
 
 // PutSecret implements Kubernetes.

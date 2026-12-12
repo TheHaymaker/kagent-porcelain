@@ -486,6 +486,51 @@ func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyB
 	return steps, nil
 }
 
+// ModelConfigFor is the ModelConfig in a crew's namespace that calls the
+// model gateway with the crew's key for a gateway model alias: the crew's
+// own (Model.Name) for an empty alias or the agents' model, otherwise one
+// named after the alias (ModelConfigName), which it creates or updates. A
+// bot with spec.model runs on it (P1.29). Without a gateway it returns
+// ErrNoGateway.
+func (p *Provisioner) ModelConfigFor(ctx context.Context, namespace, alias string) (string, error) {
+	if p == nil || p.Kube == nil || p.Model == nil {
+		return "", ErrNoGateway
+	}
+	if alias == "" || alias == p.Model.Model {
+		return p.Model.Name, nil
+	}
+	m := GatewayModel{Name: ModelConfigName(alias), BaseURL: p.Model.BaseURL, Model: alias}
+	if err := p.Kube.EnsureModelConfig(ctx, namespace, m.Name, m.Spec(), ModelConfigLabels); err != nil {
+		return "", fmt.Errorf("ModelConfig %s: %w", m.Name, err)
+	}
+	return m.Name, nil
+}
+
+// ErrNoGateway: no model gateway is configured, so a bot cannot pick a
+// model of its own.
+var ErrNoGateway = errors.New("no model gateway is configured (crews.liteLLM.agentModel)")
+
+// ModelConfigName is the name of the ModelConfig that calls a gateway model
+// alias: workbench-model-<alias>, lowercased, with anything but letters,
+// digits, dots and dashes made a dash, and shortened with a hash past 63
+// characters.
+func ModelConfigName(alias string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(alias) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('-')
+		}
+	}
+	name := "workbench-model-" + strings.Trim(b.String(), "-.")
+	if len(name) <= 63 {
+		return name
+	}
+	sum := sha256.Sum256([]byte(alias))
+	return strings.TrimRight(name[:54], "-.") + "-" + hex.EncodeToString(sum[:])[:8]
+}
+
 // ServiceAccountID is the GCP account ID for a crew. IDs are 6 to 30
 // characters, so long slugs are shortened with a hash to stay unique.
 func ServiceAccountID(slug string) string {

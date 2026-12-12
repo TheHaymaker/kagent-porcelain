@@ -346,3 +346,72 @@ func TestCreateMissingOtherCrew(t *testing.T) {
 		t.Fatalf("%+v", members)
 	}
 }
+
+// Create's crew gets its bots' Agents from the server, with no deploy
+// (P1.29): provisioning copies the prerequisites into the new namespace,
+// then each bot's AgentTemplate and Agent are applied there, labelled as
+// the server's; the Dependency maintainer's binds no GitLab write tool.
+func TestCreatedCrewBotsGetAgents(t *testing.T) {
+	w := newCreateWorld(t)
+	ctx := context.Background()
+	kube := &crew.FakeKube{}
+	_ = kube.EnsureNamespace(ctx, "kagent", nil)
+	kube.PutObject(crew.HarnessGVK, "kagent", "kagent-default", crew.Object{Spec: map[string]any{
+		"substrate": map[string]any{"workerPoolRef": map[string]any{"name": "kagent-default"}}}})
+	kube.PutObject(crew.WorkerPoolGVK, "kagent", "kagent-default", crew.Object{Spec: map[string]any{"replicas": int64(1)}})
+	for _, s := range append(slices.Clone(crew.DefaultBotServers), crew.DefaultOptionalBotServers...) {
+		kube.PutObject(crew.RemoteMCPServerGVK, "kagent", s, crew.Object{Spec: map[string]any{"url": "http://" + s}})
+	}
+	p := w.crews.Provisioner
+	p.Kube = kube
+	p.Model = &crew.GatewayModel{Name: "workbench-gemini", BaseURL: "http://gateway/v1", Model: "gemini-x"}
+	p.Bots = &crew.BotPrerequisites{From: "kagent", Harness: crew.DefaultBotHarness, Servers: crew.DefaultBotServers,
+		OptionalServers: crew.DefaultOptionalBotServers}
+	w.srv.Bots.Agents = &bot.Agents{Kube: kube, Models: p}
+
+	it := w.arrive(t, ingest.KindPipeline, "failed", "p1")
+	*w.as = pat
+	res, err := w.srv.CreateMissing(ctx, &wb.CreateMissingRequest{WorkItemId: it.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Bots) != 7 || res.Item == nil || res.Item.Status != store.WorkStarted {
+		t.Fatalf("%+v", res)
+	}
+	bots, _ := w.s.ListBots(ctx, store.BotFilter{CrewID: res.Crew.Id}, store.Page{Size: 50})
+	for _, b := range bots {
+		if b.AgentError != "" {
+			t.Errorf("%s: %s", b.Name, b.AgentError)
+		}
+		a, ok := kube.Object(bot.AgentGVK, "crew-platform", b.Name)
+		if !ok || a.Labels[bot.LabelManagedBy] != bot.ManagedByServer || a.Labels[bot.LabelBotID] != b.ID {
+			t.Errorf("%s: Agent %v %v", b.Name, ok, a.Labels)
+		}
+		tpl, ok := kube.Object(bot.AgentTemplateGVK, "crew-platform", b.Name)
+		if !ok {
+			t.Errorf("%s: no AgentTemplate", b.Name)
+			continue
+		}
+		if b.Name != "dependency-maintainer" {
+			continue
+		}
+		tools, _ := tpl.Spec["tools"].([]any)
+		for _, x := range tools {
+			mcp := x.(map[string]any)["mcp"].(map[string]any)
+			if mcp["server"].(map[string]any)["name"] != "gitlab-mcp" {
+				continue
+			}
+			for _, n := range mcp["tools"].([]any) {
+				if !autocreate.GitLabReadTool(n.(string)) {
+					t.Errorf("the report-only Dependency maintainer's Agent binds %s", n)
+				}
+			}
+		}
+		if b.Autonomy != store.AutonomySuggest || !strings.Contains(b.Goal, autocreate.ReportOnlyNote) {
+			t.Errorf("%+v", b)
+		}
+	}
+	if _, ok := kube.ConfigMaps["crew-platform/workbench-bot-prompts"]; !ok {
+		t.Error("no prompts ConfigMap")
+	}
+}

@@ -216,6 +216,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	lessons.Crews = crews
 	bots := &bot.Service{Store: db, Audit: recorder, Approvals: approvals, CrewTools: crews, Log: log}
+	if kube, ok := provisionerKube(provisioner); ok && (cfg.Crews.BotAgents == nil || *cfg.Crews.BotAgents) {
+		// The server applies each bot's Agent in its crew's namespace
+		// (P1.29), after crew provisioning has put its prerequisites there.
+		bots.Agents = &bot.Agents{Kube: kube, Models: provisioner}
+		if provisioner.Bots != nil {
+			bots.Agents.Harness = provisioner.Bots.Harness
+		}
+	}
 	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
 	crews.BotCrew = botCrew(bots)
 	// The conductor starts task sessions as the goal's requester over
@@ -387,10 +395,15 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {
 				return err
 			}
-			if provisioner != nil && (provisioner.Keys != nil || provisioner.Bots != nil || provisioner.Credentials != nil) {
+			if provisioner != nil && (provisioner.Keys != nil || provisioner.Bots != nil || provisioner.Credentials != nil || bots.Agents != nil) {
 				// Crews' gateway keys carry their budgets (ADR 0019, phase 0),
-				// and their namespaces hold what the bot pack needs (P1.18).
-				if err := m.Add(crew.GatewayReconciler{Service: crews, Interval: cfg.Crews.SyncInterval.D()}); err != nil {
+				// their namespaces hold what the bot pack needs (P1.18), and
+				// then their bots' Agents (P1.29).
+				r := crew.GatewayReconciler{Service: crews, Interval: cfg.Crews.SyncInterval.D()}
+				if bots.Agents != nil {
+					r.After = func(ctx context.Context) { bots.SyncAgents(ctx) }
+				}
+				if err := m.Add(r); err != nil {
 					return err
 				}
 			}
@@ -432,6 +445,16 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		group.Go(func() error { return serveMessaging(ctx, cfg.Messaging.BindAddress, messagingMux) })
 	}
 	return group.Wait()
+}
+
+// provisionerKube is the cluster crew provisioning uses, when it is a real
+// one the bot service can apply Agents with.
+func provisionerKube(p *crew.Provisioner) (crew.Kube, bool) {
+	if p == nil {
+		return crew.Kube{}, false
+	}
+	k, ok := p.Kube.(crew.Kube)
+	return k, ok
 }
 
 // crewProvisioner builds crew provisioning from configuration. Each part is

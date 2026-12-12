@@ -19,8 +19,10 @@ type FakeKube struct {
 	// ModelConfigs maps namespace/name to a ModelConfig's spec.
 	ModelConfigs map[string]map[string]any
 	// Objects maps Kind/namespace/name to other custom objects: Harnesses,
-	// RemoteMCPServers, WorkerPools.
+	// RemoteMCPServers, WorkerPools, Agents, AgentTemplates.
 	Objects map[string]Object
+	// ConfigMaps maps namespace/name to a ConfigMap.
+	ConfigMaps map[string]ConfigMap
 	// Fail, if set, fails every call.
 	Fail error
 }
@@ -35,6 +37,60 @@ func (f *FakeKube) init() {
 	if f.Objects == nil {
 		f.Objects = map[string]Object{}
 	}
+	if f.ConfigMaps == nil {
+		f.ConfigMaps = map[string]ConfigMap{}
+	}
+}
+
+// ConfigMap is a fake ConfigMap.
+type ConfigMap struct {
+	Data   map[string]string
+	Labels map[string]string
+}
+
+// DeleteObject implements the bot service's cluster.
+func (f *FakeKube) DeleteObject(_ context.Context, gvk schema.GroupVersionKind, namespace, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if f.Fail != nil {
+		return f.Fail
+	}
+	delete(f.Objects, objectKey(gvk, namespace, name))
+	return nil
+}
+
+// GetConfigMap implements the bot service's cluster.
+func (f *FakeKube) GetConfigMap(_ context.Context, namespace, name string) (map[string]string, map[string]string, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if f.Fail != nil {
+		return nil, nil, false, f.Fail
+	}
+	cm, ok := f.ConfigMaps[namespace+"/"+name]
+	return maps.Clone(cm.Data), maps.Clone(cm.Labels), ok, nil
+}
+
+// EnsureConfigMap implements the bot service's cluster.
+func (f *FakeKube) EnsureConfigMap(_ context.Context, namespace, name string, data, labels map[string]string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if f.Fail != nil {
+		return f.Fail
+	}
+	if _, ok := f.Namespaces[namespace]; !ok {
+		return fmt.Errorf("namespace %s not found", namespace)
+	}
+	key := namespace + "/" + name
+	merged := maps.Clone(f.ConfigMaps[key].Labels)
+	if merged == nil {
+		merged = map[string]string{}
+	}
+	maps.Copy(merged, labels)
+	f.ConfigMaps[key] = ConfigMap{Data: maps.Clone(data), Labels: merged}
+	return nil
 }
 
 func objectKey(gvk schema.GroupVersionKind, namespace, name string) string {
@@ -67,6 +123,12 @@ func (f *FakeKube) GetObject(_ context.Context, gvk schema.GroupVersionKind, nam
 		return Object{}, false, f.Fail
 	}
 	o, ok := f.Objects[objectKey(gvk, namespace, name)]
+	if !ok && gvk == ModelConfigGVK {
+		// EnsureModelConfig keeps ModelConfigs apart.
+		if spec, found := f.ModelConfigs[namespace+"/"+name]; found {
+			return Object{Spec: runtime.DeepCopyJSON(spec), Labels: maps.Clone(ModelConfigLabels)}, true, nil
+		}
+	}
 	if !ok {
 		return Object{}, false, nil
 	}

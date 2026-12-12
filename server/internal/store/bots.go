@@ -122,19 +122,22 @@ type Bot struct {
 	// MaxRunsPerMergeRequest caps the bot's work-item runs on one merge
 	// request; 0 is no cap.
 	MaxRunsPerMergeRequest int
-	Status                 string
-	OwnerID                string
-	HeartbeatState         json.RawMessage
-	Version                int
-	LastHeartbeatAt        *time.Time
-	LastRunAt              *time.Time
-	LastChangeAt           *time.Time
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
+	// AgentError is why the server could not apply the bot's kagent Agent
+	// (P1.29), or empty when it did or does not manage it.
+	AgentError      string
+	Status          string
+	OwnerID         string
+	HeartbeatState  json.RawMessage
+	Version         int
+	LastHeartbeatAt *time.Time
+	LastRunAt       *time.Time
+	LastChangeAt    *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 const botColumns = `id, name, crew_id, display_name, goal, agent_ref, model, triggers, schedules, heartbeat, milestones,
-	memory_scope, tool_grants, lesson_refs, autonomy, handoff, max_runs_per_merge_request, status, owner_id, heartbeat_state,
+	memory_scope, tool_grants, lesson_refs, autonomy, handoff, max_runs_per_merge_request, agent_error, status, owner_id, heartbeat_state,
 	version, last_heartbeat_at, last_run_at, last_change_at, created_at, updated_at`
 
 func scanBot(row pgx.Row) (Bot, error) {
@@ -142,7 +145,7 @@ func scanBot(row pgx.Row) (Bot, error) {
 	var schedules, heartbeat, milestones, grants, state []byte
 	err := row.Scan(&b.ID, &b.Name, &b.CrewID, &b.DisplayName, &b.Goal, &b.AgentRef, &b.Model, &b.Triggers, &schedules,
 		&heartbeat, &milestones, &b.MemoryScope, &grants, &b.LessonRefs, &b.Autonomy, &b.Handoff, &b.MaxRunsPerMergeRequest,
-		&b.Status, &b.OwnerID, &state, &b.Version,
+		&b.AgentError, &b.Status, &b.OwnerID, &state, &b.Version,
 		&b.LastHeartbeatAt, &b.LastRunAt, &b.LastChangeAt, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		return b, mapErr(err)
@@ -314,6 +317,20 @@ func (s *Store) SetBotStatus(ctx context.Context, id string, from []string, to s
 		return out, fmt.Errorf("%w: a bot cannot move to %s from where it is", ErrConflict, to)
 	}
 	return out, err
+}
+
+// SetBotAgentError records why the server could not apply a bot's kagent
+// Agent, or clears it. It is bookkeeping, not a definition change, so the
+// version is unchanged.
+func (s *Store) SetBotAgentError(ctx context.Context, id, agentError string) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE bot SET agent_error = $2 WHERE id = $1`, id, agentError)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // SetBotSchedules records kagent's IDs for a bot's schedules. It is

@@ -2396,10 +2396,12 @@ BOT_LABEL=workbench.dev/bot
 # bot_pack_py MODE ARGS... works on the rendered pack (kubectl kustomize):
 #   needs PACK          what each bot needs in its namespace: "bot kind name"
 #   names PACK          the bots' names
-#   render PACK NS PRESENT OUT
+#   render PACK NS PRESENT OUT [MANAGED]
 #                       writes to OUT the pack re-targeted at NS, without the
 #                       bots whose needs are not all in PRESENT ("kind name"
-#                       lines), and prints which bots it left out and why
+#                       lines) and without those MANAGED names (bots whose
+#                       Agent the Workbench server applies, P1.29), and prints
+#                       which bots it left out and why
 bot_pack_py() {
   python3 - "$@" <<'PY'
 import sys, yaml
@@ -2449,8 +2451,15 @@ elif mode == "names":
 elif mode == "render":
     ns, present, out = sys.argv[3], sys.argv[4], sys.argv[5]
     have = {tuple(l.split()) for l in open(present) if l.strip()}
-    skip = {b: sorted(needs[b] - have) for b in sorted(needs) if needs[b] - have}
-    if len(skip) == len(needs):
+    # The server applies these bots' Agents from the same pack, with the
+    # bot record's tools and model (P1.29): applying the pack's over them
+    # would undo a crew's edits, so they are left to it.
+    managed = set(open(sys.argv[6]).read().split()) if len(sys.argv) > 6 else set()
+    left = {b for b in needs if b in managed}
+    for b in sorted(left):
+        print("    %s: the Workbench server applies its Agent (workbench.dev/managed-by=workbench-server); left to it" % b)
+    skip = {b: sorted(needs[b] - have) for b in sorted(needs) if b not in left and needs[b] - have}
+    if not left and len(skip) == len(needs):
         lacks = sorted(set().union(*needs.values()) - have)
         print("    skipped: the namespace lacks %s" % ", ".join("%s %s" % m for m in lacks))
     else:
@@ -2458,15 +2467,16 @@ elif mode == "render":
             print("    %s left out: needs %s" % (b, ", ".join("%s %s" % m for m in missing)))
     keep = []
     for d in docs:
-        if bot(d) in skip:
+        if bot(d) in skip or bot(d) in left:
             continue
         d.setdefault("metadata", {})["namespace"] = ns
         keep.append(d)
-    ready = len(needs) - len(skip)
+    ready = len(needs) - len(skip) - len(left)
     with open(out, "w") as f:
         if ready:
             yaml.safe_dump_all(keep, f, sort_keys=False)
     print("READY %d" % ready)
+    print("LEFT %d" % len(left))
 PY
 }
 
@@ -2636,8 +2646,8 @@ SQL
 # with the reason. Skipping never fails the phase. Idempotent; no secrets.
 apply_bot_pack() {
   need python3
-  local pack needs crews present out report expected ns name kind item applied=0 skipped=0
-  pack=$(mktemp); present=$(mktemp); out=$(mktemp)
+  local pack needs crews present managed out report expected ns name kind item applied=0 skipped=0 left=0
+  pack=$(mktemp); present=$(mktemp); managed=$(mktemp); out=$(mktemp)
   kubectl kustomize "$BOT_PACK" > "$pack"
   needs=$(bot_pack_py needs "$pack")
   expected=$(bot_pack_py names "$pack")
@@ -2652,8 +2662,15 @@ apply_bot_pack() {
     while read -r kind item; do
       kubectl -n "$ns" get "${kind,,}" "$item" >/dev/null 2>&1 && echo "$kind $item" >> "$present"
     done < <(cut -d' ' -f2- <<<"$needs" | sort -u)
-    report=$(bot_pack_py render "$pack" "$ns" "$present" "$out")
-    grep -v '^READY ' <<<"$report" || true
+    kubectl -n "$ns" get agents -l workbench.dev/managed-by=workbench-server \
+      -o jsonpath='{range .items[*]}{.metadata.labels.workbench\.dev/bot}{"\n"}{end}' > "$managed" 2>/dev/null || : > "$managed"
+    report=$(bot_pack_py render "$pack" "$ns" "$present" "$out" "$managed")
+    grep -v '^READY \|^LEFT ' <<<"$report" || true
+    if [[ $(sed -n 's/^READY //p' <<<"$report") == 0 && $(sed -n 's/^LEFT //p' <<<"$report") != 0 ]]; then
+      echo "    every bot here is applied by the Workbench server"
+      left=$((left + 1))
+      continue
+    fi
     if [[ $(sed -n 's/^READY //p' <<<"$report") == 0 ]]; then
       echo "    (the server writes the ModelConfig once the model gateway is configured, and copies the Harness,"
       echo "    its WorkerPool and the RemoteMCPServers from $NAMESPACE once they exist there, at start and every"
@@ -2665,7 +2682,7 @@ apply_bot_pack() {
     applied=$((applied + 1))
     kubectl -n "$ns" wait agent -l "$BOT_LABEL" --for=condition=Ready --timeout "${BOTS_WAIT:-2m}" >/dev/null 2>&1 || true
   done <<<"$crews"
-  rm -f "$pack" "$present" "$out"
+  rm -f "$pack" "$present" "$managed" "$out"
   say "Bot pack summary"
   while IFS=$'\t' read -r ns name; do
     [[ -n $ns ]] || continue
@@ -2673,7 +2690,7 @@ apply_bot_pack() {
     echo "  $name ($ns)"
     bot_pack_status "$ns" "$expected"
   done <<<"$crews"
-  echo "  applied in $applied crew(s), skipped $skipped"
+  echo "  applied in $applied crew(s), skipped $skipped, left to the server in $left"
   echo "  A bot appears in Workbench once its seed is imported into the crew (BotService.ImportBot with"
   echo "  agents/bots/seeds/<name>.bot.yaml; its crew-pilot/<name> agent lands in the crew's namespace)."
 }

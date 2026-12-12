@@ -256,6 +256,10 @@ func (s *Service) startRunWithin(ctx context.Context, b store.Bot, trigger, ref,
 	}
 	started, err := s.Sessions.Start(ctx, StartSpec{Principal: b.OwnerID, Actor: botActor(b), Agent: b.AgentRef, SessionID: resume,
 		Name: truncate(b.Name+": "+summary, 120), Prompt: prompt})
+	if err != nil && b.AgentError != "" {
+		// Say why the Agent is not there, rather than only that kagent has none.
+		err = fmt.Errorf("%w (its Agent was not applied: %s)", err, b.AgentError)
+	}
 	if err != nil {
 		_, _ = s.Store.FinishBotRun(ctx, run.ID, store.RunFailed, store.RunStartFailed+truncate(err.Error(), 200), s.now())
 		return "", fmt.Errorf("start %s: %w", b.Name, err)
