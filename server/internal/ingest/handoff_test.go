@@ -437,3 +437,107 @@ func TestHandoffCommentText(t *testing.T) {
 		}
 	}
 }
+
+// A merge request or pipeline on a bot's own branch stays with the crew
+// holding the issue the branch was made for (P1.24): the rule still picks
+// the bot, the issue's crew runs it.
+func TestBotBranchStaysWithIssueCrew(t *testing.T) {
+	f := newHandoffFixture(t)
+	ctx := context.Background()
+	f.issue(t, 21, "open")
+	watcher, err := f.s.CreateBot(ctx, store.Bot{Name: "ci-watcher", DisplayName: "CI watcher", CrewID: f.crew, Goal: "fix CI",
+		AgentRef: "crew-apps/ci-watcher", Status: store.BotActive, OwnerID: "mallory"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	newest := func() store.WorkItem {
+		t.Helper()
+		it, err := f.s.ListWorkItems(ctx, store.WorkItemFilter{}, store.Page{Size: 1})
+		if err != nil || len(it) != 1 {
+			t.Fatalf("%v %v", it, err)
+		}
+		return it[0]
+	}
+	mr := func(n int, issue string) store.WorkItem {
+		t.Helper()
+		w := WorkItem{Source: SourceGitLab, Kind: KindMergeRequest, State: "open", ExternalID: fmt.Sprintf("g/sample!%d", n),
+			DedupeKey: fmt.Sprintf("gitlab:mr:7:%d:open", n), ThreadKey: fmt.Sprintf("gitlab:mr:7:%d", n), Title: "Draft", ReceivedAt: time.Now(),
+			ReplyTo: map[string]string{"project": "7", "mergeRequest": fmt.Sprint(n)}}
+		if issue != "" {
+			w.ReplyTo[ReplyOriginIssue] = issue
+		}
+		if err := f.c.Handle(ctx, w); err != nil {
+			t.Fatal(err)
+		}
+		return newest()
+	}
+
+	got := mr(1, "21")
+	d := lastDecision(t, f.s, got.ID)
+	if got.CrewID != f.crew || got.Bot != "ci-watcher" || d.Rule != RuleBotBranch+"ci" || d.Code != CodeBotBranch ||
+		!strings.Contains(d.Reason, "issue #21") || got.Status != store.WorkStarted {
+		t.Fatalf("the issue's crew takes its bot branch's MR: %+v %+v", got, d)
+	}
+
+	// Not a bot branch, or a branch for an issue no crew holds: the rule's
+	// own crew, as before.
+	for _, issue := range []string{"", "99"} {
+		got := mr(2+len(issue), issue)
+		if d := lastDecision(t, f.s, got.ID); d.Code == CodeBotBranch || got.CrewID == f.crew {
+			t.Fatalf("issue %q: the rule stands: %+v %+v", issue, got, d)
+		}
+	}
+
+	// The issue's crew without that bot active: the rule stands.
+	if _, err := f.s.SetBotStatus(ctx, watcher.ID, []string{store.BotActive}, store.BotPaused); err != nil {
+		t.Fatal(err)
+	}
+	if got := mr(5, "21"); lastDecision(t, f.s, got.ID).Code == CodeBotBranch {
+		t.Fatalf("a paused bot does not take it: %+v", got)
+	}
+}
+
+func TestBotBranchIssue(t *testing.T) {
+	for branch, want := range map[string]int64{
+		"bot/implementer/21-next-meeting-date": 21, "refs/heads/bot/ci-watcher/7-fix": 7,
+		"bot/implementer/next": 0, "feature/21-x": 0, "bot/Implementer/21-x": 0, "bot/implementer/0-x": 0, "": 0,
+	} {
+		got, ok := BotBranchIssue(branch)
+		if got != want || ok != (want > 0) {
+			t.Errorf("%q: %d %v", branch, got, ok)
+		}
+	}
+}
+
+func TestBotBranchOriginFromGitLab(t *testing.T) {
+	for name, body := range map[string]string{
+		"branch pipeline": `{"object_kind":"pipeline","object_attributes":{"id":5,"ref":"bot/implementer/21-next","status":"failed"},"project":{"id":7,"path_with_namespace":"g/sample"}}`,
+		"MR pipeline":     `{"object_kind":"pipeline","object_attributes":{"id":6,"ref":"refs/merge-requests/1/head","status":"failed"},"merge_request":{"iid":1,"source_branch":"bot/implementer/21-next"},"project":{"id":7,"path_with_namespace":"g/sample"}}`,
+		"merge request":   `{"object_kind":"merge_request","object_attributes":{"iid":1,"action":"open","source_branch":"bot/implementer/21-next"},"project":{"id":7,"path_with_namespace":"g/sample"}}`,
+	} {
+		items, err := parseGitLab([]byte(body), time.Now())
+		if err != nil || len(items) != 1 || items[0].ReplyTo[ReplyOriginIssue] != "21" || items[0].ReplyTo["project"] != "7" {
+			t.Errorf("%s: %+v %v", name, items, err)
+		}
+	}
+	items, err := parseGitLab([]byte(`{"object_kind":"merge_request","object_attributes":{"iid":2,"action":"open","source_branch":"feature/x"},"project":{"id":7}}`), time.Now())
+	if err != nil || len(items) != 1 || items[0].ReplyTo[ReplyOriginIssue] != "" {
+		t.Errorf("not a bot branch: %+v %v", items, err)
+	}
+}
+
+func TestOriginIssueFromStoredText(t *testing.T) {
+	for _, c := range []struct {
+		rec  store.WorkItem
+		want int64
+	}{
+		{store.WorkItem{Kind: KindMergeRequest, Body: "bot/implementer/21-next-meeting-date → main\n\nCloses #21"}, 21},
+		{store.WorkItem{Kind: KindPipeline, Title: "Pipeline 3189721033 failed on bot/implementer/21-next-meeting-date in g/sample"}, 21},
+		{store.WorkItem{Kind: KindMergeRequest, Body: "feature/x → main"}, 0},
+		{store.WorkItem{Kind: KindMergeRequest, ReplyTo: map[string]string{ReplyOriginIssue: "4"}, Body: "bot/implementer/21-x → main"}, 4},
+	} {
+		if got := originIssue(c.rec); got != c.want {
+			t.Errorf("%+v: %d", c.rec, got)
+		}
+	}
+}
