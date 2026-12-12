@@ -201,6 +201,9 @@ const (
 	// to the rule's bot in the crew that holds the issue the branch was made
 	// for, not the rule's crew (P1.24).
 	CodeBotBranch = "thread.bot_branch"
+	// CodeBadBotBranch: a merge request or pipeline on a branch under bot/
+	// that is not named bot/<bot>/<issue>-… is ignored.
+	CodeBadBotBranch = "branch.bad_bot_name"
 	// CodeCrewMissing: the rule names a crew Workbench does not have. The
 	// item waits, unrouted, until someone presses Create (P1.24); the
 	// decision's MissingCrew and MissingBot say what Create makes.
@@ -268,6 +271,10 @@ const RuleThread = "thread:"
 // event with the crew of its issue; the rest is the rule that chose the bot.
 const RuleBotBranch = "bot-branch:"
 
+// RuleBadBotBranch is the rule of a decision that ignored an event on a
+// branch under bot/ that breaks the naming rule.
+const RuleBadBotBranch = "bad-bot-branch"
+
 // route decides where an item goes: its integration's label filter first,
 // then the routing rules, then the bot that holds the thread after a
 // handoff, then the integration's default bot.
@@ -288,6 +295,14 @@ func (c *Consumer) route(ctx context.Context, rec store.WorkItem) (Decision, err
 	// on, never to a thread's holder or the integration's default bot.
 	if rec.Kind == KindComment {
 		return c.commentRoute(ctx, rec, d)
+	}
+	// A merge request or pipeline on a branch under bot/ that breaks the
+	// bot/<bot>/<issue>- naming rule is ignored with a reason, never sent
+	// to a group crew by a rule.
+	if b := rec.ReplyTo[ReplyBadBotBranch]; b != "" && rec.Source == SourceGitLab &&
+		(rec.Kind == KindMergeRequest || rec.Kind == KindPipeline) && d.Outcome != store.RouteIgnored {
+		return Decision{Outcome: store.RouteIgnored, Rule: RuleBadBotBranch, Version: d.Version, Code: CodeBadBotBranch,
+			Reason: fmt.Sprintf("branch %s is under bot/ but not named bot/<bot>/<issue>-…, so no crew can be told from it; a person looks at it", b)}, nil
 	}
 	// A rule that drops the event (a quiet pipeline) still drops it; any
 	// other event in a handed-off thread goes to the bot holding it.

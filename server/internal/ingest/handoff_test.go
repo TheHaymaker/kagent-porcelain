@@ -607,7 +607,19 @@ rules:
 	// branch: the rules' crew, which does not exist, so it waits.
 	lost := deliver(`{"object_kind":"merge_request","user":{"username":"workbench-bot"},"project":{"id":7,"path_with_namespace":"g/sample"},
 "object_attributes":{"iid":3,"title":"CI fix","action":"open","source_branch":"bot/ci-fix/fix-timezone-tests","target_branch":"main"}}`)
-	if lost.CrewID == f.crew && lost.Bot != "" {
-		t.Fatalf("not a bot branch: %+v %+v", lost, lastDecision(t, f.s, lost.ID))
+	if d := lastDecision(t, f.s, lost.ID); lost.Status != store.WorkIgnored || d.Code != CodeBadBotBranch ||
+		d.Rule != RuleBadBotBranch || lost.ReplyTo[ReplyBadBotBranch] != "bot/ci-fix/fix-timezone-tests" {
+		t.Fatalf("a branch under bot/ that breaks the naming rule is ignored: %+v %+v", lost, d)
+	}
+	lostPl := deliver(`{"object_kind":"pipeline","object_attributes":{"id":56,"ref":"bot/ci-fix/fix-timezone-tests","sha":"bbb","status":"failed"},
+"project":{"id":7,"path_with_namespace":"g/sample"}}`)
+	if d := lastDecision(t, f.s, lostPl.ID); lostPl.Status != store.WorkIgnored || d.Code != CodeBadBotBranch || lostPl.Bot != "" {
+		t.Fatalf("its failed pipeline wakes no CI watcher: %+v %+v", lostPl, d)
+	}
+	// A person's branch is untouched by the check: the rules decide.
+	theirs := deliver(`{"object_kind":"pipeline","object_attributes":{"id":57,"ref":"feature/x","sha":"ccc","status":"failed"},
+"project":{"id":7,"path_with_namespace":"g/sample"}}`)
+	if d := lastDecision(t, f.s, theirs.ID); d.Code == CodeBadBotBranch || theirs.ReplyTo[ReplyBadBotBranch] != "" {
+		t.Fatalf("a person's branch is routed by the rules: %+v %+v", theirs, d)
 	}
 }
