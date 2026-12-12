@@ -48,6 +48,52 @@ model_list:
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_LOCATION
 
+  # Vertex AI models this project can call and LiteLLM can price (up.sh
+  # vertex-models, 12 Dec 2026: each answered a one-token call and has a
+  # LiteLLM price, so budgets stop it). Global endpoint. Claude (no Vertex
+  # quota yet), Kimi and the other open models (not enabled) and image
+  # models (billed per image) wait for Brett's steps (plan P0.9, P0.10).
+  - model_name: gemini-3.8-flash
+    litellm_params:
+      model: vertex_ai/gemini-3.8-flash
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gemini-3.7-flash
+    litellm_params:
+      model: vertex_ai/gemini-3.7-flash
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gemini-3.5-flash
+    litellm_params:
+      model: vertex_ai/gemini-3.5-flash
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gemini-3.5-flash-lite
+    litellm_params:
+      model: vertex_ai/gemini-3.5-flash-lite
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gemini-3.1-flash-lite
+    litellm_params:
+      model: vertex_ai/gemini-3.1-flash-lite
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gemini-4-hydrogen
+    litellm_params:
+      model: vertex_ai/gemini-4-hydrogen
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gemini-4-neon
+    litellm_params:
+      model: vertex_ai/gemini-4-neon
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+  - model_name: gpt-oss-120b
+    litellm_params:
+      model: vertex_ai/openai/gpt-oss-120b-maas
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+
 litellm_settings:
   # Long agent turns stream for minutes.
   request_timeout: 900
