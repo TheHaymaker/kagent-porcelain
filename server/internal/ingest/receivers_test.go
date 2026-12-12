@@ -288,3 +288,21 @@ func TestTeamsMention(t *testing.T) {
 		t.Fatalf("teams item %+v", w)
 	}
 }
+
+// The GitLab receiver takes merge request comments (P1.28) and drops other
+// comments as not work.
+func TestGitLabComments(t *testing.T) {
+	pub := &capture{}
+	r := newReceivers(pub)
+	ok := map[string]string{"X-Gitlab-Token": "gl-secret", "X-Gitlab-Event": "Note Hook"}
+	if code := post(r, GitLabPath, []byte(noteEvent(9, "brett", "bot/implementer/21-x", "Please fix.")), ok); code != http.StatusAccepted {
+		t.Fatalf("merge request comment: %d", code)
+	}
+	issueNote := `{"object_kind":"note","object_attributes":{"id":10,"note":"x","noteable_type":"Issue"},"project":{"id":7}}`
+	if code := post(r, GitLabPath, []byte(issueNote), ok); code != http.StatusOK {
+		t.Fatalf("issue comment: %d", code)
+	}
+	if len(pub.items) != 1 || pub.items[0].Kind != KindComment || pub.items[0].DedupeKey != "gitlab:note:7:9" || len(pub.items[0].Raw) == 0 {
+		t.Fatalf("published %+v", pub.items)
+	}
+}

@@ -19,10 +19,15 @@ spec:
       targetBranch: main
   milestones:
     - {id: first-review, title: First review within 30 minutes of opening}
+  # It hands a merge request on a bot's own branch back to that bot when
+  # its review requests changes (P1.28). The hand-back does not give that
+  # bot the merge request: its next update comes back here for review, and
+  # Workbench allows two review/fix rounds before a person takes over.
+  handoff: true
   memoryScope: crew
   toolGrants:
     - server: workbench-api
-      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose]
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff]
     - server: gitlab-mcp
       tools:
         - gitlab_get_project

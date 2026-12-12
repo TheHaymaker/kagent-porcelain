@@ -199,6 +199,41 @@ const (
 	CodeBotBranch = "thread.bot_branch"
 )
 
+// Decision codes for comments on merge requests (P1.28).
+const (
+	// CodeCommentFromWorkbench: Workbench or one of its bots posted the
+	// comment (it carries Workbench's footer); it wakes no one.
+	CodeCommentFromWorkbench = "comment.from_workbench"
+	// CodeCommentNotBotBranch: the merge request is not on a bot's own
+	// branch, so no bot answers its comments.
+	CodeCommentNotBotBranch = "comment.not_bot_branch"
+	// CodeCommentNoBot: the branch's bot is not active in the crew holding
+	// the issue (or no crew holds it); a person picks it up.
+	CodeCommentNoBot = "comment.no_bot"
+	// CodeReviewComment: a person's comment woke the branch's bot for a
+	// review/fix round.
+	CodeReviewComment = "review.comment"
+	// CodeHandBack: the reviewer requested changes and handed the merge
+	// request back to the branch's bot, for a review/fix round.
+	CodeHandBack = "review.hand_back"
+	// CodeReviewLimit: the merge request has had its review/fix rounds; a
+	// person takes it from here.
+	CodeReviewLimit = "review.limit"
+)
+
+// MaxReviewRounds is how many review/fix rounds a merge request on a bot's
+// branch gets before it is left for a person, counted by the store like the
+// CI watcher's fix attempts.
+const MaxReviewRounds = 2
+
+// ReviewLimitReason starts the reason an item records when the rounds are
+// used up.
+const ReviewLimitReason = "review/fix limit reached"
+
+// RuleReviewLimit is the rule of the decision that left an item for a
+// person because the rounds were used up.
+const RuleReviewLimit = "review-limit:"
+
 // RuleThread prefixes the rule of a decision that follows a thread's holder.
 const RuleThread = "thread:"
 
@@ -221,6 +256,11 @@ func (c *Consumer) route(ctx context.Context, rec store.WorkItem) (Decision, err
 			return Decision{Outcome: store.RouteUnrouted, Rule: "integration:" + ig.ID, Version: d.Version, Code: CodeFilteredByLabel,
 				Reason: fmt.Sprintf("filtered by label: integration %s routes only issues labelled %s", ig.Name, strings.Join(ig.LabelFilter, ", "))}, nil
 		}
+	}
+	// A comment on a merge request goes only to the bot whose branch it is
+	// on, never to a thread's holder or the integration's default bot.
+	if rec.Kind == KindComment {
+		return c.commentRoute(ctx, rec, d)
 	}
 	// A rule that drops the event (a quiet pipeline) still drops it; any
 	// other event in a handed-off thread goes to the bot holding it.
@@ -280,26 +320,87 @@ func (c *Consumer) botBranchRoute(ctx context.Context, rec store.WorkItem, d Dec
 		Reason: fmt.Sprintf("on a bot's branch for issue #%d, so %s of the crew holding that issue takes it (rule %s chose the bot)", iid, d.Bot, d.Rule)}, true, nil
 }
 
-// originIssue is the issue a merge request or pipeline's bot branch was
-// made for, or 0. Items stored before ReplyOriginIssue existed (and so
-// replayed without it) carry the branch only in their text: a merge
-// request's body starts "<source> → <target>", a pipeline's title reads
-// "Pipeline <id> <status> on <ref> in <project>".
-func originIssue(rec store.WorkItem) int64 {
-	if v, err := strconv.ParseInt(rec.ReplyTo[ReplyOriginIssue], 10, 64); err == nil && v > 0 {
-		return v
+// commentRoute decides who answers a comment on a merge request (P1.28).
+// One Workbench or its bots posted wakes no one. A person's comment on a
+// bot's own branch (bot/<bot>/<issue>-…) goes to that bot in the crew
+// holding the issue, if it is active there, as a review/fix round. Any
+// other comment is set aside: the MR reviewer reviews opened and updated
+// merge requests, not comments. A rule may still ignore comments.
+func (c *Consumer) commentRoute(ctx context.Context, rec store.WorkItem, d Decision) (Decision, error) {
+	if rec.State == StateWorkbenchComment {
+		return Decision{Outcome: store.RouteIgnored, Rule: "comment:workbench", Version: d.Version, Code: CodeCommentFromWorkbench,
+			Reason: "posted by Workbench or one of its bots (it carries Workbench's footer), so it wakes no bot"}, nil
 	}
+	if d.Outcome == store.RouteIgnored {
+		return d, nil
+	}
+	bot, iid := botBranchOf(rec)
+	pid, err := strconv.ParseInt(rec.ReplyTo["project"], 10, 64)
+	if bot == "" || iid <= 0 || err != nil || pid <= 0 {
+		return Decision{Outcome: store.RouteIgnored, Rule: "comment:", Version: d.Version, Code: CodeCommentNotBotBranch,
+			Reason: "a comment on a merge request that is not on a bot's own branch (bot/<bot>/<issue>-…): no bot answers it, " +
+				"and the MR reviewer reviews opened and updated merge requests, not comments"}, nil
+	}
+	unrouted := func(crew, why string) (Decision, error) {
+		return Decision{Outcome: store.RouteUnrouted, Rule: "comment:" + bot, Crew: crew, Version: d.Version, Code: CodeCommentNoBot,
+			Reason: fmt.Sprintf("a comment on %s's merge request for issue #%d, but %s; a person picks it up", bot, iid, why)}, nil
+	}
+	crew, err := c.Store.ThreadCrew(ctx, GitLabIssueThread(pid, iid))
+	if errors.Is(err, store.ErrNotFound) || (err == nil && crew == "") {
+		return unrouted("", fmt.Sprintf("no crew holds issue #%d", iid))
+	}
+	if err != nil {
+		return d, err
+	}
+	b, err := c.Store.FindBot(ctx, crew, bot)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return unrouted(crew, fmt.Sprintf("the crew holding the issue has no bot %s", bot))
+	case err != nil:
+		return d, err
+	case b.Status != store.BotActive:
+		return unrouted(crew, fmt.Sprintf("%s is %s in the crew holding the issue", bot, b.Status))
+	}
+	who := cmp.Or(rec.Reporter, "a person")
+	return Decision{Outcome: store.RouteRouted, Bot: bot, Crew: crew, Version: d.Version, Code: CodeReviewComment, Round: store.ReviewComment,
+		Reason: fmt.Sprintf("%s commented on %s's merge request for issue #%d, so %s of the crew holding that issue takes it", who, bot, iid, bot)}, nil
+}
+
+// originIssue is the issue a merge request, pipeline or comment's bot
+// branch was made for, or 0.
+func originIssue(rec store.WorkItem) int64 {
+	_, iid := botBranchOf(rec)
+	return iid
+}
+
+// botBranchOf is the bot whose own branch a merge request, pipeline or
+// comment is on, and the issue the branch was made for; "" and 0 when it is
+// not a bot's branch. Items stored before ReplyOriginIssue and
+// ReplyBranchBot existed (and so replayed without them) carry the branch
+// only in their text: a merge request's or comment's body starts
+// "<source> → <target>", a pipeline's title reads
+// "Pipeline <id> <status> on <ref> in <project>".
+func botBranchOf(rec store.WorkItem) (string, int64) {
 	var branch string
 	switch rec.Kind {
-	case KindMergeRequest:
+	case KindMergeRequest, KindComment:
 		branch, _, _ = strings.Cut(rec.Body, " → ")
 	case KindPipeline:
 		if _, rest, ok := strings.Cut(rec.Title, " on "); ok {
 			branch, _, _ = strings.Cut(rest, " in ")
 		}
 	}
-	iid, _ := BotBranchIssue(strings.TrimSpace(branch))
-	return iid
+	bot, iid, _ := BotBranch(strings.TrimSpace(branch))
+	if v, err := strconv.ParseInt(rec.ReplyTo[ReplyOriginIssue], 10, 64); err == nil && v > 0 {
+		iid = v
+	}
+	if v := rec.ReplyTo[ReplyBranchBot]; v != "" {
+		bot = v
+	}
+	if iid <= 0 {
+		return "", 0
+	}
+	return bot, iid
 }
 
 // labelsMatch reports whether an issue passes an integration's label filter:
@@ -411,9 +512,26 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 			return rec, err
 		}
 	}
-	if _, err := c.Store.AddRoutingDecision(ctx, store.RoutingDecision{WorkItemID: rec.ID, RulesVersion: d.Version, Rule: d.Rule,
-		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay, Code: d.Code}); err != nil {
-		return rec, err
+	rd := store.RoutingDecision{WorkItemID: rec.ID, RulesVersion: d.Version, Rule: d.Rule,
+		Outcome: d.Outcome, Bot: d.Bot, CrewID: d.Crew, Reason: d.Reason, Replay: replay, Code: d.Code}
+	limited := false
+	if d.Round != "" {
+		got, _, err := c.Store.AddReviewRound(ctx, rec.ThreadKey, MaxReviewRounds, d.Round, rd)
+		switch {
+		case errors.Is(err, store.ErrLimit):
+			limited = true
+			d = reviewLimitDecision(d, rec)
+			rd.Rule, rd.Outcome, rd.Bot, rd.Reason, rd.Code = d.Rule, d.Outcome, d.Bot, d.Reason, d.Code
+		case err != nil:
+			return rec, err
+		default:
+			d.Rule = got.Rule
+		}
+	}
+	if d.Round == "" || limited {
+		if _, err := c.Store.AddRoutingDecision(ctx, rd); err != nil {
+			return rec, err
+		}
 	}
 	crew, err := c.itemCrew(ctx, rec, d)
 	if err != nil {
@@ -430,6 +548,9 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 	}
 	c.record(ctx, store.AuditEvent{Type: ItemRouted, ActorID: identity.SystemPrincipal, Surface: rec.Source, Summary: summary,
 		Detail: c.detail(rec, map[string]any{"outcome": d.Outcome, "rule": d.Rule, "rulesVersion": d.Version, "replay": replay, "code": d.Code})})
+	if limited {
+		c.leftAtReviewLimit(ctx, identity.SystemPrincipal, "", "workbench", rec, d.Reason)
+	}
 	if d.Outcome != store.RouteRouted {
 		return rec, nil
 	}
@@ -446,6 +567,18 @@ func (c *Consumer) start(ctx context.Context, rec store.WorkItem, rule string, g
 	resume, err := c.Store.ThreadSession(ctx, rec.ThreadKey, rec.ID, rec.CrewID, rec.Bot)
 	if err != nil {
 		return rec, err
+	}
+	if resume == "" {
+		// The bot whose own branch a merge request is on, woken for a
+		// review, continues its conversation about the issue the branch
+		// was made for.
+		if bot, iid := botBranchOf(rec); bot != "" && strings.EqualFold(bot, rec.Bot) {
+			if pid, perr := strconv.ParseInt(rec.ReplyTo["project"], 10, 64); perr == nil && pid > 0 {
+				if resume, err = c.Store.ThreadSession(ctx, GitLabIssueThread(pid, iid), rec.ID, rec.CrewID, rec.Bot); err != nil {
+					return rec, err
+				}
+			}
+		}
 	}
 	if c.Waker != nil {
 		if err := c.Waker.Wake(ctx); err != nil {

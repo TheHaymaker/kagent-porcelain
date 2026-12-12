@@ -40,6 +40,8 @@ func parseGitLab(body []byte, now time.Time) ([]WorkItem, error) {
 		return parseGitLabMergeRequest(body, now)
 	case "issue":
 		return parseGitLabIssue(body, now)
+	case "note":
+		return parseGitLabNote(body, now)
 	}
 	return nil, errIgnored
 }
@@ -111,9 +113,7 @@ func parseGitLabPipeline(body []byte, now time.Time) ([]WorkItem, error) {
 	if mr := p.MergeRequest; mr != nil && mr.SourceBranch != "" {
 		branch = mr.SourceBranch
 	}
-	if iid, ok := BotBranchIssue(branch); ok {
-		w.ReplyTo[ReplyOriginIssue] = strconv.FormatInt(iid, 10)
-	}
+	setBotBranch(w.ReplyTo, branch)
 	return []WorkItem{w}, nil
 }
 
@@ -123,18 +123,42 @@ func parseGitLabPipeline(body []byte, now time.Time) ([]WorkItem, error) {
 // pipelines with the crew that holds that issue.
 const ReplyOriginIssue = "originIssue"
 
-var botBranch = regexp.MustCompile(`^bot/[a-z0-9][a-z0-9-]*/([0-9]+)-`)
+// ReplyBranchBot is the ReplyTo key naming the bot whose own branch a merge
+// request, pipeline or comment is on (the <bot> of bot/<bot>/<issue>-…).
+// Like ReplyOriginIssue it is read by routing, never by write-back.
+const ReplyBranchBot = "branchBot"
+
+var botBranch = regexp.MustCompile(`^bot/([a-z0-9][a-z0-9-]*)/([0-9]+)-`)
 
 // BotBranchIssue reports the issue a bot's own branch was made for: bots
 // name their branches bot/<bot>/<issue number>-<short-name>
 // (agents/bots/prompts/implementer.md).
 func BotBranchIssue(branch string) (int64, bool) {
+	_, iid, ok := BotBranch(branch)
+	return iid, ok
+}
+
+// BotBranch reports the bot whose own branch this is and the issue it was
+// made for.
+func BotBranch(branch string) (bot string, iid int64, ok bool) {
 	m := botBranch.FindStringSubmatch(strings.TrimPrefix(branch, "refs/heads/"))
 	if m == nil {
-		return 0, false
+		return "", 0, false
 	}
-	iid, err := strconv.ParseInt(m[1], 10, 64)
-	return iid, err == nil && iid > 0
+	iid, err := strconv.ParseInt(m[2], 10, 64)
+	if err != nil || iid <= 0 {
+		return "", 0, false
+	}
+	return m[1], iid, true
+}
+
+// setBotBranch records, for routing, the bot and issue of a bot's own
+// branch.
+func setBotBranch(reply map[string]string, branch string) {
+	if bot, iid, ok := BotBranch(branch); ok {
+		reply[ReplyOriginIssue] = strconv.FormatInt(iid, 10)
+		reply[ReplyBranchBot] = bot
+	}
 }
 
 func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
@@ -179,12 +203,102 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 	if a.URL != "" {
 		w.Links = []string{a.URL}
 	}
-	if iid, ok := BotBranchIssue(a.SourceBranch); ok {
-		w.ReplyTo[ReplyOriginIssue] = strconv.FormatInt(iid, 10)
-	}
+	setBotBranch(w.ReplyTo, a.SourceBranch)
 	for _, l := range m.Labels {
 		w.Labels = append(w.Labels, l.Title)
 	}
+	return []WorkItem{w}, nil
+}
+
+// Comment states. A person's comment is work for the bot whose branch the
+// merge request is on; one Workbench or its bots posted (it ends with
+// Workbench's footer) is recorded and wakes no one, so bots never answer
+// each other in a loop.
+const (
+	StateComment          = "comment"
+	StateWorkbenchComment = "workbench_comment"
+)
+
+// workbenchFooter matches the last line of everything Workbench posts:
+// write-back's attribution ("_Posted by Workbench bot … _", package
+// writeback) and gitlab-mcp's comment footer ("<sub>Posted via Workbench
+// for …</sub>", tools/internal/gitlab).
+var workbenchFooter = regexp.MustCompile(`(?i)^[_*\s]*(<sub>\s*)?(posted via workbench for |posted by workbench bot ).*$`)
+
+// PostedByWorkbench reports whether a comment carries Workbench's footer on
+// its last line. A footer quoted inside a person's comment ("> …") does not
+// count, nor does one followed by more text.
+func PostedByWorkbench(note string) bool {
+	lines := strings.Split(strings.ReplaceAll(note, "\r\n", "\n"), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		l := strings.TrimSpace(lines[i])
+		if l == "" {
+			continue
+		}
+		return workbenchFooter.MatchString(l)
+	}
+	return false
+}
+
+// parseGitLabNote takes a comment on a merge request (object_kind "note",
+// noteable_type MergeRequest). Comments on issues, commits and snippets,
+// and GitLab's own system notes, are not work. A comment is its own kind
+// of item (KindComment) on the merge request's thread: rules written for
+// merge requests (kind merge_request) never catch it by accident, and
+// routing sends it only to the bot whose branch it is on. Each comment is
+// one item: an edit of it is the same item, so it wakes no one twice.
+func parseGitLabNote(body []byte, now time.Time) ([]WorkItem, error) {
+	var n struct {
+		User    gitlabUser    `json:"user"`
+		Project gitlabProject `json:"project"`
+		Attrs   struct {
+			ID           int64  `json:"id"`
+			Note         string `json:"note"`
+			NoteableType string `json:"noteable_type"`
+			System       bool   `json:"system"`
+			URL          string `json:"url"`
+		} `json:"object_attributes"`
+		MergeRequest *struct {
+			IID          int64  `json:"iid"`
+			Title        string `json:"title"`
+			URL          string `json:"url"`
+			SourceBranch string `json:"source_branch"`
+			TargetBranch string `json:"target_branch"`
+		} `json:"merge_request"`
+	}
+	if err := json.Unmarshal(body, &n); err != nil {
+		return nil, err
+	}
+	a := n.Attrs
+	if a.NoteableType != "MergeRequest" || a.System {
+		return nil, errIgnored
+	}
+	mr := n.MergeRequest
+	if a.ID == 0 || n.Project.ID == 0 || mr == nil || mr.IID == 0 {
+		return nil, fmt.Errorf("merge request comment without note, merge request or project ID")
+	}
+	pid := strconv.FormatInt(n.Project.ID, 10)
+	state := StateComment
+	if PostedByWorkbench(a.Note) {
+		state = StateWorkbenchComment
+	}
+	w := WorkItem{Source: SourceGitLab, Kind: KindComment, State: state,
+		ExternalID: fmt.Sprintf("%s!%d#note_%d", n.Project.PathWithNamespace, mr.IID, a.ID),
+		DedupeKey:  fmt.Sprintf("gitlab:note:%s:%d", pid, a.ID),
+		ThreadKey:  fmt.Sprintf("gitlab:mr:%s:%d", pid, mr.IID),
+		Title:      truncate(fmt.Sprintf("Comment on !%d: %s", mr.IID, mr.Title), 200),
+		// The branch line first, as a merge request's body has it, so a
+		// stored comment still names its branch.
+		Body: truncate(fmt.Sprintf("%s → %s\n\n%s commented on merge request !%d:\n\n%s", mr.SourceBranch, mr.TargetBranch,
+			n.User.Username, mr.IID, a.Note), 20000),
+		Reporter: n.User.Username, Project: n.Project.PathWithNamespace, ReceivedAt: now,
+		ReplyTo: map[string]string{"project": pid, "mergeRequest": strconv.FormatInt(mr.IID, 10)}}
+	for _, l := range []string{a.URL, mr.URL} {
+		if l != "" {
+			w.Links = append(w.Links, l)
+		}
+	}
+	setBotBranch(w.ReplyTo, mr.SourceBranch)
 	return []WorkItem{w}, nil
 }
 

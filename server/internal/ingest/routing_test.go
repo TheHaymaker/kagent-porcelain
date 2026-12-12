@@ -26,6 +26,10 @@ func TestShippedRulesLoad(t *testing.T) {
 		{WorkItem{Source: SourceGrafana, Kind: KindAlert, State: "firing", Labels: []string{"alertname=x", "team=payments"}}, store.RouteRouted, "oncall-investigator", "payments"},
 		{WorkItem{Source: SourceCloudMonitoring, Kind: KindAlert, State: "open"}, store.RouteRouted, "oncall-investigator", "platform"},
 		{WorkItem{Source: SourceTeams, Kind: KindMessage, Labels: []string{"@platform"}}, store.RouteRouted, "concierge", "platform"},
+		{WorkItem{Source: SourceGitLab, Kind: KindMergeRequest, State: "update", Project: "thehaymaker-workbench/apps/workbench-sample"}, store.RouteRouted, "mr-reviewer", "platform"},
+		// Comments never reach the MR reviewer through the rules (P1.28).
+		{WorkItem{Source: SourceGitLab, Kind: KindComment, State: StateComment, Project: "thehaymaker-workbench/apps/workbench-sample"}, store.RouteUnrouted, "", ""},
+		{WorkItem{Source: SourceGitLab, Kind: KindComment, State: StateWorkbenchComment, Project: "thehaymaker-workbench/apps/workbench-sample"}, store.RouteUnrouted, "", ""},
 	}
 	for i, c := range cases {
 		d := r.Route(c.item)

@@ -53,8 +53,11 @@ Google lets only its test users sign in. See `docs/access.md`.
   webhook works the same for one project).
 - **URL:** `https://34-149-99-9.sslip.io/hooks/ingest/gitlab`
 - **Secret token:** the contents of `gitlab-token`.
-- **Trigger:** Pipeline events, Merge request events, Issues events. SSL
-  verification on.
+- **Trigger:** Pipeline events, Merge request events, Issues events,
+  Comments. SSL verification on. Comments let a person's comment on a
+  bot's merge request wake that bot (P1.28); a webhook added before then
+  needs Comments ticked by hand (an integration's own webhook gets it when
+  its address is next rotated, or tick it the same way).
 - **Check:** in the webhook's list, Test > Pipeline events: GitLab shows
   `HTTP 202`. The test delivery appears on `/work-items` (unrouted, as a
   test pipeline's project is the group's). A wrong token shows `401`.

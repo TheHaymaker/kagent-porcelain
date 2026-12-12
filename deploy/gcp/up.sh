@@ -1074,7 +1074,7 @@ platform_notes() {
 Work ingestion receivers (ADR 0009) are up. Point the sources at them; the
 secrets are in $s:
   GitLab group webhook   $base/hooks/ingest/gitlab
-                         secret token: $s/gitlab-token (pipeline and merge request events)
+                         secret token: $s/gitlab-token (pipeline, merge request, issue and comment events)
   Jira webhook           $base/hooks/ingest/jira
                          secret: $s/jira-secret
   Cloud Monitoring       webhook (token auth) channel:

@@ -726,6 +726,48 @@ func TestHandoffBotIsToldTheCrewsBots(t *testing.T) {
 	if p := e.sessions.starts[len(e.sessions.starts)-1].Prompt; strings.Contains(p, "hand this item to") {
 		t.Fatalf("a bot without handoff was offered bots:\n%s", p)
 	}
+	// On a merge request a bot with handoff (the MR reviewer) is told only
+	// how to hand it back to the bot whose branch it is.
+	mr := WorkItemRef{ID: "wi_2", Source: "gitlab", ExternalID: "g/p!1", Title: "Draft", DedupeKey: "gitlab:mr:42:1"}
+	if _, err := e.svc.StartOrResume(ctx, "triage", "crew_pilot", mr); err != nil {
+		t.Fatal(err)
+	}
+	if p := e.sessions.starts[len(e.sessions.starts)-1].Prompt; strings.Contains(p, "hand this item to") ||
+		!strings.Contains(p, "hand the merge request back to that bot with work_item_handoff") {
+		t.Fatalf("merge request prompt:\n%s", p)
+	}
+}
+
+// Woken for a review on its merge request, the bot whose branch it is
+// continues its session on the issue the branch was made for (P1.28).
+func TestReviewResumesTheIssueSession(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	impl, err := e.svc.Create(ctx, alice, "crew_pilot", implementer(store.AutonomyDraft, "gitlab_create_draft_merge_request"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, impl)
+	issue := ingest.WorkItem{Source: "gitlab", Kind: "issue", ExternalID: "g/p#21", DedupeKey: "gitlab:issue:42:21:open",
+		ThreadKey: "gitlab:issue:42:21", Title: "Next meeting date"}
+	first, err := e.svc.StartWork(ctx, ingest.StartRequest{WorkItemID: "wi_1", Item: issue, Bot: "implementer", Crew: "crew_pilot"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	comment := ingest.WorkItem{Source: "gitlab", Kind: ingest.KindComment, ExternalID: "g/p!1#note_9", DedupeKey: "gitlab:note:42:9",
+		ThreadKey: "gitlab:mr:42:1", Title: "Comment on !1"}
+	review, err := e.svc.StartWork(ctx, ingest.StartRequest{WorkItemID: "wi_2", Item: comment, Bot: "implementer", Crew: "crew_pilot",
+		ResumeSessionID: first.SessionID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !review.Resumed || review.SessionID != first.SessionID {
+		t.Fatalf("the implementer continues its issue session: %+v", review)
+	}
+	p := e.sessions.starts[len(e.sessions.starts)-1].Prompt
+	if !strings.Contains(p, "There is news on the work item") || !strings.Contains(p, "Comment on !1") {
+		t.Fatalf("prompt:\n%s", p)
+	}
 }
 
 // A thread's session is continued only by the bot whose session it is:

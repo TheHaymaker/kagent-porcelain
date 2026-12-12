@@ -123,6 +123,9 @@ func (c *Consumer) handoff(ctx context.Context, a Actor, rec store.WorkItem, act
 	if target.Status != store.BotActive {
 		return rec, invalidf("the bot %s is %s: only an active bot can take work", target.Name, target.Status)
 	}
+	if branchBot, _ := botBranchOf(rec); branchBot != "" && strings.EqualFold(branchBot, target.Name) && isMergeRequestThread(rec) {
+		return c.handBack(ctx, a, rec, target, reason)
+	}
 	rule := RuleHandoff + b.Name
 	if err := c.decideBy(ctx, rec, rule, store.RouteRouted, target.Name, CodeHandoff, reason); err != nil {
 		return rec, err
@@ -141,6 +144,76 @@ func (c *Consumer) handoff(ctx context.Context, a Actor, rec store.WorkItem, act
 	}
 	c.handoffComment(ctx, started, *b, target, reason)
 	return started, nil
+}
+
+// ItemHandedBack records a reviewer handing a merge request back to the
+// bot whose branch it is on, to fix what the review asked for (P1.28).
+const ItemHandedBack = "work_item.handed_back"
+
+// isMergeRequestThread reports whether the item is about a merge request
+// (the merge request itself, its pipelines or its comments).
+func isMergeRequestThread(rec store.WorkItem) bool {
+	return strings.HasPrefix(rec.ThreadKey, "gitlab:mr:")
+}
+
+// handBack hands a merge request on a bot's own branch back to that bot,
+// after a review that requested changes. It is a review/fix round, counted
+// by the store (at most MaxReviewRounds per merge request), and recorded
+// with rule "review-round:<n>:handback:<reviewer>", not "handoff:": the
+// bot fixing the branch does not hold the merge request's thread, so the
+// next update (its fix) goes to the reviewer again. The checks of a handoff
+// still hold: the caller checked spec.handoff, same crew, an active target
+// and one hop per item. The woken bot continues its session on the issue.
+// Nothing is posted: the review itself is the comment.
+func (c *Consumer) handBack(ctx context.Context, a Actor, rec store.WorkItem, target store.Bot, reason string) (store.WorkItem, error) {
+	b := a.Bot
+	d := store.RoutingDecision{WorkItemID: rec.ID, Outcome: store.RouteRouted, Bot: target.Name, CrewID: rec.CrewID, Reason: reason, Code: CodeHandBack}
+	got, round, err := c.Store.AddReviewRound(ctx, rec.ThreadKey, MaxReviewRounds, store.ReviewHandBack+b.Name, d)
+	if errors.Is(err, store.ErrLimit) {
+		ld := reviewLimitDecision(Decision{Bot: target.Name, Crew: rec.CrewID}, rec)
+		if err := c.decideBy(ctx, rec, ld.Rule, ld.Outcome, "", ld.Code, ld.Reason); err != nil {
+			return rec, err
+		}
+		left, err := c.Store.DirectWorkItem(ctx, rec.ID, store.WorkItemDirection{Status: store.WorkUnrouted, CrewID: rec.CrewID})
+		if err != nil {
+			return rec, err
+		}
+		c.leftAtReviewLimit(ctx, a.ID, a.onBehalfOf(left), a.Surface, left, ld.Reason)
+		return left, fmt.Errorf("%w: %s; the merge request is left for a person and the crew's maintainers are told", ErrConflict, ld.Reason)
+	}
+	if err != nil {
+		return rec, err
+	}
+	rec, err = c.Store.DirectWorkItem(ctx, rec.ID, store.WorkItemDirection{Status: store.WorkRouted, CrewID: rec.CrewID, Bot: target.Name})
+	if err != nil {
+		return rec, err
+	}
+	c.record(ctx, store.AuditEvent{Type: ItemHandedBack, ActorID: a.ID, OnBehalfOfID: a.onBehalfOf(rec), SessionID: b.SessionID, Surface: a.Surface,
+		Summary: fmt.Sprintf("%s handed %s %s back to %s (review round %d): %s", b.label(), rec.Source, rec.ExternalID, target.Name, round, reason),
+		Detail:  c.detail(rec, map[string]any{"from": b.Name, "fromBotId": b.ID, "to": target.Name, "reason": reason, "round": round})})
+	started, err := c.start(ctx, rec, got.Rule, true)
+	if err != nil {
+		return started, fmt.Errorf("%w: the hand-back is recorded, but %s could not start: %s; a person takes it from here", ErrStartFailed,
+			target.Name, started.LastError)
+	}
+	return started, nil
+}
+
+// reviewLimitDecision is what an item records instead of a review/fix
+// round past the limit: it waits for a person.
+func reviewLimitDecision(d Decision, rec store.WorkItem) Decision {
+	return Decision{Outcome: store.RouteUnrouted, Rule: RuleReviewLimit + d.Bot, Crew: cmp.Or(d.Crew, rec.CrewID), Version: d.Version,
+		Code: CodeReviewLimit, Reason: fmt.Sprintf("%s: %s has had its %d review/fix rounds on this merge request; a person takes it from here",
+			ReviewLimitReason, d.Bot, MaxReviewRounds)}
+}
+
+// leftAtReviewLimit audits an item left for a person at the review/fix
+// limit, and tells its crew's maintainers.
+func (c *Consumer) leftAtReviewLimit(ctx context.Context, actor, onBehalfOf, surface string, rec store.WorkItem, reason string) {
+	c.record(ctx, store.AuditEvent{Type: ItemLeftForPerson, ActorID: actor, OnBehalfOfID: onBehalfOf, Surface: surface,
+		Summary: fmt.Sprintf("%s %s left for a person: %s", rec.Source, rec.ExternalID, reason),
+		Detail:  c.detail(rec, map[string]any{"reason": reason, "code": CodeReviewLimit})})
+	c.tellMaintainers(ctx, rec, "Workbench", reason)
 }
 
 // HandoffComment is what Triage posts on the issue when it hands it on
@@ -264,8 +337,9 @@ func (c *Consumer) maintainers(ctx context.Context, crewID string) ([]string, er
 // RunFinished is told when a bot's run on a work item ends. A bot that hands
 // work on (Triage) and ended without handing its item on, setting it aside
 // or leaving it for a person leaves it for a person now, and the crew's
-// maintainers are told (ADR 0020 section 8). Other bots' runs change
-// nothing.
+// maintainers are told (ADR 0020 section 8). Other bots' runs, and runs on
+// a merge request (the MR reviewer hands back only to ask for changes),
+// change nothing.
 func (c *Consumer) RunFinished(ctx context.Context, b ActingBot, sessionID, outcome string) error {
 	if !b.Handoff || sessionID == "" {
 		return nil
@@ -278,6 +352,11 @@ func (c *Consumer) RunFinished(ctx context.Context, b ActingBot, sessionID, outc
 		return err
 	}
 	if rec.Bot != b.Name || rec.CrewID != b.CrewID || rec.SessionID != sessionID || rec.Status != store.WorkStarted {
+		return nil
+	}
+	// A review ends with the review: the MR reviewer hands a merge request
+	// back only when it asks a bot for changes on its own branch.
+	if isMergeRequestThread(rec) {
 		return nil
 	}
 	b.SessionID = sessionID
