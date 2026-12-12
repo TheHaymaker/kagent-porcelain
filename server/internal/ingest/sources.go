@@ -160,8 +160,17 @@ func setBotBranch(reply map[string]string, branch string) {
 	if bot, iid, ok := BotBranch(branch); ok {
 		reply[ReplyOriginIssue] = strconv.FormatInt(iid, 10)
 		reply[ReplyBranchBot] = bot
+	} else if b := strings.TrimPrefix(branch, "refs/heads/"); strings.HasPrefix(b, "bot/") {
+		reply[ReplyBadBotBranch] = b
 	}
 }
+
+// ReplyBadBotBranch is the ReplyTo key naming a branch under bot/ that is
+// not of the form bot/<bot>/<issue>-…. Routing ignores its merge requests
+// and pipelines: a bot made it outside the naming rule (the CI watcher's
+// bot/ci-fix/* loop of 12 Dec 2026), so no crew can be told from it, and a
+// group-wide rule would hand the bot its own work back.
+const ReplyBadBotBranch = "badBotBranch"
 
 func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 	var m struct {
