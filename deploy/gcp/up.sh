@@ -2446,6 +2446,57 @@ print("  posted note %s by %s (bot: %s) at %s" % (n["id"], n["author"]["username
 PYC
 }
 
+# phase_gitlab_ci_fix_cleanup lists (CLEANUP=list, the default) or closes
+# (gitlab-ci-fix-close) the draft merge requests the CI watcher loop opened
+# on workbench-sample from bot/ci-fix/* branches, and deletes those
+# branches. Only open MRs whose source branch starts bot/ci-fix/ and whose
+# author is the token's own account are touched; MR !1 never is.
+phase_gitlab_ci_fix_cleanup() {
+  [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set"
+  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+  say "bot/ci-fix merge requests on $GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample} (${CLEANUP:-list})"
+  CLEANUP=${CLEANUP:-list} GITLAB_PROJECT="$GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}" python3 - <<'PYC'
+import json, os, urllib.parse, urllib.request, urllib.error
+base = os.environ.get("GITLAB_BASE_URL", "https://gitlab.com").rstrip("/") + "/api/v4"
+proj = urllib.parse.quote(os.environ["GITLAB_PROJECT"], safe="")
+hdr = {"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"], "Content-Type": "application/json"}
+close = os.environ["CLEANUP"] == "close"
+def call(method, path, data=None):
+    req = urllib.request.Request(base + path, method=method, headers=hdr,
+                                 data=json.dumps(data).encode() if data is not None else None)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        b = r.read()
+        return json.loads(b) if b else None
+me = call("GET", "/user")["username"]
+mrs = call("GET", f"/projects/{proj}/merge_requests?state=opened&per_page=100&order_by=created_at&sort=asc")
+pick = [m for m in mrs if m["source_branch"].startswith("bot/ci-fix/") and m["author"]["username"] == me and m["iid"] != 1]
+print("  open MRs: %d; to close (bot/ci-fix/*, by %s): %s" % (len(mrs), me, ", ".join("!%d" % m["iid"] for m in pick) or "none"))
+for m in mrs:
+    tag = "CLOSE" if m in pick else "keep "
+    print("    %s !%d %s | %s -> %s | by %s | %s" % (tag, m["iid"], m["title"][:60], m["source_branch"], m["target_branch"], m["author"]["username"], m["created_at"][:16]))
+brs = call("GET", f"/projects/{proj}/repository/branches?search=%5Ebot%2Fci-fix%2F&per_page=100")
+names = sorted(b["name"] for b in brs if b["name"].startswith("bot/ci-fix/"))
+mrb = {m["source_branch"] for m in pick}
+print("  bot/ci-fix branches: %d (%d with an MR to close)" % (len(names), len(mrb & set(names))))
+for n in names:
+    print("    %s %s" % ("delete" if n in mrb else "no-mr ", n))
+if not close:
+    raise SystemExit(0)
+for m in pick:
+    call("PUT", f"/projects/{proj}/merge_requests/{m['iid']}", {"state_event": "close"})
+    print("  closed !%d" % m["iid"])
+for n in sorted(mrb):
+    others = [m for m in mrs if m["source_branch"] == n and m not in pick]
+    if others:
+        print("  kept branch %s (another MR uses it)" % n); continue
+    try:
+        call("DELETE", f"/projects/{proj}/repository/branches/" + urllib.parse.quote(n, safe=""))
+        print("  deleted branch %s" % n)
+    except urllib.error.HTTPError as e:
+        print("  could not delete %s: HTTP %s" % (n, e.code))
+PYC
+}
+
 # phase_gitlab_setup creates <GITLAB_GROUP>, its apps and templates
 # subgroups, and publishes the scaffolds as template projects. The group
 # paths (not secret) are kept in the state directory for later phases.
@@ -3395,6 +3446,8 @@ case ${1:-} in
   factory-status) phase_check >/dev/null; phase_factory_status ;;
   gitlab-test-issue) phase_gitlab_test_issue ;;
   gitlab-mr-comment) phase_gitlab_mr_comment ;;
+  gitlab-ci-fix-list) phase_gitlab_ci_fix_cleanup ;;
+  gitlab-ci-fix-close) CLEANUP=close phase_gitlab_ci_fix_cleanup ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
