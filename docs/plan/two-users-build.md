@@ -197,6 +197,41 @@ Routing page (P5.5) needs design.
 | P5.7 | PR #9 step 13, screen "Set up a software factory" under Crews: a four-step stepper (Link a project, Pick a preset, Check readiness, Start), the preset's bots with "takes work from" lines and dial chips, the Readiness card, and Start with its batch note (decision 11). | `web/src/pages/crews/CrewDetailPage.tsx`, `web/src/pages/crews/` | Live: a new crew becomes a factory in one sitting. | todo |
 | P5.8 | Person-facing work tools on `/mcp` (list items, start a bot, create a goal, read the board), authorized as the person and audited with surface `mcp`, plus `wb` commands for the same. Today Workbench's tools refuse a person's token (`server/internal/mcptools/mcptools.go:99-104`). | `server/internal/mcptools/`, `server/cmd/wb/`, `docs/cli.md` | Tests for both the runtime and person paths. Live: Claude Code lists the Inbox through `/mcp`. | todo |
 | P5.9 | The Concierge offers Library connectors and skills that engineers publish (E5). | `agents/prompts/`, `server/internal/library/` | Live: a published connector is offered in a new chat. | todo |
+| P5.10 | Fleet graph API, read-only: `GetFleetGraph` returns nodes (integrations as ingestion sources, routing rules, bots with autonomy and model, MCP servers and connectors with their grants, BigQuery datasets, outputs: MRs, comments, apps, reports) and edges (routes, handoffs, tool grants, goal task `DependsOn`, write-back), computed from existing records, with live counts on edges (items routed, waiting, failed in the last 7 days). Visible scope follows crew membership. | `server/internal/api/`, `proto/workbench/v1/` (new `graph.proto`), `server/internal/ingest/routing.go`, `server/internal/ledger/ledger.go` | API test: a crew member sees only their crews' nodes; counts match the Inbox. | todo |
+| P5.11 | Screen "Fleet map": the graph from P5.10 on a pan-and-zoom canvas, laid out left to right (sources → routing → bots → outputs), click a node for its detail page, a goal's tasks drawn as a sub-graph with their states. Read-only; it replaces the table half of P5.5, whose dry run highlights the path one item would take. Uses a graph library (React Flow / xyflow, MIT) with automatic layout. Screen from the design session (to come). | `web/src/pages/` (new `FleetMapPage.tsx`), `web/src/ui/graph/`, `web/package.json` | Web tests for layout of an empty, one-crew and many-crew fleet. Live: workbench-sample's issue → Triage → Implementer → draft MR path is visible with counts. | todo |
+
+## Phase 6: workflow canvas
+
+**Goal.** People build graph workflows by dragging bots, connectors,
+ingestion sources and data sources onto the Fleet map, and the canvas
+shows how work flows. A workflow compiles to what already runs (routing
+rules, bot records and grants, goals with dependent tasks, scheduled runs),
+so there is no second workflow engine.
+**Afterwards:** an engineer draws "GitLab issues labelled `bug` → Triage →
+Implementer → Review panel → draft MR", a maker draws "every Monday →
+Analyst on the bookings dataset → report card to Teams", each is published
+after an approval, and the canvas shows each run moving through its nodes.
+**Depends on:** P5.10–P5.11 (graph API and canvas), phase 4 (connectors as
+nodes), P5.5 (dry run). **Needs screen designs:** the canvas editor (the
+design session is drawing it on the same canvas as the other screens).
+
+What exists to build on: kagent has no workflow or graph resource; an
+AgentTemplate can call another as a tool (`SubAgentToolBinding`) and runs
+can be scheduled (`scheduledrun`). Workbench has the Library's `workflow`
+kind (`server/internal/library/manifest.go:132`: trigger, steps,
+verification, write-back, routing; installed as a bot record and routing
+rules), routing rules in Git (`deploy/routing/rules.yaml`), goal tasks with
+`DependsOn` and verification (`server/internal/ledger/ledger.go:119`),
+Triage handoffs (P1.10), and the `workflow_change` approval kind
+(`server/internal/policy/policy.go:32`).
+
+| ID | Task | Main files | Done when | Status |
+| --- | --- | --- | --- | --- |
+| P6.1 | Workflow graph definition: the Library `workflow` manifest gains `nodes` (source, bot, connector tool, data query, condition, person approval, output) and `edges`, with the current linear `steps` read as a chain. Server validation: one entry node, no cycles except a bounded retry edge, every bot active in the crew, every tool granted, autonomy within the crew ceiling, a budget estimate per run. | `server/internal/library/manifest.go`, `server/internal/library/library.go`, `proto/workbench/v1/library.proto` | Manifest tests: old linear manifests still install; each refusal has a reason a person can read. | todo |
+| P6.2 | Compile and publish: a workflow compiles to routing rules (as a merge request to `deploy/routing/rules.yaml`, as today), bot records and grants, and a goal template whose tasks follow the edges (`DependsOn`). Publishing is a `workflow_change` approval; unpublishing removes what it added and nothing else. | `server/internal/library/`, `server/internal/ingest/routing.go`, `server/internal/ledger/`, `server/internal/policy/` | Tests: publish then unpublish leaves the fleet as it was; publishing twice changes nothing. Live: the bug workflow above runs on workbench-sample. | todo |
+| P6.3 | Canvas editor: a palette of the crew's bots, connectors, integrations and datasets, drag onto the canvas, connect, set a node's options in a side panel, inline checks from P6.1 on each node, Save draft, Dry run (P5.5 with a sample item), Publish. Makers see plain labels; engineers can open the manifest YAML. | `web/src/pages/` (workflow editor), `web/src/ui/graph/` | Web tests for drag, connect, a refused edge with its reason, and keyboard-only editing. Live: matches the design session's screen. | todo |
+| P6.4 | Runs on the canvas: a running workflow's goal drawn on its graph, each node's state, spend so far and the item it is on, with Stop and Retry on a failed node (through the existing ledger actions). | `web/src/pages/`, `server/internal/api/work.go` | Live: a run's nodes change state as tasks finish. | todo |
+| P6.5 | Words to graph: the Concierge drafts a workflow from a sentence and opens it on the canvas as a draft for the person to check; it never publishes. | `agents/prompts/`, `server/internal/mcptools/library.go` | Live: "when a GitLab bug comes in, fix it and have it reviewed" opens a draft with Triage, Implementer and Review panel. | todo |
 
 ## Task count
 
@@ -207,7 +242,8 @@ Routing page (P5.5) needs design.
 | 2 Goal-first chat | 17 | P2.12–P2.15 (P2.16 previews need design) |
 | 3 Reports | 7 | P3.6 |
 | 4 Connectors | 7 | none in the canvas (P4.4, P4.7 need design) |
-| 5 Bridges and setup | 9 | P5.7 (P5.5 needs design) |
+| 5 Bridges and setup | 11 | P5.7, P5.11 (P5.5 needs design) |
+| 6 Workflow canvas | 5 | P6.3 (being drawn) |
 
 ## Open points for Brett
 
@@ -247,3 +283,8 @@ Routing page (P5.5) needs design.
   3. Claude Fable 5.2 needs data sharing with Anthropic turned on for the
      project. Not recommended unless he wants that model specifically.
   4. Image models bill per image; say yes before the Designer uses one.
+- **Workflow canvas (P5.10–P5.11, phase 6).** Should makers publish
+  workflows in their own space without an approval (like their apps), with
+  approval needed only for crew workflows that touch shared sources and
+  bots? And is the first version for engineers' factory flows, makers'
+  report and app flows, or both at once?
