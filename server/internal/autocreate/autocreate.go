@@ -246,7 +246,8 @@ func (s *Service) platformLevel(slug, name string) string {
 }
 
 // definition is the template, at its own autonomy, no higher than the
-// crew's ceiling or the given level, and the tools that dropped.
+// crew's ceiling or the given level, and the tools that dropped. A bot
+// Create makes report-only (ReportOnlyBots) is made so.
 func (s *Service) definition(name, ceiling, level string) (bot.Definition, []string) {
 	d, _ := bot.Template(name)
 	d, dropped := d.AtMost(cmp.Or(ceiling, bot.CrewDefaultAutonomy))
@@ -255,7 +256,68 @@ func (s *Service) definition(name, ceiling, level string) (bot.Definition, []str
 		d, more = d.AtMost(level)
 		dropped = append(dropped, more...)
 	}
+	if slices.Contains(ReportOnlyBots, name) {
+		var more []string
+		d, more = ReportOnly(d)
+		dropped = append(dropped, more...)
+	}
 	return d, dropped
+}
+
+// ReportOnlyBots are the bots Create makes report-only: the Dependency
+// maintainer (P1.25).
+var ReportOnlyBots = []string{"dependency-maintainer"}
+
+// ReportOnlyNote ends a report-only bot's goal and schedule prompts. Its
+// prompt (agents/bots/prompts) says what to do when it has no write tools.
+const ReportOnlyNote = "Report-only: report findings with bot_milestone or on the work item; never open a branch or a merge request, and never comment on GitLab."
+
+// ReportOnly makes a definition report-only. There is no such autonomy
+// level, so it is the lowest (suggest) with GitLab narrowed to its read
+// tools (gitlab_get_*, gitlab_list_*): no branch, commit, merge request or
+// comment. It may reply on the work item it was started for, and its goal
+// and schedule prompts say it reports only. It returns the tools it took
+// away.
+func ReportOnly(d bot.Definition) (bot.Definition, []string) {
+	d, dropped := d.AtMost(store.AutonomySuggest)
+	grants := make([]store.ToolGrant, 0, len(d.Spec.ToolGrants)+1)
+	replies := false
+	for _, g := range d.Spec.ToolGrants {
+		kept := store.ToolGrant{Server: g.Server}
+		for _, t := range g.Tools {
+			if g.Server == "gitlab-mcp" && !GitLabReadTool(t) {
+				dropped = append(dropped, g.Server+"/"+t)
+				continue
+			}
+			kept.Tools = append(kept.Tools, t)
+		}
+		if g.Server == "workbench-api" && !slices.Contains(kept.Tools, "workbench_reply_to_work_item") {
+			kept.Tools, replies = append(kept.Tools, "workbench_reply_to_work_item"), true
+		}
+		if len(kept.Tools) > 0 {
+			grants = append(grants, kept)
+		}
+	}
+	if !replies && !slices.ContainsFunc(grants, func(g store.ToolGrant) bool { return g.Server == "workbench-api" }) {
+		grants = append(grants, store.ToolGrant{Server: "workbench-api", Tools: []string{"bot_milestone", "workbench_reply_to_work_item"}})
+	}
+	d.Spec.ToolGrants = grants
+	if !strings.Contains(d.Spec.Goal, ReportOnlyNote) {
+		d.Spec.Goal = strings.TrimSpace(d.Spec.Goal) + " " + ReportOnlyNote
+	}
+	schedules := slices.Clone(d.Spec.Schedules)
+	for i, sch := range schedules {
+		if !strings.Contains(sch.Prompt, ReportOnlyNote) {
+			schedules[i].Prompt = strings.TrimSpace(sch.Prompt) + " " + ReportOnlyNote
+		}
+	}
+	d.Spec.Schedules = schedules
+	return d, dropped
+}
+
+// GitLabReadTool says whether a gitlab-mcp tool only reads.
+func GitLabReadTool(tool string) bool {
+	return strings.HasPrefix(tool, "gitlab_get_") || strings.HasPrefix(tool, "gitlab_list_")
 }
 
 // Result is what Create made.

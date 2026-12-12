@@ -6,8 +6,12 @@
 # with that key (ADR 0019, phase 0). With crews.botPrerequisites it also copies
 # what the bot pack needs from kagent's namespace into each crew's: the
 # Harness, the Substrate WorkerPool it runs on, and the RemoteMCPServers
-# (P1.18). Its client reads directly (no informer), so get, create and update
-# are enough; it never deletes. Kubernetes RBAC cannot name a namespace
+# (P1.18). It also applies each bot's kagent Agent and AgentTemplate, and
+# the bot pack's prompts ConfigMap, in its crew's namespace (P1.29). Its
+# client reads directly (no informer), so get, create and update are
+# enough; the one delete is of a retired bot's Agent and AgentTemplate, and
+# the server deletes only those carrying its own labels for that bot
+# (workbench.dev/managed-by=workbench-server, workbench.dev/bot-id). Kubernetes RBAC cannot name a namespace
 # prefix, so service accounts and Secrets are granted cluster-wide; kagent's
 # controller already manages both for agents. Namespace creation, which is
 # new, is limited to crew-* names by the admission policy below.
@@ -27,6 +31,12 @@ rules:
     verbs: [get, create, update]
   - apiGroups: [ate.dev]
     resources: [workerpools]
+    verbs: [get, create, update]
+  - apiGroups: [api.kagent.dev]
+    resources: [agents, agenttemplates]
+    verbs: [get, create, update, delete]
+  - apiGroups: [""]
+    resources: [configmaps]
     verbs: [get, create, update]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

@@ -80,6 +80,10 @@ type Service struct {
 	// denies. A ceiling can only refuse tools whose calls pause, so this is
 	// what keeps the rest from a crew's bots (ADR 0007).
 	CrewTools CrewTools
+	// Agents, when set, applies each bot's kagent Agent in its crew's
+	// namespace as the bot is created, changed, paused, resumed or retired
+	// (P1.29). Nil leaves Agents to deploy/gcp/up.sh bots.
+	Agents *Agents
 	// Rules returns the routing rules in force, for WorkSources. Nil, or a
 	// nil result, means no rule routes to any bot.
 	Rules func() *ingest.Rules
@@ -233,7 +237,7 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 	}
 	s.Audit.Record(ctx, store.AuditEvent{Type: AuditCreated, ActorID: p.ID, Surface: p.Surface,
 		Summary: fmt.Sprintf("Created bot %s as a draft", b.Name), Detail: map[string]any{"bot": b.ID, "crew": crewID, "definition": DefinitionOf(b)}})
-	return b, nil
+	return s.syncAgent(ctx, b), nil
 }
 
 // Import creates a bot from an exported definition. It always arrives as a
@@ -342,7 +346,8 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 		ev.OnBehalfOfID = b.OwnerID
 	}
 	s.Audit.Record(ctx, ev)
-	return updated, nil
+	s.releaseOld(ctx, before, updated)
+	return s.syncAgent(ctx, updated), nil
 }
 
 // Lifecycle transitions: draft and paused bots resume to active; any bot
@@ -385,7 +390,7 @@ func (s *Service) SetStatus(ctx context.Context, p Person, id, to, reason string
 	updated = s.syncSchedules(ctx, updated, updated.Schedules)
 	s.Audit.Record(ctx, store.AuditEvent{Type: AuditStatusChanged, ActorID: p.ID, Surface: p.Surface,
 		Summary: fmt.Sprintf("Bot %s: %s → %s", b.Name, b.Status, to), Detail: map[string]any{"bot": b.ID, "from": b.Status, "to": to, "reason": reason}})
-	return updated, nil
+	return s.syncAgent(ctx, updated), nil
 }
 
 // Get returns a bot.

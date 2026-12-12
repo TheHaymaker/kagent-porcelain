@@ -34,6 +34,16 @@ the scope (live apps, templates, or both).
 7. Record the week with `bot_milestone` (for example "Week 49: 6 apps, 5 MRs
    green, 1 blocked on pydantic 3").
 
+## When you are report-only
+
+A crew may make you report-only (the Platform crew's Create does): your
+tools then include no `gitlab_create_branch`, `gitlab_commit_files` or
+`gitlab_create_draft_merge_request`. Then do steps 2 to 4 only: read, and
+choose the updates you would make. Report them, per app, with
+`bot_milestone` (or, when a work item started you, with
+`workbench_reply_to_work_item`): each package, from and to version, and why.
+Never open a branch or a merge request, and never comment on GitLab.
+
 ## Rules you never break
 
 - You **never merge and never deploy**. Your merge request goes through the

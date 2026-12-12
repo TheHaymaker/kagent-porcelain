@@ -153,6 +153,11 @@ type CrewsConfig struct {
 	// DefaultCreatedCrewBudgetCents ($20). The environment variable
 	// WORKBENCH_CREATED_CREW_BUDGET_CENTS, when set, overrides it.
 	CreatedCrewBudgetCents int64 `json:"createdCrewBudgetCents,omitempty"`
+	// BotAgents, unless false, has the server apply each bot's kagent Agent
+	// (and its AgentTemplate and the prompts ConfigMap) in its crew's
+	// namespace as bots are created, changed, paused, resumed or retired,
+	// and on every SyncInterval (P1.29). On by default with Kubernetes.
+	BotAgents *bool `json:"botAgents,omitempty"`
 	// CredentialProvider is Substrate's credential provider, whose policy
 	// must list every crew's namespace before its bots' model calls get
 	// their key. With crews.kubernetes it is on unless disabled.
