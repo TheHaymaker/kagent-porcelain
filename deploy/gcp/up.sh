@@ -1492,6 +1492,69 @@ phase_gateway_check() {
   kubectl -n workbench-system logs deploy/model-gateway -c litellm --tail=20 2>&1 | cut -c1-400 || true
 }
 
+# phase_gateway_denials (read-only) shows why a crew's model calls are
+# refused: the crew's ModelConfigs, its agents' models, the gateway's
+# recent errors, and the crew key's models, budget and spend (never the
+# key itself).
+phase_gateway_denials() {
+  kubeconfig
+  deploy_hold
+  local ns=${CREW_NS:-crew-e2e-test}
+  say "ModelConfigs in $ns"
+  kubectl -n "$ns" get modelconfig -o jsonpath='{range .items[*]}{.metadata.name} | provider={.spec.provider} | model={.spec.model} | secret={.spec.apiKeySecret} | base={.spec.openAI.baseUrl}{"\n"}{end}' || true
+  say "Agents in $ns and their ModelConfig"
+  kubectl -n "$ns" get agents -o jsonpath='{range .items[*]}{.metadata.name} | {.spec.declarative.modelConfig}{"\n"}{end}' || true
+  say "Platform ModelConfigs in $NAMESPACE"
+  kubectl -n "$NAMESPACE" get modelconfig -o jsonpath='{range .items[*]}{.metadata.name} | model={.spec.model}{"\n"}{end}' || true
+  say "Gateway env (names and non-secret values)"
+  kubectl -n workbench-system get deploy/model-gateway -o jsonpath='{range .spec.template.spec.containers[0].env[*]}{.name}={.value}{"\n"}{end}' | grep -v '^.*KEY=\|DATABASE' || true
+  say "Gateway model list"
+  kubectl -n workbench-system get configmap -o name | grep -i gateway || true
+  say "Gateway log lines with errors in the last 2 hours"
+  kubectl -n workbench-system logs deploy/model-gateway -c litellm --since=2h 2>&1 |
+    grep -iE '403|forbidden|denied|permission|exceed|budget|error' | grep -vi 'usage report' | tail -40 | cut -c1-700 || true
+  say "Crew key: models, budget, spend (key not shown)"
+  local key
+  key=$(kubectl -n "$ns" get secret litellm-key -o jsonpath='{.data.key}' 2>/dev/null | base64 -d || true)
+  if [[ -z $key ]]; then echo "  no litellm-key secret in $ns"; else
+    printf '%s' "$key" | kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
+import json, os, sys, urllib.request, urllib.parse
+key = sys.stdin.read().strip()
+m = os.environ["LITELLM_MASTER_KEY"]
+def get(path):
+    r = urllib.request.Request("http://localhost:4000" + path, headers={"Authorization": "Bearer " + m})
+    try:
+        return json.load(urllib.request.urlopen(r, timeout=20))
+    except urllib.error.HTTPError as e:
+        return {"http": e.code, "body": e.read().decode()[:300]}
+i = get("/key/info?key=" + urllib.parse.quote(key)).get("info", {})
+for f in ("key_alias","models","max_budget","budget_duration","budget_reset_at","spend","blocked","expires","team_id","user_id","metadata","model_max_budget","allowed_routes"):
+    print("  %s: %s" % (f, json.dumps(i.get(f))))
+if i.get("team_id"):
+    t = get("/team/info?team_id=" + urllib.parse.quote(i["team_id"])).get("team_info", {})
+    print("  team models:", t.get("models"), "max_budget:", t.get("max_budget"), "spend:", t.get("spend"), "blocked:", t.get("blocked"))
+# one tiny call with the crew key to the crew model, to see the live answer
+import re
+model = os.environ.get("CREW_MODEL", "")
+' || true
+  fi
+  say "A one-token call with the crew key to each crew ModelConfig model"
+  local models
+  models=$(kubectl -n "$ns" get modelconfig -o jsonpath='{range .items[*]}{.spec.model}{"\n"}{end}' | sort -u)
+  for mdl in $models; do
+    printf '%s\n%s' "$key" "$mdl" | kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
+import json, sys, urllib.request
+key, model = sys.stdin.read().split("\n", 1)
+body = json.dumps({"model": model.strip(), "max_tokens": 1, "messages": [{"role": "user", "content": "hi"}]}).encode()
+r = urllib.request.Request("http://localhost:4000/v1/chat/completions", data=body, headers={"Authorization": "Bearer " + key.strip(), "Content-Type": "application/json"})
+try:
+    urllib.request.urlopen(r, timeout=120); print("  %s: OK" % model.strip())
+except urllib.error.HTTPError as e:
+    print("  %s: HTTP %d %s" % (model.strip(), e.code, e.read().decode()[:600]))
+' || true
+  done
+}
+
 phase_gateway() {
   kubeconfig
   deploy_hold
@@ -3214,6 +3277,7 @@ case ${1:-} in
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
+  gateway-denials) phase_check >/dev/null; phase_gateway_denials ;;
   db-check) phase_check >/dev/null; phase_db_check ;;
   controller-check) phase_check >/dev/null; phase_controller_check ;;
   features-check) phase_check >/dev/null; phase_features_check ;;

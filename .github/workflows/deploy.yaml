@@ -8,7 +8,7 @@ on:
       phase:
         description: up.sh phase
         type: choice
-        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, gitlab-sample, integration-access, vertex-models, factory-status, gitlab-test-issue, tools, platform, gateway, gateway-check, db-check, db-rollback, controller-check, features-check, builder, bots, web-check, tools-check, expose, access, unexpose, resize, pause, resume, all, status, backup, down]
+        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, gitlab-sample, integration-access, vertex-models, factory-status, gitlab-test-issue, tools, platform, gateway, gateway-check, gateway-denials, db-check, db-rollback, controller-check, features-check, builder, bots, web-check, tools-check, expose, access, unexpose, resize, pause, resume, all, status, backup, down]
         default: check
       project_id:
         description: GCP project
