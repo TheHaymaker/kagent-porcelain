@@ -126,6 +126,16 @@ func TestListBotModels(t *testing.T) {
 	if want := []string{"claude-sonnet:claude", "gemini-2.5-flash:gemini", "gpt-oss-120b:gpt-oss", "llama:other"}; !slices.Equal(got, want) {
 		t.Fatalf("models %v, want %v", got, want)
 	}
+	srv.HiddenBotModels = []string{"gemini-2.5-flash", "llama"}
+	res, err = srv.ListBotModels(ctx, &wb.ListBotModelsRequest{})
+	got = nil
+	for _, m := range res.GetModels() {
+		got = append(got, m.GetName())
+	}
+	if want := []string{"claude-sonnet", "gpt-oss-120b"}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("hidden models: %v, want %v (%v)", got, want, err)
+	}
+	srv.HiddenBotModels = nil
 	srv.Models = fakeModels{err: errors.New("dial tcp: refused")}
 	res, err = srv.ListBotModels(ctx, &wb.ListBotModelsRequest{})
 	if err != nil || res.GetUnavailableReason() == "" || len(res.GetModels()) != 0 {

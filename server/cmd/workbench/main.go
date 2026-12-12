@@ -260,6 +260,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	if cfg.Crews.LiteLLM != nil {
 		server.DefaultBotModel = cfg.Crews.LiteLLM.AgentModel
+		server.HiddenBotModels = cfg.Crews.LiteLLM.HiddenModels
 	}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer

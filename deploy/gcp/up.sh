@@ -639,6 +639,12 @@ GATEWAY_URL="http://model-gateway.workbench-system.svc.cluster.local:4000"
 LITELLM_IMAGE=${LITELLM_IMAGE:-ghcr.io/berriai/litellm-non_root:main-stable}
 LESSONS_EMBEDDING_MODEL=text-embedding-005
 LESSONS_CHAT_MODEL=gemini-2.5-flash
+# BOT_HIDDEN_MODELS are gateway aliases the bot form's model list leaves
+# out: the gateway lists them, but Vertex refuses them here (gateway-models
+# shows 404 for gemini-2.5-flash and gemini-3-flash in this project, and 429
+# for claude-opus-5-5 until Claude quota is granted). Drop an alias from the
+# list to offer it again; set it empty to hide none.
+BOT_HIDDEN_MODELS=${BOT_HIDDEN_MODELS-claude-opus-5-5, gemini-2.5-flash, gemini-3-flash}
 # Phase 0 of ADR 0019: every agent's ModelConfig calls the gateway's
 # OpenAI-compatible API with a key Workbench can attribute. Workbench's own
 # keys name Workbench as the person (identity.SystemPrincipal), so their
@@ -970,6 +976,7 @@ platform_config() {
     kubernetes: true
     gcpProject: $CREW_PROJECT
 $( [[ -n $HAVE_GATEWAY ]] && printf '    liteLLM:\n      url: %s\n      masterKeyFile: /var/run/secrets/workbench/litellm-master-key\n      agentModel: %s\n' "$GATEWAY_URL" "$(crew_agent_model)" )
+$( [[ -n $HAVE_GATEWAY && -n $BOT_HIDDEN_MODELS ]] && printf '      hiddenModels: [%s]\n' "$BOT_HIDDEN_MODELS" )
 $( [[ -n $HAVE_GATEWAY && $CREW_DEFAULT_BUDGET_USD != none ]] && printf '    defaultMonthlyBudgetCents: %s\n' "$(usd_cents "$CREW_DEFAULT_BUDGET_USD")" )
     # The bot pack's prerequisites, copied from kagent's namespace into
     # every crew's (P1.18): Harness kagent-default and its WorkerPool, and
