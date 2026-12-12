@@ -638,7 +638,8 @@ GATEWAY_URL="http://model-gateway.workbench-system.svc.cluster.local:4000"
 # LITELLM_IMAGE=ghcr.io/berriai/litellm-non_root@sha256:...
 LITELLM_IMAGE=${LITELLM_IMAGE:-ghcr.io/berriai/litellm-non_root:main-stable}
 LESSONS_EMBEDDING_MODEL=text-embedding-005
-LESSONS_CHAT_MODEL=gemini-2.5-flash
+# gemini-2.5-flash is not served in this project (gateway-models: 404).
+LESSONS_CHAT_MODEL=gemini-3.5-flash-lite
 # BOT_HIDDEN_MODELS are gateway aliases the bot form's model list leaves
 # out: the gateway lists them, but Vertex refuses them here (gateway-models
 # shows 404 for gemini-2.5-flash and gemini-3-flash in this project, and 429
