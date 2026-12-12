@@ -27,6 +27,8 @@
 #   up.sh unexpose   back to private (port-forward) with the smoke test's issuer
 #   up.sh gitlab-find  list GitLab connections Google Cloud holds (read-only)
 #   up.sh gitlab-check what GITLAB_TOKEN acts as and can reach (read-only)
+#   up.sh integration-access  each GitLab integration's stored token: scopes and
+#                    project role (read-only; INTEGRATION_ID for one)
 #   up.sh gitlab-setup GitLab group, apps/templates subgroups, scaffolds
 #   up.sh gitlab-republish  the same, replacing the template projects' files with scaffolds/
 #   up.sh gitlab-sample  a sample app project in the apps group (the
@@ -2068,6 +2070,34 @@ PY
   rm -f "$STATE/gitlab.json"
 }
 
+# phase_integration_access reports what each GitLab integration's stored
+# token may do on its project: its scopes and its role (reading issues needs
+# Reporter and read_api; bots commenting and opening merge requests need api
+# and Developer). The server binary runs the check in its own pod, which
+# holds the credential key; tokens are never printed. INTEGRATION_ID narrows
+# it to one integration. Read-only.
+phase_integration_access() {
+  kubeconfig
+  deploy_hold
+  local pg ids id rc=0
+  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "kagent's database pod not found"
+  ids=${INTEGRATION_ID:-$(kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- \
+    sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' <<'SQL'
+select id from workbench.integration where kind = 'gitlab' and credential is not null order by created_at;
+SQL
+)}
+  [[ -n $ids ]] || { say "No GitLab integration has a stored token"; return 0; }
+  for id in $ids; do
+    say "GitLab integration $id"
+    kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -v id="$1"' sh "$id" <<'SQL' | sed 's/^/  /' || true
+select 'name=' || name, 'target=' || target, 'status=' || status from workbench.integration where id = :'id';
+SQL
+    kubectl -n "$NAMESPACE" exec deploy/kagent-controller -- /app --check-integration-access="$id" 2>&1 | sed 's/^/  /' || rc=1
+  done
+  return $rc
+}
+
 # phase_gitlab_setup creates <GITLAB_GROUP>, its apps and templates
 # subgroups, and publishes the scaffolds as template projects. The group
 # paths (not secret) are kept in the state directory for later phases.
@@ -2516,7 +2546,7 @@ select r.actor_template_name, 'uid=' || coalesce(nullif(r.actor_template_uid, ''
        'golden_retries=' || r.golden_retries,
        'golden_failed_at=' || coalesce(r.golden_failed_at::text, '-'),
        case when r.deleted_at is null then '' else 'deleted' end
-  from runtime_revision r where r.namespace = :'ns' order by r.created_at desc limit 12;
+  from kagent.runtime_revision r where r.namespace = :'ns' order by r.created_at desc limit 12;
 SQL
   else
     echo "      (kagent's database pod not found)"
@@ -3012,6 +3042,7 @@ case ${1:-} in
   gitlab-setup) phase_gitlab_setup ;;
   gitlab-republish) GITLAB_REPUBLISH=1 phase_gitlab_setup ;;
   gitlab-sample) phase_gitlab_sample ;;
+  integration-access) phase_check >/dev/null; phase_integration_access ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
