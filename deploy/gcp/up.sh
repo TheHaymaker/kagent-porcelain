@@ -444,6 +444,10 @@ config:
 ui: {externalUrl: ""}
 V
   kagent_install "$ROOT/deploy/helm/values-workbench.yaml,$STATE/kagent-workbench.yaml"
+  # kagent install puts Substrate's credential policy back to kagent alone;
+  # crews' bots need theirs to call the model gateway.
+  say "Crews' credential access (Substrate's credential provider)"
+  crew_credential_policy
   # The server reads its configuration at start, and kagent's chart does not
   # restart it when Workbench's ConfigMap changes. Record the configuration's
   # hash on the pod template: a changed hash rolls the pods, and the cluster,
@@ -2638,10 +2642,53 @@ apply_bot_pack() {
   echo "  agents/bots/seeds/<name>.bot.yaml; its crew-pilot/<name> agent lands in the crew's namespace)."
 }
 
+# crew_credential_policy lets each crew's agents use their own namespace's
+# Secrets through Substrate's credential provider. A crew's ModelConfig names
+# its gateway key (crew-<slug>/litellm-key), which Substrate's egress gateway
+# adds to the agent's model calls; the provider hands a Secret only to an
+# atespace its namespace policy allows, and kagent's install sets that policy
+# to the kagent atespace alone. Without an entry, every crew bot's model call
+# is refused with HTTP 403 ("atespace not permitted for namespace").
+#
+# The policy is kagent's own entry plus one per crew namespace (label
+# workbench.dev/crew), each allowed only its own namespace. kagent install
+# (phase workbench) puts the chart's policy back, so this runs after it and
+# after the bot pack. The provider reads the policy at start, so it is
+# restarted only when the policy changed.
+crew_credential_policy() {
+  local cm=k8s-credential-provider-namespace-policy want cur
+  kubectl -n ate-system get configmap "$cm" >/dev/null 2>&1 || { echo "  no $cm in ate-system: Substrate is not installed; skipped"; return 0; }
+  want=$( { echo "$NAMESPACE"; kubectl get ns -l workbench.dev/crew -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}'; } |
+    sort -u | python3 -c '
+import json, sys
+names = [n.strip() for n in sys.stdin if n.strip()]
+print(json.dumps([{"atespace": n, "allowedNamespaces": [n]} for n in names], separators=(",", ":"), sort_keys=True))')
+  cur=$(kubectl -n ate-system get configmap "$cm" -o jsonpath='{.data.namespace-policy\.yaml}')
+  if [[ $cur == "policies: $want" ]]; then
+    echo "  credential provider policy already allows: $(python3 -c 'import json,sys;print(", ".join(p["atespace"] for p in json.loads(sys.argv[1])))' "$want")"
+    return 0
+  fi
+  echo "  credential provider policy was: ${cur#policies: }"
+  kubectl -n ate-system patch configmap "$cm" --type merge \
+    -p "$(python3 -c 'import json,sys;print(json.dumps({"data":{"namespace-policy.yaml":"policies: "+sys.argv[1]+"\n"}}))' "$want")" >/dev/null
+  kubectl -n ate-system rollout restart deploy/k8s-credential-provider >/dev/null
+  kubectl -n ate-system rollout status deploy/k8s-credential-provider --timeout 3m
+  echo "  credential provider policy now: $want"
+}
+
+phase_crew_credentials() {
+  kubeconfig
+  deploy_hold
+  say "Crews' credential access (Substrate's credential provider)"
+  crew_credential_policy
+}
+
 phase_bots() {
   kubeconfig
   deploy_hold
   apply_bot_pack
+  say "Crews' credential access (Substrate's credential provider)"
+  crew_credential_policy
 }
 
 # phase_web_check fetches the sign-in handler's pages through the web
@@ -3083,6 +3130,7 @@ case ${1:-} in
   db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
   bots) phase_check; phase_bots ;;
+  crew-credentials) phase_check >/dev/null; phase_crew_credentials ;;
   web-check) phase_web_check ;;
   tools-check) phase_check >/dev/null; phase_tools_check ;;
   expose) phase_check; phase_expose ;;
