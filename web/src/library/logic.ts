@@ -15,6 +15,16 @@ import {
 } from "@/gen/workbench/v1/library_pb";
 import type { Tone } from "@/lib/format";
 
+/** The Library's sections, as a trail names them: Library › Connectors › connector (P2.25). */
+export const KIND_SECTION: Record<LibraryEntryKind, string> = {
+  [LibraryEntryKind.UNSPECIFIED]: "Everything",
+  [LibraryEntryKind.AGENT]: "Agents",
+  [LibraryEntryKind.SKILL]: "Skills",
+  [LibraryEntryKind.MCP_SERVER]: "Connectors",
+  [LibraryEntryKind.WORKFLOW]: "Workflows",
+  [LibraryEntryKind.APP_VIEW]: "App views",
+};
+
 export const KIND_LABEL: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.UNSPECIFIED]: "Any kind",
   [LibraryEntryKind.AGENT]: "Agent",

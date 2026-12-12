@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { Archive, ArrowLeft, ChevronDown, Download, ExternalLink, FilePlus, GitPullRequest, Send, Sparkles, TriangleAlert } from "lucide-react";
+import { Archive, ChevronDown, Download, ExternalLink, FilePlus, GitPullRequest, Send, Sparkles, TriangleAlert } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -14,6 +14,7 @@ import {
   INSTALL_STATUS_TONE,
   INSTALLS_AS,
   KIND_LABEL,
+  KIND_SECTION,
   LIB_SCOPE_LABEL,
   mayAddVersion,
   versionActions,
@@ -23,6 +24,7 @@ import {
 } from "@/library/logic";
 import { fullTime, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
@@ -64,9 +66,13 @@ export function LibraryEntryPage() {
 
   return (
     <div className="page library-entry">
-      <Link to="/library" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> The Library
-      </Link>
+      <Breadcrumbs
+        items={[
+          { label: "Library", to: "/library" },
+          { label: KIND_SECTION[e.kind], to: `/library?kind=${e.kind}` },
+          { label: e.name },
+        ]}
+      />
       <header className="page-header">
         <div className="app-detail-title">
           <span className={`app-icon app-icon-lg kind-icon kind-${e.kind}`} aria-hidden>

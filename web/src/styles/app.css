@@ -459,6 +459,8 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 }
 .crumbs { display: flex; align-items: center; gap: 4px; font-size: var(--text-sm); color: var(--text-muted); }
 .crumbs a { color: var(--text-muted); text-decoration: none; }
+.crumbs ol { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.crumbs [aria-current="page"] { color: var(--text); }
 .crumbs a:hover { color: var(--text); }
 .convo-title { font-size: var(--text-md); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .convo-actions { display: flex; gap: var(--space-1); }

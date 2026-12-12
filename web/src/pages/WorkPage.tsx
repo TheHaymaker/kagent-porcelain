@@ -5,6 +5,7 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { GoalStatus } from "@/gen/workbench/v1/work_pb";
 import { Field, Select } from "@/ui/Field";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { PageHeader } from "@/ui/PageHeader";
 import { ErrorBanner, Skeleton } from "@/ui/States";
 import { WorkBoard } from "@/work/Board";
@@ -18,7 +19,11 @@ const KINDS: { value: ScopeKind; label: string }[] = [
   { value: "goal", label: "One goal" },
 ];
 
-/** The work board, one per goal, app or crew, chosen in the address (?app=, ?crew=, ?goal=). */
+/**
+ * The Board, one per goal, app or crew, chosen in the address (?app=, ?crew=,
+ * ?goal=). With one goal chosen it is "This goal's board", under a
+ * Board › goal trail (P2.25).
+ */
 export function WorkPage() {
   const [search, setSearch] = useSearchParams();
   const { me } = useAuth();
@@ -47,12 +52,15 @@ export function WorkPage() {
         : (goals.data ?? []).map((g) => ({ value: g.id, label: `${g.title} (${GOAL_STATUS_LABEL[g.status].toLowerCase()})` }));
   if (id && !choices.some((c) => c.value === id)) choices.unshift({ value: id, label: id });
 
+  const goal = kind === "goal" && id ? goals.data?.find((g) => g.id === id) : undefined;
+
   const scope: BoardScope = kind === "app" ? { appId: id } : kind === "crew" ? { crewId: id } : { goalId: id };
 
   return (
     <div className="page page-wide">
+      {goal && <Breadcrumbs items={[{ label: "Board", to: "/board" }, { label: goal.title }]} />}
       <PageHeader
-        title="Work"
+        title={goal ? "This goal's board" : "Board"}
         description="Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
       />
       <div className="filters" role="search" aria-label="Choose a board">
