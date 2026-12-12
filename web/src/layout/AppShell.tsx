@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { LogOut, Menu, Plus, X } from "lucide-react";
+import { LogOut, Menu, Moon, Plus, Sun, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { InboxView } from "@/gen/workbench/v1/approvals_pb";
 import { personName } from "@/lib/format";
+import { readTheme, setTheme, type Theme } from "@/lib/theme";
 import { IconButton } from "@/ui/Button";
 import { NotificationsBell } from "./NotificationsBell";
 import { useWorkspace, WorkspaceProvider, type Mode } from "./Workspace";
@@ -111,6 +112,13 @@ function Shell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const phone = useMedia(PHONE);
   const { me, signOut } = useAuth();
+  // Light by default; dark is a setting kept in this browser (design v2.1).
+  const [theme, setThemeState] = useState<Theme>(() => readTheme());
+  const toggleTheme = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    setThemeState(next);
+  };
   const toDecide = useRpc(
     async (signal) => (await api.approvals.listInbox({ view: InboxView.TO_DECIDE }, { signal })).approvals.length,
     [location.pathname],
@@ -173,9 +181,14 @@ function Shell({ children }: { children: ReactNode }) {
         </span>
         <span className="me-name">{name}</span>
       </div>
-      <IconButton label="Sign out" onClick={() => void signOut()}>
-        <LogOut size={18} aria-hidden />
-      </IconButton>
+      <span className="rail-account-actions">
+        <IconButton label="Dark theme" aria-pressed={theme === "dark"} onClick={toggleTheme}>
+          {theme === "dark" ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+        </IconButton>
+        <IconButton label="Sign out" onClick={() => void signOut()}>
+          <LogOut size={18} aria-hidden />
+        </IconButton>
+      </span>
     </div>
   );
 

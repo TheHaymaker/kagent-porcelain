@@ -236,6 +236,8 @@ legend { padding: 0; }
 .rail-foot { margin-top: auto; display: flex; align-items: center; gap: var(--space-1); padding-top: var(--space-3); border-top: 1px solid var(--border); }
 .rail-account { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .rail-account .me { min-width: 0; }
+.rail-account-actions { display: flex; flex: none; }
+.rail-foot .icon-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); }
 .rail-account .me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-nav-panel .me-name { display: inline; }
 .rail-foot .popover { right: auto; left: 0; top: auto; bottom: calc(100% + 8px); }

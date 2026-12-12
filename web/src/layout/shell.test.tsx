@@ -72,6 +72,21 @@ describe("the rail", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
+  it("switches to the dark theme and back, and remembers it", async () => {
+    applyPersona(useMockWorld(), "platform");
+    window.localStorage.removeItem("workbench.theme");
+    renderShell();
+    const dark = await screen.findByRole("button", { name: "Dark theme" });
+    expect(dark).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(dark);
+    expect(dark).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(window.localStorage.getItem("workbench.theme")).toBe("dark");
+    await userEvent.click(dark);
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(window.localStorage.getItem("workbench.theme")).toBe("light");
+  });
+
   it("hides crew-only items from someone in no crew, even in Engineer mode", async () => {
     useNoCrewWorld();
     renderShell();
