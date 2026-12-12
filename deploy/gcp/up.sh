@@ -2191,6 +2191,42 @@ PY2
   fi
 }
 
+# phase_gitlab_test_issue files one small issue in the sample project
+# (GITLAB_SAMPLE_NAME, default workbench-sample) to start a factory run.
+# It acts as GITLAB_TOKEN's account. Skips if an open issue with the same
+# title exists, so a re-run files nothing new.
+phase_gitlab_test_issue() {
+  [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set"
+  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+  say "Test issue in $GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}"
+  GITLAB_PROJECT="$GITLAB_GROUP/apps/${GITLAB_SAMPLE_NAME:-workbench-sample}" python3 - <<'PY2'
+import json, os, urllib.parse, urllib.request
+base = os.environ.get("GITLAB_BASE_URL", "https://gitlab.com").rstrip("/") + "/api/v4/projects/" + urllib.parse.quote(os.environ["GITLAB_PROJECT"], safe="")
+def call(method, p, body=None):
+    data = json.dumps(body).encode() if body is not None else None
+    r = urllib.request.Request(base + p, data=data, method=method,
+        headers={"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=30) as f:
+        return json.load(f)
+title = "Show the next meeting date on the home page"
+for i in call("GET", "/issues?state=opened&per_page=100&search=" + urllib.parse.quote(title)):
+    if i["title"] == title:
+        print("  already open: #%s %s" % (i["iid"], i["web_url"]))
+        raise SystemExit(0)
+body = """The home page lists the club's books but not when we next meet.
+
+Show the date and time of the next meeting near the top of the home page, in the club's time zone. If no meeting is scheduled, show "No meeting scheduled yet".
+
+Done when:
+- the home page shows the next meeting, or the empty message;
+- a test covers both cases.
+
+(Filed by Workbench's deploy pipeline to try the factory run: Triage → Implementer → draft MR → MR reviewer.)"""
+i = call("POST", "/issues", {"title": title, "description": body, "labels": "feature"})
+print("  filed #%s %s" % (i["iid"], i["web_url"]))
+PY2
+}
+
 # phase_gitlab_setup creates <GITLAB_GROUP>, its apps and templates
 # subgroups, and publishes the scaffolds as template projects. The group
 # paths (not secret) are kept in the state directory for later phases.
@@ -3138,6 +3174,7 @@ case ${1:-} in
   integration-access) phase_check >/dev/null; phase_integration_access ;;
   vertex-models) phase_check >/dev/null; phase_vertex_models ;;
   factory-status) phase_check >/dev/null; phase_factory_status ;;
+  gitlab-test-issue) phase_gitlab_test_issue ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
