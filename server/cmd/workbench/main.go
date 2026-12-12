@@ -368,6 +368,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	// go through the messaging transport.
 	tools.WriteBack = writeback.New(cfg.WriteBack, &http.Client{Timeout: 30 * time.Second}, teamsReplier, recorder)
 	server.Readiness.WriteBack = func(source string) bool { _, ok := tools.WriteBack.Adapters[source]; return ok }
+	// A bot started on a GitLab merge request or pipeline is told the head
+	// commit's pipeline state, read with the same credentials (P1.30).
+	bots.Pipelines = tools.WriteBack
 	if integrations != nil {
 		// A GitLab integration with a stored credential posts with it; the
 		// server-wide writeBack.gitlab token covers the rest.

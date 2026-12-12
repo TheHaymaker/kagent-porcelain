@@ -19,10 +19,10 @@ func TestAttributionLine(t *testing.T) {
 		want string
 	}{
 		{Attribution{Bot: "ci-watcher", Crew: "platform", PersonID: "alice", PersonName: "Alice Smith"},
-			"Posted by Workbench bot ci-watcher (crew platform), directed by Alice Smith."},
-		{Attribution{Bot: "ci-watcher", PersonID: "alice"}, "Posted by Workbench bot ci-watcher, directed by alice."},
+			"Posted via Workbench by ci-watcher for crew platform, directed by Alice Smith."},
+		{Attribution{Bot: "ci-watcher", PersonID: "alice"}, "Posted via Workbench by ci-watcher, directed by alice."},
 		{Attribution{Bot: "ci-watcher", Trigger: "gitlab pipeline 31 failed"},
-			"Posted by Workbench bot ci-watcher, acting on its own on: gitlab pipeline 31 failed. No person directed this."},
+			"Posted via Workbench by ci-watcher, acting on its own on: gitlab pipeline 31 failed. No person directed this."},
 	} {
 		if got := tc.a.Line(); got != tc.want {
 			t.Errorf("got %q\nwant %q", got, tc.want)
@@ -41,7 +41,7 @@ func TestWriterAuditsWithTheSameAttribution(t *testing.T) {
 		t.Fatal(ref, err)
 	}
 	text := gl.Posts[0].Text
-	line := "Posted by Workbench bot ci-watcher (crew platform), directed by Alice Smith."
+	line := "Posted via Workbench by ci-watcher for crew platform, directed by Alice Smith."
 	if !strings.HasPrefix(text, "The unit tests fail") || !strings.Contains(text, line) || gl.Posts[0].Ref["mergeRequest"] != "7" {
 		t.Fatalf("posted %q", text)
 	}

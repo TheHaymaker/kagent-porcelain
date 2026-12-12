@@ -195,7 +195,7 @@ func TestTriageHandsOffOnce(t *testing.T) {
 	want := "Triage (Workbench): handed to Implementer, because the export job drops rows since 2.3. A draft merge request will link here. " +
 		"Anyone on the crew can take it back from the Workbench Inbox."
 	if len(f.posts.Posts) != 1 || f.posts.Posts[0].Ref["issue"] != "1" || !strings.HasPrefix(f.posts.Posts[0].Text, want) ||
-		!strings.Contains(f.posts.Posts[0].Text, "Posted by Workbench bot triage (crew apps)") {
+		!strings.Contains(f.posts.Posts[0].Text, "Posted via Workbench by triage for crew apps") {
 		t.Fatalf("one comment on the issue: %+v", f.posts.Posts)
 	}
 
@@ -539,5 +539,75 @@ func TestOriginIssueFromStoredText(t *testing.T) {
 		if got := originIssue(c.rec); got != c.want {
 			t.Errorf("%+v: %d", c.rec, got)
 		}
+	}
+}
+
+// The CI watcher's own fix branch, bot/ci-watcher/<issue>-…, is a bot
+// branch like the Implementer's (P1.30): its merge request goes to the MR
+// reviewer, and its failed pipeline to the CI watcher, of the crew holding
+// the issue, not to the rules' crew (which, as in deploy/routing/rules.yaml,
+// does not exist).
+func TestCIWatcherBranchRoutesToTheIssuesCrew(t *testing.T) {
+	f := newHandoffFixture(t)
+	ctx := context.Background()
+	for _, n := range []string{"ci-watcher", "mr-reviewer"} {
+		if _, err := f.s.CreateBot(ctx, store.Bot{Name: n, CrewID: f.crew, Goal: n, AgentRef: "crew-apps/" + n, Status: store.BotActive, OwnerID: "mallory"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := ParseRules([]byte(`
+rules:
+  - name: failed-pipelines
+    match: {source: gitlab, kind: pipeline, state: failed}
+    bot: ci-watcher
+    crew: platform
+  - name: merge-request-review
+    match: {source: gitlab, kind: merge_request, state: [open, reopen, update]}
+    bot: mr-reviewer
+    crew: platform
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.c.SetRules(r)
+	f.issue(t, 21, "open")
+	const branch = "bot/ci-watcher/21-fix-timezone-tests"
+	deliver := func(body string) store.WorkItem {
+		t.Helper()
+		items, err := parseGitLab([]byte(body), time.Now())
+		if err != nil || len(items) != 1 {
+			t.Fatalf("%v %v", items, err)
+		}
+		w := items[0]
+		w.IntegrationID, w.IntegrationGeneration = f.ig.ID, 1
+		if err := f.c.Handle(ctx, w); err != nil {
+			t.Fatal(err)
+		}
+		it, err := f.s.ListWorkItems(ctx, store.WorkItemFilter{}, store.Page{Size: 1})
+		if err != nil || len(it) != 1 {
+			t.Fatalf("%v %v", it, err)
+		}
+		return it[0]
+	}
+	mr := deliver(`{"object_kind":"merge_request","user":{"username":"workbench-bot"},"project":{"id":7,"path_with_namespace":"g/sample"},
+"object_attributes":{"iid":2,"title":"Draft: CI fix: time zone tests","action":"open","source_branch":"` + branch + `",
+"target_branch":"bot/implementer/21-next-meeting-date","last_commit":{"id":"aaa"}}}`)
+	d := lastDecision(t, f.s, mr.ID)
+	if mr.CrewID != f.crew || mr.Bot != "mr-reviewer" || mr.Status != store.WorkStarted || d.Code != CodeBotBranch ||
+		d.Rule != RuleBotBranch+"merge-request-review" || mr.ReplyTo[ReplyBranchBot] != "ci-watcher" || mr.ReplyTo[ReplyOriginIssue] != "21" {
+		t.Fatalf("the issue's crew's MR reviewer reviews the CI watcher's MR: %+v %+v", mr, d)
+	}
+	pl := deliver(`{"object_kind":"pipeline","object_attributes":{"id":55,"ref":"` + branch + `","sha":"aaa","status":"failed"},
+"merge_request":{"iid":2,"source_branch":"` + branch + `"},"project":{"id":7,"path_with_namespace":"g/sample"}}`)
+	d = lastDecision(t, f.s, pl.ID)
+	if pl.CrewID != f.crew || pl.Bot != "ci-watcher" || d.Code != CodeBotBranch || d.Rule != RuleBotBranch+"failed-pipelines" {
+		t.Fatalf("the issue's crew's CI watcher takes its pipeline: %+v %+v", pl, d)
+	}
+	// The branch that went unrouted on MR !1's test run is not a bot
+	// branch: the rules' crew, which does not exist, so it waits.
+	lost := deliver(`{"object_kind":"merge_request","user":{"username":"workbench-bot"},"project":{"id":7,"path_with_namespace":"g/sample"},
+"object_attributes":{"iid":3,"title":"CI fix","action":"open","source_branch":"bot/ci-fix/fix-timezone-tests","target_branch":"main"}}`)
+	if lost.CrewID == f.crew && lost.Bot != "" {
+		t.Fatalf("not a bot branch: %+v %+v", lost, lastDecision(t, f.s, lost.ID))
 	}
 }

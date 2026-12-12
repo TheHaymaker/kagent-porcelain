@@ -32,7 +32,7 @@ spec:
   maxRunsPerMergeRequest: 2
   toolGrants:
     - server: workbench-api
-      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose]
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item]
     - server: build-mcp
       tools: [build_get_status, build_run_checks]
     - server: gitlab-mcp

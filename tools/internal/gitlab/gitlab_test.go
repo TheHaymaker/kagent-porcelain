@@ -97,6 +97,12 @@ func (f *fakeGitLab) count() int {
 
 func setup(t *testing.T) (*fakeGitLab, *mcp.ClientSession) {
 	t.Helper()
+	return setupWith(t, map[string]string{mcpx.UserIDHeader: "alice@example.com"})
+}
+
+// setupWith is setup with the caller's request headers.
+func setupWith(t *testing.T, headers map[string]string) (*fakeGitLab, *mcp.ClientSession) {
+	t.Helper()
 	f, srv := newFake(t)
 	dir := t.TempDir()
 	tokFile := filepath.Join(dir, "token")
@@ -112,7 +118,7 @@ func setup(t *testing.T) (*fakeGitLab, *mcp.ClientSession) {
 	red.AddSource(func() []string { v, _ := tok(); return []string{v} })
 	s := mcpx.NewServer(mcpx.Options{Name: "gitlab-mcp", Redactor: red, MaxRequestBytes: MaxRequestBytes, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	Register(s, NewClient(cfg, srv.Client(), tok))
-	return f, mcpxtest.Connect(t, s, "alice@example.com")
+	return f, mcpxtest.ConnectWith(t, s, headers)
 }
 
 func TestToolsAndAnnotations(t *testing.T) {
@@ -781,4 +787,151 @@ func TestMarkMergeRequestReady(t *testing.T) {
 	if puts() != 1 {
 		t.Fatal("an already-ready merge request is left alone")
 	}
+}
+
+// The footer names who the bot works for: the crew Workbench's copy of
+// this server sends, the bot when it is sent, and the person kagent
+// forwards. A call with none of them no longer says "for unknown".
+func TestCommentFooterNamesBotAndCrew(t *testing.T) {
+	for _, c := range []struct {
+		headers map[string]string
+		want    string
+	}{
+		{map[string]string{mcpx.CrewHeader: "e2e", mcpx.BotHeader: "implementer"}, "<sub>Posted via Workbench by implementer for crew e2e.</sub>"},
+		{map[string]string{mcpx.CrewHeader: "e2e", mcpx.BotHeader: "implementer", mcpx.UserIDHeader: "brett"},
+			"<sub>Posted via Workbench by implementer for crew e2e, directed by brett.</sub>"},
+		{map[string]string{mcpx.CrewHeader: "e2e"}, "<sub>Posted via Workbench for crew e2e.</sub>"},
+		{map[string]string{mcpx.UserIDHeader: "alice@example.com"}, "<sub>Posted via Workbench for alice@example.com.</sub>"},
+		{map[string]string{mcpx.CrewHeader: "<b>x</b>"}, "<sub>Posted via Workbench for crew bx/b.</sub>"},
+		{nil, "<sub>Posted via Workbench.</sub>"},
+	} {
+		f, cs := setupWith(t, c.headers)
+		f.handlers["GET /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"iid": 7, "project_id": 42, "state": "opened"})
+		}
+		f.handlers["POST /api/v4/projects/42/merge_requests/7/notes"] = func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": 55})
+		}
+		mcpxtest.MustOK(t, cs, "gitlab_comment_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 7, "body": "Done."}, nil)
+		if body := f.last().Body["body"].(string); body != "Done.\n\n"+c.want || strings.Contains(body, "unknown") {
+			t.Errorf("%v: %q", c.headers, body)
+		}
+	}
+}
+
+// A comment claiming checks passed is posted as the head commit's pipeline
+// really is: corrected when it failed, is running or never ran, left alone
+// when it succeeded, and never dropped.
+func TestCommentChecksClaimIsCorrected(t *testing.T) {
+	const head = "2c3a18e8aa11bb22cc33dd44ee55ff6677889900"
+	for _, c := range []struct {
+		name     string
+		pipeline any    // the merge request's head_pipeline
+		list     string // GET .../merge_requests/7/pipelines
+		body     string
+		want     []string
+		keep     bool
+	}{
+		{name: "failed", pipeline: map[string]any{"id": 900, "status": "failed", "sha": head}, body: "Fixed the date. All checks passed.",
+			want: []string{"~~All checks passed~~", "not so: GitLab pipeline #900 on 2c3a18e8: failed (jobs: test, lint)", "Fixed the date."}},
+		{name: "running", pipeline: map[string]any{"id": 901, "status": "running", "sha": head}, body: "CI is green now.",
+			want: []string{"~~CI is green~~", "GitLab pipeline #901 on 2c3a18e8: running"}},
+		{name: "older head pipeline, none on the head commit", pipeline: map[string]any{"id": 800, "status": "success", "sha": "0ld"}, list: `[]`,
+			body: "the pipeline passed", want: []string{"~~pipeline passed~~", "no GitLab pipeline has run on 2c3a18e8 yet"}},
+		{name: "found among the MR's pipelines", pipeline: nil, list: `[{"id":905,"status":"success","sha":"` + head + `"}]`,
+			body: "Checks pass.", keep: true},
+		{name: "succeeded", pipeline: map[string]any{"id": 902, "status": "success", "sha": head}, body: "All checks passed.", keep: true},
+		{name: "lookup fails", pipeline: nil, list: "", body: "All checks passed.",
+			want: []string{"~~All checks passed~~", "Workbench could not read the GitLab pipeline on 2c3a18e8 to confirm this"}},
+		{name: "no claim", pipeline: map[string]any{"id": 903, "status": "failed", "sha": head}, body: "The checks failed on test.", keep: true},
+	} {
+		f, cs := setup(t)
+		f.handlers["GET /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"iid": 7, "project_id": 42, "state": "opened", "sha": head, "head_pipeline": c.pipeline})
+		}
+		if c.list != "" {
+			f.handlers["GET /api/v4/projects/42/merge_requests/7/pipelines"] = func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(c.list)) }
+		}
+		f.handlers["GET /api/v4/projects/42/pipelines/900/jobs"] = func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Query().Get("scope[]") != "failed" {
+				t.Errorf("%s: only failed jobs are read: %s", c.name, r.URL.RawQuery)
+			}
+			_, _ = w.Write([]byte(`[{"id":1,"name":"test","status":"failed"},{"id":2,"name":"lint","status":"failed"}]`))
+		}
+		f.handlers["GET /api/v4/projects/42/pipelines/901/jobs"] = func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`[]`)) }
+		f.handlers["POST /api/v4/projects/42/merge_requests/7/notes"] = func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": 55})
+		}
+		mcpxtest.MustOK(t, cs, "gitlab_comment_merge_request", map[string]any{"project": "my-app", "merge_request_iid": 7, "body": c.body}, nil)
+		body := f.last().Body["body"].(string)
+		posted, _, _ := strings.Cut(body, "\n\n<sub>")
+		if c.keep && posted != c.body {
+			t.Errorf("%s: left as written: %q", c.name, body)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(posted, w) {
+				t.Errorf("%s: want %q in %q", c.name, w, posted)
+			}
+		}
+	}
+}
+
+func TestClaimsChecksPassed(t *testing.T) {
+	for body, want := range map[string]bool{
+		"All checks passed.": true, "all checks pass": true, "Checks pass": true, "The pipeline passed.": true,
+		"CI is green": true, "Pipeline succeeded": true, "all tests passed": true, "checks are passing": true,
+		"The checks failed.": false, "The pipeline is still running.": false, "I passed the date through.": false, "": false,
+	} {
+		if got := ClaimsChecksPassed(body); got != want {
+			t.Errorf("%q: %v", body, got)
+		}
+	}
+}
+
+// A bot's branch must be named bot/<bot>/<issue>-<short-name>; when the
+// caller says which bot it is, after itself. Other branches are not
+// checked.
+func TestBotBranchNames(t *testing.T) {
+	for _, c := range []struct {
+		bot, branch, err string
+	}{
+		{"", "bot/ci-watcher/21-fix-timezone-tests", ""},
+		{"", "bot/implementer/21-next-meeting-date", ""},
+		{"", "feature/x", ""},
+		{"", "bot/ci-fix/fix-timezone-tests", "bot/<bot>/<issue number>-<short-name>"},
+		{"", "bot/ci-watcher/0-x", "bot/<bot>/<issue number>-<short-name>"},
+		{"", "bot/CI/21-x", "bot/<bot>/<issue number>-<short-name>"},
+		{"ci-watcher", "bot/ci-fix/fix-timezone-tests", "bot/ci-watcher/<issue number>-<short-name>"},
+		{"ci-watcher", "bot/ci-watcher/21-fix", ""},
+		{"ci-watcher", "bot/implementer/21-fix", "after itself: bot/ci-watcher/21-"},
+	} {
+		f, cs := setupWith(t, map[string]string{mcpx.BotHeader: c.bot})
+		f.handlers["POST /api/v4/projects/42/repository/branches"] = func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"name": r.URL.Query().Get("branch")})
+		}
+		f.handlers["POST /api/v4/projects/42/repository/commits"] = func(w http.ResponseWriter, r *http.Request) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": "abc"})
+		}
+		create := map[string]any{"project": "my-app", "branch": c.branch}
+		commit := map[string]any{"project": "my-app", "branch": c.branch, "start_branch": "main", "message": "fix",
+			"actions": []map[string]any{{"action": "update", "file_path": "a.txt", "content": "x"}}}
+		if c.err == "" {
+			mcpxtest.MustOK(t, cs, "gitlab_create_branch", create, nil)
+			mcpxtest.MustOK(t, cs, "gitlab_commit_files", commit, nil)
+			continue
+		}
+		n := f.count()
+		mcpxtest.MustErr(t, cs, "gitlab_create_branch", create, c.err)
+		mcpxtest.MustErr(t, cs, "gitlab_commit_files", commit, c.err)
+		if f.count() != n {
+			t.Errorf("%s: refused before calling GitLab", c.branch)
+		}
+	}
+	// Committing to an existing branch (no start_branch) is not creating one.
+	f, cs := setupWith(t, map[string]string{mcpx.BotHeader: "ci-watcher"})
+	f.handlers["POST /api/v4/projects/42/repository/commits"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": "abc"})
+	}
+	mcpxtest.MustOK(t, cs, "gitlab_commit_files", map[string]any{"project": "my-app", "branch": "bot/implementer/21-next-meeting-date", "message": "fix CI",
+		"actions": []map[string]any{{"action": "update", "file_path": "a.txt", "content": "x"}}}, nil)
 }

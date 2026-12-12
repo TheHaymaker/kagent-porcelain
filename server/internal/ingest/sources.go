@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
 // GitLab pipeline statuses that end a pipeline. Others (created, pending,
@@ -204,6 +206,10 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 		w.Links = []string{a.URL}
 	}
 	setBotBranch(w.ReplyTo, a.SourceBranch)
+	if a.LastCommit.ID != "" {
+		// Routing compares it with the commit last reviewed (P1.30).
+		w.ReplyTo[store.ReplyHeadSHA] = a.LastCommit.ID
+	}
 	for _, l := range m.Labels {
 		w.Labels = append(w.Labels, l.Title)
 	}
@@ -220,10 +226,12 @@ const (
 )
 
 // workbenchFooter matches the last line of everything Workbench posts:
-// write-back's attribution ("_Posted by Workbench bot … _", package
-// writeback) and gitlab-mcp's comment footer ("<sub>Posted via Workbench
-// for …</sub>", tools/internal/gitlab).
-var workbenchFooter = regexp.MustCompile(`(?i)^[_*\s]*(<sub>\s*)?(posted via workbench for |posted by workbench bot ).*$`)
+// write-back's attribution ("_Posted via Workbench by <bot> for crew …_",
+// package writeback) and gitlab-mcp's comment footer ("<sub>Posted via
+// Workbench by <bot> for crew …</sub>", "<sub>Posted via Workbench for
+// …</sub>", tools/internal/gitlab), and the older write-back form
+// ("_Posted by Workbench bot … _") still on earlier comments.
+var workbenchFooter = regexp.MustCompile(`(?i)^[_*\s]*(<sub>\s*)?(posted via workbench( by | for |\.)|posted by workbench bot ).*$`)
 
 // PostedByWorkbench reports whether a comment carries Workbench's footer on
 // its last line. A footer quoted inside a person's comment ("> …") does not

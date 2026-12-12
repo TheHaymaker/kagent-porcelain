@@ -30,6 +30,17 @@ const UserIDHeader = "X-User-Id"
 // UnknownRequester is used when a call arrives without X-User-Id.
 const UnknownRequester = "unknown"
 
+// CrewHeader and BotHeader name the Workbench crew and bot a call is made
+// for. Workbench sets CrewHeader as a literal header on the copy of each
+// tool server's RemoteMCPServer in a crew's namespace (server/internal/crew),
+// so every call from that crew's agents carries it; BotHeader is read when a
+// caller sends it. Like X-User-Id they are asserted by the caller: use them
+// for attribution and naming checks, never for authorization.
+const (
+	CrewHeader = "X-Workbench-Crew"
+	BotHeader  = "X-Workbench-Bot"
+)
+
 // Call carries per-call context into tool handlers.
 type Call struct {
 	Tool string
@@ -37,6 +48,10 @@ type Call struct {
 	// caller-asserted (kagent sets it); use it for audit and attribution only,
 	// never for authorization.
 	Requester string
+	// Crew and Bot are the sanitized X-Workbench-Crew and X-Workbench-Bot
+	// of the caller, or "" when absent. Attribution only.
+	Crew string
+	Bot  string
 }
 
 // Server wraps an *mcp.Server with the shared policy.
@@ -111,7 +126,7 @@ func AddTool[In, Out any](s *Server, t *mcp.Tool, h Handler[In, Out]) {
 
 	mcp.AddTool(s.MCP, t, func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
 		var zero Out
-		call := Call{Tool: t.Name, Requester: requesterFrom(req)}
+		call := Call{Tool: t.Name, Requester: requesterFrom(req), Crew: headerFrom(req, CrewHeader), Bot: headerFrom(req, BotHeader)}
 		start := time.Now()
 		var out Out
 		var err error
@@ -128,6 +143,8 @@ func AddTool[In, Out any](s *Server, t *mcp.Tool, h Handler[In, Out]) {
 			slog.String("audit", "workbench.tool"),
 			slog.String("tool", t.Name),
 			slog.String("requester", call.Requester),
+			slog.String("crew", call.Crew),
+			slog.String("bot", call.Bot),
 			slog.Bool("read_only", readOnly),
 			slog.String("outcome", outcome),
 			slog.Duration("duration", time.Since(start)),
@@ -173,6 +190,17 @@ func requesterFrom(req *mcp.CallToolRequest) string {
 		return UnknownRequester
 	}
 	return SanitizeRequester(req.Extra.Header.Get(UserIDHeader))
+}
+
+// headerFrom extracts and sanitizes an attribution header; "" when absent.
+func headerFrom(req *mcp.CallToolRequest, name string) string {
+	if req == nil || req.Extra == nil || req.Extra.Header == nil {
+		return ""
+	}
+	if v := SanitizeRequester(req.Extra.Header.Get(name)); v != UnknownRequester {
+		return v
+	}
+	return ""
 }
 
 // SanitizeRequester bounds and cleans a caller-asserted identity so it is safe
