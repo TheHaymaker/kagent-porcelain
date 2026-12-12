@@ -2266,6 +2266,43 @@ SQL
   return $rc
 }
 
+# phase_e2e_bots shows (e2e-bot-show) or refreshes (e2e-bot-refresh) the
+# E2E Test Crew's MR reviewer and CI watcher. The refresh adds, through the
+# server's audited bot path (/app --add-bot-tools), only what their
+# templates have and they lack for the comment footer and the hand-back:
+# workbench_reply_to_work_item on both, and work_item_handoff plus handoff
+# on the MR reviewer. Nothing else on either bot changes. The show is read
+# only: status, autonomy, model, memory, version, handoff, grants, watcher
+# and run count, before and after.
+E2E_MR_REVIEWER=${E2E_MR_REVIEWER:-bot_hav5n25t2f3snsaqoblq}
+E2E_CI_WATCHER=${E2E_CI_WATCHER:-bot_w7op4a6zhod6525sylra}
+phase_e2e_bots_show() {
+  kubeconfig
+  local pg
+  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "kagent's database pod not found"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1 -v a="$1" -v b="$2"' sh "$E2E_MR_REVIEWER" "$E2E_CI_WATCHER" <<'SQL' | sed 's/^/  /'
+select b.id || ' ' || b.name || ' crew=' || coalesce(c.name, b.crew_id) || ' status=' || b.status
+       || ' autonomy=' || b.autonomy || ' model=' || coalesce(nullif(b.model, ''), '(agent default)')
+       || ' memory=' || coalesce(nullif(b.memory_scope, ''), '(none)') || ' v' || b.version
+       || ' handoff=' || b.handoff || ' runs=' || (select count(*) from workbench.bot_run r where r.bot_id = b.id)
+       || E'\n    grants=' || b.tool_grants::text
+       || E'\n    heartbeat=' || coalesce(b.heartbeat::text, 'null') || ' schedules=' || b.schedules::text
+  from workbench.bot b left join workbench.crew c on c.id = b.crew_id
+ where b.id in (:'a', :'b') order by b.name;
+SQL
+}
+phase_e2e_bots_refresh() {
+  kubeconfig
+  deploy_hold
+  say "Before"; phase_e2e_bots_show
+  say "Refreshing"
+  kubectl -n "$NAMESPACE" exec deploy/kagent-controller -- /app --add-bot-tools="$E2E_MR_REVIEWER:workbench-api:workbench_reply_to_work_item,work_item_handoff;$E2E_MR_REVIEWER:+handoff;$E2E_CI_WATCHER:workbench-api:workbench_reply_to_work_item" 2>&1 | sed 's/^/  /'
+  local rc=${PIPESTATUS[0]}
+  say "After"; phase_e2e_bots_show
+  return "$rc"
+}
+
 # phase_vertex_models lists what this project can call on Vertex AI, from
 # the model gateway's pod and with its identity: Gemini, Claude, partner and
 # open models, and image models, each with its Model Garden entry, the
@@ -3448,6 +3485,8 @@ case ${1:-} in
   gitlab-mr-comment) phase_gitlab_mr_comment ;;
   gitlab-ci-fix-list) phase_gitlab_ci_fix_cleanup ;;
   gitlab-ci-fix-close) CLEANUP=close phase_gitlab_ci_fix_cleanup ;;
+  e2e-bot-show) phase_e2e_bots_show ;;
+  e2e-bot-refresh) phase_e2e_bots_refresh ;;
   tools) phase_check; phase_tools ;;
   platform) phase_check; phase_platform ;;
   gateway) phase_check; phase_gateway ;;
