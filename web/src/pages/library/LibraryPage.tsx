@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { Bot, BookOpen, LayoutPanelTop, Plug, Plus, Search, Sparkles, Workflow } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
@@ -33,8 +33,15 @@ export function KindIcon({ kind, size = 18 }: { kind: LibraryEntryKind; size?: n
   }
 }
 
+function kindFrom(raw: string | null): LibraryEntryKind {
+  const n = Number(raw);
+  return KINDS.includes(n) ? (n as LibraryEntryKind) : LibraryEntryKind.UNSPECIFIED;
+}
+
 export function LibraryPage() {
-  const [kind, setKind] = useState<LibraryEntryKind>(LibraryEntryKind.UNSPECIFIED);
+  // ?kind= opens one section, such as Connectors from a connector's trail.
+  const [search] = useSearchParams();
+  const [kind, setKind] = useState<LibraryEntryKind>(() => kindFrom(search.get("kind")));
   const [scope, setScope] = useState<LibraryScope>(LibraryScope.UNSPECIFIED);
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
