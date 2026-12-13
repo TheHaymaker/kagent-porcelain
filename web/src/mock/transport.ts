@@ -27,6 +27,7 @@ import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
 import { makeApproval, ME, mockWorld, now, type World } from "./world";
 import { roleIn, serveCrews } from "./crews";
+import { budgetHandlers } from "./budget";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
@@ -626,6 +627,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         }
         throw new ConnectError("Only platform engineers can change limits.", Code.PermissionDenied);
       },
+      ...budgetHandlers(world),
       async listBotSpend(request) {
         // A bot's spend this month is its runs' cost, as the gateway would attribute it.
         if (!world.ops.isPlatform() && roleIn(world, request.crewId) === CrewRole.UNSPECIFIED) throw new ConnectError("crew not found", Code.NotFound);

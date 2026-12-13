@@ -9,6 +9,8 @@ import { money } from "@/lib/format";
 import { PageHeader } from "@/ui/PageHeader";
 import { Meter } from "@/ui/Meter";
 import { EmptyState, Skeleton, States } from "@/ui/States";
+import { useWorkspace } from "@/layout/Workspace";
+import { CrewBudgetSection } from "@/usage/CrewBudget";
 
 function since(days: number) {
   return timestampFromDate(new Date(Date.now() - days * 86400_000));
@@ -21,12 +23,18 @@ export function UsagePage() {
   const byModel = useRpc(async (signal) => api.usage.getUsageSummary({ mine: true, groupBy: UsageGroupBy.MODEL, since: since(30) }, { signal }), []);
   const limits = useRpc(async (signal) => (await api.usage.listLimits({}, { signal })).limits, []);
   const platform = isPlatform(me);
+  // The crew the rail has active (P2.22): its budget, bots and sessions.
+  const { crewId } = useWorkspace();
 
   return (
     <div className="page">
-      <PageHeader title="Usage" description="What your requests have cost this month, and the limits that apply to you." />
+      <PageHeader
+        title="Usage & budgets"
+        description="All model calls go through the model gateway. Bots stop at their crew's budget or their own cap, and say why."
+      />
+      {crewId && <CrewBudgetSection crewId={crewId} />}
       <section className="section" aria-labelledby="limits-title">
-        <h2 id="limits-title">Limits</h2>
+        <h2 id="limits-title">Your limits</h2>
         <States
           rpc={limits}
           loading={<Skeleton shape="cards" count={2} label="Loading limits" />}

@@ -217,6 +217,20 @@ func (s *Server) ListBotSpend(ctx context.Context, req *wb.ListBotSpendRequest) 
 	if _, err := s.Store.GetCrew(ctx, crewID); err != nil {
 		return nil, toStatus(err)
 	}
+	limit, spent, err := s.crewBudget(ctx, crewID)
+	if err != nil {
+		return nil, err
+	}
+	bots, err := s.botSpend(ctx, crewID, limit > 0 && spent >= limit)
+	if err != nil {
+		return nil, err
+	}
+	return &wb.ListBotSpendResponse{Bots: bots}, nil
+}
+
+// botSpend is each of a crew's bots with its spend this month and its cap,
+// highest spend first; with crewUsedUp every bot is paused.
+func (s *Server) botSpend(ctx context.Context, crewID string, crewUsedUp bool) ([]*wb.BotSpend, error) {
 	bots, err := s.Store.ListBots(ctx, store.BotFilter{CrewID: crewID}, store.Page{Size: 500})
 	if err != nil {
 		return nil, toStatus(err)
@@ -239,16 +253,17 @@ func (s *Server) ListBotSpend(ctx context.Context, req *wb.ListBotSpendRequest) 
 			caps[l.SubjectID] = l.MonthlyCents
 		}
 	}
-	out := &wb.ListBotSpendResponse{}
+	var out []*wb.BotSpend
 	for _, b := range bots {
 		cents := spent[b.ID] / 10_000
 		if b.Status == store.BotRetired && spent[b.ID] == 0 {
 			continue
 		}
 		capCents, capped := caps[b.ID]
-		out.Bots = append(out.Bots, &wb.BotSpend{BotId: b.ID, BotName: b.Name, SpentCentsMtd: cents, CapCents: capCents,
-			AtCap: capped && cents >= capCents})
+		atCap := capped && cents >= capCents
+		out = append(out, &wb.BotSpend{BotId: b.ID, BotName: b.Name, SpentCentsMtd: cents, CapCents: capCents, AtCap: atCap,
+			Paused: b.Status == store.BotActive && (atCap || crewUsedUp)})
 	}
-	slices.SortStableFunc(out.Bots, func(a, b *wb.BotSpend) int { return cmp.Compare(b.SpentCentsMtd, a.SpentCentsMtd) })
+	slices.SortStableFunc(out, func(a, b *wb.BotSpend) int { return cmp.Compare(b.SpentCentsMtd, a.SpentCentsMtd) })
 	return out, nil
 }
