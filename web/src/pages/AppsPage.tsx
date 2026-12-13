@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { AppWindow, ExternalLink, GitBranch, Link2, Search } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
@@ -26,7 +26,10 @@ const EMPTY_FILTER: Record<Exclude<MadeFilter, "all">, string> = {
 /** Made (P2.12): everything a person or their crews made, in one table. Apps only for now. */
 export function AppsPage() {
   const [scope, setScope] = useState<"mine" | "all">("mine");
-  const [filter, setFilter] = useState<MadeFilter>("all");
+  // The type filter lives in the address (?type=linked), so a filtered Made can be linked to.
+  const [search, setSearch] = useSearchParams();
+  const filter = MADE_FILTERS.find((f) => f.id === search.get("type"))?.id ?? "all";
+  const setFilter = (id: MadeFilter) => setSearch(id === "all" ? {} : { type: id }, { replace: true });
   const [query, setQuery] = useState("");
   const [linking, setLinking] = useState(false);
   const navigate = useNavigate();

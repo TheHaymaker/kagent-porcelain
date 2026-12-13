@@ -4,6 +4,7 @@ package workbench.v1;
 
 import "google/protobuf/timestamp.proto";
 import "workbench/v1/common.proto";
+import "workbench/v1/ingest.proto";
 
 option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
 
@@ -34,6 +35,11 @@ service AppService {
   // waiting for the next periodic read. For the app's crew and platform
   // engineers.
   rpc SyncAppRouting(SyncAppRoutingRequest) returns (SyncAppRoutingResponse);
+
+  // ListAppWorkItems is an app's Inbox: the work items its integrations
+  // brought in, newest first. Scoped like ListWorkItems, so a person sees
+  // only the items of crews they belong to.
+  rpc ListAppWorkItems(ListAppWorkItemsRequest) returns (ListAppWorkItemsResponse);
 }
 
 // Where an app came from.
@@ -240,4 +246,16 @@ message SyncAppRoutingRequest {
 
 message SyncAppRoutingResponse {
   AppRouting routing = 1;
+}
+
+message ListAppWorkItemsRequest {
+  string app_id = 1;
+  // A work item status to keep, such as "waiting"; empty keeps all.
+  string status = 2;
+  PageRequest page = 3;
+}
+
+message ListAppWorkItemsResponse {
+  repeated WorkItem items = 1;
+  PageResponse page = 2;
 }
