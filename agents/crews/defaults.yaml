@@ -7,7 +7,7 @@
 #
 # The server keeps an embedded copy in server/internal/autocreate/defaults;
 # its tests fail when the two differ. Bump version with every change.
-version: 1
+version: 2
 
 # The engineers' shared Platform crew, owned by the platform engineers'
 # directory groups (authorization.platformGroups).
@@ -30,3 +30,20 @@ platform:
     - name: docs-writer
       autonomy: suggest
     - name: oncall-investigator
+
+# Crew templates a platform engineer starts a team's crew from, in one step
+# on the New crew form. The crew is made like any other; then its bots are
+# made from their templates, at most at the crew's autonomy ceiling, with
+# the tools they need granted.
+templates:
+  - name: team
+    title: Team crew
+    description: A team's own crew. Triage sorts the team's issues; the Implementer drafts fixes; the MR reviewer and CI watcher look after its merge requests; the Docs writer suggests docs.
+    bots:
+      - name: triage
+      - name: implementer
+        autonomy: draft
+      - name: mr-reviewer
+      - name: ci-watcher
+      - name: docs-writer
+        autonomy: suggest

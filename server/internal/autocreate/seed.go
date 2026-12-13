@@ -21,6 +21,26 @@ import (
 type Defaults struct {
 	Version  int         `json:"version"`
 	Platform DefaultCrew `json:"platform"`
+	// Templates are the crews a platform engineer starts a team's crew
+	// from, such as the Team crew.
+	Templates []CrewTemplate `json:"templates,omitempty"`
+}
+
+// CrewTemplate is a crew to start from: its bots, made when the crew is.
+type CrewTemplate struct {
+	Name        string       `json:"name"`
+	Title       string       `json:"title"`
+	Description string       `json:"description,omitempty"`
+	Bots        []DefaultBot `json:"bots"`
+}
+
+// Template returns the crew template of that name.
+func (d Defaults) Template(name string) (CrewTemplate, bool) {
+	i := slices.IndexFunc(d.Templates, func(t CrewTemplate) bool { return t.Name == name })
+	if i < 0 {
+		return CrewTemplate{}, false
+	}
+	return d.Templates[i], true
 }
 
 // DefaultCrew is a crew Workbench seeds.
@@ -53,25 +73,43 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 	if !crew.ValidSlug(c.Slug) || strings.TrimSpace(c.Name) == "" {
 		problems = append(problems, fmt.Sprintf("platform: slug %q and a name are required", c.Slug))
 	}
-	if len(c.Bots) == 0 {
-		problems = append(problems, "platform: no bots")
-	}
-	seen := map[string]bool{}
-	for _, b := range c.Bots {
+	problems = append(problems, botProblems("platform", c.Bots)...)
+	names := map[string]bool{}
+	for _, t := range d.Templates {
+		where := "template " + t.Name
 		switch {
-		case seen[b.Name]:
-			problems = append(problems, fmt.Sprintf("platform: bot %s is listed twice", b.Name))
-		case !bot.HasTemplate(b.Name):
-			problems = append(problems, fmt.Sprintf("platform: no template makes bot %s", b.Name))
-		case b.Autonomy != "" && store.AutonomyRank(b.Autonomy) == 0:
-			problems = append(problems, fmt.Sprintf("platform: bot %s: autonomy %q must be suggest, draft or ready", b.Name, b.Autonomy))
+		case !crew.ValidSlug(t.Name) || strings.TrimSpace(t.Title) == "":
+			problems = append(problems, fmt.Sprintf("%s: a name (lowercase, like a slug) and a title are required", where))
+		case names[t.Name]:
+			problems = append(problems, where+" is listed twice")
 		}
-		seen[b.Name] = true
+		names[t.Name] = true
+		problems = append(problems, botProblems(where, t.Bots)...)
 	}
 	if len(problems) > 0 {
 		return d, fmt.Errorf("default crews: %s", strings.Join(problems, "; "))
 	}
 	return d, nil
+}
+
+func botProblems(where string, bots []DefaultBot) []string {
+	if len(bots) == 0 {
+		return []string{where + ": no bots"}
+	}
+	var problems []string
+	seen := map[string]bool{}
+	for _, b := range bots {
+		switch {
+		case seen[b.Name]:
+			problems = append(problems, fmt.Sprintf("%s: bot %s is listed twice", where, b.Name))
+		case !bot.HasTemplate(b.Name):
+			problems = append(problems, fmt.Sprintf("%s: no template makes bot %s", where, b.Name))
+		case b.Autonomy != "" && store.AutonomyRank(b.Autonomy) == 0:
+			problems = append(problems, fmt.Sprintf("%s: bot %s: autonomy %q must be suggest, draft or ready", where, b.Name, b.Autonomy))
+		}
+		seen[b.Name] = true
+	}
+	return problems
 }
 
 // LoadDefaults returns the defaults built into the server.
