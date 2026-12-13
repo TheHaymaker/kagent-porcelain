@@ -1124,6 +1124,12 @@ a.tag-chip:hover { color: var(--accent-text); }
 .inbox-mr { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
 dd .inbox-mr { margin: 0; }
 
+/* A crew's secrets and the form that stores one (P4.4). */
+.secret-form { display: grid; gap: var(--space-4); }
+.secret-hidden { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); white-space: nowrap; }
+.secrets-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.secrets-table .row-actions { justify-content: flex-end; }
+
 /* Routing on an integration's page (P5.5). */
 .routing-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6); }
 .routing-settings h3, .routing-rules h3, .routing-cli h3 { margin: 0 0 var(--space-2); }

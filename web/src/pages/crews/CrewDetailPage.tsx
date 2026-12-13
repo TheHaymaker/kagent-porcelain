@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { Archive, ArrowLeft, Copy, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
+import { Archive, ArrowLeft, Copy, KeyRound, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -76,6 +76,12 @@ export function CrewDetailPage() {
           {member && <Badge tone={crew.callerRole === CrewRole.MAINTAINER ? "info" : "neutral"}>{`You're a ${CREW_ROLE_LABEL[crew.callerRole].toLowerCase()}`}</Badge>}
           <Badge tone={PROVISION_TONE[crew.provisionState]}>{PROVISION_LABEL[crew.provisionState]}</Badge>
           {crew.archived && <Badge>Archived</Badge>}
+          {member && !crew.archived && (
+            <Link className="btn btn-ghost" to={`/crews/${crew.id}/secrets`}>
+              <KeyRound size={16} aria-hidden />
+              <span>Secrets</span>
+            </Link>
+          )}
           {maintainer && !crew.archived && (
             <Link to={`/crews/${crew.id}/factory`} className="btn btn-secondary">
               Set up a software factory

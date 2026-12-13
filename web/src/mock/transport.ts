@@ -33,6 +33,7 @@ import { budgetHandlers } from "./budget";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
+import { serveSecrets } from "./secrets";
 import { serveSearch } from "./search";
 import { serveFleetGraph } from "./graph";
 import { serveSettings } from "./settings";
@@ -802,6 +803,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
 
     serveCrews(router, world);
     servePreferences(router, world);
+    serveSecrets(router, world);
     serveLessons(router, world);
     serveLibrary(router, world);
     attachPreviewVerifier(world);
