@@ -6,6 +6,7 @@
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { BotStatus } from "@/gen/workbench/v1/bots_pb";
+import { BOT_MODELS, DEFAULT_BOT_MODEL } from "./botTemplates";
 import { CrewRole, PolicyCeilingSchema } from "@/gen/workbench/v1/crews_pb";
 import {
   CrewSettingsSchema,
@@ -34,6 +35,13 @@ export const LOCKED_RULES = [
 ];
 
 const policies = new WeakMap<World, Map<string, StartPolicy>>();
+const allowedModels = new WeakMap<World, Map<string, string[]>>();
+
+/** The models a crew's bots may run on: the mock's whole list until the crew narrows it. */
+export function crewModels(world: World, crewId: string): string[] {
+  const narrowed = allowedModels.get(world)?.get(crewId);
+  return BOT_MODELS.map((m) => m.name).filter((n) => n === DEFAULT_BOT_MODEL || !narrowed || narrowed.includes(n));
+}
 
 function startPolicy(world: World, crewId: string): StartPolicy {
   let m = policies.get(world);
@@ -70,6 +78,13 @@ function settings(world: World, crewId: string): CrewSettings {
           ? "The crew's bots call models through the gateway with the crew's key, so every call is metered. No budget is set."
           : "The crew's bots call models through the gateway with the crew's key: every call is metered and stops at the crew's budget.",
     },
+    models: BOT_MODELS.map((m) => ({
+      name: m.name,
+      family: m.family,
+      allowed: crewModels(world, crewId).includes(m.name),
+      isDefault: m.name === DEFAULT_BOT_MODEL,
+      bots: bots.filter((b) => (b.spec?.model || DEFAULT_BOT_MODEL) === m.name).length,
+    })),
     callerMayEdit: isPlatform(world) || role === CrewRole.MAINTAINER,
     updatedBy: ceiling.updatedBy,
     updatedAt: ceiling.updatedAt,
@@ -96,6 +111,17 @@ export function serveSettings(router: ConnectRouter, world: World): void {
       const c = ceilings.get(request.crewId) ?? create(PolicyCeilingSchema, {});
       ceilings.set(request.crewId, create(PolicyCeilingSchema, { ...c, updatedBy: world.me, updatedAt: now() }));
       world.recordAudit("crew.start_policy_set", "Changed who may start the crew's bots", {});
+      return { settings: settings(world, request.crewId) };
+    },
+    async setCrewAllowedModels(request) {
+      mayEdit(world, request.crewId);
+      const known = BOT_MODELS.map((m) => m.name);
+      const off = request.models.find((m) => !known.includes(m));
+      if (off) throw new ConnectError(`model ${off} is not on the organisation's model list`, Code.InvalidArgument);
+      if (!allowedModels.has(world)) allowedModels.set(world, new Map());
+      if (request.models.length === 0) allowedModels.get(world)?.delete(request.crewId);
+      else allowedModels.get(world)?.set(request.crewId, [...request.models]);
+      world.recordAudit("crew.models_set", "Changed the models the crew's bots may use", {});
       return { settings: settings(world, request.crewId) };
     },
     async setCrewAutonomyCeiling(request) {

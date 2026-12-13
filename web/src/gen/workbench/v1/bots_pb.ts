@@ -940,8 +940,8 @@ export const ListBotTemplatesResponseSchema: GenMessage<ListBotTemplatesResponse
  */
 export type ListBotModelsRequest = Message<"workbench.v1.ListBotModelsRequest"> & {
   /**
-   * Optional: the crew the bot belongs to. Every crew is served by the same
-   * gateway today, so the list does not depend on it yet.
+   * Optional: the crew the bot belongs to. With it, the list is the models
+   * that crew allows its bots (SettingsService.SetCrewAllowedModels).
    *
    * @generated from field: string crew_id = 1;
    */

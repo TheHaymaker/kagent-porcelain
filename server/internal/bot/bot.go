@@ -80,6 +80,9 @@ type Service struct {
 	// denies. A ceiling can only refuse tools whose calls pause, so this is
 	// what keeps the rest from a crew's bots (ADR 0007).
 	CrewTools CrewTools
+	// CrewModels refuses a bot whose model its crew does not allow
+	// (P0.11); nil allows any.
+	CrewModels CrewModels
 	// Agents, when set, applies each bot's kagent Agent in its crew's
 	// namespace as the bot is created, changed, paused, resumed or retired
 	// (P1.29). Nil leaves Agents to deploy/gcp/up.sh bots.
@@ -131,6 +134,26 @@ type CrewTools interface {
 	// MaxAutonomy is the crew's autonomy ceiling: suggest, draft or ready,
 	// or empty for the default (CrewDefaultAutonomy).
 	MaxAutonomy(ctx context.Context, crewID string) (string, error)
+}
+
+// CrewModels says which models a crew's bots may run on; crew.Service
+// implements it.
+type CrewModels interface {
+	// ModelAllowed returns an error naming the allowed models for a
+	// gateway model alias the crew does not allow.
+	ModelAllowed(ctx context.Context, crewID, alias string) error
+}
+
+// checkModel refuses a bot whose model its crew does not allow (ADR 0019
+// decision 4; plan P0.11). A bot with no model runs on the crew's default.
+func (s *Service) checkModel(ctx context.Context, b store.Bot) error {
+	if s.CrewModels == nil || b.CrewID == "" || b.Model == "" {
+		return nil
+	}
+	if err := s.CrewModels.ModelAllowed(ctx, b.CrewID, b.Model); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	return nil
 }
 
 // checkCeiling refuses a bot whose autonomy is above its crew's ceiling.
@@ -245,6 +268,9 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 		return b, err
 	}
 	if err := s.checkCeiling(ctx, b); err != nil {
+		return b, err
+	}
+	if err := s.checkModel(ctx, b); err != nil {
 		return b, err
 	}
 	b, err = s.Store.CreateBot(ctx, b)
@@ -378,6 +404,11 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 			return b, err
 		}
 	}
+	if c.Model != nil {
+		if err := s.checkModel(ctx, next); err != nil {
+			return b, err
+		}
+	}
 	updated, err := s.Store.UpdateBotDefinition(ctx, next)
 	if err != nil {
 		return b, err
@@ -430,6 +461,9 @@ func (s *Service) SetStatus(ctx context.Context, p Person, id, to, reason string
 			return b, err
 		}
 		if err := s.checkCeiling(ctx, b); err != nil {
+			return b, err
+		}
+		if err := s.checkModel(ctx, b); err != nil {
 			return b, err
 		}
 	}

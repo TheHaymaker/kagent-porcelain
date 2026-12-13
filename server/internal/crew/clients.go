@@ -488,6 +488,21 @@ func (l LiteLLM) SetBudget(ctx context.Context, key string, budget KeyBudget) er
 	return err
 }
 
+// SetModels implements ModelLimits with /key/update: the key may call only
+// these model aliases, or any when there are none (LiteLLM's empty list).
+func (l LiteLLM) SetModels(ctx context.Context, key string, models []string) error {
+	auth := map[string]string{"Authorization": "Bearer " + l.MasterKey}
+	if models == nil {
+		models = []string{}
+	}
+	status, _, err := doJSON(ctx, l.Client, http.MethodPost, strings.TrimRight(l.URL, "/")+"/key/update", auth,
+		map[string]any{"key": key, "models": models})
+	if status == http.StatusNotFound {
+		return ErrUnknownKey
+	}
+	return err
+}
+
 func doJSON(ctx context.Context, c *http.Client, method, u string, headers map[string]string, body any) (int, []byte, error) {
 	if c == nil {
 		c = http.DefaultClient

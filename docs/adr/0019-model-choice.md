@@ -3,6 +3,14 @@
 Status: accepted as the plan (Dec 2026); not yet built. Part of the in-app
 agents workstream (`feature/in-app-agents`).
 
+Built so far (plan P0.10, P0.11): the organisation list
+(`deploy/model/models.yaml`, `crews.liteLLM.models`), a crew's allowed
+models (decision 3, narrowed by its maintainers on the Settings screen and
+kept in its policy ceiling), the check on a bot's model (decision 4, for
+bots) and the crew key's models list (decision 5). Not built: a crew
+default other than the server's, display names and cost tiers, an agent
+editor, and the `model_change` approval (decision 8).
+
 ## Context
 
 Today an agent's model is fixed by a kagent `ModelConfig` written in YAML by

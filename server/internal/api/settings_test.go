@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
@@ -93,7 +94,7 @@ func TestCrewSettings(t *testing.T) {
 // member, a maintainer and a platform engineer alike.
 func TestLockedRulesCannotBeChanged(t *testing.T) {
 	for _, m := range wb.SettingsService_ServiceDesc.Methods {
-		if !slices.Contains([]string{"GetCrewSettings", "SetCrewStartPolicy", "SetCrewAutonomyCeiling"}, m.MethodName) {
+		if !slices.Contains([]string{"GetCrewSettings", "SetCrewStartPolicy", "SetCrewAutonomyCeiling", "SetCrewAllowedModels"}, m.MethodName) {
 			t.Errorf("SettingsService.%s: no method may change the locked rules", m.MethodName)
 		}
 	}
@@ -140,5 +141,86 @@ func TestLockedRulesCannotBeChanged(t *testing.T) {
 	}
 	if !policy.DataDeletion.AlwaysAsk() {
 		t.Error("data deletion does not always ask a person")
+	}
+}
+
+// The Settings screen lists the organisation's models with what the crew
+// allows; maintainers narrow them, and the bot form then offers only those
+// (P0.11).
+func TestCrewAllowedModels(t *testing.T) {
+	srv, as, id := settingsCrew(t)
+	ctx := context.Background()
+	srv.Bots = &bot.Service{Store: srv.Store, Audit: srv.Audit, Approvals: srv.Approvals, CrewTools: srv.Crews, CrewModels: srv.Crews}
+
+	*as = maintainer
+	got, err := srv.GetCrewSettings(ctx, &wb.GetCrewSettingsRequest{CrewId: id})
+	if err != nil || len(got.Settings.Models) != 0 {
+		t.Fatalf("no organisation list: %+v %v", got.GetSettings().GetModels(), err)
+	}
+	if _, err := srv.SetCrewAllowedModels(ctx, &wb.SetCrewAllowedModelsRequest{CrewId: id, Models: []string{"gpt-oss-120b"}}); code(err) != codes.InvalidArgument {
+		t.Fatalf("narrowing without a list: %v", err)
+	}
+
+	srv.Crews.Models, srv.Crews.DefaultModel = []string{"gemini-4-neon", "gpt-oss-120b"}, "gemini-3.8-flash"
+	srv.DefaultBotModel, srv.BotModelList = "gemini-3.8-flash", srv.Crews.Models
+	srv.Models = fakeModels{names: []string{"claude-opus-5-5", "gemini-3.8-flash", "gemini-4-neon", "gpt-oss-120b"}}
+	d := bot.Definition{APIVersion: bot.APIVersion, Kind: bot.KindBot, Metadata: bot.Metadata{Name: "reviewer"},
+		Spec: bot.Spec{Goal: "Review merge requests", Agent: "crew-payments/reviewer", Model: "gemini-4-neon"}}
+	if _, err := srv.Bots.Create(ctx, bot.Person{ID: "mallory"}, id, d); err != nil {
+		t.Fatal(err)
+	}
+
+	*as = member
+	if _, err := srv.SetCrewAllowedModels(ctx, &wb.SetCrewAllowedModelsRequest{CrewId: id, Models: []string{"gpt-oss-120b"}}); code(err) != codes.PermissionDenied {
+		t.Fatalf("a member narrowed the models: %v", err)
+	}
+	*as = maintainer
+	if _, err := srv.SetCrewAllowedModels(ctx, &wb.SetCrewAllowedModelsRequest{CrewId: id, Models: []string{"claude-opus-5-5"}}); code(err) != codes.InvalidArgument {
+		t.Fatalf("a model off the organisation's list: %v", err)
+	}
+	set, err := srv.SetCrewAllowedModels(ctx, &wb.SetCrewAllowedModelsRequest{CrewId: id, Models: []string{"gpt-oss-120b"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown []string
+	for _, m := range set.Settings.Models {
+		row := m.Name + ":" + m.Family
+		if m.Allowed {
+			row += ":allowed"
+		}
+		if m.IsDefault {
+			row += ":default"
+		}
+		if m.Bots > 0 {
+			row += ":bots"
+		}
+		shown = append(shown, row)
+	}
+	// The bot made on gemini-4-neon keeps it, shown against a model the
+	// crew no longer allows.
+	if want := []string{"gemini-3.8-flash:gemini:allowed:default", "gemini-4-neon:gemini:bots", "gpt-oss-120b:gpt-oss:allowed"}; !slices.Equal(shown, want) {
+		t.Fatalf("models %v, want %v", shown, want)
+	}
+
+	offered := func(crewID string) []string {
+		res, err := srv.ListBotModels(ctx, &wb.ListBotModelsRequest{CrewId: crewID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, m := range res.GetModels() {
+			names = append(names, m.GetName())
+		}
+		return names
+	}
+	if got, want := offered(id), []string{"gemini-3.8-flash", "gpt-oss-120b"}; !slices.Equal(got, want) {
+		t.Fatalf("the crew's bot form offers %v, want %v", got, want)
+	}
+	if got, want := offered(""), []string{"gemini-3.8-flash", "gemini-4-neon", "gpt-oss-120b"}; !slices.Equal(got, want) {
+		t.Fatalf("with no crew the form offers %v, want %v", got, want)
+	}
+	d.Metadata.Name, d.Spec.Agent = "second", "crew-payments/second"
+	if _, err := srv.Bots.Create(ctx, bot.Person{ID: "mallory"}, id, d); !errors.Is(err, bot.ErrInvalid) {
+		t.Fatalf("a new bot on a model the crew took away: %v", err)
 	}
 }

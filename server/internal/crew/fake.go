@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"sync"
 
 	"k8s.io/apimachinery/pkg/runtime"
@@ -265,6 +266,30 @@ type FakeKeys struct {
 	Issued int
 	// Budgets maps a live key to its budget.
 	Budgets map[string]KeyBudget
+	// Models maps a live key to the aliases it may call; none is any.
+	Models map[string][]string
+}
+
+// SetModels implements ModelLimits.
+func (f *FakeKeys) SetModels(_ context.Context, key string, models []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.init()
+	if _, ok := f.Budgets[key]; !ok {
+		return ErrUnknownKey
+	}
+	if f.Models == nil {
+		f.Models = map[string][]string{}
+	}
+	f.Models[key] = slices.Clone(models)
+	return nil
+}
+
+// KeyModels are the aliases the key with the given alias may call.
+func (f *FakeKeys) KeyModels(alias string) []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.Models[f.Live[alias]]
 }
 
 func (f *FakeKeys) init() {

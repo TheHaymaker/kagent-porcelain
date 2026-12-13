@@ -12,11 +12,12 @@ import { Field, Select } from "@/ui/Field";
 import { RadioTiles } from "@/ui/RadioTiles";
 import { Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
-import { botsAbove, botsLabel, START_CHOICES } from "./logic";
+import { botsAbove, botsLabel, START_CHOICES, toggledModels } from "./logic";
 
 /**
  * The crew part of Settings (P5.13): how far its bots may go on their own,
- * who may start them, the rules nobody can change, and the model gateway.
+ * who may start them, the models they may run on (P0.11), the rules nobody
+ * can change, and the model gateway.
  */
 export function CrewSettingsSection() {
   const { crewId, crews } = useWorkspace();
@@ -73,6 +74,20 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
     }
   };
 
+  const toggleModel = async (name: string, on: boolean) => {
+    setBusy(true);
+    try {
+      const res = await api.settings.setCrewAllowedModels({ crewId: s.crewId, models: toggledModels(s.models, name, on) });
+      if (res.settings) setS(res.settings);
+      toast("Saved the models the crew's bots may use.", "success");
+    } catch (err) {
+      toast(friendlyError(err), "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stranded = s.models.filter((m) => !m.allowed && m.bots > 0);
+
   return (
     <>
       <h3>How far bots may go on their own</h3>
@@ -123,6 +138,44 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
           )}
         </Field>
       </div>
+
+      {s.models.length > 0 && (
+        <>
+          <h3 id="crew-models-title">Models bots may use</h3>
+          <p className="muted">
+            The organisation's model list. Untick a model to keep this crew's bots off it; the model gateway then refuses it for the crew's key too.
+            {readOnly && " Only the crew's maintainers change it."}
+          </p>
+          <ul className="list compact" aria-labelledby="crew-models-title">
+            {s.models.map((m) => (
+              <li key={m.name} className="list-row static">
+                <label className="list-main">
+                  <span className="list-title">
+                    <input
+                      type="checkbox"
+                      checked={m.allowed}
+                      disabled={readOnly || busy || m.isDefault}
+                      onChange={(e) => void toggleModel(m.name, e.target.checked)}
+                    />{" "}
+                    {m.name}
+                  </span>
+                  <span className="list-sub">
+                    {m.isDefault ? "The default: a bot that names no model runs on it, so it is always allowed. " : ""}
+                    {botsLabel(m.bots)} on it.
+                  </span>
+                </label>
+                <Badge>{m.family}</Badge>
+              </li>
+            ))}
+          </ul>
+          {stranded.length > 0 && (
+            <p role="status">
+              <Badge tone="warning">Can't run</Badge> {botsLabel(stranded.reduce((n, m) => n + m.bots, 0))} set to {stranded.map((m) => m.name).join(", ")} can't run
+              until someone changes their model or allows it again.
+            </p>
+          )}
+        </>
+      )}
 
       <h3>Rules nobody can change</h3>
       <ul className="list compact" aria-label="Rules nobody can change">

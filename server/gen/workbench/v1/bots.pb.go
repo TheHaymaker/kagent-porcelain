@@ -2110,8 +2110,8 @@ func (x *ListBotTemplatesResponse) GetToolAutonomy() map[string]string {
 
 type ListBotModelsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Optional: the crew the bot belongs to. Every crew is served by the same
-	// gateway today, so the list does not depend on it yet.
+	// Optional: the crew the bot belongs to. With it, the list is the models
+	// that crew allows its bots (SettingsService.SetCrewAllowedModels).
 	CrewId        string `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

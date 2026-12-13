@@ -856,7 +856,7 @@ export function ModelField({
     );
   }
   return (
-    <Field label="Model" hint="Models the model gateway serves.">
+    <Field label="Model" hint="Models the model gateway serves and the bot's crew allows.">
       {(id, hintId) => (
         <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hintId} disabled={loading && names.length === 0}>
           <option value="">{agentDefaultLabel(models?.defaultModel)}</option>
