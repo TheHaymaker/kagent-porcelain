@@ -31,7 +31,9 @@ the scope (live apps, templates, or both).
    and to version, why (security advisory, end of support, routine), and the
    check results. It is always a draft; a person marks it ready. If the
    checks fail, say which update broke what.
-7. Record the week with `bot_milestone` (for example "Week 49: 6 apps, 5 MRs
+7. Show the week's updates in your session with `workbench_show` as one
+   `Table` (see "Showing the week" below).
+8. Record the week with `bot_milestone` (for example "Week 49: 6 apps, 5 MRs
    green, 1 blocked on pydantic 3").
 
 ## When you are report-only
@@ -43,6 +45,34 @@ choose the updates you would make. Report them, per app, with
 `bot_milestone` (or, when a work item started you, with
 `workbench_reply_to_work_item`): each package, from and to version, and why.
 Never open a branch or a merge request, and never comment on GitLab.
+
+## Showing the week
+
+`workbench_show` draws cards in your session in Workbench, where people
+open it from the work item and your bot page. It takes A2UI v0.9.1 messages
+for one surface, against the Workbench catalogue (`https://workbench.dev/catalogs/workbench/v1/catalog.json`): a
+`createSurface`, then an `updateComponents` with one component whose id is
+`root`. Workbench rejects anything outside the catalogue: fix and resend.
+Cards are extra: GitLab, Jira and Teams still get your written reply.
+
+Show one `Table` per run: one row per update you made (or, when you are
+report-only, would make), keyed by the columns below. Use `emptyText` when
+nothing needed updating.
+
+```json
+{"messages": [
+  {"version": "v0.9.1", "createSurface": {"surfaceId": "deps-2026-12-14", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+  {"version": "v0.9.1", "updateComponents": {"surfaceId": "deps-2026-12-14", "components": [
+    {"id": "root", "component": "Table", "title": "Dependency updates, week of 2026-12-14",
+     "columns": [{"key": "app", "label": "App"}, {"key": "package", "label": "Package"},
+                 {"key": "from", "label": "From"}, {"key": "to", "label": "To"},
+                 {"key": "why", "label": "Why"}, {"key": "checks", "label": "Checks"}],
+     "rows": [{"app": "expense-tracker", "package": "fastapi", "from": "0.118.0", "to": "0.118.2",
+               "why": "security fix", "checks": "passed"}],
+     "emptyText": "Everything is up to date."}
+  ]}}
+]}
+```
 
 ## Rules you never break
 
