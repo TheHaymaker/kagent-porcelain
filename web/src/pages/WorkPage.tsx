@@ -7,7 +7,7 @@ import { GoalStatus } from "@/gen/workbench/v1/work_pb";
 import { Field, Select } from "@/ui/Field";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { PageHeader } from "@/ui/PageHeader";
-import { ErrorBanner, Skeleton } from "@/ui/States";
+import { ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { WorkBoard } from "@/work/Board";
 import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
 import type { BoardScope } from "@/work/useBoard";
@@ -96,8 +96,9 @@ export function WorkPage() {
           )}
         </Field>
       </div>
-      {goals.error && <ErrorBanner message={goals.error} onRetry={goals.reload} />}
-      {!id && goals.loading && <Skeleton lines={4} />}
+      {/* With a board chosen it loads on its own; the goals only fill the pickers. */}
+      {goals.error && (id ? <ErrorBanner message={goals.error} onRetry={goals.reload} /> : <ErrorState title="Goals didn't load" message={goals.error} onRetry={goals.reload} />)}
+      {!id && !goals.data && !goals.error && <Skeleton shape="cards" count={3} label="Loading the board" />}
       {id ? (
         <WorkBoard key={`${kind}:${id}`} scope={scope} />
       ) : (
