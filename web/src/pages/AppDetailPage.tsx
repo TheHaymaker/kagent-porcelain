@@ -71,8 +71,8 @@ export function AppDetailPage() {
 
   return (
     <div className="page app-detail">
-      <Link to="/apps" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> All apps
+      <Link to="/made" className="back-link">
+        <ArrowLeft size={16} aria-hidden /> Made
       </Link>
       <header className="page-header">
         <div className="app-detail-title">

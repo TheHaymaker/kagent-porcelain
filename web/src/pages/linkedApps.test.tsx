@@ -69,12 +69,12 @@ describe("linking a project as an app (P5.1)", () => {
     const world = useMockWorld();
     world.apps.set(LINKED.id, LINKED);
     renderMockPage(<AppsPage />, "/made", "/made");
-    const tile = (await screen.findByRole("link", { name: "workbench-sample" })).closest("article")!;
-    expect(within(tile).getByText("Linked repo")).toBeInTheDocument();
-    expect(within(tile).getByText(/Finance apps · contact Dana Lee/)).toBeInTheDocument();
-    expect(within(tile).getByText("20 items")).toBeInTheDocument();
-    expect(within(tile).getByRole("link", { name: /Repository/ })).toHaveAttribute("href", "https://gitlab.com/acme/workbench-sample");
-    expect(within(tile).queryByText("Not deployed yet")).toBeNull();
+    const row = (await screen.findByRole("link", { name: "workbench-sample" })).closest("tr")!;
+    expect(within(row).getByText("Linked repo")).toBeInTheDocument();
+    expect(within(row).getByText(/Finance apps · contact Dana Lee/)).toBeInTheDocument();
+    expect(within(row).getByText(/20 items in the Inbox/)).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: /Repository/ })).toHaveAttribute("href", "https://gitlab.com/acme/workbench-sample");
+    expect(within(row).queryByText(/Preview|Production/)).toBeNull();
   });
 
   it("never offers to deploy a linked project", async () => {
