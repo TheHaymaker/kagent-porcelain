@@ -2318,6 +2318,22 @@ phase_e2e_ci_watcher_status() {
   return "$rc"
 }
 
+# phase_crew_bots lists every crew and its bots, read only: crew slug,
+# archived, and each bot's name, status, autonomy and heartbeat watcher.
+phase_crew_bots() {
+  kubeconfig
+  local pg
+  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "kagent's database pod not found"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' <<'SQL' | sed 's/^/  /'
+select 'crew ' || c.slug || ' (' || c.name || ', ' || c.id || ')' || case when c.archived then ' ARCHIVED' else '' end
+       || coalesce(E'\n' || string_agg('    ' || b.name || ' ' || b.id || ' ' || b.status || ' ' || b.autonomy
+          || ' watcher=' || coalesce(b.heartbeat->>'watcher', '-'), E'\n' order by b.name), '')
+  from workbench.crew c left join workbench.bot b on b.crew_id = c.id
+ group by c.id, c.slug, c.name, c.archived order by c.slug;
+SQL
+}
+
 # phase_vertex_models lists what this project can call on Vertex AI, from
 # the model gateway's pod and with its identity: Gemini, Claude, partner and
 # open models, and image models, each with its Model Garden entry, the
@@ -3546,6 +3562,7 @@ case ${1:-} in
   gitlab-ci-watcher-mr-list) phase_gitlab_ci_watcher_mrs ;;
   gitlab-ci-watcher-mr-close) CLEANUP=close phase_gitlab_ci_watcher_mrs ;;
   e2e-bot-show) phase_e2e_bots_show ;;
+  crew-bots) phase_crew_bots ;;
   e2e-bot-refresh) phase_e2e_bots_refresh ;;
   e2e-ci-watcher-pause) phase_e2e_ci_watcher_status paused "stop the CI fix loop from closed merge requests until closed and merged ones are ignored" ;;
   e2e-ci-watcher-resume) phase_e2e_ci_watcher_status active "turned back on after the loop fix" ;;
