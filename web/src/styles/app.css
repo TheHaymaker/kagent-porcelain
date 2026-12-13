@@ -1123,3 +1123,18 @@ a.tag-chip:hover { color: var(--accent-text); }
 /* A work item's merge request and the CI watcher's fixes on it (P1.21). */
 .inbox-mr { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
 dd .inbox-mr { margin: 0; }
+
+/* Made (P2.12): one table of what a person and their crews made. */
+.made-panel { margin-top: var(--space-3); }
+.made-table { min-width: 720px; }
+.made-table th[scope="row"] { font-weight: 400; }
+.made-name a { display: block; font-weight: 600; }
+.made-name .small, .made-reason { display: block; margin-top: 2px; }
+.made-actions { text-align: right; white-space: nowrap; }
+.made-actions > * + * { margin-left: var(--space-3); }
+.made-actions > a:not(.btn) { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); }
+.type-chip {
+  display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted);
+  font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
+}
