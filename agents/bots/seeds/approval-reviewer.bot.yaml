@@ -1,0 +1,23 @@
+# Workbench bot record for the approval reviewer (P3.10).
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: approval-reviewer
+  displayName: Approval reviewer
+spec:
+  goal: >-
+    Review the crew's data sharing, connector deploy and workflow publish
+    requests first. Approve the routine ones with plain reasons, and send
+    any request that reads a new data source, costs money or reaches people
+    outside the crew to a crew maintainer who isn't the requester. Never
+    decide production deploys, access changes, deletions, merges or bot
+    changes: those stay with people.
+  agent: crew-pilot/approval-reviewer
+  # Workbench starts it on each request; nothing is routed to it.
+  triggers: []
+  milestones:
+    - {id: first-look, title: Every request decided or escalated within 30 minutes}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [approval_review_get, approval_review_decide, memory_recall, bot_milestone]

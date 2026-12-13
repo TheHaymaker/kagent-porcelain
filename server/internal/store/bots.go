@@ -26,6 +26,8 @@ const (
 	RunSchedule  = "schedule"
 	RunHeartbeat = "heartbeat"
 	RunManual    = "manual"
+	// RunApproval is the approval reviewer started on a request (P3.10).
+	RunApproval = "approval"
 
 	RunRunning   = "running"
 	RunSucceeded = "succeeded"

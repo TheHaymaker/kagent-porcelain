@@ -1,15 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
-import { GoalStatus } from "@/gen/workbench/v1/work_pb";
+import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
+import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { PageHeader } from "@/ui/PageHeader";
 import { ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
+import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
 import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
+import { NewGoalDialog } from "@/work/NewGoal";
 import type { BoardScope } from "@/work/useBoard";
 
 type ScopeKind = "app" | "crew" | "goal";
@@ -29,6 +32,8 @@ export function WorkPage() {
   const { me } = useAuth();
   const kind: ScopeKind = search.get("crew") ? "crew" : search.get("goal") ? "goal" : "app";
   const id = search.get(kind) ?? "";
+  const toast = useToast();
+  const [creating, setCreating] = useState(false);
 
   const goals = useRpc(async (signal) => (await api.work.listGoals({ page: { pageSize: 200 } }, { signal })).goals, []);
   const apps = useRpc(async (signal) => (await api.apps.listApps({}, { signal })).apps, []);
@@ -55,6 +60,16 @@ export function WorkPage() {
   const goal = kind === "goal" && id ? goals.data?.find((g) => g.id === id) : undefined;
 
   const scope: BoardScope = kind === "app" ? { appId: id } : kind === "crew" ? { crewId: id } : { goalId: id };
+  // A goal opened on its own board still belongs to an app or a crew.
+  const formScope: BoardScope = goal ? { appId: goal.appId, crewId: goal.crewId } : scope;
+
+  // Show the board the new goal is on: its app's, its crew's, or its own.
+  const created = (g: Goal) => {
+    setCreating(false);
+    toast(`Goal “${g.title}” created`, "success");
+    goals.reload();
+    setSearch(g.appId ? { app: g.appId } : g.crewId ? { crew: g.crewId } : { goal: g.id });
+  };
 
   return (
     <div className="page page-wide">
@@ -62,7 +77,13 @@ export function WorkPage() {
       <PageHeader
         title={goal ? "This goal's board" : "Board"}
         description="Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+        actions={
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            New goal
+          </Button>
+        }
       />
+      <NewGoalDialog open={creating} onClose={() => setCreating(false)} onCreated={created} scope={formScope} apps={apps.data ?? []} crews={crews.data ?? []} />
       <div className="filters" role="search" aria-label="Choose a board">
         <Field label="Board for">
           {(fid) => (

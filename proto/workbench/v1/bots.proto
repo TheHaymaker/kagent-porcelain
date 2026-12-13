@@ -232,6 +232,8 @@ enum BotRunTrigger {
   BOT_RUN_TRIGGER_SCHEDULE = 2;
   BOT_RUN_TRIGGER_HEARTBEAT = 3;
   BOT_RUN_TRIGGER_MANUAL = 4;
+  // The approval reviewer, started on a request it reviews (P3.10).
+  BOT_RUN_TRIGGER_APPROVAL = 5;
 }
 
 enum BotRunOutcome {
