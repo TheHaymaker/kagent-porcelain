@@ -53,7 +53,7 @@ export class OpsWorld {
     return this.crewSource();
   }
   /** An integration's routing settings, as the integrations mock (mock/integrations.ts) holds them. */
-  integrationSource: (id: string) => { id: string; name: string; crewId: string; defaultBot: string } | undefined = () => undefined;
+  integrationSource: (id: string) => { id: string; name: string; crewId: string; defaultBot: string; kind?: number; baseUrl?: string; target?: string; appId?: string } | undefined = () => undefined;
   /** A crew's integrations' routing settings (mock/integrations.ts). */
   integrationsOf: (crewId: string) => { id: string; name: string; crewId: string; defaultBot: string }[] = () => [];
   /** A crew's tool grants and autonomy ceiling (mock/crews.ts). */

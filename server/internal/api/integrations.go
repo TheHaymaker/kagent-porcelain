@@ -72,7 +72,7 @@ func (p people) integrationOut(v integration.View) *wb.Integration {
 		CrewId: v.CrewID, DefaultBot: v.DefaultBot, HasCredential: v.Credential != nil, CredentialHint: v.CredentialHint,
 		WebhookMode: webhookModeToProto[v.WebhookMode], Status: st, StatusDetail: v.StatusDetail, WebhookUrl: v.WebhookURL,
 		LastDeliveryAt: tsp(v.LastDeliveryAt), CreatedBy: p.person(v.CreatedBy), CreatedAt: tsp(v.CreatedAt), UpdatedAt: tsp(v.UpdatedAt),
-		CanManage: v.CanManage, HandoffComments: v.HandoffComments, LabelFilter: v.LabelFilter}
+		CanManage: v.CanManage, HandoffComments: v.HandoffComments, LabelFilter: v.LabelFilter, AppId: v.AppID}
 }
 
 func (s *Server) integrationOut(ctx context.Context, v integration.View) *wb.Integration {

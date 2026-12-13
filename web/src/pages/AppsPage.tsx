@@ -1,48 +1,84 @@
-import { useState } from "react";
-import { Link } from "react-router";
-import { AppWindow, ExternalLink, Search } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { AppWindow, ExternalLink, GitBranch, Link2, Search } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
-import { EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
-import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { LinkProjectDialog } from "@/apps/LinkProjectDialog";
+import { changeTarget, filterMade, MADE_FILTERS, MADE_TYPE_LABEL, madeCounts, madeStatus, madeType, type MadeFilter } from "@/apps/made";
+import { useMyId } from "@/auth/AuthContext";
+import { AppOrigin, EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
+import { money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
+import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
+import { useToast } from "@/ui/Toast";
 
+const EMPTY_FILTER: Record<Exclude<MadeFilter, "all">, string> = {
+  app: "Nothing here is an app Workbench built.",
+  report: "Reports made in Workbench will be listed here. None are yet.",
+  connector: "Connectors made in Workbench will be listed here. None are yet.",
+  linked: "No linked repositories here. Link a project to bring one in.",
+};
+
+/** Made (P2.12): everything a person or their crews made, in one table. Apps only for now. */
 export function AppsPage() {
   const [scope, setScope] = useState<"mine" | "all">("mine");
+  // The type filter lives in the address (?type=linked), so a filtered Made can be linked to.
+  const [search, setSearch] = useSearchParams();
+  const filter = MADE_FILTERS.find((f) => f.id === search.get("type"))?.id ?? "all";
+  const setFilter = (id: MadeFilter) => setSearch(id === "all" ? {} : { type: id }, { replace: true });
   const [query, setQuery] = useState("");
+  const [linking, setLinking] = useState(false);
+  const navigate = useNavigate();
+  const toast = useToast();
+  const myId = useMyId();
   const apps = useRpc(
     async (signal) => (await api.apps.listApps({ mine: scope === "mine", query: query.trim() }, { signal })).apps,
     [scope, query],
   );
+  const counts = apps.data ? madeCounts(apps.data) : undefined;
   return (
     <div className="page">
-      <PageHeader title="Apps" description="Everything Workbench has built, where it runs, and what it costs." />
+      <PageHeader
+        title="Made"
+        description={
+          <>
+            What you and your crews made with Workbench, and the repositories your crews linked. Things shared for everyone to reuse are in the <Link to="/library">Library</Link>.
+          </>
+        }
+        actions={
+          <Button icon={<Link2 size={16} />} onClick={() => setLinking(true)}>
+            Link a project
+          </Button>
+        }
+      />
       <div className="toolbar">
         <Tabs
-          label="Which apps"
+          label="Whose"
           idPrefix="apps"
           value={scope}
           onChange={setScope}
           items={[
-            { key: "mine", label: "My apps" },
-            { key: "all", label: "All apps" },
+            { key: "mine", label: "Mine" },
+            { key: "all", label: "Everyone's" },
           ]}
         />
         <div className="search">
           <Search size={16} aria-hidden />
           <label htmlFor="app-search" className="sr-only">
-            Search apps
+            Search Made
           </label>
-          <input id="app-search" className="input" type="search" placeholder="Search apps" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input id="app-search" className="input" type="search" placeholder="Search Made" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
-      <div id="apps-panel" role="tabpanel" aria-labelledby={`apps-tab-${scope}`}>
+      <FilterPills label="Type" options={MADE_FILTERS.map((f) => ({ ...f, count: counts?.[f.id] }))} value={filter} onChange={setFilter} />
+      <div id="apps-panel" role="tabpanel" aria-labelledby={`apps-tab-${scope}`} className="made-panel">
         <States
           rpc={apps}
-          loading={<Skeleton shape="cards" count={4} label="Loading apps" />}
+          loading={<Skeleton shape="rows" count={4} label="Loading apps" />}
           errorTitle="Apps didn't load"
           isEmpty={(list) => list.length === 0}
           empty={
@@ -51,72 +87,100 @@ export function AppsPage() {
             </EmptyState>
           }
         >
-          {(list) => (
-            <ul className="card-grid">
-              {list.map((app) => (
-                <li key={app.id}>
-                  <AppTile app={app} />
-                </li>
-              ))}
-            </ul>
-          )}
+          {(list) => {
+            const rows = filterMade(list, filter);
+            if (rows.length === 0 && filter !== "all") {
+              return (
+                <EmptyState icon={<AppWindow size={22} />} title={`No ${MADE_FILTERS.find((f) => f.id === filter)!.label.toLowerCase()}`}>
+                  {EMPTY_FILTER[filter]}
+                </EmptyState>
+              );
+            }
+            return (
+              <div className="card table-wrap">
+                <table className="table made-table">
+                  <caption className="sr-only">Made</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Type</th>
+                      <th scope="col">Name and users</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Cost this month</th>
+                      <th scope="col">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((app) => (
+                      <MadeRow key={app.id} app={app} myId={myId} />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          }}
         </States>
       </div>
+      <LinkProjectDialog
+        open={linking}
+        onClose={() => setLinking(false)}
+        onLinked={(app) => {
+          setLinking(false);
+          toast(`${app.name} is linked.`, "success");
+          void navigate(`/made/${app.id}`);
+        }}
+      />
     </div>
   );
 }
 
-function AppTile({ app }: { app: App }) {
+function MadeRow({ app, myId }: { app: App; myId: string | undefined }) {
+  const linked = app.origin === AppOrigin.LINKED;
+  const status = madeStatus(app);
+  const change = changeTarget(app, myId);
   const preview = safeHttpsUrl(app.environments.find((e) => e.name === EnvironmentName.PREVIEW)?.url);
   const production = safeHttpsUrl(app.environments.find((e) => e.name === EnvironmentName.PRODUCTION)?.url);
+  const repository = linked ? safeHttpsUrl(app.repositoryUrl) : undefined;
   return (
-    <article className="card app-tile">
-      <div className="app-tile-head">
-        <span className="app-icon" aria-hidden>
-          {app.name.slice(0, 1).toUpperCase()}
+    <tr>
+      <td>
+        <span className={`type-chip type-chip-${madeType(app)}`}>{MADE_TYPE_LABEL[madeType(app)]}</span>
+      </td>
+      <th scope="row" className="made-name">
+        <Link to={`/made/${app.id}`}>{app.name}</Link>
+        <span className="muted small">
+          {linked ? `${app.crewName || "A crew"} · contact ${personName(app.owner)}` : `${personName(app.owner)} · updated ${relativeTime(app.updatedAt)}`}
         </span>
-        <div className="app-tile-title">
-          <h2>
-            <Link to={`/apps/${app.id}`} className="stretched">
-              {app.name}
-            </Link>
-          </h2>
-          <span className="muted small">
-            {personName(app.owner)} · updated {relativeTime(app.updatedAt)}
-          </span>
-        </div>
-        <Badge tone={APP_STATUS_TONE[app.status]}>{APP_STATUS_LABEL[app.status]}</Badge>
-      </div>
-      {app.description && <p className="app-tile-desc">{app.description}</p>}
-      <dl className="kv kv-row">
-        <div>
-          <dt>Cost this month</dt>
-          <dd>{money(app.costCentsMtd)}</dd>
-        </div>
-        {app.pendingApprovalId && (
-          <div>
-            <dt>Production</dt>
-            <dd>
-              <Badge tone="info">Waiting for approval</Badge>
-            </dd>
-          </div>
+      </th>
+      <td>
+        <Badge tone={status.tone}>{status.label}</Badge>
+        {status.reason && <span className="muted small made-reason">{status.reason}</span>}
+      </td>
+      <td>{linked ? <span className="muted">—</span> : money(app.costCentsMtd)}</td>
+      <td className="made-actions">
+        {preview && <Out href={preview}>Preview</Out>}
+        {production && <Out href={production}>Production</Out>}
+        {repository && (
+          <Out href={repository}>
+            <GitBranch size={14} aria-hidden /> Repository
+          </Out>
         )}
-      </dl>
-      <div className="app-tile-links">
-        {preview && (
-          <a href={preview} target="_blank" rel="noopener noreferrer" className="lift">
-            Preview <ExternalLink size={14} aria-hidden />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
+        {change && (
+          <Link to={change} className="btn btn-secondary btn-sm" aria-label={`Change something in ${app.name}`}>
+            Change something
+          </Link>
         )}
-        {production && (
-          <a href={production} target="_blank" rel="noopener noreferrer" className="lift">
-            Production <ExternalLink size={14} aria-hidden />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
-        )}
-        {!preview && !production && <span className="muted small">Not deployed yet</span>}
-      </div>
-    </article>
+      </td>
+    </tr>
+  );
+}
+
+function Out({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children} <ExternalLink size={14} aria-hidden />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
   );
 }

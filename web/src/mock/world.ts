@@ -2,7 +2,7 @@
  * The fixture world mock mode serves: people, conversations, apps, approvals,
  * audit, notifications, usage. Mutable, so actions in the app have effects.
  */
-import { create, type JsonObject } from "@bufbuild/protobuf";
+import { create, type JsonObject, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Role, TaskState, MessageSchema } from "@/gen/a2a_pb";
 import { RuntimeState } from "@/gen/kagent/api/v1/runtime_pb";
@@ -10,7 +10,7 @@ import { CheckpointState, type Checkpoint } from "@/gen/kagent/api/v1/checkpoint
 import type { Session, SessionShare } from "@/gen/kagent/api/v1/sessions_pb";
 import type { ScheduledRun } from "@/gen/kagent/api/v1/scheduled_runs_pb";
 import { ActionKind, ApprovalState, RememberScope, type Approval, type RememberedAnswer } from "@/gen/workbench/v1/approvals_pb";
-import { AppStatus, EnvironmentName, type App, type Deployment } from "@/gen/workbench/v1/apps_pb";
+import { AppOrigin, AppRoutingSchema, AppStatus, EnvironmentName, type App, type Deployment } from "@/gen/workbench/v1/apps_pb";
 import type { AuditEvent } from "@/gen/workbench/v1/audit_pb";
 import type { Person } from "@/gen/workbench/v1/common_pb";
 import { Channel, NotificationKind, type Notification, type Preference } from "@/gen/workbench/v1/notifications_pb";
@@ -61,6 +61,8 @@ export class World {
   approvals = new Map<string, Approval>();
   remembered: RememberedAnswer[] = [];
   apps = new Map<string, App>();
+  /** A linked app's routing file as last read (P5.16), by app id. */
+  appRouting = new Map<string, MessageInitShape<typeof AppRoutingSchema>>();
   deployments: Deployment[] = [];
   audit: AuditEvent[] = [];
   notifications: Notification[] = [];
@@ -221,6 +223,11 @@ export function makeApp(init: Partial<App> & { id: string; name: string }): App 
     createdAt: ago(60 * 24 * 10),
     updatedAt: ago(60),
     pendingApprovalId: "",
+    origin: AppOrigin.BUILT,
+    crewId: "",
+    crewName: "",
+    workItemCount: 0,
+    canManage: true,
     ...init,
   };
 }
