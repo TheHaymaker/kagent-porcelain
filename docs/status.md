@@ -101,7 +101,7 @@ build-mcp), and a read-only reviewer. The builder commits the plan as
 | 9 | Isolated computer per conversation | kagent + Substrate | kagent's; not exercised here |
 | 10 | Credentials out of transcript and sandbox | tool servers read secrets from files; production creds only in the server; egress injection in the agent pack | Built; untested on a cluster |
 | 11 | Native components on every surface | `catalogue/`, `server/internal/components`, `workbench_show`, web renderer | Built, tested; DataPart pass-through spike pending |
-| 12 | Reusable skills | `agents/skills` (six skills, OCI plugin) | Authored; not run |
+| 12 | Reusable skills | `agents/skills` (ten skills, OCI plugin) | Authored; not run |
 | 13 | Run on a schedule | kagent ScheduledRunService; web schedules screen; bot schedules recorded as `bot_run` | Built; run history for bot schedules (tested against a fake kagent), not for personal schedules |
 | 14 | Share a conversation | kagent session shares (`X-Share-Token`, which kagent reads natively); web share dialog | Built; tested in mock mode |
 | 15 | Spend limits | `server/internal/usage`, `UsageService`, gateway usage hook; LiteLLM budgets; crews as budget holders | Built, tested; gateway reporter `agents/model-gateway/workbench_usage.py` built, not run against a live LiteLLM |

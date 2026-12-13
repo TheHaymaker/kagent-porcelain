@@ -18,15 +18,20 @@ npm install          # .npmrc sets legacy-peer-deps (npm 10's peer resolver trip
 npm run dev          # http://localhost:5173 — public/config.json has mock: true, so no backend is needed
 npm run typecheck
 npm test             # vitest
-npm run lint
+npm run lint         # includes eslint-plugin-jsx-a11y
 npm run build        # dist/
+npm run test:e2e     # Playwright against the built app in mock mode (run `npm run build` first)
 npm run gen          # regenerate src/gen/workbench/v1 from ../proto (needs ~/go/bin/buf)
 ```
 
 Screenshots: `npm run build && npx vite preview --port 4173 &` then
 `node scripts/screenshots.cjs http://localhost:4173 docs/screenshots` (uses the machine's Playwright; drives the whole
-scripted conversation at desktop and phone widths, the work board, bots, work items and audit verify as a platform
+scripted conversation at desktop and phone widths, the Board, bots, the Inbox and audit verify as a platform
 engineer, then Crews, Lessons, the Library and the preview panel; `--ops-only` or `--crew-work` shoot only those).
+
+Browser tests (`e2e/`, `playwright.config.ts`) run in CI at desktop and phone sizes: the maker journey up to the
+production approval, a failed build, a stopped build, search, the phone menu, and an axe scan (WCAG 2.2 AA) of every
+page in Maker and Engineer mode. To see a failed build in mock mode, include `mock: fail this turn` in a message.
 
 ![Preview panel with the Verifier's run](docs/screenshots/desktop-conversation-preview.png)
 
@@ -60,7 +65,7 @@ chat client, HITL parsing, the A2UI store and renderer.
 The first message in a new conversation runs the full script:
 
 1. streamed reply, then an **`ask_user` question** (answered in chat, A2A `ask_user_response`);
-2. tool calls (scaffold, read, write, tests) in the Activity panel;
+2. tool calls (scaffold, read, write, tests) in the Steps panel (closed by default in Maker mode);
 3. a **Progress + DeployPreview** surface via the `workbench_show` tool result, updated by A2UI DataParts
    (`updateDataModel` percent, `updateComponents` step states);
 4. an **ordinary approval** (storage bucket) the requester *can* decide, with remember-scope choices;
@@ -130,7 +135,7 @@ Files lifted from kagent-dev/kagent `ui/` carry an Apache-2.0 NOTICE line at the
 | createSurface / updateComponents / updateDataModel / deleteSurface | `a2ui/store.ts` |
 | Three A2UI routes, de-duplicated by surfaceId | `a2ui/extract.ts`, `a2ui/store.ts`, `conversation/state.ts` (one timeline entry per surface) |
 | ApprovalCard from live approval; AppCard from GetApp; Button → SendAction | `a2ui/Renderer.tsx` |
-| Activity panel (collapsible; drawer on mobile), read/saved, args/results | `pages/conversation/ActivityPanel.tsx`, `lib/tools.ts` |
+| Steps panel (collapsible; drawer on mobile), read/saved, args/results | `pages/conversation/ActivityPanel.tsx`, `lib/tools.ts` |
 | Try again from here | `pages/conversation/tryAgain.ts` (ListCheckpoints → CreateCheckpoint if needed → ForkSession) |
 | Share (create, copy, list, revoke) | `pages/conversation/ShareDialog.tsx` |
 | Approvals inbox, three tabs, detail with calls/args/kind/reason | `pages/ApprovalsPage.tsx` |

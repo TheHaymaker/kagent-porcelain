@@ -74,8 +74,8 @@ async function run(kind) {
   } else {
     await page.locator(".timeline-scroll").evaluate((el) => (el.scrollTop = el.scrollHeight * 0.45));
     await shoot(page, `${kind}-conversation-surfaces`);
-    await page.locator(".convo-actions button", { hasText: "Activity" }).click();
-    await shoot(page, `${kind}-activity-drawer`);
+    await page.locator(".convo-actions button", { hasText: "Steps" }).click();
+    await shoot(page, `${kind}-steps-drawer`);
     await page.keyboard.press("Escape");
   }
 
@@ -88,7 +88,7 @@ async function run(kind) {
     await shoot(page, `${kind}-approval-detail`);
   }
 
-  await nav(page, kind, "Apps");
+  await nav(page, kind, "Made");
   await page.waitForSelector(".app-tile");
   await shoot(page, `${kind}-apps`);
   await page.getByRole("link", { name: "invoice-reminders" }).click();
@@ -213,7 +213,7 @@ async function runOps(kind) {
   await page.getByRole("heading", { name: "What do you want to build?" }).waitFor();
 
   // The work board for invoice-reminders: tasks in every column.
-  await nav(page, kind, "Work");
+  await nav(page, kind, "Board");
   await page.waitForSelector(".task-card");
   await shoot(page, `${kind}-work-board`);
   // A failed Verifier check with its screenshots and steps.
@@ -247,8 +247,8 @@ async function runOps(kind) {
   await shoot(page, `${kind}-bot-edit`);
   await page.keyboard.press("Escape");
 
-  await nav(page, kind, "Work items");
-  await page.waitForSelector("table tbody tr");
+  await nav(page, kind, "Inbox");
+  await page.waitForSelector(".inbox-list li");
   await shoot(page, `${kind}-work-items`);
   await page.getByRole("link", { name: "payments-api p95 latency above 800 ms" }).click();
   await page.getByText("Routing decisions").waitFor();
@@ -261,7 +261,7 @@ async function runOps(kind) {
   await shoot(page, `${kind}-audit-verify`);
 
   // The board where progress cards were: in the app and in its conversation.
-  await nav(page, kind, "Apps");
+  await nav(page, kind, "Made");
   await page.getByRole("link", { name: "invoice-reminders" }).click();
   await page.locator("#work-title").waitFor();
   await page.waitForSelector(".task-row");
@@ -289,7 +289,7 @@ async function runIntegrations(kind) {
   await page.goto(base + "/?as=requester");
   await page.getByRole("heading", { name: "What do you want to build?" }).waitFor();
   await nav(page, kind, "Integrations");
-  await page.waitForSelector("table tbody tr");
+  await page.getByText("data/pipelines").first().waitFor();
   await shoot(page, `${kind}-integrations`, true);
 
   const dialog = page.getByRole("dialog", { name: "Add integration" });

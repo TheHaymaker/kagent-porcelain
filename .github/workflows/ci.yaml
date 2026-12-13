@@ -36,6 +36,12 @@ jobs:
           push: false
       - name: Catalogue copy is current
         run: cmp catalogue/catalog.json server/internal/components/catalog.json
+      - name: Scaffold stylesheet copies are current
+        # Each web scaffold vendors scaffolds/_shared/workbench-app.css, so an
+        # app copied from it is self-contained.
+        run: |
+          cmp scaffolds/_shared/workbench-app.css scaffolds/python-fastapi-cloudrun/app/static/workbench-app.css
+          cmp scaffolds/_shared/workbench-app.css scaffolds/node-react-cloudrun/web/src/workbench-app.css
 
   server:
     name: Server
@@ -179,6 +185,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The maker journey and an accessibility scan of every page, in a real
+      # browser against the built app in mock mode.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-e2e-results
+          path: web/test-results
+          retention-days: 7
 
   scaffolds:
     name: Scaffold ${{ matrix.scaffold }}
