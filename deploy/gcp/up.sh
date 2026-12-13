@@ -1358,7 +1358,10 @@ for m in json.load(open(sys.argv[1]))["items"]:
     used = "used by %d agent template%s" % (n, "" if n == 1 else "s")
     if any(gw in u for u in urls):
         how = "through the gateway with key Secret %s, metered (%s)" % (spec.get("apiKeySecret", "?"), used)
-    elif (meta.get("labels") or {}).get("workbench.dev/metering") == "scripted":
+    elif (meta.get("labels") or {}).get("workbench.dev/metering") == "scripted" or any(
+            u.split("//", 1)[-1].startswith("workbench-mockllm.") for u in urls):
+        # deploy/smoke's scripted model, by its label or, applied before the
+        # label existed, by its in-cluster address.
         how = "scripted test model in the cluster, no provider: nothing to meter"
     elif n == 0:
         how = "calls the provider directly, not metered, but no agent template uses it"
