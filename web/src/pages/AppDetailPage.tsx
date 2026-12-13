@@ -7,7 +7,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useMyId } from "@/auth/AuthContext";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
-import { AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { AppOrigin, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, ENV_LABEL, fullTime, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -48,7 +48,9 @@ export function AppDetailPage() {
   if (!app.data) return <div className="page"><Loading label="Loading app" /></div>;
   const a = app.data;
   const preview = a.environments.find((e) => e.name === EnvironmentName.PREVIEW);
-  const canRequest = !!preview && !a.pendingApprovalId && a.status !== AppStatus.ARCHIVED;
+  // A linked project is not deployed by Workbench (ADR 0021 decision 10).
+  const linked = a.origin === AppOrigin.LINKED;
+  const canRequest = !linked && !!preview && !a.pendingApprovalId && a.status !== AppStatus.ARCHIVED;
 
   const request = async () => {
     setBusy(true);
@@ -82,7 +84,11 @@ export function AppDetailPage() {
           </div>
         </div>
         <div className="page-actions">
-          <Badge tone={APP_STATUS_TONE[a.status]}>{APP_STATUS_LABEL[a.status]}</Badge>
+          {linked && a.status !== AppStatus.ARCHIVED ? (
+            <Badge tone="info">Linked repo</Badge>
+          ) : (
+            <Badge tone={APP_STATUS_TONE[a.status]}>{APP_STATUS_LABEL[a.status]}</Badge>
+          )}
           {canRequest && (
             <Button variant="primary" icon={<Rocket size={16} />} onClick={() => setAskOpen(true)}>
               Request production
@@ -99,47 +105,70 @@ export function AppDetailPage() {
       )}
 
       <div className="detail-grid">
-        <section aria-labelledby="envs-title" className="section">
-          <h2 id="envs-title">Where it runs</h2>
-          {a.environments.length === 0 && <EmptyState title="Not deployed yet">The builder deploys a preview once the app is ready.</EmptyState>}
-          <ul className="env-list">
-            {a.environments.map((env) => {
-              const url = safeHttpsUrl(env.url);
-              return (
-                <li key={env.name} className="card env">
-                  <div className="env-head">
-                    <Badge tone={env.name === EnvironmentName.PRODUCTION ? "success" : "info"}>{ENV_LABEL[env.name]}</Badge>
-                    <span className="muted small">updated {relativeTime(env.updatedAt)}</span>
-                  </div>
-                  {url && (
-                    <a href={url} target="_blank" rel="noopener noreferrer" className="env-url">
-                      {url.replace(/^https:\/\//, "").replace(/\/$/, "")} <ExternalLink size={14} aria-hidden />
-                      <span className="sr-only"> (opens in a new tab)</span>
-                    </a>
-                  )}
-                  <p className="muted small">Version {env.revision}</p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+        {linked ? (
+          <section aria-labelledby="envs-title" className="section">
+            <h2 id="envs-title">Linked project</h2>
+            <p>
+              This is an existing project that {a.crewName ? <Link to={`/crews/${a.crewId}`}>{a.crewName}</Link> : "a crew"} linked. Its issues arrive in
+              the Inbox and its goals are on the board below. Workbench doesn't deploy it: the project's own pipeline does.
+            </p>
+            <p>
+              <Link to="/inbox" className="lift">
+                {a.workItemCount === 1 ? "1 item" : `${a.workItemCount} items`} in the Inbox
+              </Link>
+            </p>
+          </section>
+        ) : (
+          <section aria-labelledby="envs-title" className="section">
+            <h2 id="envs-title">Where it runs</h2>
+            {a.environments.length === 0 && <EmptyState title="Not deployed yet">The builder deploys a preview once the app is ready.</EmptyState>}
+            <ul className="env-list">
+              {a.environments.map((env) => {
+                const url = safeHttpsUrl(env.url);
+                return (
+                  <li key={env.name} className="card env">
+                    <div className="env-head">
+                      <Badge tone={env.name === EnvironmentName.PRODUCTION ? "success" : "info"}>{ENV_LABEL[env.name]}</Badge>
+                      <span className="muted small">updated {relativeTime(env.updatedAt)}</span>
+                    </div>
+                    {url && (
+                      <a href={url} target="_blank" rel="noopener noreferrer" className="env-url">
+                        {url.replace(/^https:\/\//, "").replace(/\/$/, "")} <ExternalLink size={14} aria-hidden />
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    )}
+                    <p className="muted small">Version {env.revision}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         <section aria-labelledby="about-title" className="section">
           <h2 id="about-title">About</h2>
           <dl className="kv">
+            {linked && (
+              <div>
+                <dt>Crew</dt>
+                <dd>{a.crewName || "—"}</dd>
+              </div>
+            )}
             <div>
-              <dt>Owner</dt>
+              <dt>{linked ? "Contact" : "Owner"}</dt>
               <dd>{personName(a.owner)}</dd>
             </div>
             <div>
               <dt>Cost this month</dt>
               <dd>{money(a.costCentsMtd)}</dd>
             </div>
+            {!linked && (
+              <div>
+                <dt>Started from</dt>
+                <dd>{a.scaffold || "—"}</dd>
+              </div>
+            )}
             <div>
-              <dt>Started from</dt>
-              <dd>{a.scaffold || "—"}</dd>
-            </div>
-            <div>
-              <dt>Created</dt>
+              <dt>{linked ? "Linked" : "Created"}</dt>
               <dd>{fullTime(a.createdAt)}</dd>
             </div>
           </dl>
@@ -173,44 +202,52 @@ export function AppDetailPage() {
             Open the full board
           </Link>
         </div>
-        <WorkBoard scope={{ appId: a.id }} compact emptyHint="When the builder plans changes to this app, each task and its check shows up here." />
+        <WorkBoard scope={{ appId: a.id }} compact
+          emptyHint={
+            linked
+              ? "When the crew sets a goal for this project, each task and its check shows up here."
+              : "When the builder plans changes to this app, each task and its check shows up here."
+          }
+        />
       </section>
 
-      <section aria-labelledby="deploys-title" className="section">
-        <h2 id="deploys-title">Deployment history</h2>
-        {deployments.error && <ErrorBanner message={deployments.error} onRetry={deployments.reload} />}
-        {deployments.data && deployments.data.length === 0 && <p className="muted">No deployments yet.</p>}
-        {deployments.data && deployments.data.length > 0 && (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">When</th>
-                  <th scope="col">Where</th>
-                  <th scope="col">Version</th>
-                  <th scope="col">By</th>
-                  <th scope="col">Approval</th>
-                </tr>
-              </thead>
-              <tbody>
-                {deployments.data.map((d) => (
-                  <tr key={d.id}>
-                    <td>{fullTime(d.createdAt)}</td>
-                    <td>
-                      <Badge tone={d.environment === EnvironmentName.PRODUCTION ? "success" : "info"}>{ENV_LABEL[d.environment]}</Badge>
-                    </td>
-                    <td>
-                      <code>{d.revision}</code>
-                    </td>
-                    <td>{personName(d.deployedBy)}</td>
-                    <td>{d.approvalId ? <Link to={`/approvals/${d.approvalId}`}>View</Link> : <span className="muted">—</span>}</td>
+      {!linked && (
+        <section aria-labelledby="deploys-title" className="section">
+          <h2 id="deploys-title">Deployment history</h2>
+          {deployments.error && <ErrorBanner message={deployments.error} onRetry={deployments.reload} />}
+          {deployments.data && deployments.data.length === 0 && <p className="muted">No deployments yet.</p>}
+          {deployments.data && deployments.data.length > 0 && (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Where</th>
+                    <th scope="col">Version</th>
+                    <th scope="col">By</th>
+                    <th scope="col">Approval</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {deployments.data.map((d) => (
+                    <tr key={d.id}>
+                      <td>{fullTime(d.createdAt)}</td>
+                      <td>
+                        <Badge tone={d.environment === EnvironmentName.PRODUCTION ? "success" : "info"}>{ENV_LABEL[d.environment]}</Badge>
+                      </td>
+                      <td>
+                        <code>{d.revision}</code>
+                      </td>
+                      <td>{personName(d.deployedBy)}</td>
+                      <td>{d.approvalId ? <Link to={`/approvals/${d.approvalId}`}>View</Link> : <span className="muted">—</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       <Dialog
         open={askOpen}

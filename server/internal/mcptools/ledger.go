@@ -143,13 +143,15 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 	if in.GoalID == "" {
 		// The same checks as the CreateGoal API: an app's goals are its
 		// owner's to set, and a crew's its members'.
-		var appID, crewID string
+		var appID, crewID, linkedCrew string
 		if in.AppID != "" {
 			app, err := t.requesterApp(ctx, c, in.AppID)
 			if err != nil {
 				return nil, PlanOutput{}, err
 			}
 			appID = app.ID
+			// A linked app's goals are its crew's (ADR 0021 decision 9).
+			linkedCrew = app.CrewID
 		}
 		if in.CrewID != "" {
 			cr, err := t.requesterCrew(ctx, c, in.CrewID)
@@ -157,6 +159,9 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 				return nil, PlanOutput{}, err
 			}
 			crewID = cr.ID
+		}
+		if linkedCrew != "" {
+			crewID = linkedCrew
 		}
 		all := specs(in.Tasks)
 		if len(in.Phases) > 0 {
@@ -366,11 +371,9 @@ func appsSentence(apps []store.App) string {
 // else's app is refused like any other; a miss lists what they do have.
 func (t *Tools) requesterApp(ctx context.Context, c identity.Caller, ref string) (store.App, error) {
 	ref = strings.TrimSpace(ref)
-	if app, err := t.Store.GetApp(ctx, ref); err == nil {
-		if app.OwnerID != c.CreatorID {
-			return app, fmt.Errorf("app %s belongs to someone else", ref)
-		}
-		return app, nil
+	if _, err := t.Store.GetApp(ctx, ref); err == nil {
+		// The requester's own app, or a linked app of a crew they are in.
+		return t.ownedApp(ctx, c, ref)
 	}
 	apps, err := t.requesterApps(ctx, c)
 	if err != nil {

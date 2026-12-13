@@ -25,6 +25,7 @@ const (
 	ApprovalEscalated     = "approval.escalated"
 	ApprovalReversed      = "approval.reversed"
 	AppRegistered         = "app.registered"
+	AppLinked             = "app.linked"
 	AppUpdated            = "app.updated"
 	AppArchived           = "app.archived"
 	AppDeployed           = "app.deployed"

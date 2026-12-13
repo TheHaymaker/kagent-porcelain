@@ -25,6 +25,7 @@ const (
 	AppService_ArchiveApp_FullMethodName       = "/workbench.v1.AppService/ArchiveApp"
 	AppService_ListDeployments_FullMethodName  = "/workbench.v1.AppService/ListDeployments"
 	AppService_RequestPromotion_FullMethodName = "/workbench.v1.AppService/RequestPromotion"
+	AppService_LinkApp_FullMethodName          = "/workbench.v1.AppService/LinkApp"
 )
 
 // AppServiceClient is the client API for AppService service.
@@ -43,6 +44,12 @@ type AppServiceClient interface {
 	// creates an approval of kind production deploy; the promotion runs when an
 	// eligible approver allows it.
 	RequestPromotion(ctx context.Context, in *RequestPromotionRequest, opts ...grpc.CallOption) (*RequestPromotionResponse, error)
+	// LinkApp makes an existing project an app (ADR 0020 section 5): the
+	// GitLab project behind an integration, owned by that integration's crew
+	// with one named contact. Workbench gives a linked app an inbox and a
+	// board and never deploys it. Only the crew's maintainers and platform
+	// engineers may link.
+	LinkApp(ctx context.Context, in *LinkAppRequest, opts ...grpc.CallOption) (*LinkAppResponse, error)
 }
 
 type appServiceClient struct {
@@ -113,6 +120,16 @@ func (c *appServiceClient) RequestPromotion(ctx context.Context, in *RequestProm
 	return out, nil
 }
 
+func (c *appServiceClient) LinkApp(ctx context.Context, in *LinkAppRequest, opts ...grpc.CallOption) (*LinkAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LinkAppResponse)
+	err := c.cc.Invoke(ctx, AppService_LinkApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AppServiceServer is the server API for AppService service.
 // All implementations must embed UnimplementedAppServiceServer
 // for forward compatibility.
@@ -129,6 +146,12 @@ type AppServiceServer interface {
 	// creates an approval of kind production deploy; the promotion runs when an
 	// eligible approver allows it.
 	RequestPromotion(context.Context, *RequestPromotionRequest) (*RequestPromotionResponse, error)
+	// LinkApp makes an existing project an app (ADR 0020 section 5): the
+	// GitLab project behind an integration, owned by that integration's crew
+	// with one named contact. Workbench gives a linked app an inbox and a
+	// board and never deploys it. Only the crew's maintainers and platform
+	// engineers may link.
+	LinkApp(context.Context, *LinkAppRequest) (*LinkAppResponse, error)
 	mustEmbedUnimplementedAppServiceServer()
 }
 
@@ -156,6 +179,9 @@ func (UnimplementedAppServiceServer) ListDeployments(context.Context, *ListDeplo
 }
 func (UnimplementedAppServiceServer) RequestPromotion(context.Context, *RequestPromotionRequest) (*RequestPromotionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RequestPromotion not implemented")
+}
+func (UnimplementedAppServiceServer) LinkApp(context.Context, *LinkAppRequest) (*LinkAppResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LinkApp not implemented")
 }
 func (UnimplementedAppServiceServer) mustEmbedUnimplementedAppServiceServer() {}
 func (UnimplementedAppServiceServer) testEmbeddedByValue()                    {}
@@ -286,6 +312,24 @@ func _AppService_RequestPromotion_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AppService_LinkApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LinkAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).LinkApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_LinkApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).LinkApp(ctx, req.(*LinkAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AppService_ServiceDesc is the grpc.ServiceDesc for AppService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -316,6 +360,10 @@ var AppService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RequestPromotion",
 			Handler:    _AppService_RequestPromotion_Handler,
+		},
+		{
+			MethodName: "LinkApp",
+			Handler:    _AppService_LinkApp_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
