@@ -33,6 +33,9 @@ const (
 	ComponentShown        = "component.shown"
 	ComponentAction       = "component.action"
 	ChainBroken           = "audit.chain_broken"
+	CrewSecretSet         = "crew_secret.set"
+	CrewSecretReplaced    = "crew_secret.replaced"
+	CrewSecretForgotten   = "crew_secret.forgotten"
 )
 
 // Recorder appends audit events. A failure to record is logged loudly but does

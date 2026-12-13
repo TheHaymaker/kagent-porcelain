@@ -1121,3 +1121,9 @@ a.tag-chip:hover { color: var(--accent-text); }
 /* A work item's merge request and the CI watcher's fixes on it (P1.21). */
 .inbox-mr { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
 dd .inbox-mr { margin: 0; }
+
+/* A crew's secrets and the form that stores one (P4.4). */
+.secret-form { display: grid; gap: var(--space-4); }
+.secret-hidden { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); white-space: nowrap; }
+.secrets-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.secrets-table .row-actions { justify-content: flex-end; }

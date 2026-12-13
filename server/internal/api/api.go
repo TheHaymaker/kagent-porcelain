@@ -71,6 +71,7 @@ type Server struct {
 	wb.UnimplementedPreferenceServiceServer
 	wb.UnimplementedSearchServiceServer
 	wb.UnimplementedFleetGraphServiceServer
+	wb.UnimplementedCrewSecretServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -107,6 +108,8 @@ type Server struct {
 	// Integrations connects sources from inside the app (ADR 0017); nil
 	// leaves IntegrationService unimplemented.
 	Integrations *integration.Service
+	// Secrets encrypts crew secrets (P4.4); nil refuses storing one.
+	Secrets *integration.Sealer
 	// Schedules changes kagent scheduled runs and audits each change; nil
 	// leaves ScheduleService unimplemented.
 	Schedules *schedule.Service
@@ -142,6 +145,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterPreferenceServiceServer(r, s)
 	wb.RegisterSearchServiceServer(r, s)
 	wb.RegisterFleetGraphServiceServer(r, s)
+	wb.RegisterCrewSecretServiceServer(r, s)
 	wb.RegisterSettingsServiceServer(r, s)
 }
 
@@ -154,7 +158,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
-		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc,
+		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc, wb.CrewSecretService_ServiceDesc,
 		wb.SettingsService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
