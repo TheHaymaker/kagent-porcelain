@@ -96,8 +96,9 @@ func TestSeedDefaultCrews(t *testing.T) {
 	}
 }
 
-// A Platform crew made by hand gets the default bots it never had; its
-// own bot and settings are kept.
+// A Platform crew made by hand gets the default bots it never had, paused
+// for a person to turn on; its own bot and settings are kept, and seeding
+// again changes nothing.
 func TestSeedFillsAnExistingPlatformCrew(t *testing.T) {
 	w := newCreateWorld(t)
 	ctx := context.Background()
@@ -115,6 +116,15 @@ func TestSeedFillsAnExistingPlatformCrew(t *testing.T) {
 	if err != nil || res.NewCrew || res.Crew.ID != c.ID ||
 		!slices.Equal(res.Bots, []string{"implementer", "mr-reviewer", "ci-watcher", "dependency-maintainer", "docs-writer", "oncall-investigator"}) {
 		t.Fatalf("%+v %v", res, err)
+	}
+	added, _ := w.s.ListBots(ctx, store.BotFilter{CrewID: c.ID}, store.Page{Size: 20})
+	for _, b := range added {
+		if b.Name != "triage" && b.Status != store.BotPaused {
+			t.Errorf("%s added to an existing crew is %s, not paused", b.Name, b.Status)
+		}
+	}
+	if again, err := w.srv.Missing.Seed(ctx); err != nil || len(again.Bots) != 0 || len(again.Skipped) != 0 {
+		t.Fatalf("seeded twice: %+v %v", again, err)
 	}
 	got, _ := w.s.GetCrew(ctx, c.ID)
 	triage, _ := w.s.FindBot(ctx, c.ID, "triage")
