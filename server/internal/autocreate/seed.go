@@ -32,6 +32,9 @@ type CrewTemplate struct {
 	Title       string       `json:"title"`
 	Description string       `json:"description,omitempty"`
 	Bots        []DefaultBot `json:"bots"`
+	// DefaultBot, when set, becomes the default bot of the crew's GitLab
+	// and Jira integrations that have none.
+	DefaultBot string `json:"defaultBot,omitempty"`
 }
 
 // Template returns the crew template of that name.
@@ -56,6 +59,9 @@ type DefaultCrew struct {
 type DefaultBot struct {
 	Name     string `json:"name"`
 	Autonomy string `json:"autonomy,omitempty"`
+	// IfAlertSource, in a crew template, makes the bot only for a crew with
+	// an alert integration (Cloud Monitoring or Grafana).
+	IfAlertSource bool `json:"ifAlertSource,omitempty"`
 }
 
 // ParseDefaults reads and checks a defaults file: every bot has a template
@@ -85,6 +91,9 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 		}
 		names[t.Name] = true
 		problems = append(problems, botProblems(where, t.Bots)...)
+		if t.DefaultBot != "" && !slices.ContainsFunc(t.Bots, func(b DefaultBot) bool { return b.Name == t.DefaultBot && !b.IfAlertSource }) {
+			problems = append(problems, fmt.Sprintf("%s: default bot %s is not one of its bots", where, t.DefaultBot))
+		}
 	}
 	if len(problems) > 0 {
 		return d, fmt.Errorf("default crews: %s", strings.Join(problems, "; "))
@@ -125,7 +134,7 @@ func platformBots() []PlatformBot {
 	}
 	out := make([]PlatformBot, 0, len(d.Platform.Bots))
 	for _, b := range d.Platform.Bots {
-		out = append(out, PlatformBot(b))
+		out = append(out, PlatformBot{Name: b.Name, Autonomy: b.Autonomy})
 	}
 	return out
 }

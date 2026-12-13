@@ -131,3 +131,16 @@ describe("New crew from a template (P1.25)", () => {
     await expect(api.crews.createCrew({ slug: "other", name: "Other", template: "nope" })).rejects.toThrow(/no crew template/);
   });
 });
+
+describe("mock crew presets (P5.6)", () => {
+  it("applies the Software factory once; applying it again changes nothing", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    const { templates } = await api.crews.listCrewTemplates({});
+    expect(templates.find((t) => t.name === "factory")).toMatchObject({ title: "Software factory", defaultBot: "triage", ifAlertSource: ["oncall-investigator"] });
+    const first = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
+    expect(first.bots).toContain("triage");
+    const again = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
+    expect(again.bots).toEqual([]);
+  });
+});

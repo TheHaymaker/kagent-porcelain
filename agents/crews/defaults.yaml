@@ -7,7 +7,7 @@
 #
 # The server keeps an embedded copy in server/internal/autocreate/defaults;
 # its tests fail when the two differ. Bump version with every change.
-version: 2
+version: 3
 
 # The engineers' shared Platform crew, owned by the platform engineers'
 # directory groups (authorization.platformGroups).
@@ -31,10 +31,15 @@ platform:
       autonomy: suggest
     - name: oncall-investigator
 
-# Crew templates a platform engineer starts a team's crew from, in one step
-# on the New crew form. The crew is made like any other; then its bots are
-# made from their templates, at most at the crew's autonomy ceiling, with
-# the tools they need granted.
+# Crew templates (and presets) a platform engineer starts a team's crew
+# from, in one step on the New crew form, or applies to a crew that exists.
+# The crew is made like any other; then each bot it does not have is made
+# from its template, at most at the crew's autonomy ceiling, with the tools
+# it needs granted. Bots it has are left as they are, so applying a
+# template twice changes nothing. defaultBot becomes the default bot of the
+# crew's GitLab and Jira integrations that have none. A bot with
+# ifAlertSource is made only when the crew has an alert integration (Cloud
+# Monitoring or Grafana).
 templates:
   - name: team
     title: Team crew
@@ -47,3 +52,23 @@ templates:
       - name: ci-watcher
       - name: docs-writer
         autonomy: suggest
+  # The software factory preset (P5.6, ADR 0021): the dial defaults are
+  # draft for the bots that change code and suggest for the Docs writer.
+  - name: factory
+    title: Software factory
+    description: Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer reports.
+    defaultBot: triage
+    bots:
+      - name: triage
+      - name: implementer
+        autonomy: draft
+      - name: docs-writer
+        autonomy: suggest
+      - name: mr-reviewer
+      - name: ci-watcher
+        autonomy: draft
+      # Made report-only, as everywhere Workbench creates it.
+      - name: dependency-maintainer
+        autonomy: suggest
+      - name: oncall-investigator
+        ifAlertSource: true
