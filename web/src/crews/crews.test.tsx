@@ -98,6 +98,35 @@ describe("CrewDetailPage", () => {
     expect(await screen.findByRole("button", { name: "Change budget" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change tools" })).toBeInTheDocument();
   });
+
+  it("lets a platform engineer duplicate a crew without its secrets or history (P1.27)", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finance", "/crews/:crewId");
+    fireEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Duplicate Finance Systems" });
+    expect(within(dialog).getByText(/Leaves out: Secrets, tokens, the model gateway key/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Finance Two" } });
+    fireEvent.change(within(dialog).getByLabelText("Short name"), { target: { value: "finance-two" } });
+    fireEvent.click(within(dialog).getByLabelText("Copy the members too"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Duplicate" }));
+    const done = await screen.findByRole("dialog", { name: "Finance Two is ready" });
+    expect(within(done).getByRole("link", { name: "Open Finance Two" })).toHaveAttribute("href", "/crews/crew_finance_two");
+    const src = await api.crews.getCrew({ id: "crew_finance" });
+    const copy = await api.crews.getCrew({ id: "crew_finance_two" });
+    expect(copy.crew?.monthlyBudgetCents).toBe(src.crew?.monthlyBudgetCents);
+    expect(copy.grants).toEqual(src.grants);
+    expect(copy.members.map((m) => m.subject).sort()).toEqual(src.members.map((m) => m.subject).sort());
+    expect((await api.crews.listCrewSessions({ crewId: "crew_finance_two" })).sessions).toEqual([]);
+  });
+
+  it("does not offer Duplicate to a maintainer", async () => {
+    useMockWorld();
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finance", "/crews/:crewId");
+    expect(await screen.findByRole("heading", { name: "Finance Systems" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+    await expect(api.crews.duplicateCrew({ id: "crew_finance", slug: "x-copy", name: "X" })).rejects.toThrow(/platform/);
+  });
 });
 
 describe("mock crew service", () => {

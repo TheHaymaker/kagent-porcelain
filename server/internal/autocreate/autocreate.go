@@ -26,6 +26,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -92,6 +93,9 @@ type Service struct {
 	// PlatformGroups are the platform engineers' directory groups: the
 	// Platform crew's maintainers.
 	PlatformGroups []string
+	// Rules returns the routing rules in force, so Duplicate can say which
+	// rules name the crew it copies; nil leaves them out.
+	Rules func() *ingest.Rules
 	// BudgetCents is a created crew's monthly budget (config
 	// crews.createdCrewBudgetCents, default $20).
 	BudgetCents int64

@@ -67,6 +67,19 @@ service CrewService {
   // current rules and started. An unknown template is refused with
   // FAILED_PRECONDITION.
   rpc CreateMissing(CreateMissingRequest) returns (CreateMissingResponse);
+
+  // DuplicateCrew makes a new crew from an existing one (P1.27). It copies
+  // the crew's bots (with their autonomy, caps and on/off state), its tool
+  // grants, autonomy ceiling and budget, and its integrations' routing
+  // settings (default bot, label filter, handoff comments), and, when
+  // include_members is set, its members. It leaves out secrets, tokens,
+  // gateway keys, integrations' credentials and all history (work items,
+  // sessions, runs, audit). A copied integration waits, turned off, until
+  // someone adds a credential. The copy is provisioned like a new crew
+  // (namespace, key, crew credentials). Routing rules live in Git, so rules
+  // naming the source crew are listed in not_copied. Platform engineers
+  // only, as for CreateCrew.
+  rpc DuplicateCrew(DuplicateCrewRequest) returns (DuplicateCrewResponse);
 }
 
 enum CrewRole {
@@ -383,4 +396,26 @@ message CreateMissingResponse {
   repeated string steps = 5;
   // The work item, routed and started again; unset without work_item_id.
   WorkItem item = 6;
+}
+
+message DuplicateCrewRequest {
+  // The crew to copy.
+  string id = 1;
+  // The copy's slug and name.
+  string slug = 2;
+  string name = 3;
+  // Copy the crew's members too; otherwise the caller is its only maintainer.
+  bool include_members = 4;
+}
+
+message DuplicateCrewResponse {
+  Crew crew = 1;
+  // The bots copied, by name.
+  repeated string bots = 2;
+  // The integrations copied, by name; each waits for a credential.
+  repeated string integrations = 3;
+  // What was not copied, each with why, such as a routing rule in Git.
+  repeated string not_copied = 4;
+  // The copy's provisioning steps.
+  repeated string steps = 5;
 }

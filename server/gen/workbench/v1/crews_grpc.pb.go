@@ -37,6 +37,7 @@ const (
 	CrewService_ListCrewSessions_FullMethodName       = "/workbench.v1.CrewService/ListCrewSessions"
 	CrewService_SteerCrewSession_FullMethodName       = "/workbench.v1.CrewService/SteerCrewSession"
 	CrewService_CreateMissing_FullMethodName          = "/workbench.v1.CrewService/CreateMissing"
+	CrewService_DuplicateCrew_FullMethodName          = "/workbench.v1.CrewService/DuplicateCrew"
 )
 
 // CrewServiceClient is the client API for CrewService service.
@@ -96,6 +97,18 @@ type CrewServiceClient interface {
 	// current rules and started. An unknown template is refused with
 	// FAILED_PRECONDITION.
 	CreateMissing(ctx context.Context, in *CreateMissingRequest, opts ...grpc.CallOption) (*CreateMissingResponse, error)
+	// DuplicateCrew makes a new crew from an existing one (P1.27). It copies
+	// the crew's bots (with their autonomy, caps and on/off state), its tool
+	// grants, autonomy ceiling and budget, and its integrations' routing
+	// settings (default bot, label filter, handoff comments), and, when
+	// include_members is set, its members. It leaves out secrets, tokens,
+	// gateway keys, integrations' credentials and all history (work items,
+	// sessions, runs, audit). A copied integration waits, turned off, until
+	// someone adds a credential. The copy is provisioned like a new crew
+	// (namespace, key, crew credentials). Routing rules live in Git, so rules
+	// naming the source crew are listed in not_copied. Platform engineers
+	// only, as for CreateCrew.
+	DuplicateCrew(ctx context.Context, in *DuplicateCrewRequest, opts ...grpc.CallOption) (*DuplicateCrewResponse, error)
 }
 
 type crewServiceClient struct {
@@ -286,6 +299,16 @@ func (c *crewServiceClient) CreateMissing(ctx context.Context, in *CreateMissing
 	return out, nil
 }
 
+func (c *crewServiceClient) DuplicateCrew(ctx context.Context, in *DuplicateCrewRequest, opts ...grpc.CallOption) (*DuplicateCrewResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DuplicateCrewResponse)
+	err := c.cc.Invoke(ctx, CrewService_DuplicateCrew_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // CrewServiceServer is the server API for CrewService service.
 // All implementations must embed UnimplementedCrewServiceServer
 // for forward compatibility.
@@ -343,6 +366,18 @@ type CrewServiceServer interface {
 	// current rules and started. An unknown template is refused with
 	// FAILED_PRECONDITION.
 	CreateMissing(context.Context, *CreateMissingRequest) (*CreateMissingResponse, error)
+	// DuplicateCrew makes a new crew from an existing one (P1.27). It copies
+	// the crew's bots (with their autonomy, caps and on/off state), its tool
+	// grants, autonomy ceiling and budget, and its integrations' routing
+	// settings (default bot, label filter, handoff comments), and, when
+	// include_members is set, its members. It leaves out secrets, tokens,
+	// gateway keys, integrations' credentials and all history (work items,
+	// sessions, runs, audit). A copied integration waits, turned off, until
+	// someone adds a credential. The copy is provisioned like a new crew
+	// (namespace, key, crew credentials). Routing rules live in Git, so rules
+	// naming the source crew are listed in not_copied. Platform engineers
+	// only, as for CreateCrew.
+	DuplicateCrew(context.Context, *DuplicateCrewRequest) (*DuplicateCrewResponse, error)
 	mustEmbedUnimplementedCrewServiceServer()
 }
 
@@ -406,6 +441,9 @@ func (UnimplementedCrewServiceServer) SteerCrewSession(context.Context, *SteerCr
 }
 func (UnimplementedCrewServiceServer) CreateMissing(context.Context, *CreateMissingRequest) (*CreateMissingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CreateMissing not implemented")
+}
+func (UnimplementedCrewServiceServer) DuplicateCrew(context.Context, *DuplicateCrewRequest) (*DuplicateCrewResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DuplicateCrew not implemented")
 }
 func (UnimplementedCrewServiceServer) mustEmbedUnimplementedCrewServiceServer() {}
 func (UnimplementedCrewServiceServer) testEmbeddedByValue()                     {}
@@ -752,6 +790,24 @@ func _CrewService_CreateMissing_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _CrewService_DuplicateCrew_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DuplicateCrewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CrewServiceServer).DuplicateCrew(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CrewService_DuplicateCrew_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CrewServiceServer).DuplicateCrew(ctx, req.(*DuplicateCrewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // CrewService_ServiceDesc is the grpc.ServiceDesc for CrewService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -830,6 +886,10 @@ var CrewService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CreateMissing",
 			Handler:    _CrewService_CreateMissing_Handler,
+		},
+		{
+			MethodName: "DuplicateCrew",
+			Handler:    _CrewService_DuplicateCrew_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
