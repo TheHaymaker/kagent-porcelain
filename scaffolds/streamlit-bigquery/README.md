@@ -24,7 +24,7 @@ make lint
 | `app/data.py` | `QueryRunner`: read-only check, dry run, `maximum_bytes_billed`, labels, parameters |
 | `app/identity.py` | Signed-in user from IAP headers (`st.context.headers`); JWT verification with `IAP_AUDIENCE` |
 | `app/logging_config.py` | JSON lines for Cloud Logging |
-| `.streamlit/config.toml` | Headless server, XSRF on, usage stats off, error details hidden |
+| `.streamlit/config.toml` | Headless server, XSRF on, usage stats off, error details hidden; `[theme]` gives the Workbench look in light and dark |
 | `tests/` | pytest + Streamlit `AppTest` |
 | `Dockerfile`, `.gitlab-ci.yml`, `IAM.md`, `scaffold.yaml` | Build, CI (no deploy), permissions, golden-path manifest |
 
