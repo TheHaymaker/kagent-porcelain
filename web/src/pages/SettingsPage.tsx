@@ -11,7 +11,7 @@ import { humanToolName } from "@/lib/tools";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 
 const KINDS: { kind: NotificationKind; label: string }[] = [
@@ -60,35 +60,42 @@ function Identities() {
     <section className="section card" aria-labelledby="ids-title">
       <h2 id="ids-title">Linked accounts</h2>
       <p className="muted">Accounts that act as you in Workbench — for example in Microsoft Teams or on your phone. To link one, sign in to Workbench from that app.</p>
-      {list.error && <ErrorBanner message={list.error} onRetry={list.reload} />}
-      {list.loading && !list.data && <Skeleton lines={2} />}
-      {list.data?.length === 0 && <p className="muted small">No linked accounts.</p>}
-      <ul className="list compact">
-        {list.data?.map((id) => (
-          <li key={`${id.issuer}/${id.subject}`} className="list-row static">
-            <Link2 size={16} className="muted" aria-hidden />
-            <span className="list-main">
-              <span className="list-title">{id.displayHint || id.issuer}</span>
-              <span className="list-sub">Linked {fullTime(id.linkedAt)}</span>
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<Trash2 size={16} />}
-              onClick={async () => {
-                try {
-                  await api.identity.unlinkIdentity({ issuer: id.issuer, subject: id.subject });
-                  list.reload();
-                } catch (err) {
-                  toast(friendlyError(err), "danger");
-                }
-              }}
-            >
-              Unlink
-            </Button>
-          </li>
-        ))}
-      </ul>
+      <States
+        rpc={list}
+        loading={<Skeleton lines={2} label="Loading linked accounts" />}
+        errorTitle="Linked accounts didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={<p className="muted small">No linked accounts.</p>}
+      >
+        {(items) => (
+          <ul className="list compact">
+            {items.map((id) => (
+              <li key={`${id.issuer}/${id.subject}`} className="list-row static">
+                <Link2 size={16} className="muted" aria-hidden />
+                <span className="list-main">
+                  <span className="list-title">{id.displayHint || id.issuer}</span>
+                  <span className="list-sub">Linked {fullTime(id.linkedAt)}</span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={<Trash2 size={16} />}
+                  onClick={async () => {
+                    try {
+                      await api.identity.unlinkIdentity({ issuer: id.issuer, subject: id.subject });
+                      list.reload();
+                    } catch (err) {
+                      toast(friendlyError(err), "danger");
+                    }
+                  }}
+                >
+                  Unlink
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </States>
     </section>
   );
 }
@@ -100,36 +107,44 @@ function Remembered() {
     <section className="section card" aria-labelledby="rem-title">
       <h2 id="rem-title">Remembered answers</h2>
       <p className="muted">When you tell an agent “don't ask again”, it's kept here. Forget one and you'll be asked next time.</p>
-      {list.error && <ErrorBanner message={list.error} onRetry={list.reload} />}
-      {list.data?.length === 0 && <EmptyState title="Nothing remembered" />}
-      <ul className="list compact">
-        {list.data?.map((a) => (
-          <li key={a.id} className="list-row static">
-            <span className="list-main">
-              <span className="list-title">
-                {a.approved ? "Allow" : "Refuse"} “{humanToolName(a.toolName)}”
-              </span>
-              <span className="list-sub">
-                {REMEMBER_LABEL[a.scope]} · {fullTime(a.createdAt)}
-              </span>
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={async () => {
-                try {
-                  await api.approvals.forgetRememberedAnswer({ id: a.id });
-                  list.reload();
-                } catch (err) {
-                  toast(friendlyError(err), "danger");
-                }
-              }}
-            >
-              Forget
-            </Button>
-          </li>
-        ))}
-      </ul>
+      <States
+        rpc={list}
+        loading={<Skeleton lines={2} label="Loading remembered answers" />}
+        errorTitle="Remembered answers didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={<EmptyState title="Nothing remembered" />}
+      >
+        {(items) => (
+          <ul className="list compact">
+            {items.map((a) => (
+              <li key={a.id} className="list-row static">
+                <span className="list-main">
+                  <span className="list-title">
+                    {a.approved ? "Allow" : "Refuse"} “{humanToolName(a.toolName)}”
+                  </span>
+                  <span className="list-sub">
+                    {REMEMBER_LABEL[a.scope]} · {fullTime(a.createdAt)}
+                  </span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    try {
+                      await api.approvals.forgetRememberedAnswer({ id: a.id });
+                      list.reload();
+                    } catch (err) {
+                      toast(friendlyError(err), "danger");
+                    }
+                  }}
+                >
+                  Forget
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </States>
     </section>
   );
 }
@@ -169,44 +184,50 @@ function Preferences() {
   return (
     <section className="section card" aria-labelledby="prefs-title">
       <h2 id="prefs-title">Notifications</h2>
-      {prefs.error && <ErrorBanner message={prefs.error} onRetry={prefs.reload} />}
-      <div className="table-wrap">
-        <table className="table prefs">
-          <caption className="sr-only">Where to tell you about each kind of event</caption>
-          <thead>
-            <tr>
-              <th scope="col">Tell me when…</th>
-              {CHANNELS.map((c) => (
-                <th key={c.channel} scope="col">
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {KINDS.map(({ kind, label }) => (
-              <tr key={kind}>
-                <th scope="row">{label}</th>
-                {CHANNELS.map((c) => (
-                  <td key={c.channel}>
-                    <input
-                      type="checkbox"
-                      aria-label={`${label}: ${c.label}`}
-                      checked={draft.get(kind)?.has(c.channel) ?? false}
-                      onChange={() => toggle(kind, c.channel)}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div>
-        <Button variant="primary" busy={saving} onClick={() => void save()}>
-          Save
-        </Button>
-      </div>
+      {/* Not drawn until loaded: an unticked table could be saved over the real settings. */}
+      <States rpc={prefs} loading={<Skeleton lines={4} label="Loading notification settings" />} errorTitle="Notification settings didn't load">
+        {() => (
+          <>
+            <div className="table-wrap">
+              <table className="table prefs">
+                <caption className="sr-only">Where to tell you about each kind of event</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tell me when…</th>
+                    {CHANNELS.map((c) => (
+                      <th key={c.channel} scope="col">
+                        {c.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {KINDS.map(({ kind, label }) => (
+                    <tr key={kind}>
+                      <th scope="row">{label}</th>
+                      {CHANNELS.map((c) => (
+                        <td key={c.channel}>
+                          <input
+                            type="checkbox"
+                            aria-label={`${label}: ${c.label}`}
+                            checked={draft.get(kind)?.has(c.channel) ?? false}
+                            onChange={() => toggle(kind, c.channel)}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div>
+              <Button variant="primary" busy={saving} onClick={() => void save()}>
+                Save
+              </Button>
+            </div>
+          </>
+        )}
+      </States>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderMockPage } from "@/test/render";
 import { DOWN, useMockWorldWhere } from "@/test/states";
+import { SettingsPage } from "./SettingsPage";
 import { SchedulesPage } from "./SchedulesPage";
 import { LessonsPage } from "./LessonsPage";
 import { LibraryPage } from "./library/LibraryPage";
@@ -37,6 +38,7 @@ const SCREENS: Screen[] = [
   { name: "Library", ui: () => <LibraryPage />, path: "/library", reads: ["ListLibraryEntries"], loading: "Loading the Library", errorTitle: "The Library didn't load", empty: "Nothing here yet" },
   { name: "Lessons", ui: () => <LessonsPage />, path: "/lessons", reads: ["ListLessons"], loading: "Loading lessons", errorTitle: "Lessons didn't load", empty: "No lessons here" },
   { name: "Schedules", ui: () => <SchedulesPage />, path: "/schedules", reads: ["ListScheduledRuns"], loading: "Loading schedules", errorTitle: "Schedules didn't load", empty: "No schedules yet" },
+  { name: "Settings", ui: () => <SettingsPage />, path: "/settings", reads: ["ListLinkedIdentities", "ListRememberedAnswers", "GetPreferences"], loading: "Loading linked accounts", errorTitle: "Linked accounts didn't load", empty: "No linked accounts." },
 ];
 
 const all = (reads: string[], fate: "hang" | "fail" | "empty") => Object.fromEntries(reads.map((r) => [r, fate]));
@@ -64,5 +66,15 @@ describe.each(SCREENS)("$name", ({ ui, path, reads, loading, errorTitle, empty }
     renderMockPage(ui(), path);
     expect(await screen.findByText(empty)).toBeInTheDocument();
     expect(screen.queryByText(errorTitle)).not.toBeInTheDocument();
+  });
+});
+
+describe("Settings, notifications", () => {
+  it("shows no notification boxes to save until the real settings load", async () => {
+    useMockWorldWhere({ GetPreferences: "fail" });
+    renderMockPage(<SettingsPage />, "/settings");
+    expect(await screen.findByText("Notification settings didn't load")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 });
