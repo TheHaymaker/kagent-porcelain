@@ -1028,6 +1028,11 @@ $( [[ -n $EXPOSED ]] && printf '    publicUrl: https://%s\n' "$EXPOSE_HOST" )
     run: true
     heartbeatTick: 30s
     trackInterval: 1m
+  # Verifier evidence (P2.9): the bucket browser-mcp keeps checks'
+  # screenshots in, which up.sh builder (apply_verifier) creates. Until it
+  # exists, GetEvidence answers that the screenshot was not stored.
+  work:
+    evidenceBucket: ${PROJECT_ID}-workbench-evidence
 W
     if [[ -n $HAVE_GITOPS ]]; then
       cat <<W
