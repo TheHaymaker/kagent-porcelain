@@ -10,7 +10,7 @@ import { CheckpointState, type Checkpoint } from "@/gen/kagent/api/v1/checkpoint
 import type { Session, SessionShare } from "@/gen/kagent/api/v1/sessions_pb";
 import type { ScheduledRun } from "@/gen/kagent/api/v1/scheduled_runs_pb";
 import { ActionKind, ApprovalState, RememberScope, type Approval, type RememberedAnswer } from "@/gen/workbench/v1/approvals_pb";
-import { AppStatus, EnvironmentName, type App, type Deployment } from "@/gen/workbench/v1/apps_pb";
+import { AppOrigin, AppStatus, EnvironmentName, type App, type Deployment } from "@/gen/workbench/v1/apps_pb";
 import type { AuditEvent } from "@/gen/workbench/v1/audit_pb";
 import type { Person } from "@/gen/workbench/v1/common_pb";
 import { Channel, NotificationKind, type Notification, type Preference } from "@/gen/workbench/v1/notifications_pb";
@@ -220,6 +220,11 @@ export function makeApp(init: Partial<App> & { id: string; name: string }): App 
     createdAt: ago(60 * 24 * 10),
     updatedAt: ago(60),
     pendingApprovalId: "",
+    origin: AppOrigin.BUILT,
+    crewId: "",
+    crewName: "",
+    workItemCount: 0,
+    canManage: true,
     ...init,
   };
 }

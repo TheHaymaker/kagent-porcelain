@@ -291,7 +291,9 @@ type Integration struct {
 	// stored, unrouted, with the code integration.filtered_by_label (ADR 0021
 	// decision 17). Empty routes every issue. Merge requests and pipelines
 	// are not filtered.
-	LabelFilter   []string `protobuf:"bytes,21,rep,name=label_filter,json=labelFilter,proto3" json:"label_filter,omitempty"`
+	LabelFilter []string `protobuf:"bytes,21,rep,name=label_filter,json=labelFilter,proto3" json:"label_filter,omitempty"`
+	// The linked app this integration feeds, if any (LinkApp).
+	AppId         string `protobuf:"bytes,22,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -471,6 +473,13 @@ func (x *Integration) GetLabelFilter() []string {
 		return x.LabelFilter
 	}
 	return nil
+}
+
+func (x *Integration) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
 }
 
 // WebhookSetup is what to configure at the source.
@@ -1995,7 +2004,7 @@ var File_workbench_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\n" +
-	"\x1fworkbench/v1/integrations.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xce\x06\n" +
+	"\x1fworkbench/v1/integrations.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xe5\x06\n" +
 	"\vIntegration\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.workbench.v1.IntegrationKindR\x04kind\x12\x12\n" +
@@ -2024,7 +2033,8 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\n" +
 	"can_manage\x18\x13 \x01(\bR\tcanManage\x12)\n" +
 	"\x10handoff_comments\x18\x14 \x01(\bR\x0fhandoffComments\x12!\n" +
-	"\flabel_filter\x18\x15 \x03(\tR\vlabelFilter\"\xaf\x01\n" +
+	"\flabel_filter\x18\x15 \x03(\tR\vlabelFilter\x12\x15\n" +
+	"\x06app_id\x18\x16 \x01(\tR\x05appId\"\xaf\x01\n" +
 	"\fWebhookSetup\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06secret\x18\x02 \x01(\tR\x06secret\x12.\n" +

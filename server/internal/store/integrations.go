@@ -58,18 +58,21 @@ type Integration struct {
 	// LabelFilter routes only issues with at least one of these labels
 	// (decision 17); empty routes every issue.
 	LabelFilter []string
+	// AppID is the linked app this integration feeds (P5.1), or empty. It
+	// is set by LinkApp, never by UpdateIntegration.
+	AppID string
 }
 
 const integrationColumns = `id, kind, name, url, base_url, target, COALESCE(crew_id, ''), default_bot, credential, credential_hint,
 	webhook_mode, external_hook_id, generation, enabled, status, status_detail, last_delivery_at, created_by, created_at, updated_at,
-	handoff_comments, label_filter`
+	handoff_comments, label_filter, app_id`
 
 func scanIntegration(row pgx.Row) (Integration, error) {
 	var i Integration
 	var last *time.Time
 	err := row.Scan(&i.ID, &i.Kind, &i.Name, &i.URL, &i.BaseURL, &i.Target, &i.CrewID, &i.DefaultBot, &i.Credential, &i.CredentialHint,
 		&i.WebhookMode, &i.ExternalHookID, &i.Generation, &i.Enabled, &i.Status, &i.StatusDetail, &last, &i.CreatedBy, &i.CreatedAt, &i.UpdatedAt,
-		&i.HandoffComments, &i.LabelFilter)
+		&i.HandoffComments, &i.LabelFilter, &i.AppID)
 	if last != nil {
 		i.LastDeliveryAt = *last
 	}

@@ -19,6 +19,21 @@ service AppService {
   // creates an approval of kind production deploy; the promotion runs when an
   // eligible approver allows it.
   rpc RequestPromotion(RequestPromotionRequest) returns (RequestPromotionResponse);
+  // LinkApp makes an existing project an app (ADR 0020 section 5): the
+  // GitLab project behind an integration, owned by that integration's crew
+  // with one named contact. Workbench gives a linked app an inbox and a
+  // board and never deploys it. Only the crew's maintainers and platform
+  // engineers may link.
+  rpc LinkApp(LinkAppRequest) returns (LinkAppResponse);
+}
+
+// Where an app came from.
+enum AppOrigin {
+  APP_ORIGIN_UNSPECIFIED = 0;
+  // Built by Workbench from a scaffold, in a conversation.
+  APP_ORIGIN_BUILT = 1;
+  // An existing project, linked through an integration.
+  APP_ORIGIN_LINKED = 2;
 }
 
 enum AppStatus {
@@ -63,10 +78,19 @@ message App {
   google.protobuf.Timestamp updated_at = 13;
   // The pending promotion approval, if any.
   string pending_approval_id = 14;
+  AppOrigin origin = 15;
+  // For a linked app: the crew that owns it. Its owner is then the crew's
+  // one named contact for the app.
+  string crew_id = 16;
+  string crew_name = 17;
+  // How many work items are about this app.
+  int32 work_item_count = 18;
+  // Whether the caller may change or archive the app.
+  bool can_manage = 19;
 }
 
 message ListAppsRequest {
-  // Only apps owned by the caller.
+  // Only apps owned by the caller, and the linked apps of their crews.
   bool mine = 1;
   AppStatus status = 2;
   string query = 3;
@@ -134,4 +158,19 @@ message RequestPromotionRequest {
 
 message RequestPromotionResponse {
   string approval_id = 1;
+}
+
+message LinkAppRequest {
+  // The GitLab integration of the project. It must have a crew and feed no
+  // other app.
+  string integration_id = 1;
+  // The app's name; empty takes it from the project's path.
+  string name = 2;
+  string description = 3;
+  // The crew member to name as the app's contact; empty means the caller.
+  string contact_id = 4;
+}
+
+message LinkAppResponse {
+  App app = 1;
 }

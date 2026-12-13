@@ -116,7 +116,8 @@ var envToProto = map[string]wb.EnvironmentName{
 func (p people) app(a store.App, costMicros int64, pendingApproval string) *wb.App {
 	out := &wb.App{Id: a.ID, Name: a.Name, Description: a.Description, Owner: p.person(a.OwnerID), Status: appStatusToProto[a.Status],
 		Scaffold: a.Scaffold, RepositoryUrl: a.RepositoryURL, SessionId: a.SessionID, Agent: a.Agent, CostCentsMtd: costMicros / 10_000,
-		CreatedAt: tsp(a.CreatedAt), UpdatedAt: tsp(a.UpdatedAt), PendingApprovalId: pendingApproval}
+		CreatedAt: tsp(a.CreatedAt), UpdatedAt: tsp(a.UpdatedAt), PendingApprovalId: pendingApproval,
+		Origin: appOriginToProto[a.Origin], CrewId: a.CrewID}
 	for _, e := range a.Environments {
 		out.Environments = append(out.Environments, &wb.Environment{Name: envToProto[e.Name], Url: e.URL, Revision: e.Revision, Image: e.Image, UpdatedAt: tsp(e.UpdatedAt)})
 	}

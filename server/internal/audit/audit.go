@@ -19,6 +19,7 @@ const (
 	ApprovalSuperseded    = "approval.superseded"
 	ApprovalDeliveryStale = "approval.delivery_stale"
 	AppRegistered         = "app.registered"
+	AppLinked             = "app.linked"
 	AppUpdated            = "app.updated"
 	AppArchived           = "app.archived"
 	AppDeployed           = "app.deployed"

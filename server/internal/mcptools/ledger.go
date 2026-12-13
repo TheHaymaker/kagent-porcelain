@@ -132,10 +132,14 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 	}
 	actor := t.workActor(ctx, c)
 	if in.GoalID == "" {
+		crewID := ""
 		if in.AppID != "" {
-			if _, err := t.ownedApp(ctx, c, in.AppID); err != nil {
+			app, err := t.ownedApp(ctx, c, in.AppID)
+			if err != nil {
 				return nil, PlanOutput{}, err
 			}
+			// A linked app's goals are its crew's (ADR 0021 decision 9).
+			crewID = app.CrewID
 		}
 		all := specs(in.Tasks)
 		if len(in.Phases) > 0 {
@@ -145,7 +149,7 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 			}
 			all = append(phases, all...)
 		}
-		g, tasks, err := t.Work.CreateGoal(ctx, actor, ledger.GoalSpec{Title: in.Title, Description: in.Description, AppID: in.AppID,
+		g, tasks, err := t.Work.CreateGoal(ctx, actor, ledger.GoalSpec{Title: in.Title, Description: in.Description, AppID: in.AppID, CrewID: crewID,
 			RequesterID: c.CreatorID, AutoStart: in.AutoStart, Tasks: all})
 		if err != nil {
 			return nil, PlanOutput{}, err
