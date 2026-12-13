@@ -69,18 +69,21 @@ type WorkItem struct {
 	// StartQueuedAt is set while a start waits for a free slot (ADR 0021
 	// decision 11); nil otherwise.
 	StartQueuedAt *time.Time
+	// AppID is the linked app the item is about (P5.1), stamped from its
+	// integration when it is received; empty when there is none.
+	AppID string
 }
 
 const workItemColumns = `id, source, kind, state, external_id, dedupe_key, thread_key, title, body, links, reporter, directed_by, labels,
 	component, project, pipeline, alert_name, reply_to, raw_payload_ref, crew_id, bot, session_id, status, attempts, last_error,
-	received_at, updated_at, integration_id, start_queued_at`
+	received_at, updated_at, integration_id, start_queued_at, app_id`
 
 func scanWorkItem(row pgx.Row) (WorkItem, error) {
 	var w WorkItem
 	var reply []byte
 	err := row.Scan(&w.ID, &w.Source, &w.Kind, &w.State, &w.ExternalID, &w.DedupeKey, &w.ThreadKey, &w.Title, &w.Body, &w.Links, &w.Reporter,
 		&w.DirectedBy, &w.Labels, &w.Component, &w.Project, &w.Pipeline, &w.AlertName, &reply, &w.RawPayloadRef, &w.CrewID, &w.Bot,
-		&w.SessionID, &w.Status, &w.Attempts, &w.LastError, &w.ReceivedAt, &w.UpdatedAt, &w.IntegrationID, &w.StartQueuedAt)
+		&w.SessionID, &w.Status, &w.Attempts, &w.LastError, &w.ReceivedAt, &w.UpdatedAt, &w.IntegrationID, &w.StartQueuedAt, &w.AppID)
 	if err == nil && len(reply) > 0 {
 		err = json.Unmarshal(reply, &w.ReplyTo)
 	}
@@ -121,8 +124,9 @@ func (s *Store) ReceiveWorkItem(ctx context.Context, w WorkItem, payload []byte)
 	err = s.tx(ctx, func(tx pgx.Tx) error {
 		out, err = scanWorkItem(tx.QueryRow(ctx, `
 			INSERT INTO work_item (id, source, kind, state, external_id, dedupe_key, thread_key, title, body, links, reporter, directed_by, labels,
-				component, project, pipeline, alert_name, reply_to, raw_payload_ref, crew_id, bot, status, received_at, integration_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
+				component, project, pipeline, alert_name, reply_to, raw_payload_ref, crew_id, bot, status, received_at, integration_id, app_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+				COALESCE((SELECT app_id FROM integration WHERE id = $24), ''))
 			ON CONFLICT (dedupe_key) DO NOTHING RETURNING `+workItemColumns,
 			w.ID, w.Source, w.Kind, w.State, w.ExternalID, w.DedupeKey, w.ThreadKey, w.Title, w.Body, w.Links, w.Reporter, w.DirectedBy, w.Labels,
 			w.Component, w.Project, w.Pipeline, w.AlertName, reply, w.RawPayloadRef, w.CrewID, w.Bot, w.Status, w.ReceivedAt, w.IntegrationID))
@@ -164,6 +168,8 @@ type WorkItemFilter struct {
 	IntegrationID string
 	// CrewIDs, when not nil, limits results to these crews.
 	CrewIDs []string
+	// AppID limits results to one app's items.
+	AppID string
 }
 
 // ListWorkItems lists items, newest first.
@@ -171,8 +177,9 @@ func (s *Store) ListWorkItems(ctx context.Context, f WorkItemFilter, page Page) 
 	rows, err := s.pool.Query(ctx, `SELECT `+workItemColumns+` FROM work_item
 		WHERE ($1 = '' OR source = $1) AND ($2 = '' OR status = $2) AND ($3 = '' OR crew_id = $3) AND ($4 = '' OR bot = $4)
 		  AND ($5::text[] IS NULL OR crew_id = ANY($5)) AND ($8 = '' OR integration_id = $8)
+		  AND ($9 = '' OR app_id = $9)
 		ORDER BY received_at DESC, id LIMIT $6 OFFSET $7`,
-		f.Source, f.Status, f.CrewID, f.Bot, f.CrewIDs, page.limit(), page.Offset, f.IntegrationID)
+		f.Source, f.Status, f.CrewID, f.Bot, f.CrewIDs, page.limit(), page.Offset, f.IntegrationID, f.AppID)
 	if err != nil {
 		return nil, err
 	}

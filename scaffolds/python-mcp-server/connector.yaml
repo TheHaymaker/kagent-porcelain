@@ -1,0 +1,36 @@
+# What this connector is, for the Library and for whoever approves its deploy:
+# the tools it serves, whether each one only reads, and which hosts it calls.
+# Keep it in step with app/tools.py; tests/test_server.py checks the tool list.
+#
+# The fields follow Workbench's Library manifest for an MCP server
+# (description, protocol, egress, tools with a policy class). `readOnly` is
+# extra, for people. The server's URL is added when it is deployed.
+name: workbench-connector
+description: Search and read records in the records system.
+protocol: STREAMABLE_HTTP
+path: /mcp
+# Hosts the server calls. Nothing else is reachable from it once deployed.
+egress:
+  - origin: https://records.example.com
+# The credential's name in the crew's secret store, and the header it is sent
+# in. Never the credential itself: it goes in through Workbench's secure form
+# and reaches the server as a mounted file (UPSTREAM_TOKEN_FILE).
+credential:
+  secret: workbench-connector-upstream
+  header: Authorization
+  prefix: "Bearer "
+writes: false   # true only if the requester asked for writes; sets CONNECTOR_ALLOW_WRITES
+tools:
+  - name: records_search
+    description: Search records by title.
+    readOnly: true
+    policyClass: ordinary
+  - name: records_get
+    description: Get one record by id.
+    readOnly: true
+    policyClass: ordinary
+  # Served only when `writes` is true.
+  - name: records_add_note
+    description: Add a note to a record.
+    readOnly: false
+    policyClass: ordinary

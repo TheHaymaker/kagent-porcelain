@@ -51,6 +51,15 @@ spec:
           queries, shown as table and chart cards. Use for figures, counts,
           trends and lists from data, asked for now.
         templateRef: {name: workbench-analyst}
+    # Questions about how an app looks or reads go to the Designer, which
+    # reviews the test version and comments; it changes nothing.
+    - subAgent:
+        name: designer
+        description: >-
+          Reviews one of the person's apps (its words, forms, flow, and its
+          styles in the code) and says what would make it clearer. Use when
+          they ask how their app looks or reads, or want it to look different.
+        templateRef: {name: workbench-designer}
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent

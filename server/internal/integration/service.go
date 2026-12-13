@@ -84,6 +84,8 @@ type Service struct {
 
 	once   sync.Once
 	client *http.Client
+	// repoRules caches each linked app's parsed routing rules (reporouting.go).
+	repoRules repoRulesCache
 }
 
 func (s *Service) http() *http.Client {
@@ -499,6 +501,11 @@ func (s *Service) Update(ctx context.Context, a Actor, id string, mask []string,
 			}
 			i.Name = name
 		case "crew_id":
+			if i.CrewID != u.CrewID && i.AppID != "" {
+				// The app is the crew's (ADR 0021 decision 9); its items
+				// must not start going to another crew's bots.
+				return View{}, invalid("this integration feeds a linked app that belongs to its crew; archive the app before moving the integration to another crew")
+			}
 			if i.CrewID != u.CrewID && !slices.Contains(mask, "default_bot") {
 				i.DefaultBot = "" // the old crew's bot is not in the new crew
 			}

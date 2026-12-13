@@ -1,28 +1,42 @@
 import { useState } from "react";
-import { Link } from "react-router";
-import { AppWindow, ExternalLink, Plug, Search } from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { AppWindow, ExternalLink, GitBranch, Link2, Plug, Search } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
-import { EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
+import { LinkProjectDialog } from "@/apps/LinkProjectDialog";
+import { AppOrigin, EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
 import { LibraryEntryKind, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
 import { VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
+import { useToast } from "@/ui/Toast";
 
 export function AppsPage() {
   const [scope, setScope] = useState<"mine" | "all">("mine");
   const [query, setQuery] = useState("");
+  const [linking, setLinking] = useState(false);
+  const navigate = useNavigate();
+  const toast = useToast();
   const apps = useRpc(
     async (signal) => (await api.apps.listApps({ mine: scope === "mine", query: query.trim() }, { signal })).apps,
     [scope, query],
   );
   return (
     <div className="page">
-      <PageHeader title="Apps" description="Everything Workbench has built, where it runs, and what it costs." />
+      <PageHeader
+        title="Apps"
+        description="Everything Workbench has built, where it runs, and what it costs; and the projects your crews have linked."
+        actions={
+          <Button icon={<Link2 size={16} />} onClick={() => setLinking(true)}>
+            Link a project
+          </Button>
+        }
+      />
       <div className="toolbar">
         <Tabs
           label="Which apps"
@@ -66,6 +80,15 @@ export function AppsPage() {
         </States>
       </div>
       <MyConnectors query={scope === "mine" ? query.trim() : ""} hidden={scope !== "mine"} />
+      <LinkProjectDialog
+        open={linking}
+        onClose={() => setLinking(false)}
+        onLinked={(app) => {
+          setLinking(false);
+          toast(`${app.name} is linked.`, "success");
+          void navigate(`/made/${app.id}`);
+        }}
+      />
     </div>
   );
 }
@@ -131,6 +154,7 @@ function ConnectorTile({ entry }: { entry: LibraryEntry }) {
 function AppTile({ app }: { app: App }) {
   const preview = safeHttpsUrl(app.environments.find((e) => e.name === EnvironmentName.PREVIEW)?.url);
   const production = safeHttpsUrl(app.environments.find((e) => e.name === EnvironmentName.PRODUCTION)?.url);
+  if (app.origin === AppOrigin.LINKED) return <LinkedAppTile app={app} />;
   return (
     <article className="card app-tile">
       <div className="app-tile-head">
@@ -178,6 +202,50 @@ function AppTile({ app }: { app: App }) {
           </a>
         )}
         {!preview && !production && <span className="muted small">Not deployed yet</span>}
+      </div>
+    </article>
+  );
+}
+
+/** A linked project: its crew and contact, its inbox, and its repository. Workbench doesn't deploy it. */
+function LinkedAppTile({ app }: { app: App }) {
+  const repository = safeHttpsUrl(app.repositoryUrl);
+  return (
+    <article className="card app-tile">
+      <div className="app-tile-head">
+        <span className="app-icon" aria-hidden>
+          {app.name.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="app-tile-title">
+          <h2>
+            <Link to={`/made/${app.id}`} className="stretched">
+              {app.name}
+            </Link>
+          </h2>
+          <span className="muted small">
+            {app.crewName || "A crew"} · contact {personName(app.owner)}
+          </span>
+        </div>
+        <Badge tone="info">Linked repo</Badge>
+      </div>
+      {app.description && <p className="app-tile-desc">{app.description}</p>}
+      <dl className="kv kv-row">
+        <div>
+          <dt>Inbox</dt>
+          <dd>{app.workItemCount === 1 ? "1 item" : `${app.workItemCount} items`}</dd>
+        </div>
+        <div>
+          <dt>Linked</dt>
+          <dd>{relativeTime(app.createdAt)}</dd>
+        </div>
+      </dl>
+      <div className="app-tile-links">
+        {repository && (
+          <a href={repository} target="_blank" rel="noopener noreferrer" className="lift">
+            <GitBranch size={14} aria-hidden /> Repository <ExternalLink size={14} aria-hidden />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
       </div>
     </article>
   );
