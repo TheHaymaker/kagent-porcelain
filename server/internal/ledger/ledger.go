@@ -494,6 +494,32 @@ func (c *Conductor) allowSpend(ctx context.Context, a Actor, g store.WorkGoal, t
 	return c.refuse(ctx, a, g, t, err)
 }
 
+// Resume starts again a goal's tasks a spent budget held: on an auto-start
+// goal its ready tasks start, each checked against the budget again. Tasks
+// of other goals stay ready for a person to start. It returns how many
+// tasks are now running that were not before.
+func (c *Conductor) Resume(ctx context.Context, goalID string) (int, error) {
+	count := func() (int, error) {
+		tasks, err := c.Store.ListTasks(ctx, goalID)
+		n := 0
+		for _, t := range tasks {
+			if t.Status == store.TaskRunning {
+				n++
+			}
+		}
+		return n, err
+	}
+	before, err := count()
+	if err != nil {
+		return 0, err
+	}
+	if err := c.advance(ctx, goalID); err != nil {
+		return 0, err
+	}
+	after, err := count()
+	return max(0, after-before), err
+}
+
 // refuse leaves a ready task waiting with a budget refusal as its reason,
 // audited once, and returns it wrapped.
 func (c *Conductor) refuse(ctx context.Context, a Actor, g store.WorkGoal, t store.WorkTask, err error) error {

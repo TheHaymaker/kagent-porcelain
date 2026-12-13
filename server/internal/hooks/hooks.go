@@ -182,10 +182,16 @@ type UsageReport struct {
 	Time         time.Time `json:"time"`
 	CrewID       string    `json:"crewId,omitempty"`
 	BotID        string    `json:"botId,omitempty"`
+	// Surface is where the call came from (web, chat, mcp, wb, webhook),
+	// when the reporter knows (P0.12). A bot's call without one is "bot".
+	Surface string `json:"surface,omitempty"`
 	// KeyAlias is the gateway key's alias, only to name the key in logs
 	// when a report cannot be attributed; it never attributes spend.
 	KeyAlias string `json:"keyAlias,omitempty"`
 }
+
+// knownSurfaces are the surfaces a usage row may name (P0.12).
+var knownSurfaces = map[string]bool{"web": true, "chat": true, "mcp": true, "wb": true, "bot": true, "webhook": true}
 
 // UsageSignatureHeader carries notify.Sign(secret, body).
 const UsageSignatureHeader = "X-Workbench-Signature"
@@ -229,9 +235,15 @@ func (h *Handler) usage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		u.BotID = h.botFor(r.Context(), u)
+		if !knownSurfaces[u.Surface] {
+			u.Surface = ""
+		}
+		if u.Surface == "" && u.BotID != "" {
+			u.Surface = "bot"
+		}
 		err := h.Meter.Record(r.Context(), store.UsageRecord{Time: u.Time, PersonID: u.PersonID, SessionID: u.SessionID, AppID: u.AppID,
 			Model: u.Model, InputTokens: u.InputTokens, OutputTokens: u.OutputTokens, CostMicros: u.CostMicros, RequestID: u.RequestID,
-			CrewID: u.CrewID, BotID: u.BotID})
+			CrewID: u.CrewID, BotID: u.BotID, Surface: u.Surface})
 		switch {
 		case errors.Is(err, usage.ErrInvalid):
 			skipped++

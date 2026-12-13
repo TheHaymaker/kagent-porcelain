@@ -19,10 +19,14 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	UsageService_GetUsageSummary_FullMethodName = "/workbench.v1.UsageService/GetUsageSummary"
-	UsageService_ListLimits_FullMethodName      = "/workbench.v1.UsageService/ListLimits"
-	UsageService_SetLimit_FullMethodName        = "/workbench.v1.UsageService/SetLimit"
-	UsageService_ListBotSpend_FullMethodName    = "/workbench.v1.UsageService/ListBotSpend"
+	UsageService_GetUsageSummary_FullMethodName     = "/workbench.v1.UsageService/GetUsageSummary"
+	UsageService_ListLimits_FullMethodName          = "/workbench.v1.UsageService/ListLimits"
+	UsageService_SetLimit_FullMethodName            = "/workbench.v1.UsageService/SetLimit"
+	UsageService_ListBotSpend_FullMethodName        = "/workbench.v1.UsageService/ListBotSpend"
+	UsageService_GetCrewBudget_FullMethodName       = "/workbench.v1.UsageService/GetCrewBudget"
+	UsageService_RaiseCrewBudget_FullMethodName     = "/workbench.v1.UsageService/RaiseCrewBudget"
+	UsageService_UndoCrewBudgetRaise_FullMethodName = "/workbench.v1.UsageService/UndoCrewBudgetRaise"
+	UsageService_ListUsageSessions_FullMethodName   = "/workbench.v1.UsageService/ListUsageSessions"
 )
 
 // UsageServiceClient is the client API for UsageService service.
@@ -38,6 +42,19 @@ type UsageServiceClient interface {
 	// Each of a crew's bots with what it spent this month and its cap (P0.7).
 	// Members of the crew and platform engineers may read it.
 	ListBotSpend(ctx context.Context, in *ListBotSpendRequest, opts ...grpc.CallOption) (*ListBotSpendResponse, error)
+	// A crew's budget as the Usage screen shows it (P0.12): spend, its bots
+	// with their caps, what a spent budget holds, and the caller's maker
+	// budget in the crew. Members and platform engineers may read it.
+	GetCrewBudget(ctx context.Context, in *GetCrewBudgetRequest, opts ...grpc.CallOption) (*GetCrewBudgetResponse, error)
+	// A crew maintainer raises the crew's budget, with a reason. It can only
+	// go up; work the spent budget held is started again.
+	RaiseCrewBudget(ctx context.Context, in *RaiseCrewBudgetRequest, opts ...grpc.CallOption) (*RaiseCrewBudgetResponse, error)
+	// Puts back the budget a raise replaced, for the person who raised it,
+	// shortly after, while nobody has changed the budget since.
+	UndoCrewBudgetRaise(ctx context.Context, in *UndoCrewBudgetRaiseRequest, opts ...grpc.CallOption) (*UndoCrewBudgetRaiseResponse, error)
+	// Gateway sessions that spent this month, with their surface: a crew's,
+	// or the caller's own when no crew is named.
+	ListUsageSessions(ctx context.Context, in *ListUsageSessionsRequest, opts ...grpc.CallOption) (*ListUsageSessionsResponse, error)
 }
 
 type usageServiceClient struct {
@@ -88,6 +105,46 @@ func (c *usageServiceClient) ListBotSpend(ctx context.Context, in *ListBotSpendR
 	return out, nil
 }
 
+func (c *usageServiceClient) GetCrewBudget(ctx context.Context, in *GetCrewBudgetRequest, opts ...grpc.CallOption) (*GetCrewBudgetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCrewBudgetResponse)
+	err := c.cc.Invoke(ctx, UsageService_GetCrewBudget_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *usageServiceClient) RaiseCrewBudget(ctx context.Context, in *RaiseCrewBudgetRequest, opts ...grpc.CallOption) (*RaiseCrewBudgetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RaiseCrewBudgetResponse)
+	err := c.cc.Invoke(ctx, UsageService_RaiseCrewBudget_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *usageServiceClient) UndoCrewBudgetRaise(ctx context.Context, in *UndoCrewBudgetRaiseRequest, opts ...grpc.CallOption) (*UndoCrewBudgetRaiseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UndoCrewBudgetRaiseResponse)
+	err := c.cc.Invoke(ctx, UsageService_UndoCrewBudgetRaise_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *usageServiceClient) ListUsageSessions(ctx context.Context, in *ListUsageSessionsRequest, opts ...grpc.CallOption) (*ListUsageSessionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListUsageSessionsResponse)
+	err := c.cc.Invoke(ctx, UsageService_ListUsageSessions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UsageServiceServer is the server API for UsageService service.
 // All implementations must embed UnimplementedUsageServiceServer
 // for forward compatibility.
@@ -101,6 +158,19 @@ type UsageServiceServer interface {
 	// Each of a crew's bots with what it spent this month and its cap (P0.7).
 	// Members of the crew and platform engineers may read it.
 	ListBotSpend(context.Context, *ListBotSpendRequest) (*ListBotSpendResponse, error)
+	// A crew's budget as the Usage screen shows it (P0.12): spend, its bots
+	// with their caps, what a spent budget holds, and the caller's maker
+	// budget in the crew. Members and platform engineers may read it.
+	GetCrewBudget(context.Context, *GetCrewBudgetRequest) (*GetCrewBudgetResponse, error)
+	// A crew maintainer raises the crew's budget, with a reason. It can only
+	// go up; work the spent budget held is started again.
+	RaiseCrewBudget(context.Context, *RaiseCrewBudgetRequest) (*RaiseCrewBudgetResponse, error)
+	// Puts back the budget a raise replaced, for the person who raised it,
+	// shortly after, while nobody has changed the budget since.
+	UndoCrewBudgetRaise(context.Context, *UndoCrewBudgetRaiseRequest) (*UndoCrewBudgetRaiseResponse, error)
+	// Gateway sessions that spent this month, with their surface: a crew's,
+	// or the caller's own when no crew is named.
+	ListUsageSessions(context.Context, *ListUsageSessionsRequest) (*ListUsageSessionsResponse, error)
 	mustEmbedUnimplementedUsageServiceServer()
 }
 
@@ -122,6 +192,18 @@ func (UnimplementedUsageServiceServer) SetLimit(context.Context, *SetLimitReques
 }
 func (UnimplementedUsageServiceServer) ListBotSpend(context.Context, *ListBotSpendRequest) (*ListBotSpendResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListBotSpend not implemented")
+}
+func (UnimplementedUsageServiceServer) GetCrewBudget(context.Context, *GetCrewBudgetRequest) (*GetCrewBudgetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCrewBudget not implemented")
+}
+func (UnimplementedUsageServiceServer) RaiseCrewBudget(context.Context, *RaiseCrewBudgetRequest) (*RaiseCrewBudgetResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RaiseCrewBudget not implemented")
+}
+func (UnimplementedUsageServiceServer) UndoCrewBudgetRaise(context.Context, *UndoCrewBudgetRaiseRequest) (*UndoCrewBudgetRaiseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UndoCrewBudgetRaise not implemented")
+}
+func (UnimplementedUsageServiceServer) ListUsageSessions(context.Context, *ListUsageSessionsRequest) (*ListUsageSessionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListUsageSessions not implemented")
 }
 func (UnimplementedUsageServiceServer) mustEmbedUnimplementedUsageServiceServer() {}
 func (UnimplementedUsageServiceServer) testEmbeddedByValue()                      {}
@@ -216,6 +298,78 @@ func _UsageService_ListBotSpend_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UsageService_GetCrewBudget_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCrewBudgetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsageServiceServer).GetCrewBudget(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UsageService_GetCrewBudget_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsageServiceServer).GetCrewBudget(ctx, req.(*GetCrewBudgetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UsageService_RaiseCrewBudget_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RaiseCrewBudgetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsageServiceServer).RaiseCrewBudget(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UsageService_RaiseCrewBudget_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsageServiceServer).RaiseCrewBudget(ctx, req.(*RaiseCrewBudgetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UsageService_UndoCrewBudgetRaise_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UndoCrewBudgetRaiseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsageServiceServer).UndoCrewBudgetRaise(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UsageService_UndoCrewBudgetRaise_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsageServiceServer).UndoCrewBudgetRaise(ctx, req.(*UndoCrewBudgetRaiseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _UsageService_ListUsageSessions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListUsageSessionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UsageServiceServer).ListUsageSessions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UsageService_ListUsageSessions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UsageServiceServer).ListUsageSessions(ctx, req.(*ListUsageSessionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UsageService_ServiceDesc is the grpc.ServiceDesc for UsageService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -238,6 +392,22 @@ var UsageService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListBotSpend",
 			Handler:    _UsageService_ListBotSpend_Handler,
+		},
+		{
+			MethodName: "GetCrewBudget",
+			Handler:    _UsageService_GetCrewBudget_Handler,
+		},
+		{
+			MethodName: "RaiseCrewBudget",
+			Handler:    _UsageService_RaiseCrewBudget_Handler,
+		},
+		{
+			MethodName: "UndoCrewBudgetRaise",
+			Handler:    _UsageService_UndoCrewBudgetRaise_Handler,
+		},
+		{
+			MethodName: "ListUsageSessions",
+			Handler:    _UsageService_ListUsageSessions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
