@@ -57,6 +57,9 @@ func (m *Meter) Record(ctx context.Context, u store.UsageRecord) error {
 	if err := m.Store.RecordUsage(ctx, u); err != nil {
 		return err
 	}
+	if u.BotID != "" {
+		m.warnBot(ctx, u.BotID)
+	}
 	if u.PersonID == "" {
 		return nil
 	}
@@ -100,12 +103,23 @@ func (m *Meter) CheckCrew(ctx context.Context, crewID string) (Status, error) {
 // waits until a maintainer raises the budget or the month turns.
 var ErrBudgetSpent = errors.New("budget spent")
 
-// spent is a refusal whose text is the reason as people read it, e.g.
-// "crew budget spent: ...", and which matches ErrBudgetSpent.
-type spent string
+// ErrBotCap is why a bot's start was refused: the bot is at its own monthly
+// cap (P0.13). It also matches ErrBudgetSpent; the rest of the crew still
+// runs.
+var ErrBotCap = errors.New("bot cap reached")
 
-func (e spent) Error() string      { return string(e) }
-func (spent) Is(target error) bool { return target == ErrBudgetSpent }
+// spent is a refusal whose text is the reason as people read it, e.g.
+// "crew budget spent: ...", and which matches ErrBudgetSpent (and ErrBotCap
+// for a bot's cap).
+type spent struct {
+	msg string
+	bot bool
+}
+
+func (e spent) Error() string { return e.msg }
+func (e spent) Is(target error) bool {
+	return target == ErrBudgetSpent || (e.bot && target == ErrBotCap)
+}
 
 // AllowCrew refuses, with an error wrapping ErrBudgetSpent and saying "crew
 // budget spent", a start a crew would pay for once it is at its budget. A
@@ -119,7 +133,7 @@ func (m *Meter) AllowCrew(ctx context.Context, crewID string) error {
 		return err
 	}
 	if st.Over {
-		return spent(fmt.Sprintf("crew budget spent: the crew has spent %s of its %s budget this month", dollars(st.SpentCents), dollars(st.LimitCents)))
+		return spent{msg: fmt.Sprintf("crew budget spent: the crew has spent %s of its %s budget this month", dollars(st.SpentCents), dollars(st.LimitCents))}
 	}
 	return nil
 }
@@ -141,7 +155,45 @@ func (m *Meter) AllowPerson(ctx context.Context, personID string) error {
 	if subject, id, _ := strings.Cut(st.Subject, ":"); subject == "team" {
 		whose = "team " + id + "'s"
 	}
-	return spent(fmt.Sprintf("personal budget spent: %s spend this month is %s of %s", whose, dollars(st.SpentCents), dollars(st.LimitCents)))
+	return spent{msg: fmt.Sprintf("personal budget spent: %s spend this month is %s of %s", whose, dollars(st.SpentCents), dollars(st.LimitCents))}
+}
+
+// CheckBot returns where a bot stands against its own cap. A bot without a
+// cap is never over.
+func (m *Meter) CheckBot(ctx context.Context, botID string) (Status, error) {
+	limits, err := m.Store.Limits(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	for _, l := range limits {
+		if l.Subject != "bot" || l.SubjectID != botID {
+			continue
+		}
+		spentBy, err := m.Store.BotSpentMicros(ctx, []string{botID}, MonthStart(m.now()))
+		if err != nil {
+			return Status{}, err
+		}
+		s := Status{SpentCents: spentBy[botID] / 10_000, LimitCents: l.MonthlyCents, Subject: "bot:" + botID}
+		s.Over = s.SpentCents >= s.LimitCents
+		return s, nil
+	}
+	return Status{}, nil
+}
+
+// AllowBot refuses, with an error matching ErrBotCap and ErrBudgetSpent and
+// saying "bot cap reached", a start by a bot at its own monthly cap.
+func (m *Meter) AllowBot(ctx context.Context, botID string) error {
+	if botID == "" {
+		return nil
+	}
+	st, err := m.CheckBot(ctx, botID)
+	if err != nil {
+		return err
+	}
+	if st.Over {
+		return spent{bot: true, msg: fmt.Sprintf("bot cap reached: the bot has spent %s of its %s cap this month", dollars(st.SpentCents), dollars(st.LimitCents))}
+	}
+	return nil
 }
 
 func dollars(cents int64) string { return fmt.Sprintf("$%.2f", float64(cents)/100) }
@@ -152,9 +204,45 @@ func (m *Meter) warnCrew(ctx context.Context, crewID string) {
 	if err != nil || !st.Over || m.Notify == nil {
 		return
 	}
-	members, err := m.Store.CrewMembers(ctx, crewID)
+	to := m.maintainers(ctx, crewID)
+	if len(to) == 0 {
+		return
+	}
+	m.Notify.Notify(ctx, to, notify.Notice{Kind: notify.LimitReached, Title: "Your crew has reached its budget",
+		Body: fmt.Sprintf("The crew has spent $%.2f of $%.2f this month.", float64(st.SpentCents)/100, float64(st.LimitCents)/100),
+		Link: "/crews/" + crewID, DedupeKey: "crew-limit:" + crewID + ":" + MonthStart(m.now()).Format("2006-01")})
+}
+
+// warnBot tells a bot's crew maintainers when it reaches its own cap, once a
+// month: it starts nothing more until they raise the cap.
+func (m *Meter) warnBot(ctx context.Context, botID string) {
+	if m.Notify == nil {
+		return
+	}
+	st, err := m.CheckBot(ctx, botID)
+	if err != nil || !st.Over {
+		return
+	}
+	b, err := m.Store.GetBot(ctx, botID)
 	if err != nil {
 		return
+	}
+	to := m.maintainers(ctx, b.CrewID)
+	if len(to) == 0 {
+		return
+	}
+	m.Notify.Notify(ctx, to, notify.Notice{Kind: notify.LimitReached, Title: b.Name + " has reached its cap",
+		Body: fmt.Sprintf("%s has spent %s of its %s cap this month. It starts nothing more until its cap is raised; its items wait with the reason.",
+			b.Name, dollars(st.SpentCents), dollars(st.LimitCents)),
+		Link: "/bots/" + botID, DedupeKey: "bot-limit:" + botID + ":" + MonthStart(m.now()).Format("2006-01")})
+}
+
+// maintainers lists the people who maintain a crew, directly or through a
+// group.
+func (m *Meter) maintainers(ctx context.Context, crewID string) []string {
+	members, err := m.Store.CrewMembers(ctx, crewID)
+	if err != nil {
+		return nil
 	}
 	var to []string
 	for _, mb := range members {
@@ -170,13 +258,8 @@ func (m *Meter) warnCrew(ctx context.Context, crewID string) {
 			to = append(to, p.ID)
 		}
 	}
-	if len(to) == 0 {
-		return
-	}
 	slices.Sort(to)
-	m.Notify.Notify(ctx, slices.Compact(to), notify.Notice{Kind: notify.LimitReached, Title: "Your crew has reached its budget",
-		Body: fmt.Sprintf("The crew has spent $%.2f of $%.2f this month.", float64(st.SpentCents)/100, float64(st.LimitCents)/100),
-		Link: "/crews/" + crewID, DedupeKey: "crew-limit:" + crewID + ":" + MonthStart(m.now()).Format("2006-01")})
+	return slices.Compact(to)
 }
 
 // Status is where a person stands against their tightest limit.

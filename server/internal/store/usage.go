@@ -111,9 +111,33 @@ func (s *Store) AppSpentMicros(ctx context.Context, appIDs []string, since time.
 	return out, rows.Err()
 }
 
+// BotSpentMicros returns what each of a set of bots spent since a time, by
+// the usage attributed to it (usage_record.bot_id). Bots that spent nothing
+// are absent.
+func (s *Store) BotSpentMicros(ctx context.Context, botIDs []string, since time.Time) (map[string]int64, error) {
+	out := map[string]int64{}
+	if len(botIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT bot_id, sum(cost_micros) FROM usage_record WHERE bot_id = ANY($1) AND time >= $2 GROUP BY bot_id`, botIDs, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var v int64
+		if err := rows.Scan(&id, &v); err != nil {
+			return nil, err
+		}
+		out[id] = v
+	}
+	return out, rows.Err()
+}
+
 // Limit is a monthly spend limit.
 type Limit struct {
-	Subject      string // "person", "team" or "crew"
+	Subject      string // "person", "team", "crew" or "bot"
 	SubjectID    string
 	MonthlyCents int64
 }

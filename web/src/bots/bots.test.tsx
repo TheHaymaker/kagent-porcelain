@@ -17,7 +17,8 @@ import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
 import { createMockTransport } from "@/mock/transport";
 import { resetMockWorld } from "@/mock/world";
 import { applyPersona } from "@/mock/persona";
-import { BotDetailPage, ModelField } from "@/pages/BotDetailPage";
+import { BotDetailPage, ModelField, parseCapCents } from "@/pages/BotDetailPage";
+import { LimitSchema, LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { BotsPage } from "@/pages/BotsPage";
 import { agentInCrew, allowedSelection, clampAutonomy, grantsOf, levelsWithin, toolOptions } from "./logic";
 
@@ -26,9 +27,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderAt(path: string, route: string, page: ReactElement) {
+function renderAt(path: string, route: string, page: ReactElement, prepare?: (world: ReturnType<typeof resetMockWorld>) => void) {
   const world = resetMockWorld(0);
   applyPersona(world, "requester");
+  prepare?.(world);
   setApiTransport(createMockTransport(world));
   const me = create(GetMeResponseSchema, { person: world.me, roles: world.roles });
   return render(
@@ -218,5 +220,39 @@ describe("bot form logic", () => {
 
   it("runs a template's Agent in the crew's namespace", () => {
     expect(agentInCrew("crew-pilot/implementer", "crew-e2e")).toBe("crew-e2e/implementer");
+  });
+});
+
+describe("bot cap (P0.13)", () => {
+  it("parses dollars typed for a cap", () => {
+    expect(parseCapCents("5")).toBe(500n);
+    expect(parseCapCents("$2.5")).toBe(250n);
+    expect(parseCapCents(" 0.50 ")).toBe(50n);
+    expect(parseCapCents("")).toBe(0n);
+    expect(parseCapCents("2.505")).toBeUndefined();
+    expect(parseCapCents("ten")).toBeUndefined();
+  });
+
+  it("lets the crew's maintainer set a cap through SetLimit, and shows it", async () => {
+    renderAt("/bots/bot_deps", "/bots/:botId", <BotDetailPage />);
+    const card = (await screen.findByRole("heading", { name: "Spend this month" })).closest("section")!;
+    expect(within(card).getByText(/no cap of its own/)).toBeInTheDocument();
+    const set = vi.spyOn(api.usage, "setLimit");
+    fireEvent.click(await within(card).findByRole("button", { name: "Set a cap" }));
+    const dialog = screen.getByRole("dialog", { name: "Monthly cap for dependency-maintainer", hidden: true });
+    fireEvent.change(within(dialog).getByLabelText("Cap in dollars a month"), { target: { value: "0.50" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save", hidden: true }));
+    await waitFor(() => expect(set).toHaveBeenCalled());
+    expect(set.mock.calls[0]![0].limit).toMatchObject({ subject: LimitSubject.BOT, subjectId: "bot_deps", monthlyCents: 50n });
+    expect(await within(card).findByText(/of its \$0\.50 cap/)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Change cap" })).toBeInTheDocument();
+  });
+
+  it("says the bot stopped once it reaches its cap", async () => {
+    renderAt("/bots/bot_deps", "/bots/:botId", <BotDetailPage />, (world) =>
+      world.limits.push(create(LimitSchema, { subject: LimitSubject.BOT, subjectId: "bot_deps", monthlyCents: 50n, spentCentsMtd: 51n })),
+    );
+    expect(await screen.findByText("Bot cap reached")).toBeInTheDocument();
+    expect(screen.getByText(/starts nothing more this month/)).toBeInTheDocument();
   });
 });

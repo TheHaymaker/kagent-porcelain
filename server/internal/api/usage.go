@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -11,6 +13,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 )
@@ -65,12 +68,17 @@ func (s *Server) ListLimits(ctx context.Context, _ *wb.ListLimitsRequest) (*wb.L
 	out := &wb.ListLimitsResponse{}
 	for _, l := range limits {
 		mine := (l.Subject == "person" && l.SubjectID == c.ID) || (l.Subject == "team" && contains(c.Groups, l.SubjectID)) ||
-			(l.Subject == "crew" && s.inCrew(ctx, c.ID, c.Groups, l.SubjectID))
+			(l.Subject == "crew" && s.inCrew(ctx, c.ID, c.Groups, l.SubjectID)) ||
+			(l.Subject == "bot" && s.inCrew(ctx, c.ID, c.Groups, s.botCrew(ctx, l.SubjectID)))
 		if !platform && !mine {
 			continue
 		}
 		var spent int64
 		switch l.Subject {
+		case "bot":
+			// A bot's cap counts the spend attributed to it.
+			byBot, _ := s.Store.BotSpentMicros(ctx, []string{l.SubjectID}, since)
+			spent = byBot[l.SubjectID]
 		case "crew":
 			// A crew's budget counts its gateway key's spend, not its members'.
 			spent, _ = s.Store.CrewSpentMicros(ctx, l.SubjectID, since)
@@ -96,14 +104,17 @@ func (s *Server) SetLimit(ctx context.Context, req *wb.SetLimitRequest) (*wb.Set
 	if err != nil {
 		return nil, err
 	}
-	if !s.has(c, authz.PlatformEngineer) {
-		return nil, status.Error(codes.PermissionDenied, "only platform engineers set limits")
-	}
 	l := req.GetLimit()
 	subject := map[wb.LimitSubject]string{wb.LimitSubject_LIMIT_SUBJECT_PERSON: "person", wb.LimitSubject_LIMIT_SUBJECT_TEAM: "team",
-		wb.LimitSubject_LIMIT_SUBJECT_CREW: "crew"}[l.GetSubject()]
+		wb.LimitSubject_LIMIT_SUBJECT_CREW: "crew", wb.LimitSubject_LIMIT_SUBJECT_BOT: "bot"}[l.GetSubject()]
 	if subject == "" || l.GetSubjectId() == "" || l.GetMonthlyCents() < 0 {
 		return nil, status.Error(codes.InvalidArgument, "a limit needs a subject, an id and a non-negative amount")
+	}
+	if subject == "bot" {
+		return s.setBotCap(ctx, c, l)
+	}
+	if !s.has(c, authz.PlatformEngineer) {
+		return nil, status.Error(codes.PermissionDenied, "only platform engineers set limits")
 	}
 	if subject == "crew" {
 		if _, err := s.Store.GetCrew(ctx, l.GetSubjectId()); err != nil {
@@ -123,7 +134,50 @@ func (s *Server) SetLimit(ctx context.Context, req *wb.SetLimitRequest) (*wb.Set
 }
 
 var limitSubjectToProto = map[string]wb.LimitSubject{"person": wb.LimitSubject_LIMIT_SUBJECT_PERSON,
-	"team": wb.LimitSubject_LIMIT_SUBJECT_TEAM, "crew": wb.LimitSubject_LIMIT_SUBJECT_CREW}
+	"team": wb.LimitSubject_LIMIT_SUBJECT_TEAM, "crew": wb.LimitSubject_LIMIT_SUBJECT_CREW, "bot": wb.LimitSubject_LIMIT_SUBJECT_BOT}
+
+// setBotCap sets or (with zero) removes a bot's monthly cap (P0.13). The
+// bot's crew maintainers set it, as do platform engineers.
+func (s *Server) setBotCap(ctx context.Context, c identity.Caller, l *wb.Limit) (*wb.SetLimitResponse, error) {
+	b, err := s.Store.GetBot(ctx, l.GetSubjectId())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	if !s.has(c, authz.PlatformEngineer) && !s.maintains(ctx, c, b.CrewID) {
+		return nil, status.Error(codes.PermissionDenied, "only the bot's crew maintainers set its cap")
+	}
+	summary := fmt.Sprintf("Set %s's monthly cap to $%.2f", b.Name, float64(l.GetMonthlyCents())/100)
+	if l.GetMonthlyCents() == 0 {
+		summary = "Removed " + b.Name + "'s monthly cap"
+		if err := s.Store.DeleteLimit(ctx, "bot", b.ID); err != nil && !errors.Is(err, store.ErrNotFound) {
+			return nil, toStatus(err)
+		}
+	} else if err := s.Store.SetLimit(ctx, store.Limit{Subject: "bot", SubjectID: b.ID, MonthlyCents: l.GetMonthlyCents()}); err != nil {
+		return nil, toStatus(err)
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: audit.LimitSet, ActorID: c.ID, Surface: c.Surface, Summary: summary,
+		Detail: map[string]any{"bot": b.ID, "crew": b.CrewID, "monthlyCents": l.GetMonthlyCents()}})
+	return &wb.SetLimitResponse{Limit: l}, nil
+}
+
+// maintains reports whether a person maintains a crew, false when crews are
+// off.
+func (s *Server) maintains(ctx context.Context, c identity.Caller, crewID string) bool {
+	if s.Crews == nil || crewID == "" {
+		return false
+	}
+	role, err := s.Crews.RoleOf(ctx, c.ID, c.Groups, crewID)
+	return err == nil && role == crew.Maintainer
+}
+
+// botCrew is a bot's crew, or "" when the bot is gone.
+func (s *Server) botCrew(ctx context.Context, botID string) string {
+	b, err := s.Store.GetBot(ctx, botID)
+	if err != nil {
+		return ""
+	}
+	return b.CrewID
+}
 
 // inCrew reports whether a person belongs to a crew, false when crews are off.
 func (s *Server) inCrew(ctx context.Context, personID string, groups []string, crewID string) bool {
