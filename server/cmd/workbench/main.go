@@ -278,6 +278,18 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.Missing.Rules = ingestion.consumer.Rules
 		ingestion.consumer.HasTemplate = bot.HasTemplate
 	}
+	if seedDefaults(cfg.Crews, provisioner) {
+		// The default crews and bots (P1.25) are made, where missing, at
+		// every start, so each deploy seeds them; existing ones are kept.
+		go func() {
+			res, err := server.Missing.Seed(ctx)
+			if err != nil {
+				log.WarnContext(ctx, "seeding the default crews failed", "error", err)
+				return
+			}
+			log.InfoContext(ctx, "seeded the default crews", "crew", res.Crew.Slug, "newCrew", res.NewCrew, "bots", res.Bots, "skipped", res.Skipped)
+		}()
+	}
 	server.Integrations = integrations
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
@@ -484,6 +496,17 @@ func newCrewsAndBots(cfg *config.Config, db *store.Store, recorder audit.Recorde
 		}
 	}
 	return crews, bots
+}
+
+// seedDefaults says whether the server seeds the default crews when it
+// starts: as crews.seedDefaults says, else when crews are provisioned on a
+// real cluster.
+func seedDefaults(c config.CrewsConfig, p *crew.Provisioner) bool {
+	if c.SeedDefaults != nil {
+		return *c.SeedDefaults
+	}
+	_, ok := provisionerKube(p)
+	return ok
 }
 
 // provisionerKube is the cluster crew provisioning uses, when it is a real
