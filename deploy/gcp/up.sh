@@ -2396,6 +2396,7 @@ phase_builder() {
   # The Analyst before the Concierge: the Concierge hands report questions to it.
   apply_analyst
   apply_concierge
+  apply_connector_builder
   load_exposure
   [[ -n $EXPOSED ]] && echo "The builder is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run)."
   # The crews' bots need the same model, harness and tool servers.
@@ -2537,6 +2538,32 @@ apply_concierge() {
     kubectl -n "$NAMESPACE" get agent workbench-concierge -o jsonpath='{.status}' >&2; echo >&2
     echo "--- agenttemplate/workbench-concierge" >&2
     kubectl -n "$NAMESPACE" get agenttemplate workbench-concierge -o jsonpath='{.status}' >&2 || true; echo >&2
+    return 1
+  fi
+}
+
+# apply_connector_builder deploys the connector builder and its reviewer
+# (deploy/agents/connector-builder-gemini.yaml.tmpl, P4.3) on the builder's
+# gateway ModelConfig. It builds a connector (an MCP server) as a GitLab
+# project from the python-mcp-server template, which up.sh gitlab-setup or
+# gitlab-republish publishes, and runs its checks through build-mcp. It
+# deploys nothing: no cluster or Cloud Run tool is bound to it.
+apply_connector_builder() {
+  say "Connector builder agent and its reviewer (Gemini, through the gateway)"
+  prompt_with_skills "$STATE/connector-builder.md" "$ROOT/deploy/agents/connector-builder-gemini.md" building-mcp-servers
+  kubectl -n "$NAMESPACE" create configmap workbench-connector-builder-prompt \
+    --from-file="connector-builder.md=$STATE/connector-builder.md" \
+    --from-file="connector-reviewer.md=$ROOT/deploy/agents/connector-reviewer-gemini.md" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/connector-builder-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-connector-builder --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-connector-builder -o jsonpath='{.status}' >&2; echo >&2
+    local a
+    for a in connector-builder connector-reviewer; do
+      echo "--- agenttemplate/workbench-$a" >&2
+      kubectl -n "$NAMESPACE" get agenttemplate "workbench-$a" -o jsonpath='{.status}' >&2 || true; echo >&2
+    done
     return 1
   fi
 }
