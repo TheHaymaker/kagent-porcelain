@@ -1,8 +1,8 @@
 /**
  * The Usage screen's crew budget in mock mode (P0.12): GetCrewBudget,
- * RaiseCrewBudget, UndoCrewBudgetRaise and ListUsageSessions over the mock
+ * ChangeCrewBudget, UndoCrewBudgetChange and ListUsageSessions over the mock
  * crews, bots and runs, with the server's rules: members read, maintainers
- * raise (only up, with a reason), and the raiser may undo.
+ * raise or lower it (with a reason), and whoever changed it may undo.
  */
 import { create } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
@@ -17,8 +17,8 @@ import {
   type CrewBudget,
   type GetCrewBudgetRequest,
   type ListUsageSessionsRequest,
-  type RaiseCrewBudgetRequest,
-  type UndoCrewBudgetRaiseRequest,
+  type ChangeCrewBudgetRequest,
+  type UndoCrewBudgetChangeRequest,
 } from "@/gen/workbench/v1/usage_pb";
 import { crewState, roleIn } from "./crews";
 import type { World } from "./world";
@@ -61,7 +61,7 @@ export function budgetHandlers(world: World) {
       spentCentsMtd: c.spentCentsMtd,
       resetsAt: timestampFromDate(next),
       usedUp,
-      canRaise: world.ops.isPlatform() || roleIn(world, crewId) === CrewRole.MAINTAINER,
+      canChange: world.ops.isPlatform() || roleIn(world, crewId) === CrewRole.MAINTAINER,
       maintainers,
       bots,
       waiting: [],
@@ -73,26 +73,28 @@ export function budgetHandlers(world: World) {
     async getCrewBudget(req: GetCrewBudgetRequest) {
       return { budget: budgetOf(req.crewId) };
     },
-    async raiseCrewBudget(req: RaiseCrewBudgetRequest) {
+    async changeCrewBudget(req: ChangeCrewBudgetRequest) {
       const c = crewOf(req.crewId);
       if (!world.ops.isPlatform() && roleIn(world, req.crewId) !== CrewRole.MAINTAINER) {
-        throw new ConnectError("only the crew's maintainers raise its budget", Code.PermissionDenied);
+        throw new ConnectError("only the crew's maintainers change its budget", Code.PermissionDenied);
       }
-      if (!req.reason.trim()) throw new ConnectError("say why the budget is raised", Code.InvalidArgument);
-      if (req.monthlyCents <= c.monthlyBudgetCents) throw new ConnectError("the new budget must be higher", Code.InvalidArgument);
+      if (!req.reason.trim()) throw new ConnectError("say why the budget changes", Code.InvalidArgument);
+      if (req.monthlyCents <= 0n) throw new ConnectError("the new budget must be above $0", Code.InvalidArgument);
+      if (req.monthlyCents === c.monthlyBudgetCents) throw new ConnectError("the budget is already that", Code.InvalidArgument);
+      const verb = c.monthlyBudgetCents === 0n ? "Set" : req.monthlyCents < c.monthlyBudgetCents ? "Lowered" : "Raised";
       const id = BigInt(raises.length + 1);
       raises.push({ id, crewId: c.id, by: world.me.id, from: c.monthlyBudgetCents, to: req.monthlyCents, undone: false });
       c.monthlyBudgetCents = req.monthlyCents;
-      world.recordAudit("usage.limit_set", `Raised crew ${c.name}'s monthly budget: ${req.reason}`, {});
-      return { budget: budgetOf(c.id), raiseId: id, resumed: 0 };
+      world.recordAudit("usage.limit_set", `${verb} crew ${c.name}'s monthly budget: ${req.reason}`, {});
+      return { budget: budgetOf(c.id), changeId: id, resumed: 0 };
     },
-    async undoCrewBudgetRaise(req: UndoCrewBudgetRaiseRequest) {
+    async undoCrewBudgetChange(req: UndoCrewBudgetChangeRequest) {
       const c = crewOf(req.crewId);
       const r = raises.filter((x) => x.crewId === c.id).at(-1);
-      if (!r || r.id !== req.raiseId || r.undone || c.monthlyBudgetCents !== r.to) {
+      if (!r || r.id !== req.changeId || r.undone || c.monthlyBudgetCents !== r.to) {
         throw new ConnectError("that is no longer the crew's latest budget change", Code.FailedPrecondition);
       }
-      if (r.by !== world.me.id) throw new ConnectError("only the person who raised the budget can undo it", Code.PermissionDenied);
+      if (r.by !== world.me.id) throw new ConnectError("only the person who changed the budget can undo it", Code.PermissionDenied);
       r.undone = true;
       c.monthlyBudgetCents = r.from;
       return { budget: budgetOf(c.id) };

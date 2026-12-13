@@ -19,12 +19,13 @@ service UsageService {
   // with their caps, what a spent budget holds, and the caller's maker
   // budget in the crew. Members and platform engineers may read it.
   rpc GetCrewBudget(GetCrewBudgetRequest) returns (GetCrewBudgetResponse);
-  // A crew maintainer raises the crew's budget, with a reason. It can only
-  // go up; work the spent budget held is started again.
-  rpc RaiseCrewBudget(RaiseCrewBudgetRequest) returns (RaiseCrewBudgetResponse);
-  // Puts back the budget a raise replaced, for the person who raised it,
+  // A crew maintainer raises or lowers the crew's budget, with a reason.
+  // A raise starts again the work the spent budget held; a cut below this
+  // month's spend pauses the crew's bots and new work at once.
+  rpc ChangeCrewBudget(ChangeCrewBudgetRequest) returns (ChangeCrewBudgetResponse);
+  // Puts back the budget a change replaced, for the person who made it,
   // shortly after, while nobody has changed the budget since.
-  rpc UndoCrewBudgetRaise(UndoCrewBudgetRaiseRequest) returns (UndoCrewBudgetRaiseResponse);
+  rpc UndoCrewBudgetChange(UndoCrewBudgetChangeRequest) returns (UndoCrewBudgetChangeResponse);
   // Gateway sessions that spent this month, with their surface: a crew's,
   // or the caller's own when no crew is named.
   rpc ListUsageSessions(ListUsageSessionsRequest) returns (ListUsageSessionsResponse);
@@ -149,8 +150,8 @@ message CrewBudget {
   google.protobuf.Timestamp resets_at = 5;
   // Spent at least its budget: the crew's bots and goals start nothing.
   bool used_up = 6;
-  // The caller may raise it (a crew maintainer or a platform engineer).
-  bool can_raise = 7;
+  // The caller may raise or lower it (a crew maintainer or a platform engineer).
+  bool can_change = 7;
   // Who to ask: the crew's maintainers, as person IDs or "group:<name>".
   repeated string maintainers = 8;
   // Its bots, highest spend first.
@@ -166,28 +167,28 @@ message GetCrewBudgetResponse {
   CrewBudget budget = 1;
 }
 
-message RaiseCrewBudgetRequest {
+message ChangeCrewBudgetRequest {
   string crew_id = 1;
-  // The new monthly budget; it must be higher than the one now.
+  // The new monthly budget: above 0 and not the one now.
   int64 monthly_cents = 2;
-  // Why: saved to Activity with the raiser's name. Required.
+  // Why: saved to Activity with the changer's name. Required.
   string reason = 3;
 }
 
-message RaiseCrewBudgetResponse {
+message ChangeCrewBudgetResponse {
   CrewBudget budget = 1;
-  // The raise, for UndoCrewBudgetRaise.
-  int64 raise_id = 2;
+  // The change, for UndoCrewBudgetChange.
+  int64 change_id = 2;
   // Work items and tasks started again.
   int32 resumed = 3;
 }
 
-message UndoCrewBudgetRaiseRequest {
+message UndoCrewBudgetChangeRequest {
   string crew_id = 1;
-  int64 raise_id = 2;
+  int64 change_id = 2;
 }
 
-message UndoCrewBudgetRaiseResponse {
+message UndoCrewBudgetChangeResponse {
   CrewBudget budget = 1;
 }
 

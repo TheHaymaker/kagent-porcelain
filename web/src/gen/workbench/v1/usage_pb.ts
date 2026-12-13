@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/usage.proto.
  */
 export const file_workbench_v1_usage: GenFile = /*@__PURE__*/
-  fileDesc("Chh3b3JrYmVuY2gvdjEvdXNhZ2UucHJvdG8SDHdvcmtiZW5jaC52MSJZCglVc2FnZUxpbmUSCwoDa2V5GAEgASgJEhQKDGlucHV0X3Rva2VucxgCIAEoAxIVCg1vdXRwdXRfdG9rZW5zGAMgASgDEhIKCmNvc3RfY2VudHMYBCABKAMiqgEKFkdldFVzYWdlU3VtbWFyeVJlcXVlc3QSKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghncm91cF9ieRgDIAEoDjIaLndvcmtiZW5jaC52MS5Vc2FnZUdyb3VwQnkSDAoEbWluZRgEIAEoCCJbChdHZXRVc2FnZVN1bW1hcnlSZXNwb25zZRImCgVsaW5lcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Vc2FnZUxpbmUSGAoQdG90YWxfY29zdF9jZW50cxgCIAEoAyJ4CgVMaW1pdBIrCgdzdWJqZWN0GAEgASgOMhoud29ya2JlbmNoLnYxLkxpbWl0U3ViamVjdBISCgpzdWJqZWN0X2lkGAIgASgJEhUKDW1vbnRobHlfY2VudHMYAyABKAMSFwoPc3BlbnRfY2VudHNfbXRkGAQgASgDIhMKEUxpc3RMaW1pdHNSZXF1ZXN0IjkKEkxpc3RMaW1pdHNSZXNwb25zZRIjCgZsaW1pdHMYASADKAsyEy53b3JrYmVuY2gudjEuTGltaXQiNQoPU2V0TGltaXRSZXF1ZXN0EiIKBWxpbWl0GAEgASgLMhMud29ya2JlbmNoLnYxLkxpbWl0IjYKEFNldExpbWl0UmVzcG9uc2USIgoFbGltaXQYASABKAsyEy53b3JrYmVuY2gudjEuTGltaXQiJgoTTGlzdEJvdFNwZW5kUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJIngKCEJvdFNwZW5kEg4KBmJvdF9pZBgBIAEoCRIQCghib3RfbmFtZRgCIAEoCRIXCg9zcGVudF9jZW50c19tdGQYAyABKAMSEQoJY2FwX2NlbnRzGAQgASgDEg4KBmF0X2NhcBgFIAEoCBIOCgZwYXVzZWQYBiABKAgiPAoUTGlzdEJvdFNwZW5kUmVzcG9uc2USJAoEYm90cxgBIAMoCzIWLndvcmtiZW5jaC52MS5Cb3RTcGVuZCInChRHZXRDcmV3QnVkZ2V0UmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJImsKC1dhaXRpbmdXb3JrEgwKBGtpbmQYASABKAkSCgoCaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSDgoGcmVhc29uGAQgASgJEg8KB2dvYWxfaWQYBSABKAkSEgoKZ29hbF90aXRsZRgGIAEoCSLSAgoKQ3Jld0J1ZGdldBIPCgdjcmV3X2lkGAEgASgJEhEKCWNyZXdfbmFtZRgCIAEoCRIVCg1tb250aGx5X2NlbnRzGAMgASgDEhcKD3NwZW50X2NlbnRzX210ZBgEIAEoAxItCglyZXNldHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3VzZWRfdXAYBiABKAgSEQoJY2FuX3JhaXNlGAcgASgIEhMKC21haW50YWluZXJzGAggAygJEiQKBGJvdHMYCSADKAsyFi53b3JrYmVuY2gudjEuQm90U3BlbmQSKgoHd2FpdGluZxgKIAMoCzIZLndvcmtiZW5jaC52MS5XYWl0aW5nV29yaxIaChJtYWtlcl9idWRnZXRfY2VudHMYCyABKAMSGgoSbXlfc3BlbnRfY2VudHNfbXRkGAwgASgDIkEKFUdldENyZXdCdWRnZXRSZXNwb25zZRIoCgZidWRnZXQYASABKAsyGC53b3JrYmVuY2gudjEuQ3Jld0J1ZGdldCJQChZSYWlzZUNyZXdCdWRnZXRSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSFQoNbW9udGhseV9jZW50cxgCIAEoAxIOCgZyZWFzb24YAyABKAkiZgoXUmFpc2VDcmV3QnVkZ2V0UmVzcG9uc2USKAoGYnVkZ2V0GAEgASgLMhgud29ya2JlbmNoLnYxLkNyZXdCdWRnZXQSEAoIcmFpc2VfaWQYAiABKAMSDwoHcmVzdW1lZBgDIAEoBSI/ChpVbmRvQ3Jld0J1ZGdldFJhaXNlUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEhAKCHJhaXNlX2lkGAIgASgDIkcKG1VuZG9DcmV3QnVkZ2V0UmFpc2VSZXNwb25zZRIoCgZidWRnZXQYASABKAsyGC53b3JrYmVuY2gudjEuQ3Jld0J1ZGdldCIrChhMaXN0VXNhZ2VTZXNzaW9uc1JlcXVlc3QSDwoHY3Jld19pZBgBIAEoCSK+AQoMVXNhZ2VTZXNzaW9uEhIKCnNlc3Npb25faWQYASABKAkSEgoKYWN0b3Jfa2luZBgCIAEoCRIQCghhY3Rvcl9pZBgDIAEoCRISCgphY3Rvcl9uYW1lGAQgASgJEg8KB3N1cmZhY2UYBSABKAkSDgoGYXBwX2lkGAYgASgJEhIKCmNvc3RfY2VudHMYByABKAMSKwoHbGFzdF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiSQoZTGlzdFVzYWdlU2Vzc2lvbnNSZXNwb25zZRIsCghzZXNzaW9ucxgBIAMoCzIaLndvcmtiZW5jaC52MS5Vc2FnZVNlc3Npb24qpwEKDExpbWl0U3ViamVjdBIdChlMSU1JVF9TVUJKRUNUX1VOU1BFQ0lGSUVEEAASGAoUTElNSVRfU1VCSkVDVF9QRVJTT04QARIWChJMSU1JVF9TVUJKRUNUX1RFQU0QAhIWChJMSU1JVF9TVUJKRUNUX0NSRVcQAxIVChFMSU1JVF9TVUJKRUNUX0JPVBAEEhcKE0xJTUlUX1NVQkpFQ1RfTUFLRVIQBSqTAQoMVXNhZ2VHcm91cEJ5Eh4KGlVTQUdFX0dST1VQX0JZX1VOU1BFQ0lGSUVEEAASGQoVVVNBR0VfR1JPVVBfQllfUEVSU09OEAESFgoSVVNBR0VfR1JPVVBfQllfQVBQEAISGAoUVVNBR0VfR1JPVVBfQllfTU9ERUwQAxIWChJVU0FHRV9HUk9VUF9CWV9EQVkQBDLtBQoMVXNhZ2VTZXJ2aWNlEl4KD0dldFVzYWdlU3VtbWFyeRIkLndvcmtiZW5jaC52MS5HZXRVc2FnZVN1bW1hcnlSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkdldFVzYWdlU3VtbWFyeVJlc3BvbnNlEk8KCkxpc3RMaW1pdHMSHy53b3JrYmVuY2gudjEuTGlzdExpbWl0c1JlcXVlc3QaIC53b3JrYmVuY2gudjEuTGlzdExpbWl0c1Jlc3BvbnNlEkkKCFNldExpbWl0Eh0ud29ya2JlbmNoLnYxLlNldExpbWl0UmVxdWVzdBoeLndvcmtiZW5jaC52MS5TZXRMaW1pdFJlc3BvbnNlElUKDExpc3RCb3RTcGVuZBIhLndvcmtiZW5jaC52MS5MaXN0Qm90U3BlbmRSZXF1ZXN0GiIud29ya2JlbmNoLnYxLkxpc3RCb3RTcGVuZFJlc3BvbnNlElgKDUdldENyZXdCdWRnZXQSIi53b3JrYmVuY2gudjEuR2V0Q3Jld0J1ZGdldFJlcXVlc3QaIy53b3JrYmVuY2gudjEuR2V0Q3Jld0J1ZGdldFJlc3BvbnNlEl4KD1JhaXNlQ3Jld0J1ZGdldBIkLndvcmtiZW5jaC52MS5SYWlzZUNyZXdCdWRnZXRSZXF1ZXN0GiUud29ya2JlbmNoLnYxLlJhaXNlQ3Jld0J1ZGdldFJlc3BvbnNlEmoKE1VuZG9DcmV3QnVkZ2V0UmFpc2USKC53b3JrYmVuY2gudjEuVW5kb0NyZXdCdWRnZXRSYWlzZVJlcXVlc3QaKS53b3JrYmVuY2gudjEuVW5kb0NyZXdCdWRnZXRSYWlzZVJlc3BvbnNlEmQKEUxpc3RVc2FnZVNlc3Npb25zEiYud29ya2JlbmNoLnYxLkxpc3RVc2FnZVNlc3Npb25zUmVxdWVzdBonLndvcmtiZW5jaC52MS5MaXN0VXNhZ2VTZXNzaW9uc1Jlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chh3b3JrYmVuY2gvdjEvdXNhZ2UucHJvdG8SDHdvcmtiZW5jaC52MSJZCglVc2FnZUxpbmUSCwoDa2V5GAEgASgJEhQKDGlucHV0X3Rva2VucxgCIAEoAxIVCg1vdXRwdXRfdG9rZW5zGAMgASgDEhIKCmNvc3RfY2VudHMYBCABKAMiqgEKFkdldFVzYWdlU3VtbWFyeVJlcXVlc3QSKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghncm91cF9ieRgDIAEoDjIaLndvcmtiZW5jaC52MS5Vc2FnZUdyb3VwQnkSDAoEbWluZRgEIAEoCCJbChdHZXRVc2FnZVN1bW1hcnlSZXNwb25zZRImCgVsaW5lcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Vc2FnZUxpbmUSGAoQdG90YWxfY29zdF9jZW50cxgCIAEoAyJ4CgVMaW1pdBIrCgdzdWJqZWN0GAEgASgOMhoud29ya2JlbmNoLnYxLkxpbWl0U3ViamVjdBISCgpzdWJqZWN0X2lkGAIgASgJEhUKDW1vbnRobHlfY2VudHMYAyABKAMSFwoPc3BlbnRfY2VudHNfbXRkGAQgASgDIhMKEUxpc3RMaW1pdHNSZXF1ZXN0IjkKEkxpc3RMaW1pdHNSZXNwb25zZRIjCgZsaW1pdHMYASADKAsyEy53b3JrYmVuY2gudjEuTGltaXQiNQoPU2V0TGltaXRSZXF1ZXN0EiIKBWxpbWl0GAEgASgLMhMud29ya2JlbmNoLnYxLkxpbWl0IjYKEFNldExpbWl0UmVzcG9uc2USIgoFbGltaXQYASABKAsyEy53b3JrYmVuY2gudjEuTGltaXQiJgoTTGlzdEJvdFNwZW5kUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJIngKCEJvdFNwZW5kEg4KBmJvdF9pZBgBIAEoCRIQCghib3RfbmFtZRgCIAEoCRIXCg9zcGVudF9jZW50c19tdGQYAyABKAMSEQoJY2FwX2NlbnRzGAQgASgDEg4KBmF0X2NhcBgFIAEoCBIOCgZwYXVzZWQYBiABKAgiPAoUTGlzdEJvdFNwZW5kUmVzcG9uc2USJAoEYm90cxgBIAMoCzIWLndvcmtiZW5jaC52MS5Cb3RTcGVuZCInChRHZXRDcmV3QnVkZ2V0UmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJImsKC1dhaXRpbmdXb3JrEgwKBGtpbmQYASABKAkSCgoCaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSDgoGcmVhc29uGAQgASgJEg8KB2dvYWxfaWQYBSABKAkSEgoKZ29hbF90aXRsZRgGIAEoCSLTAgoKQ3Jld0J1ZGdldBIPCgdjcmV3X2lkGAEgASgJEhEKCWNyZXdfbmFtZRgCIAEoCRIVCg1tb250aGx5X2NlbnRzGAMgASgDEhcKD3NwZW50X2NlbnRzX210ZBgEIAEoAxItCglyZXNldHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3VzZWRfdXAYBiABKAgSEgoKY2FuX2NoYW5nZRgHIAEoCBITCgttYWludGFpbmVycxgIIAMoCRIkCgRib3RzGAkgAygLMhYud29ya2JlbmNoLnYxLkJvdFNwZW5kEioKB3dhaXRpbmcYCiADKAsyGS53b3JrYmVuY2gudjEuV2FpdGluZ1dvcmsSGgoSbWFrZXJfYnVkZ2V0X2NlbnRzGAsgASgDEhoKEm15X3NwZW50X2NlbnRzX210ZBgMIAEoAyJBChVHZXRDcmV3QnVkZ2V0UmVzcG9uc2USKAoGYnVkZ2V0GAEgASgLMhgud29ya2JlbmNoLnYxLkNyZXdCdWRnZXQiUQoXQ2hhbmdlQ3Jld0J1ZGdldFJlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRIVCg1tb250aGx5X2NlbnRzGAIgASgDEg4KBnJlYXNvbhgDIAEoCSJoChhDaGFuZ2VDcmV3QnVkZ2V0UmVzcG9uc2USKAoGYnVkZ2V0GAEgASgLMhgud29ya2JlbmNoLnYxLkNyZXdCdWRnZXQSEQoJY2hhbmdlX2lkGAIgASgDEg8KB3Jlc3VtZWQYAyABKAUiQQobVW5kb0NyZXdCdWRnZXRDaGFuZ2VSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSEQoJY2hhbmdlX2lkGAIgASgDIkgKHFVuZG9DcmV3QnVkZ2V0Q2hhbmdlUmVzcG9uc2USKAoGYnVkZ2V0GAEgASgLMhgud29ya2JlbmNoLnYxLkNyZXdCdWRnZXQiKwoYTGlzdFVzYWdlU2Vzc2lvbnNSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkivgEKDFVzYWdlU2Vzc2lvbhISCgpzZXNzaW9uX2lkGAEgASgJEhIKCmFjdG9yX2tpbmQYAiABKAkSEAoIYWN0b3JfaWQYAyABKAkSEgoKYWN0b3JfbmFtZRgEIAEoCRIPCgdzdXJmYWNlGAUgASgJEg4KBmFwcF9pZBgGIAEoCRISCgpjb3N0X2NlbnRzGAcgASgDEisKB2xhc3RfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkkKGUxpc3RVc2FnZVNlc3Npb25zUmVzcG9uc2USLAoIc2Vzc2lvbnMYASADKAsyGi53b3JrYmVuY2gudjEuVXNhZ2VTZXNzaW9uKqcBCgxMaW1pdFN1YmplY3QSHQoZTElNSVRfU1VCSkVDVF9VTlNQRUNJRklFRBAAEhgKFExJTUlUX1NVQkpFQ1RfUEVSU09OEAESFgoSTElNSVRfU1VCSkVDVF9URUFNEAISFgoSTElNSVRfU1VCSkVDVF9DUkVXEAMSFQoRTElNSVRfU1VCSkVDVF9CT1QQBBIXChNMSU1JVF9TVUJKRUNUX01BS0VSEAUqkwEKDFVzYWdlR3JvdXBCeRIeChpVU0FHRV9HUk9VUF9CWV9VTlNQRUNJRklFRBAAEhkKFVVTQUdFX0dST1VQX0JZX1BFUlNPThABEhYKElVTQUdFX0dST1VQX0JZX0FQUBACEhgKFFVTQUdFX0dST1VQX0JZX01PREVMEAMSFgoSVVNBR0VfR1JPVVBfQllfREFZEAQy8wUKDFVzYWdlU2VydmljZRJeCg9HZXRVc2FnZVN1bW1hcnkSJC53b3JrYmVuY2gudjEuR2V0VXNhZ2VTdW1tYXJ5UmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRVc2FnZVN1bW1hcnlSZXNwb25zZRJPCgpMaXN0TGltaXRzEh8ud29ya2JlbmNoLnYxLkxpc3RMaW1pdHNSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkxpc3RMaW1pdHNSZXNwb25zZRJJCghTZXRMaW1pdBIdLndvcmtiZW5jaC52MS5TZXRMaW1pdFJlcXVlc3QaHi53b3JrYmVuY2gudjEuU2V0TGltaXRSZXNwb25zZRJVCgxMaXN0Qm90U3BlbmQSIS53b3JrYmVuY2gudjEuTGlzdEJvdFNwZW5kUmVxdWVzdBoiLndvcmtiZW5jaC52MS5MaXN0Qm90U3BlbmRSZXNwb25zZRJYCg1HZXRDcmV3QnVkZ2V0EiIud29ya2JlbmNoLnYxLkdldENyZXdCdWRnZXRSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkdldENyZXdCdWRnZXRSZXNwb25zZRJhChBDaGFuZ2VDcmV3QnVkZ2V0EiUud29ya2JlbmNoLnYxLkNoYW5nZUNyZXdCdWRnZXRSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkNoYW5nZUNyZXdCdWRnZXRSZXNwb25zZRJtChRVbmRvQ3Jld0J1ZGdldENoYW5nZRIpLndvcmtiZW5jaC52MS5VbmRvQ3Jld0J1ZGdldENoYW5nZVJlcXVlc3QaKi53b3JrYmVuY2gudjEuVW5kb0NyZXdCdWRnZXRDaGFuZ2VSZXNwb25zZRJkChFMaXN0VXNhZ2VTZXNzaW9ucxImLndvcmtiZW5jaC52MS5MaXN0VXNhZ2VTZXNzaW9uc1JlcXVlc3QaJy53b3JrYmVuY2gudjEuTGlzdFVzYWdlU2Vzc2lvbnNSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message workbench.v1.UsageLine
@@ -398,11 +398,11 @@ export type CrewBudget = Message<"workbench.v1.CrewBudget"> & {
   usedUp: boolean;
 
   /**
-   * The caller may raise it (a crew maintainer or a platform engineer).
+   * The caller may raise or lower it (a crew maintainer or a platform engineer).
    *
-   * @generated from field: bool can_raise = 7;
+   * @generated from field: bool can_change = 7;
    */
-  canRaise: boolean;
+  canChange: boolean;
 
   /**
    * Who to ask: the crew's maintainers, as person IDs or "group:<name>".
@@ -462,23 +462,23 @@ export const GetCrewBudgetResponseSchema: GenMessage<GetCrewBudgetResponse> = /*
   messageDesc(file_workbench_v1_usage, 14);
 
 /**
- * @generated from message workbench.v1.RaiseCrewBudgetRequest
+ * @generated from message workbench.v1.ChangeCrewBudgetRequest
  */
-export type RaiseCrewBudgetRequest = Message<"workbench.v1.RaiseCrewBudgetRequest"> & {
+export type ChangeCrewBudgetRequest = Message<"workbench.v1.ChangeCrewBudgetRequest"> & {
   /**
    * @generated from field: string crew_id = 1;
    */
   crewId: string;
 
   /**
-   * The new monthly budget; it must be higher than the one now.
+   * The new monthly budget: above 0 and not the one now.
    *
    * @generated from field: int64 monthly_cents = 2;
    */
   monthlyCents: bigint;
 
   /**
-   * Why: saved to Activity with the raiser's name. Required.
+   * Why: saved to Activity with the changer's name. Required.
    *
    * @generated from field: string reason = 3;
    */
@@ -486,27 +486,27 @@ export type RaiseCrewBudgetRequest = Message<"workbench.v1.RaiseCrewBudgetReques
 };
 
 /**
- * Describes the message workbench.v1.RaiseCrewBudgetRequest.
- * Use `create(RaiseCrewBudgetRequestSchema)` to create a new message.
+ * Describes the message workbench.v1.ChangeCrewBudgetRequest.
+ * Use `create(ChangeCrewBudgetRequestSchema)` to create a new message.
  */
-export const RaiseCrewBudgetRequestSchema: GenMessage<RaiseCrewBudgetRequest> = /*@__PURE__*/
+export const ChangeCrewBudgetRequestSchema: GenMessage<ChangeCrewBudgetRequest> = /*@__PURE__*/
   messageDesc(file_workbench_v1_usage, 15);
 
 /**
- * @generated from message workbench.v1.RaiseCrewBudgetResponse
+ * @generated from message workbench.v1.ChangeCrewBudgetResponse
  */
-export type RaiseCrewBudgetResponse = Message<"workbench.v1.RaiseCrewBudgetResponse"> & {
+export type ChangeCrewBudgetResponse = Message<"workbench.v1.ChangeCrewBudgetResponse"> & {
   /**
    * @generated from field: workbench.v1.CrewBudget budget = 1;
    */
   budget?: CrewBudget | undefined;
 
   /**
-   * The raise, for UndoCrewBudgetRaise.
+   * The change, for UndoCrewBudgetChange.
    *
-   * @generated from field: int64 raise_id = 2;
+   * @generated from field: int64 change_id = 2;
    */
-  raiseId: bigint;
+  changeId: bigint;
 
   /**
    * Work items and tasks started again.
@@ -517,38 +517,38 @@ export type RaiseCrewBudgetResponse = Message<"workbench.v1.RaiseCrewBudgetRespo
 };
 
 /**
- * Describes the message workbench.v1.RaiseCrewBudgetResponse.
- * Use `create(RaiseCrewBudgetResponseSchema)` to create a new message.
+ * Describes the message workbench.v1.ChangeCrewBudgetResponse.
+ * Use `create(ChangeCrewBudgetResponseSchema)` to create a new message.
  */
-export const RaiseCrewBudgetResponseSchema: GenMessage<RaiseCrewBudgetResponse> = /*@__PURE__*/
+export const ChangeCrewBudgetResponseSchema: GenMessage<ChangeCrewBudgetResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_usage, 16);
 
 /**
- * @generated from message workbench.v1.UndoCrewBudgetRaiseRequest
+ * @generated from message workbench.v1.UndoCrewBudgetChangeRequest
  */
-export type UndoCrewBudgetRaiseRequest = Message<"workbench.v1.UndoCrewBudgetRaiseRequest"> & {
+export type UndoCrewBudgetChangeRequest = Message<"workbench.v1.UndoCrewBudgetChangeRequest"> & {
   /**
    * @generated from field: string crew_id = 1;
    */
   crewId: string;
 
   /**
-   * @generated from field: int64 raise_id = 2;
+   * @generated from field: int64 change_id = 2;
    */
-  raiseId: bigint;
+  changeId: bigint;
 };
 
 /**
- * Describes the message workbench.v1.UndoCrewBudgetRaiseRequest.
- * Use `create(UndoCrewBudgetRaiseRequestSchema)` to create a new message.
+ * Describes the message workbench.v1.UndoCrewBudgetChangeRequest.
+ * Use `create(UndoCrewBudgetChangeRequestSchema)` to create a new message.
  */
-export const UndoCrewBudgetRaiseRequestSchema: GenMessage<UndoCrewBudgetRaiseRequest> = /*@__PURE__*/
+export const UndoCrewBudgetChangeRequestSchema: GenMessage<UndoCrewBudgetChangeRequest> = /*@__PURE__*/
   messageDesc(file_workbench_v1_usage, 17);
 
 /**
- * @generated from message workbench.v1.UndoCrewBudgetRaiseResponse
+ * @generated from message workbench.v1.UndoCrewBudgetChangeResponse
  */
-export type UndoCrewBudgetRaiseResponse = Message<"workbench.v1.UndoCrewBudgetRaiseResponse"> & {
+export type UndoCrewBudgetChangeResponse = Message<"workbench.v1.UndoCrewBudgetChangeResponse"> & {
   /**
    * @generated from field: workbench.v1.CrewBudget budget = 1;
    */
@@ -556,10 +556,10 @@ export type UndoCrewBudgetRaiseResponse = Message<"workbench.v1.UndoCrewBudgetRa
 };
 
 /**
- * Describes the message workbench.v1.UndoCrewBudgetRaiseResponse.
- * Use `create(UndoCrewBudgetRaiseResponseSchema)` to create a new message.
+ * Describes the message workbench.v1.UndoCrewBudgetChangeResponse.
+ * Use `create(UndoCrewBudgetChangeResponseSchema)` to create a new message.
  */
-export const UndoCrewBudgetRaiseResponseSchema: GenMessage<UndoCrewBudgetRaiseResponse> = /*@__PURE__*/
+export const UndoCrewBudgetChangeResponseSchema: GenMessage<UndoCrewBudgetChangeResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_usage, 18);
 
 /**
@@ -801,26 +801,27 @@ export const UsageService: GenService<{
     output: typeof GetCrewBudgetResponseSchema;
   },
   /**
-   * A crew maintainer raises the crew's budget, with a reason. It can only
-   * go up; work the spent budget held is started again.
+   * A crew maintainer raises or lowers the crew's budget, with a reason.
+   * A raise starts again the work the spent budget held; a cut below this
+   * month's spend pauses the crew's bots and new work at once.
    *
-   * @generated from rpc workbench.v1.UsageService.RaiseCrewBudget
+   * @generated from rpc workbench.v1.UsageService.ChangeCrewBudget
    */
-  raiseCrewBudget: {
+  changeCrewBudget: {
     methodKind: "unary";
-    input: typeof RaiseCrewBudgetRequestSchema;
-    output: typeof RaiseCrewBudgetResponseSchema;
+    input: typeof ChangeCrewBudgetRequestSchema;
+    output: typeof ChangeCrewBudgetResponseSchema;
   },
   /**
-   * Puts back the budget a raise replaced, for the person who raised it,
+   * Puts back the budget a change replaced, for the person who made it,
    * shortly after, while nobody has changed the budget since.
    *
-   * @generated from rpc workbench.v1.UsageService.UndoCrewBudgetRaise
+   * @generated from rpc workbench.v1.UsageService.UndoCrewBudgetChange
    */
-  undoCrewBudgetRaise: {
+  undoCrewBudgetChange: {
     methodKind: "unary";
-    input: typeof UndoCrewBudgetRaiseRequestSchema;
-    output: typeof UndoCrewBudgetRaiseResponseSchema;
+    input: typeof UndoCrewBudgetChangeRequestSchema;
+    output: typeof UndoCrewBudgetChangeResponseSchema;
   },
   /**
    * Gateway sessions that spent this month, with their surface: a crew's,

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -18,7 +19,8 @@ import (
 
 // The Usage screen's crew budget (P0.12): a used-up crew lists its paused
 // bots and the work it holds; a maintainer raises it with a reason, which
-// starts the held goal again, and can undo it; a member only sees it.
+// starts the held goal again, or lowers it, which pauses the crew, and can
+// undo either; a member only sees it.
 func TestCrewBudgetRaiseAndUndo(t *testing.T) {
 	srv, s, as := newServer(t)
 	ctx := context.Background()
@@ -61,14 +63,14 @@ func TestCrewBudgetRaiseAndUndo(t *testing.T) {
 		t.Fatal(err)
 	}
 	bg := got.Budget
-	if !bg.UsedUp || bg.CanRaise || bg.SpentCentsMtd != 500 || len(bg.Bots) != 1 || !bg.Bots[0].Paused || len(bg.Maintainers) != 1 || bg.Maintainers[0] != "bob" ||
+	if !bg.UsedUp || bg.CanChange || bg.SpentCentsMtd != 500 || len(bg.Bots) != 1 || !bg.Bots[0].Paused || len(bg.Maintainers) != 1 || bg.Maintainers[0] != "bob" ||
 		bg.MakerBudgetCents != 2500 || bg.MySpentCentsMtd != 66 || bg.ResetsAt.AsTime().Day() != 1 {
 		t.Fatalf("%+v", bg)
 	}
 	if len(bg.Waiting) != 2 {
 		t.Fatalf("waiting: %+v", bg.Waiting)
 	}
-	if _, err := srv.RaiseCrewBudget(ctx, &wb.RaiseCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 1000, Reason: "more"}); code(err) != codes.PermissionDenied {
+	if _, err := srv.ChangeCrewBudget(ctx, &wb.ChangeCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 1000, Reason: "more"}); code(err) != codes.PermissionDenied {
 		t.Fatalf("a member raises: %v", err)
 	}
 	sessions, err := srv.ListUsageSessions(ctx, &wb.ListUsageSessionsRequest{CrewId: c.ID})
@@ -89,13 +91,13 @@ func TestCrewBudgetRaiseAndUndo(t *testing.T) {
 	}
 
 	*as = identity.Caller{ID: "bob", Groups: []string{"requesters"}}
-	if _, err := srv.RaiseCrewBudget(ctx, &wb.RaiseCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 1000}); code(err) != codes.InvalidArgument {
+	if _, err := srv.ChangeCrewBudget(ctx, &wb.ChangeCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 1000}); code(err) != codes.InvalidArgument {
 		t.Fatalf("no reason: %v", err)
 	}
-	if _, err := srv.RaiseCrewBudget(ctx, &wb.RaiseCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 500, Reason: "same"}); code(err) != codes.InvalidArgument {
-		t.Fatalf("not higher: %v", err)
+	if _, err := srv.ChangeCrewBudget(ctx, &wb.ChangeCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 500, Reason: "same"}); code(err) != codes.InvalidArgument {
+		t.Fatalf("unchanged: %v", err)
 	}
-	raised, err := srv.RaiseCrewBudget(ctx, &wb.RaiseCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 1000, Reason: "Demo on Friday"})
+	raised, err := srv.ChangeCrewBudget(ctx, &wb.ChangeCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 1000, Reason: "Demo on Friday"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,26 +110,47 @@ func TestCrewBudgetRaiseAndUndo(t *testing.T) {
 	}
 	// Someone else cannot undo it; the raiser can, once.
 	*as = identity.Caller{ID: "pat", Groups: []string{"platform"}}
-	if _, err := srv.UndoCrewBudgetRaise(ctx, &wb.UndoCrewBudgetRaiseRequest{CrewId: c.ID, RaiseId: raised.RaiseId}); code(err) != codes.PermissionDenied {
+	if _, err := srv.UndoCrewBudgetChange(ctx, &wb.UndoCrewBudgetChangeRequest{CrewId: c.ID, ChangeId: raised.ChangeId}); code(err) != codes.PermissionDenied {
 		t.Fatalf("another person undoes: %v", err)
 	}
 	*as = identity.Caller{ID: "bob", Groups: []string{"requesters"}}
-	undone, err := srv.UndoCrewBudgetRaise(ctx, &wb.UndoCrewBudgetRaiseRequest{CrewId: c.ID, RaiseId: raised.RaiseId})
+	undone, err := srv.UndoCrewBudgetChange(ctx, &wb.UndoCrewBudgetChangeRequest{CrewId: c.ID, ChangeId: raised.ChangeId})
 	if err != nil || undone.Budget.MonthlyCents != 500 || !undone.Budget.UsedUp {
 		t.Fatalf("undo: %v %+v", err, undone.GetBudget())
 	}
-	if _, err := srv.UndoCrewBudgetRaise(ctx, &wb.UndoCrewBudgetRaiseRequest{CrewId: c.ID, RaiseId: raised.RaiseId}); code(err) != codes.FailedPrecondition {
+	if _, err := srv.UndoCrewBudgetChange(ctx, &wb.UndoCrewBudgetChangeRequest{CrewId: c.ID, ChangeId: raised.ChangeId}); code(err) != codes.FailedPrecondition {
 		t.Fatalf("undo twice: %v", err)
 	}
 	// Too late to undo a later raise.
-	again, err := srv.RaiseCrewBudget(ctx, &wb.RaiseCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 800, Reason: "a bit more"})
+	again, err := srv.ChangeCrewBudget(ctx, &wb.ChangeCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 800, Reason: "a bit more"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	was := timeNow
 	timeNow = func() time.Time { return was().Add(10 * time.Minute) }
 	defer func() { timeNow = was }()
-	if _, err := srv.UndoCrewBudgetRaise(ctx, &wb.UndoCrewBudgetRaiseRequest{CrewId: c.ID, RaiseId: again.RaiseId}); code(err) != codes.FailedPrecondition {
+	if _, err := srv.UndoCrewBudgetChange(ctx, &wb.UndoCrewBudgetChangeRequest{CrewId: c.ID, ChangeId: again.ChangeId}); code(err) != codes.FailedPrecondition {
 		t.Fatalf("a late undo: %v", err)
+	}
+	timeNow = was
+
+	// A maintainer lowers it: not to $0, and below this month's spend it
+	// pauses the crew's bots; undoing the cut lifts that.
+	if _, err := srv.ChangeCrewBudget(ctx, &wb.ChangeCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 0, Reason: "stop"}); code(err) != codes.InvalidArgument {
+		t.Fatalf("lowered to nothing: %v", err)
+	}
+	cut, err := srv.ChangeCrewBudget(ctx, &wb.ChangeCrewBudgetRequest{CrewId: c.ID, MonthlyCents: 300, Reason: "Quarter-end savings"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cut.Resumed != 0 || !cut.Budget.UsedUp || cut.Budget.MonthlyCents != 300 || !cut.Budget.Bots[0].Paused {
+		t.Fatalf("the cut pauses the crew: %+v", cut)
+	}
+	if err := meter.AllowCrew(ctx, c.ID); !errors.Is(err, usage.ErrBudgetSpent) {
+		t.Fatalf("a start after the cut: %v", err)
+	}
+	back, err := srv.UndoCrewBudgetChange(ctx, &wb.UndoCrewBudgetChangeRequest{CrewId: c.ID, ChangeId: cut.ChangeId})
+	if err != nil || back.Budget.MonthlyCents != 800 || back.Budget.UsedUp {
+		t.Fatalf("undo the cut: %v %+v", err, back.GetBudget())
 	}
 }

@@ -58,15 +58,40 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     const banner = await screen.findByRole("region", { name: "Data Platform used its monthly budget" });
     expect(within(banner).queryByRole("button", { name: "Raise budget" })).not.toBeInTheDocument();
     expect(within(banner).getByRole("link", { name: "Ask a maintainer" })).toHaveAttribute("href", "/crews/crew_data");
-    await expect(api.usage.raiseCrewBudget({ crewId: "crew_data", monthlyCents: 200_000n, reason: "more" })).rejects.toMatchObject({
+    await expect(api.usage.changeCrewBudget({ crewId: "crew_data", monthlyCents: 200_000n, reason: "more" })).rejects.toMatchObject({
       code: Code.PermissionDenied,
     });
   });
 
-  it("refuses a raise that is not higher or has no reason", async () => {
+  it("lets a maintainer lower the budget, warns when that pauses the crew, and undoes it", async () => {
     useMockWorld();
-    await expect(api.usage.raiseCrewBudget({ crewId: "crew_finance", monthlyCents: 100n, reason: "x" })).rejects.toMatchObject({ code: Code.InvalidArgument });
-    await expect(api.usage.raiseCrewBudget({ crewId: "crew_finance", monthlyCents: 900_000n, reason: " " })).rejects.toMatchObject({
+    renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
+    fireEvent.click(await screen.findByRole("button", { name: "Change budget" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the monthly budget" });
+    fireEvent.change(within(dialog).getByLabelText("New monthly cap (USD)"), { target: { value: "500" } });
+    expect(within(dialog).getByRole("status")).toHaveTextContent(/pause as soon as you save/);
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Quarter-end savings" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lower budget" }));
+
+    expect(await screen.findByText(/Budget lowered to \$500\.00 · the crew's bots and new work are paused/)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Finance Systems used its monthly budget" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText(/Budget back to \$1,500\.00/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("region", { name: /used its monthly budget/ })).not.toBeInTheDocument());
+  });
+
+  it("hides Change budget from a member who is not a maintainer", async () => {
+    useMockWorld();
+    renderMockPage(<CrewBudgetSection crewId="crew_data" />, "/usage");
+    await screen.findByRole("heading", { name: "Data Platform" });
+    expect(screen.queryByRole("button", { name: "Change budget" })).not.toBeInTheDocument();
+  });
+
+  it("refuses a change to $0, to the same amount, or with no reason", async () => {
+    useMockWorld();
+    await expect(api.usage.changeCrewBudget({ crewId: "crew_finance", monthlyCents: 0n, reason: "x" })).rejects.toMatchObject({ code: Code.InvalidArgument });
+    await expect(api.usage.changeCrewBudget({ crewId: "crew_finance", monthlyCents: 150_000n, reason: "x" })).rejects.toMatchObject({ code: Code.InvalidArgument });
+    await expect(api.usage.changeCrewBudget({ crewId: "crew_finance", monthlyCents: 900_000n, reason: " " })).rejects.toMatchObject({
       code: Code.InvalidArgument,
     });
   });

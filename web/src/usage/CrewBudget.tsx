@@ -28,16 +28,16 @@ const monthName = () => new Date().toLocaleDateString(undefined, { month: "long"
 export function CrewBudgetSection({ crewId }: { crewId: string }) {
   const budget = useRpc(async (signal) => (await api.usage.getCrewBudget({ crewId }, { signal })).budget, [crewId], { pollMs: 60000 });
   const sessions = useRpc(async (signal) => (await api.usage.listUsageSessions({ crewId }, { signal })).sessions, [crewId], { pollMs: 60000 });
-  const [raiseOpen, setRaiseOpen] = useState(false);
+  const [dialog, setDialog] = useState<"raise" | "change" | undefined>();
   return (
     <States rpc={budget} loading={<Skeleton shape="cards" count={3} label="Loading the crew's budget" />} errorTitle="The crew's budget didn't load">
       {(b) =>
         b && (
           <>
-            {b.usedUp && <UsedUpBanner budget={b} onRaise={() => setRaiseOpen(true)} />}
+            {b.usedUp && <UsedUpBanner budget={b} onRaise={() => setDialog("raise")} />}
             <section className="section" aria-labelledby="crew-budget-title">
               <h2 id="crew-budget-title">{b.crewName}</h2>
-              <BudgetCards budget={b} />
+              <BudgetCards budget={b} onChange={() => setDialog("change")} />
             </section>
             <BotBars budget={b} />
             <section className="section" aria-labelledby="sessions-title">
@@ -79,11 +79,12 @@ export function CrewBudgetSection({ crewId }: { crewId: string }) {
                 }
               </States>
             </section>
-            {b.canRaise && (
-              <RaiseDialog
+            {b.canChange && (
+              <BudgetDialog
                 budget={b}
-                open={raiseOpen}
-                onClose={() => setRaiseOpen(false)}
+                mode={dialog ?? "change"}
+                open={dialog !== undefined}
+                onClose={() => setDialog(undefined)}
                 onChanged={(next) => {
                   budget.setData(next);
                   sessions.reload();
@@ -119,7 +120,7 @@ function UsedUpBanner({ budget: b, onRaise }: { budget: CrewBudget; onRaise: () 
           {goals.length > 0 && <> — {goals.join(", ")}</>}
         </p>
         <p className="small">Who can raise it: a crew maintainer ({who}). Raising it starts the paused work again right away.</p>
-        {b.canRaise ? (
+        {b.canChange ? (
           <Button variant="primary" onClick={onRaise}>
             Raise budget
           </Button>
@@ -149,7 +150,7 @@ function groupWaiting(waiting: WaitingWork[]): string[] {
   return out;
 }
 
-function BudgetCards({ budget: b }: { budget: CrewBudget }) {
+function BudgetCards({ budget: b, onChange }: { budget: CrewBudget; onChange: () => void }) {
   const paused = b.bots.filter((x) => x.paused).length;
   return (
     <div className="stat-grid">
@@ -167,6 +168,11 @@ function BudgetCards({ budget: b }: { budget: CrewBudget }) {
           </>
         ) : (
           <p className="muted small">No crew budget is set.</p>
+        )}
+        {b.canChange && (
+          <Button size="sm" onClick={onChange}>
+            Change budget
+          </Button>
         )}
       </div>
       <div className="card stat">
@@ -224,30 +230,51 @@ function BotBars({ budget: b }: { budget: CrewBudget }) {
   );
 }
 
-function RaiseDialog({ budget: b, open, onClose, onChanged }: { budget: CrewBudget; open: boolean; onClose: () => void; onChanged: (b: CrewBudget) => void }) {
+/**
+ * Changes the crew's monthly budget, with a reason and Undo. From the
+ * used-up banner it raises; from the crew card it raises or lowers. A cut
+ * below this month's spend pauses the crew's bots and new work at once.
+ */
+function BudgetDialog({
+  budget: b,
+  mode,
+  open,
+  onClose,
+  onChanged,
+}: {
+  budget: CrewBudget;
+  mode: "raise" | "change";
+  open: boolean;
+  onClose: () => void;
+  onChanged: (b: CrewBudget) => void;
+}) {
   const toast = useToast();
   const undoable = useUndoToast();
   const [text, setText] = useState("");
-  const raise = async (reason: string) => {
-    const cents = parseDollars(text);
-    if (cents === undefined) throw new Error("Type an amount such as 200 or 250.50.");
-    if (cents <= b.monthlyCents) throw new Error(`The new budget must be higher than ${money(b.monthlyCents)}.`);
+  const cents = parseDollars(text);
+  const lowering = cents !== undefined && b.monthlyCents > 0n && cents < b.monthlyCents;
+  const pauses = lowering && cents <= b.spentCentsMtd;
+  const save = async (reason: string) => {
+    if (cents === undefined || cents <= 0n) throw new Error("Type an amount above $0, such as 200 or 250.50.");
+    if (cents === b.monthlyCents) throw new Error(`The budget is already ${money(b.monthlyCents)}.`);
+    if (mode === "raise" && cents < b.monthlyCents) throw new Error(`The new budget must be higher than ${money(b.monthlyCents)}.`);
     let res;
     try {
-      res = await api.usage.raiseCrewBudget({ crewId: b.crewId, monthlyCents: cents, reason });
+      res = await api.usage.changeCrewBudget({ crewId: b.crewId, monthlyCents: cents, reason });
     } catch (err) {
       throw new Error(friendlyError(err), { cause: err });
     }
     if (res.budget) onChanged(res.budget);
     setText("");
     onClose();
+    const what = lowering ? `Budget lowered to ${money(cents)}${pauses ? " · the crew's bots and new work are paused" : ""}` : `Budget raised to ${money(cents)}`;
     const resumed = res.resumed > 0 ? ` · ${res.resumed} started again` : "";
-    undoable(`Budget raised to ${money(cents)}${resumed}`, {
+    undoable(`${what}${resumed}`, {
       onUndo: () =>
-        void api.usage.undoCrewBudgetRaise({ crewId: b.crewId, raiseId: res.raiseId }).then(
+        void api.usage.undoCrewBudgetChange({ crewId: b.crewId, changeId: res.changeId }).then(
           (u) => {
             if (u.budget) onChanged(u.budget);
-            toast(`Budget back to ${money(b.monthlyCents)}. Work that already started goes on.`, "info");
+            toast(`Budget back to ${money(b.monthlyCents)}.${lowering ? "" : " Work that already started goes on."}`, "info");
           },
           (err) => toast(friendlyError(err), "danger"),
         ),
@@ -256,11 +283,12 @@ function RaiseDialog({ budget: b, open, onClose, onChanged }: { budget: CrewBudg
   return (
     <ConfirmDialog
       open={open}
-      title="Raise the monthly budget"
-      confirmLabel="Raise budget"
+      title={mode === "raise" ? "Raise the monthly budget" : "Change the monthly budget"}
+      confirmLabel={mode === "raise" ? "Raise budget" : lowering ? "Lower budget" : "Change budget"}
+      tone={lowering ? "danger" : "primary"}
       reason="required"
       reasonHint="Saved to Activity with your name."
-      onConfirm={raise}
+      onConfirm={save}
       onCancel={() => {
         setText("");
         onClose();
@@ -269,9 +297,14 @@ function RaiseDialog({ budget: b, open, onClose, onChanged }: { budget: CrewBudg
       <p className="small">
         <Badge tone="info">Crew maintainers only</Badge>
       </p>
-      <Field label="New monthly cap (USD)" hint={`Now ${money(b.monthlyCents)}. Must be higher.`}>
+      <Field label="New monthly cap (USD)" hint={`Now ${money(b.monthlyCents)}, ${money(b.spentCentsMtd)} spent. ${mode === "raise" ? "Must be higher." : "Raise or lower it."}`}>
         {(id, hintId) => <TextInput id={id} aria-describedby={hintId} inputMode="decimal" value={text} data-autofocus onChange={(e) => setText(e.target.value)} />}
       </Field>
+      {pauses && (
+        <p className="small" role="status">
+          This is at or below the {money(b.spentCentsMtd)} the crew has spent this month: its bots and new work pause as soon as you save. Runs already going finish.
+        </p>
+      )}
     </ConfirmDialog>
   );
 }

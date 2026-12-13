@@ -20,7 +20,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 )
 
-// undoRaiseWithin is how long after a raise its raiser may undo it. The
+// undoRaiseWithin is how long after a budget change its maker may undo it. The
 // screen offers Undo for 10 seconds; the server allows a little more.
 const undoRaiseWithin = 2 * time.Minute
 
@@ -68,7 +68,7 @@ func (s *Server) crewBudgetOut(ctx context.Context, c identity.Caller, cr store.
 	month := usage.MonthStart(timeNow())
 	out := &wb.CrewBudget{CrewId: cr.ID, CrewName: cr.Name, MonthlyCents: limit, SpentCentsMtd: spent,
 		ResetsAt: timestamppb.New(month.AddDate(0, 1, 0)), UsedUp: limit > 0 && spent >= limit,
-		CanRaise: s.has(c, authz.PlatformEngineer) || s.maintains(ctx, c, cr.ID)}
+		CanChange: s.has(c, authz.PlatformEngineer) || s.maintains(ctx, c, cr.ID)}
 	if out.Bots, err = s.botSpend(ctx, cr.ID, out.UsedUp); err != nil {
 		return nil, err
 	}
@@ -128,10 +128,12 @@ func (s *Server) GetCrewBudget(ctx context.Context, req *wb.GetCrewBudgetRequest
 	return &wb.GetCrewBudgetResponse{Budget: b}, nil
 }
 
-// RaiseCrewBudget implements UsageService: a crew maintainer (or a platform
-// engineer) raises the crew's budget, with a reason, and the work its spent
-// budget held starts again.
-func (s *Server) RaiseCrewBudget(ctx context.Context, req *wb.RaiseCrewBudgetRequest) (*wb.RaiseCrewBudgetResponse, error) {
+// ChangeCrewBudget implements UsageService: a crew maintainer (or a platform
+// engineer) raises or lowers the crew's budget, with a reason. After a raise
+// the work its spent budget held starts again; a cut below this month's
+// spend pauses the crew at once, since every start checks the budget. Runs
+// already going are not stopped.
+func (s *Server) ChangeCrewBudget(ctx context.Context, req *wb.ChangeCrewBudgetRequest) (*wb.ChangeCrewBudgetResponse, error) {
 	c, err := s.caller(ctx)
 	if err != nil {
 		return nil, err
@@ -141,21 +143,32 @@ func (s *Server) RaiseCrewBudget(ctx context.Context, req *wb.RaiseCrewBudgetReq
 		return nil, err
 	}
 	if !s.has(c, authz.PlatformEngineer) && !s.maintains(ctx, c, cr.ID) {
-		return nil, status.Error(codes.PermissionDenied, "only the crew's maintainers raise its budget")
+		return nil, status.Error(codes.PermissionDenied, "only the crew's maintainers change its budget")
 	}
 	if cr.Archived {
 		return nil, status.Error(codes.FailedPrecondition, "the crew is archived")
 	}
 	reason := strings.TrimSpace(req.GetReason())
 	if reason == "" {
-		return nil, status.Error(codes.InvalidArgument, "say why the budget is raised")
+		return nil, status.Error(codes.InvalidArgument, "say why the budget changes")
 	}
 	now, _, err := s.crewBudget(ctx, cr.ID)
 	if err != nil {
 		return nil, err
 	}
-	if req.GetMonthlyCents() <= now {
-		return nil, status.Errorf(codes.InvalidArgument, "the new budget must be higher than $%.2f", float64(now)/100)
+	to := req.GetMonthlyCents()
+	if to <= 0 {
+		return nil, status.Error(codes.InvalidArgument, "the new budget must be above $0")
+	}
+	if to == now {
+		return nil, status.Errorf(codes.InvalidArgument, "the budget is already $%.2f", float64(now)/100)
+	}
+	verb := "Raised"
+	switch {
+	case now == 0:
+		verb = "Set"
+	case to < now:
+		verb = "Lowered"
 	}
 	if err := s.Store.SetLimit(ctx, store.Limit{Subject: "crew", SubjectID: cr.ID, MonthlyCents: req.GetMonthlyCents()}); err != nil {
 		return nil, toStatus(err)
@@ -165,18 +178,21 @@ func (s *Server) RaiseCrewBudget(ctx context.Context, req *wb.RaiseCrewBudgetReq
 		return nil, toStatus(err)
 	}
 	s.Audit.Record(ctx, store.AuditEvent{Type: audit.LimitSet, ActorID: c.ID, Surface: c.Surface,
-		Summary: fmt.Sprintf("Raised crew %s's monthly budget from $%.2f to $%.2f: %s", cr.Name, float64(now)/100, float64(req.GetMonthlyCents())/100, reason),
+		Summary: fmt.Sprintf("%s crew %s's monthly budget from $%.2f to $%.2f: %s", verb, cr.Name, float64(now)/100, float64(req.GetMonthlyCents())/100, reason),
 		Detail:  map[string]any{"crew": cr.ID, "fromCents": now, "toCents": req.GetMonthlyCents(), "reason": reason, "raise": raise.ID}})
 	if s.Crews != nil {
 		// The crew's gateway key carries the budget too (ADR 0019).
 		s.Crews.SyncKey(ctx, cr.ID)
 	}
-	resumed := s.resumeHeld(ctx, c, cr.ID)
+	resumed := 0
+	if verb == "Raised" {
+		resumed = s.resumeHeld(ctx, c, cr.ID)
+	}
 	b, err := s.crewBudgetOut(ctx, c, cr)
 	if err != nil {
 		return nil, err
 	}
-	return &wb.RaiseCrewBudgetResponse{Budget: b, RaiseId: raise.ID, Resumed: int32(resumed)}, nil
+	return &wb.ChangeCrewBudgetResponse{Budget: b, ChangeId: raise.ID, Resumed: int32(resumed)}, nil
 }
 
 // resumeHeld starts again what the crew's spent budget held: refused work
@@ -221,10 +237,11 @@ func (s *Server) resumeHeld(ctx context.Context, c identity.Caller, crewID strin
 	return n
 }
 
-// UndoCrewBudgetRaise implements UsageService: the raiser puts back the
-// budget a raise replaced, shortly after, while nobody changed it since.
-// Work that already started again goes on.
-func (s *Server) UndoCrewBudgetRaise(ctx context.Context, req *wb.UndoCrewBudgetRaiseRequest) (*wb.UndoCrewBudgetRaiseResponse, error) {
+// UndoCrewBudgetChange implements UsageService: whoever changed the budget
+// puts back the one it replaced, shortly after, while nobody changed it
+// since. Work that already started again goes on; undoing a cut starts
+// again what the cut held.
+func (s *Server) UndoCrewBudgetChange(ctx context.Context, req *wb.UndoCrewBudgetChangeRequest) (*wb.UndoCrewBudgetChangeResponse, error) {
 	c, err := s.caller(ctx)
 	if err != nil {
 		return nil, err
@@ -234,22 +251,22 @@ func (s *Server) UndoCrewBudgetRaise(ctx context.Context, req *wb.UndoCrewBudget
 		return nil, err
 	}
 	r, err := s.Store.LatestBudgetRaise(ctx, cr.ID)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && r.ID != req.GetRaiseId()) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && r.ID != req.GetChangeId()) {
 		return nil, status.Error(codes.FailedPrecondition, "that is no longer the crew's latest budget change")
 	}
 	if err != nil {
 		return nil, toStatus(err)
 	}
 	if r.RaisedBy != c.ID {
-		return nil, status.Error(codes.PermissionDenied, "only the person who raised the budget can undo it")
+		return nil, status.Error(codes.PermissionDenied, "only the person who changed the budget can undo it")
 	}
 	if r.UndoneAt != nil || timeNow().Sub(r.RaisedAt) > undoRaiseWithin {
-		return nil, status.Error(codes.FailedPrecondition, "it is too late to undo this raise")
+		return nil, status.Error(codes.FailedPrecondition, "it is too late to undo this change")
 	}
 	if now, _, err := s.crewBudget(ctx, cr.ID); err != nil {
 		return nil, err
 	} else if now != r.ToCents {
-		return nil, status.Error(codes.FailedPrecondition, "the budget has changed since the raise")
+		return nil, status.Error(codes.FailedPrecondition, "the budget has changed since")
 	}
 	if err := s.Store.MarkBudgetRaiseUndone(ctx, r.ID); err != nil {
 		return nil, toStatus(err)
@@ -263,16 +280,19 @@ func (s *Server) UndoCrewBudgetRaise(ctx context.Context, req *wb.UndoCrewBudget
 		return nil, toStatus(err)
 	}
 	s.Audit.Record(ctx, store.AuditEvent{Type: audit.LimitSet, ActorID: c.ID, Surface: c.Surface,
-		Summary: fmt.Sprintf("Undid the raise of crew %s's budget: back to $%.2f", cr.Name, float64(r.FromCents)/100),
+		Summary: fmt.Sprintf("Undid the change to crew %s's budget: back to $%.2f", cr.Name, float64(r.FromCents)/100),
 		Detail:  map[string]any{"crew": cr.ID, "fromCents": r.ToCents, "toCents": r.FromCents, "raise": r.ID, "undo": true}})
 	if s.Crews != nil {
 		s.Crews.SyncKey(ctx, cr.ID)
+	}
+	if r.FromCents == 0 || r.FromCents > r.ToCents {
+		s.resumeHeld(ctx, c, cr.ID)
 	}
 	b, err := s.crewBudgetOut(ctx, c, cr)
 	if err != nil {
 		return nil, err
 	}
-	return &wb.UndoCrewBudgetRaiseResponse{Budget: b}, nil
+	return &wb.UndoCrewBudgetChangeResponse{Budget: b}, nil
 }
 
 // ListUsageSessions implements UsageService: the gateway sessions that spent
