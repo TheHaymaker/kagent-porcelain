@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -241,6 +242,10 @@ func (d *drawer) component(id string, depth int) []any {
 		return d.appCard(c)
 	case "CostSummary":
 		return d.costSummary(c)
+	case "Table":
+		return d.table(c)
+	case "Chart":
+		return d.chart(c)
 	}
 	return d.fallback(c, depth)
 }
@@ -423,6 +428,133 @@ func (d *drawer) costSummary(c obj) []any {
 }
 
 func dollars(cents float64) string { return fmt.Sprintf("$%.2f", cents/100) }
+
+// maxTableRows keeps a Table or Chart card short; the rest is in Workbench.
+const maxTableRows = 20
+
+// cell formats one table value the way the web renderer does.
+func cell(v any, format string) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case float64:
+		switch format {
+		case "cents":
+			return dollars(x)
+		case "percent":
+			return strconv.FormatFloat(x, 'f', -1, 64) + "%"
+		}
+		return strconv.FormatFloat(x, 'f', -1, 64)
+	case string:
+		return x
+	case bool:
+		return strconv.FormatBool(x)
+	}
+	return ""
+}
+
+// grid draws a header and rows as an Adaptive Card Table, at most
+// maxTableRows rows, with a note when rows were left out.
+func grid(title string, header []string, rows [][]string, empty string) []any {
+	var items []any
+	if title != "" {
+		items = append(items, textBlock(title, "weight", "Bolder"))
+	}
+	if len(rows) == 0 {
+		items = append(items, textBlock(firstNonEmpty(empty, "Nothing to show yet."), "isSubtle", true))
+		return []any{obj{"type": "Container", "items": items}}
+	}
+	cols := make([]any, len(header))
+	for i := range header {
+		cols[i] = obj{"width": 1}
+	}
+	line := func(cells []string) obj {
+		out := make([]any, len(header))
+		for i := range header {
+			text := ""
+			if i < len(cells) {
+				text = cells[i]
+			}
+			out[i] = obj{"type": "TableCell", "items": []any{textBlock(text)}}
+		}
+		return obj{"type": "TableRow", "cells": out}
+	}
+	trs := []any{line(header)}
+	for _, r := range rows[:min(len(rows), maxTableRows)] {
+		trs = append(trs, line(r))
+	}
+	items = append(items, obj{"type": "Table", "columns": cols, "rows": trs, "firstRowAsHeader": true})
+	if more := len(rows) - maxTableRows; more > 0 {
+		items = append(items, textBlock(fmt.Sprintf("… and %d more rows in Workbench", more), "size", "Small", "isSubtle", true))
+	}
+	return []any{obj{"type": "Container", "items": items}}
+}
+
+func (d *drawer) table(c obj) []any {
+	cols, _ := c["columns"].([]any)
+	var keys, formats, header []string
+	for _, raw := range cols {
+		col, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		k, _ := col["key"].(string)
+		l, _ := col["label"].(string)
+		f, _ := col["format"].(string)
+		keys, formats, header = append(keys, k), append(formats, f), append(header, l)
+	}
+	list, _ := d.s.Value(c["rows"]).([]any)
+	var rows [][]string
+	for _, raw := range list {
+		r, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		line := make([]string, len(keys))
+		for i, k := range keys {
+			line[i] = cell(r[k], formats[i])
+		}
+		rows = append(rows, line)
+	}
+	empty, _ := c["emptyText"].(string)
+	return grid(d.s.String(c["title"]), header, rows, empty)
+}
+
+// chart draws a Chart's figures as a table (one row per label, one column
+// per series): Teams cards have no chart that every client draws.
+func (d *drawer) chart(c obj) []any {
+	labels, _ := d.s.Value(c["labels"]).([]any)
+	series, _ := d.s.Value(c["series"]).([]any)
+	format, _ := c["format"].(string)
+	header := []string{""}
+	var values [][]any
+	for _, raw := range series {
+		sr, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		name, _ := sr["name"].(string)
+		vals, _ := d.s.Value(sr["values"]).([]any)
+		header, values = append(header, name), append(values, vals)
+	}
+	var rows [][]string
+	if len(values) > 0 {
+		for i, l := range labels {
+			label, _ := l.(string)
+			line := []string{label}
+			for _, vals := range values {
+				var v any
+				if i < len(vals) {
+					v = vals[i]
+				}
+				line = append(line, cell(v, format))
+			}
+			rows = append(rows, line)
+		}
+	}
+	empty, _ := c["emptyText"].(string)
+	return grid(d.s.String(c["title"]), header, rows, empty)
+}
 
 // fallback draws a component Teams has no mapping for as its text, so
 // nothing an agent says is lost even when it cannot be drawn.
