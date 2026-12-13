@@ -3,6 +3,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderMockPage } from "@/test/render";
 import { DOWN, useMockWorldWhere } from "@/test/states";
+import { WorkItemsPage } from "./WorkItemsPage";
 import { WorkPage } from "./WorkPage";
 import { IntegrationsPage } from "./integrations/IntegrationsPage";
 import { SettingsPage } from "./SettingsPage";
@@ -43,6 +44,7 @@ const SCREENS: Screen[] = [
   { name: "Settings", ui: () => <SettingsPage />, path: "/settings", reads: ["ListLinkedIdentities", "ListRememberedAnswers", "GetPreferences"], loading: "Loading linked accounts", errorTitle: "Linked accounts didn't load", empty: "No linked accounts." },
   { name: "Integrations", ui: () => <IntegrationsPage />, path: "/integrations", reads: ["ListIntegrations"], loading: "Loading integrations", errorTitle: "Integrations didn't load", empty: "No integrations yet" },
   { name: "Board", ui: () => <WorkPage />, path: "/board", reads: ["ListGoals"], loading: "Loading the board", errorTitle: "Goals didn't load", empty: "No work here yet" },
+  { name: "Inbox", ui: () => <WorkItemsPage />, path: "/inbox", reads: ["ListWorkItems"], loading: "Loading work items", errorTitle: "Work items didn't load", empty: "No work items match" },
 ];
 
 const all = (reads: string[], fate: "hang" | "fail" | "empty") => Object.fromEntries(reads.map((r) => [r, fate]));
