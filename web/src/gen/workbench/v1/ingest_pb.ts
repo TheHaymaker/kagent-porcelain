@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/ingest.proto.
  */
 export const file_workbench_v1_ingest: GenFile = /*@__PURE__*/
-  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEi4QQKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAkSFgoOaW50ZWdyYXRpb25faWQYGSABKAkSFAoMc3RhcnRfcXVldWVkGBogASgIEjkKDW1lcmdlX3JlcXVlc3QYGyABKAsyIi53b3JrYmVuY2gudjEuV29ya0l0ZW1NZXJnZVJlcXVlc3QisgEKFFdvcmtJdGVtTWVyZ2VSZXF1ZXN0EgsKA3VybBgBIAEoCRIRCglyZWZlcmVuY2UYAiABKAkSCwoDaWlkGAMgASgDEg0KBXRpdGxlGAQgASgJEg0KBWRyYWZ0GAUgASgIEg0KBXN0YXRlGAYgASgJEhIKCmJyYW5jaF9ib3QYByABKAkSLAoEcnVucxgIIAMoCzIeLndvcmtiZW5jaC52MS5NZXJnZVJlcXVlc3RSdW5zImcKEE1lcmdlUmVxdWVzdFJ1bnMSCwoDYm90GAEgASgJEhgKEGJvdF9kaXNwbGF5X25hbWUYAiABKAkSDAoEdXNlZBgDIAEoBRINCgVsaW1pdBgEIAEoBRIPCgdydW5uaW5nGAUgASgIIrsCCg9Sb3V0aW5nRGVjaXNpb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEi4KCmRlY2lkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJ1bGVzX3ZlcnNpb24YBCABKAkSDAoEcnVsZRgFIAEoCRIPCgdvdXRjb21lGAYgASgJEgsKA2JvdBgHIAEoCRIPCgdjcmV3X2lkGAggASgJEg4KBnJlYXNvbhgJIAEoCRIOCgZyZXBsYXkYCiABKAgSDAoEY29kZRgLIAEoCRIUCgxtaXNzaW5nX2NyZXcYDCABKAkSEwoLbWlzc2luZ19ib3QYDSABKAkSKQoGY3JlYXRlGA4gASgLMhkud29ya2JlbmNoLnYxLkNyZWF0ZU9mZmVyIpUBChRMaXN0V29ya0l0ZW1zUmVxdWVzdBIOCgZzb3VyY2UYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB2NyZXdfaWQYAyABKAkSCwoDYm90GAQgASgJEicKBHBhZ2UYBSABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QSFgoOaW50ZWdyYXRpb25faWQYBiABKAkiaAoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiAKEkdldFdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKzAQoTR2V0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEjAKCWRlY2lzaW9ucxgCIAMoCzIdLndvcmtiZW5jaC52MS5Sb3V0aW5nRGVjaXNpb24SEwoLcmF3X3BheWxvYWQYAyABKAkSLwoIc2Vzc2lvbnMYBCADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1TZXNzaW9uIi0KFUdldFJldmlld1BhbmVsUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkicwoWR2V0UmV2aWV3UGFuZWxSZXNwb25zZRItCgVvZmZlchgBIAEoCzIeLndvcmtiZW5jaC52MS5SZXZpZXdQYW5lbE9mZmVyEioKBHJ1bnMYAiADKAsyHC53b3JrYmVuY2gudjEuUmV2aWV3UGFuZWxSdW4ikAEKEFJldmlld1BhbmVsT2ZmZXISDwoHYXBwbGllcxgBIAEoCBIPCgdjYW5fYXNrGAIgASgIEhMKC3VuYXZhaWxhYmxlGAMgASgJEiwKBXNlYXRzGAQgAygLMh0ud29ya2JlbmNoLnYxLlJldmlld1BhbmVsU2VhdBIXCg9lc3RpbWF0ZV9taWNyb3MYBSABKAMiVAoPUmV2aWV3UGFuZWxTZWF0EgsKA2JvdBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHY2hlY2tlchgEIAEoCCK6AgoOUmV2aWV3UGFuZWxSdW4SCgoCaWQYASABKAkSDwoHZ29hbF9pZBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSCwoDdmlhGAQgASgJEhQKDHJlcXVlc3RlZF9ieRgFIAEoCRIZChFyZXF1ZXN0ZWRfYnlfbmFtZRgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZGV0YWlsGAkgASgJEg8KB2NvbW1lbnQYCiABKAkSFwoPZXN0aW1hdGVfbWljcm9zGAsgASgDEhEKCXJldmlld2VycxgMIAMoCRIPCgdjaGVja2VyGA0gASgJIi0KFUFza1Jldmlld1BhbmVsUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkiQwoWQXNrUmV2aWV3UGFuZWxSZXNwb25zZRIpCgNydW4YASABKAsyHC53b3JrYmVuY2gudjEuUmV2aWV3UGFuZWxSdW4ipwIKDlNlc3Npb25IYW5kb2ZmEhAKCGZyb21fYm90GAEgASgJEh0KFWZyb21fYm90X2Rpc3BsYXlfbmFtZRgCIAEoCRIXCg9mcm9tX3Nlc3Npb25faWQYAyABKAkSDgoGdG9fYm90GAQgASgJEhsKE3RvX2JvdF9kaXNwbGF5X25hbWUYBSABKAkSFQoNdG9fc2Vzc2lvbl9pZBgGIAEoCRIQCgh0b19zdGF0ZRgHIAEoCRIQCgh0b19lcnJvchgIIAEoCRIXCg9sZWZ0X2Zvcl9wZXJzb24YCSABKAgSDAoEbm90ZRgKIAEoCRImCgJhdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMd29ya19pdGVtX2lkGAwgASgJIroCCg9Xb3JrSXRlbVNlc3Npb24SCwoDYm90GAEgASgJEhgKEGJvdF9kaXNwbGF5X25hbWUYAiABKAkSDgoGYm90X2lkGAMgASgJEhIKCnNlc3Npb25faWQYBCABKAkSDQoFc3RhdGUYBSABKAkSLgoKc3RhcnRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVycm9yGAggASgJEjEKC2hhbmRlZF9vdmVyGAkgASgLMhwud29ya2JlbmNoLnYxLlNlc3Npb25IYW5kb2ZmEioKBG5leHQYCiABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYiLwoZR2V0U2Vzc2lvbkhhbmRvZmZzUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIr4BChpHZXRTZXNzaW9uSGFuZG9mZnNSZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSLgoHc2Vzc2lvbhgCIAEoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVNlc3Npb24SLgoIcHJldmlvdXMYAyABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYSKgoEbmV4dBgEIAEoCzIcLndvcmtiZW5jaC52MS5TZXNzaW9uSGFuZG9mZiJ+ChtMaXN0Um91dGluZ0RlY2lzaW9uc1JlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEg8KB2NyZXdfaWQYAiABKAkSDwoHb3V0Y29tZRgDIAEoCRInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0InoKHExpc3RSb3V0aW5nRGVjaXNpb25zUmVzcG9uc2USMAoJZGVjaXNpb25zGAEgAygLMh0ud29ya2JlbmNoLnYxLlJvdXRpbmdEZWNpc2lvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIjChVSZXBsYXlXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiPgoWUmVwbGF5V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIi8KFFN0YXJ0V29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJEgsKA2JvdBgCIAEoCSI9ChVTdGFydFdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSIwChVBc3NpZ25Xb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSCwoDYm90GAIgASgJIj4KFkFzc2lnbldvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSIzChVJZ25vcmVXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSDgoGcmVhc29uGAIgASgJIj4KFklnbm9yZVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSInChlVbmRvSWdub3JlV29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJIkIKGlVuZG9JZ25vcmVXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0ihQEKFEJ1bGtXb3JrSXRlbXNSZXF1ZXN0EgsKA2lkcxgBIAMoCRIsCgZhY3Rpb24YAiABKA4yHC53b3JrYmVuY2gudjEuV29ya0l0ZW1BY3Rpb24SCwoDYm90GAMgASgJEg4KBnJlYXNvbhgEIAEoCRIVCg1jb25maXJtX2NvdW50GAUgASgFIi4KD1dvcmtJdGVtUHJvYmxlbRIKCgJpZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIoYBChVCdWxrV29ya0l0ZW1zUmVzcG9uc2USDQoFY291bnQYASABKAUSDwoHYXBwbGllZBgCIAEoCBIOCgZxdWV1ZWQYAyABKAUSDAoEZG9uZRgEIAEoBRIvCghwcm9ibGVtcxgFIAMoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVByb2JsZW0iWgocU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVxdWVzdBIWCg5pbnRlZ3JhdGlvbl9pZBgBIAEoCRILCgNib3QYAiABKAkSFQoNY29uZmlybV9jb3VudBgDIAEoBSKAAQodU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVzcG9uc2USDQoFY291bnQYASABKAUSDwoHYXBwbGllZBgCIAEoCBIOCgZxdWV1ZWQYAyABKAUSLwoIcHJvYmxlbXMYBCADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1Qcm9ibGVtKogBCg5Xb3JrSXRlbUFjdGlvbhIgChxXT1JLX0lURU1fQUNUSU9OX1VOU1BFQ0lGSUVEEAASGgoWV09SS19JVEVNX0FDVElPTl9TVEFSVBABEhsKF1dPUktfSVRFTV9BQ1RJT05fQVNTSUdOEAISGwoXV09SS19JVEVNX0FDVElPTl9JR05PUkUQAzL3CQoPV29ya0l0ZW1TZXJ2aWNlElgKDUxpc3RXb3JrSXRlbXMSIi53b3JrYmVuY2gudjEuTGlzdFdvcmtJdGVtc1JlcXVlc3QaIy53b3JrYmVuY2gudjEuTGlzdFdvcmtJdGVtc1Jlc3BvbnNlElIKC0dldFdvcmtJdGVtEiAud29ya2JlbmNoLnYxLkdldFdvcmtJdGVtUmVxdWVzdBohLndvcmtiZW5jaC52MS5HZXRXb3JrSXRlbVJlc3BvbnNlElsKDkdldFJldmlld1BhbmVsEiMud29ya2JlbmNoLnYxLkdldFJldmlld1BhbmVsUmVxdWVzdBokLndvcmtiZW5jaC52MS5HZXRSZXZpZXdQYW5lbFJlc3BvbnNlElsKDkFza1Jldmlld1BhbmVsEiMud29ya2JlbmNoLnYxLkFza1Jldmlld1BhbmVsUmVxdWVzdBokLndvcmtiZW5jaC52MS5Bc2tSZXZpZXdQYW5lbFJlc3BvbnNlEm0KFExpc3RSb3V0aW5nRGVjaXNpb25zEikud29ya2JlbmNoLnYxLkxpc3RSb3V0aW5nRGVjaXNpb25zUmVxdWVzdBoqLndvcmtiZW5jaC52MS5MaXN0Um91dGluZ0RlY2lzaW9uc1Jlc3BvbnNlElsKDlJlcGxheVdvcmtJdGVtEiMud29ya2JlbmNoLnYxLlJlcGxheVdvcmtJdGVtUmVxdWVzdBokLndvcmtiZW5jaC52MS5SZXBsYXlXb3JrSXRlbVJlc3BvbnNlElgKDVN0YXJ0V29ya0l0ZW0SIi53b3JrYmVuY2gudjEuU3RhcnRXb3JrSXRlbVJlcXVlc3QaIy53b3JrYmVuY2gudjEuU3RhcnRXb3JrSXRlbVJlc3BvbnNlElsKDkFzc2lnbldvcmtJdGVtEiMud29ya2JlbmNoLnYxLkFzc2lnbldvcmtJdGVtUmVxdWVzdBokLndvcmtiZW5jaC52MS5Bc3NpZ25Xb3JrSXRlbVJlc3BvbnNlElsKDklnbm9yZVdvcmtJdGVtEiMud29ya2JlbmNoLnYxLklnbm9yZVdvcmtJdGVtUmVxdWVzdBokLndvcmtiZW5jaC52MS5JZ25vcmVXb3JrSXRlbVJlc3BvbnNlEmcKElVuZG9JZ25vcmVXb3JrSXRlbRInLndvcmtiZW5jaC52MS5VbmRvSWdub3JlV29ya0l0ZW1SZXF1ZXN0Gigud29ya2JlbmNoLnYxLlVuZG9JZ25vcmVXb3JrSXRlbVJlc3BvbnNlElgKDUJ1bGtXb3JrSXRlbXMSIi53b3JrYmVuY2gudjEuQnVsa1dvcmtJdGVtc1JlcXVlc3QaIy53b3JrYmVuY2gudjEuQnVsa1dvcmtJdGVtc1Jlc3BvbnNlEnAKFVN0YXJ0V2FpdGluZ1dvcmtJdGVtcxIqLndvcmtiZW5jaC52MS5TdGFydFdhaXRpbmdXb3JrSXRlbXNSZXF1ZXN0Gisud29ya2JlbmNoLnYxLlN0YXJ0V2FpdGluZ1dvcmtJdGVtc1Jlc3BvbnNlEmcKEkdldFNlc3Npb25IYW5kb2ZmcxInLndvcmtiZW5jaC52MS5HZXRTZXNzaW9uSGFuZG9mZnNSZXF1ZXN0Gigud29ya2JlbmNoLnYxLkdldFNlc3Npb25IYW5kb2Zmc1Jlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEi4QQKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAkSFgoOaW50ZWdyYXRpb25faWQYGSABKAkSFAoMc3RhcnRfcXVldWVkGBogASgIEjkKDW1lcmdlX3JlcXVlc3QYGyABKAsyIi53b3JrYmVuY2gudjEuV29ya0l0ZW1NZXJnZVJlcXVlc3QisgEKFFdvcmtJdGVtTWVyZ2VSZXF1ZXN0EgsKA3VybBgBIAEoCRIRCglyZWZlcmVuY2UYAiABKAkSCwoDaWlkGAMgASgDEg0KBXRpdGxlGAQgASgJEg0KBWRyYWZ0GAUgASgIEg0KBXN0YXRlGAYgASgJEhIKCmJyYW5jaF9ib3QYByABKAkSLAoEcnVucxgIIAMoCzIeLndvcmtiZW5jaC52MS5NZXJnZVJlcXVlc3RSdW5zImcKEE1lcmdlUmVxdWVzdFJ1bnMSCwoDYm90GAEgASgJEhgKEGJvdF9kaXNwbGF5X25hbWUYAiABKAkSDAoEdXNlZBgDIAEoBRINCgVsaW1pdBgEIAEoBRIPCgdydW5uaW5nGAUgASgIIrsCCg9Sb3V0aW5nRGVjaXNpb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEi4KCmRlY2lkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJ1bGVzX3ZlcnNpb24YBCABKAkSDAoEcnVsZRgFIAEoCRIPCgdvdXRjb21lGAYgASgJEgsKA2JvdBgHIAEoCRIPCgdjcmV3X2lkGAggASgJEg4KBnJlYXNvbhgJIAEoCRIOCgZyZXBsYXkYCiABKAgSDAoEY29kZRgLIAEoCRIUCgxtaXNzaW5nX2NyZXcYDCABKAkSEwoLbWlzc2luZ19ib3QYDSABKAkSKQoGY3JlYXRlGA4gASgLMhkud29ya2JlbmNoLnYxLkNyZWF0ZU9mZmVyIpUBChRMaXN0V29ya0l0ZW1zUmVxdWVzdBIOCgZzb3VyY2UYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB2NyZXdfaWQYAyABKAkSCwoDYm90GAQgASgJEicKBHBhZ2UYBSABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QSFgoOaW50ZWdyYXRpb25faWQYBiABKAkiaAoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiAKEkdldFdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKzAQoTR2V0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEjAKCWRlY2lzaW9ucxgCIAMoCzIdLndvcmtiZW5jaC52MS5Sb3V0aW5nRGVjaXNpb24SEwoLcmF3X3BheWxvYWQYAyABKAkSLwoIc2Vzc2lvbnMYBCADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1TZXNzaW9uIi0KFUdldFJldmlld1BhbmVsUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkicwoWR2V0UmV2aWV3UGFuZWxSZXNwb25zZRItCgVvZmZlchgBIAEoCzIeLndvcmtiZW5jaC52MS5SZXZpZXdQYW5lbE9mZmVyEioKBHJ1bnMYAiADKAsyHC53b3JrYmVuY2gudjEuUmV2aWV3UGFuZWxSdW4ikAEKEFJldmlld1BhbmVsT2ZmZXISDwoHYXBwbGllcxgBIAEoCBIPCgdjYW5fYXNrGAIgASgIEhMKC3VuYXZhaWxhYmxlGAMgASgJEiwKBXNlYXRzGAQgAygLMh0ud29ya2JlbmNoLnYxLlJldmlld1BhbmVsU2VhdBIXCg9lc3RpbWF0ZV9taWNyb3MYBSABKAMiVAoPUmV2aWV3UGFuZWxTZWF0EgsKA2JvdBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHY2hlY2tlchgEIAEoCCK6AgoOUmV2aWV3UGFuZWxSdW4SCgoCaWQYASABKAkSDwoHZ29hbF9pZBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSCwoDdmlhGAQgASgJEhQKDHJlcXVlc3RlZF9ieRgFIAEoCRIZChFyZXF1ZXN0ZWRfYnlfbmFtZRgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZGV0YWlsGAkgASgJEg8KB2NvbW1lbnQYCiABKAkSFwoPZXN0aW1hdGVfbWljcm9zGAsgASgDEhEKCXJldmlld2VycxgMIAMoCRIPCgdjaGVja2VyGA0gASgJIi0KFUFza1Jldmlld1BhbmVsUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkiQwoWQXNrUmV2aWV3UGFuZWxSZXNwb25zZRIpCgNydW4YASABKAsyHC53b3JrYmVuY2gudjEuUmV2aWV3UGFuZWxSdW4ipwIKDlNlc3Npb25IYW5kb2ZmEhAKCGZyb21fYm90GAEgASgJEh0KFWZyb21fYm90X2Rpc3BsYXlfbmFtZRgCIAEoCRIXCg9mcm9tX3Nlc3Npb25faWQYAyABKAkSDgoGdG9fYm90GAQgASgJEhsKE3RvX2JvdF9kaXNwbGF5X25hbWUYBSABKAkSFQoNdG9fc2Vzc2lvbl9pZBgGIAEoCRIQCgh0b19zdGF0ZRgHIAEoCRIQCgh0b19lcnJvchgIIAEoCRIXCg9sZWZ0X2Zvcl9wZXJzb24YCSABKAgSDAoEbm90ZRgKIAEoCRImCgJhdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMd29ya19pdGVtX2lkGAwgASgJIroCCg9Xb3JrSXRlbVNlc3Npb24SCwoDYm90GAEgASgJEhgKEGJvdF9kaXNwbGF5X25hbWUYAiABKAkSDgoGYm90X2lkGAMgASgJEhIKCnNlc3Npb25faWQYBCABKAkSDQoFc3RhdGUYBSABKAkSLgoKc3RhcnRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVycm9yGAggASgJEjEKC2hhbmRlZF9vdmVyGAkgASgLMhwud29ya2JlbmNoLnYxLlNlc3Npb25IYW5kb2ZmEioKBG5leHQYCiABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYiLwoZR2V0U2Vzc2lvbkhhbmRvZmZzUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIr4BChpHZXRTZXNzaW9uSGFuZG9mZnNSZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSLgoHc2Vzc2lvbhgCIAEoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVNlc3Npb24SLgoIcHJldmlvdXMYAyABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYSKgoEbmV4dBgEIAEoCzIcLndvcmtiZW5jaC52MS5TZXNzaW9uSGFuZG9mZiJ+ChtMaXN0Um91dGluZ0RlY2lzaW9uc1JlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEg8KB2NyZXdfaWQYAiABKAkSDwoHb3V0Y29tZRgDIAEoCRInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0InoKHExpc3RSb3V0aW5nRGVjaXNpb25zUmVzcG9uc2USMAoJZGVjaXNpb25zGAEgAygLMh0ud29ya2JlbmNoLnYxLlJvdXRpbmdEZWNpc2lvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIjChVSZXBsYXlXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiPgoWUmVwbGF5V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIi8KFFN0YXJ0V29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJEgsKA2JvdBgCIAEoCSI9ChVTdGFydFdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSIwChVBc3NpZ25Xb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSCwoDYm90GAIgASgJIj4KFkFzc2lnbldvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSIzChVJZ25vcmVXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSDgoGcmVhc29uGAIgASgJIj4KFklnbm9yZVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSInChlVbmRvSWdub3JlV29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJIkIKGlVuZG9JZ25vcmVXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0ihQEKFEJ1bGtXb3JrSXRlbXNSZXF1ZXN0EgsKA2lkcxgBIAMoCRIsCgZhY3Rpb24YAiABKA4yHC53b3JrYmVuY2gudjEuV29ya0l0ZW1BY3Rpb24SCwoDYm90GAMgASgJEg4KBnJlYXNvbhgEIAEoCRIVCg1jb25maXJtX2NvdW50GAUgASgFIi4KD1dvcmtJdGVtUHJvYmxlbRIKCgJpZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIoYBChVCdWxrV29ya0l0ZW1zUmVzcG9uc2USDQoFY291bnQYASABKAUSDwoHYXBwbGllZBgCIAEoCBIOCgZxdWV1ZWQYAyABKAUSDAoEZG9uZRgEIAEoBRIvCghwcm9ibGVtcxgFIAMoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVByb2JsZW0iWgocU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVxdWVzdBIWCg5pbnRlZ3JhdGlvbl9pZBgBIAEoCRILCgNib3QYAiABKAkSFQoNY29uZmlybV9jb3VudBgDIAEoBSKAAQodU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVzcG9uc2USDQoFY291bnQYASABKAUSDwoHYXBwbGllZBgCIAEoCBIOCgZxdWV1ZWQYAyABKAUSLwoIcHJvYmxlbXMYBCADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1Qcm9ibGVtIjAKFkdldFJvdXRpbmdSdWxlc1JlcXVlc3QSFgoOaW50ZWdyYXRpb25faWQYASABKAki1gEKF0dldFJvdXRpbmdSdWxlc1Jlc3BvbnNlEgwKBGZpbGUYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIoCgVydWxlcxgDIAMoCzIZLndvcmtiZW5jaC52MS5Sb3V0aW5nUnVsZRIqCgdkZWZhdWx0GAQgASgLMhkud29ya2JlbmNoLnYxLlJvdXRpbmdSdWxlEjIKCGJ1aWx0X2luGAUgAygLMiAud29ya2JlbmNoLnYxLkJ1aWx0SW5Sb3V0aW5nUnVsZRISCgpjb25maWd1cmVkGAYgASgIIrEBCgtSb3V0aW5nUnVsZRIMCgRuYW1lGAEgASgJEikKBW1hdGNoGAIgAygLMhoud29ya2JlbmNoLnYxLlJvdXRpbmdNYXRjaBIOCgZhY3Rpb24YAyABKAkSCwoDYm90GAQgASgJEgwKBGNyZXcYBSABKAkSEQoJbWF5X2FwcGx5GAYgASgIEisKBnRhcmdldBgHIAEoCzIbLndvcmtiZW5jaC52MS5Sb3V0aW5nVGFyZ2V0Ii0KDFJvdXRpbmdNYXRjaBINCgVmaWVsZBgBIAEoCRIOCgZ2YWx1ZXMYAiADKAkisAEKDVJvdXRpbmdUYXJnZXQSDQoFZm91bmQYASABKAgSDwoHY3Jld19pZBgCIAEoCRIOCgZib3RfaWQYAyABKAkSGAoQYm90X2Rpc3BsYXlfbmFtZRgEIAEoCRIOCgZzdGF0dXMYBSABKAkSEAoIYXV0b25vbXkYBiABKAkSDwoHaGFuZG9mZhgHIAEoCBIiChptYXhfcnVuc19wZXJfbWVyZ2VfcmVxdWVzdBgIIAEoBSJIChJCdWlsdEluUm91dGluZ1J1bGUSDAoEbmFtZRgBIAEoCRIPCgdzdW1tYXJ5GAIgASgJEhMKC2JlZm9yZV9maWxlGAMgASgIIl0KHVJlcGxheUludGVncmF0aW9uSXRlbXNSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFEhUKDWNvbmZpcm1fY291bnQYAyABKAUijwEKHlJlcGxheUludGVncmF0aW9uSXRlbXNSZXNwb25zZRINCgVjb3VudBgBIAEoBRIPCgdhcHBsaWVkGAIgASgIEg4KBnF1ZXVlZBgDIAEoBRIMCgRkb25lGAQgASgFEi8KCHByb2JsZW1zGAUgAygLMh0ud29ya2JlbmNoLnYxLldvcmtJdGVtUHJvYmxlbSqIAQoOV29ya0l0ZW1BY3Rpb24SIAocV09SS19JVEVNX0FDVElPTl9VTlNQRUNJRklFRBAAEhoKFldPUktfSVRFTV9BQ1RJT05fU1RBUlQQARIbChdXT1JLX0lURU1fQUNUSU9OX0FTU0lHThACEhsKF1dPUktfSVRFTV9BQ1RJT05fSUdOT1JFEAMyzAsKD1dvcmtJdGVtU2VydmljZRJYCg1MaXN0V29ya0l0ZW1zEiIud29ya2JlbmNoLnYxLkxpc3RXb3JrSXRlbXNSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkxpc3RXb3JrSXRlbXNSZXNwb25zZRJSCgtHZXRXb3JrSXRlbRIgLndvcmtiZW5jaC52MS5HZXRXb3JrSXRlbVJlcXVlc3QaIS53b3JrYmVuY2gudjEuR2V0V29ya0l0ZW1SZXNwb25zZRJbCg5HZXRSZXZpZXdQYW5lbBIjLndvcmtiZW5jaC52MS5HZXRSZXZpZXdQYW5lbFJlcXVlc3QaJC53b3JrYmVuY2gudjEuR2V0UmV2aWV3UGFuZWxSZXNwb25zZRJbCg5Bc2tSZXZpZXdQYW5lbBIjLndvcmtiZW5jaC52MS5Bc2tSZXZpZXdQYW5lbFJlcXVlc3QaJC53b3JrYmVuY2gudjEuQXNrUmV2aWV3UGFuZWxSZXNwb25zZRJtChRMaXN0Um91dGluZ0RlY2lzaW9ucxIpLndvcmtiZW5jaC52MS5MaXN0Um91dGluZ0RlY2lzaW9uc1JlcXVlc3QaKi53b3JrYmVuY2gudjEuTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXNwb25zZRJbCg5SZXBsYXlXb3JrSXRlbRIjLndvcmtiZW5jaC52MS5SZXBsYXlXb3JrSXRlbVJlcXVlc3QaJC53b3JrYmVuY2gudjEuUmVwbGF5V29ya0l0ZW1SZXNwb25zZRJYCg1TdGFydFdvcmtJdGVtEiIud29ya2JlbmNoLnYxLlN0YXJ0V29ya0l0ZW1SZXF1ZXN0GiMud29ya2JlbmNoLnYxLlN0YXJ0V29ya0l0ZW1SZXNwb25zZRJbCg5Bc3NpZ25Xb3JrSXRlbRIjLndvcmtiZW5jaC52MS5Bc3NpZ25Xb3JrSXRlbVJlcXVlc3QaJC53b3JrYmVuY2gudjEuQXNzaWduV29ya0l0ZW1SZXNwb25zZRJbCg5JZ25vcmVXb3JrSXRlbRIjLndvcmtiZW5jaC52MS5JZ25vcmVXb3JrSXRlbVJlcXVlc3QaJC53b3JrYmVuY2gudjEuSWdub3JlV29ya0l0ZW1SZXNwb25zZRJnChJVbmRvSWdub3JlV29ya0l0ZW0SJy53b3JrYmVuY2gudjEuVW5kb0lnbm9yZVdvcmtJdGVtUmVxdWVzdBooLndvcmtiZW5jaC52MS5VbmRvSWdub3JlV29ya0l0ZW1SZXNwb25zZRJYCg1CdWxrV29ya0l0ZW1zEiIud29ya2JlbmNoLnYxLkJ1bGtXb3JrSXRlbXNSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkJ1bGtXb3JrSXRlbXNSZXNwb25zZRJwChVTdGFydFdhaXRpbmdXb3JrSXRlbXMSKi53b3JrYmVuY2gudjEuU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVxdWVzdBorLndvcmtiZW5jaC52MS5TdGFydFdhaXRpbmdXb3JrSXRlbXNSZXNwb25zZRJnChJHZXRTZXNzaW9uSGFuZG9mZnMSJy53b3JrYmVuY2gudjEuR2V0U2Vzc2lvbkhhbmRvZmZzUmVxdWVzdBooLndvcmtiZW5jaC52MS5HZXRTZXNzaW9uSGFuZG9mZnNSZXNwb25zZRJeCg9HZXRSb3V0aW5nUnVsZXMSJC53b3JrYmVuY2gudjEuR2V0Um91dGluZ1J1bGVzUmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRSb3V0aW5nUnVsZXNSZXNwb25zZRJzChZSZXBsYXlJbnRlZ3JhdGlvbkl0ZW1zEisud29ya2JlbmNoLnYxLlJlcGxheUludGVncmF0aW9uSXRlbXNSZXF1ZXN0Giwud29ya2JlbmNoLnYxLlJlcGxheUludGVncmF0aW9uSXRlbXNSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.WorkItem
@@ -1416,6 +1416,340 @@ export const StartWaitingWorkItemsResponseSchema: GenMessage<StartWaitingWorkIte
   messageDesc(file_workbench_v1_ingest, 35);
 
 /**
+ * @generated from message workbench.v1.GetRoutingRulesRequest
+ */
+export type GetRoutingRulesRequest = Message<"workbench.v1.GetRoutingRulesRequest"> & {
+  /**
+   * Optional: mark which file rules can match this integration's work.
+   *
+   * @generated from field: string integration_id = 1;
+   */
+  integrationId: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetRoutingRulesRequest.
+ * Use `create(GetRoutingRulesRequestSchema)` to create a new message.
+ */
+export const GetRoutingRulesRequestSchema: GenMessage<GetRoutingRulesRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 36);
+
+/**
+ * @generated from message workbench.v1.GetRoutingRulesResponse
+ */
+export type GetRoutingRulesResponse = Message<"workbench.v1.GetRoutingRulesResponse"> & {
+  /**
+   * Where the file rules live in Git: the central
+   * deploy/routing/rules.yaml until each repo has its own (P5.16).
+   *
+   * @generated from field: string file = 1;
+   */
+  file: string;
+
+  /**
+   * The rules' version, as routing decisions record it.
+   *
+   * @generated from field: string version = 2;
+   */
+  version: string;
+
+  /**
+   * The file's rules, in the order they are tried; the first match wins.
+   *
+   * @generated from field: repeated workbench.v1.RoutingRule rules = 3;
+   */
+  rules: RoutingRule[];
+
+  /**
+   * What happens to work no rule matches; its name is "default".
+   *
+   * @generated from field: workbench.v1.RoutingRule default = 4;
+   */
+  default?: RoutingRule | undefined;
+
+  /**
+   * The rules Workbench applies on its own, in the order it applies them.
+   * They are not in the file and cannot be changed there.
+   *
+   * @generated from field: repeated workbench.v1.BuiltInRoutingRule built_in = 5;
+   */
+  builtIn: BuiltInRoutingRule[];
+
+  /**
+   * False when ingestion is off or has no rules: then the lists are empty.
+   *
+   * @generated from field: bool configured = 6;
+   */
+  configured: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.GetRoutingRulesResponse.
+ * Use `create(GetRoutingRulesResponseSchema)` to create a new message.
+ */
+export const GetRoutingRulesResponseSchema: GenMessage<GetRoutingRulesResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 37);
+
+/**
+ * One rule of the routing rules file.
+ *
+ * @generated from message workbench.v1.RoutingRule
+ */
+export type RoutingRule = Message<"workbench.v1.RoutingRule"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Each field the rule matches on, in a fixed order (source, kind, state,
+   * label, component, pipeline, alertName, project). A value is a glob.
+   *
+   * @generated from field: repeated workbench.v1.RoutingMatch match = 2;
+   */
+  match: RoutingMatch[];
+
+  /**
+   * route, ignore or, for the default only, unrouted.
+   *
+   * @generated from field: string action = 3;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string bot = 4;
+   */
+  bot: string;
+
+  /**
+   * As the file names it: a crew's slug or ID.
+   *
+   * @generated from field: string crew = 5;
+   */
+  crew: string;
+
+  /**
+   * With integration_id: the rule can match that integration's work (its
+   * source and, for GitLab, its project).
+   *
+   * @generated from field: bool may_apply = 6;
+   */
+  mayApply: boolean;
+
+  /**
+   * The bot the rule routes to, as the crew has it; unset for ignore and
+   * unrouted.
+   *
+   * @generated from field: workbench.v1.RoutingTarget target = 7;
+   */
+  target?: RoutingTarget | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.RoutingRule.
+ * Use `create(RoutingRuleSchema)` to create a new message.
+ */
+export const RoutingRuleSchema: GenMessage<RoutingRule> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 38);
+
+/**
+ * @generated from message workbench.v1.RoutingMatch
+ */
+export type RoutingMatch = Message<"workbench.v1.RoutingMatch"> & {
+  /**
+   * @generated from field: string field = 1;
+   */
+  field: string;
+
+  /**
+   * @generated from field: repeated string values = 2;
+   */
+  values: string[];
+};
+
+/**
+ * Describes the message workbench.v1.RoutingMatch.
+ * Use `create(RoutingMatchSchema)` to create a new message.
+ */
+export const RoutingMatchSchema: GenMessage<RoutingMatch> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 39);
+
+/**
+ * What a rule's bot may do: the limits a person reading the rule needs.
+ *
+ * @generated from message workbench.v1.RoutingTarget
+ */
+export type RoutingTarget = Message<"workbench.v1.RoutingTarget"> & {
+  /**
+   * False when the crew or the bot does not exist (yet): routing then
+   * leaves the item waiting with Create (P1.24).
+   *
+   * @generated from field: bool found = 1;
+   */
+  found: boolean;
+
+  /**
+   * @generated from field: string crew_id = 2;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: string bot_id = 3;
+   */
+  botId: string;
+
+  /**
+   * @generated from field: string bot_display_name = 4;
+   */
+  botDisplayName: string;
+
+  /**
+   * active, paused or draft.
+   *
+   * @generated from field: string status = 5;
+   */
+  status: string;
+
+  /**
+   * suggest, draft or ready.
+   *
+   * @generated from field: string autonomy = 6;
+   */
+  autonomy: string;
+
+  /**
+   * It may hand each item on once (Triage).
+   *
+   * @generated from field: bool handoff = 7;
+   */
+  handoff: boolean;
+
+  /**
+   * At most this many runs on one merge request (the CI watcher's fixes);
+   * 0 for no limit.
+   *
+   * @generated from field: int32 max_runs_per_merge_request = 8;
+   */
+  maxRunsPerMergeRequest: number;
+};
+
+/**
+ * Describes the message workbench.v1.RoutingTarget.
+ * Use `create(RoutingTargetSchema)` to create a new message.
+ */
+export const RoutingTargetSchema: GenMessage<RoutingTarget> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 40);
+
+/**
+ * A rule Workbench applies itself, outside the file.
+ *
+ * @generated from message workbench.v1.BuiltInRoutingRule
+ */
+export type BuiltInRoutingRule = Message<"workbench.v1.BuiltInRoutingRule"> & {
+  /**
+   * The rule name its routing decisions record (or their prefix).
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * What it does, in a sentence.
+   *
+   * @generated from field: string summary = 2;
+   */
+  summary: string;
+
+  /**
+   * Before the file's rules are tried, or after none matched.
+   *
+   * @generated from field: bool before_file = 3;
+   */
+  beforeFile: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.BuiltInRoutingRule.
+ * Use `create(BuiltInRoutingRuleSchema)` to create a new message.
+ */
+export const BuiltInRoutingRuleSchema: GenMessage<BuiltInRoutingRule> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 41);
+
+/**
+ * @generated from message workbench.v1.ReplayIntegrationItemsRequest
+ */
+export type ReplayIntegrationItemsRequest = Message<"workbench.v1.ReplayIntegrationItemsRequest"> & {
+  /**
+   * @generated from field: string integration_id = 1;
+   */
+  integrationId: string;
+
+  /**
+   * How many of its newest such items; 0 for 20, at most 50.
+   *
+   * @generated from field: int32 limit = 2;
+   */
+  limit: number;
+
+  /**
+   * 0 asks for the count only; otherwise it must equal the count.
+   *
+   * @generated from field: int32 confirm_count = 3;
+   */
+  confirmCount: number;
+};
+
+/**
+ * Describes the message workbench.v1.ReplayIntegrationItemsRequest.
+ * Use `create(ReplayIntegrationItemsRequestSchema)` to create a new message.
+ */
+export const ReplayIntegrationItemsRequestSchema: GenMessage<ReplayIntegrationItemsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 42);
+
+/**
+ * @generated from message workbench.v1.ReplayIntegrationItemsResponse
+ */
+export type ReplayIntegrationItemsResponse = Message<"workbench.v1.ReplayIntegrationItemsResponse"> & {
+  /**
+   * @generated from field: int32 count = 1;
+   */
+  count: number;
+
+  /**
+   * False for a count-only request: nothing changed.
+   *
+   * @generated from field: bool applied = 2;
+   */
+  applied: boolean;
+
+  /**
+   * Items routed again and waiting for a start slot.
+   *
+   * @generated from field: int32 queued = 3;
+   */
+  queued: number;
+
+  /**
+   * Items routed again to no bot (unrouted or ignored).
+   *
+   * @generated from field: int32 done = 4;
+   */
+  done: number;
+
+  /**
+   * @generated from field: repeated workbench.v1.WorkItemProblem problems = 5;
+   */
+  problems: WorkItemProblem[];
+};
+
+/**
+ * Describes the message workbench.v1.ReplayIntegrationItemsResponse.
+ * Use `create(ReplayIntegrationItemsResponseSchema)` to create a new message.
+ */
+export const ReplayIntegrationItemsResponseSchema: GenMessage<ReplayIntegrationItemsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 43);
+
+/**
  * @generated from enum workbench.v1.WorkItemAction
  */
 export enum WorkItemAction {
@@ -1598,6 +1932,36 @@ export const WorkItemService: GenService<{
     methodKind: "unary";
     input: typeof GetSessionHandoffsRequestSchema;
     output: typeof GetSessionHandoffsResponseSchema;
+  },
+  /**
+   * GetRoutingRules shows the routing rules read-only (P5.5): the rules
+   * file, in the order it is tried, the rules Workbench applies on its own
+   * before and after it, and what each target bot may do. Rules change by
+   * merge request in Git, never here. With integration_id, says which file
+   * rules can match that integration's work. Anyone signed in may read
+   * them.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.GetRoutingRules
+   */
+  getRoutingRules: {
+    methodKind: "unary";
+    input: typeof GetRoutingRulesRequestSchema;
+    output: typeof GetRoutingRulesResponseSchema;
+  },
+  /**
+   * ReplayIntegrationItems routes an integration's newest items that no bot
+   * has (unrouted, failed, routed and never started, or ignored by a rule
+   * rather than by a person) again under the current rules, as
+   * ReplayWorkItem does for one. Routed items wait for a start slot, at most
+   * 5 sessions at a time per integration. The count comes first, as for
+   * BulkWorkItems. Platform engineers only.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.ReplayIntegrationItems
+   */
+  replayIntegrationItems: {
+    methodKind: "unary";
+    input: typeof ReplayIntegrationItemsRequestSchema;
+    output: typeof ReplayIntegrationItemsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_ingest, 0);
