@@ -68,6 +68,7 @@ type TaskInput struct {
 	Verification string   `json:"verification,omitempty" jsonschema:"checks, reviewer, verifier or none"`
 	Verifies     string   `json:"verifies,omitempty" jsonschema:"makes this a check task for that task (key or ID)"`
 	MaxAttempts  int      `json:"maxAttempts,omitempty"`
+	Deliverable  string   `json:"deliverable,omitempty" jsonschema:"app, report, connector or change, when this task is one of the goal's deliverables; the board shows a lane for each"`
 }
 
 // PlanInput is work_plan's input.
@@ -95,6 +96,7 @@ type TaskOut struct {
 	Attempts     int      `json:"attempts"`
 	LastError    string   `json:"lastError,omitempty"`
 	Summary      string   `json:"summary,omitempty" jsonschema:"the assignee's reported summary"`
+	Deliverable  string   `json:"deliverable,omitempty" jsonschema:"app, report, connector or change, for a task that is one of the goal's deliverables"`
 }
 
 // PlanOutput is work_plan's result.
@@ -105,7 +107,7 @@ type PlanOutput struct {
 
 func taskOut(t store.WorkTask) TaskOut {
 	out := TaskOut{ID: t.ID, Title: t.Title, Phase: t.Phase, Status: t.Status, Assignee: t.AssigneeKind + ":" + t.Assignee, DependsOn: t.DependsOn,
-		Verifies: t.VerifiesTaskID, Verification: t.VerificationKind, Attempts: t.Attempts, LastError: t.LastError}
+		Verifies: t.VerifiesTaskID, Verification: t.VerificationKind, Attempts: t.Attempts, LastError: t.LastError, Deliverable: t.Deliverable}
 	if p := t.Verification.Passed; p != nil {
 		out.Outcome = "failed"
 		if *p {
@@ -120,7 +122,7 @@ func specs(in []TaskInput) []ledger.TaskSpec {
 	out := make([]ledger.TaskSpec, 0, len(in))
 	for _, t := range in {
 		out = append(out, ledger.TaskSpec{Key: t.Key, Title: t.Title, Instructions: t.Instructions, AssigneeKind: t.AssigneeKind,
-			Assignee: t.Assignee, DependsOn: t.DependsOn, VerificationKind: t.Verification, Verifies: t.Verifies, MaxAttempts: t.MaxAttempts})
+			Assignee: t.Assignee, DependsOn: t.DependsOn, VerificationKind: t.Verification, Verifies: t.Verifies, MaxAttempts: t.MaxAttempts, Deliverable: t.Deliverable})
 	}
 	return out
 }

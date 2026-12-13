@@ -33,6 +33,10 @@ var (
 		store.VerifyChecks: wb.VerificationKind_VERIFICATION_KIND_CHECKS, store.VerifyReviewer: wb.VerificationKind_VERIFICATION_KIND_REVIEWER,
 		store.VerifyVerifier: wb.VerificationKind_VERIFICATION_KIND_VERIFIER, store.VerifyNone: wb.VerificationKind_VERIFICATION_KIND_NONE,
 	}
+	deliverableToProto = map[string]wb.DeliverableKind{
+		store.DeliverableApp: wb.DeliverableKind_DELIVERABLE_KIND_APP, store.DeliverableReport: wb.DeliverableKind_DELIVERABLE_KIND_REPORT,
+		store.DeliverableConnector: wb.DeliverableKind_DELIVERABLE_KIND_CONNECTOR, store.DeliverableChange: wb.DeliverableKind_DELIVERABLE_KIND_CHANGE,
+	}
 )
 
 func reverse[K comparable, V comparable](m map[K]V) map[V]K {
@@ -47,6 +51,7 @@ var (
 	goalStatusNames = reverse(goalStatusToProto)
 	assigneeNames   = reverse(assigneeToProto)
 	verifyNames     = reverse(verifyToProto)
+	deliverableName = reverse(deliverableToProto)
 )
 
 // boardPoll is how often WatchBoard looks for changes.
@@ -120,7 +125,8 @@ func specsFromProto(in []*wb.TaskSpec) []ledger.TaskSpec {
 	for _, t := range in {
 		out = append(out, ledger.TaskSpec{Key: t.GetKey(), Title: t.GetTitle(), Instructions: t.GetInstructions(), Phase: t.GetPhase(),
 			AssigneeKind: assigneeNames[t.GetAssigneeKind()], Assignee: t.GetAssignee(), DependsOn: t.GetDependsOn(),
-			VerificationKind: verifyNames[t.GetVerificationKind()], Verifies: t.GetVerifies(), MaxAttempts: int(t.GetMaxAttempts())})
+			VerificationKind: verifyNames[t.GetVerificationKind()], Verifies: t.GetVerifies(), MaxAttempts: int(t.GetMaxAttempts()),
+			Deliverable: deliverableName[t.GetDeliverable()]})
 	}
 	return out
 }
@@ -427,7 +433,7 @@ func taskOut(t store.WorkTask) *wb.WorkTask {
 		Instructions: t.Instructions, AssigneeKind: assigneeToProto[t.AssigneeKind], Assignee: t.Assignee, SessionId: t.SessionID,
 		A2ATaskId: t.A2ATaskID, Status: taskStatusToProto[t.Status], Report: toStruct(t.Report), VerificationKind: verifyToProto[t.VerificationKind],
 		Verification: v, VerifiesTaskId: t.VerifiesTaskID, DependsOn: t.DependsOn, Attempts: int32(t.Attempts), MaxAttempts: int32(t.MaxAttempts),
-		LastError: t.LastError, CreatedAt: tsp(t.CreatedAt), UpdatedAt: tsp(t.UpdatedAt)}
+		LastError: t.LastError, CreatedAt: tsp(t.CreatedAt), UpdatedAt: tsp(t.UpdatedAt), Deliverable: deliverableToProto[t.Deliverable]}
 	if t.StartedAt != nil {
 		out.StartedAt = tsp(*t.StartedAt)
 	}

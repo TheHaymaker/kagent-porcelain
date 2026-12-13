@@ -84,3 +84,37 @@ func TestWorkTools(t *testing.T) {
 		t.Fatalf("bob's agent read alice's board: %v", out)
 	}
 }
+
+// work_plan marks a task as one of the goal's deliverables, and the board
+// tool reads it back (P2.3).
+func TestWorkPlanDeliverables(t *testing.T) {
+	tools, s, _ := setup(t)
+	ctx := context.Background()
+	tools.Work = &ledger.Conductor{Store: s, Sessions: workSessions{}, Audit: &audit.Memory{}}
+	cs := connect(t, tools, runtime)
+	out, isErr := call(t, cs, ToolWorkPlan, map[string]any{"title": "No-shows", "tasks": []any{
+		map[string]any{"key": "report", "title": "No-shows per office", "assignee": "workbench/analyst", "deliverable": "report"},
+		map[string]any{"key": "notes", "title": "Write it up", "assignee": "workbench/builder"}}})
+	if isErr {
+		t.Fatal(out)
+	}
+	tasks := out["tasks"].([]any)
+	if first := tasks[0].(map[string]any); first["deliverable"] != store.DeliverableReport {
+		t.Fatalf("deliverable: %v", first)
+	}
+	if _, has := tasks[1].(map[string]any)["deliverable"]; has {
+		t.Fatalf("a plain task has no deliverable: %v", tasks[1])
+	}
+	stored, _ := s.ListTasks(ctx, out["goalId"].(string))
+	if stored[0].Deliverable != store.DeliverableReport {
+		t.Fatalf("stored: %+v", stored[0])
+	}
+	board, isErr := call(t, cs, ToolWorkBoard, map[string]any{"goalId": out["goalId"]})
+	if isErr || board["tasks"].([]any)[0].(map[string]any)["deliverable"] != store.DeliverableReport {
+		t.Fatalf("board: %v", board)
+	}
+	if out, isErr := call(t, cs, ToolWorkPlan, map[string]any{"title": "x", "tasks": []any{
+		map[string]any{"key": "a", "title": "A", "assignee": "workbench/builder", "deliverable": "spreadsheet"}}}); !isErr {
+		t.Fatalf("an unknown deliverable was accepted: %v", out)
+	}
+}
