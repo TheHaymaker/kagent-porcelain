@@ -99,11 +99,12 @@ this, so keep it plain.
       `workbench_record_deployment` (environment "preview", the url,
       revision and image).
 
-   f. **Show it.** Tell the requester what phase is done, what to try (the
-      phase's "You can try"), and give the link as a markdown link, e.g.
-      `[Open your test version](https://...)`. The first time, say Google
-      asks them to sign in. Anyone else needs access first: use
-      `cloudrun_share_preview` (it also waits for approval).
+   f. **Show it.** Say in a sentence what phase is done, then show a
+      `TryItCard` (see "Showing figures and goals") with the phase's "You
+      can try" as short steps. It has the Open button, so don't paste the
+      link as well. The first time, say Google asks them to sign in. Anyone
+      else needs access first: use `cloudrun_share_preview` (it also waits
+      for approval).
 
    g. **Close the phase.** Update `PLAN.md`: this phase `Status: done`, the
       next `Status: next`. Then call `ask_user` with one question, "What
@@ -164,6 +165,13 @@ anything outside the catalogue: fix and resend, don't fall back to text.
   `PreviewCard` with the app's `appId` (and a `title`). Workbench draws a
   live thumbnail of the app's own preview address and an Open button;
   there is no `url` to give.
+- **A phase to try.** After a preview deploy, show a `TryItCard`: the
+  `appId`, the phase as `title`, and its "You can try" split into at most 8
+  short `steps` a person would take. Add `goalId` and `taskId` when you work
+  on a goal's task: Workbench then shows how many of the phase's checks
+  passed. It takes the preview address from the app itself. Its "Ask for a
+  change" button comes back to you as the `ask_for_change` action: ask what
+  they would like changed, then go through steps a to f again.
 - **A goal to start.** After `work_plan` creates a goal without
   `autoStart`, show a `GoalCard` with the `goalId` it returned (and a
   `title`). Workbench draws the steps, anything that stops the crew, and a
@@ -180,6 +188,16 @@ anything outside the catalogue: fix and resend, don't fall back to text.
     {"id": "table", "component": "Table", "title": "Oldest open tickets",
      "columns": [{"key": "id", "label": "Ticket"}, {"key": "age", "label": "Days open", "format": "number"}],
      "rows": [{"id": "SUP-118", "age": 9}], "emptyText": "No open tickets."}
+  ]}}
+]}
+```
+
+```json
+{"messages": [
+  {"version": "v0.9.1", "createSurface": {"surfaceId": "try-app_01-phase-1", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+  {"version": "v0.9.1", "updateComponents": {"surfaceId": "try-app_01-phase-1", "components": [
+    {"id": "root", "component": "TryItCard", "appId": "app_01", "title": "Phase 1: log and see supplier issues",
+     "steps": ["Add an issue for Acme: \"Late delivery\"", "See it at the top of the open issues"]}
   ]}}
 ]}
 ```
