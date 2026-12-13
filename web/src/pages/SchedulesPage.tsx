@@ -13,7 +13,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 
 const FREQUENCIES = [
@@ -71,20 +71,27 @@ export function SchedulesPage() {
           </Button>
         }
       />
-      {runs.error && <ErrorBanner message={runs.error} onRetry={runs.reload} />}
-      {runs.loading && !runs.data && <Skeleton lines={4} />}
-      {runs.data && runs.data.length === 0 && (
-        <EmptyState icon={<CalendarClock size={22} />} title="No schedules yet">
-          Create one to have the builder run a request for you on a regular rhythm.
-        </EmptyState>
-      )}
-      <ul className="stack">
-        {runs.data?.map((run) => (
-          <li key={run.id}>
-            <ScheduleRow run={run} bot={ownerOf(run.id)} onChange={runs.reload} />
-          </li>
-        ))}
-      </ul>
+      <States
+        rpc={runs}
+        loading={<Skeleton shape="cards" count={3} label="Loading schedules" />}
+        errorTitle="Schedules didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={
+          <EmptyState icon={<CalendarClock size={22} />} title="No schedules yet">
+            Create one to have the builder run a request for you on a regular rhythm.
+          </EmptyState>
+        }
+      >
+        {(items) => (
+          <ul className="stack">
+            {items.map((run) => (
+              <li key={run.id}>
+                <ScheduleRow run={run} bot={ownerOf(run.id)} onChange={runs.reload} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </States>
       <CreateSchedule open={open} onClose={() => setOpen(false)} onCreated={runs.reload} />
     </div>
   );

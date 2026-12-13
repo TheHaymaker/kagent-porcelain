@@ -15,7 +15,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 
@@ -128,20 +128,27 @@ function LessonList({ ctx, focus, tick }: { ctx: Ctx; focus?: string; tick: numb
           )}
         </Field>
       </div>
-      {lessons.error && <ErrorBanner message={lessons.error} onRetry={lessons.reload} />}
-      {lessons.loading && !lessons.data && <Skeleton lines={6} />}
-      {lessons.data && lessons.data.length === 0 && (
-        <EmptyState icon={<Lightbulb size={22} />} title="No lessons here">
-          When you correct an agent, or a task fails, the agent writes down what to do next time. Those lessons appear here.
-        </EmptyState>
-      )}
-      <ul className="stack">
-        {lessons.data?.map((l) => (
-          <li key={l.id}>
-            <LessonCard lesson={l} ctx={ctx} related={byId} focused={l.id === focus} onChanged={lessons.reload} />
-          </li>
-        ))}
-      </ul>
+      <States
+        rpc={lessons}
+        loading={<Skeleton shape="cards" count={3} label="Loading lessons" />}
+        errorTitle="Lessons didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={
+          <EmptyState icon={<Lightbulb size={22} />} title="No lessons here">
+            When you correct an agent, or a task fails, the agent writes down what to do next time. Those lessons appear here.
+          </EmptyState>
+        }
+      >
+        {(items) => (
+          <ul className="stack">
+            {items.map((l) => (
+              <li key={l.id}>
+                <LessonCard lesson={l} ctx={ctx} related={byId} focused={l.id === focus} onChanged={lessons.reload} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </States>
     </>
   );
 }
@@ -381,47 +388,63 @@ function SkillCandidates({ ctx }: { ctx: Ctx }) {
       </p>
       <section className="section" aria-labelledby="drafted-title">
         <h2 id="drafted-title">Drafted into skills</h2>
-        {drafted.error && <ErrorBanner message={drafted.error} onRetry={drafted.reload} />}
-        {drafted.loading && !drafted.data && <Skeleton lines={2} />}
-        {drafted.data?.length === 0 && <p className="muted small">None yet.</p>}
-        <ul className="stack">
-          {drafted.data?.map((l) => (
-            <li key={l.id}>
-              <article className="card lesson promotion">
-                <div className="lesson-badges">
-                  <Badge tone="info" icon={<Sparkles size={12} />}>
-                    Skill draft
-                  </Badge>
-                  <Badge>
-                    {SCOPE_LABEL[l.scope]}
-                    {scopeName(l, ctx.names) ? ` · ${scopeName(l, ctx.names)}` : ""}
-                  </Badge>
-                  <span className="muted small">Seen in {l.recurrenceCount} conversations</span>
-                </div>
-                <p className="lesson-text">{l.text}</p>
-                <Link to={`/library/${l.promotionRef}`} className="lift">
-                  <BookOpen size={16} aria-hidden /> Open the Library draft
-                </Link>
-              </article>
-            </li>
-          ))}
-        </ul>
+        <States
+          rpc={drafted}
+          loading={<Skeleton lines={2} label="Loading drafted skills" />}
+          errorTitle="Drafted skills didn't load"
+          isEmpty={(items) => items.length === 0}
+          empty={<p className="muted small">None yet.</p>}
+        >
+          {(items) => (
+            <ul className="stack">
+              {items.map((l) => (
+                <li key={l.id}>
+                  <article className="card lesson promotion">
+                    <div className="lesson-badges">
+                      <Badge tone="info" icon={<Sparkles size={12} />}>
+                        Skill draft
+                      </Badge>
+                      <Badge>
+                        {SCOPE_LABEL[l.scope]}
+                        {scopeName(l, ctx.names) ? ` · ${scopeName(l, ctx.names)}` : ""}
+                      </Badge>
+                      <span className="muted small">Seen in {l.recurrenceCount} conversations</span>
+                    </div>
+                    <p className="lesson-text">{l.text}</p>
+                    <Link to={`/library/${l.promotionRef}`} className="lift">
+                      <BookOpen size={16} aria-hidden /> Open the Library draft
+                    </Link>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          )}
+        </States>
       </section>
       <section className="section" aria-labelledby="candidates-title">
         <h2 id="candidates-title">Ready to become skills</h2>
-        {candidates.data && (
-          <p className="muted small">Active lessons seen in at least {candidates.data.threshold} conversations, not drafted yet. The next consolidation run drafts them.</p>
-        )}
-        {candidates.error && <ErrorBanner message={candidates.error} onRetry={candidates.reload} />}
-        {candidates.loading && !candidates.data && <Skeleton lines={3} />}
-        {candidates.data?.lessons.length === 0 && <p className="muted small">None right now.</p>}
-        <ul className="stack">
-          {candidates.data?.lessons.map((l) => (
-            <li key={l.id}>
-              <LessonCard lesson={l} ctx={ctx} related={none} onChanged={candidates.reload} />
-            </li>
-          ))}
-        </ul>
+        <States
+          rpc={candidates}
+          loading={<Skeleton lines={3} label="Loading lessons ready to become skills" />}
+          errorTitle="Lessons ready to become skills didn't load"
+        >
+          {(c) => (
+            <>
+              <p className="muted small">Active lessons seen in at least {c.threshold} conversations, not drafted yet. The next consolidation run drafts them.</p>
+              {c.lessons.length === 0 ? (
+                <p className="muted small">None right now.</p>
+              ) : (
+                <ul className="stack">
+                  {c.lessons.map((l) => (
+                    <li key={l.id}>
+                      <LessonCard lesson={l} ctx={ctx} related={none} onChanged={candidates.reload} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </States>
       </section>
     </>
   );

@@ -3,6 +3,10 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderMockPage } from "@/test/render";
 import { DOWN, useMockWorldWhere } from "@/test/states";
+import { SchedulesPage } from "./SchedulesPage";
+import { LessonsPage } from "./LessonsPage";
+import { LibraryPage } from "./library/LibraryPage";
+import { BotsPage } from "./BotsPage";
 import { ApprovalsPage } from "./ApprovalsPage";
 import { AppsPage } from "./AppsPage";
 import { AuditPage } from "./AuditPage";
@@ -29,6 +33,10 @@ const SCREENS: Screen[] = [
   { name: "Activity", ui: () => <AuditPage />, path: "/audit", reads: ["ListAuditEvents"], loading: "Loading activity", errorTitle: "Activity didn't load", empty: "No activity matches" },
   { name: "Made", ui: () => <AppsPage />, path: "/made", reads: ["ListApps"], loading: "Loading apps", errorTitle: "Apps didn't load", empty: "No apps yet" },
   { name: "Usage", ui: () => <UsagePage />, path: "/usage", reads: ["GetUsageSummary", "ListLimits"], loading: "Loading limits", errorTitle: "Limits didn't load", empty: /No spending limits? (are set|applies to you)/ },
+  { name: "Bots", ui: () => <BotsPage />, path: "/bots", reads: ["ListBots"], loading: "Loading bots", errorTitle: "Bots didn't load", empty: "No bots match" },
+  { name: "Library", ui: () => <LibraryPage />, path: "/library", reads: ["ListLibraryEntries"], loading: "Loading the Library", errorTitle: "The Library didn't load", empty: "Nothing here yet" },
+  { name: "Lessons", ui: () => <LessonsPage />, path: "/lessons", reads: ["ListLessons"], loading: "Loading lessons", errorTitle: "Lessons didn't load", empty: "No lessons here" },
+  { name: "Schedules", ui: () => <SchedulesPage />, path: "/schedules", reads: ["ListScheduledRuns"], loading: "Loading schedules", errorTitle: "Schedules didn't load", empty: "No schedules yet" },
 ];
 
 const all = (reads: string[], fate: "hang" | "fail" | "empty") => Object.fromEntries(reads.map((r) => [r, fate]));
