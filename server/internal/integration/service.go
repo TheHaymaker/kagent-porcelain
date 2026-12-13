@@ -84,6 +84,8 @@ type Service struct {
 
 	once   sync.Once
 	client *http.Client
+	// repoRules caches each linked app's parsed routing rules (reporouting.go).
+	repoRules repoRulesCache
 }
 
 func (s *Service) http() *http.Client {

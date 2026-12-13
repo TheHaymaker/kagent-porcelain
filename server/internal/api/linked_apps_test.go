@@ -2,6 +2,13 @@ package api
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/kagent-dev/kagent/go/core/pkg/auth"
@@ -24,7 +31,7 @@ func TestLinkedAppsOverAPI(t *testing.T) {
 	srv.Crews = &crew.Service{Store: s, Audit: &audit.Memory{}}
 	srv.Work = &ledger.Conductor{Store: s, Sessions: &workSessions{}, Audit: &audit.Memory{}}
 	srv.Integrations = &integration.Service{Store: s, Audit: srv.Audit, PublicURL: "https://wb.example.com",
-		IntegrationKey: []byte("an-integration-key-of-at-least-32-bytes")}
+		IntegrationKey: []byte("an-integration-key-of-at-least-32-bytes"), Guard: integration.Guard{AllowInsecure: true}}
 	for _, id := range []string{"mia", "dev", "cara", "mallory", "pat"} {
 		_ = s.UpsertPerson(ctx, store.Person{ID: id})
 	}
@@ -38,8 +45,9 @@ func TestLinkedAppsOverAPI(t *testing.T) {
 	}
 	other, _ := s.CreateCrew(ctx, store.Crew{Slug: "other", Name: "Other", Namespace: "crew-other", CreatedBy: "pat"},
 		[]store.CrewMember{person("mallory", store.CrewRoleMaint)})
-	gl, err := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationGitLab, Name: "sample", URL: "https://gitlab.com/acme/workbench-sample",
-		BaseURL: "https://gitlab.com", Target: "acme/workbench-sample", CrewID: e2e.ID, Enabled: true, CreatedBy: "pat"})
+	repo := newRepoGitLab(t, "acme/workbench-sample")
+	gl, err := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationGitLab, Name: "sample", URL: repo.URL + "/acme/workbench-sample",
+		BaseURL: repo.URL, Target: "acme/workbench-sample", CrewID: e2e.ID, Enabled: true, CreatedBy: "pat"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +85,7 @@ func TestLinkedAppsOverAPI(t *testing.T) {
 	app := linked.App
 	if app.Name != "workbench-sample" || app.Origin != wb.AppOrigin_APP_ORIGIN_LINKED || app.CrewId != e2e.ID || app.CrewName != "E2E" ||
 		app.Owner.GetId() != "cara" || app.Status != wb.AppStatus_APP_STATUS_LIVE || app.WorkItemCount != 2 || !app.CanManage ||
-		app.RepositoryUrl != "https://gitlab.com/acme/workbench-sample" {
+		app.RepositoryUrl != repo.URL+"/acme/workbench-sample" {
 		t.Fatalf("linked app: %+v", app)
 	}
 	if _, err := srv.LinkApp(ctx, link); code(err) != codes.FailedPrecondition {
@@ -180,5 +188,131 @@ func TestLinkedAppsOverAPI(t *testing.T) {
 	}
 	if again, err := srv.LinkApp(ctx, &wb.LinkAppRequest{IntegrationId: gl.ID}); err != nil || again.App.Owner.GetId() != "mia" || again.App.WorkItemCount != 0 {
 		t.Fatalf("link again, the caller as contact: %v %+v", err, again)
+	}
+}
+
+// repoGitLab serves one project's default branch and its routing file.
+type repoGitLab struct {
+	*httptest.Server
+	mu     sync.Mutex
+	file   string // "" means the repository has no routing file
+	commit string
+}
+
+func newRepoGitLab(t *testing.T, project string) *repoGitLab {
+	f := &repoGitLab{}
+	ref := "/api/v4/projects/" + url.PathEscape(project)
+	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		switch r.URL.EscapedPath() {
+		case ref:
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": 42, "path_with_namespace": project, "default_branch": "main"})
+		case ref + "/repository/files/.workbench%2Frouting.yaml":
+			if f.file == "" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"encoding": "base64", "content": base64.StdEncoding.EncodeToString([]byte(f.file)),
+				"last_commit_id": f.commit})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(f.Close)
+	return f
+}
+
+func (f *repoGitLab) set(file, commit string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.file, f.commit = file, commit
+}
+
+// A linked app's routing rules live in its repository (P5.16): Workbench
+// shows them read-only with the file's commit, and says why a newer file
+// was not taken.
+func TestAppRoutingOverAPI(t *testing.T) {
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	srv.Crews = &crew.Service{Store: s, Audit: &audit.Memory{}}
+	srv.Integrations = &integration.Service{Store: s, Audit: srv.Audit, PublicURL: "https://wb.example.com",
+		IntegrationKey: []byte("an-integration-key-of-at-least-32-bytes"), Guard: integration.Guard{AllowInsecure: true}}
+	for _, id := range []string{"mia", "dev", "mallory"} {
+		_ = s.UpsertPerson(ctx, store.Person{ID: id})
+	}
+	e2e, err := s.CreateCrew(ctx, store.Crew{Slug: "e2e", Name: "E2E", Namespace: "crew-e2e", CreatedBy: "pat"}, []store.CrewMember{
+		{Kind: "person", Subject: "mia", Role: store.CrewRoleMaint, AddedBy: "pat"}, {Kind: "person", Subject: "dev", Role: store.CrewRoleMember, AddedBy: "pat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := newRepoGitLab(t, "acme/sample")
+	repo.set("rules:\n  - name: bugs\n    match: {kind: issue, label: [bug, urgent]}\n    bot: implementer\n  - name: quiet\n    match: {kind: pipeline, state: success}\n    action: ignore\ndefault: {action: route, bot: triage}\n", "1111111111aaaaaaaaaa")
+	gl, err := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationGitLab, Name: "sample", URL: repo.URL + "/acme/sample",
+		BaseURL: repo.URL, Target: "acme/sample", CrewID: e2e.ID, Enabled: true, CreatedBy: "pat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := MethodPolicies(); p["/workbench.v1.AppService/GetAppRouting"] != auth.AccessRead || p["/workbench.v1.AppService/SyncAppRouting"] != auth.AccessUpdate {
+		t.Fatal("routing access modes")
+	}
+
+	// Linking reads the repository's file straight away.
+	*as = identity.Caller{ID: "mia"}
+	linked, err := srv.LinkApp(ctx, &wb.LinkAppRequest{IntegrationId: gl.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := linked.App
+	// (The fake serves plain http, and only an https repository gets a commit link.)
+	*as = identity.Caller{ID: "dev"}
+	got, err := srv.GetAppRouting(ctx, &wb.GetAppRoutingRequest{AppId: app.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := got.Routing
+	if !r.InForce || !r.Checked || r.File != ".workbench/routing.yaml" || r.Commit != "1111111111aaaaaaaaaa" || r.Version == "" || r.Problem != "" ||
+		r.CommitUrl != "" || !strings.Contains(r.RulesYaml, "name: bugs") ||
+		len(r.Rules) != 2 || r.Rules[0].Name != "bugs" || r.Rules[0].Match != "kind issue; label bug or urgent" || r.Rules[0].Action != "route" ||
+		r.Rules[0].Bot != "implementer" || r.Rules[1].Action != "ignore" || r.Default != "route to triage" {
+		t.Fatalf("routing: %+v", r)
+	}
+
+	// An invalid newer file: the last good rules stay, with the reason.
+	repo.set("rules:\n  - name: x\n    match: {kind: issue}\n    bot: triage\n    crew: payments\n", "2222222222bbbbbbbbbb")
+	synced, err := srv.SyncAppRouting(ctx, &wb.SyncAppRoutingRequest{AppId: app.Id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := synced.Routing; !r.InForce || r.Commit != "1111111111aaaaaaaaaa" || len(r.Rules) != 2 || r.ProblemCommit != "2222222222bbbbbbbbbb" ||
+		!strings.Contains(r.Problem, "not this repository's crew") {
+		t.Fatalf("invalid file: %+v", r)
+	}
+
+	// Who may read and re-read: the app's crew; auditors and platform
+	// engineers read; strangers neither.
+	*as = identity.Caller{ID: "mallory"}
+	if _, err := srv.GetAppRouting(ctx, &wb.GetAppRoutingRequest{AppId: app.Id}); code(err) != codes.PermissionDenied {
+		t.Fatalf("a stranger reading: %v", err)
+	}
+	if _, err := srv.SyncAppRouting(ctx, &wb.SyncAppRoutingRequest{AppId: app.Id}); code(err) != codes.PermissionDenied {
+		t.Fatalf("a stranger re-reading: %v", err)
+	}
+	*as = identity.Caller{ID: "pat", Groups: []string{"platform"}}
+	if _, err := srv.GetAppRouting(ctx, &wb.GetAppRoutingRequest{AppId: app.Id}); err != nil {
+		t.Fatalf("a platform engineer reading: %v", err)
+	}
+	// A built app has no repository rules.
+	built, _ := s.CreateApp(ctx, store.App{Name: "tracker", OwnerID: "alice"})
+	if _, err := srv.GetAppRouting(ctx, &wb.GetAppRoutingRequest{AppId: built.ID}); code(err) != codes.FailedPrecondition {
+		t.Fatalf("a built app: %v", err)
+	}
+
+	// A repository with no file is routed by the central rules.
+	repo.set("", "")
+	*as = identity.Caller{ID: "dev"}
+	synced, err = srv.SyncAppRouting(ctx, &wb.SyncAppRoutingRequest{AppId: app.Id})
+	if err != nil || synced.Routing.InForce || len(synced.Routing.Rules) != 0 || synced.Routing.Problem != "" || !synced.Routing.Checked {
+		t.Fatalf("no file: %v %+v", err, synced)
 	}
 }

@@ -122,5 +122,9 @@ func setupIntegrations(cfg *config.Config, in *ingestion, db *store.Store, rec a
 	svc := &integration.Service{Store: db, Audit: rec, PublicURL: ic.PublicURL, IntegrationKey: in.integrationKey, Sealer: sealer,
 		Guard: integration.Guard{AllowedHosts: ic.AllowedHosts, AllowInsecure: ic.AllowInsecure}, Publisher: in.queue, Log: log}
 	in.workers = append(in.workers, &integration.Pollers{Service: svc, Publisher: in.queue, Log: log})
+	// Linked repositories keep their own routing rules (P5.16): the
+	// consumer routes by them, and the syncer re-reads them.
+	in.consumer.RepoRules = svc
+	in.workers = append(in.workers, &integration.RepoRoutingSyncer{Service: svc, Log: log})
 	return svc, nil
 }

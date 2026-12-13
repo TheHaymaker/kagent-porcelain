@@ -549,6 +549,22 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         i.appId = app.id;
         return { app };
       },
+      // GetAppRouting and SyncAppRouting (P5.16): a linked project's own
+      // routing file, as world.appRouting holds it.
+      async getAppRouting(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin !== AppOrigin.LINKED) throw new ConnectError("only a linked project has routing rules in its repository", Code.FailedPrecondition);
+        return { routing: world.appRouting.get(app.id) ?? { appId: app.id, file: ".workbench/routing.yaml" } };
+      },
+      async syncAppRouting(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin !== AppOrigin.LINKED) throw new ConnectError("only a linked project has routing rules in its repository", Code.FailedPrecondition);
+        const routing = { ...(world.appRouting.get(app.id) ?? { appId: app.id, file: ".workbench/routing.yaml" }), checked: true, checkedAt: now() };
+        world.appRouting.set(app.id, routing);
+        return { routing };
+      },
       async listDeployments(request) {
         return { deployments: world.deployments.filter((d) => d.appId === request.appId) };
       },
