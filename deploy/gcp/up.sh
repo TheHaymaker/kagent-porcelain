@@ -2325,8 +2325,13 @@ phase_e2e_ci_watcher_status() {
 # kinds, or reversal columns already filled. All three counts must be 0.
 phase_approval_rows() {
   kubeconfig
-  local pg
-  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  deploy_hold
+  local pg i
+  for i in $(seq 1 30); do
+    pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+    [[ -n $pg ]] && kubectl -n "$NAMESPACE" wait "$pg" --for=condition=Ready --timeout 10s >/dev/null 2>&1 && break
+    pg=; sleep 10
+  done
   [[ -n $pg ]] || die "kagent's database pod not found"
   kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' <<'SQL' | sed 's/^/  /'
 select 'approvals: ' || count(*) from workbench.approval;
