@@ -74,7 +74,13 @@ crews:
     # Every crew's namespace gets ModelConfig workbench-gemini calling this
     # gateway alias with the crew's key, so its bots are metered and stop
     # at the crew's budget (the key's monthly budget at the gateway).
-    agentModel: gemini-3.5-flash-lite
+    agentModel: gemini-3.8-flash
+    # The organisation's model list (ADR 0019; deploy/model/models.yaml):
+    # the gateway aliases the bot form offers, each priced at the gateway.
+    # Every crew's namespace also gets a ModelConfig for each
+    # (workbench-model-<alias>) with the crew's key. Omit to offer every
+    # chat model the gateway serves.
+    models: [gemini-3.8-flash, gemini-3.5-flash-lite, gemini-4-neon, gpt-oss-120b]
   # A crew without a budget of its own may spend this much a month; omit
   # to leave such crews uncapped.
   defaultMonthlyBudgetCents: 2000

@@ -144,6 +144,11 @@ type Provisioner struct {
 	// Model, when set with Keys, is the ModelConfig written into every
 	// crew's namespace.
 	Model *GatewayModel
+	// Models are the organisation's model list (crews.liteLLM.models, plan
+	// P0.10): gateway aliases every crew gets a ModelConfig for
+	// (ModelConfigName), calling the gateway with the crew's key, besides
+	// Model's own. Empty: only Model's, and others as bots name them.
+	Models []string
 	// Bots, when set, copies into every crew's namespace what the bot pack
 	// (agents/bots) needs there besides Model.
 	Bots *BotPrerequisites
@@ -234,6 +239,9 @@ func (p *Provisioner) Plan(c store.Crew) []string {
 		steps = append(steps, "Issue a model gateway key into "+c.Namespace+"/"+KeySecret+" unless one is there, and set its budget")
 		if p.Model != nil {
 			steps = append(steps, "Point ModelConfig "+c.Namespace+"/"+p.Model.Name+" at the model gateway with that key")
+			if len(p.Models) > 0 {
+				steps = append(steps, "Write a ModelConfig for each model on the organisation's list ("+strings.Join(p.Models, ", ")+"), with that key")
+			}
 		}
 	}
 	if p.Credentials != nil {
@@ -513,6 +521,16 @@ func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyB
 			return steps, fmt.Errorf("ModelConfig %s: %w", p.Model.Name, err)
 		}
 		steps = append(steps, "ModelConfig "+c.Namespace+"/"+p.Model.Name+" calls "+p.Model.Model+" through the model gateway")
+		for _, alias := range p.Models {
+			if alias == "" || alias == p.Model.Model {
+				continue
+			}
+			name, err := p.ModelConfigFor(ctx, c.Namespace, alias)
+			if err != nil {
+				return steps, err
+			}
+			steps = append(steps, "ModelConfig "+c.Namespace+"/"+name+" calls "+alias+" through the model gateway")
+		}
 	}
 	return steps, nil
 }

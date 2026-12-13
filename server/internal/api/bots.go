@@ -276,7 +276,8 @@ func (s *Server) ListBotTemplates(ctx context.Context, _ *wb.ListBotTemplatesReq
 }
 
 // ListBotModels implements BotService: the gateway's chat models, read by
-// the server with the gateway's master key. A gateway that is not
+// the server with the gateway's master key, narrowed to the organisation's
+// model list (and the default) when there is one. A gateway that is not
 // configured or does not answer is reported, not an error, so the web app
 // can fall back to a text field.
 func (s *Server) ListBotModels(ctx context.Context, _ *wb.ListBotModelsRequest) (*wb.ListBotModelsResponse, error) {
@@ -296,6 +297,9 @@ func (s *Server) ListBotModels(ctx context.Context, _ *wb.ListBotModelsRequest) 
 	}
 	for _, n := range names {
 		if slices.Contains(s.HiddenBotModels, n) {
+			continue
+		}
+		if len(s.BotModelList) > 0 && n != s.DefaultBotModel && !slices.Contains(s.BotModelList, n) {
 			continue
 		}
 		out.Models = append(out.Models, &wb.BotModel{Name: n, Family: crew.ModelFamily(n)})

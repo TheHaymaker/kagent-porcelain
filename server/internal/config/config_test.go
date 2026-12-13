@@ -196,3 +196,20 @@ func TestCreatedCrewBudget(t *testing.T) {
 		t.Fatal("the created-crew budget defaults to $20 a month")
 	}
 }
+
+// The organisation's model list needs the model a bot without one runs on.
+func TestCrewsModelList(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil || len(c.Crews.LiteLLM.Models) == 0 {
+		t.Fatalf("the example has a model list: %v %+v", err, c.Crews.LiteLLM)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "    agentModel: gemini-3.8-flash\n", "", 1)), 0o600)
+	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "crews.liteLLM.models needs") {
+		t.Fatalf("a list without a default model: %v", err)
+	}
+}

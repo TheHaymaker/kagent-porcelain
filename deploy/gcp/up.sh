@@ -85,6 +85,7 @@
 #   MODEL_PROVIDER / its API key, for kagent's default model (optional; the
 #   smoke test brings its own scripted model)
 #   GEMINI_MODEL=<first of GEMINI_CANDIDATES that answers through the gateway>
+#   MODEL_LIST=<the names in deploy/model/models.yaml>, the models bots are offered
 #   CREW_PROJECT=<PROJECT_ID>, where crews' service accounts live
 #   BUNDLED_POSTGRES_IMAGE (pgvector; default: workbench-postgres, built by images),
 #   LITELLM_IMAGE (pin by digest)
@@ -510,7 +511,19 @@ smoke_api() {
   return $rc
 }
 
-GEMINI_CANDIDATES=${GEMINI_CANDIDATES:-"gemini-3-flash gemini-3-flash-preview gemini-2.5-flash"}
+# The platform agents' and crews' default model: the first of these that
+# answers through the gateway. gemini-3.8-flash is the model list's default
+# (plan P0.10); the preview the agents ran on before stays last, so a
+# project where the newer ones do not answer keeps working.
+GEMINI_CANDIDATES=${GEMINI_CANDIDATES:-"gemini-3.8-flash gemini-3.5-flash-lite gemini-3-flash-preview"}
+# The organisation's model list (ADR 0019 decision 2; plan P0.10): the
+# gateway aliases deploy/model/models.yaml names, or MODEL_LIST for one
+# deploy. The model phase writes a ModelConfig workbench-model-<alias> in
+# kagent's namespace for each that answers through the gateway; the
+# workbench phase gives those to the server (crews.liteLLM.models), which
+# writes one in every crew's namespace and offers them on the bot form.
+MODEL_LIST=${MODEL_LIST:-$(sed -n 's/^  - name: *//p' "$ROOT/deploy/model/models.yaml" | paste -sd' ')}
+MODEL_LIST_LABEL=workbench.dev/model-list
 # The direct Vertex AI API key agents used before phase 0 (ADR 0019). The
 # model phase revokes it: provider credentials live only in the gateway.
 VERTEX_KEY_NAME=workbench-vertex-key
@@ -577,6 +590,7 @@ phase_model() {
 
   say "Model and check agent"
   render_agents_model
+  render_model_list
   if ! kubectl -n "$NAMESPACE" wait agent/workbench-gemini-check --for=condition=Ready --timeout 5m; then
     say "The check agent is not Ready; its status"
     local kind
@@ -644,10 +658,11 @@ LESSONS_EMBEDDING_MODEL=text-embedding-005
 LESSONS_CHAT_MODEL=gemini-3.5-flash-lite
 # BOT_HIDDEN_MODELS are gateway aliases the bot form's model list leaves
 # out: the gateway lists them, but Vertex refuses them here (gateway-models
-# shows 404 for gemini-2.5-flash and gemini-3-flash in this project, and 429
-# for claude-opus-5-5 until Claude quota is granted). Drop an alias from the
-# list to offer it again; set it empty to hide none.
-BOT_HIDDEN_MODELS=${BOT_HIDDEN_MODELS-claude-opus-5-5, gemini-2.5-flash, gemini-3-flash}
+# shows 404 for gemini-2.5-flash in this project, and 429 for
+# claude-opus-5-5 until Claude quota is granted). Drop an alias from the
+# list to offer it again; set it empty to hide none. With a model list
+# (MODEL_LIST) the form offers only the list and the default anyway.
+BOT_HIDDEN_MODELS=${BOT_HIDDEN_MODELS-claude-opus-5-5, gemini-2.5-flash}
 # Phase 0 of ADR 0019: every agent's ModelConfig calls the gateway's
 # OpenAI-compatible API with a key Workbench can attribute. Workbench's own
 # keys name Workbench as the person (identity.SystemPrincipal), so their
@@ -787,7 +802,7 @@ agents_gateway_key() {
   current=$(agents_model)
   gateway_key "$AGENTS_KEY_ALIAS" "$AGENTS_BUDGET_USD" \
     "{\"person_id\": \"$WORKBENCH_PRINCIPAL\", \"workbench\": \"agents\"}" \
-    "$GEMINI_CANDIDATES ${GEMINI_MODEL:-} $current" "$f"
+    "$GEMINI_CANDIDATES $MODEL_LIST ${GEMINI_MODEL:-} $current" "$f"
   if [[ $GATEWAY_KEY_STATE == new ]]; then
     kubectl -n "$NAMESPACE" create secret generic "$AGENTS_KEY_SECRET" --from-file=api-key="$f" \
       --dry-run=client -o yaml | kubectl apply -f - >/dev/null
@@ -825,6 +840,69 @@ render_agents_model() {
   NAMESPACE=$NAMESPACE GEMINI_MODEL=$GEMINI_MODEL GATEWAY_AGENT_URL=$GATEWAY_AGENT_URL AGENTS_KEY_SECRET=$AGENTS_KEY_SECRET \
     python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
     < "$ROOT/deploy/model/gemini.yaml.tmpl" | kubectl apply -f -
+}
+
+# model_config_name is the ModelConfig that calls a gateway alias, named as
+# the server names a crew's (crew.ModelConfigName): workbench-model-<alias>,
+# lowercased, anything but letters, digits, dots and dashes made a dash.
+model_config_name() {
+  local n; n=$(tr '[:upper:]' '[:lower:]' <<<"$1" | sed -E 's/[^a-z0-9.-]/-/g; s/^[-.]+//; s/[-.]+$//')
+  echo "workbench-model-$n"
+}
+
+# render_model_list writes a ModelConfig in kagent's namespace for each
+# model on the organisation's list that answers through the gateway, with
+# the platform agents' key, and removes the ones for aliases no longer on
+# the list unless an AgentTemplate there still names one. An alias that
+# does not answer gets no ModelConfig and is not offered: it joins once
+# Vertex AI serves it to this project (up.sh vertex-models).
+render_model_list() {
+  local m name served= have
+  say "The model list ($MODEL_LIST)"
+  for m in $MODEL_LIST; do
+    if ! gateway_answers "$m"; then
+      echo "  $m is left off: it did not answer (error above)"
+      continue
+    fi
+    name=$(model_config_name "$m")
+    served+=" $name"
+    kubectl apply -f - >/dev/null <<MODELCONFIG
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: $name
+  namespace: $NAMESPACE
+  labels:
+    app.kubernetes.io/part-of: workbench
+    workbench.dev/metering: gateway
+    $MODEL_LIST_LABEL: "true"
+spec:
+  provider: OpenAI
+  model: $m
+  apiKeySecret: $AGENTS_KEY_SECRET
+  apiKeySecretKey: api-key
+  openAI:
+    baseUrl: $GATEWAY_AGENT_URL
+MODELCONFIG
+    echo "  modelconfig $NAMESPACE/$name calls $m"
+  done
+  [[ -n $served ]] || die "no model on the list answered through the model gateway (errors above)"
+  for have in $(kubectl -n "$NAMESPACE" get modelconfig -l "$MODEL_LIST_LABEL=true" -o jsonpath='{.items[*].metadata.name}'); do
+    [[ " $served " == *" $have "* ]] && continue
+    if kubectl -n "$NAMESPACE" get agenttemplates -o jsonpath='{.items[*].spec.modelConfig.name}' | tr ' ' '\n' | grep -qx "$have"; then
+      echo "  modelconfig $NAMESPACE/$have is off the list but an AgentTemplate names it: kept"
+    else
+      kubectl -n "$NAMESPACE" delete modelconfig "$have" >/dev/null
+      echo "  modelconfig $NAMESPACE/$have removed: off the list, or it no longer answers"
+    fi
+  done
+}
+
+# model_list is the organisation's model list as deployed: the aliases of
+# the ModelConfigs render_model_list wrote, comma-separated.
+model_list() {
+  kubectl -n "$NAMESPACE" get modelconfig -l "$MODEL_LIST_LABEL=true" \
+    -o jsonpath='{range .items[*]}{.spec.model}{"\n"}{end}' 2>/dev/null | sort -u | paste -sd, | sed 's/,/, /g' || true
 }
 
 # agents_model is the gateway alias ModelConfig workbench-gemini calls, or
@@ -980,6 +1058,7 @@ platform_config() {
     gcpProject: $CREW_PROJECT
 $( [[ -n $HAVE_GATEWAY ]] && printf '    liteLLM:\n      url: %s\n      masterKeyFile: /var/run/secrets/workbench/litellm-master-key\n      agentModel: %s\n' "$GATEWAY_URL" "$(crew_agent_model)" )
 $( [[ -n $HAVE_GATEWAY && -n $BOT_HIDDEN_MODELS ]] && printf '      hiddenModels: [%s]\n' "$BOT_HIDDEN_MODELS" )
+$( [[ -n $HAVE_GATEWAY && -n $(agents_model) && -n $(model_list) ]] && printf '      models: [%s]\n' "$(model_list)" )
 $( [[ -n $HAVE_GATEWAY && $CREW_DEFAULT_BUDGET_USD != none ]] && printf '    defaultMonthlyBudgetCents: %s\n' "$(usd_cents "$CREW_DEFAULT_BUDGET_USD")" )
     # The bot pack's prerequisites, copied from kagent's namespace into
     # every crew's (P1.18): Harness kagent-default and its WorkerPool, and
