@@ -1,17 +1,18 @@
 ---
 name: emitting-components
-description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary and ApprovalCard, and how to update a surface. Use at every step boundary of a build and whenever a link, approval or cost should be shown.
+description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary, ApprovalCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
 ---
 
 # Emitting components with `workbench_show`
 
 Workbench renders the same components on web, Teams and mobile. You describe
 UI as A2UI **v0.9.1** messages; you never write HTML or Markdown tables for
-build status. Only components in the Workbench catalogue
+build status or figures. Only components in the Workbench catalogue
 (`https://workbench.dev/catalogs/workbench/v1/catalog.json`) render:
 
 `Text`, `Column`, `Row`, `Card`, `Divider`, `Link`, `Button` (layout) and
-`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard` (domain).
+`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard` (domain),
+`Table` and `Chart` (data).
 
 ## The tool
 
@@ -32,7 +33,7 @@ workbench_show({ "messages": [A2UI message, ...] })   // 1-n messages, ONE surfa
   `{"path": "/json/pointer"}` into the surface's data model, updated with
   `updateDataModel`. Use bindings for values that change often (percent).
 - Surface ids: `build-<appName>`, `deploy-<appName>-<n>`, `approval-<approvalId>`,
-  `done-<appName>`.
+  `done-<appName>`, `report-<name>`.
 - Workbench validates every message against the catalogue and rejects the call
   if anything is off; fix and resend rather than falling back to text. It also
   refuses an ApprovalCard whose `approvalId` is not one of this conversation's.
@@ -144,6 +145,57 @@ id, name and description. Only show a CostSummary with figures Workbench gave
 you; never estimate costs yourself. If no tool returned cost figures, leave the
 CostSummary out (Workbench shows usage itself). Add `limitCents` only when
 Workbench reports a limit.
+
+## Table and Chart: figures
+
+Use a `Table` for a short list a person should read (the oldest open tickets,
+a bot's last runs) and a `Chart` for how one to six numbers change across the
+same labels (days, weeks, apps). Never draw a Markdown table or an ASCII chart.
+
+```json
+{
+  "messages": [
+    {"version": "v0.9.1", "createSurface": {"surfaceId": "report-tickets", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+    {"version": "v0.9.1", "updateComponents": {"surfaceId": "report-tickets", "components": [
+      {"id": "root", "component": "Column", "children": ["chart", "table"]},
+      {"id": "chart", "component": "Chart", "title": "Tickets opened and closed", "kind": "bar",
+       "labels": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+       "series": [{"name": "Opened", "values": [12, 9, 15, 7, 10]},
+                  {"name": "Closed", "values": [8, 11, 13, 9, 12]}]},
+      {"id": "table", "component": "Table", "title": "Oldest open tickets",
+       "columns": [{"key": "id", "label": "Ticket"}, {"key": "subject", "label": "Subject"},
+                   {"key": "age", "label": "Days open", "format": "number"}],
+       "rows": {"path": "/oldest"}, "emptyText": "No open tickets."}
+    ]}},
+    {"version": "v0.9.1", "updateDataModel": {"surfaceId": "report-tickets", "path": "/oldest", "value": [
+      {"id": "SUP-118", "subject": "Invoice export is blank", "age": 9},
+      {"id": "SUP-131", "subject": "Can't add a second approver", "age": 6}
+    ]}}
+  ]
+}
+```
+
+Table:
+- `columns` (at most 12): `key` (the row field), `label`, and an optional
+  `format`: `text` (default), `number`, `cents`, `percent`, `date` (an ISO date).
+- `rows` (at most 200): a list of objects keyed by the columns' keys, or a
+  binding. Cells are shown as text; nested objects are not shown. Long tables
+  show their first 10 rows and a Show all button, so send the rows in the
+  order a person should read them.
+- `emptyText` says what an empty table means ("No open tickets.").
+
+Chart:
+- `kind`: `bar` (amounts per label) or `line` (change over time).
+- `labels` (at most 120) and `series` (1-6, each a `name` and one number per
+  label in `values`); either may be a binding. Use `null` in a bound `values`
+  list for a missing figure: the line breaks there instead of dropping to zero.
+- One axis that starts at zero, so only chart figures of the same unit
+  together; two units are two charts. `format` is `number` (default), `cents`
+  or `percent` and applies to the whole chart.
+- More than six series won't validate: keep the top five and add an "Other".
+- Every chart has a "Show as table" button, and Teams shows charts as a table,
+  so give each series a name a person understands.
+- Only chart figures a tool returned; never estimate or invent them.
 
 ## Layout helpers
 
