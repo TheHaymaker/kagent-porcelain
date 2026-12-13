@@ -24,7 +24,12 @@ func (s *Server) ListCrewTemplates(ctx context.Context, _ *wb.ListCrewTemplatesR
 	out := &wb.ListCrewTemplatesResponse{}
 	for _, t := range d.Templates {
 		ct := &wb.CrewTemplate{Name: t.Name, Title: t.Title, Description: t.Description}
+		ct.DefaultBot = t.DefaultBot
 		for _, b := range t.Bots {
+			if b.IfAlertSource {
+				ct.IfAlertSource = append(ct.IfAlertSource, b.Name)
+				continue
+			}
 			ct.Bots = append(ct.Bots, b.Name)
 		}
 		out.Templates = append(out.Templates, ct)
@@ -48,6 +53,30 @@ func (s *Server) createFromTemplate(ctx context.Context, a crew.Actor, n crew.Ne
 	}
 	if err != nil {
 		out.Skipped = append(out.Skipped, err.Error())
+	}
+	return out, nil
+}
+
+// ApplyCrewTemplate implements CrewService (P5.6).
+func (s *Server) ApplyCrewTemplate(ctx context.Context, req *wb.ApplyCrewTemplateRequest) (*wb.ApplyCrewTemplateResponse, error) {
+	a, err := s.crewActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if s.Missing == nil {
+		return nil, status.Error(codes.Unimplemented, "crew templates are not set up on this deployment")
+	}
+	res, err := s.Missing.ApplyTemplate(ctx, a, req.GetCrewId(), req.GetTemplate())
+	if err != nil {
+		return nil, crewStatus(err)
+	}
+	role := crew.Maintainer
+	if r, err := s.Crews.RoleOf(ctx, a.ID, a.Groups, res.Crew.ID); err == nil {
+		role = r
+	}
+	out := &wb.ApplyCrewTemplateResponse{Crew: s.crewOut(ctx, res.Crew, role), Integrations: res.Integrations, Skipped: res.Skipped}
+	for _, b := range res.Bots {
+		out.Bots = append(out.Bots, b.Name)
 	}
 	return out, nil
 }

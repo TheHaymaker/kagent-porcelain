@@ -946,7 +946,12 @@ type CrewTemplate struct {
 	Title       string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	Description string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	// The bots it makes, by template name.
-	Bots          []string `protobuf:"bytes,4,rep,name=bots,proto3" json:"bots,omitempty"`
+	Bots []string `protobuf:"bytes,4,rep,name=bots,proto3" json:"bots,omitempty"`
+	// Bots it makes only for a crew with an alert integration.
+	IfAlertSource []string `protobuf:"bytes,5,rep,name=if_alert_source,json=ifAlertSource,proto3" json:"if_alert_source,omitempty"`
+	// The default bot it gives the crew's GitLab and Jira integrations
+	// that have none.
+	DefaultBot    string `protobuf:"bytes,6,opt,name=default_bot,json=defaultBot,proto3" json:"default_bot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1009,6 +1014,143 @@ func (x *CrewTemplate) GetBots() []string {
 	return nil
 }
 
+func (x *CrewTemplate) GetIfAlertSource() []string {
+	if x != nil {
+		return x.IfAlertSource
+	}
+	return nil
+}
+
+func (x *CrewTemplate) GetDefaultBot() string {
+	if x != nil {
+		return x.DefaultBot
+	}
+	return ""
+}
+
+type ApplyCrewTemplateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	Template      string                 `protobuf:"bytes,2,opt,name=template,proto3" json:"template,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyCrewTemplateRequest) Reset() {
+	*x = ApplyCrewTemplateRequest{}
+	mi := &file_workbench_v1_crews_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyCrewTemplateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyCrewTemplateRequest) ProtoMessage() {}
+
+func (x *ApplyCrewTemplateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_crews_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyCrewTemplateRequest.ProtoReflect.Descriptor instead.
+func (*ApplyCrewTemplateRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ApplyCrewTemplateRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *ApplyCrewTemplateRequest) GetTemplate() string {
+	if x != nil {
+		return x.Template
+	}
+	return ""
+}
+
+type ApplyCrewTemplateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Crew  *Crew                  `protobuf:"bytes,1,opt,name=crew,proto3" json:"crew,omitempty"`
+	// The bots made, by name; empty when the crew had them all.
+	Bots []string `protobuf:"bytes,2,rep,name=bots,proto3" json:"bots,omitempty"`
+	// The integrations given the template's default bot, by name.
+	Integrations []string `protobuf:"bytes,3,rep,name=integrations,proto3" json:"integrations,omitempty"`
+	// What was not made, or made without some tools, each with why.
+	Skipped       []string `protobuf:"bytes,4,rep,name=skipped,proto3" json:"skipped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyCrewTemplateResponse) Reset() {
+	*x = ApplyCrewTemplateResponse{}
+	mi := &file_workbench_v1_crews_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyCrewTemplateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyCrewTemplateResponse) ProtoMessage() {}
+
+func (x *ApplyCrewTemplateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_crews_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyCrewTemplateResponse.ProtoReflect.Descriptor instead.
+func (*ApplyCrewTemplateResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ApplyCrewTemplateResponse) GetCrew() *Crew {
+	if x != nil {
+		return x.Crew
+	}
+	return nil
+}
+
+func (x *ApplyCrewTemplateResponse) GetBots() []string {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
+func (x *ApplyCrewTemplateResponse) GetIntegrations() []string {
+	if x != nil {
+		return x.Integrations
+	}
+	return nil
+}
+
+func (x *ApplyCrewTemplateResponse) GetSkipped() []string {
+	if x != nil {
+		return x.Skipped
+	}
+	return nil
+}
+
 type ListCrewTemplatesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1017,7 +1159,7 @@ type ListCrewTemplatesRequest struct {
 
 func (x *ListCrewTemplatesRequest) Reset() {
 	*x = ListCrewTemplatesRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[10]
+	mi := &file_workbench_v1_crews_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1171,7 @@ func (x *ListCrewTemplatesRequest) String() string {
 func (*ListCrewTemplatesRequest) ProtoMessage() {}
 
 func (x *ListCrewTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[10]
+	mi := &file_workbench_v1_crews_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1184,7 @@ func (x *ListCrewTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCrewTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListCrewTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{12}
 }
 
 type ListCrewTemplatesResponse struct {
@@ -1054,7 +1196,7 @@ type ListCrewTemplatesResponse struct {
 
 func (x *ListCrewTemplatesResponse) Reset() {
 	*x = ListCrewTemplatesResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[11]
+	mi := &file_workbench_v1_crews_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +1208,7 @@ func (x *ListCrewTemplatesResponse) String() string {
 func (*ListCrewTemplatesResponse) ProtoMessage() {}
 
 func (x *ListCrewTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[11]
+	mi := &file_workbench_v1_crews_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +1221,7 @@ func (x *ListCrewTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCrewTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListCrewTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListCrewTemplatesResponse) GetTemplates() []*CrewTemplate {
@@ -1098,7 +1240,7 @@ type GetCrewRequest struct {
 
 func (x *GetCrewRequest) Reset() {
 	*x = GetCrewRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[12]
+	mi := &file_workbench_v1_crews_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1252,7 @@ func (x *GetCrewRequest) String() string {
 func (*GetCrewRequest) ProtoMessage() {}
 
 func (x *GetCrewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[12]
+	mi := &file_workbench_v1_crews_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1265,7 @@ func (x *GetCrewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCrewRequest.ProtoReflect.Descriptor instead.
 func (*GetCrewRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetCrewRequest) GetId() string {
@@ -1144,7 +1286,7 @@ type GetCrewResponse struct {
 
 func (x *GetCrewResponse) Reset() {
 	*x = GetCrewResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[13]
+	mi := &file_workbench_v1_crews_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1156,7 +1298,7 @@ func (x *GetCrewResponse) String() string {
 func (*GetCrewResponse) ProtoMessage() {}
 
 func (x *GetCrewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[13]
+	mi := &file_workbench_v1_crews_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1169,7 +1311,7 @@ func (x *GetCrewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCrewResponse.ProtoReflect.Descriptor instead.
 func (*GetCrewResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{13}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetCrewResponse) GetCrew() *Crew {
@@ -1205,7 +1347,7 @@ type ListCrewsRequest struct {
 
 func (x *ListCrewsRequest) Reset() {
 	*x = ListCrewsRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[14]
+	mi := &file_workbench_v1_crews_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1217,7 +1359,7 @@ func (x *ListCrewsRequest) String() string {
 func (*ListCrewsRequest) ProtoMessage() {}
 
 func (x *ListCrewsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[14]
+	mi := &file_workbench_v1_crews_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1230,7 +1372,7 @@ func (x *ListCrewsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCrewsRequest.ProtoReflect.Descriptor instead.
 func (*ListCrewsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{14}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListCrewsRequest) GetMine() bool {
@@ -1264,7 +1406,7 @@ type ListCrewsResponse struct {
 
 func (x *ListCrewsResponse) Reset() {
 	*x = ListCrewsResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[15]
+	mi := &file_workbench_v1_crews_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1276,7 +1418,7 @@ func (x *ListCrewsResponse) String() string {
 func (*ListCrewsResponse) ProtoMessage() {}
 
 func (x *ListCrewsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[15]
+	mi := &file_workbench_v1_crews_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1289,7 +1431,7 @@ func (x *ListCrewsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCrewsResponse.ProtoReflect.Descriptor instead.
 func (*ListCrewsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{15}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListCrewsResponse) GetCrews() []*Crew {
@@ -1317,7 +1459,7 @@ type UpdateCrewRequest struct {
 
 func (x *UpdateCrewRequest) Reset() {
 	*x = UpdateCrewRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[16]
+	mi := &file_workbench_v1_crews_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1329,7 +1471,7 @@ func (x *UpdateCrewRequest) String() string {
 func (*UpdateCrewRequest) ProtoMessage() {}
 
 func (x *UpdateCrewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[16]
+	mi := &file_workbench_v1_crews_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,7 +1484,7 @@ func (x *UpdateCrewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCrewRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCrewRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{16}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateCrewRequest) GetId() string {
@@ -1375,7 +1517,7 @@ type UpdateCrewResponse struct {
 
 func (x *UpdateCrewResponse) Reset() {
 	*x = UpdateCrewResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[17]
+	mi := &file_workbench_v1_crews_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1387,7 +1529,7 @@ func (x *UpdateCrewResponse) String() string {
 func (*UpdateCrewResponse) ProtoMessage() {}
 
 func (x *UpdateCrewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[17]
+	mi := &file_workbench_v1_crews_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1400,7 +1542,7 @@ func (x *UpdateCrewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCrewResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCrewResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{17}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *UpdateCrewResponse) GetCrew() *Crew {
@@ -1419,7 +1561,7 @@ type ArchiveCrewRequest struct {
 
 func (x *ArchiveCrewRequest) Reset() {
 	*x = ArchiveCrewRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[18]
+	mi := &file_workbench_v1_crews_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +1573,7 @@ func (x *ArchiveCrewRequest) String() string {
 func (*ArchiveCrewRequest) ProtoMessage() {}
 
 func (x *ArchiveCrewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[18]
+	mi := &file_workbench_v1_crews_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,7 +1586,7 @@ func (x *ArchiveCrewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveCrewRequest.ProtoReflect.Descriptor instead.
 func (*ArchiveCrewRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{18}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ArchiveCrewRequest) GetId() string {
@@ -1463,7 +1605,7 @@ type ArchiveCrewResponse struct {
 
 func (x *ArchiveCrewResponse) Reset() {
 	*x = ArchiveCrewResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[19]
+	mi := &file_workbench_v1_crews_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1475,7 +1617,7 @@ func (x *ArchiveCrewResponse) String() string {
 func (*ArchiveCrewResponse) ProtoMessage() {}
 
 func (x *ArchiveCrewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[19]
+	mi := &file_workbench_v1_crews_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1488,7 +1630,7 @@ func (x *ArchiveCrewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchiveCrewResponse.ProtoReflect.Descriptor instead.
 func (*ArchiveCrewResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{19}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ArchiveCrewResponse) GetCrew() *Crew {
@@ -1507,7 +1649,7 @@ type ProvisionCrewRequest struct {
 
 func (x *ProvisionCrewRequest) Reset() {
 	*x = ProvisionCrewRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[20]
+	mi := &file_workbench_v1_crews_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1519,7 +1661,7 @@ func (x *ProvisionCrewRequest) String() string {
 func (*ProvisionCrewRequest) ProtoMessage() {}
 
 func (x *ProvisionCrewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[20]
+	mi := &file_workbench_v1_crews_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1532,7 +1674,7 @@ func (x *ProvisionCrewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvisionCrewRequest.ProtoReflect.Descriptor instead.
 func (*ProvisionCrewRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{20}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ProvisionCrewRequest) GetId() string {
@@ -1553,7 +1695,7 @@ type ProvisionCrewResponse struct {
 
 func (x *ProvisionCrewResponse) Reset() {
 	*x = ProvisionCrewResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[21]
+	mi := &file_workbench_v1_crews_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1565,7 +1707,7 @@ func (x *ProvisionCrewResponse) String() string {
 func (*ProvisionCrewResponse) ProtoMessage() {}
 
 func (x *ProvisionCrewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[21]
+	mi := &file_workbench_v1_crews_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1578,7 +1720,7 @@ func (x *ProvisionCrewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvisionCrewResponse.ProtoReflect.Descriptor instead.
 func (*ProvisionCrewResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{21}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ProvisionCrewResponse) GetCrew() *Crew {
@@ -1605,7 +1747,7 @@ type AddCrewMemberRequest struct {
 
 func (x *AddCrewMemberRequest) Reset() {
 	*x = AddCrewMemberRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[22]
+	mi := &file_workbench_v1_crews_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1617,7 +1759,7 @@ func (x *AddCrewMemberRequest) String() string {
 func (*AddCrewMemberRequest) ProtoMessage() {}
 
 func (x *AddCrewMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[22]
+	mi := &file_workbench_v1_crews_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1630,7 +1772,7 @@ func (x *AddCrewMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCrewMemberRequest.ProtoReflect.Descriptor instead.
 func (*AddCrewMemberRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{22}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AddCrewMemberRequest) GetCrewId() string {
@@ -1656,7 +1798,7 @@ type AddCrewMemberResponse struct {
 
 func (x *AddCrewMemberResponse) Reset() {
 	*x = AddCrewMemberResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[23]
+	mi := &file_workbench_v1_crews_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1668,7 +1810,7 @@ func (x *AddCrewMemberResponse) String() string {
 func (*AddCrewMemberResponse) ProtoMessage() {}
 
 func (x *AddCrewMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[23]
+	mi := &file_workbench_v1_crews_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1681,7 +1823,7 @@ func (x *AddCrewMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCrewMemberResponse.ProtoReflect.Descriptor instead.
 func (*AddCrewMemberResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{23}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AddCrewMemberResponse) GetMembers() []*CrewMember {
@@ -1702,7 +1844,7 @@ type RemoveCrewMemberRequest struct {
 
 func (x *RemoveCrewMemberRequest) Reset() {
 	*x = RemoveCrewMemberRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[24]
+	mi := &file_workbench_v1_crews_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1714,7 +1856,7 @@ func (x *RemoveCrewMemberRequest) String() string {
 func (*RemoveCrewMemberRequest) ProtoMessage() {}
 
 func (x *RemoveCrewMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[24]
+	mi := &file_workbench_v1_crews_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1727,7 +1869,7 @@ func (x *RemoveCrewMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveCrewMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveCrewMemberRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{24}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RemoveCrewMemberRequest) GetCrewId() string {
@@ -1760,7 +1902,7 @@ type RemoveCrewMemberResponse struct {
 
 func (x *RemoveCrewMemberResponse) Reset() {
 	*x = RemoveCrewMemberResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[25]
+	mi := &file_workbench_v1_crews_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1772,7 +1914,7 @@ func (x *RemoveCrewMemberResponse) String() string {
 func (*RemoveCrewMemberResponse) ProtoMessage() {}
 
 func (x *RemoveCrewMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[25]
+	mi := &file_workbench_v1_crews_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1785,7 +1927,7 @@ func (x *RemoveCrewMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveCrewMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveCrewMemberResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{25}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RemoveCrewMemberResponse) GetMembers() []*CrewMember {
@@ -1806,7 +1948,7 @@ type SetCrewToolGrantsRequest struct {
 
 func (x *SetCrewToolGrantsRequest) Reset() {
 	*x = SetCrewToolGrantsRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[26]
+	mi := &file_workbench_v1_crews_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1818,7 +1960,7 @@ func (x *SetCrewToolGrantsRequest) String() string {
 func (*SetCrewToolGrantsRequest) ProtoMessage() {}
 
 func (x *SetCrewToolGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[26]
+	mi := &file_workbench_v1_crews_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1831,7 +1973,7 @@ func (x *SetCrewToolGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewToolGrantsRequest.ProtoReflect.Descriptor instead.
 func (*SetCrewToolGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{26}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SetCrewToolGrantsRequest) GetCrewId() string {
@@ -1857,7 +1999,7 @@ type SetCrewToolGrantsResponse struct {
 
 func (x *SetCrewToolGrantsResponse) Reset() {
 	*x = SetCrewToolGrantsResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[27]
+	mi := &file_workbench_v1_crews_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1869,7 +2011,7 @@ func (x *SetCrewToolGrantsResponse) String() string {
 func (*SetCrewToolGrantsResponse) ProtoMessage() {}
 
 func (x *SetCrewToolGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[27]
+	mi := &file_workbench_v1_crews_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1882,7 +2024,7 @@ func (x *SetCrewToolGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewToolGrantsResponse.ProtoReflect.Descriptor instead.
 func (*SetCrewToolGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{27}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetCrewToolGrantsResponse) GetGrants() []*CrewToolGrant {
@@ -1902,7 +2044,7 @@ type SetCrewBudgetRequest struct {
 
 func (x *SetCrewBudgetRequest) Reset() {
 	*x = SetCrewBudgetRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[28]
+	mi := &file_workbench_v1_crews_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1914,7 +2056,7 @@ func (x *SetCrewBudgetRequest) String() string {
 func (*SetCrewBudgetRequest) ProtoMessage() {}
 
 func (x *SetCrewBudgetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[28]
+	mi := &file_workbench_v1_crews_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1927,7 +2069,7 @@ func (x *SetCrewBudgetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewBudgetRequest.ProtoReflect.Descriptor instead.
 func (*SetCrewBudgetRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{28}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SetCrewBudgetRequest) GetCrewId() string {
@@ -1953,7 +2095,7 @@ type SetCrewBudgetResponse struct {
 
 func (x *SetCrewBudgetResponse) Reset() {
 	*x = SetCrewBudgetResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[29]
+	mi := &file_workbench_v1_crews_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1965,7 +2107,7 @@ func (x *SetCrewBudgetResponse) String() string {
 func (*SetCrewBudgetResponse) ProtoMessage() {}
 
 func (x *SetCrewBudgetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[29]
+	mi := &file_workbench_v1_crews_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1978,7 +2120,7 @@ func (x *SetCrewBudgetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewBudgetResponse.ProtoReflect.Descriptor instead.
 func (*SetCrewBudgetResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{29}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SetCrewBudgetResponse) GetCrew() *Crew {
@@ -1997,7 +2139,7 @@ type GetCrewPolicyCeilingRequest struct {
 
 func (x *GetCrewPolicyCeilingRequest) Reset() {
 	*x = GetCrewPolicyCeilingRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[30]
+	mi := &file_workbench_v1_crews_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2009,7 +2151,7 @@ func (x *GetCrewPolicyCeilingRequest) String() string {
 func (*GetCrewPolicyCeilingRequest) ProtoMessage() {}
 
 func (x *GetCrewPolicyCeilingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[30]
+	mi := &file_workbench_v1_crews_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2022,7 +2164,7 @@ func (x *GetCrewPolicyCeilingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCrewPolicyCeilingRequest.ProtoReflect.Descriptor instead.
 func (*GetCrewPolicyCeilingRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{30}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetCrewPolicyCeilingRequest) GetCrewId() string {
@@ -2041,7 +2183,7 @@ type GetCrewPolicyCeilingResponse struct {
 
 func (x *GetCrewPolicyCeilingResponse) Reset() {
 	*x = GetCrewPolicyCeilingResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[31]
+	mi := &file_workbench_v1_crews_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2053,7 +2195,7 @@ func (x *GetCrewPolicyCeilingResponse) String() string {
 func (*GetCrewPolicyCeilingResponse) ProtoMessage() {}
 
 func (x *GetCrewPolicyCeilingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[31]
+	mi := &file_workbench_v1_crews_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2066,7 +2208,7 @@ func (x *GetCrewPolicyCeilingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCrewPolicyCeilingResponse.ProtoReflect.Descriptor instead.
 func (*GetCrewPolicyCeilingResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{31}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetCrewPolicyCeilingResponse) GetCeiling() *PolicyCeiling {
@@ -2086,7 +2228,7 @@ type SetCrewPolicyCeilingRequest struct {
 
 func (x *SetCrewPolicyCeilingRequest) Reset() {
 	*x = SetCrewPolicyCeilingRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[32]
+	mi := &file_workbench_v1_crews_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2098,7 +2240,7 @@ func (x *SetCrewPolicyCeilingRequest) String() string {
 func (*SetCrewPolicyCeilingRequest) ProtoMessage() {}
 
 func (x *SetCrewPolicyCeilingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[32]
+	mi := &file_workbench_v1_crews_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2111,7 +2253,7 @@ func (x *SetCrewPolicyCeilingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewPolicyCeilingRequest.ProtoReflect.Descriptor instead.
 func (*SetCrewPolicyCeilingRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{32}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetCrewPolicyCeilingRequest) GetCrewId() string {
@@ -2137,7 +2279,7 @@ type SetCrewPolicyCeilingResponse struct {
 
 func (x *SetCrewPolicyCeilingResponse) Reset() {
 	*x = SetCrewPolicyCeilingResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[33]
+	mi := &file_workbench_v1_crews_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2149,7 +2291,7 @@ func (x *SetCrewPolicyCeilingResponse) String() string {
 func (*SetCrewPolicyCeilingResponse) ProtoMessage() {}
 
 func (x *SetCrewPolicyCeilingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[33]
+	mi := &file_workbench_v1_crews_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2162,7 +2304,7 @@ func (x *SetCrewPolicyCeilingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewPolicyCeilingResponse.ProtoReflect.Descriptor instead.
 func (*SetCrewPolicyCeilingResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{33}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetCrewPolicyCeilingResponse) GetCeiling() *PolicyCeiling {
@@ -2184,7 +2326,7 @@ type ShareSessionToCrewRequest struct {
 
 func (x *ShareSessionToCrewRequest) Reset() {
 	*x = ShareSessionToCrewRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[34]
+	mi := &file_workbench_v1_crews_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2196,7 +2338,7 @@ func (x *ShareSessionToCrewRequest) String() string {
 func (*ShareSessionToCrewRequest) ProtoMessage() {}
 
 func (x *ShareSessionToCrewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[34]
+	mi := &file_workbench_v1_crews_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2209,7 +2351,7 @@ func (x *ShareSessionToCrewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareSessionToCrewRequest.ProtoReflect.Descriptor instead.
 func (*ShareSessionToCrewRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{34}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ShareSessionToCrewRequest) GetCrewId() string {
@@ -2242,7 +2384,7 @@ type ShareSessionToCrewResponse struct {
 
 func (x *ShareSessionToCrewResponse) Reset() {
 	*x = ShareSessionToCrewResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[35]
+	mi := &file_workbench_v1_crews_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2254,7 +2396,7 @@ func (x *ShareSessionToCrewResponse) String() string {
 func (*ShareSessionToCrewResponse) ProtoMessage() {}
 
 func (x *ShareSessionToCrewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[35]
+	mi := &file_workbench_v1_crews_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2267,7 +2409,7 @@ func (x *ShareSessionToCrewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareSessionToCrewResponse.ProtoReflect.Descriptor instead.
 func (*ShareSessionToCrewResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{35}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ShareSessionToCrewResponse) GetSession() *CrewSession {
@@ -2287,7 +2429,7 @@ type UnshareSessionFromCrewRequest struct {
 
 func (x *UnshareSessionFromCrewRequest) Reset() {
 	*x = UnshareSessionFromCrewRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[36]
+	mi := &file_workbench_v1_crews_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2299,7 +2441,7 @@ func (x *UnshareSessionFromCrewRequest) String() string {
 func (*UnshareSessionFromCrewRequest) ProtoMessage() {}
 
 func (x *UnshareSessionFromCrewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[36]
+	mi := &file_workbench_v1_crews_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2312,7 +2454,7 @@ func (x *UnshareSessionFromCrewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnshareSessionFromCrewRequest.ProtoReflect.Descriptor instead.
 func (*UnshareSessionFromCrewRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{36}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *UnshareSessionFromCrewRequest) GetCrewId() string {
@@ -2337,7 +2479,7 @@ type UnshareSessionFromCrewResponse struct {
 
 func (x *UnshareSessionFromCrewResponse) Reset() {
 	*x = UnshareSessionFromCrewResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[37]
+	mi := &file_workbench_v1_crews_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2349,7 +2491,7 @@ func (x *UnshareSessionFromCrewResponse) String() string {
 func (*UnshareSessionFromCrewResponse) ProtoMessage() {}
 
 func (x *UnshareSessionFromCrewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[37]
+	mi := &file_workbench_v1_crews_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2362,7 +2504,7 @@ func (x *UnshareSessionFromCrewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnshareSessionFromCrewResponse.ProtoReflect.Descriptor instead.
 func (*UnshareSessionFromCrewResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{37}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{39}
 }
 
 type ListCrewSessionsRequest struct {
@@ -2375,7 +2517,7 @@ type ListCrewSessionsRequest struct {
 
 func (x *ListCrewSessionsRequest) Reset() {
 	*x = ListCrewSessionsRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[38]
+	mi := &file_workbench_v1_crews_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2387,7 +2529,7 @@ func (x *ListCrewSessionsRequest) String() string {
 func (*ListCrewSessionsRequest) ProtoMessage() {}
 
 func (x *ListCrewSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[38]
+	mi := &file_workbench_v1_crews_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2400,7 +2542,7 @@ func (x *ListCrewSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCrewSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListCrewSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{38}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListCrewSessionsRequest) GetCrewId() string {
@@ -2427,7 +2569,7 @@ type ListCrewSessionsResponse struct {
 
 func (x *ListCrewSessionsResponse) Reset() {
 	*x = ListCrewSessionsResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[39]
+	mi := &file_workbench_v1_crews_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2439,7 +2581,7 @@ func (x *ListCrewSessionsResponse) String() string {
 func (*ListCrewSessionsResponse) ProtoMessage() {}
 
 func (x *ListCrewSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[39]
+	mi := &file_workbench_v1_crews_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2452,7 +2594,7 @@ func (x *ListCrewSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCrewSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListCrewSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{39}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListCrewSessionsResponse) GetSessions() []*CrewSession {
@@ -2483,7 +2625,7 @@ type SteerCrewSessionRequest struct {
 
 func (x *SteerCrewSessionRequest) Reset() {
 	*x = SteerCrewSessionRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[40]
+	mi := &file_workbench_v1_crews_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2495,7 +2637,7 @@ func (x *SteerCrewSessionRequest) String() string {
 func (*SteerCrewSessionRequest) ProtoMessage() {}
 
 func (x *SteerCrewSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[40]
+	mi := &file_workbench_v1_crews_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2508,7 +2650,7 @@ func (x *SteerCrewSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SteerCrewSessionRequest.ProtoReflect.Descriptor instead.
 func (*SteerCrewSessionRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{40}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SteerCrewSessionRequest) GetCrewId() string {
@@ -2547,7 +2689,7 @@ type SteerCrewSessionResponse struct {
 
 func (x *SteerCrewSessionResponse) Reset() {
 	*x = SteerCrewSessionResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[41]
+	mi := &file_workbench_v1_crews_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2559,7 +2701,7 @@ func (x *SteerCrewSessionResponse) String() string {
 func (*SteerCrewSessionResponse) ProtoMessage() {}
 
 func (x *SteerCrewSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[41]
+	mi := &file_workbench_v1_crews_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2572,7 +2714,7 @@ func (x *SteerCrewSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SteerCrewSessionResponse.ProtoReflect.Descriptor instead.
 func (*SteerCrewSessionResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{41}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{43}
 }
 
 type CreateMissingRequest struct {
@@ -2591,7 +2733,7 @@ type CreateMissingRequest struct {
 
 func (x *CreateMissingRequest) Reset() {
 	*x = CreateMissingRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[42]
+	mi := &file_workbench_v1_crews_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2603,7 +2745,7 @@ func (x *CreateMissingRequest) String() string {
 func (*CreateMissingRequest) ProtoMessage() {}
 
 func (x *CreateMissingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[42]
+	mi := &file_workbench_v1_crews_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2616,7 +2758,7 @@ func (x *CreateMissingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMissingRequest.ProtoReflect.Descriptor instead.
 func (*CreateMissingRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{42}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CreateMissingRequest) GetCrew() string {
@@ -2666,7 +2808,7 @@ type CreateMissingResponse struct {
 
 func (x *CreateMissingResponse) Reset() {
 	*x = CreateMissingResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[43]
+	mi := &file_workbench_v1_crews_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2678,7 +2820,7 @@ func (x *CreateMissingResponse) String() string {
 func (*CreateMissingResponse) ProtoMessage() {}
 
 func (x *CreateMissingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[43]
+	mi := &file_workbench_v1_crews_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2691,7 +2833,7 @@ func (x *CreateMissingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMissingResponse.ProtoReflect.Descriptor instead.
 func (*CreateMissingResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{43}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CreateMissingResponse) GetCrew() *Crew {
@@ -2751,7 +2893,7 @@ type DuplicateCrewRequest struct {
 
 func (x *DuplicateCrewRequest) Reset() {
 	*x = DuplicateCrewRequest{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[44]
+	mi := &file_workbench_v1_crews_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2763,7 +2905,7 @@ func (x *DuplicateCrewRequest) String() string {
 func (*DuplicateCrewRequest) ProtoMessage() {}
 
 func (x *DuplicateCrewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[44]
+	mi := &file_workbench_v1_crews_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2776,7 +2918,7 @@ func (x *DuplicateCrewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DuplicateCrewRequest.ProtoReflect.Descriptor instead.
 func (*DuplicateCrewRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{44}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *DuplicateCrewRequest) GetId() string {
@@ -2824,7 +2966,7 @@ type DuplicateCrewResponse struct {
 
 func (x *DuplicateCrewResponse) Reset() {
 	*x = DuplicateCrewResponse{}
-	mi := &file_workbench_v1_crews_proto_msgTypes[45]
+	mi := &file_workbench_v1_crews_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2836,7 +2978,7 @@ func (x *DuplicateCrewResponse) String() string {
 func (*DuplicateCrewResponse) ProtoMessage() {}
 
 func (x *DuplicateCrewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_crews_proto_msgTypes[45]
+	mi := &file_workbench_v1_crews_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2849,7 +2991,7 @@ func (x *DuplicateCrewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DuplicateCrewResponse.ProtoReflect.Descriptor instead.
 func (*DuplicateCrewResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{45}
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DuplicateCrewResponse) GetCrew() *Crew {
@@ -2963,12 +3105,23 @@ const file_workbench_v1_crews_proto_rawDesc = "" +
 	"\x12CreateCrewResponse\x12&\n" +
 	"\x04crew\x18\x01 \x01(\v2\x12.workbench.v1.CrewR\x04crew\x12\x12\n" +
 	"\x04bots\x18\x02 \x03(\tR\x04bots\x12\x18\n" +
-	"\askipped\x18\x03 \x03(\tR\askipped\"n\n" +
+	"\askipped\x18\x03 \x03(\tR\askipped\"\xb7\x01\n" +
 	"\fCrewTemplate\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x12\n" +
-	"\x04bots\x18\x04 \x03(\tR\x04bots\"\x1a\n" +
+	"\x04bots\x18\x04 \x03(\tR\x04bots\x12&\n" +
+	"\x0fif_alert_source\x18\x05 \x03(\tR\rifAlertSource\x12\x1f\n" +
+	"\vdefault_bot\x18\x06 \x01(\tR\n" +
+	"defaultBot\"O\n" +
+	"\x18ApplyCrewTemplateRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12\x1a\n" +
+	"\btemplate\x18\x02 \x01(\tR\btemplate\"\x95\x01\n" +
+	"\x19ApplyCrewTemplateResponse\x12&\n" +
+	"\x04crew\x18\x01 \x01(\v2\x12.workbench.v1.CrewR\x04crew\x12\x12\n" +
+	"\x04bots\x18\x02 \x03(\tR\x04bots\x12\"\n" +
+	"\fintegrations\x18\x03 \x03(\tR\fintegrations\x12\x18\n" +
+	"\askipped\x18\x04 \x03(\tR\askipped\"\x1a\n" +
 	"\x18ListCrewTemplatesRequest\"U\n" +
 	"\x19ListCrewTemplatesResponse\x128\n" +
 	"\ttemplates\x18\x01 \x03(\v2\x1a.workbench.v1.CrewTemplateR\ttemplates\" \n" +
@@ -3093,11 +3246,12 @@ const file_workbench_v1_crews_proto_rawDesc = "" +
 	" CREW_PROVISION_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCREW_PROVISION_STATE_PENDING\x10\x01\x12\x1e\n" +
 	"\x1aCREW_PROVISION_STATE_READY\x10\x02\x12\x1f\n" +
-	"\x1bCREW_PROVISION_STATE_FAILED\x10\x032\x8c\x0e\n" +
+	"\x1bCREW_PROVISION_STATE_FAILED\x10\x032\xf2\x0e\n" +
 	"\vCrewService\x12O\n" +
 	"\n" +
 	"CreateCrew\x12\x1f.workbench.v1.CreateCrewRequest\x1a .workbench.v1.CreateCrewResponse\x12d\n" +
-	"\x11ListCrewTemplates\x12&.workbench.v1.ListCrewTemplatesRequest\x1a'.workbench.v1.ListCrewTemplatesResponse\x12F\n" +
+	"\x11ListCrewTemplates\x12&.workbench.v1.ListCrewTemplatesRequest\x1a'.workbench.v1.ListCrewTemplatesResponse\x12d\n" +
+	"\x11ApplyCrewTemplate\x12&.workbench.v1.ApplyCrewTemplateRequest\x1a'.workbench.v1.ApplyCrewTemplateResponse\x12F\n" +
 	"\aGetCrew\x12\x1c.workbench.v1.GetCrewRequest\x1a\x1d.workbench.v1.GetCrewResponse\x12L\n" +
 	"\tListCrews\x12\x1e.workbench.v1.ListCrewsRequest\x1a\x1f.workbench.v1.ListCrewsResponse\x12O\n" +
 	"\n" +
@@ -3130,7 +3284,7 @@ func file_workbench_v1_crews_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_crews_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_workbench_v1_crews_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_workbench_v1_crews_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_workbench_v1_crews_proto_goTypes = []any{
 	(CrewRole)(0),                          // 0: workbench.v1.CrewRole
 	(CrewMemberKind)(0),                    // 1: workbench.v1.CrewMemberKind
@@ -3145,141 +3299,146 @@ var file_workbench_v1_crews_proto_goTypes = []any{
 	(*CreateCrewRequest)(nil),              // 10: workbench.v1.CreateCrewRequest
 	(*CreateCrewResponse)(nil),             // 11: workbench.v1.CreateCrewResponse
 	(*CrewTemplate)(nil),                   // 12: workbench.v1.CrewTemplate
-	(*ListCrewTemplatesRequest)(nil),       // 13: workbench.v1.ListCrewTemplatesRequest
-	(*ListCrewTemplatesResponse)(nil),      // 14: workbench.v1.ListCrewTemplatesResponse
-	(*GetCrewRequest)(nil),                 // 15: workbench.v1.GetCrewRequest
-	(*GetCrewResponse)(nil),                // 16: workbench.v1.GetCrewResponse
-	(*ListCrewsRequest)(nil),               // 17: workbench.v1.ListCrewsRequest
-	(*ListCrewsResponse)(nil),              // 18: workbench.v1.ListCrewsResponse
-	(*UpdateCrewRequest)(nil),              // 19: workbench.v1.UpdateCrewRequest
-	(*UpdateCrewResponse)(nil),             // 20: workbench.v1.UpdateCrewResponse
-	(*ArchiveCrewRequest)(nil),             // 21: workbench.v1.ArchiveCrewRequest
-	(*ArchiveCrewResponse)(nil),            // 22: workbench.v1.ArchiveCrewResponse
-	(*ProvisionCrewRequest)(nil),           // 23: workbench.v1.ProvisionCrewRequest
-	(*ProvisionCrewResponse)(nil),          // 24: workbench.v1.ProvisionCrewResponse
-	(*AddCrewMemberRequest)(nil),           // 25: workbench.v1.AddCrewMemberRequest
-	(*AddCrewMemberResponse)(nil),          // 26: workbench.v1.AddCrewMemberResponse
-	(*RemoveCrewMemberRequest)(nil),        // 27: workbench.v1.RemoveCrewMemberRequest
-	(*RemoveCrewMemberResponse)(nil),       // 28: workbench.v1.RemoveCrewMemberResponse
-	(*SetCrewToolGrantsRequest)(nil),       // 29: workbench.v1.SetCrewToolGrantsRequest
-	(*SetCrewToolGrantsResponse)(nil),      // 30: workbench.v1.SetCrewToolGrantsResponse
-	(*SetCrewBudgetRequest)(nil),           // 31: workbench.v1.SetCrewBudgetRequest
-	(*SetCrewBudgetResponse)(nil),          // 32: workbench.v1.SetCrewBudgetResponse
-	(*GetCrewPolicyCeilingRequest)(nil),    // 33: workbench.v1.GetCrewPolicyCeilingRequest
-	(*GetCrewPolicyCeilingResponse)(nil),   // 34: workbench.v1.GetCrewPolicyCeilingResponse
-	(*SetCrewPolicyCeilingRequest)(nil),    // 35: workbench.v1.SetCrewPolicyCeilingRequest
-	(*SetCrewPolicyCeilingResponse)(nil),   // 36: workbench.v1.SetCrewPolicyCeilingResponse
-	(*ShareSessionToCrewRequest)(nil),      // 37: workbench.v1.ShareSessionToCrewRequest
-	(*ShareSessionToCrewResponse)(nil),     // 38: workbench.v1.ShareSessionToCrewResponse
-	(*UnshareSessionFromCrewRequest)(nil),  // 39: workbench.v1.UnshareSessionFromCrewRequest
-	(*UnshareSessionFromCrewResponse)(nil), // 40: workbench.v1.UnshareSessionFromCrewResponse
-	(*ListCrewSessionsRequest)(nil),        // 41: workbench.v1.ListCrewSessionsRequest
-	(*ListCrewSessionsResponse)(nil),       // 42: workbench.v1.ListCrewSessionsResponse
-	(*SteerCrewSessionRequest)(nil),        // 43: workbench.v1.SteerCrewSessionRequest
-	(*SteerCrewSessionResponse)(nil),       // 44: workbench.v1.SteerCrewSessionResponse
-	(*CreateMissingRequest)(nil),           // 45: workbench.v1.CreateMissingRequest
-	(*CreateMissingResponse)(nil),          // 46: workbench.v1.CreateMissingResponse
-	(*DuplicateCrewRequest)(nil),           // 47: workbench.v1.DuplicateCrewRequest
-	(*DuplicateCrewResponse)(nil),          // 48: workbench.v1.DuplicateCrewResponse
-	(*Person)(nil),                         // 49: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),          // 50: google.protobuf.Timestamp
-	(ActionKind)(0),                        // 51: workbench.v1.ActionKind
-	(*PageRequest)(nil),                    // 52: workbench.v1.PageRequest
-	(*PageResponse)(nil),                   // 53: workbench.v1.PageResponse
-	(*WorkItem)(nil),                       // 54: workbench.v1.WorkItem
+	(*ApplyCrewTemplateRequest)(nil),       // 13: workbench.v1.ApplyCrewTemplateRequest
+	(*ApplyCrewTemplateResponse)(nil),      // 14: workbench.v1.ApplyCrewTemplateResponse
+	(*ListCrewTemplatesRequest)(nil),       // 15: workbench.v1.ListCrewTemplatesRequest
+	(*ListCrewTemplatesResponse)(nil),      // 16: workbench.v1.ListCrewTemplatesResponse
+	(*GetCrewRequest)(nil),                 // 17: workbench.v1.GetCrewRequest
+	(*GetCrewResponse)(nil),                // 18: workbench.v1.GetCrewResponse
+	(*ListCrewsRequest)(nil),               // 19: workbench.v1.ListCrewsRequest
+	(*ListCrewsResponse)(nil),              // 20: workbench.v1.ListCrewsResponse
+	(*UpdateCrewRequest)(nil),              // 21: workbench.v1.UpdateCrewRequest
+	(*UpdateCrewResponse)(nil),             // 22: workbench.v1.UpdateCrewResponse
+	(*ArchiveCrewRequest)(nil),             // 23: workbench.v1.ArchiveCrewRequest
+	(*ArchiveCrewResponse)(nil),            // 24: workbench.v1.ArchiveCrewResponse
+	(*ProvisionCrewRequest)(nil),           // 25: workbench.v1.ProvisionCrewRequest
+	(*ProvisionCrewResponse)(nil),          // 26: workbench.v1.ProvisionCrewResponse
+	(*AddCrewMemberRequest)(nil),           // 27: workbench.v1.AddCrewMemberRequest
+	(*AddCrewMemberResponse)(nil),          // 28: workbench.v1.AddCrewMemberResponse
+	(*RemoveCrewMemberRequest)(nil),        // 29: workbench.v1.RemoveCrewMemberRequest
+	(*RemoveCrewMemberResponse)(nil),       // 30: workbench.v1.RemoveCrewMemberResponse
+	(*SetCrewToolGrantsRequest)(nil),       // 31: workbench.v1.SetCrewToolGrantsRequest
+	(*SetCrewToolGrantsResponse)(nil),      // 32: workbench.v1.SetCrewToolGrantsResponse
+	(*SetCrewBudgetRequest)(nil),           // 33: workbench.v1.SetCrewBudgetRequest
+	(*SetCrewBudgetResponse)(nil),          // 34: workbench.v1.SetCrewBudgetResponse
+	(*GetCrewPolicyCeilingRequest)(nil),    // 35: workbench.v1.GetCrewPolicyCeilingRequest
+	(*GetCrewPolicyCeilingResponse)(nil),   // 36: workbench.v1.GetCrewPolicyCeilingResponse
+	(*SetCrewPolicyCeilingRequest)(nil),    // 37: workbench.v1.SetCrewPolicyCeilingRequest
+	(*SetCrewPolicyCeilingResponse)(nil),   // 38: workbench.v1.SetCrewPolicyCeilingResponse
+	(*ShareSessionToCrewRequest)(nil),      // 39: workbench.v1.ShareSessionToCrewRequest
+	(*ShareSessionToCrewResponse)(nil),     // 40: workbench.v1.ShareSessionToCrewResponse
+	(*UnshareSessionFromCrewRequest)(nil),  // 41: workbench.v1.UnshareSessionFromCrewRequest
+	(*UnshareSessionFromCrewResponse)(nil), // 42: workbench.v1.UnshareSessionFromCrewResponse
+	(*ListCrewSessionsRequest)(nil),        // 43: workbench.v1.ListCrewSessionsRequest
+	(*ListCrewSessionsResponse)(nil),       // 44: workbench.v1.ListCrewSessionsResponse
+	(*SteerCrewSessionRequest)(nil),        // 45: workbench.v1.SteerCrewSessionRequest
+	(*SteerCrewSessionResponse)(nil),       // 46: workbench.v1.SteerCrewSessionResponse
+	(*CreateMissingRequest)(nil),           // 47: workbench.v1.CreateMissingRequest
+	(*CreateMissingResponse)(nil),          // 48: workbench.v1.CreateMissingResponse
+	(*DuplicateCrewRequest)(nil),           // 49: workbench.v1.DuplicateCrewRequest
+	(*DuplicateCrewResponse)(nil),          // 50: workbench.v1.DuplicateCrewResponse
+	(*Person)(nil),                         // 51: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),          // 52: google.protobuf.Timestamp
+	(ActionKind)(0),                        // 53: workbench.v1.ActionKind
+	(*PageRequest)(nil),                    // 54: workbench.v1.PageRequest
+	(*PageResponse)(nil),                   // 55: workbench.v1.PageResponse
+	(*WorkItem)(nil),                       // 56: workbench.v1.WorkItem
 }
 var file_workbench_v1_crews_proto_depIdxs = []int32{
-	49, // 0: workbench.v1.Crew.created_by:type_name -> workbench.v1.Person
-	50, // 1: workbench.v1.Crew.created_at:type_name -> google.protobuf.Timestamp
-	50, // 2: workbench.v1.Crew.updated_at:type_name -> google.protobuf.Timestamp
+	51, // 0: workbench.v1.Crew.created_by:type_name -> workbench.v1.Person
+	52, // 1: workbench.v1.Crew.created_at:type_name -> google.protobuf.Timestamp
+	52, // 2: workbench.v1.Crew.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 3: workbench.v1.Crew.provision_state:type_name -> workbench.v1.CrewProvisionState
 	0,  // 4: workbench.v1.Crew.caller_role:type_name -> workbench.v1.CrewRole
 	1,  // 5: workbench.v1.CrewMember.kind:type_name -> workbench.v1.CrewMemberKind
 	0,  // 6: workbench.v1.CrewMember.role:type_name -> workbench.v1.CrewRole
-	49, // 7: workbench.v1.CrewMember.person:type_name -> workbench.v1.Person
-	49, // 8: workbench.v1.CrewMember.added_by:type_name -> workbench.v1.Person
-	50, // 9: workbench.v1.CrewMember.added_at:type_name -> google.protobuf.Timestamp
-	51, // 10: workbench.v1.CeilingRule.kind:type_name -> workbench.v1.ActionKind
-	51, // 11: workbench.v1.KindOverride.kind:type_name -> workbench.v1.ActionKind
+	51, // 7: workbench.v1.CrewMember.person:type_name -> workbench.v1.Person
+	51, // 8: workbench.v1.CrewMember.added_by:type_name -> workbench.v1.Person
+	52, // 9: workbench.v1.CrewMember.added_at:type_name -> google.protobuf.Timestamp
+	53, // 10: workbench.v1.CeilingRule.kind:type_name -> workbench.v1.ActionKind
+	53, // 11: workbench.v1.KindOverride.kind:type_name -> workbench.v1.ActionKind
 	6,  // 12: workbench.v1.PolicyCeiling.extra_rules:type_name -> workbench.v1.CeilingRule
 	7,  // 13: workbench.v1.PolicyCeiling.overrides:type_name -> workbench.v1.KindOverride
-	49, // 14: workbench.v1.PolicyCeiling.updated_by:type_name -> workbench.v1.Person
-	50, // 15: workbench.v1.PolicyCeiling.updated_at:type_name -> google.protobuf.Timestamp
-	49, // 16: workbench.v1.CrewSession.creator:type_name -> workbench.v1.Person
-	49, // 17: workbench.v1.CrewSession.added_by:type_name -> workbench.v1.Person
-	50, // 18: workbench.v1.CrewSession.added_at:type_name -> google.protobuf.Timestamp
+	51, // 14: workbench.v1.PolicyCeiling.updated_by:type_name -> workbench.v1.Person
+	52, // 15: workbench.v1.PolicyCeiling.updated_at:type_name -> google.protobuf.Timestamp
+	51, // 16: workbench.v1.CrewSession.creator:type_name -> workbench.v1.Person
+	51, // 17: workbench.v1.CrewSession.added_by:type_name -> workbench.v1.Person
+	52, // 18: workbench.v1.CrewSession.added_at:type_name -> google.protobuf.Timestamp
 	4,  // 19: workbench.v1.CreateCrewRequest.members:type_name -> workbench.v1.CrewMember
 	3,  // 20: workbench.v1.CreateCrewResponse.crew:type_name -> workbench.v1.Crew
-	12, // 21: workbench.v1.ListCrewTemplatesResponse.templates:type_name -> workbench.v1.CrewTemplate
-	3,  // 22: workbench.v1.GetCrewResponse.crew:type_name -> workbench.v1.Crew
-	4,  // 23: workbench.v1.GetCrewResponse.members:type_name -> workbench.v1.CrewMember
-	5,  // 24: workbench.v1.GetCrewResponse.grants:type_name -> workbench.v1.CrewToolGrant
-	52, // 25: workbench.v1.ListCrewsRequest.page:type_name -> workbench.v1.PageRequest
-	3,  // 26: workbench.v1.ListCrewsResponse.crews:type_name -> workbench.v1.Crew
-	53, // 27: workbench.v1.ListCrewsResponse.page:type_name -> workbench.v1.PageResponse
-	3,  // 28: workbench.v1.UpdateCrewResponse.crew:type_name -> workbench.v1.Crew
-	3,  // 29: workbench.v1.ArchiveCrewResponse.crew:type_name -> workbench.v1.Crew
-	3,  // 30: workbench.v1.ProvisionCrewResponse.crew:type_name -> workbench.v1.Crew
-	4,  // 31: workbench.v1.AddCrewMemberRequest.member:type_name -> workbench.v1.CrewMember
-	4,  // 32: workbench.v1.AddCrewMemberResponse.members:type_name -> workbench.v1.CrewMember
-	1,  // 33: workbench.v1.RemoveCrewMemberRequest.kind:type_name -> workbench.v1.CrewMemberKind
-	4,  // 34: workbench.v1.RemoveCrewMemberResponse.members:type_name -> workbench.v1.CrewMember
-	5,  // 35: workbench.v1.SetCrewToolGrantsRequest.grants:type_name -> workbench.v1.CrewToolGrant
-	5,  // 36: workbench.v1.SetCrewToolGrantsResponse.grants:type_name -> workbench.v1.CrewToolGrant
-	3,  // 37: workbench.v1.SetCrewBudgetResponse.crew:type_name -> workbench.v1.Crew
-	8,  // 38: workbench.v1.GetCrewPolicyCeilingResponse.ceiling:type_name -> workbench.v1.PolicyCeiling
-	8,  // 39: workbench.v1.SetCrewPolicyCeilingRequest.ceiling:type_name -> workbench.v1.PolicyCeiling
-	8,  // 40: workbench.v1.SetCrewPolicyCeilingResponse.ceiling:type_name -> workbench.v1.PolicyCeiling
-	9,  // 41: workbench.v1.ShareSessionToCrewResponse.session:type_name -> workbench.v1.CrewSession
-	52, // 42: workbench.v1.ListCrewSessionsRequest.page:type_name -> workbench.v1.PageRequest
-	9,  // 43: workbench.v1.ListCrewSessionsResponse.sessions:type_name -> workbench.v1.CrewSession
-	53, // 44: workbench.v1.ListCrewSessionsResponse.page:type_name -> workbench.v1.PageResponse
-	3,  // 45: workbench.v1.CreateMissingResponse.crew:type_name -> workbench.v1.Crew
-	54, // 46: workbench.v1.CreateMissingResponse.item:type_name -> workbench.v1.WorkItem
-	3,  // 47: workbench.v1.DuplicateCrewResponse.crew:type_name -> workbench.v1.Crew
-	10, // 48: workbench.v1.CrewService.CreateCrew:input_type -> workbench.v1.CreateCrewRequest
-	13, // 49: workbench.v1.CrewService.ListCrewTemplates:input_type -> workbench.v1.ListCrewTemplatesRequest
-	15, // 50: workbench.v1.CrewService.GetCrew:input_type -> workbench.v1.GetCrewRequest
-	17, // 51: workbench.v1.CrewService.ListCrews:input_type -> workbench.v1.ListCrewsRequest
-	19, // 52: workbench.v1.CrewService.UpdateCrew:input_type -> workbench.v1.UpdateCrewRequest
-	21, // 53: workbench.v1.CrewService.ArchiveCrew:input_type -> workbench.v1.ArchiveCrewRequest
-	23, // 54: workbench.v1.CrewService.ProvisionCrew:input_type -> workbench.v1.ProvisionCrewRequest
-	25, // 55: workbench.v1.CrewService.AddCrewMember:input_type -> workbench.v1.AddCrewMemberRequest
-	27, // 56: workbench.v1.CrewService.RemoveCrewMember:input_type -> workbench.v1.RemoveCrewMemberRequest
-	29, // 57: workbench.v1.CrewService.SetCrewToolGrants:input_type -> workbench.v1.SetCrewToolGrantsRequest
-	31, // 58: workbench.v1.CrewService.SetCrewBudget:input_type -> workbench.v1.SetCrewBudgetRequest
-	33, // 59: workbench.v1.CrewService.GetCrewPolicyCeiling:input_type -> workbench.v1.GetCrewPolicyCeilingRequest
-	35, // 60: workbench.v1.CrewService.SetCrewPolicyCeiling:input_type -> workbench.v1.SetCrewPolicyCeilingRequest
-	37, // 61: workbench.v1.CrewService.ShareSessionToCrew:input_type -> workbench.v1.ShareSessionToCrewRequest
-	39, // 62: workbench.v1.CrewService.UnshareSessionFromCrew:input_type -> workbench.v1.UnshareSessionFromCrewRequest
-	41, // 63: workbench.v1.CrewService.ListCrewSessions:input_type -> workbench.v1.ListCrewSessionsRequest
-	43, // 64: workbench.v1.CrewService.SteerCrewSession:input_type -> workbench.v1.SteerCrewSessionRequest
-	45, // 65: workbench.v1.CrewService.CreateMissing:input_type -> workbench.v1.CreateMissingRequest
-	47, // 66: workbench.v1.CrewService.DuplicateCrew:input_type -> workbench.v1.DuplicateCrewRequest
-	11, // 67: workbench.v1.CrewService.CreateCrew:output_type -> workbench.v1.CreateCrewResponse
-	14, // 68: workbench.v1.CrewService.ListCrewTemplates:output_type -> workbench.v1.ListCrewTemplatesResponse
-	16, // 69: workbench.v1.CrewService.GetCrew:output_type -> workbench.v1.GetCrewResponse
-	18, // 70: workbench.v1.CrewService.ListCrews:output_type -> workbench.v1.ListCrewsResponse
-	20, // 71: workbench.v1.CrewService.UpdateCrew:output_type -> workbench.v1.UpdateCrewResponse
-	22, // 72: workbench.v1.CrewService.ArchiveCrew:output_type -> workbench.v1.ArchiveCrewResponse
-	24, // 73: workbench.v1.CrewService.ProvisionCrew:output_type -> workbench.v1.ProvisionCrewResponse
-	26, // 74: workbench.v1.CrewService.AddCrewMember:output_type -> workbench.v1.AddCrewMemberResponse
-	28, // 75: workbench.v1.CrewService.RemoveCrewMember:output_type -> workbench.v1.RemoveCrewMemberResponse
-	30, // 76: workbench.v1.CrewService.SetCrewToolGrants:output_type -> workbench.v1.SetCrewToolGrantsResponse
-	32, // 77: workbench.v1.CrewService.SetCrewBudget:output_type -> workbench.v1.SetCrewBudgetResponse
-	34, // 78: workbench.v1.CrewService.GetCrewPolicyCeiling:output_type -> workbench.v1.GetCrewPolicyCeilingResponse
-	36, // 79: workbench.v1.CrewService.SetCrewPolicyCeiling:output_type -> workbench.v1.SetCrewPolicyCeilingResponse
-	38, // 80: workbench.v1.CrewService.ShareSessionToCrew:output_type -> workbench.v1.ShareSessionToCrewResponse
-	40, // 81: workbench.v1.CrewService.UnshareSessionFromCrew:output_type -> workbench.v1.UnshareSessionFromCrewResponse
-	42, // 82: workbench.v1.CrewService.ListCrewSessions:output_type -> workbench.v1.ListCrewSessionsResponse
-	44, // 83: workbench.v1.CrewService.SteerCrewSession:output_type -> workbench.v1.SteerCrewSessionResponse
-	46, // 84: workbench.v1.CrewService.CreateMissing:output_type -> workbench.v1.CreateMissingResponse
-	48, // 85: workbench.v1.CrewService.DuplicateCrew:output_type -> workbench.v1.DuplicateCrewResponse
-	67, // [67:86] is the sub-list for method output_type
-	48, // [48:67] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	3,  // 21: workbench.v1.ApplyCrewTemplateResponse.crew:type_name -> workbench.v1.Crew
+	12, // 22: workbench.v1.ListCrewTemplatesResponse.templates:type_name -> workbench.v1.CrewTemplate
+	3,  // 23: workbench.v1.GetCrewResponse.crew:type_name -> workbench.v1.Crew
+	4,  // 24: workbench.v1.GetCrewResponse.members:type_name -> workbench.v1.CrewMember
+	5,  // 25: workbench.v1.GetCrewResponse.grants:type_name -> workbench.v1.CrewToolGrant
+	54, // 26: workbench.v1.ListCrewsRequest.page:type_name -> workbench.v1.PageRequest
+	3,  // 27: workbench.v1.ListCrewsResponse.crews:type_name -> workbench.v1.Crew
+	55, // 28: workbench.v1.ListCrewsResponse.page:type_name -> workbench.v1.PageResponse
+	3,  // 29: workbench.v1.UpdateCrewResponse.crew:type_name -> workbench.v1.Crew
+	3,  // 30: workbench.v1.ArchiveCrewResponse.crew:type_name -> workbench.v1.Crew
+	3,  // 31: workbench.v1.ProvisionCrewResponse.crew:type_name -> workbench.v1.Crew
+	4,  // 32: workbench.v1.AddCrewMemberRequest.member:type_name -> workbench.v1.CrewMember
+	4,  // 33: workbench.v1.AddCrewMemberResponse.members:type_name -> workbench.v1.CrewMember
+	1,  // 34: workbench.v1.RemoveCrewMemberRequest.kind:type_name -> workbench.v1.CrewMemberKind
+	4,  // 35: workbench.v1.RemoveCrewMemberResponse.members:type_name -> workbench.v1.CrewMember
+	5,  // 36: workbench.v1.SetCrewToolGrantsRequest.grants:type_name -> workbench.v1.CrewToolGrant
+	5,  // 37: workbench.v1.SetCrewToolGrantsResponse.grants:type_name -> workbench.v1.CrewToolGrant
+	3,  // 38: workbench.v1.SetCrewBudgetResponse.crew:type_name -> workbench.v1.Crew
+	8,  // 39: workbench.v1.GetCrewPolicyCeilingResponse.ceiling:type_name -> workbench.v1.PolicyCeiling
+	8,  // 40: workbench.v1.SetCrewPolicyCeilingRequest.ceiling:type_name -> workbench.v1.PolicyCeiling
+	8,  // 41: workbench.v1.SetCrewPolicyCeilingResponse.ceiling:type_name -> workbench.v1.PolicyCeiling
+	9,  // 42: workbench.v1.ShareSessionToCrewResponse.session:type_name -> workbench.v1.CrewSession
+	54, // 43: workbench.v1.ListCrewSessionsRequest.page:type_name -> workbench.v1.PageRequest
+	9,  // 44: workbench.v1.ListCrewSessionsResponse.sessions:type_name -> workbench.v1.CrewSession
+	55, // 45: workbench.v1.ListCrewSessionsResponse.page:type_name -> workbench.v1.PageResponse
+	3,  // 46: workbench.v1.CreateMissingResponse.crew:type_name -> workbench.v1.Crew
+	56, // 47: workbench.v1.CreateMissingResponse.item:type_name -> workbench.v1.WorkItem
+	3,  // 48: workbench.v1.DuplicateCrewResponse.crew:type_name -> workbench.v1.Crew
+	10, // 49: workbench.v1.CrewService.CreateCrew:input_type -> workbench.v1.CreateCrewRequest
+	15, // 50: workbench.v1.CrewService.ListCrewTemplates:input_type -> workbench.v1.ListCrewTemplatesRequest
+	13, // 51: workbench.v1.CrewService.ApplyCrewTemplate:input_type -> workbench.v1.ApplyCrewTemplateRequest
+	17, // 52: workbench.v1.CrewService.GetCrew:input_type -> workbench.v1.GetCrewRequest
+	19, // 53: workbench.v1.CrewService.ListCrews:input_type -> workbench.v1.ListCrewsRequest
+	21, // 54: workbench.v1.CrewService.UpdateCrew:input_type -> workbench.v1.UpdateCrewRequest
+	23, // 55: workbench.v1.CrewService.ArchiveCrew:input_type -> workbench.v1.ArchiveCrewRequest
+	25, // 56: workbench.v1.CrewService.ProvisionCrew:input_type -> workbench.v1.ProvisionCrewRequest
+	27, // 57: workbench.v1.CrewService.AddCrewMember:input_type -> workbench.v1.AddCrewMemberRequest
+	29, // 58: workbench.v1.CrewService.RemoveCrewMember:input_type -> workbench.v1.RemoveCrewMemberRequest
+	31, // 59: workbench.v1.CrewService.SetCrewToolGrants:input_type -> workbench.v1.SetCrewToolGrantsRequest
+	33, // 60: workbench.v1.CrewService.SetCrewBudget:input_type -> workbench.v1.SetCrewBudgetRequest
+	35, // 61: workbench.v1.CrewService.GetCrewPolicyCeiling:input_type -> workbench.v1.GetCrewPolicyCeilingRequest
+	37, // 62: workbench.v1.CrewService.SetCrewPolicyCeiling:input_type -> workbench.v1.SetCrewPolicyCeilingRequest
+	39, // 63: workbench.v1.CrewService.ShareSessionToCrew:input_type -> workbench.v1.ShareSessionToCrewRequest
+	41, // 64: workbench.v1.CrewService.UnshareSessionFromCrew:input_type -> workbench.v1.UnshareSessionFromCrewRequest
+	43, // 65: workbench.v1.CrewService.ListCrewSessions:input_type -> workbench.v1.ListCrewSessionsRequest
+	45, // 66: workbench.v1.CrewService.SteerCrewSession:input_type -> workbench.v1.SteerCrewSessionRequest
+	47, // 67: workbench.v1.CrewService.CreateMissing:input_type -> workbench.v1.CreateMissingRequest
+	49, // 68: workbench.v1.CrewService.DuplicateCrew:input_type -> workbench.v1.DuplicateCrewRequest
+	11, // 69: workbench.v1.CrewService.CreateCrew:output_type -> workbench.v1.CreateCrewResponse
+	16, // 70: workbench.v1.CrewService.ListCrewTemplates:output_type -> workbench.v1.ListCrewTemplatesResponse
+	14, // 71: workbench.v1.CrewService.ApplyCrewTemplate:output_type -> workbench.v1.ApplyCrewTemplateResponse
+	18, // 72: workbench.v1.CrewService.GetCrew:output_type -> workbench.v1.GetCrewResponse
+	20, // 73: workbench.v1.CrewService.ListCrews:output_type -> workbench.v1.ListCrewsResponse
+	22, // 74: workbench.v1.CrewService.UpdateCrew:output_type -> workbench.v1.UpdateCrewResponse
+	24, // 75: workbench.v1.CrewService.ArchiveCrew:output_type -> workbench.v1.ArchiveCrewResponse
+	26, // 76: workbench.v1.CrewService.ProvisionCrew:output_type -> workbench.v1.ProvisionCrewResponse
+	28, // 77: workbench.v1.CrewService.AddCrewMember:output_type -> workbench.v1.AddCrewMemberResponse
+	30, // 78: workbench.v1.CrewService.RemoveCrewMember:output_type -> workbench.v1.RemoveCrewMemberResponse
+	32, // 79: workbench.v1.CrewService.SetCrewToolGrants:output_type -> workbench.v1.SetCrewToolGrantsResponse
+	34, // 80: workbench.v1.CrewService.SetCrewBudget:output_type -> workbench.v1.SetCrewBudgetResponse
+	36, // 81: workbench.v1.CrewService.GetCrewPolicyCeiling:output_type -> workbench.v1.GetCrewPolicyCeilingResponse
+	38, // 82: workbench.v1.CrewService.SetCrewPolicyCeiling:output_type -> workbench.v1.SetCrewPolicyCeilingResponse
+	40, // 83: workbench.v1.CrewService.ShareSessionToCrew:output_type -> workbench.v1.ShareSessionToCrewResponse
+	42, // 84: workbench.v1.CrewService.UnshareSessionFromCrew:output_type -> workbench.v1.UnshareSessionFromCrewResponse
+	44, // 85: workbench.v1.CrewService.ListCrewSessions:output_type -> workbench.v1.ListCrewSessionsResponse
+	46, // 86: workbench.v1.CrewService.SteerCrewSession:output_type -> workbench.v1.SteerCrewSessionResponse
+	48, // 87: workbench.v1.CrewService.CreateMissing:output_type -> workbench.v1.CreateMissingResponse
+	50, // 88: workbench.v1.CrewService.DuplicateCrew:output_type -> workbench.v1.DuplicateCrewResponse
+	69, // [69:89] is the sub-list for method output_type
+	49, // [49:69] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_crews_proto_init() }
@@ -3297,7 +3456,7 @@ func file_workbench_v1_crews_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_crews_proto_rawDesc), len(file_workbench_v1_crews_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   46,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

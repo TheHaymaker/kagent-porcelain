@@ -62,8 +62,22 @@ export const CREW_TEMPLATES = [
     description:
       "A team's own crew. Triage sorts the team's issues; the Implementer drafts fixes; the MR reviewer and CI watcher look after its merge requests; the Docs writer suggests docs.",
     bots: ["triage", "implementer", "mr-reviewer", "ci-watcher", "docs-writer"],
+    ifAlertSource: [] as string[],
+    defaultBot: "",
+  },
+  {
+    name: "factory",
+    title: "Software factory",
+    description:
+      "Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer reports.",
+    bots: ["triage", "implementer", "docs-writer", "mr-reviewer", "ci-watcher", "dependency-maintainer"],
+    ifAlertSource: ["oncall-investigator"],
+    defaultBot: "triage",
   },
 ];
+
+/** The bots each mock crew was given from a template (ApplyCrewTemplate). */
+const templateBots = new WeakMap<World, Map<string, Set<string>>>();
 
 const states = new WeakMap<World, CrewState>();
 
@@ -281,6 +295,21 @@ export function serveCrews(router: ConnectRouter, world: World): void {
       const template = CREW_TEMPLATES.find((t) => t.name === request.template);
       if (!template) throw invalid(`There is no crew template called "${request.template}".`);
       return { crew: view(world, crew), bots: template.bots, skipped: [] };
+    },
+    async applyCrewTemplate(request) {
+      platformOnly(world, "apply crew templates");
+      const crew = load(world, request.crewId);
+      if (crew.archived) throw new ConnectError("The crew is archived.", Code.FailedPrecondition);
+      const template = CREW_TEMPLATES.find((t) => t.name === request.template);
+      if (!template) throw invalid(`There is no crew template called "${request.template}".`);
+      let byCrew = templateBots.get(world);
+      if (!byCrew) templateBots.set(world, (byCrew = new Map()));
+      const has = byCrew.get(crew.id) ?? new Set<string>();
+      byCrew.set(crew.id, has);
+      const bots = template.bots.filter((b) => !has.has(b));
+      bots.forEach((b) => has.add(b));
+      if (bots.length) world.recordAudit("crew.template_applied", `Applied the ${template.title} template to crew ${crew.slug}`);
+      return { crew: view(world, crew), bots, integrations: [], skipped: [] };
     },
     async listCrewTemplates() {
       return { templates: CREW_TEMPLATES.map((t) => create(CrewTemplateSchema, t)) };
