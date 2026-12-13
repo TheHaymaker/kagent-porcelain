@@ -87,8 +87,8 @@ func (s *Server) crewMember(ctx context.Context, c identity.Caller, crewID strin
 }
 
 // mayViewGoal: the person it is for, whoever created it, the owner of its
-// app, the members of its crew, and auditors (which includes platform
-// engineers).
+// app (for a linked app, the members of the app's crew), the members of
+// its crew, and auditors (which includes platform engineers).
 func (s *Server) mayViewGoal(ctx context.Context, c identity.Caller, g store.WorkGoal) bool {
 	if c.ID == g.RequesterID || c.ID == g.CreatedBy || s.has(c, authz.Auditor) {
 		return true
@@ -97,7 +97,7 @@ func (s *Server) mayViewGoal(ctx context.Context, c identity.Caller, g store.Wor
 		return true
 	}
 	if g.AppID != "" {
-		if a, err := s.Store.GetApp(ctx, g.AppID); err == nil && a.OwnerID == c.ID {
+		if a, err := s.Store.GetApp(ctx, g.AppID); err == nil && s.usesApp(ctx, c, a) {
 			return true
 		}
 	}
@@ -126,7 +126,8 @@ func specsFromProto(in []*wb.TaskSpec) []ledger.TaskSpec {
 }
 
 // CreateGoal implements WorkService. The caller is the requester; an app's
-// goals are created by its owner.
+// goals are created by its owner. A linked app is its crew's (ADR 0021
+// decision 9): any member sets its goals, and they are that crew's goals.
 func (s *Server) CreateGoal(ctx context.Context, req *wb.CreateGoalRequest) (*wb.CreateGoalResponse, error) {
 	c, err := s.caller(ctx)
 	if err != nil {
@@ -136,12 +137,26 @@ func (s *Server) CreateGoal(ctx context.Context, req *wb.CreateGoalRequest) (*wb
 	if err != nil {
 		return nil, err
 	}
+	crewID := req.GetCrewId()
 	if req.GetAppId() != "" {
-		if _, err := s.ownedApp(ctx, c, req.GetAppId()); err != nil {
-			return nil, err
+		a, err := s.Store.GetApp(ctx, req.GetAppId())
+		if err != nil {
+			return nil, toStatus(err)
+		}
+		if !s.usesApp(ctx, c, a) {
+			if a.Linked() {
+				return nil, status.Error(codes.PermissionDenied, "only members of the app's crew set its goals")
+			}
+			return nil, status.Error(codes.PermissionDenied, "only the app's owner can change it")
+		}
+		if a.Linked() {
+			if crewID != "" && crewID != a.CrewID {
+				return nil, status.Error(codes.InvalidArgument, "a linked app's goals belong to the crew that owns the app")
+			}
+			crewID = a.CrewID
 		}
 	}
-	if id := req.GetCrewId(); id != "" {
+	if id := crewID; id != "" {
 		// A crew's goal is its members' to set (platform engineers may set
 		// any crew's), and its bots take the tasks.
 		if s.Crews == nil {
@@ -159,7 +174,7 @@ func (s *Server) CreateGoal(ctx context.Context, req *wb.CreateGoalRequest) (*wb
 		}
 	}
 	g, tasks, err := w.CreateGoal(ctx, s.workActor(c), ledger.GoalSpec{Title: req.GetTitle(), Description: req.GetDescription(),
-		CrewID: req.GetCrewId(), AppID: req.GetAppId(), RequesterID: c.ID, SourceWorkItemID: req.GetSourceWorkItemId(),
+		CrewID: crewID, AppID: req.GetAppId(), RequesterID: c.ID, SourceWorkItemID: req.GetSourceWorkItemId(),
 		AutoStart: req.GetAutoStart(), BuilderPhases: req.GetBuilderPhases(), Tasks: specsFromProto(req.GetTasks())})
 	if err != nil {
 		return nil, workStatus(err)
@@ -196,6 +211,12 @@ func (s *Server) ListGoals(ctx context.Context, req *wb.ListGoalsRequest) (*wb.L
 	f := store.GoalFilter{AppID: req.GetAppId(), CrewID: req.GetCrewId(), Status: goalStatusNames[req.GetStatus()]}
 	if !s.has(c, authz.Auditor) && !s.crewMember(ctx, c, f.CrewID) {
 		f.VisibleTo = c.ID
+		// A linked app's goals are its whole crew's to see.
+		if f.AppID != "" {
+			if a, err := s.Store.GetApp(ctx, f.AppID); err == nil && a.Linked() && s.usesApp(ctx, c, a) {
+				f.VisibleTo = ""
+			}
+		}
 	}
 	pg := page(req.GetPage())
 	goals, err := s.Store.ListGoals(ctx, f, pg)
@@ -223,12 +244,13 @@ func (s *Server) boardScope(ctx context.Context, c identity.Caller, goalID, appI
 		}
 		scope.AppID, scope.CrewID = "", ""
 	case appID != "":
-		// An app's owner sees its whole board, like auditors.
+		// An app's owner sees its whole board, like auditors; so do the
+		// members of a linked app's crew.
 		a, err := s.Store.GetApp(ctx, appID)
 		if err != nil {
 			return scope, workStatus(err)
 		}
-		if a.OwnerID != c.ID && !s.has(c, authz.Auditor) {
+		if !s.usesApp(ctx, c, a) && !s.has(c, authz.Auditor) {
 			scope.VisibleTo = c.ID
 		}
 		scope.CrewID = ""

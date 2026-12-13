@@ -29,6 +29,12 @@ service LibraryService {
   // InstallLibraryVersion opens a merge request into a crew's GitOps path.
   rpc InstallLibraryVersion(InstallLibraryVersionRequest) returns (InstallLibraryVersionResponse);
   rpc ListLibraryInstalls(ListLibraryInstallsRequest) returns (ListLibraryInstallsResponse);
+  // ChangeLibraryEntryScope changes who may use an entry. Only while no
+  // version has been sent for review: a review is for one audience.
+  rpc ChangeLibraryEntryScope(ChangeLibraryEntryScopeRequest) returns (ChangeLibraryEntryScopeResponse);
+  // RecordLibraryToolChecks stores what a test call to each of a connector's
+  // tools returned (P4.7). The latest result per tool is kept.
+  rpc RecordLibraryToolChecks(RecordLibraryToolChecksRequest) returns (RecordLibraryToolChecksResponse);
 }
 
 enum LibraryEntryKind {
@@ -83,6 +89,50 @@ message LibraryEntry {
   LibraryVersion latest_published = 12;
   // Every version, newest first; only in GetLibraryEntry.
   repeated LibraryVersion versions = 13;
+  // Whether the caller may add versions, record tool checks and (while no
+  // version has been sent for review) change the scope.
+  bool caller_may_edit = 14;
+  // Whether the scope can still be changed; only in GetLibraryEntry.
+  bool scope_may_change = 15;
+}
+
+// How a test call to one tool went.
+enum LibraryToolCheckOutcome {
+  LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED = 0;
+  LIBRARY_TOOL_CHECK_OUTCOME_PASSED = 1;
+  LIBRARY_TOOL_CHECK_OUTCOME_FAILED = 2;
+  // The other system refused the connector's secret: it expired, was
+  // revoked or was never right. The listing offers Reconnect.
+  LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED = 3;
+}
+
+// LibraryToolCheck is the latest test call to one tool of an MCP server
+// version.
+message LibraryToolCheck {
+  string tool = 1;
+  LibraryToolCheckOutcome outcome = 2;
+  // One line saying what came back. Never the secret or personal data.
+  string summary = 3;
+  int32 latency_ms = 4;
+  Person checked_by = 5;
+  google.protobuf.Timestamp checked_at = 6;
+}
+
+// LibraryConnectorSecret is a secret an MCP server version needs, and
+// whether the crew that owns the entry has stored it. Never the value.
+message LibraryConnectorSecret {
+  // The crew secret's name (the manifest's egress secretRef).
+  string name = 1;
+  // The origin it is sent to.
+  string origin = 2;
+  // The crew whose secret store holds it; empty unless the entry is a
+  // crew's, when each installing crew stores its own.
+  string crew_id = 3;
+  bool stored = 4;
+  google.protobuf.Timestamp set_at = 5;
+  Person set_by = 6;
+  // A tool check was refused with this secret since it was last stored.
+  bool needs_reconnect = 7;
 }
 
 message LibraryVersion {
@@ -109,6 +159,10 @@ message LibraryVersion {
   google.protobuf.Timestamp published_at = 16;
   google.protobuf.Timestamp deprecated_at = 17;
   google.protobuf.Timestamp retired_at = 18;
+  // MCP servers only, and only in GetLibraryEntry: the latest test call per
+  // tool, and the secrets the version needs.
+  repeated LibraryToolCheck tool_checks = 19;
+  repeated LibraryConnectorSecret secrets = 20;
 }
 
 message LibraryInstall {
@@ -224,4 +278,32 @@ message ListLibraryInstallsRequest {
 message ListLibraryInstallsResponse {
   repeated LibraryInstall installs = 1;
   PageResponse page = 2;
+}
+
+message ChangeLibraryEntryScopeRequest {
+  string id = 1;
+  LibraryScope scope = 2;
+  // The crew, for crew scope.
+  string scope_id = 3;
+}
+
+message ChangeLibraryEntryScopeResponse {
+  LibraryEntry entry = 1;
+}
+
+message LibraryToolCheckInput {
+  string tool = 1;
+  LibraryToolCheckOutcome outcome = 2;
+  string summary = 3;
+  int32 latency_ms = 4;
+}
+
+message RecordLibraryToolChecksRequest {
+  string version_id = 1;
+  repeated LibraryToolCheckInput checks = 2;
+}
+
+message RecordLibraryToolChecksResponse {
+  // Every stored check for the version, by tool name.
+  repeated LibraryToolCheck checks = 1;
 }

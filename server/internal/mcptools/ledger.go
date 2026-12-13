@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -18,6 +19,7 @@ const (
 	ToolWorkPlan   = "work_plan"
 	ToolWorkReport = "work_report"
 	ToolWorkBoard  = "work_board"
+	ToolListApps   = "workbench_list_apps"
 )
 
 func (t *Tools) registerWork(s *mcp.Server) {
@@ -28,7 +30,9 @@ func (t *Tools) registerWork(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: ToolWorkPlan, Title: "Plan work",
 		Description: "Propose tasks for a goal on the Workbench work ledger. Each task runs as its own agent session that Workbench starts, " +
 			"and is done only when an independent check passes (checks = build_run_checks, reviewer, verifier, or none = the requester signs it off). " +
-			"Without goalId, creates a goal for the requester. With goalId, adds to a goal your own task belongs to. " +
+			"This is how a person's request becomes a goal: without goalId, it creates a goal for the requester, " +
+			"for one of their apps (appId takes the app's name or ID) or for a crew they belong to (crewId takes the crew's ID, slug or name; " +
+			"the crew's bots take the tasks). With goalId, adds to a goal your own task belongs to. " +
 			"phases adds build phases (builder, tester, reviewer and Verifier tasks); tasks adds individual tasks, which name each other by key.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, OpenWorldHint: no}}, t.workPlan)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolWorkReport, Title: "Report your task",
@@ -38,8 +42,12 @@ func (t *Tools) registerWork(s *mcp.Server) {
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, IdempotentHint: true, OpenWorldHint: no}}, t.workReport)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolWorkBoard, Title: "Read the board",
 		Description: "Read the work ledger's board: a goal's tasks with their status, assignee, attempts and checks. " +
-			"Give goalId or appId; with neither, the goal of the task this conversation is running.",
+			"Give goalId or appId (the app's name or ID); with neither, the goal of the task this conversation is running.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.workBoard)
+	mcp.AddTool(s, &mcp.Tool{Name: ToolListApps, Title: "List the requester's apps",
+		Description: "List the requester's apps by name and ID, with their status and URLs. Use it to find the app a person names " +
+			"before work_plan, work_board or workbench_get_app.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.listApps)
 }
 
 // workActor names the calling session's agent for attribution.
@@ -75,7 +83,8 @@ type PlanInput struct {
 	GoalID      string       `json:"goalId,omitempty" jsonschema:"add to this goal; omit to create one"`
 	Title       string       `json:"title,omitempty" jsonschema:"the new goal's title"`
 	Description string       `json:"description,omitempty"`
-	AppID       string       `json:"appId,omitempty" jsonschema:"the requester's app the goal is for"`
+	AppID       string       `json:"appId,omitempty" jsonschema:"the requester's app the goal is for, by name or ID"`
+	CrewID      string       `json:"crewId,omitempty" jsonschema:"the crew the goal is for, by ID, slug or name; the requester must be a member"`
 	AutoStart   bool         `json:"autoStart,omitempty" jsonschema:"start tasks as soon as they are ready"`
 	Phases      []PhaseInput `json:"phases,omitempty"`
 	Tasks       []TaskInput  `json:"tasks,omitempty"`
@@ -132,10 +141,27 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 	}
 	actor := t.workActor(ctx, c)
 	if in.GoalID == "" {
+		// The same checks as the CreateGoal API: an app's goals are its
+		// owner's to set, and a crew's its members'.
+		var appID, crewID, linkedCrew string
 		if in.AppID != "" {
-			if _, err := t.ownedApp(ctx, c, in.AppID); err != nil {
+			app, err := t.requesterApp(ctx, c, in.AppID)
+			if err != nil {
 				return nil, PlanOutput{}, err
 			}
+			appID = app.ID
+			// A linked app's goals are its crew's (ADR 0021 decision 9).
+			linkedCrew = app.CrewID
+		}
+		if in.CrewID != "" {
+			cr, err := t.requesterCrew(ctx, c, in.CrewID)
+			if err != nil {
+				return nil, PlanOutput{}, err
+			}
+			crewID = cr.ID
+		}
+		if linkedCrew != "" {
+			crewID = linkedCrew
 		}
 		all := specs(in.Tasks)
 		if len(in.Phases) > 0 {
@@ -145,7 +171,7 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 			}
 			all = append(phases, all...)
 		}
-		g, tasks, err := t.Work.CreateGoal(ctx, actor, ledger.GoalSpec{Title: in.Title, Description: in.Description, AppID: in.AppID,
+		g, tasks, err := t.Work.CreateGoal(ctx, actor, ledger.GoalSpec{Title: in.Title, Description: in.Description, AppID: appID, CrewID: crewID,
 			RequesterID: c.CreatorID, AutoStart: in.AutoStart, Tasks: all})
 		if err != nil {
 			return nil, PlanOutput{}, err
@@ -257,7 +283,7 @@ func (t *Tools) workReport(ctx context.Context, _ *mcp.CallToolRequest, in Repor
 // BoardInput is work_board's input.
 type BoardInput struct {
 	GoalID string `json:"goalId,omitempty"`
-	AppID  string `json:"appId,omitempty"`
+	AppID  string `json:"appId,omitempty" jsonschema:"one of the requester's apps, by name or ID"`
 }
 
 // GoalOut is a goal as agents see it.
@@ -287,13 +313,19 @@ func (t *Tools) workBoard(ctx context.Context, _ *mcp.CallToolRequest, in BoardI
 		}
 		scope.AppID = ""
 	case in.AppID != "":
-		if _, err := t.ownedApp(ctx, c, in.AppID); err != nil {
+		app, err := t.requesterApp(ctx, c, in.AppID)
+		if err != nil {
 			return nil, BoardOutput{}, err
 		}
+		scope.AppID = app.ID
 	default:
 		own, err := t.Store.TaskBySession(ctx, c.RuntimeSessionID)
 		if err != nil {
-			return nil, BoardOutput{}, errors.New("this conversation is not running a task; give goalId or appId")
+			apps, lerr := t.requesterApps(ctx, c)
+			if lerr != nil {
+				return nil, BoardOutput{}, lerr
+			}
+			return nil, BoardOutput{}, fmt.Errorf("this conversation is not running a task; give goalId, or appId as an app's name or ID. %s", appsSentence(apps))
 		}
 		scope.GoalID = own.GoalID
 	}
@@ -309,6 +341,139 @@ func (t *Tools) workBoard(ctx context.Context, _ *mcp.CallToolRequest, in BoardI
 		for _, task := range col.Tasks {
 			out.Tasks = append(out.Tasks, taskOut(task))
 		}
+	}
+	return nil, out, nil
+}
+
+// maxListed bounds how many apps or crews a tool lists.
+const maxListed = 200
+
+// requesterApps lists the requester's apps that are not archived, most
+// recently updated first.
+func (t *Tools) requesterApps(ctx context.Context, c identity.Caller) ([]store.App, error) {
+	return t.Store.ListApps(ctx, store.AppFilter{OwnerID: c.CreatorID}, store.Page{Size: maxListed})
+}
+
+// appsSentence names the requester's apps for an error an agent can act on.
+func appsSentence(apps []store.App) string {
+	if len(apps) == 0 {
+		return "The requester has no apps yet."
+	}
+	names := make([]string, 0, len(apps))
+	for _, a := range apps {
+		names = append(names, fmt.Sprintf("%s (%s)", a.Name, a.ID))
+	}
+	return "The requester's apps: " + strings.Join(names, ", ") + "."
+}
+
+// requesterApp finds one of the requester's apps by ID or by name. A name
+// only ever matches the requester's own apps, and an ID that is someone
+// else's app is refused like any other; a miss lists what they do have.
+func (t *Tools) requesterApp(ctx context.Context, c identity.Caller, ref string) (store.App, error) {
+	ref = strings.TrimSpace(ref)
+	if _, err := t.Store.GetApp(ctx, ref); err == nil {
+		// The requester's own app, or a linked app of a crew they are in.
+		return t.ownedApp(ctx, c, ref)
+	}
+	apps, err := t.requesterApps(ctx, c)
+	if err != nil {
+		return store.App{}, err
+	}
+	for _, a := range apps {
+		if strings.EqualFold(a.Name, ref) {
+			return a, nil
+		}
+	}
+	return store.App{}, fmt.Errorf("the requester has no app called %q. %s", ref, appsSentence(apps))
+}
+
+// requesterCrews lists the crews the requester belongs to, by their own
+// membership or their directory groups, leaving out archived crews.
+func (t *Tools) requesterCrews(ctx context.Context, c identity.Caller) ([]store.Crew, error) {
+	var groups []string
+	if p, err := t.Store.GetPerson(ctx, c.CreatorID); err == nil {
+		groups = p.Groups
+	}
+	ms, err := t.Store.MembershipsFor(ctx, c.CreatorID, groups)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	ids := []string{}
+	for _, m := range ms {
+		if !seen[m.CrewID] {
+			seen[m.CrewID] = true
+			ids = append(ids, m.CrewID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return t.Store.ListCrews(ctx, store.CrewFilter{IDs: ids}, store.Page{Size: maxListed})
+}
+
+// requesterCrew finds a crew the requester belongs to by ID, slug or name.
+// A crew they are not in reads the same as one that does not exist, so
+// chat cannot be used to discover other crews.
+func (t *Tools) requesterCrew(ctx context.Context, c identity.Caller, ref string) (store.Crew, error) {
+	ref = strings.TrimSpace(ref)
+	crews, err := t.requesterCrews(ctx, c)
+	if err != nil {
+		return store.Crew{}, err
+	}
+	var byName []store.Crew
+	for _, cr := range crews {
+		if cr.ID == ref || cr.Slug == ref {
+			return cr, nil
+		}
+		if strings.EqualFold(cr.Name, ref) {
+			byName = append(byName, cr)
+		}
+	}
+	names := make([]string, 0, len(crews))
+	for _, cr := range crews {
+		names = append(names, fmt.Sprintf("%s (%s)", cr.Name, cr.Slug))
+	}
+	switch {
+	case len(byName) == 1:
+		return byName[0], nil
+	case len(byName) > 1:
+		return store.Crew{}, fmt.Errorf("more than one of the requester's crews is called %q; give its slug. Their crews: %s", ref, strings.Join(names, ", "))
+	case len(crews) == 0:
+		return store.Crew{}, fmt.Errorf("the requester is not in a crew called %q; they are not a member of any crew", ref)
+	}
+	return store.Crew{}, fmt.Errorf("the requester is not in a crew called %q. Their crews: %s", ref, strings.Join(names, ", "))
+}
+
+// AppListItem is one app in workbench_list_apps.
+type AppListItem struct {
+	AppID         string `json:"appId"`
+	Name          string `json:"name"`
+	Description   string `json:"description,omitempty"`
+	Status        string `json:"status"`
+	PreviewURL    string `json:"previewUrl,omitempty"`
+	ProductionURL string `json:"productionUrl,omitempty"`
+}
+
+// ListAppsOutput is workbench_list_apps's result.
+type ListAppsOutput struct {
+	Apps []AppListItem `json:"apps"`
+}
+
+func (t *Tools) listApps(ctx context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, ListAppsOutput, error) {
+	c, err := t.runtime(ctx)
+	if err != nil {
+		return nil, ListAppsOutput{}, err
+	}
+	apps, err := t.requesterApps(ctx, c)
+	if err != nil {
+		return nil, ListAppsOutput{}, err
+	}
+	out := ListAppsOutput{Apps: []AppListItem{}}
+	for _, a := range apps {
+		o := appOut(a)
+		out.Apps = append(out.Apps, AppListItem{AppID: a.ID, Name: a.Name, Description: a.Description, Status: a.Status,
+			PreviewURL: o.PreviewURL, ProductionURL: o.ProductionURL})
 	}
 	return nil, out, nil
 }

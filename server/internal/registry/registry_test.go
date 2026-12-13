@@ -126,3 +126,77 @@ func TestCloudRunDeployer(t *testing.T) {
 		t.Fatalf("missing service must be created: %v", methods)
 	}
 }
+
+func TestLink(t *testing.T) {
+	s := testdb.New(t)
+	ctx := context.Background()
+	dep := &countingDeployer{}
+	rec := &audit.Memory{}
+	r := &Registry{Store: s, Deployer: dep, Audit: rec}
+	crew, err := s.CreateCrew(ctx, store.Crew{Slug: "e2e", Name: "E2E", Namespace: "crew-e2e", CreatedBy: "pat"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	integration := func(kind, target, crewID string) store.Integration {
+		t.Helper()
+		i, err := s.CreateIntegration(ctx, store.Integration{Kind: kind, Name: target, URL: "https://gitlab.example/" + target,
+			BaseURL: "https://gitlab.example/", Target: target, CrewID: crewID, Enabled: true, CreatedBy: "pat"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i
+	}
+	gl := integration(store.IntegrationGitLab, "acme/Workbench_Sample", crew.ID)
+
+	for name, spec := range map[string]LinkSpec{
+		"no contact":   {IntegrationID: gl.ID},
+		"bad name":     {IntegrationID: gl.ID, ContactID: "cara", Name: "Bad Name!"},
+		"not gitlab":   {IntegrationID: integration(store.IntegrationJira, "OPS", crew.ID).ID, ContactID: "cara"},
+		"without crew": {IntegrationID: integration(store.IntegrationGitLab, "acme/loose", "").ID, ContactID: "cara"},
+	} {
+		if _, err := r.Link(ctx, spec); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := r.Link(ctx, LinkSpec{IntegrationID: "int_none", ContactID: "cara"}); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("unknown integration: %v", err)
+	}
+
+	app, err := r.Link(ctx, LinkSpec{IntegrationID: gl.ID, ContactID: "cara", ActorID: "cara", Surface: "web", Description: " The sample "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Named from the project, owned by the crew with one contact, and
+	// never building or in preview: Workbench does not deploy it.
+	if app.Name != "workbench-sample" || !app.Linked() || app.CrewID != crew.ID || app.OwnerID != "cara" || app.Status != store.AppLive ||
+		app.RepositoryURL != "https://gitlab.example/acme/Workbench_Sample" || app.Description != "The sample" {
+		t.Fatalf("linked app: %+v", app)
+	}
+	events := rec.Events
+	if last := events[len(events)-1]; last.Type != audit.AppLinked || last.AppID != app.ID || last.ActorID != "cara" || last.Surface != "web" {
+		t.Fatalf("audit: %+v", last)
+	}
+	if _, err := r.Link(ctx, LinkSpec{IntegrationID: gl.ID, ContactID: "cara"}); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("linking twice: %v", err)
+	}
+
+	// No deploys (ADR 0021 decision 10): neither a preview nor a promotion.
+	if _, err := r.RecordPreview(ctx, app.ID, "https://p", "r1", "img@sha256:abc", "runtime", "s"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a linked app has no preview: %v", err)
+	}
+	if _, err := r.Promote(ctx, approvedPromotion(t, s, app.ID, "bob")); !errors.Is(err, ErrNotAllowed) || dep.calls != 0 {
+		t.Fatalf("a linked app is never promoted: %v, %d deploys", err, dep.calls)
+	}
+}
+
+func TestNameFromProject(t *testing.T) {
+	for in, want := range map[string]string{
+		"acme/workbench-sample": "workbench-sample", "acme/sub/My_App.v2": "my-app-v2", "group/9lives": "lives",
+		"x/ab": "", "x/---": "", "solo-project": "solo-project",
+		"g/this-project-name-is-far-too-long-for-an-app-name-in-workbench": "this-project-name-is-far-too-long-for-an",
+	} {
+		if got := NameFromProject(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}

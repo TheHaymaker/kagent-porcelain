@@ -77,8 +77,108 @@ func (r *Registry) Register(ctx context.Context, reg Registration) (store.App, e
 	return app, nil
 }
 
+// LinkSpec names an existing project to make an app.
+type LinkSpec struct {
+	// IntegrationID is the GitLab integration of the project.
+	IntegrationID string
+	// Name is the app's name; empty takes it from the project's path.
+	Name        string
+	Description string
+	// ContactID is the crew's one named contact for the app.
+	ContactID string
+	ActorID   string
+	Surface   string
+}
+
+var notNameRE = regexp.MustCompile(`[^a-z0-9]+`)
+
+// NameFromProject turns a project path (group/sub/my_project) into an app
+// name, or "" when nothing usable is left.
+func NameFromProject(target string) string {
+	last := target[strings.LastIndex(target, "/")+1:]
+	name := strings.Trim(notNameRE.ReplaceAllString(strings.ToLower(last), "-"), "-")
+	name = strings.TrimLeft(name, "0123456789-")
+	if len(name) > 40 {
+		name = strings.TrimRight(name[:40], "-")
+	}
+	if !nameRE.MatchString(name) {
+		return ""
+	}
+	return name
+}
+
+// Link makes the project behind an integration an app (ADR 0020 section 5).
+// The app belongs to the integration's crew, with one named contact (ADR
+// 0021 decision 9); it has no scaffold or builder session and Workbench
+// never deploys it (decision 10). The integration then feeds the app: the
+// items it already brought in, and every later one, are the app's.
+//
+// Link does not decide who may link; the caller checks that (the API
+// allows the crew's maintainers and platform engineers).
+func (r *Registry) Link(ctx context.Context, spec LinkSpec) (store.App, error) {
+	i, err := r.Store.GetIntegration(ctx, spec.IntegrationID)
+	if err != nil {
+		return store.App{}, err
+	}
+	if i.Kind != store.IntegrationGitLab {
+		return store.App{}, fmt.Errorf("%w: only a GitLab project can be linked as an app", ErrInvalid)
+	}
+	if i.CrewID == "" {
+		return store.App{}, fmt.Errorf("%w: a linked app belongs to a crew; give the integration %s a crew first", ErrInvalid, i.Name)
+	}
+	if i.AppID != "" {
+		return store.App{}, fmt.Errorf("%w: the integration %s is already linked to an app", store.ErrConflict, i.Name)
+	}
+	crew, err := r.Store.GetCrew(ctx, i.CrewID)
+	if err != nil {
+		return store.App{}, err
+	}
+	if crew.Archived {
+		return store.App{}, fmt.Errorf("%w: the crew %s is archived", ErrInvalid, crew.Slug)
+	}
+	if spec.ContactID == "" {
+		return store.App{}, fmt.Errorf("%w: a linked app needs a named contact", ErrInvalid)
+	}
+	name := strings.ToLower(strings.TrimSpace(spec.Name))
+	if name == "" {
+		name = NameFromProject(i.Target)
+	}
+	if !nameRE.MatchString(name) {
+		return store.App{}, fmt.Errorf("%w: app name %q must be 3-40 lowercase letters, digits and dashes, starting with a letter", ErrInvalid, spec.Name)
+	}
+	repo := strings.TrimRight(i.BaseURL, "/") + "/" + strings.Trim(i.Target, "/")
+	app, err := r.Store.LinkApp(ctx, store.App{Name: name, Description: strings.TrimSpace(spec.Description), OwnerID: spec.ContactID,
+		RepositoryURL: repo, CrewID: i.CrewID}, i.ID)
+	if errors.Is(err, store.ErrConflict) {
+		return app, fmt.Errorf("%w: an app called %q exists, or %s is already linked", store.ErrConflict, name, repo)
+	}
+	if err != nil {
+		return app, err
+	}
+	r.Audit.Record(ctx, store.AuditEvent{Type: audit.AppLinked, ActorID: spec.ActorID, OnBehalfOfID: spec.ContactID, Surface: spec.Surface,
+		AppID: app.ID, Summary: fmt.Sprintf("Linked %s as app %s for crew %s", repo, app.Name, crew.Slug),
+		Detail: map[string]any{"repository": repo, "integrationId": i.ID, "crewId": i.CrewID, "contact": spec.ContactID}})
+	return app, nil
+}
+
+// builtApp returns an app Workbench may deploy. A linked app is refused:
+// its own pipeline deploys it (ADR 0021 decision 10).
+func (r *Registry) builtApp(ctx context.Context, appID string) (store.App, error) {
+	app, err := r.Store.GetApp(ctx, appID)
+	if err != nil {
+		return app, err
+	}
+	if app.Linked() {
+		return app, fmt.Errorf("%w: %s is a linked project; Workbench does not deploy linked apps", ErrNotAllowed, app.Name)
+	}
+	return app, nil
+}
+
 // RecordPreview records a preview deployment the builder made.
 func (r *Registry) RecordPreview(ctx context.Context, appID, url, revision, image, actorID, sessionID string) (store.Deployment, error) {
+	if _, err := r.builtApp(ctx, appID); err != nil {
+		return store.Deployment{}, err
+	}
 	if revision == "" {
 		return store.Deployment{}, fmt.Errorf("%w: revision is required", ErrInvalid)
 	}
@@ -129,7 +229,7 @@ func (r *Registry) Promote(ctx context.Context, a store.Approval) (store.Deploym
 	if existing, ok, err := r.deploymentFor(ctx, appID, a.ID); err != nil || ok {
 		return existing, err
 	}
-	app, err := r.Store.GetApp(ctx, appID)
+	app, err := r.builtApp(ctx, appID)
 	if err != nil {
 		return store.Deployment{}, err
 	}

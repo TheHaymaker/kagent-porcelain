@@ -30,16 +30,35 @@ const (
 	// Workbench (a Jira transition, an assignee change): other people see
 	// and act on it at once. It mirrors tools/policy's workflow_change class.
 	WorkflowChange Kind = "workflow_change"
+	// DataSharing is sharing a report or its data beyond the person who
+	// made it (P3.4, P3.8). Opened by Workbench, reviewed by the crew's
+	// approval reviewer first (P3.10).
+	DataSharing Kind = "data_sharing"
+	// ConnectorDeploy is registering and deploying an MCP server into a
+	// crew's namespace (P4.6). Opened by Workbench, reviewed first.
+	ConnectorDeploy Kind = "connector_deploy"
+	// WorkflowPublish is publishing a maker's workflow so that it runs
+	// (P6.2). Opened by Workbench, reviewed first.
+	WorkflowPublish Kind = "workflow_publish"
 )
 
 // severity orders kinds from least to most restrictive. An approval covering
 // several calls takes its most restrictive call's kind.
-var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, WorkflowChange: 1, DataDeletion: 2, BotChange: 3, IAMChange: 4,
-	ProductionDeploy: 5}
+var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, WorkflowChange: 1, DataSharing: 1, ConnectorDeploy: 1,
+	WorkflowPublish: 1, DataDeletion: 2, BotChange: 3, IAMChange: 4, ProductionDeploy: 5}
 
 // Direct reports whether the kind is opened by Workbench itself rather than
 // classified from a paused tool call.
-func (k Kind) Direct() bool { return k == LibraryPublish }
+func (k Kind) Direct() bool { return k == LibraryPublish || k.Reviewable() }
+
+// reviewable are the kinds the crew's approval reviewer bot may decide
+// (P3.10). It is a closed list: every other kind, production deploys, IAM
+// changes, data deletion, bot changes and merges among them, stays with
+// people, whatever a policy file or a bot says.
+var reviewable = []Kind{DataSharing, ConnectorDeploy, WorkflowPublish}
+
+// Reviewable reports whether the approval reviewer bot may decide the kind.
+func (k Kind) Reviewable() bool { return slices.Contains(reviewable, k) }
 
 // AlwaysAsk reports whether answers for this kind may never be remembered.
 func (k Kind) AlwaysAsk() bool { return k != Ordinary }
@@ -82,7 +101,7 @@ type Policy struct {
 	Kinds []KindPolicy `json:"kinds" yaml:"kinds"`
 }
 
-// Default is the strict, narrow starting policy: six always-ask kinds and
+// Default is the strict, narrow starting policy: nine always-ask kinds and
 // one approver group. Production deploys, IAM changes and bot changes need
 // someone other than the requester.
 func Default(approverGroup string) Policy {
@@ -141,6 +160,15 @@ func Default(approverGroup string) Policy {
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: true,
 		},
+		// The three kinds the approval reviewer reviews first (P3.10). The
+		// approver group is the fallback when a crew has no maintainer
+		// besides the requester; the requester never decides.
+		{Kind: DataSharing, Description: "Sharing a report or its data beyond the person who made it",
+			ApproverGroups: []string{approverGroup}},
+		{Kind: ConnectorDeploy, Description: "Deploying a connector (an MCP server) into a crew",
+			ApproverGroups: []string{approverGroup}},
+		{Kind: WorkflowPublish, Description: "Publishing a maker's workflow so that it runs",
+			ApproverGroups: []string{approverGroup}},
 	}}
 }
 
@@ -161,6 +189,9 @@ func (p Policy) Validate() error {
 			}
 			if k.RequesterMayDecide {
 				return fmt.Errorf("policy: kind %s may never be decided by its requester", k.Kind)
+			}
+			if k.Kind.Reviewable() && len(k.ApproverGroups) == 0 {
+				return fmt.Errorf("policy: kind %s names no approver group for a crew with no other maintainer", k.Kind)
 			}
 			continue
 		}

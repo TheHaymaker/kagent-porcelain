@@ -214,6 +214,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	lessons.Crews = crews
 	bots.Approvals = approvals
+	// The crew's approval reviewer looks at data sharing, connector deploy
+	// and workflow publish requests first (P3.10).
+	approvals.Reviewers = bots
 	// A crew that has spent its budget starts no more bot runs (P0.6).
 	bots.Budget = meter
 	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
@@ -317,6 +320,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		})
 	}
 	server.Integrations = integrations
+	if integrations != nil {
+		// Crew secrets (P4.4) are sealed with the integrations' credential
+		// key, each under its own prefixed ID.
+		server.Secrets = integrations.Sealer
+	}
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
@@ -423,6 +431,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		MCPExtensions:  tools.Register,
 		SetupWithManager: func(m manager.Manager) error {
 			if err := m.Add(approval.Redeliver{Service: approvals, Interval: cfg.RedeliverInterval.D()}); err != nil {
+				return err
+			}
+			// A request the reviewer bot has not decided in 30 minutes goes
+			// to a crew maintainer.
+			if err := m.Add(approval.ReviewSweep{Service: approvals}); err != nil {
 				return err
 			}
 			if err := m.Add(ledger.Sweeper{Conductor: conductor, Interval: cfg.Work.SweepInterval.D()}); err != nil {

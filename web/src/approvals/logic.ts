@@ -6,6 +6,7 @@ import {
   ActionKind,
   ApprovalState,
   RememberScope,
+  ReviewStatus,
   type Approval,
 } from "@/gen/workbench/v1/approvals_pb";
 import { personName } from "@/lib/format";
@@ -31,6 +32,9 @@ export const REMEMBER_LABEL: Record<RememberScope, string> = {
 
 /** "Platform approvers", "Dana Lee or Sam Ortiz", or a generic sentence. */
 export function waitingOn(approval: Approval): string {
+  if (approval.review?.status === ReviewStatus.REVIEWING) {
+    return approval.review.botName ? `the crew's ${humanGroup(approval.review.botName).toLowerCase()}` : "the crew's approval reviewer";
+  }
   const people = approval.approvers.map((p) => personName(p));
   const groups = approval.approverGroups.map(humanGroup);
   const names = [...people, ...groups];
@@ -99,6 +103,26 @@ export function approvalTitle(approval: Approval): string {
   if (!calls.length) return "Approval needed";
   const parts = calls.map((c) => describeCall(c.name, c.args));
   return `${parts.join("; ")}?`;
+}
+
+/** Plain words for the review rule that made a request routine or risky. */
+export const REVIEW_RULE_LABEL: Record<string, string> = {
+  routine: "Routine: data the crew already uses, no cost, only the crew",
+  new_data_source: "Reads a new data source",
+  costs_money: "Costs money",
+  outside_crew: "Reaches people outside the crew",
+  facts_missing: "Didn't say what it reads, costs or reaches",
+  bot_escalated: "The reviewer wanted a person to look",
+  no_reviewer: "No reviewer bot decided it",
+};
+
+export function reviewRuleLabel(rule: string): string {
+  return REVIEW_RULE_LABEL[rule] ?? rule.replace(/_/g, " ");
+}
+
+/** A bot approved it, and the caller may reverse that. */
+export function canReverse(approval: Approval): boolean {
+  return approval.state === ApprovalState.APPROVED && approval.callerMayReverse && !approval.reversal;
 }
 
 export function isSettled(approval: Approval): boolean {

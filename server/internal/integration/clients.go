@@ -130,6 +130,7 @@ type GitLabProject struct {
 	ID                int64  `json:"id"`
 	PathWithNamespace string `json:"path_with_namespace"`
 	WebURL            string `json:"web_url"`
+	DefaultBranch     string `json:"default_branch"`
 }
 
 func (g GitLab) url(p string) string {
@@ -154,6 +155,36 @@ func (g GitLab) Project(ctx context.Context, project string) (GitLabProject, err
 	var p GitLabProject
 	err := g.do(ctx, http.MethodGet, projectRef(project), nil, &p)
 	return p, err
+}
+
+// GitLabFile is a file's content at a ref, and the last commit that
+// changed it there.
+type GitLabFile struct {
+	Content      []byte
+	LastCommitID string
+}
+
+// File reads one file at a ref (a branch, tag or commit). A file or ref
+// that does not exist is a SourceError with status 404.
+func (g GitLab) File(ctx context.Context, project, filePath, ref string) (GitLabFile, error) {
+	var out struct {
+		Content      string `json:"content"`
+		Encoding     string `json:"encoding"`
+		LastCommitID string `json:"last_commit_id"`
+	}
+	q := url.Values{"ref": {ref}}
+	if err := g.do(ctx, http.MethodGet, projectRef(project)+"/repository/files/"+url.PathEscape(filePath)+"?"+q.Encode(), nil, &out); err != nil {
+		return GitLabFile{}, err
+	}
+	f := GitLabFile{Content: []byte(out.Content), LastCommitID: out.LastCommitID}
+	if out.Encoding == "base64" {
+		b, err := base64.StdEncoding.DecodeString(out.Content)
+		if err != nil {
+			return GitLabFile{}, fmt.Errorf("unreadable file content from GitLab: %w", err)
+		}
+		f.Content = b
+	}
+	return f, nil
 }
 
 // GitLabIssue is an issue as the API lists it.

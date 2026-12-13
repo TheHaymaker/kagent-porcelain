@@ -79,6 +79,10 @@ type Consumer struct {
 	// crew may tighten the defaults (any member for one item, maintainers
 	// for many). Nil keeps the defaults.
 	Starts StartPolicies
+	// RepoRules, when set, gives a linked app's own routing rules, read
+	// from its repository (P5.16); they route that app's items in place of
+	// the central rules. Nil leaves the central rules to route everything.
+	RepoRules RepoRuleSource
 	// Panel, when set, runs the Review panel a crew member asks for with a
 	// /review-panel comment (P1.19); Members says who is in a crew.
 	Panel   ReviewPanel
@@ -316,11 +320,30 @@ func closedMergeRequest(rec store.WorkItem) string {
 	return ""
 }
 
+// rulesFor returns the rules that route an item: its linked repository's
+// own file when it has a good one (P5.16), else the central rules.
+func (c *Consumer) rulesFor(ctx context.Context, rec store.WorkItem) (*Rules, error) {
+	if c.RepoRules != nil && rec.AppID != "" {
+		own, err := c.RepoRules.RepoRules(ctx, rec.AppID)
+		if err != nil {
+			return nil, fmt.Errorf("read the repository's routing rules: %w", err)
+		}
+		if own != nil {
+			return own, nil
+		}
+	}
+	return c.Rules(), nil
+}
+
 // route decides where an item goes: its integration's label filter first,
 // then the routing rules, then the bot that holds the thread after a
 // handoff, then the integration's default bot.
 func (c *Consumer) route(ctx context.Context, rec store.WorkItem) (Decision, error) {
-	d := c.Rules().Route(FromRecord(rec))
+	rules, err := c.rulesFor(ctx, rec)
+	if err != nil {
+		return Decision{}, err
+	}
+	d := rules.Route(FromRecord(rec))
 	if rec.IntegrationID != "" {
 		ig, err := c.Store.GetIntegration(ctx, rec.IntegrationID)
 		switch {

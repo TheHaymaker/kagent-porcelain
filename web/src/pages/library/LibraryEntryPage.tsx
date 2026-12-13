@@ -5,6 +5,7 @@ import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
+import { ConnectorPanel } from "@/library/ConnectorPanel";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import type { Approval } from "@/gen/workbench/v1/approvals_pb";
@@ -16,8 +17,10 @@ import {
   KIND_LABEL,
   KIND_SECTION,
   LIB_SCOPE_LABEL,
+  listedVersion,
   mayAddVersion,
   versionActions,
+  whoMayUse,
   VERSION_STATUS_LABEL,
   VERSION_STATUS_TONE,
   type LibraryViewer,
@@ -84,8 +87,9 @@ export function LibraryEntryPage() {
             <div className="lesson-badges">
               <Badge>{KIND_LABEL[e.kind]}</Badge>
               <Badge>
-                {LIB_SCOPE_LABEL[e.scope]}
-                {e.scope === LibraryScope.CREW ? ` · ${crewName(e.scopeId)}` : ""}
+                {e.kind === LibraryEntryKind.MCP_SERVER
+                  ? whoMayUse(e.scope, crewName(e.scopeId)).label
+                  : `${LIB_SCOPE_LABEL[e.scope]}${e.scope === LibraryScope.CREW ? ` · ${crewName(e.scopeId)}` : ""}`}
               </Badge>
             </div>
           </div>
@@ -120,6 +124,10 @@ export function LibraryEntryPage() {
             </a>
           )}
         </div>
+      )}
+
+      {e.kind === LibraryEntryKind.MCP_SERVER && (
+        <ConnectorPanel entry={e} version={listedVersion(e)} myCrews={myCrews.data ?? []} crewName={crewName} onChanged={() => entry.reload()} />
       )}
 
       <div className="detail-grid">

@@ -19,12 +19,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AppService_ListApps_FullMethodName         = "/workbench.v1.AppService/ListApps"
-	AppService_GetApp_FullMethodName           = "/workbench.v1.AppService/GetApp"
-	AppService_UpdateApp_FullMethodName        = "/workbench.v1.AppService/UpdateApp"
-	AppService_ArchiveApp_FullMethodName       = "/workbench.v1.AppService/ArchiveApp"
-	AppService_ListDeployments_FullMethodName  = "/workbench.v1.AppService/ListDeployments"
-	AppService_RequestPromotion_FullMethodName = "/workbench.v1.AppService/RequestPromotion"
+	AppService_ListApps_FullMethodName            = "/workbench.v1.AppService/ListApps"
+	AppService_GetApp_FullMethodName              = "/workbench.v1.AppService/GetApp"
+	AppService_UpdateApp_FullMethodName           = "/workbench.v1.AppService/UpdateApp"
+	AppService_ArchiveApp_FullMethodName          = "/workbench.v1.AppService/ArchiveApp"
+	AppService_ListDeployments_FullMethodName     = "/workbench.v1.AppService/ListDeployments"
+	AppService_RequestPromotion_FullMethodName    = "/workbench.v1.AppService/RequestPromotion"
+	AppService_LinkApp_FullMethodName             = "/workbench.v1.AppService/LinkApp"
+	AppService_GetAppRouting_FullMethodName       = "/workbench.v1.AppService/GetAppRouting"
+	AppService_SyncAppRouting_FullMethodName      = "/workbench.v1.AppService/SyncAppRouting"
+	AppService_ListAppWorkItems_FullMethodName    = "/workbench.v1.AppService/ListAppWorkItems"
+	AppService_ListEngineerCrews_FullMethodName   = "/workbench.v1.AppService/ListEngineerCrews"
+	AppService_RequestEngineerHelp_FullMethodName = "/workbench.v1.AppService/RequestEngineerHelp"
 )
 
 // AppServiceClient is the client API for AppService service.
@@ -43,6 +49,35 @@ type AppServiceClient interface {
 	// creates an approval of kind production deploy; the promotion runs when an
 	// eligible approver allows it.
 	RequestPromotion(ctx context.Context, in *RequestPromotionRequest, opts ...grpc.CallOption) (*RequestPromotionResponse, error)
+	// LinkApp makes an existing project an app (ADR 0020 section 5): the
+	// GitLab project behind an integration, owned by that integration's crew
+	// with one named contact. Workbench gives a linked app an inbox and a
+	// board and never deploys it. Only the crew's maintainers and platform
+	// engineers may link.
+	LinkApp(ctx context.Context, in *LinkAppRequest, opts ...grpc.CallOption) (*LinkAppResponse, error)
+	// GetAppRouting returns the routing rules a linked app's repository
+	// holds in .workbench/routing.yaml on its default branch (P5.16), as
+	// Workbench last read them: read-only here, changed by merge request in
+	// the repository. For the app's crew, auditors and platform engineers.
+	GetAppRouting(ctx context.Context, in *GetAppRoutingRequest, opts ...grpc.CallOption) (*GetAppRoutingResponse, error)
+	// SyncAppRouting reads the repository's file again now, instead of
+	// waiting for the next periodic read. For the app's crew and platform
+	// engineers.
+	SyncAppRouting(ctx context.Context, in *SyncAppRoutingRequest, opts ...grpc.CallOption) (*SyncAppRoutingResponse, error)
+	// ListAppWorkItems is an app's Inbox: the work items its integrations
+	// brought in, newest first. Scoped like ListWorkItems, so a person sees
+	// only the items of crews they belong to.
+	ListAppWorkItems(ctx context.Context, in *ListAppWorkItemsRequest, opts ...grpc.CallOption) (*ListAppWorkItemsResponse, error)
+	// ListEngineerCrews lists the crews a maker can ask for help: every
+	// crew that is not archived and not one person's own. Open to everyone
+	// who may use Workbench.
+	ListEngineerCrews(ctx context.Context, in *ListEngineerCrewsRequest, opts ...grpc.CallOption) (*ListEngineerCrewsResponse, error)
+	// RequestEngineerHelp is "Ask an engineer" (requirement 35): it puts
+	// the app, its repository and its goal history in a crew's Inbox as one
+	// work item, waiting for a person. Only the owner of an app Workbench
+	// built may ask; the maker keeps the app. Asking the same crew again
+	// fails while the first ask is still waiting.
+	RequestEngineerHelp(ctx context.Context, in *RequestEngineerHelpRequest, opts ...grpc.CallOption) (*RequestEngineerHelpResponse, error)
 }
 
 type appServiceClient struct {
@@ -113,6 +148,66 @@ func (c *appServiceClient) RequestPromotion(ctx context.Context, in *RequestProm
 	return out, nil
 }
 
+func (c *appServiceClient) LinkApp(ctx context.Context, in *LinkAppRequest, opts ...grpc.CallOption) (*LinkAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LinkAppResponse)
+	err := c.cc.Invoke(ctx, AppService_LinkApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appServiceClient) GetAppRouting(ctx context.Context, in *GetAppRoutingRequest, opts ...grpc.CallOption) (*GetAppRoutingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAppRoutingResponse)
+	err := c.cc.Invoke(ctx, AppService_GetAppRouting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appServiceClient) SyncAppRouting(ctx context.Context, in *SyncAppRoutingRequest, opts ...grpc.CallOption) (*SyncAppRoutingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncAppRoutingResponse)
+	err := c.cc.Invoke(ctx, AppService_SyncAppRouting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appServiceClient) ListAppWorkItems(ctx context.Context, in *ListAppWorkItemsRequest, opts ...grpc.CallOption) (*ListAppWorkItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppWorkItemsResponse)
+	err := c.cc.Invoke(ctx, AppService_ListAppWorkItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appServiceClient) ListEngineerCrews(ctx context.Context, in *ListEngineerCrewsRequest, opts ...grpc.CallOption) (*ListEngineerCrewsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListEngineerCrewsResponse)
+	err := c.cc.Invoke(ctx, AppService_ListEngineerCrews_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appServiceClient) RequestEngineerHelp(ctx context.Context, in *RequestEngineerHelpRequest, opts ...grpc.CallOption) (*RequestEngineerHelpResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestEngineerHelpResponse)
+	err := c.cc.Invoke(ctx, AppService_RequestEngineerHelp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AppServiceServer is the server API for AppService service.
 // All implementations must embed UnimplementedAppServiceServer
 // for forward compatibility.
@@ -129,6 +224,35 @@ type AppServiceServer interface {
 	// creates an approval of kind production deploy; the promotion runs when an
 	// eligible approver allows it.
 	RequestPromotion(context.Context, *RequestPromotionRequest) (*RequestPromotionResponse, error)
+	// LinkApp makes an existing project an app (ADR 0020 section 5): the
+	// GitLab project behind an integration, owned by that integration's crew
+	// with one named contact. Workbench gives a linked app an inbox and a
+	// board and never deploys it. Only the crew's maintainers and platform
+	// engineers may link.
+	LinkApp(context.Context, *LinkAppRequest) (*LinkAppResponse, error)
+	// GetAppRouting returns the routing rules a linked app's repository
+	// holds in .workbench/routing.yaml on its default branch (P5.16), as
+	// Workbench last read them: read-only here, changed by merge request in
+	// the repository. For the app's crew, auditors and platform engineers.
+	GetAppRouting(context.Context, *GetAppRoutingRequest) (*GetAppRoutingResponse, error)
+	// SyncAppRouting reads the repository's file again now, instead of
+	// waiting for the next periodic read. For the app's crew and platform
+	// engineers.
+	SyncAppRouting(context.Context, *SyncAppRoutingRequest) (*SyncAppRoutingResponse, error)
+	// ListAppWorkItems is an app's Inbox: the work items its integrations
+	// brought in, newest first. Scoped like ListWorkItems, so a person sees
+	// only the items of crews they belong to.
+	ListAppWorkItems(context.Context, *ListAppWorkItemsRequest) (*ListAppWorkItemsResponse, error)
+	// ListEngineerCrews lists the crews a maker can ask for help: every
+	// crew that is not archived and not one person's own. Open to everyone
+	// who may use Workbench.
+	ListEngineerCrews(context.Context, *ListEngineerCrewsRequest) (*ListEngineerCrewsResponse, error)
+	// RequestEngineerHelp is "Ask an engineer" (requirement 35): it puts
+	// the app, its repository and its goal history in a crew's Inbox as one
+	// work item, waiting for a person. Only the owner of an app Workbench
+	// built may ask; the maker keeps the app. Asking the same crew again
+	// fails while the first ask is still waiting.
+	RequestEngineerHelp(context.Context, *RequestEngineerHelpRequest) (*RequestEngineerHelpResponse, error)
 	mustEmbedUnimplementedAppServiceServer()
 }
 
@@ -156,6 +280,24 @@ func (UnimplementedAppServiceServer) ListDeployments(context.Context, *ListDeplo
 }
 func (UnimplementedAppServiceServer) RequestPromotion(context.Context, *RequestPromotionRequest) (*RequestPromotionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RequestPromotion not implemented")
+}
+func (UnimplementedAppServiceServer) LinkApp(context.Context, *LinkAppRequest) (*LinkAppResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LinkApp not implemented")
+}
+func (UnimplementedAppServiceServer) GetAppRouting(context.Context, *GetAppRoutingRequest) (*GetAppRoutingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAppRouting not implemented")
+}
+func (UnimplementedAppServiceServer) SyncAppRouting(context.Context, *SyncAppRoutingRequest) (*SyncAppRoutingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncAppRouting not implemented")
+}
+func (UnimplementedAppServiceServer) ListAppWorkItems(context.Context, *ListAppWorkItemsRequest) (*ListAppWorkItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAppWorkItems not implemented")
+}
+func (UnimplementedAppServiceServer) ListEngineerCrews(context.Context, *ListEngineerCrewsRequest) (*ListEngineerCrewsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListEngineerCrews not implemented")
+}
+func (UnimplementedAppServiceServer) RequestEngineerHelp(context.Context, *RequestEngineerHelpRequest) (*RequestEngineerHelpResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestEngineerHelp not implemented")
 }
 func (UnimplementedAppServiceServer) mustEmbedUnimplementedAppServiceServer() {}
 func (UnimplementedAppServiceServer) testEmbeddedByValue()                    {}
@@ -286,6 +428,114 @@ func _AppService_RequestPromotion_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AppService_LinkApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LinkAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).LinkApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_LinkApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).LinkApp(ctx, req.(*LinkAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppService_GetAppRouting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAppRoutingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).GetAppRouting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_GetAppRouting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).GetAppRouting(ctx, req.(*GetAppRoutingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppService_SyncAppRouting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncAppRoutingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).SyncAppRouting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_SyncAppRouting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).SyncAppRouting(ctx, req.(*SyncAppRoutingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppService_ListAppWorkItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppWorkItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).ListAppWorkItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_ListAppWorkItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).ListAppWorkItems(ctx, req.(*ListAppWorkItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppService_ListEngineerCrews_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListEngineerCrewsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).ListEngineerCrews(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_ListEngineerCrews_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).ListEngineerCrews(ctx, req.(*ListEngineerCrewsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppService_RequestEngineerHelp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestEngineerHelpRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).RequestEngineerHelp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_RequestEngineerHelp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).RequestEngineerHelp(ctx, req.(*RequestEngineerHelpRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AppService_ServiceDesc is the grpc.ServiceDesc for AppService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -316,6 +566,30 @@ var AppService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RequestPromotion",
 			Handler:    _AppService_RequestPromotion_Handler,
+		},
+		{
+			MethodName: "LinkApp",
+			Handler:    _AppService_LinkApp_Handler,
+		},
+		{
+			MethodName: "GetAppRouting",
+			Handler:    _AppService_GetAppRouting_Handler,
+		},
+		{
+			MethodName: "SyncAppRouting",
+			Handler:    _AppService_SyncAppRouting_Handler,
+		},
+		{
+			MethodName: "ListAppWorkItems",
+			Handler:    _AppService_ListAppWorkItems_Handler,
+		},
+		{
+			MethodName: "ListEngineerCrews",
+			Handler:    _AppService_ListEngineerCrews_Handler,
+		},
+		{
+			MethodName: "RequestEngineerHelp",
+			Handler:    _AppService_RequestEngineerHelp_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

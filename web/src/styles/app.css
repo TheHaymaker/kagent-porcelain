@@ -97,6 +97,8 @@ ul, ol { margin: 0; padding: 0; }
 .banner > span { flex: 1; }
 .banner-danger { background: var(--danger-soft); color: var(--danger-text); }
 .banner-info { background: var(--info-soft); color: var(--info); }
+.banner-warning { background: var(--warning-soft); color: var(--warning-text); }
+.routing-problem { margin: var(--space-2) 0 0; white-space: pre-wrap; font-size: var(--text-xs); }
 .empty { display: grid; justify-items: center; gap: var(--space-2); text-align: center; padding: var(--space-10) var(--space-4); color: var(--text-muted); }
 .empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); color: var(--text-muted); }
 .empty-title { color: var(--text); font-weight: 600; }
@@ -403,7 +405,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .app-tile:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
 .app-tile-head { display: flex; align-items: flex-start; gap: var(--space-3); }
 .app-tile-title { flex: 1; min-width: 0; display: grid; }
-.app-tile-title h2 { font-size: var(--text-md); }
+.app-tile-title h2, .app-tile-title h3 { font-size: var(--text-md); }
 .stretched { color: var(--text); text-decoration: none; }
 .stretched::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .stretched:hover { color: var(--accent-text); }
@@ -1122,6 +1124,12 @@ a.tag-chip:hover { color: var(--accent-text); }
 .inbox-mr { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
 dd .inbox-mr { margin: 0; }
 
+/* A crew's secrets and the form that stores one (P4.4). */
+.secret-form { display: grid; gap: var(--space-4); }
+.secret-hidden { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); white-space: nowrap; }
+.secrets-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.secrets-table .row-actions { justify-content: flex-end; }
+
 /* Routing on an integration's page (P5.5). */
 .routing-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6); }
 .routing-settings h3, .routing-rules h3, .routing-cli h3 { margin: 0 0 var(--space-2); }
@@ -1144,6 +1152,72 @@ dd .inbox-mr { margin: 0; }
 .routing-builtin ol { margin: var(--space-2) 0 0; padding-left: var(--space-6); display: grid; gap: var(--space-1); }
 .routing-replay { margin-bottom: var(--space-6); }
 .routing-cli code { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
+
+/* Made (P2.12): one table of what a person and their crews made. */
+.made-panel { margin-top: var(--space-3); }
+.made-table { min-width: 720px; }
+.made-table th[scope="row"] { font-weight: 400; }
+.made-name a { display: block; font-weight: 600; }
+.made-name .small, .made-reason { display: block; margin-top: 2px; }
+.made-actions { text-align: right; white-space: nowrap; }
+.made-actions > * + * { margin-left: var(--space-3); }
+.made-actions > a:not(.btn) { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); }
+.type-chip {
+  display: inline-block; padding: 2px 8px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted);
+  font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
+}
+
+/* An app's Inbox tab (P5.2). */
+.app-inbox-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.app-inbox .inbox-item { grid-template-columns: 0 minmax(0, 1fr) auto; padding-left: 0; padding-right: 0; }
+
+/* Ask an engineer (P5.4): the card at the bottom of Made. */
+.ask-engineer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-5); }
+.ask-engineer-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); flex: none; }
+.ask-engineer-text { flex: 1 1 320px; min-width: 0; }
+.ask-engineer-text h2 { margin: 0 0 4px; font-size: var(--text-md); }
+.ask-engineer-text p { margin: 0; }
+
+/* Set up a software factory (P5.7). */
+.factory-stepper { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+.factory-stepper-item { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); }
+.factory-stepper-item.is-done > svg { color: var(--success); }
+.factory-stepper-item.is-current { color: var(--text); font-weight: 600; }
+.factory-stepper-item.is-current > svg { color: var(--accent); }
+.factory-step { margin-top: var(--space-4); }
+.factory-step.is-todo { opacity: 0.85; }
+.factory-bots { list-style: none; margin: var(--space-3) 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.factory-bot { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-3); }
+.factory-bot-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.factory-bot p { margin: 6px 0 0; }
+.factory-labels { margin-top: var(--space-3); max-width: 520px; }
+.factory-ready { margin: var(--space-3) 0 0; }
+
+/* Connector listings in the Library (P4.7). */
+.scope-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.connector-panel { display: grid; gap: var(--space-6); }
+.who-may-use { display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; min-width: 0; }
+.who-may-use:disabled .choice { cursor: default; }
+.who-choice { align-items: flex-start; }
+.who-choice input { margin-top: 3px; }
+.who-choice > span { display: grid; gap: 2px; }
+.who-label { font-weight: 600; }
+.who-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.tool-checks th[scope="row"] { font-weight: 400; }
+.tool-checks th[scope="row"] code { font-weight: 600; margin-right: var(--space-2); }
+.tool-checks .tool-desc { display: block; margin-top: 2px; }
+.tool-checks .tool-result { overflow-wrap: anywhere; }
+.connector-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.connector-secret.is-refused, .connector-secret.is-missing { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); }
+.connector-secret-main { display: grid; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.connector-secret-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.connector-secret-warning { color: var(--text); background: var(--warning-soft); border-radius: var(--radius-sm); padding: 6px 10px; }
+.secret-note { display: inline-flex; align-items: center; gap: 6px; }
+.made-connectors { margin-top: var(--space-6); }
+.connector-panel .table-scroll { overflow-x: auto; }
+
 /* The Review panel's posted comment, as it reads on the merge request (P1.19). */
 .panel-comment {
   white-space: pre-wrap;

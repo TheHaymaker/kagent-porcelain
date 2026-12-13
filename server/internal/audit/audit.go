@@ -18,7 +18,14 @@ const (
 	ApprovalDelivered     = "approval.delivered"
 	ApprovalSuperseded    = "approval.superseded"
 	ApprovalDeliveryStale = "approval.delivery_stale"
+	// The approval reviewer bot (P3.10): a request handed to it, its
+	// escalation to a maintainer, and a maintainer reversing its approval.
+	// The bot's approval itself is an ApprovalDecided by "bot:<id>".
+	ApprovalReviewing     = "approval.reviewing"
+	ApprovalEscalated     = "approval.escalated"
+	ApprovalReversed      = "approval.reversed"
 	AppRegistered         = "app.registered"
+	AppLinked             = "app.linked"
 	AppUpdated            = "app.updated"
 	AppArchived           = "app.archived"
 	AppDeployed           = "app.deployed"
@@ -33,6 +40,9 @@ const (
 	ComponentShown        = "component.shown"
 	ComponentAction       = "component.action"
 	ChainBroken           = "audit.chain_broken"
+	CrewSecretSet         = "crew_secret.set"
+	CrewSecretReplaced    = "crew_secret.replaced"
+	CrewSecretForgotten   = "crew_secret.forgotten"
 )
 
 // Recorder appends audit events. A failure to record is logged loudly but does

@@ -26,6 +26,9 @@ service ApprovalService {
   rpc ForgetRememberedAnswer(ForgetRememberedAnswerRequest) returns (ForgetRememberedAnswerResponse);
   // GetPolicy describes the always-ask action kinds and who approves them.
   rpc GetPolicy(GetPolicyRequest) returns (GetPolicyResponse);
+  // Reverse undoes an approval the crew's approval reviewer bot gave
+  // (P3.10). A crew maintainer who isn't the requester may.
+  rpc Reverse(ReverseRequest) returns (ReverseResponse);
 }
 
 // ActionKind classifies a pending tool call. The non-ordinary kinds always ask.
@@ -42,6 +45,55 @@ enum ActionKind {
   ACTION_KIND_BOT_CHANGE = 7;
   // Moving or reassigning work tracked outside Workbench (a Jira transition).
   ACTION_KIND_WORKFLOW_CHANGE = 8;
+  // The three kinds the crew's approval reviewer bot reviews first (P3.10).
+  // Sharing a report or its data beyond the person who made it.
+  ACTION_KIND_DATA_SHARING = 9;
+  // Deploying a connector (an MCP server) into a crew.
+  ACTION_KIND_CONNECTOR_DEPLOY = 10;
+  // Publishing a maker's workflow so that it runs.
+  ACTION_KIND_WORKFLOW_PUBLISH = 11;
+}
+
+// ReviewStatus is where the approval reviewer bot is with a request.
+enum ReviewStatus {
+  REVIEW_STATUS_UNSPECIFIED = 0;
+  // The bot has it; no person has been asked yet.
+  REVIEW_STATUS_REVIEWING = 1;
+  // The bot approved it as routine.
+  REVIEW_STATUS_APPROVED = 2;
+  // It went to a crew maintainer who isn't the requester.
+  REVIEW_STATUS_ESCALATED = 3;
+}
+
+// ReviewRisk is one review rule that made a request risky.
+message ReviewRisk {
+  // new_data_source, costs_money, outside_crew or facts_missing.
+  string rule = 1;
+  string reason = 2;
+}
+
+// ApprovalReview is the approval reviewer bot's part in an approval: what
+// it decided, by which rule, and why.
+message ApprovalReview {
+  ReviewStatus status = 1;
+  string crew_id = 2;
+  // The bot, by name; empty when none could start.
+  string bot_name = 3;
+  // The rule that made the request routine or risky: routine,
+  // new_data_source, costs_money, outside_crew, facts_missing,
+  // bot_escalated or no_reviewer.
+  string rule = 4;
+  repeated ReviewRisk risks = 5;
+  // The bot's reasons, or Workbench's when no bot decided.
+  string reasons = 6;
+  google.protobuf.Timestamp reviewed_at = 7;
+}
+
+// ApprovalReversal is a maintainer undoing the bot's approval.
+message ApprovalReversal {
+  Person reversed_by = 1;
+  google.protobuf.Timestamp reversed_at = 2;
+  string reason = 3;
 }
 
 enum ApprovalState {
@@ -96,6 +148,12 @@ message Approval {
   // Whether the caller may decide this approval. Clients draw buttons from this.
   bool caller_may_decide = 17;
   string app_id = 18;
+  // Set for the kinds the approval reviewer bot reviews.
+  ApprovalReview review = 19;
+  // Set when a maintainer reversed the bot's approval.
+  ApprovalReversal reversal = 20;
+  // Whether the caller may reverse this approval.
+  bool caller_may_reverse = 21;
 }
 
 enum InboxView {
@@ -197,4 +255,14 @@ message KindPolicy {
 
 message GetPolicyResponse {
   repeated KindPolicy kinds = 1;
+}
+
+message ReverseRequest {
+  string approval_id = 1;
+  // Why; the requester is told.
+  string reason = 2;
+}
+
+message ReverseResponse {
+  Approval approval = 1;
 }

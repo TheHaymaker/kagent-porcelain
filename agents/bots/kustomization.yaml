@@ -60,6 +60,7 @@ configMapGenerator:
       - triage.md=prompts/triage.md
       - implementer.md=prompts/implementer.md
       - docs-writer.md=prompts/docs-writer.md
+      - approval-reviewer.md=prompts/approval-reviewer.md
       - concierge.md=prompts/concierge.md
       - analyst.md=prompts/analyst.md
       - review-panel.md=prompts/review-panel.md
