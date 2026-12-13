@@ -72,7 +72,9 @@ export function UsagePage() {
           empty={
             <p className="muted small">
               Nothing recorded for you yet. Spend is counted for model calls made through Workbench's model gateway.
-              {platform && " If agents ran but nothing shows, check that their model goes through the gateway: up.sh features-check reports usage metering."}
+              {platform &&
+                " If agents ran but nothing shows, their ModelConfig may call the provider directly: up.sh features-check fails and names each one that does." +
+                  " Run up.sh model to point the platform agents' at the gateway; a crew's is pointed there by the server once crews.liteLLM.agentModel is set."}
             </p>
           }
         >
