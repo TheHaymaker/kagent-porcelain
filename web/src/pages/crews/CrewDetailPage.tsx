@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { Archive, ArrowLeft, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
+import { Archive, ArrowLeft, Copy, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
+import { DuplicateCrewDialog } from "@/crews/DuplicateCrewDialog";
 import { CREW_ROLE_LABEL, memberName, PROVISION_LABEL, PROVISION_TONE } from "@/crews/labels";
 import { CrewMemberKind, CrewProvisionState, CrewRole, type Crew, type CrewMember, type CrewToolGrant } from "@/gen/workbench/v1/crews_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
@@ -30,6 +31,7 @@ export function CrewDetailPage() {
   const [budgetOpen, setBudgetOpen] = useState(false);
   const [grantsOpen, setGrantsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [busy, setBusy] = useState<string>();
 
   if (detail.error && !detail.data) return <div className="page"><ErrorBanner message={detail.error} onRetry={detail.reload} /></div>;
@@ -78,6 +80,9 @@ export function CrewDetailPage() {
               <Button icon={<RefreshCw size={16} />} busy={busy === "provision"} onClick={() => void act("provision", () => api.crews.provisionCrew({ id: crew.id }), "Provisioning ran; every step is done.")}>
                 Run set-up again
               </Button>
+              <Button variant="ghost" icon={<Copy size={16} />} onClick={() => setDuplicateOpen(true)}>
+                Duplicate
+              </Button>
               <Button variant="ghost" icon={<Archive size={16} />} busy={busy === "archive"} onClick={() => void act("archive", () => api.crews.archiveCrew({ id: crew.id }), `${crew.name} is archived.`)}>
                 Archive
               </Button>
@@ -96,6 +101,7 @@ export function CrewDetailPage() {
           </span>
         </div>
       )}
+      {platform && <DuplicateCrewDialog crew={crew} open={duplicateOpen} onClose={() => setDuplicateOpen(false)} />}
       <ReadinessPanel kind={ReadinessKind.CREW} id={crew.id} here={`/crews/${crew.id}`} />
 
       <div className="detail-grid">
