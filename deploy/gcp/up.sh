@@ -53,7 +53,8 @@
 #   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
-#   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
+#   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
+#                    and the Verifier
 #                    (then the bot pack, as bots does)
 #   up.sh bots       the crew bot pack (agents/bots) in every active crew's
 #                    namespace, crews without its prerequisites skipped;
@@ -2372,6 +2373,8 @@ phase_builder() {
   for a in builder planner tester reviewer; do
     args+=(--from-file="$a.md=$ROOT/deploy/agents/$a-gemini.md")
   done
+  # The Verifier's prompt is the same for both harnesses (agents/prompts).
+  args+=(--from-file="verifier.md=$ROOT/agents/prompts/verifier.md")
   kubectl -n "$NAMESPACE" create configmap workbench-builder-prompt "${args[@]}" --dry-run=client -o yaml | kubectl apply -f -
   NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
     < "$ROOT/deploy/agents/builder-gemini.yaml.tmpl" | kubectl apply -f -
@@ -2388,10 +2391,31 @@ phase_builder() {
     done
     return 1
   fi
+  apply_verifier
   load_exposure
   [[ -n $EXPOSED ]] && echo "The builder is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run)."
   # The crews' bots need the same model, harness and tool servers.
   apply_bot_pack
+}
+
+# apply_verifier deploys the Verifier (deploy/agents/verifier-gemini.yaml.tmpl,
+# ADR 0016) on the builder's gateway ModelConfig. It uses a phase's test
+# version in browser-mcp, which up.sh tools deploys, and reads PLAN.md
+# through gitlab-mcp. phase_builder has already applied its prompt.
+apply_verifier() {
+  kubectl -n "$NAMESPACE" get remotemcpserver browser-mcp >/dev/null 2>&1 ||
+    die "RemoteMCPServer browser-mcp is missing: run up.sh tools first (the Verifier opens test versions in it)"
+  say "Verifier agent (Gemini, through the gateway)"
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/verifier-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-verifier --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-verifier -o jsonpath='{.status}' >&2; echo >&2
+    echo "--- agenttemplate/workbench-verifier" >&2
+    kubectl -n "$NAMESPACE" get agenttemplate workbench-verifier -o jsonpath='{.status}' >&2 || true; echo >&2
+    echo "--- remotemcpserver/browser-mcp" >&2
+    kubectl -n "$NAMESPACE" get remotemcpserver browser-mcp -o jsonpath='{.status.conditions}' >&2 || true; echo >&2
+    return 1
+  fi
 }
 
 # The bot pack (agents/bots, ADRs 0010 and 0021): each bot's AgentTemplate,
