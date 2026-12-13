@@ -32,6 +32,14 @@ spec:
     name: workbench-builder-prompts
     key: verifier.md
   tools:
+    # The work ledger: the verdict reaches the checked task only through
+    # work_report.
+    - mcp:
+        server:
+          kind: RemoteMCPServer
+          name: workbench-api
+        tools: [work_report, work_board]
+        requireApproval: false
     # The browser: preview origins only, IAP passed as wb-verifier. Not gated:
     # it changes nothing outside the requester's own test version, and a
     # pause per click would make verification unusable.

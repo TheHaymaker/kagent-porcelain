@@ -28,6 +28,11 @@ spec:
     name: workbench-builder-prompt
     key: verifier.md
   tools:
+    # The work ledger: the Verifier's verdict reaches the task it checks only
+    # through work_report (a check session that ends without one fails).
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [work_report, work_board]
     # The browser: test versions only, IAP passed as wb-verifier. Not gated:
     # it changes nothing outside the requester's own test version, and a
     # pause per click would make verification unusable.
