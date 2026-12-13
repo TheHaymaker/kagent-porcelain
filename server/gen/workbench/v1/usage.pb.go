@@ -31,6 +31,14 @@ const (
 	// A crew is its own budget holder: its bots' spend, through the crew's
 	// model gateway key, counts against it (ADR 0007).
 	LimitSubject_LIMIT_SUBJECT_CREW LimitSubject = 3
+	// A bot's own monthly cap (P0.13), counted from the spend attributed to
+	// it. At its cap the bot starts nothing more; the rest of its crew still
+	// runs. Its crew's maintainers set it.
+	LimitSubject_LIMIT_SUBJECT_BOT LimitSubject = 4
+	// A crew's maker budget: the per-person monthly amount for its makers,
+	// keyed by the crew's ID (P0.12). The crew sets it; the screens only show
+	// it.
+	LimitSubject_LIMIT_SUBJECT_MAKER LimitSubject = 5
 )
 
 // Enum value maps for LimitSubject.
@@ -40,12 +48,16 @@ var (
 		1: "LIMIT_SUBJECT_PERSON",
 		2: "LIMIT_SUBJECT_TEAM",
 		3: "LIMIT_SUBJECT_CREW",
+		4: "LIMIT_SUBJECT_BOT",
+		5: "LIMIT_SUBJECT_MAKER",
 	}
 	LimitSubject_value = map[string]int32{
 		"LIMIT_SUBJECT_UNSPECIFIED": 0,
 		"LIMIT_SUBJECT_PERSON":      1,
 		"LIMIT_SUBJECT_TEAM":        2,
 		"LIMIT_SUBJECT_CREW":        3,
+		"LIMIT_SUBJECT_BOT":         4,
+		"LIMIT_SUBJECT_MAKER":       5,
 	}
 )
 
@@ -324,7 +336,7 @@ func (x *GetUsageSummaryResponse) GetTotalCostCents() int64 {
 type Limit struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Subject LimitSubject           `protobuf:"varint,1,opt,name=subject,proto3,enum=workbench.v1.LimitSubject" json:"subject,omitempty"`
-	// Principal ID, group name or crew ID.
+	// Principal ID, group name, crew ID or bot ID.
 	SubjectId     string `protobuf:"bytes,2,opt,name=subject_id,json=subjectId,proto3" json:"subject_id,omitempty"`
 	MonthlyCents  int64  `protobuf:"varint,3,opt,name=monthly_cents,json=monthlyCents,proto3" json:"monthly_cents,omitempty"`
 	SpentCentsMtd int64  `protobuf:"varint,4,opt,name=spent_cents_mtd,json=spentCentsMtd,proto3" json:"spent_cents_mtd,omitempty"`
@@ -558,6 +570,914 @@ func (x *SetLimitResponse) GetLimit() *Limit {
 	return nil
 }
 
+type ListBotSpendRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotSpendRequest) Reset() {
+	*x = ListBotSpendRequest{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotSpendRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotSpendRequest) ProtoMessage() {}
+
+func (x *ListBotSpendRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotSpendRequest.ProtoReflect.Descriptor instead.
+func (*ListBotSpendRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListBotSpendRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+// BotSpend is one bot's spend this month, from the usage the model gateway
+// attributed to it.
+type BotSpend struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BotId         string                 `protobuf:"bytes,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	BotName       string                 `protobuf:"bytes,2,opt,name=bot_name,json=botName,proto3" json:"bot_name,omitempty"`
+	SpentCentsMtd int64                  `protobuf:"varint,3,opt,name=spent_cents_mtd,json=spentCentsMtd,proto3" json:"spent_cents_mtd,omitempty"`
+	// The bot's own monthly cap (P0.13); 0 when it has none.
+	CapCents int64 `protobuf:"varint,4,opt,name=cap_cents,json=capCents,proto3" json:"cap_cents,omitempty"`
+	// At or over its cap: it starts nothing more this month.
+	AtCap bool `protobuf:"varint,5,opt,name=at_cap,json=atCap,proto3" json:"at_cap,omitempty"`
+	// Starts nothing now: at its cap, or its crew's budget is used up.
+	Paused        bool `protobuf:"varint,6,opt,name=paused,proto3" json:"paused,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotSpend) Reset() {
+	*x = BotSpend{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotSpend) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotSpend) ProtoMessage() {}
+
+func (x *BotSpend) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotSpend.ProtoReflect.Descriptor instead.
+func (*BotSpend) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BotSpend) GetBotId() string {
+	if x != nil {
+		return x.BotId
+	}
+	return ""
+}
+
+func (x *BotSpend) GetBotName() string {
+	if x != nil {
+		return x.BotName
+	}
+	return ""
+}
+
+func (x *BotSpend) GetSpentCentsMtd() int64 {
+	if x != nil {
+		return x.SpentCentsMtd
+	}
+	return 0
+}
+
+func (x *BotSpend) GetCapCents() int64 {
+	if x != nil {
+		return x.CapCents
+	}
+	return 0
+}
+
+func (x *BotSpend) GetAtCap() bool {
+	if x != nil {
+		return x.AtCap
+	}
+	return false
+}
+
+func (x *BotSpend) GetPaused() bool {
+	if x != nil {
+		return x.Paused
+	}
+	return false
+}
+
+type ListBotSpendResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Highest spend first. Retired bots are left out unless they spent this
+	// month.
+	Bots          []*BotSpend `protobuf:"bytes,1,rep,name=bots,proto3" json:"bots,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotSpendResponse) Reset() {
+	*x = ListBotSpendResponse{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotSpendResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotSpendResponse) ProtoMessage() {}
+
+func (x *ListBotSpendResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotSpendResponse.ProtoReflect.Descriptor instead.
+func (*ListBotSpendResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListBotSpendResponse) GetBots() []*BotSpend {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
+type GetCrewBudgetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCrewBudgetRequest) Reset() {
+	*x = GetCrewBudgetRequest{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCrewBudgetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCrewBudgetRequest) ProtoMessage() {}
+
+func (x *GetCrewBudgetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCrewBudgetRequest.ProtoReflect.Descriptor instead.
+func (*GetCrewBudgetRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *GetCrewBudgetRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+// WaitingWork is work a spent budget or a bot's cap holds.
+type WaitingWork struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "work_item" or "task".
+	Kind  string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id    string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Why it waits, e.g. "crew budget spent: ...".
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// A task's goal.
+	GoalId        string `protobuf:"bytes,5,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	GoalTitle     string `protobuf:"bytes,6,opt,name=goal_title,json=goalTitle,proto3" json:"goal_title,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WaitingWork) Reset() {
+	*x = WaitingWork{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitingWork) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitingWork) ProtoMessage() {}
+
+func (x *WaitingWork) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitingWork.ProtoReflect.Descriptor instead.
+func (*WaitingWork) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *WaitingWork) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *WaitingWork) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WaitingWork) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WaitingWork) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *WaitingWork) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *WaitingWork) GetGoalTitle() string {
+	if x != nil {
+		return x.GoalTitle
+	}
+	return ""
+}
+
+type CrewBudget struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	CrewId   string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	CrewName string                 `protobuf:"bytes,2,opt,name=crew_name,json=crewName,proto3" json:"crew_name,omitempty"`
+	// 0 when the crew has no budget.
+	MonthlyCents  int64 `protobuf:"varint,3,opt,name=monthly_cents,json=monthlyCents,proto3" json:"monthly_cents,omitempty"`
+	SpentCentsMtd int64 `protobuf:"varint,4,opt,name=spent_cents_mtd,json=spentCentsMtd,proto3" json:"spent_cents_mtd,omitempty"`
+	// When the month's spend starts again from nothing.
+	ResetsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=resets_at,json=resetsAt,proto3" json:"resets_at,omitempty"`
+	// Spent at least its budget: the crew's bots and goals start nothing.
+	UsedUp bool `protobuf:"varint,6,opt,name=used_up,json=usedUp,proto3" json:"used_up,omitempty"`
+	// The caller may raise or lower it (a crew maintainer or a platform engineer).
+	CanChange bool `protobuf:"varint,7,opt,name=can_change,json=canChange,proto3" json:"can_change,omitempty"`
+	// Who to ask: the crew's maintainers, as person IDs or "group:<name>".
+	Maintainers []string `protobuf:"bytes,8,rep,name=maintainers,proto3" json:"maintainers,omitempty"`
+	// Its bots, highest spend first.
+	Bots    []*BotSpend    `protobuf:"bytes,9,rep,name=bots,proto3" json:"bots,omitempty"`
+	Waiting []*WaitingWork `protobuf:"bytes,10,rep,name=waiting,proto3" json:"waiting,omitempty"`
+	// The crew's per-maker monthly amount (0: none set), and what the caller
+	// spent on their own this month.
+	MakerBudgetCents int64 `protobuf:"varint,11,opt,name=maker_budget_cents,json=makerBudgetCents,proto3" json:"maker_budget_cents,omitempty"`
+	MySpentCentsMtd  int64 `protobuf:"varint,12,opt,name=my_spent_cents_mtd,json=mySpentCentsMtd,proto3" json:"my_spent_cents_mtd,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *CrewBudget) Reset() {
+	*x = CrewBudget{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CrewBudget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CrewBudget) ProtoMessage() {}
+
+func (x *CrewBudget) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CrewBudget.ProtoReflect.Descriptor instead.
+func (*CrewBudget) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *CrewBudget) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *CrewBudget) GetCrewName() string {
+	if x != nil {
+		return x.CrewName
+	}
+	return ""
+}
+
+func (x *CrewBudget) GetMonthlyCents() int64 {
+	if x != nil {
+		return x.MonthlyCents
+	}
+	return 0
+}
+
+func (x *CrewBudget) GetSpentCentsMtd() int64 {
+	if x != nil {
+		return x.SpentCentsMtd
+	}
+	return 0
+}
+
+func (x *CrewBudget) GetResetsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ResetsAt
+	}
+	return nil
+}
+
+func (x *CrewBudget) GetUsedUp() bool {
+	if x != nil {
+		return x.UsedUp
+	}
+	return false
+}
+
+func (x *CrewBudget) GetCanChange() bool {
+	if x != nil {
+		return x.CanChange
+	}
+	return false
+}
+
+func (x *CrewBudget) GetMaintainers() []string {
+	if x != nil {
+		return x.Maintainers
+	}
+	return nil
+}
+
+func (x *CrewBudget) GetBots() []*BotSpend {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
+func (x *CrewBudget) GetWaiting() []*WaitingWork {
+	if x != nil {
+		return x.Waiting
+	}
+	return nil
+}
+
+func (x *CrewBudget) GetMakerBudgetCents() int64 {
+	if x != nil {
+		return x.MakerBudgetCents
+	}
+	return 0
+}
+
+func (x *CrewBudget) GetMySpentCentsMtd() int64 {
+	if x != nil {
+		return x.MySpentCentsMtd
+	}
+	return 0
+}
+
+type GetCrewBudgetResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Budget        *CrewBudget            `protobuf:"bytes,1,opt,name=budget,proto3" json:"budget,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCrewBudgetResponse) Reset() {
+	*x = GetCrewBudgetResponse{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCrewBudgetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCrewBudgetResponse) ProtoMessage() {}
+
+func (x *GetCrewBudgetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCrewBudgetResponse.ProtoReflect.Descriptor instead.
+func (*GetCrewBudgetResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GetCrewBudgetResponse) GetBudget() *CrewBudget {
+	if x != nil {
+		return x.Budget
+	}
+	return nil
+}
+
+type ChangeCrewBudgetRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	CrewId string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	// The new monthly budget: above 0 and not the one now.
+	MonthlyCents int64 `protobuf:"varint,2,opt,name=monthly_cents,json=monthlyCents,proto3" json:"monthly_cents,omitempty"`
+	// Why: saved to Activity with the changer's name. Required.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeCrewBudgetRequest) Reset() {
+	*x = ChangeCrewBudgetRequest{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeCrewBudgetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeCrewBudgetRequest) ProtoMessage() {}
+
+func (x *ChangeCrewBudgetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeCrewBudgetRequest.ProtoReflect.Descriptor instead.
+func (*ChangeCrewBudgetRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ChangeCrewBudgetRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *ChangeCrewBudgetRequest) GetMonthlyCents() int64 {
+	if x != nil {
+		return x.MonthlyCents
+	}
+	return 0
+}
+
+func (x *ChangeCrewBudgetRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type ChangeCrewBudgetResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Budget *CrewBudget            `protobuf:"bytes,1,opt,name=budget,proto3" json:"budget,omitempty"`
+	// The change, for UndoCrewBudgetChange.
+	ChangeId int64 `protobuf:"varint,2,opt,name=change_id,json=changeId,proto3" json:"change_id,omitempty"`
+	// Work items and tasks started again.
+	Resumed       int32 `protobuf:"varint,3,opt,name=resumed,proto3" json:"resumed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeCrewBudgetResponse) Reset() {
+	*x = ChangeCrewBudgetResponse{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeCrewBudgetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeCrewBudgetResponse) ProtoMessage() {}
+
+func (x *ChangeCrewBudgetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeCrewBudgetResponse.ProtoReflect.Descriptor instead.
+func (*ChangeCrewBudgetResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ChangeCrewBudgetResponse) GetBudget() *CrewBudget {
+	if x != nil {
+		return x.Budget
+	}
+	return nil
+}
+
+func (x *ChangeCrewBudgetResponse) GetChangeId() int64 {
+	if x != nil {
+		return x.ChangeId
+	}
+	return 0
+}
+
+func (x *ChangeCrewBudgetResponse) GetResumed() int32 {
+	if x != nil {
+		return x.Resumed
+	}
+	return 0
+}
+
+type UndoCrewBudgetChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	ChangeId      int64                  `protobuf:"varint,2,opt,name=change_id,json=changeId,proto3" json:"change_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UndoCrewBudgetChangeRequest) Reset() {
+	*x = UndoCrewBudgetChangeRequest{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UndoCrewBudgetChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UndoCrewBudgetChangeRequest) ProtoMessage() {}
+
+func (x *UndoCrewBudgetChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UndoCrewBudgetChangeRequest.ProtoReflect.Descriptor instead.
+func (*UndoCrewBudgetChangeRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *UndoCrewBudgetChangeRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *UndoCrewBudgetChangeRequest) GetChangeId() int64 {
+	if x != nil {
+		return x.ChangeId
+	}
+	return 0
+}
+
+type UndoCrewBudgetChangeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Budget        *CrewBudget            `protobuf:"bytes,1,opt,name=budget,proto3" json:"budget,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UndoCrewBudgetChangeResponse) Reset() {
+	*x = UndoCrewBudgetChangeResponse{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UndoCrewBudgetChangeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UndoCrewBudgetChangeResponse) ProtoMessage() {}
+
+func (x *UndoCrewBudgetChangeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UndoCrewBudgetChangeResponse.ProtoReflect.Descriptor instead.
+func (*UndoCrewBudgetChangeResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *UndoCrewBudgetChangeResponse) GetBudget() *CrewBudget {
+	if x != nil {
+		return x.Budget
+	}
+	return nil
+}
+
+type ListUsageSessionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A crew's sessions; empty for the caller's own.
+	CrewId        string `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUsageSessionsRequest) Reset() {
+	*x = ListUsageSessionsRequest{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUsageSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUsageSessionsRequest) ProtoMessage() {}
+
+func (x *ListUsageSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUsageSessionsRequest.ProtoReflect.Descriptor instead.
+func (*ListUsageSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListUsageSessionsRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+type UsageSession struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// "bot" or "person".
+	ActorKind string `protobuf:"bytes,2,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
+	ActorId   string `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	// A bot's name, or the person's ID.
+	ActorName string `protobuf:"bytes,4,opt,name=actor_name,json=actorName,proto3" json:"actor_name,omitempty"`
+	// web, chat, mcp, wb, bot, webhook; "" when the gateway did not say.
+	Surface       string                 `protobuf:"bytes,5,opt,name=surface,proto3" json:"surface,omitempty"`
+	AppId         string                 `protobuf:"bytes,6,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	CostCents     int64                  `protobuf:"varint,7,opt,name=cost_cents,json=costCents,proto3" json:"cost_cents,omitempty"`
+	LastAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=last_at,json=lastAt,proto3" json:"last_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UsageSession) Reset() {
+	*x = UsageSession{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UsageSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UsageSession) ProtoMessage() {}
+
+func (x *UsageSession) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UsageSession.ProtoReflect.Descriptor instead.
+func (*UsageSession) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *UsageSession) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *UsageSession) GetActorKind() string {
+	if x != nil {
+		return x.ActorKind
+	}
+	return ""
+}
+
+func (x *UsageSession) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *UsageSession) GetActorName() string {
+	if x != nil {
+		return x.ActorName
+	}
+	return ""
+}
+
+func (x *UsageSession) GetSurface() string {
+	if x != nil {
+		return x.Surface
+	}
+	return ""
+}
+
+func (x *UsageSession) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *UsageSession) GetCostCents() int64 {
+	if x != nil {
+		return x.CostCents
+	}
+	return 0
+}
+
+func (x *UsageSession) GetLastAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastAt
+	}
+	return nil
+}
+
+type ListUsageSessionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Most recent first.
+	Sessions      []*UsageSession `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUsageSessionsResponse) Reset() {
+	*x = ListUsageSessionsResponse{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUsageSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUsageSessionsResponse) ProtoMessage() {}
+
+func (x *ListUsageSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUsageSessionsResponse.ProtoReflect.Descriptor instead.
+func (*ListUsageSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListUsageSessionsResponse) GetSessions() []*UsageSession {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
 var File_workbench_v1_usage_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_usage_proto_rawDesc = "" +
@@ -589,23 +1509,99 @@ const file_workbench_v1_usage_proto_rawDesc = "" +
 	"\x0fSetLimitRequest\x12)\n" +
 	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit\"=\n" +
 	"\x10SetLimitResponse\x12)\n" +
-	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit*w\n" +
+	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit\".\n" +
+	"\x13ListBotSpendRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"\xb0\x01\n" +
+	"\bBotSpend\x12\x15\n" +
+	"\x06bot_id\x18\x01 \x01(\tR\x05botId\x12\x19\n" +
+	"\bbot_name\x18\x02 \x01(\tR\abotName\x12&\n" +
+	"\x0fspent_cents_mtd\x18\x03 \x01(\x03R\rspentCentsMtd\x12\x1b\n" +
+	"\tcap_cents\x18\x04 \x01(\x03R\bcapCents\x12\x15\n" +
+	"\x06at_cap\x18\x05 \x01(\bR\x05atCap\x12\x16\n" +
+	"\x06paused\x18\x06 \x01(\bR\x06paused\"B\n" +
+	"\x14ListBotSpendResponse\x12*\n" +
+	"\x04bots\x18\x01 \x03(\v2\x16.workbench.v1.BotSpendR\x04bots\"/\n" +
+	"\x14GetCrewBudgetRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"\x97\x01\n" +
+	"\vWaitingWork\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x17\n" +
+	"\agoal_id\x18\x05 \x01(\tR\x06goalId\x12\x1d\n" +
+	"\n" +
+	"goal_title\x18\x06 \x01(\tR\tgoalTitle\"\xde\x03\n" +
+	"\n" +
+	"CrewBudget\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12\x1b\n" +
+	"\tcrew_name\x18\x02 \x01(\tR\bcrewName\x12#\n" +
+	"\rmonthly_cents\x18\x03 \x01(\x03R\fmonthlyCents\x12&\n" +
+	"\x0fspent_cents_mtd\x18\x04 \x01(\x03R\rspentCentsMtd\x127\n" +
+	"\tresets_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\bresetsAt\x12\x17\n" +
+	"\aused_up\x18\x06 \x01(\bR\x06usedUp\x12\x1d\n" +
+	"\n" +
+	"can_change\x18\a \x01(\bR\tcanChange\x12 \n" +
+	"\vmaintainers\x18\b \x03(\tR\vmaintainers\x12*\n" +
+	"\x04bots\x18\t \x03(\v2\x16.workbench.v1.BotSpendR\x04bots\x123\n" +
+	"\awaiting\x18\n" +
+	" \x03(\v2\x19.workbench.v1.WaitingWorkR\awaiting\x12,\n" +
+	"\x12maker_budget_cents\x18\v \x01(\x03R\x10makerBudgetCents\x12+\n" +
+	"\x12my_spent_cents_mtd\x18\f \x01(\x03R\x0fmySpentCentsMtd\"I\n" +
+	"\x15GetCrewBudgetResponse\x120\n" +
+	"\x06budget\x18\x01 \x01(\v2\x18.workbench.v1.CrewBudgetR\x06budget\"o\n" +
+	"\x17ChangeCrewBudgetRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12#\n" +
+	"\rmonthly_cents\x18\x02 \x01(\x03R\fmonthlyCents\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"\x83\x01\n" +
+	"\x18ChangeCrewBudgetResponse\x120\n" +
+	"\x06budget\x18\x01 \x01(\v2\x18.workbench.v1.CrewBudgetR\x06budget\x12\x1b\n" +
+	"\tchange_id\x18\x02 \x01(\x03R\bchangeId\x12\x18\n" +
+	"\aresumed\x18\x03 \x01(\x05R\aresumed\"S\n" +
+	"\x1bUndoCrewBudgetChangeRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12\x1b\n" +
+	"\tchange_id\x18\x02 \x01(\x03R\bchangeId\"P\n" +
+	"\x1cUndoCrewBudgetChangeResponse\x120\n" +
+	"\x06budget\x18\x01 \x01(\v2\x18.workbench.v1.CrewBudgetR\x06budget\"3\n" +
+	"\x18ListUsageSessionsRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"\x8b\x02\n" +
+	"\fUsageSession\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
+	"\n" +
+	"actor_kind\x18\x02 \x01(\tR\tactorKind\x12\x19\n" +
+	"\bactor_id\x18\x03 \x01(\tR\aactorId\x12\x1d\n" +
+	"\n" +
+	"actor_name\x18\x04 \x01(\tR\tactorName\x12\x18\n" +
+	"\asurface\x18\x05 \x01(\tR\asurface\x12\x15\n" +
+	"\x06app_id\x18\x06 \x01(\tR\x05appId\x12\x1d\n" +
+	"\n" +
+	"cost_cents\x18\a \x01(\x03R\tcostCents\x123\n" +
+	"\alast_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x06lastAt\"S\n" +
+	"\x19ListUsageSessionsResponse\x126\n" +
+	"\bsessions\x18\x01 \x03(\v2\x1a.workbench.v1.UsageSessionR\bsessions*\xa7\x01\n" +
 	"\fLimitSubject\x12\x1d\n" +
 	"\x19LIMIT_SUBJECT_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LIMIT_SUBJECT_PERSON\x10\x01\x12\x16\n" +
 	"\x12LIMIT_SUBJECT_TEAM\x10\x02\x12\x16\n" +
-	"\x12LIMIT_SUBJECT_CREW\x10\x03*\x93\x01\n" +
+	"\x12LIMIT_SUBJECT_CREW\x10\x03\x12\x15\n" +
+	"\x11LIMIT_SUBJECT_BOT\x10\x04\x12\x17\n" +
+	"\x13LIMIT_SUBJECT_MAKER\x10\x05*\x93\x01\n" +
 	"\fUsageGroupBy\x12\x1e\n" +
 	"\x1aUSAGE_GROUP_BY_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15USAGE_GROUP_BY_PERSON\x10\x01\x12\x16\n" +
 	"\x12USAGE_GROUP_BY_APP\x10\x02\x12\x18\n" +
 	"\x14USAGE_GROUP_BY_MODEL\x10\x03\x12\x16\n" +
-	"\x12USAGE_GROUP_BY_DAY\x10\x042\x8a\x02\n" +
+	"\x12USAGE_GROUP_BY_DAY\x10\x042\xf3\x05\n" +
 	"\fUsageService\x12^\n" +
 	"\x0fGetUsageSummary\x12$.workbench.v1.GetUsageSummaryRequest\x1a%.workbench.v1.GetUsageSummaryResponse\x12O\n" +
 	"\n" +
 	"ListLimits\x12\x1f.workbench.v1.ListLimitsRequest\x1a .workbench.v1.ListLimitsResponse\x12I\n" +
-	"\bSetLimit\x12\x1d.workbench.v1.SetLimitRequest\x1a\x1e.workbench.v1.SetLimitResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\bSetLimit\x12\x1d.workbench.v1.SetLimitRequest\x1a\x1e.workbench.v1.SetLimitResponse\x12U\n" +
+	"\fListBotSpend\x12!.workbench.v1.ListBotSpendRequest\x1a\".workbench.v1.ListBotSpendResponse\x12X\n" +
+	"\rGetCrewBudget\x12\".workbench.v1.GetCrewBudgetRequest\x1a#.workbench.v1.GetCrewBudgetResponse\x12a\n" +
+	"\x10ChangeCrewBudget\x12%.workbench.v1.ChangeCrewBudgetRequest\x1a&.workbench.v1.ChangeCrewBudgetResponse\x12m\n" +
+	"\x14UndoCrewBudgetChange\x12).workbench.v1.UndoCrewBudgetChangeRequest\x1a*.workbench.v1.UndoCrewBudgetChangeResponse\x12d\n" +
+	"\x11ListUsageSessions\x12&.workbench.v1.ListUsageSessionsRequest\x1a'.workbench.v1.ListUsageSessionsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_usage_proto_rawDescOnce sync.Once
@@ -620,40 +1616,73 @@ func file_workbench_v1_usage_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_usage_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_workbench_v1_usage_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_workbench_v1_usage_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_workbench_v1_usage_proto_goTypes = []any{
-	(LimitSubject)(0),               // 0: workbench.v1.LimitSubject
-	(UsageGroupBy)(0),               // 1: workbench.v1.UsageGroupBy
-	(*UsageLine)(nil),               // 2: workbench.v1.UsageLine
-	(*GetUsageSummaryRequest)(nil),  // 3: workbench.v1.GetUsageSummaryRequest
-	(*GetUsageSummaryResponse)(nil), // 4: workbench.v1.GetUsageSummaryResponse
-	(*Limit)(nil),                   // 5: workbench.v1.Limit
-	(*ListLimitsRequest)(nil),       // 6: workbench.v1.ListLimitsRequest
-	(*ListLimitsResponse)(nil),      // 7: workbench.v1.ListLimitsResponse
-	(*SetLimitRequest)(nil),         // 8: workbench.v1.SetLimitRequest
-	(*SetLimitResponse)(nil),        // 9: workbench.v1.SetLimitResponse
-	(*timestamppb.Timestamp)(nil),   // 10: google.protobuf.Timestamp
+	(LimitSubject)(0),                    // 0: workbench.v1.LimitSubject
+	(UsageGroupBy)(0),                    // 1: workbench.v1.UsageGroupBy
+	(*UsageLine)(nil),                    // 2: workbench.v1.UsageLine
+	(*GetUsageSummaryRequest)(nil),       // 3: workbench.v1.GetUsageSummaryRequest
+	(*GetUsageSummaryResponse)(nil),      // 4: workbench.v1.GetUsageSummaryResponse
+	(*Limit)(nil),                        // 5: workbench.v1.Limit
+	(*ListLimitsRequest)(nil),            // 6: workbench.v1.ListLimitsRequest
+	(*ListLimitsResponse)(nil),           // 7: workbench.v1.ListLimitsResponse
+	(*SetLimitRequest)(nil),              // 8: workbench.v1.SetLimitRequest
+	(*SetLimitResponse)(nil),             // 9: workbench.v1.SetLimitResponse
+	(*ListBotSpendRequest)(nil),          // 10: workbench.v1.ListBotSpendRequest
+	(*BotSpend)(nil),                     // 11: workbench.v1.BotSpend
+	(*ListBotSpendResponse)(nil),         // 12: workbench.v1.ListBotSpendResponse
+	(*GetCrewBudgetRequest)(nil),         // 13: workbench.v1.GetCrewBudgetRequest
+	(*WaitingWork)(nil),                  // 14: workbench.v1.WaitingWork
+	(*CrewBudget)(nil),                   // 15: workbench.v1.CrewBudget
+	(*GetCrewBudgetResponse)(nil),        // 16: workbench.v1.GetCrewBudgetResponse
+	(*ChangeCrewBudgetRequest)(nil),      // 17: workbench.v1.ChangeCrewBudgetRequest
+	(*ChangeCrewBudgetResponse)(nil),     // 18: workbench.v1.ChangeCrewBudgetResponse
+	(*UndoCrewBudgetChangeRequest)(nil),  // 19: workbench.v1.UndoCrewBudgetChangeRequest
+	(*UndoCrewBudgetChangeResponse)(nil), // 20: workbench.v1.UndoCrewBudgetChangeResponse
+	(*ListUsageSessionsRequest)(nil),     // 21: workbench.v1.ListUsageSessionsRequest
+	(*UsageSession)(nil),                 // 22: workbench.v1.UsageSession
+	(*ListUsageSessionsResponse)(nil),    // 23: workbench.v1.ListUsageSessionsResponse
+	(*timestamppb.Timestamp)(nil),        // 24: google.protobuf.Timestamp
 }
 var file_workbench_v1_usage_proto_depIdxs = []int32{
-	10, // 0: workbench.v1.GetUsageSummaryRequest.since:type_name -> google.protobuf.Timestamp
-	10, // 1: workbench.v1.GetUsageSummaryRequest.until:type_name -> google.protobuf.Timestamp
+	24, // 0: workbench.v1.GetUsageSummaryRequest.since:type_name -> google.protobuf.Timestamp
+	24, // 1: workbench.v1.GetUsageSummaryRequest.until:type_name -> google.protobuf.Timestamp
 	1,  // 2: workbench.v1.GetUsageSummaryRequest.group_by:type_name -> workbench.v1.UsageGroupBy
 	2,  // 3: workbench.v1.GetUsageSummaryResponse.lines:type_name -> workbench.v1.UsageLine
 	0,  // 4: workbench.v1.Limit.subject:type_name -> workbench.v1.LimitSubject
 	5,  // 5: workbench.v1.ListLimitsResponse.limits:type_name -> workbench.v1.Limit
 	5,  // 6: workbench.v1.SetLimitRequest.limit:type_name -> workbench.v1.Limit
 	5,  // 7: workbench.v1.SetLimitResponse.limit:type_name -> workbench.v1.Limit
-	3,  // 8: workbench.v1.UsageService.GetUsageSummary:input_type -> workbench.v1.GetUsageSummaryRequest
-	6,  // 9: workbench.v1.UsageService.ListLimits:input_type -> workbench.v1.ListLimitsRequest
-	8,  // 10: workbench.v1.UsageService.SetLimit:input_type -> workbench.v1.SetLimitRequest
-	4,  // 11: workbench.v1.UsageService.GetUsageSummary:output_type -> workbench.v1.GetUsageSummaryResponse
-	7,  // 12: workbench.v1.UsageService.ListLimits:output_type -> workbench.v1.ListLimitsResponse
-	9,  // 13: workbench.v1.UsageService.SetLimit:output_type -> workbench.v1.SetLimitResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	11, // 8: workbench.v1.ListBotSpendResponse.bots:type_name -> workbench.v1.BotSpend
+	24, // 9: workbench.v1.CrewBudget.resets_at:type_name -> google.protobuf.Timestamp
+	11, // 10: workbench.v1.CrewBudget.bots:type_name -> workbench.v1.BotSpend
+	14, // 11: workbench.v1.CrewBudget.waiting:type_name -> workbench.v1.WaitingWork
+	15, // 12: workbench.v1.GetCrewBudgetResponse.budget:type_name -> workbench.v1.CrewBudget
+	15, // 13: workbench.v1.ChangeCrewBudgetResponse.budget:type_name -> workbench.v1.CrewBudget
+	15, // 14: workbench.v1.UndoCrewBudgetChangeResponse.budget:type_name -> workbench.v1.CrewBudget
+	24, // 15: workbench.v1.UsageSession.last_at:type_name -> google.protobuf.Timestamp
+	22, // 16: workbench.v1.ListUsageSessionsResponse.sessions:type_name -> workbench.v1.UsageSession
+	3,  // 17: workbench.v1.UsageService.GetUsageSummary:input_type -> workbench.v1.GetUsageSummaryRequest
+	6,  // 18: workbench.v1.UsageService.ListLimits:input_type -> workbench.v1.ListLimitsRequest
+	8,  // 19: workbench.v1.UsageService.SetLimit:input_type -> workbench.v1.SetLimitRequest
+	10, // 20: workbench.v1.UsageService.ListBotSpend:input_type -> workbench.v1.ListBotSpendRequest
+	13, // 21: workbench.v1.UsageService.GetCrewBudget:input_type -> workbench.v1.GetCrewBudgetRequest
+	17, // 22: workbench.v1.UsageService.ChangeCrewBudget:input_type -> workbench.v1.ChangeCrewBudgetRequest
+	19, // 23: workbench.v1.UsageService.UndoCrewBudgetChange:input_type -> workbench.v1.UndoCrewBudgetChangeRequest
+	21, // 24: workbench.v1.UsageService.ListUsageSessions:input_type -> workbench.v1.ListUsageSessionsRequest
+	4,  // 25: workbench.v1.UsageService.GetUsageSummary:output_type -> workbench.v1.GetUsageSummaryResponse
+	7,  // 26: workbench.v1.UsageService.ListLimits:output_type -> workbench.v1.ListLimitsResponse
+	9,  // 27: workbench.v1.UsageService.SetLimit:output_type -> workbench.v1.SetLimitResponse
+	12, // 28: workbench.v1.UsageService.ListBotSpend:output_type -> workbench.v1.ListBotSpendResponse
+	16, // 29: workbench.v1.UsageService.GetCrewBudget:output_type -> workbench.v1.GetCrewBudgetResponse
+	18, // 30: workbench.v1.UsageService.ChangeCrewBudget:output_type -> workbench.v1.ChangeCrewBudgetResponse
+	20, // 31: workbench.v1.UsageService.UndoCrewBudgetChange:output_type -> workbench.v1.UndoCrewBudgetChangeResponse
+	23, // 32: workbench.v1.UsageService.ListUsageSessions:output_type -> workbench.v1.ListUsageSessionsResponse
+	25, // [25:33] is the sub-list for method output_type
+	17, // [17:25] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_usage_proto_init() }
@@ -667,7 +1696,7 @@ func file_workbench_v1_usage_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_usage_proto_rawDesc), len(file_workbench_v1_usage_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   8,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

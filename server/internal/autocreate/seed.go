@@ -187,18 +187,12 @@ func (s *Service) Seed(ctx context.Context) (Seeded, error) {
 		if slices.ContainsFunc(had, func(h store.Bot) bool { return h.Name == b.Name }) {
 			continue
 		}
-		res, err := s.Create(ctx, a, by, Target{Crew: c.Slug, Bot: b.Name, Rule: SeedRule}, "")
+		// A crew that exists is someone's: a bot the seed adds to it is made
+		// paused, never active, for a person to turn on.
+		res, err := s.create(ctx, a, by, Target{Crew: c.Slug, Bot: b.Name, Rule: SeedRule}, "", PausedReason)
 		if err != nil {
 			out.Skipped = append(out.Skipped, b.Name+": "+err.Error())
 			continue
-		}
-		// A crew that exists is someone's: a bot the seed adds to it waits,
-		// paused, for a person to turn it on.
-		person := bot.Person{ID: a.ID, Surface: a.Surface, Platform: a.Platform}
-		for _, made := range res.Bots {
-			if _, err := s.Bots.SetStatus(ctx, person, made.ID, store.BotPaused, PausedReason); err != nil {
-				out.Skipped = append(out.Skipped, made.Name+": not paused: "+err.Error())
-			}
 		}
 		r := seeded(res)
 		out.Bots, out.Skipped = append(out.Bots, r.Bots...), append(out.Skipped, r.Skipped...)

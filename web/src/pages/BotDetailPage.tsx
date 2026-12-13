@@ -9,7 +9,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { ApprovalState, InboxView } from "@/gen/workbench/v1/approvals_pb";
 import { BotStatus, type Bot, type BotRun, type GetBotResponse, type ListBotModelsResponse } from "@/gen/workbench/v1/bots_pb";
-import type { Crew } from "@/gen/workbench/v1/crews_pb";
+import { CrewRole, type Crew } from "@/gen/workbench/v1/crews_pb";
+import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
@@ -272,7 +273,7 @@ export function BotDetailPage() {
         </div>
 
         <aside className="bot-side" aria-label="About this bot">
-          <SpendCard runs={runs.data} crew={crew} />
+          <SpendCard bot={b} runs={runs.data} crew={crew} canSetCap={abilities(me).platform || crew?.callerRole === CrewRole.MAINTAINER} />
           <SkillsCard lessons={spec?.lessons ?? []} />
           <section aria-labelledby="tools-title" className="card bot-card">
             <h2 id="tools-title">Tools granted</h2>
@@ -536,22 +537,77 @@ function monthStart(now = new Date()): number {
   return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
 }
 
+/** Dollars typed into the cap field, as cents; undefined when not a sum of money. */
+export function parseCapCents(text: string): bigint | undefined {
+  const t = text.trim().replace(/^\$/, "");
+  if (t === "") return 0n;
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return undefined;
+  const [whole, frac = ""] = t.split(".");
+  return BigInt(whole!) * 100n + BigInt(frac.padEnd(2, "0"));
+}
+
 /**
- * Spend this month. Usage has no per-bot figure, so the bot's own number is
- * the cost of its runs this month; the bar is its crew's budget, which is
- * what stops it. There is no per-bot limit (an open decision).
+ * Spend this month, against the bot's own cap (P0.13) and its crew's budget.
+ * At its cap the bot starts nothing more and its items wait saying "bot cap
+ * reached"; the crew's maintainers set the cap. Without a cap, the bot's own
+ * number is the cost of its runs this month.
  */
-function SpendCard({ runs, crew }: { runs?: BotRun[]; crew?: Crew }) {
+function SpendCard({ bot, runs, crew, canSetCap }: { bot: Bot; runs?: BotRun[]; crew?: Crew; canSetCap: boolean }) {
+  const toast = useToast();
+  const limits = useRpc(async (signal) => (await api.usage.listLimits({}, { signal })).limits, [bot.id], { pollMs: 60000 });
+  const cap = limits.data?.find((l) => l.subject === LimitSubject.BOT && l.subjectId === bot.id);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
   const from = monthStart();
-  const cents = (runs ?? []).filter((r) => r.startedAt && timestampMs(r.startedAt) >= from).reduce((s, r) => s + r.costCents, 0n);
+  const fromRuns = (runs ?? []).filter((r) => r.startedAt && timestampMs(r.startedAt) >= from).reduce((s, r) => s + r.costCents, 0n);
   const budget = crew?.monthlyBudgetCents ?? 0n;
   const spent = crew?.spentCentsMtd ?? 0n;
+  const atCap = !!cap && cap.spentCentsMtd >= cap.monthlyCents;
+  const cents = parseCapCents(text);
+  const save = async () => {
+    if (cents === undefined) return;
+    setBusy(true);
+    try {
+      await api.usage.setLimit({ limit: { subject: LimitSubject.BOT, subjectId: bot.id, monthlyCents: cents } });
+      toast(cents === 0n ? `Removed ${bot.name}'s cap` : `${bot.name}'s cap is now ${money(cents)} a month`, "success");
+      setOpen(false);
+      limits.reload();
+    } catch (err) {
+      toast(friendlyError(err), "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const openEditor = () => {
+    setText(cap ? (Number(cap.monthlyCents) / 100).toFixed(2) : "");
+    setOpen(true);
+  };
   return (
     <section aria-labelledby="spend-title" className="card bot-card">
       <h2 id="spend-title">Spend this month</h2>
-      <p className="spend">
-        {runs ? money(cents) : "…"} <span className="muted">from its runs</span>
-      </p>
+      {cap ? (
+        <>
+          <p className="spend">
+            {money(cap.spentCentsMtd)} <span className="muted">of its {money(cap.monthlyCents)} cap</span>
+          </p>
+          <Meter value={Number(cap.spentCentsMtd)} max={Number(cap.monthlyCents)} label={`${bot.name} cap used`} />
+          {atCap && (
+            <p className="small" role="status">
+              <Badge tone="warning">Bot cap reached</Badge> It starts nothing more this month; its items wait until the cap is raised.
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="spend">
+          {runs ? money(fromRuns) : "…"} <span className="muted">from its runs · no cap of its own</span>
+        </p>
+      )}
+      {canSetCap && (
+        <Button variant="ghost" onClick={openEditor}>
+          {cap ? "Change cap" : "Set a cap"}
+        </Button>
+      )}
       {crew &&
         (budget > 0n ? (
           <>
@@ -564,6 +620,34 @@ function SpendCard({ runs, crew }: { runs?: BotRun[]; crew?: Crew }) {
           <p className="small">{crew.name} has no monthly budget set.</p>
         ))}
       <p className="muted small">Counted at the model gateway. At the limit it stops and the item says so.</p>
+      {open && (
+        <Dialog
+          open
+          onClose={() => setOpen(false)}
+          title={`Monthly cap for ${bot.name}`}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" busy={busy} disabled={cents === undefined} onClick={() => void save()}>
+                Save
+              </Button>
+            </>
+          }
+        >
+          <Field label="Cap in dollars a month" hint="At its cap the bot starts nothing more. Leave empty, or 0, for no cap.">
+            {(id, hintId) => (
+              <TextInput id={id} aria-describedby={hintId} inputMode="decimal" value={text} data-autofocus onChange={(e) => setText(e.target.value)} />
+            )}
+          </Field>
+          {cents === undefined && (
+            <p className="field-hint" role="alert">
+              Type an amount such as 5 or 2.50.
+            </p>
+          )}
+        </Dialog>
+      )}
     </section>
   );
 }

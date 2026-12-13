@@ -47,7 +47,10 @@ describe("usage page", () => {
     renderUsage([Role.REQUESTER, Role.PLATFORM_ENGINEER]);
     expect(await screen.findByText("No spending limits are set")).toBeInTheDocument();
     expect(screen.getByText(/SetLimit/)).toBeInTheDocument();
-    expect(await screen.findByText(/features-check/)).toBeInTheDocument();
+    const hint = await screen.findByText(/features-check/);
+    expect(hint).toHaveTextContent("fails and names each one that does");
+    expect(hint).toHaveTextContent("Run up.sh model");
+    expect(hint).toHaveTextContent("crews.liteLLM.agentModel");
   });
 
   it("names usage outside any app", async () => {

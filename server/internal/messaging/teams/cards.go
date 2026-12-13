@@ -240,6 +240,8 @@ func (d *drawer) component(id string, depth int) []any {
 		return d.deployPreview(c)
 	case "AppCard":
 		return d.appCard(c)
+	case "PreviewCard":
+		return d.previewCard(c)
 	case "GoalCard":
 		return d.goalCard(c)
 	case "BoardCard":
@@ -399,6 +401,24 @@ func (d *drawer) appCard(c obj) []any {
 	if base := d.r.BaseURL; httpsURL(base) && id != "" {
 		items = append(items, obj{"type": "ActionSet", "actions": []any{
 			openURL("Open app", strings.TrimRight(base, "/")+"/apps/"+url.PathEscape(id))}})
+	}
+	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
+}
+
+// previewCard names the app and links to its page in Workbench. The live
+// thumbnail and the site's address come from the AppService, so Teams gets
+// no image and no address taken from the agent.
+func (d *drawer) previewCard(c obj) []any {
+	id, _ := c["appId"].(string)
+	env, _ := c["environment"].(string)
+	if env != "production" {
+		env = "preview"
+	}
+	items := []any{textBlock(firstNonEmpty(d.s.String(c["title"]), id), "weight", "Bolder"),
+		textBlock("The "+env+" version, to try in Workbench.", "isSubtle", true)}
+	if base := d.r.BaseURL; httpsURL(base) && id != "" {
+		items = append(items, obj{"type": "ActionSet", "actions": []any{
+			openURL("Open the app", strings.TrimRight(base, "/")+"/apps/"+url.PathEscape(id))}})
 	}
 	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
 }

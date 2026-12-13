@@ -244,3 +244,34 @@ func TestIngestRoutesAreMounted(t *testing.T) {
 		t.Fatalf("ingest route: %d", rec.Code)
 	}
 }
+
+// A usage row keeps the surface the reporter names, if it is one Workbench
+// knows; a bot's call without one is "bot" (P0.12).
+func TestUsageSurface(t *testing.T) {
+	s := testdb.New(t)
+	ctx := context.Background()
+	h := &Handler{Approvals: &approval.Service{Store: s}, Meter: &usage.Meter{Store: s}, UsageSecret: []byte("secret")}
+	body := []byte(`[{"personId":"alice","sessionId":"s1","model":"m","costMicros":1,"requestId":"r1","surface":"mcp"},
+		{"personId":"alice","sessionId":"s2","model":"m","costMicros":1,"requestId":"r2","surface":"<script>"},
+		{"crewId":"crew_x","botId":"bot_1","sessionId":"s3","model":"m","costMicros":1,"requestId":"r3"}]`)
+	req := httptest.NewRequest(http.MethodPost, UsagePath, bytes.NewReader(body))
+	req.Header.Set(UsageSignatureHeader, notify.Sign([]byte("secret"), body))
+	rec := httptest.NewRecorder()
+	h.ServeMux().ServeHTTP(rec, req)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	got := map[string]string{}
+	for _, who := range []struct{ crew, person string }{{"", "alice"}, {"crew_x", ""}} {
+		rows, err := s.UsageSessions(ctx, who.crew, who.person, time.Now().Add(-time.Hour), 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			got[r.SessionID] = r.Surface
+		}
+	}
+	if got["s1"] != "mcp" || got["s2"] != "" || got["s3"] != "bot" {
+		t.Fatalf("%v", got)
+	}
+}

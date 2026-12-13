@@ -54,7 +54,7 @@
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
-#                    and the Concierge
+#                    the Verifier and the Concierge
 #                    (then the bot pack, as bots does)
 #   up.sh bots       the crew bot pack (agents/bots) in every active crew's
 #                    namespace, crews without its prerequisites skipped;
@@ -1336,19 +1336,21 @@ select '  warning: ' || count(*) || ' calls to ' || model || ' used tokens but c
 select 'spend limits: ' || count(*) || case when count(*) = 0 then ' (none set: the Usage page says so)' else '' end from workbench.spend_limit;
 SQL
   # Which ModelConfigs are metered, in every namespace, and which agents use
-  # the ones that are not.
-  local mcs tpls
+  # the ones that are not. One in use that calls a provider directly spends
+  # outside every budget, so features-check fails (P0.8), after the rest of
+  # its report.
+  local mcs tpls unmetered=
   mcs=$(mktemp); tpls=$(mktemp)
   kubectl get modelconfigs -A -o json > "$mcs" 2>/dev/null || echo '{"items": []}' > "$mcs"
   kubectl get agenttemplates -A -o json > "$tpls" 2>/dev/null || echo '{"items": []}' > "$tpls"
-  GATEWAY_URL=$GATEWAY_URL NAMESPACE=$NAMESPACE python3 - "$mcs" "$tpls" <<'PY' || true
+  GATEWAY_URL=$GATEWAY_URL NAMESPACE=$NAMESPACE python3 - "$mcs" "$tpls" <<'PY' || unmetered=1
 import collections, json, os, sys
 gw = os.environ["GATEWAY_URL"].split("//", 1)[-1].split(":", 1)[0]
 users = collections.Counter()
 for t in json.load(open(sys.argv[2]))["items"]:
     ref = ((t.get("spec") or {}).get("modelConfig") or {}).get("name") or "default-model-config"
     users[(t["metadata"]["namespace"], ref)] += 1
-direct = 0
+direct = []
 for m in json.load(open(sys.argv[1]))["items"]:
     meta, spec = m["metadata"], m.get("spec") or {}
     ns, name = meta["namespace"], meta["name"]
@@ -1357,19 +1359,26 @@ for m in json.load(open(sys.argv[1]))["items"]:
     used = "used by %d agent template%s" % (n, "" if n == 1 else "s")
     if any(gw in u for u in urls):
         how = "through the gateway with key Secret %s, metered (%s)" % (spec.get("apiKeySecret", "?"), used)
-    elif (meta.get("labels") or {}).get("workbench.dev/metering") == "scripted":
+    elif (meta.get("labels") or {}).get("workbench.dev/metering") == "scripted" or any(
+            u.split("//", 1)[-1].startswith("workbench-mockllm.") for u in urls):
+        # deploy/smoke's scripted model, by its label or, applied before the
+        # label existed, by its in-cluster address.
         how = "scripted test model in the cluster, no provider: nothing to meter"
     elif n == 0:
         how = "calls the provider directly, not metered, but no agent template uses it"
         if name == "default-model-config":
             how += " (kagent's install default)"
     else:
-        direct += 1
+        direct.append("%s/%s" % (ns, name))
         how = "calls the provider directly, NOT metered (%s)" % used
     print("  modelconfig %s/%s (%s %s): %s" % (ns, name, spec.get("provider", "?"), spec.get("model", "?"), how))
 if direct:
-    print("  %d ModelConfig(s) in use call a provider directly: run up.sh model (platform agents) or let the"
-          " server's reconciler point crews' at the gateway (crews.liteLLM.agentModel)" % direct)
+    print("  NOT METERED: %d ModelConfig(s) in use call a provider directly, so no budget sees or stops their spend: %s"
+          % (len(direct), ", ".join(direct)))
+    print("  Fix: run up.sh model for the platform agents (workbench namespace); for a crew's, let the server's"
+          " reconciler point it at the gateway (crews.liteLLM.agentModel set, then up.sh workbench)")
+    sys.exit(1)
+print("  every ModelConfig in use is metered")
 PY
   rm -f "$mcs" "$tpls"
   say "Model gateway keys (spend this period and budget, as the gateway enforces them)"
@@ -1423,6 +1432,7 @@ for k in keys:
     curl -sS -m 20 -o /dev/null -w '  /hooks/ingest/gitlab unsigned POST -> HTTP %{http_code} (expect 401/403)\n' -X POST "https://$EXPOSE_HOST/hooks/ingest/gitlab" 2>&1 || true
     curl -sS -m 20 -o /dev/null -w '  / from this runner -> HTTP %{http_code} (403 if the runner is outside the allowlist)\n' "https://$EXPOSE_HOST/" 2>&1 || true
   fi
+  [[ -z $unmetered ]] || die "features-check: a ModelConfig in use calls a provider directly and is not metered (see \"Usage metering\" above)"
 }
 
 # phase_db_rollback puts kagent's bundled PostgreSQL back on kagent's own
@@ -2363,6 +2373,8 @@ phase_builder() {
   for a in builder planner tester reviewer; do
     args+=(--from-file="$a.md=$ROOT/deploy/agents/$a-gemini.md")
   done
+  # The Verifier's prompt is the same for both harnesses (agents/prompts).
+  args+=(--from-file="verifier.md=$ROOT/agents/prompts/verifier.md")
   kubectl -n "$NAMESPACE" create configmap workbench-builder-prompt "${args[@]}" --dry-run=client -o yaml | kubectl apply -f -
   NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
     < "$ROOT/deploy/agents/builder-gemini.yaml.tmpl" | kubectl apply -f -
@@ -2379,11 +2391,32 @@ phase_builder() {
     done
     return 1
   fi
+  apply_verifier
   apply_concierge
   load_exposure
   [[ -n $EXPOSED ]] && echo "The builder is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run)."
   # The crews' bots need the same model, harness and tool servers.
   apply_bot_pack
+}
+
+# apply_verifier deploys the Verifier (deploy/agents/verifier-gemini.yaml.tmpl,
+# ADR 0016) on the builder's gateway ModelConfig. It uses a phase's test
+# version in browser-mcp, which up.sh tools deploys, and reads PLAN.md
+# through gitlab-mcp. phase_builder has already applied its prompt.
+apply_verifier() {
+  kubectl -n "$NAMESPACE" get remotemcpserver browser-mcp >/dev/null 2>&1 ||
+    die "RemoteMCPServer browser-mcp is missing: run up.sh tools first (the Verifier opens test versions in it)"
+  say "Verifier agent (Gemini, through the gateway)"
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/verifier-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-verifier --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-verifier -o jsonpath='{.status}' >&2; echo >&2
+    echo "--- agenttemplate/workbench-verifier" >&2
+    kubectl -n "$NAMESPACE" get agenttemplate workbench-verifier -o jsonpath='{.status}' >&2 || true; echo >&2
+    echo "--- remotemcpserver/browser-mcp" >&2
+    kubectl -n "$NAMESPACE" get remotemcpserver browser-mcp -o jsonpath='{.status.conditions}' >&2 || true; echo >&2
+    return 1
+  fi
 }
 
 # prompt_with_skills OUT PROMPT SKILL... writes PROMPT, with ${NAMESPACE}

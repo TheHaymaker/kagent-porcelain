@@ -16,7 +16,9 @@ import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } 
 import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
-import { UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { BotSpendSchema, LimitSchema, LimitSubject, UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { BotStatus } from "@/gen/workbench/v1/bots_pb";
+import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { ComponentService } from "@/gen/workbench/v1/components_pb";
 import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
 import { HITL_EXTENSION_URI, readAskUserResponse } from "@/api/chat/hitl";
@@ -24,11 +26,13 @@ import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
 import { makeApproval, ME, mockWorld, now, type World } from "./world";
-import { serveCrews } from "./crews";
+import { roleIn, serveCrews } from "./crews";
+import { budgetHandlers } from "./budget";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
 import { serveSearch } from "./search";
+import { serveFleetGraph } from "./graph";
 import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
 import { serveReadiness } from "./readiness";
@@ -608,8 +612,40 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
       async listLimits() {
         return { limits: world.limits };
       },
-      async setLimit() {
+      async setLimit(request) {
+        const l = request.limit;
+        // A bot's crew maintainers set its cap (P0.13); zero removes it.
+        if (l?.subject === LimitSubject.BOT) {
+          const bot = world.ops.bots.find((b) => b.id === l.subjectId);
+          if (!bot) throw new ConnectError("bot not found", Code.NotFound);
+          if (!world.ops.isPlatform() && roleIn(world, bot.crewId) !== CrewRole.MAINTAINER) {
+            throw new ConnectError("only the bot's crew maintainers set its cap", Code.PermissionDenied);
+          }
+          const prior = world.limits.find((x) => x.subject === LimitSubject.BOT && x.subjectId === bot.id);
+          world.limits = world.limits.filter((x) => x !== prior);
+          if (l.monthlyCents > 0n) world.limits.push(create(LimitSchema, { ...l, spentCentsMtd: prior?.spentCentsMtd ?? 0n }));
+          return { limit: l };
+        }
         throw new ConnectError("Only platform engineers can change limits.", Code.PermissionDenied);
+      },
+      ...budgetHandlers(world),
+      async listBotSpend(request) {
+        // A bot's spend this month is its runs' cost, as the gateway would attribute it.
+        if (!world.ops.isPlatform() && roleIn(world, request.crewId) === CrewRole.UNSPECIFIED) throw new ConnectError("crew not found", Code.NotFound);
+        const from = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+        const bots = world.ops.bots
+          .filter((b) => b.crewId === request.crewId)
+          .map((b) => {
+            const spent = world.ops.runs
+              .filter((r) => r.botId === b.id && r.startedAt && timestampDate(r.startedAt).getTime() >= from)
+              .reduce((sum, r) => sum + r.costCents, 0n);
+            const cap = world.limits.find((l) => l.subject === LimitSubject.BOT && l.subjectId === b.id)?.monthlyCents ?? 0n;
+            const row = create(BotSpendSchema, { botId: b.id, botName: b.name, spentCentsMtd: spent, capCents: cap, atCap: cap > 0n && spent >= cap });
+            return b.status === BotStatus.RETIRED && spent === 0n ? undefined : row;
+          })
+          .filter((b) => b !== undefined);
+        bots.sort((a, b) => (a.spentCentsMtd === b.spentCentsMtd ? 0 : a.spentCentsMtd > b.spentCentsMtd ? -1 : 1));
+        return { bots };
       },
     });
 
@@ -645,6 +681,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     serveIntegrations(router, world);
     serveReadiness(router, world);
     serveSearch(router, () => self);
+    serveFleetGraph(router, () => self);
   }, { transport: { interceptors: options.interceptors ?? [] } });
   return self;
 }
