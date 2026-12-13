@@ -1,0 +1,20 @@
+/* The Goal card (P2.5). Kept beside the renderer; the other A2UI styles are
+   in styles/app.css. */
+.a2-goal {
+  display: grid; gap: var(--space-3);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm);
+}
+.a2-goal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.a2-goal-name { font-weight: 700; font-size: var(--text-md); text-decoration: none; color: var(--text); overflow-wrap: anywhere; }
+.a2-goal-name:hover { color: var(--accent-text); text-decoration: underline; }
+.a2-goal-words { display: grid; gap: 2px; }
+.a2-goal-words p:last-child { overflow-wrap: anywhere; }
+.a2-goal-steps { display: grid; gap: 6px; padding-left: var(--space-5); font-size: var(--text-sm); }
+.a2-goal-steps li { padding-left: 2px; }
+.a2-goal-steps li > * { vertical-align: middle; }
+.a2-goal-step { margin-right: var(--space-2); }
+.a2-goal-blockers { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius); background: var(--warning-soft); font-size: var(--text-sm); }
+.a2-goal-blockers-title { display: flex; align-items: center; gap: var(--space-2); font-weight: 650; }
+.a2-goal-blockers ul { list-style: none; display: grid; gap: var(--space-1); }
+.a2-goal-blockers li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.a2-goal-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }

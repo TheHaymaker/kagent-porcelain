@@ -137,6 +137,15 @@
       },
       "required": ["appId"]
     },
+    "GoalCard": {
+      "description": "Points at a goal on the work board. Its steps, status, whether its crew is ready, and the Start button come from the WorkService and ReadinessService, never from the agent. Start is the person's confirmation: one click starts the goal's ready tasks.",
+      "properties": {
+        "goalId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "summary": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["goalId"]
+    },
     "CostSummary": {
       "description": "What something cost, against a limit if one applies.",
       "properties": {

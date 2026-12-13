@@ -239,6 +239,8 @@ func (d *drawer) component(id string, depth int) []any {
 		return d.deployPreview(c)
 	case "AppCard":
 		return d.appCard(c)
+	case "GoalCard":
+		return d.goalCard(c)
 	case "CostSummary":
 		return d.costSummary(c)
 	}
@@ -390,6 +392,22 @@ func (d *drawer) appCard(c obj) []any {
 	if base := d.r.BaseURL; httpsURL(base) && id != "" {
 		items = append(items, obj{"type": "ActionSet", "actions": []any{
 			openURL("Open app", strings.TrimRight(base, "/")+"/apps/"+url.PathEscape(id))}})
+	}
+	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
+}
+
+// goalCard points at a goal on the board. Its steps, readiness and Start
+// come from Workbench, so the card only names the goal and links there.
+func (d *drawer) goalCard(c obj) []any {
+	id, _ := c["goalId"].(string)
+	items := []any{textBlock(firstNonEmpty(d.s.String(c["title"]), "A goal"), "weight", "Bolder")}
+	if sum := d.s.String(c["summary"]); sum != "" {
+		items = append(items, textBlock(sum))
+	}
+	if base := d.r.BaseURL; httpsURL(base) && id != "" {
+		items = append(items, textBlock("Check it and start it in Workbench.", "isSubtle", true),
+			obj{"type": "ActionSet", "actions": []any{
+				openURL("Open the goal", strings.TrimRight(base, "/")+"/board?goal="+url.QueryEscape(id))}})
 	}
 	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
 }

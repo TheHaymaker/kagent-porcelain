@@ -1,6 +1,6 @@
 ---
 name: emitting-components
-description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary and ApprovalCard, and how to update a surface. Use at every step boundary of a build and whenever a link, approval or cost should be shown.
+description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary, ApprovalCard and GoalCard, and how to update a surface. Use at every step boundary of a build and whenever a link, approval or cost should be shown.
 ---
 
 # Emitting components with `workbench_show`
@@ -11,7 +11,7 @@ build status. Only components in the Workbench catalogue
 (`https://workbench.dev/catalogs/workbench/v1/catalog.json`) render:
 
 `Text`, `Column`, `Row`, `Card`, `Divider`, `Link`, `Button` (layout) and
-`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard` (domain).
+`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard`, `GoalCard` (domain).
 
 ## The tool
 
@@ -32,7 +32,7 @@ workbench_show({ "messages": [A2UI message, ...] })   // 1-n messages, ONE surfa
   `{"path": "/json/pointer"}` into the surface's data model, updated with
   `updateDataModel`. Use bindings for values that change often (percent).
 - Surface ids: `build-<appName>`, `deploy-<appName>-<n>`, `approval-<approvalId>`,
-  `done-<appName>`.
+  `goal-<goalId>`, `done-<appName>`.
 - Workbench validates every message against the catalogue and rejects the call
   if anything is off; fix and resend rather than falling back to text. It also
   refuses an ApprovalCard whose `approvalId` is not one of this conversation's.
@@ -120,6 +120,32 @@ The card's buttons, state and who may decide come from Workbench's
 ApprovalService, not from you. Use only an `approvalId` that
 `workbench_request_promotion` returned with `status: "pending"`. Never draw approve/reject `Button`s
 yourself.
+
+## GoalCard: after `work_plan` creates a goal
+
+When `work_plan` creates a goal without `autoStart`, show it so the person
+can check it and start it:
+
+```json
+{
+  "messages": [
+    {"version": "v0.9.1", "createSurface": {"surfaceId": "goal-g_01", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+    {"version": "v0.9.1", "updateComponents": {"surfaceId": "goal-g_01", "components": [
+      {"id": "root", "component": "GoalCard", "goalId": "g_01", "title": "Supplier issues tracker",
+       "summary": "A page where the team logs supplier issues and sees the open ones."}
+    ]}}
+  ]
+}
+```
+
+Use the `goalId` that `work_plan` returned. Workbench draws the goal's
+description, its steps in order, anything that stops its crew (budget used
+up, no gateway key, and so on, with the link to fix each), and a **Start**
+button, all from the server. Pressing Start is the person's confirmation: do
+not ask "shall I start?" as well, and never draw your own Start `Button`.
+`title` and `summary` are only shown until Workbench loads the goal (and in
+Teams, which links to the goal instead). Once the goal runs, the board
+replaces this card's steps; don't resend it to report progress.
 
 ## AppCard + CostSummary: finishing
 

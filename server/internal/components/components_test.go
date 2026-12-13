@@ -75,6 +75,8 @@ func TestRejects(t *testing.T) {
 		"bad binding":       `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Text","text":{"path":"no-slash"}}]}}]`,
 		"bad step state":    `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Progress","steps":[{"label":"x","state":"exploded"}]}]}}]`,
 		"empty":             `[]`,
+		"goal without id":   `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"GoalCard","title":"x"}]}}]`,
+		"goal start button": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"GoalCard","goalId":"g","start":true}]}}]`,
 	}
 	for name, c := range cases {
 		if _, err := v.Validate(parse(t, c)); err == nil {

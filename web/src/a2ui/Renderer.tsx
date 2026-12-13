@@ -2,7 +2,7 @@
  * Our renderer for the Workbench A2UI catalogue (v0.9.1). It draws exactly the
  * catalogue's components; anything else becomes a quiet fallback. Every string
  * is rendered as text, links must be https, and domain components
- * (ApprovalCard, AppCard) read their truth from the server, never the agent.
+ * (ApprovalCard, AppCard, GoalCard) read their truth from the server, never the agent.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
@@ -16,6 +16,7 @@ import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, safeHttpsUrl } fr
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
+import { GoalCardView } from "./GoalCard";
 import { Markdown } from "./markdown";
 import { getAt } from "./pointer";
 import type { SurfaceStore } from "./store";
@@ -34,6 +35,7 @@ export const CATALOG_COMPONENTS = [
   "DeployPreview",
   "AppCard",
   "CostSummary",
+  "GoalCard",
 ] as const;
 
 export interface ActionEvent {
@@ -194,6 +196,9 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
       return <AppCardView appId={c.appId} name={resolveString(c.name, dm)} description={resolveString(c.description, dm)} />;
     case "CostSummary":
       return <CostSummaryView component={c} />;
+    case "GoalCard":
+      if (typeof c.goalId !== "string" || c.goalId === "") return <Fallback reason="A goal card is missing its goal." />;
+      return <GoalCardView goalId={c.goalId} title={resolveString(c.title, dm)} summary={resolveString(c.summary, dm)} />;
     default:
       return <Fallback reason={`This part of the reply (“${String(c.component).slice(0, 40)}”) can't be shown here.`} />;
   }
