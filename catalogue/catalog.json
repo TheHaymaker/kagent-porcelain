@@ -141,6 +141,14 @@
       },
       "required": ["appId"]
     },
+    "BoardCard": {
+      "description": "A goal's board inline in the conversation: its steps in lanes (to do, doing, being checked, done, needs attention) with each step's checks, live from the WorkService. The agent names the goal; the lanes come from the server.",
+      "properties": {
+        "goalId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["goalId"]
+    },
     "CostSummary": {
       "description": "What something cost, against a limit if one applies.",
       "properties": {

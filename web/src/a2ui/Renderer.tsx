@@ -2,7 +2,7 @@
  * Our renderer for the Workbench A2UI catalogue (v0.9.1). It draws exactly the
  * catalogue's components; anything else becomes a quiet fallback. Every string
  * is rendered as text, links must be https, and domain components
- * (ApprovalCard, AppCard) read their truth from the server, never the agent.
+ * (ApprovalCard, AppCard, BoardCard) read their truth from the server, never the agent.
  * Table and Chart live in DataViews.tsx.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -17,6 +17,7 @@ import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, safeHttpsUrl } fr
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
+import { BoardCardView } from "./BoardCard";
 import { ChartView, readColumns, readRows, readSeries, TableView } from "./DataViews";
 import { Markdown } from "./markdown";
 import { getAt } from "./pointer";
@@ -38,6 +39,7 @@ export const CATALOG_COMPONENTS = [
   "CostSummary",
   "Table",
   "Chart",
+  "BoardCard",
 ] as const;
 
 export interface ActionEvent {
@@ -198,6 +200,9 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
       return <AppCardView appId={c.appId} name={resolveString(c.name, dm)} description={resolveString(c.description, dm)} />;
     case "CostSummary":
       return <CostSummaryView component={c} />;
+    case "BoardCard":
+      if (typeof c.goalId !== "string" || c.goalId === "") return <Fallback reason="A board card is missing its goal." />;
+      return <BoardCardView goalId={c.goalId} title={resolveString(c.title, dm)} />;
     case "Table":
       return (
         <TableView

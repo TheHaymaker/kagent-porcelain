@@ -1,6 +1,6 @@
 ---
 name: emitting-components
-description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary, ApprovalCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
+description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary, ApprovalCard, BoardCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
 ---
 
 # Emitting components with `workbench_show`
@@ -11,7 +11,7 @@ build status or figures. Only components in the Workbench catalogue
 (`https://workbench.dev/catalogs/workbench/v1/catalog.json`) render:
 
 `Text`, `Column`, `Row`, `Card`, `Divider`, `Link`, `Button` (layout) and
-`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard` (domain),
+`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard`, `BoardCard` (domain),
 `Table` and `Chart` (data).
 
 ## The tool
@@ -33,7 +33,7 @@ workbench_show({ "messages": [A2UI message, ...] })   // 1-n messages, ONE surfa
   `{"path": "/json/pointer"}` into the surface's data model, updated with
   `updateDataModel`. Use bindings for values that change often (percent).
 - Surface ids: `build-<appName>`, `deploy-<appName>-<n>`, `approval-<approvalId>`,
-  `done-<appName>`, `report-<name>`.
+  `board-<goalId>`, `done-<appName>`, `report-<name>`.
 - Workbench validates every message against the catalogue and rejects the call
   if anything is off; fix and resend rather than falling back to text. It also
   refuses an ApprovalCard whose `approvalId` is not one of this conversation's.
@@ -145,6 +145,29 @@ id, name and description. Only show a CostSummary with figures Workbench gave
 you; never estimate costs yourself. If no tool returned cost figures, leave the
 CostSummary out (Workbench shows usage itself). Add `limitCents` only when
 Workbench reports a limit.
+
+## BoardCard: a goal's board in chat
+
+When the person asks how a goal is going, show its board rather than
+describing it:
+
+```json
+{
+  "messages": [
+    {"version": "v0.9.1", "createSurface": {"surfaceId": "board-g_01", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+    {"version": "v0.9.1", "updateComponents": {"surfaceId": "board-g_01", "components": [
+      {"id": "root", "component": "BoardCard", "goalId": "g_01", "title": "Supplier issues tracker"}
+    ]}}
+  ]
+}
+```
+
+Workbench draws the goal's steps in lanes (Needs attention, To do, Doing,
+Being checked, Done) with each step's check counts, and keeps them live, so
+send the card once per goal and never resend it to report progress. You give
+only `goalId` (from `work_plan` or `work_board`) and a `title` shown while
+it loads. Add a sentence of your own only for what the board can't say,
+such as what you will do about a failed step.
 
 ## Table and Chart: figures
 
