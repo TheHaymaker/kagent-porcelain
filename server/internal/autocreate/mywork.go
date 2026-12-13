@@ -31,7 +31,8 @@ func MyWorkSlug(personID string) string {
 	return "my-work-" + hex.EncodeToString(sum[:])[:12]
 }
 
-// MyWork gives a person their "My work" crew (P1.25) at sign-in, as the
+// MyWork gives a person their "My work" crew (P1.25), with the Maker
+// workspace preset's bots (P5.6), at sign-in, as the
 // server's own platform actor: when they have none, it is made with them
 // as its only maintainer, the crew's grants for its bots, and its bots from
 // the templates, owned by the person and turned on; when it exists, each
@@ -49,6 +50,7 @@ func (s *Service) MyWork(ctx context.Context, p store.Person) (Seeded, error) {
 		return Seeded{}, err
 	}
 	m := *d.MyWork
+	m.Bots = d.MyWorkBots()
 	a := crew.Actor{ID: identity.SystemPrincipal, Surface: "system", Platform: true}
 	owner := bot.Person{ID: p.ID, Surface: "system"}
 	slug := MyWorkSlug(p.ID)
@@ -162,7 +164,7 @@ func (s *Service) myWorkBots(ctx context.Context, a crew.Actor, owner bot.Person
 		}
 		s.Audit.Record(ctx, store.AuditEvent{Type: EventMyWork, ActorID: a.ID, Surface: a.Surface, Summary: summary,
 			Detail: map[string]any{"crewId": c.ID, "crewSlug": c.Slug, "newCrew": fresh, "owner": owner.ID, "bots": out.Bots,
-				"skipped": out.Skipped, "rule": MyWorkRule}})
+				"skipped": out.Skipped, "rule": MyWorkRule, "preset": m.Preset}})
 	}
 	return out, nil
 }

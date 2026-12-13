@@ -22,7 +22,7 @@ func TestCreateCrewFromTeamTemplate(t *testing.T) {
 	ctx := context.Background()
 	*w.as = aliceR
 	list, err := w.srv.ListCrewTemplates(ctx, &wb.ListCrewTemplatesRequest{})
-	if err != nil || len(list.Templates) != 2 || list.Templates[0].Name != "team" || list.Templates[0].Title != "Team crew" ||
+	if err != nil || len(list.Templates) != 3 || list.Templates[0].Name != "team" || list.Templates[0].Title != "Team crew" ||
 		!slices.Equal(list.Templates[0].Bots, []string{"triage", "implementer", "mr-reviewer", "ci-watcher", "docs-writer"}) {
 		t.Fatalf("%+v %v", list, err)
 	}
@@ -170,5 +170,57 @@ func TestApplySoftwareFactoryPreset(t *testing.T) {
 	res, err = w.srv.ApplyCrewTemplate(ctx, &wb.ApplyCrewTemplateRequest{CrewId: apps.ID, Template: "factory"})
 	if err != nil || !slices.Equal(res.Bots, []string{"oncall-investigator"}) {
 		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+// The Maker workspace preset (P5.6) is what every signed-in person's "My
+// work" crew gets: the Concierge and the Analyst. Applied to a crew that
+// exists it adds them, turned on, with the tools they need, at suggest;
+// applying it twice changes nothing and audits nothing.
+func TestApplyMakerWorkspacePreset(t *testing.T) {
+	w := newCreateWorld(t)
+	ctx := context.Background()
+	d, _ := autocreate.LoadDefaults()
+	preset, ok := d.Template("maker")
+	if !ok || preset.Title != "Maker workspace" || d.MyWork == nil || d.MyWork.Preset != "maker" {
+		t.Fatalf("%+v %+v", preset, d.MyWork)
+	}
+	*w.as = pat
+	list, err := w.srv.ListCrewTemplates(ctx, &wb.ListCrewTemplatesRequest{})
+	if err != nil || !slices.ContainsFunc(list.Templates, func(t *wb.CrewTemplate) bool { return t.Name == "maker" && t.Title == "Maker workspace" }) {
+		t.Fatalf("not offered: %v", err)
+	}
+	apps := w.apps
+	res, err := w.srv.ApplyCrewTemplate(ctx, &wb.ApplyCrewTemplateRequest{CrewId: apps.ID, Template: "maker"})
+	if err != nil || !slices.Equal(res.Bots, []string{"concierge", "analyst"}) || len(res.Skipped) != 0 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	bots, _ := w.s.ListBots(ctx, store.BotFilter{CrewID: apps.ID}, store.Page{Size: 20})
+	for _, b := range bots {
+		if b.Status != store.BotActive || b.Autonomy != store.AutonomySuggest {
+			t.Errorf("%s: %s at %s", b.Name, b.Status, b.Autonomy)
+		}
+		for _, g := range b.ToolGrants {
+			for _, tool := range g.Tools {
+				if ok, _ := w.crews.Allowed(ctx, apps.ID, g.Server, tool); !ok {
+					t.Errorf("%s: %s/%s not granted", b.Name, g.Server, tool)
+				}
+			}
+		}
+	}
+	events := len(w.rec.Events)
+	again, err := w.srv.ApplyCrewTemplate(ctx, &wb.ApplyCrewTemplateRequest{CrewId: apps.ID, Template: "maker"})
+	if err != nil || len(again.Bots) != 0 || len(again.Skipped) != 0 || len(w.rec.Events) != events {
+		t.Fatalf("applied twice: %+v %v, %d new events", again, err, len(w.rec.Events)-events)
+	}
+
+	// A My work crew has the preset's bots, so applying it there changes nothing.
+	mine, err := w.srv.Missing.MyWork(ctx, store.Person{ID: "maya"})
+	if err != nil || !slices.Equal(mine.Bots, []string{"concierge", "analyst"}) {
+		t.Fatalf("%+v %v", mine, err)
+	}
+	events = len(w.rec.Events)
+	if again, err := w.srv.ApplyCrewTemplate(ctx, &wb.ApplyCrewTemplateRequest{CrewId: mine.Crew.ID, Template: "maker"}); err != nil || len(again.Bots) != 0 || len(w.rec.Events) != events {
+		t.Fatalf("on My work: %+v %v", again, err)
 	}
 }

@@ -175,6 +175,17 @@ describe("mock crew presets (P5.6)", () => {
     const again = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
     expect(again.bots).toEqual([]);
   });
+
+  it("offers the Maker workspace with the Concierge and the Analyst, and applies it once", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    const { templates } = await api.crews.listCrewTemplates({});
+    expect(templates.find((t) => t.name === "maker")).toMatchObject({ title: "Maker workspace", bots: ["concierge", "analyst"], defaultBot: "" });
+    const first = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "maker" });
+    expect(first.bots).toEqual(["concierge", "analyst"]);
+    const again = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "maker" });
+    expect(again.bots).toEqual([]);
+  });
 });
 
 describe("spend by bot (P0.7)", () => {

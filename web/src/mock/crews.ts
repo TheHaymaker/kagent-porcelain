@@ -74,6 +74,15 @@ export const CREW_TEMPLATES = [
     ifAlertSource: ["oncall-investigator"],
     defaultBot: "triage",
   },
+  {
+    name: "maker",
+    title: "Maker workspace",
+    description:
+      "A maker's own workspace. The Concierge turns what you want into a goal you start; the Analyst answers questions from data with read-only queries.",
+    bots: ["concierge", "analyst"],
+    ifAlertSource: [] as string[],
+    defaultBot: "",
+  },
 ];
 
 /** The bots each mock crew was given from a template (ApplyCrewTemplate). */
