@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Lock } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
@@ -34,14 +34,19 @@ export function SecretDialog({ open, crewId, crewName, replacing, suggestedName 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  // Each opening starts clean, and closing drops what was typed.
-  useEffect(() => {
+  // Each opening starts clean, and closing drops what was typed. This is
+  // done while rendering, not in an effect, so the dialog's first frame
+  // already has the suggested name rather than flashing empty fields.
+  const opening = open ? JSON.stringify([replacing?.name ?? null, replacing?.purpose ?? null, suggestedName, suggestedPurpose]) : "";
+  const [shownFor, setShownFor] = useState("");
+  if (opening !== shownFor) {
+    setShownFor(opening);
     setName(open ? (replacing?.name ?? suggestedName) : "");
     setPurpose(open ? (replacing?.purpose ?? suggestedPurpose) : "");
     setValue("");
     setError(undefined);
     setBusy(false);
-  }, [open, replacing, suggestedName, suggestedPurpose]);
+  }
 
   const nameOk = NAME.test(name);
   const ready = nameOk && value.trim() !== "" && !busy;
