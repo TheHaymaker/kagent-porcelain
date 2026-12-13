@@ -2368,6 +2368,27 @@ SQL
   return "${PIPESTATUS[0]}"
 }
 
+# phase_crews_allow_show (crews-allow-show) allows workbench-api
+# workbench_show in the Platform and E2E Test crews, through the server's
+# audited crew path (/app --add-crew-tools), so their bots can be granted
+# it (PR #61). It removes nothing and changes no other crew.
+phase_crews_allow_show() {
+  kubeconfig
+  deploy_hold
+  local pg ids spec="" id
+  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "kagent's database pod not found"
+  ids=$(kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' <<'SQL'
+select id from workbench.crew where slug in ('platform', 'e2e-test') and not archived order by slug;
+SQL
+)
+  [[ $(wc -w <<<"$ids") == 2 ]] || die "expected the platform and e2e-test crews, found: $ids"
+  for id in $ids; do spec+="${spec:+;}$id:workbench-api:workbench_show"; done
+  say "Allowing workbench_show in the Platform and E2E Test crews"
+  kubectl -n "$NAMESPACE" exec deploy/kagent-controller -- /app --add-crew-tools="$spec" 2>&1 | sed 's/^/  /'
+  return "${PIPESTATUS[0]}"
+}
+
 # phase_vertex_models lists what this project can call on Vertex AI, from
 # the model gateway's pod and with its identity: Gemini, Claude, partner and
 # open models, and image models, each with its Model Garden entry, the
@@ -3599,6 +3620,7 @@ case ${1:-} in
   crew-bots) phase_crew_bots ;;
   bots-show-grant-list) phase_bots_grant_show ;;
   bots-show-grant-apply) GRANT=apply phase_bots_grant_show ;;
+  crews-allow-show) phase_crews_allow_show ;;
   e2e-bot-refresh) phase_e2e_bots_refresh ;;
   e2e-ci-watcher-pause) phase_e2e_ci_watcher_status paused "stop the CI fix loop from closed merge requests until closed and merged ones are ignored" ;;
   e2e-ci-watcher-resume) phase_e2e_ci_watcher_status active "turned back on after the loop fix" ;;
