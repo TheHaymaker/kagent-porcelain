@@ -75,6 +75,8 @@ func TestRejects(t *testing.T) {
 		"bad binding":       `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Text","text":{"path":"no-slash"}}]}}]`,
 		"bad step state":    `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Progress","steps":[{"label":"x","state":"exploded"}]}]}}]`,
 		"empty":             `[]`,
+		"goal without id":   `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"GoalCard","title":"x"}]}}]`,
+		"goal start button": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"GoalCard","goalId":"g","start":true}]}}]`,
 		"board without id":  `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"BoardCard","title":"x"}]}}]`,
 		"board agent lanes": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"BoardCard","goalId":"g","lanes":[]}]}}]`,
 		"chart kind":        `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"pie","labels":["x"],"series":[{"name":"n","values":[1]}]}]}}]`,

@@ -96,10 +96,11 @@ Areas: `catalogue/catalog.json`, `server/internal/components/catalog.json`, `web
 ## Lane G: platform agents and skills
 Areas: `deploy/agents`, `agents/prompts`, `agents/skills/skills`, and the agent functions in up.sh.
 1. **P2.8:** deploy the Verifier from up.sh on the gateway ModelConfig (`verifier.yaml` still names `workbench-claude`).
-2. **P2.4:** the Concierge agent with its `shaping-a-goal` and `explaining-in-plain-words` skills. Depends on P0.3 for metering; it can start on the shared key.
-3. **P3.1:** the Analyst agent with read-only `bigquery-mcp` and the `building-reports` skill. Depends on P2.7 (lane F).
-4. **P2.16:** the Designer agent and its `designing-screens` skill. Depends on P2.4. **[B]** whether it also makes images (billed per image) or Figma files.
-5. **P2.9:** where Verifier screenshot evidence is stored. Touches `ledger`, `tools/internal/browser` and `api/work.go`. Depends on P2.8.
+2. **P2.26:** skills reach live agents: build and push the `builder-skills` image, pin its digest, and add the skills plugin to the deployed AgentTemplates (first check the default harness can mount it). Before P2.4, P3.1 and P2.16, which all ship skills. Also touches `.github/workflows/deploy.yaml`.
+3. **P2.4:** the Concierge agent with its `shaping-a-goal` and `explaining-in-plain-words` skills. Depends on P0.3 for metering; it can start on the shared key.
+4. **P3.1:** the Analyst agent with read-only `bigquery-mcp` and the `building-reports` skill. Depends on P2.7 (lane F).
+5. **P2.16:** the Designer agent and its `designing-screens` skill. Depends on P2.4. **[B]** whether it also makes images (billed per image) or Figma files.
+6. **P2.9:** where Verifier screenshot evidence is stored. Touches `ledger`, `tools/internal/browser` and `api/work.go`. Depends on P2.8.
 
 ## Lane H: crews and bots
 Areas: `server/internal/crew`, `bot`, `autocreate`, and the agents/bots seeds. Owns `crews.proto`.
