@@ -19,7 +19,7 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import {
   actorLabel,
@@ -46,8 +46,8 @@ export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardS
   const bots = useRpc(async (signal) => (await api.bots.listBots({ page: { pageSize: 200 } }, { signal })).bots, [], { enabled: hasBots });
   const botIds = useMemo(() => new Map((bots.data ?? []).map((b) => [b.name, b.id])), [bots.data]);
 
-  if (error && !board) return <ErrorBanner message={error} onRetry={reconnect} />;
-  if (loading && !board) return <Skeleton lines={4} />;
+  if (error && !board) return <ErrorState title="The board didn't load" message={error} onRetry={reconnect} />;
+  if (loading && !board) return <Skeleton shape="cards" count={3} label="Loading the board" />;
   if (!board || board.goals.length === 0) {
     return (
       <EmptyState icon={<ShieldCheck size={22} />} title="No work here yet">

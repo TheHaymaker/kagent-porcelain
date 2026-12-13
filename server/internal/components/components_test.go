@@ -77,6 +77,12 @@ func TestRejects(t *testing.T) {
 		"empty":             `[]`,
 		"goal without id":   `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"GoalCard","title":"x"}]}}]`,
 		"goal start button": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"GoalCard","goalId":"g","start":true}]}}]`,
+		"chart kind":        `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"pie","labels":["x"],"series":[{"name":"n","values":[1]}]}]}}]`,
+		"chart text value":  `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"bar","labels":["x"],"series":[{"name":"n","values":["1"]}]}]}}]`,
+		"chart 7 series":    `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"line","labels":[],"series":[{"name":"1","values":[]},{"name":"2","values":[]},{"name":"3","values":[]},{"name":"4","values":[]},{"name":"5","values":[]},{"name":"6","values":[]},{"name":"7","values":[]}]}]}}]`,
+		"series extra prop": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"bar","labels":["x"],"series":[{"name":"n","values":[1],"color":"red"}]}]}}]`,
+		"table rows string": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Table","columns":[{"key":"k","label":"K"}],"rows":"lots"}]}}]`,
+		"table column html": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Table","columns":[{"key":"k","label":"K","html":"<b>"}],"rows":[]}]}}]`,
 	}
 	for name, c := range cases {
 		if _, err := v.Validate(parse(t, c)); err == nil {
@@ -93,5 +99,16 @@ func TestAcceptsBindingAndStampsVersion(t *testing.T) {
 	}
 	if b.SurfaceID != "s" || b.Messages[0]["version"] != Version {
 		t.Fatalf("%+v", b)
+	}
+}
+
+func TestAcceptsTableAndChartWithBindings(t *testing.T) {
+	v, _ := NewValidator()
+	_, err := v.Validate(parse(t, `[{"updateComponents":{"surfaceId":"s","components":[
+		{"id":"root","component":"Column","children":["t","c"]},
+		{"id":"t","component":"Table","columns":[{"key":"k","label":"K","format":"cents"}],"rows":[]},
+		{"id":"c","component":"Chart","kind":"line","labels":{"path":"/days"},"series":[{"name":"Spend","values":{"path":"/spend"}}],"format":"cents"}]}}]`))
+	if err != nil {
+		t.Fatal(err)
 	}
 }

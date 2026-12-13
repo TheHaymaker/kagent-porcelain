@@ -3,6 +3,7 @@
  * catalogue's components; anything else becomes a quiet fallback. Every string
  * is rendered as text, links must be https, and domain components
  * (ApprovalCard, AppCard, GoalCard) read their truth from the server, never the agent.
+ * Table and Chart live in DataViews.tsx.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
@@ -16,6 +17,7 @@ import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, safeHttpsUrl } fr
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
+import { ChartView, readColumns, readRows, readSeries, TableView } from "./DataViews";
 import { GoalCardView } from "./GoalCard";
 import { Markdown } from "./markdown";
 import { getAt } from "./pointer";
@@ -36,6 +38,8 @@ export const CATALOG_COMPONENTS = [
   "AppCard",
   "CostSummary",
   "GoalCard",
+  "Table",
+  "Chart",
 ] as const;
 
 export interface ActionEvent {
@@ -199,6 +203,28 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
     case "GoalCard":
       if (typeof c.goalId !== "string" || c.goalId === "") return <Fallback reason="A goal card is missing its goal." />;
       return <GoalCardView goalId={c.goalId} title={resolveString(c.title, dm)} summary={resolveString(c.summary, dm)} />;
+    case "Table":
+      return (
+        <TableView
+          title={resolveString(c.title, dm)}
+          columns={readColumns(c.columns)}
+          rows={readRows(resolveDynamic(c.rows, dm))}
+          emptyText={typeof c.emptyText === "string" ? c.emptyText : undefined}
+        />
+      );
+    case "Chart": {
+      const labels = resolveDynamic(c.labels, dm);
+      return (
+        <ChartView
+          title={resolveString(c.title, dm)}
+          kind={oneOf(c.kind, ["bar", "line"], "bar")}
+          labels={Array.isArray(labels) ? labels.slice(0, 120).map((l) => (typeof l === "string" || typeof l === "number" ? String(l) : "")) : []}
+          series={readSeries(c.series, (v) => resolveDynamic(v, dm))}
+          format={oneOf(c.format, ["number", "cents", "percent"], "number")}
+          emptyText={typeof c.emptyText === "string" ? c.emptyText : undefined}
+        />
+      );
+    }
     default:
       return <Fallback reason={`This part of the reply (“${String(c.component).slice(0, 40)}”) can't be shown here.`} />;
   }

@@ -13,7 +13,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 
 const KINDS = [LibraryEntryKind.AGENT, LibraryEntryKind.SKILL, LibraryEntryKind.MCP_SERVER, LibraryEntryKind.WORKFLOW, LibraryEntryKind.APP_VIEW];
 const SCOPES = [LibraryScope.PERSONAL, LibraryScope.CREW, LibraryScope.ORGANISATION];
@@ -95,20 +95,27 @@ export function LibraryPage() {
           <input id="library-search" className="input" type="search" placeholder="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
-      {entries.error && <ErrorBanner message={entries.error} onRetry={entries.reload} />}
-      {entries.loading && !entries.data && <Skeleton lines={6} />}
-      {entries.data && entries.data.length === 0 && (
-        <EmptyState icon={<BookOpen size={22} />} title={query ? "Nothing matches" : "Nothing here yet"}>
-          {query ? "Try a different search, or another kind or scope." : "Add an entry, or wait for lessons to be drafted into skills."}
-        </EmptyState>
-      )}
-      <ul className="card-grid">
-        {entries.data?.map((e) => (
-          <li key={e.id}>
-            <EntryTile entry={e} crewName={crewNames.get(e.scopeId)} />
-          </li>
-        ))}
-      </ul>
+      <States
+        rpc={entries}
+        loading={<Skeleton shape="cards" count={4} label="Loading the Library" />}
+        errorTitle="The Library didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={
+          <EmptyState icon={<BookOpen size={22} />} title={query ? "Nothing matches" : "Nothing here yet"}>
+            {query ? "Try a different search, or another kind or scope." : "Add an entry, or wait for lessons to be drafted into skills."}
+          </EmptyState>
+        }
+      >
+        {(items) => (
+          <ul className="card-grid">
+            {items.map((e) => (
+              <li key={e.id}>
+                <EntryTile entry={e} crewName={crewNames.get(e.scopeId)} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </States>
       <CreateEntryDialog open={createOpen} onClose={() => setCreateOpen(false)} crews={crews.data ?? []} />
     </div>
   );

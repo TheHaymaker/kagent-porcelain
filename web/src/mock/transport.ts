@@ -6,7 +6,7 @@
  */
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from "@connectrpc/connect";
 import { A2AService, MessageSchema, Role, StreamResponseSchema, TaskState } from "@/gen/a2a_pb";
 import { SessionService } from "@/gen/kagent/api/v1/sessions_pb";
 import { CheckpointService, CheckpointState } from "@/gen/kagent/api/v1/checkpoints_pb";
@@ -45,7 +45,7 @@ function textOf(message: { parts: { content: { case?: string; value?: unknown } 
     .join("");
 }
 
-export function createMockTransport(world: World = mockWorld()): Transport {
+export function createMockTransport(world: World = mockWorld(), options: { interceptors?: Interceptor[] } = {}): Transport {
   // SearchService asks the other services, through this same transport.
   const self: Transport = createRouterTransport((router) => {
     const { service } = router;
@@ -645,6 +645,6 @@ export function createMockTransport(world: World = mockWorld()): Transport {
     serveIntegrations(router, world);
     serveReadiness(router, world);
     serveSearch(router, () => self);
-  });
+  }, { transport: { interceptors: options.interceptors ?? [] } });
   return self;
 }

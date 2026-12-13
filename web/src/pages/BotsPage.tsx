@@ -12,7 +12,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { NewBotDialog } from "@/bots/NewBotDialog";
 import { BOT_STATUS_LABEL, BOT_STATUS_TONE } from "@/work/logic";
@@ -76,48 +76,53 @@ export function BotsPage() {
           <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only bots I own
         </label>
       </div>
-      {bots.error && <ErrorBanner message={bots.error} onRetry={bots.reload} />}
-      {bots.loading && !bots.data && <Skeleton lines={5} />}
-      {bots.data && bots.data.length === 0 && (
-        <EmptyState icon={<BotIcon size={22} />} title="No bots match">
-          Make one from a template, import an exported definition, or change the filters.
-        </EmptyState>
-      )}
-      {bots.data && bots.data.length > 0 && (
-        <div className="table-wrap">
-          <table className="table bots-table">
-            <thead>
-              <tr>
-                <th scope="col">Bot</th>
-                <th scope="col">Status</th>
-                <th scope="col">Crew</th>
-                <th scope="col">Last heartbeat</th>
-                <th scope="col">Last run</th>
-                <th scope="col">Owner</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bots.data.map((b) => (
-                <tr key={b.id}>
-                  <td>
-                    <Link to={`/bots/${b.id}`} className="table-title">
-                      {b.spec?.displayName || b.name}
-                    </Link>
-                    <span className="muted small table-sub">{b.spec?.goal}</span>
-                  </td>
-                  <td>
-                    <Badge tone={BOT_STATUS_TONE[b.status]}>{BOT_STATUS_LABEL[b.status]}</Badge>
-                  </td>
-                  <td>{b.crewId ? crewName(b.crewId) : <span className="muted">—</span>}</td>
-                  <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "No heartbeat"}</span>}</td>
-                  <td>{b.lastRunAt ? relativeTime(b.lastRunAt) : <span className="muted">Never</span>}</td>
-                  <td>{personName(b.owner)}</td>
+      <States
+        rpc={bots}
+        loading={<Skeleton shape="rows" count={5} label="Loading bots" />}
+        errorTitle="Bots didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={
+          <EmptyState icon={<BotIcon size={22} />} title="No bots match">
+            Make one from a template, import an exported definition, or change the filters.
+          </EmptyState>
+        }
+      >
+        {(items) => (
+          <div className="table-wrap">
+            <table className="table bots-table">
+              <thead>
+                <tr>
+                  <th scope="col">Bot</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Crew</th>
+                  <th scope="col">Last heartbeat</th>
+                  <th scope="col">Last run</th>
+                  <th scope="col">Owner</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {items.map((b) => (
+                  <tr key={b.id}>
+                    <td>
+                      <Link to={`/bots/${b.id}`} className="table-title">
+                        {b.spec?.displayName || b.name}
+                      </Link>
+                      <span className="muted small table-sub">{b.spec?.goal}</span>
+                    </td>
+                    <td>
+                      <Badge tone={BOT_STATUS_TONE[b.status]}>{BOT_STATUS_LABEL[b.status]}</Badge>
+                    </td>
+                    <td>{b.crewId ? crewName(b.crewId) : <span className="muted">—</span>}</td>
+                    <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "No heartbeat"}</span>}</td>
+                    <td>{b.lastRunAt ? relativeTime(b.lastRunAt) : <span className="muted">Never</span>}</td>
+                    <td>{personName(b.owner)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </States>
       <NewBotDialog open={newOpen} onClose={() => setNewOpen(false)} crews={crews.data ?? []} />
       <ImportBotDialog open={importOpen} onClose={() => setImportOpen(false)} crews={crews.data ?? []} />
     </div>

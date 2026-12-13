@@ -17,7 +17,7 @@ import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, Skeleton, States } from "@/ui/States";
 import {
   decidingBot,
   handoffComment,
@@ -359,45 +359,51 @@ export function WorkItemsPage() {
             </Button>
           </div>
         </details>
-        {listed.error && <ErrorBanner message={listed.error} onRetry={listed.reload} />}
-        {listed.loading && !items && <Skeleton lines={6} />}
-        {items && shown.length === 0 && (
-          <EmptyState icon={<Inbox size={22} />} title={items.length === 0 ? "No work items match" : "Nothing here"}>
-            {items.length === 0 ? (
-              <>
-                Try another filter. Items show up here as soon as a source sends them. To try the path without a real source, use <strong>Send a sample item</strong>{" "}
-                under More filters, or <strong>Send a sample event</strong> on an integration's page.
-              </>
-            ) : (
-              "No item is in this state. Choose All to see the rest."
-            )}
-          </EmptyState>
-        )}
-        {shown.length > 0 && (
-          <ul className="inbox-list" aria-label="Work items">
-            {shown.map((w) => (
-              <InboxRow
-                key={w.id}
-                item={w}
-                reason={reasonLine(w, latest.get(w.id), handoffs.get(w.id), label)}
-                label={label}
-                selectable={maintains(w.crewId)}
-                selected={selected.has(w.id)}
-                onToggle={() => toggle(w.id)}
-                member={member(w.crewId)}
-                rowBot={rowBot(w, integrations.data ?? [], allBots)}
-                progress={progressOf(w, runs.data ?? [])?.summary}
-                botId={botOf(w.bot, w.crewId)?.id}
-                crewName={manyCrews && w.crewId ? crewName(w.crewId) : ""}
-                busy={busy}
-                onStart={(name) => void act(`start:${w.id}`, () => api.workItems.startWorkItem({ id: w.id, bot: name }), `${label(name)} started on “${w.title || w.externalId}”.`)}
-                onAssign={(name) => void act(`assign:${w.id}`, () => api.workItems.assignWorkItem({ id: w.id, bot: name }), `Assigned to ${label(name)}; start it when you are ready.`)}
-                onIgnore={() => ignoreOne(w)}
-                onUndo={() => void act(`undo:${w.id}`, () => api.workItems.undoIgnoreWorkItem({ id: w.id }), "Taken back: it waits for a person.")}
-              />
-            ))}
-          </ul>
-        )}
+        {/* Filters change what is shown without a reload, so emptiness is of the shown rows. */}
+        <States
+          rpc={listed}
+          loading={<Skeleton shape="rows" count={6} label="Loading work items" />}
+          errorTitle="Work items didn't load"
+          isEmpty={() => shown.length === 0}
+          empty={
+            <EmptyState icon={<Inbox size={22} />} title={!items?.length ? "No work items match" : "Nothing here"}>
+              {!items?.length ? (
+                <>
+                  Try another filter. Items show up here as soon as a source sends them. To try the path without a real source, use <strong>Send a sample item</strong>{" "}
+                  under More filters, or <strong>Send a sample event</strong> on an integration's page.
+                </>
+              ) : (
+                "No item is in this state. Choose All to see the rest."
+              )}
+            </EmptyState>
+          }
+        >
+          {() => (
+            <ul className="inbox-list" aria-label="Work items">
+              {shown.map((w) => (
+                <InboxRow
+                  key={w.id}
+                  item={w}
+                  reason={reasonLine(w, latest.get(w.id), handoffs.get(w.id), label)}
+                  label={label}
+                  selectable={maintains(w.crewId)}
+                  selected={selected.has(w.id)}
+                  onToggle={() => toggle(w.id)}
+                  member={member(w.crewId)}
+                  rowBot={rowBot(w, integrations.data ?? [], allBots)}
+                  progress={progressOf(w, runs.data ?? [])?.summary}
+                  botId={botOf(w.bot, w.crewId)?.id}
+                  crewName={manyCrews && w.crewId ? crewName(w.crewId) : ""}
+                  busy={busy}
+                  onStart={(name) => void act(`start:${w.id}`, () => api.workItems.startWorkItem({ id: w.id, bot: name }), `${label(name)} started on “${w.title || w.externalId}”.`)}
+                  onAssign={(name) => void act(`assign:${w.id}`, () => api.workItems.assignWorkItem({ id: w.id, bot: name }), `Assigned to ${label(name)}; start it when you are ready.`)}
+                  onIgnore={() => ignoreOne(w)}
+                  onUndo={() => void act(`undo:${w.id}`, () => api.workItems.undoIgnoreWorkItem({ id: w.id }), "Taken back: it waits for a person.")}
+                />
+              ))}
+            </ul>
+          )}
+        </States>
       </div>
 
       <TriageCommentPreview

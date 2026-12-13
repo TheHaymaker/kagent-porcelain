@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -109,12 +110,12 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(v.Components()); n != 13 {
+	if n := len(v.Components()); n != 15 {
 		t.Fatalf("the catalogue has %d components; update the Teams mapping and this test", n)
 	}
 	s := messaging.NewSurface("s")
 	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
-		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "goal", "cost"}},
+		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "goal", "cost", "table", "chart"}},
 		map[string]any{"id": "text", "component": "Text", "text": "hi"},
 		map[string]any{"id": "row", "component": "Row", "children": []any{"text"}},
 		map[string]any{"id": "card", "component": "Card", "child": "text"},
@@ -127,12 +128,14 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 		map[string]any{"id": "app", "component": "AppCard", "appId": "app_1"},
 		map[string]any{"id": "goal", "component": "GoalCard", "goalId": "g_1"},
 		map[string]any{"id": "cost", "component": "CostSummary", "totalCents": 5.0},
+		map[string]any{"id": "table", "component": "Table", "columns": []any{map[string]any{"key": "k", "label": "K"}}, "rows": []any{map[string]any{"k": "v"}}},
+		map[string]any{"id": "chart", "component": "Chart", "kind": "bar", "labels": []any{"a"}, "series": []any{map[string]any{"name": "n", "values": []any{1.0}}}},
 	}}})
 	out, _ := Renderer{}.Render(messaging.OutboundUpdate{Kind: messaging.UpdateSurface, Surface: s})
 	if strings.Contains(string(out), "is shown in Workbench") {
 		t.Fatalf("a catalogue component fell back to text: %s", out)
 	}
-	for _, want := range []string{`"ColumnSet"`, `"Action.OpenUrl"`, `"Action.Submit"`, `"FactSet"`, `"separator":true`} {
+	for _, want := range []string{`"ColumnSet"`, `"Action.OpenUrl"`, `"Action.Submit"`, `"FactSet"`, `"separator":true`, `"TableRow"`} {
 		if !strings.Contains(string(out), want) {
 			t.Fatalf("missing %s in %s", want, out)
 		}
@@ -142,10 +145,10 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 func TestUnknownComponentFallsBackToText(t *testing.T) {
 	s := messaging.NewSurface("s")
 	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
-		map[string]any{"id": "root", "component": "Chart", "title": "Latency", "series": map[string]any{"path": "/x"}},
+		map[string]any{"id": "root", "component": "Map", "title": "Latency", "series": map[string]any{"path": "/x"}},
 	}}})
 	out, _ := Renderer{}.Render(messaging.OutboundUpdate{Kind: messaging.UpdateSurface, Surface: s})
-	if !strings.Contains(string(out), "Latency") || !strings.Contains(string(out), "(Chart is shown in Workbench)") {
+	if !strings.Contains(string(out), "Latency") || !strings.Contains(string(out), "(Map is shown in Workbench)") {
 		t.Fatalf("%s", out)
 	}
 }
@@ -169,5 +172,35 @@ func TestLongTextIsClipped(t *testing.T) {
 	out, _ := Renderer{}.Render(messaging.OutboundUpdate{Kind: messaging.UpdateText, Text: strings.Repeat("a", maxText+10)})
 	if len(out) > maxText+200 {
 		t.Fatalf("not clipped: %d", len(out))
+	}
+}
+
+// A long table is cut to maxTableRows with a note; an empty one says so.
+func TestTableAndChartCards(t *testing.T) {
+	rows := []any{}
+	labels := []any{}
+	values := []any{}
+	for i := range 30 {
+		rows = append(rows, map[string]any{"n": float64(i), "c": 1234.0})
+		labels = append(labels, fmt.Sprint("d", i))
+		values = append(values, float64(i)*100)
+	}
+	s := messaging.NewSurface("s")
+	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
+		map[string]any{"id": "root", "component": "Column", "children": []any{"long", "empty", "chart"}},
+		map[string]any{"id": "long", "component": "Table", "columns": []any{map[string]any{"key": "n", "label": "N"}, map[string]any{"key": "c", "label": "Cost", "format": "cents"}}, "rows": map[string]any{"path": "/rows"}},
+		map[string]any{"id": "empty", "component": "Table", "columns": []any{map[string]any{"key": "n", "label": "N"}}, "rows": []any{}, "emptyText": "No tickets."},
+		map[string]any{"id": "chart", "component": "Chart", "kind": "line", "labels": labels, "series": []any{map[string]any{"name": "Spend", "values": values}}, "format": "cents"},
+	}}})
+	s.Apply(map[string]any{"updateDataModel": map[string]any{"surfaceId": "s", "path": "/rows", "value": rows}})
+	out, _ := Renderer{}.Render(messaging.OutboundUpdate{Kind: messaging.UpdateSurface, Surface: s})
+	got := string(out)
+	for _, want := range []string{"$12.34", "… and 10 more rows in Workbench", "No tickets.", "Spend", "$19.00"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %s", want, got)
+		}
+	}
+	if strings.Contains(got, "$20.00") {
+		t.Fatalf("rows past the limit were drawn: %s", got)
 	}
 }

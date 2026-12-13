@@ -7,7 +7,7 @@ import { EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 
 export function AppsPage() {
@@ -40,20 +40,27 @@ export function AppsPage() {
         </div>
       </div>
       <div id="apps-panel" role="tabpanel" aria-labelledby={`apps-tab-${scope}`}>
-        {apps.error && <ErrorBanner message={apps.error} onRetry={apps.reload} />}
-        {apps.loading && !apps.data && <Skeleton lines={6} />}
-        {apps.data && apps.data.length === 0 && (
-          <EmptyState icon={<AppWindow size={22} />} title={query ? "No apps match" : "No apps yet"}>
-            {query ? "Try a different search." : "Start a conversation on the home page to build one."}
-          </EmptyState>
-        )}
-        <ul className="card-grid">
-          {apps.data?.map((app) => (
-            <li key={app.id}>
-              <AppTile app={app} />
-            </li>
-          ))}
-        </ul>
+        <States
+          rpc={apps}
+          loading={<Skeleton shape="cards" count={4} label="Loading apps" />}
+          errorTitle="Apps didn't load"
+          isEmpty={(list) => list.length === 0}
+          empty={
+            <EmptyState icon={<AppWindow size={22} />} title={query ? "No apps match" : "No apps yet"}>
+              {query ? "Try a different search." : "Start a conversation on the home page to build one."}
+            </EmptyState>
+          }
+        >
+          {(list) => (
+            <ul className="card-grid">
+              {list.map((app) => (
+                <li key={app.id}>
+                  <AppTile app={app} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </States>
       </div>
     </div>
   );
