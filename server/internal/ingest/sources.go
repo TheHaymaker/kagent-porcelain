@@ -27,6 +27,9 @@ type gitlabProject struct {
 type gitlabUser struct {
 	Username string `json:"username"`
 	Name     string `json:"name"`
+	// Email is the user's public email, when GitLab sends one (it redacts
+	// it on most instances).
+	Email string `json:"email"`
 }
 
 func parseGitLab(body []byte, now time.Time) ([]WorkItem, error) {
@@ -335,6 +338,12 @@ func parseGitLabNote(body []byte, now time.Time) ([]WorkItem, error) {
 		}
 	}
 	setBotBranch(w.ReplyTo, mr.SourceBranch)
+	if state == StateComment && IsReviewPanelCommand(a.Note) {
+		w.ReplyTo[ReplyCommand] = CommandReviewPanel
+		if e := strings.TrimSpace(n.User.Email); strings.Contains(e, "@") && !strings.Contains(e, "REDACTED") {
+			w.ReplyTo[ReplyAuthorEmail] = e
+		}
+	}
 	return []WorkItem{w}, nil
 }
 

@@ -944,6 +944,490 @@ func (x *GetWorkItemResponse) GetSessions() []*WorkItemSession {
 	return nil
 }
 
+type GetReviewPanelRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A merge request's work item, or a comment on one.
+	WorkItemId    string `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReviewPanelRequest) Reset() {
+	*x = GetReviewPanelRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReviewPanelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReviewPanelRequest) ProtoMessage() {}
+
+func (x *GetReviewPanelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReviewPanelRequest.ProtoReflect.Descriptor instead.
+func (*GetReviewPanelRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GetReviewPanelRequest) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+type GetReviewPanelResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Offer *ReviewPanelOffer      `protobuf:"bytes,1,opt,name=offer,proto3" json:"offer,omitempty"`
+	// The panels asked for on the merge request, newest first.
+	Runs          []*ReviewPanelRun `protobuf:"bytes,2,rep,name=runs,proto3" json:"runs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReviewPanelResponse) Reset() {
+	*x = GetReviewPanelResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReviewPanelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReviewPanelResponse) ProtoMessage() {}
+
+func (x *GetReviewPanelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReviewPanelResponse.ProtoReflect.Descriptor instead.
+func (*GetReviewPanelResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetReviewPanelResponse) GetOffer() *ReviewPanelOffer {
+	if x != nil {
+		return x.Offer
+	}
+	return nil
+}
+
+func (x *GetReviewPanelResponse) GetRuns() []*ReviewPanelRun {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
+// Whether the caller can ask the Review panel, and what it would run.
+type ReviewPanelOffer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The item is a merge request, or a comment on one.
+	Applies bool `protobuf:"varint,1,opt,name=applies,proto3" json:"applies,omitempty"`
+	// The caller may ask now: in the crew, and the crew can run the panel.
+	CanAsk bool `protobuf:"varint,2,opt,name=can_ask,json=canAsk,proto3" json:"can_ask,omitempty"`
+	// Why the caller cannot ask, when can_ask is false.
+	Unavailable string             `protobuf:"bytes,3,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
+	Seats       []*ReviewPanelSeat `protobuf:"bytes,4,rep,name=seats,proto3" json:"seats,omitempty"`
+	// The rough cost of every pass, from the crew's past panels or a default.
+	EstimateMicros int64 `protobuf:"varint,5,opt,name=estimate_micros,json=estimateMicros,proto3" json:"estimate_micros,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ReviewPanelOffer) Reset() {
+	*x = ReviewPanelOffer{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewPanelOffer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewPanelOffer) ProtoMessage() {}
+
+func (x *ReviewPanelOffer) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewPanelOffer.ProtoReflect.Descriptor instead.
+func (*ReviewPanelOffer) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ReviewPanelOffer) GetApplies() bool {
+	if x != nil {
+		return x.Applies
+	}
+	return false
+}
+
+func (x *ReviewPanelOffer) GetCanAsk() bool {
+	if x != nil {
+		return x.CanAsk
+	}
+	return false
+}
+
+func (x *ReviewPanelOffer) GetUnavailable() string {
+	if x != nil {
+		return x.Unavailable
+	}
+	return ""
+}
+
+func (x *ReviewPanelOffer) GetSeats() []*ReviewPanelSeat {
+	if x != nil {
+		return x.Seats
+	}
+	return nil
+}
+
+func (x *ReviewPanelOffer) GetEstimateMicros() int64 {
+	if x != nil {
+		return x.EstimateMicros
+	}
+	return 0
+}
+
+// One bot of the Review panel.
+type ReviewPanelSeat struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Bot         string                 `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	// The gateway model it runs on.
+	Model string `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	// The third pass that checks the reviewers' findings.
+	Checker       bool `protobuf:"varint,4,opt,name=checker,proto3" json:"checker,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewPanelSeat) Reset() {
+	*x = ReviewPanelSeat{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewPanelSeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewPanelSeat) ProtoMessage() {}
+
+func (x *ReviewPanelSeat) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewPanelSeat.ProtoReflect.Descriptor instead.
+func (*ReviewPanelSeat) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReviewPanelSeat) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+func (x *ReviewPanelSeat) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ReviewPanelSeat) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ReviewPanelSeat) GetChecker() bool {
+	if x != nil {
+		return x.Checker
+	}
+	return false
+}
+
+// One request for the Review panel.
+type ReviewPanelRun struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The work goal whose tasks are its reviews.
+	GoalId string `protobuf:"bytes,2,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	// running, posted or failed.
+	Status string `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
+	// workbench or comment.
+	Via             string                 `protobuf:"bytes,4,opt,name=via,proto3" json:"via,omitempty"`
+	RequestedBy     string                 `protobuf:"bytes,5,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
+	RequestedByName string                 `protobuf:"bytes,6,opt,name=requested_by_name,json=requestedByName,proto3" json:"requested_by_name,omitempty"`
+	CreatedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	FinishedAt      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// Why it failed.
+	Detail string `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
+	// The comment it posted on the merge request.
+	Comment        string   `protobuf:"bytes,10,opt,name=comment,proto3" json:"comment,omitempty"`
+	EstimateMicros int64    `protobuf:"varint,11,opt,name=estimate_micros,json=estimateMicros,proto3" json:"estimate_micros,omitempty"`
+	Reviewers      []string `protobuf:"bytes,12,rep,name=reviewers,proto3" json:"reviewers,omitempty"`
+	Checker        string   `protobuf:"bytes,13,opt,name=checker,proto3" json:"checker,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ReviewPanelRun) Reset() {
+	*x = ReviewPanelRun{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewPanelRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewPanelRun) ProtoMessage() {}
+
+func (x *ReviewPanelRun) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewPanelRun.ProtoReflect.Descriptor instead.
+func (*ReviewPanelRun) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReviewPanelRun) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetVia() string {
+	if x != nil {
+		return x.Via
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetRequestedBy() string {
+	if x != nil {
+		return x.RequestedBy
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetRequestedByName() string {
+	if x != nil {
+		return x.RequestedByName
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *ReviewPanelRun) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *ReviewPanelRun) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetComment() string {
+	if x != nil {
+		return x.Comment
+	}
+	return ""
+}
+
+func (x *ReviewPanelRun) GetEstimateMicros() int64 {
+	if x != nil {
+		return x.EstimateMicros
+	}
+	return 0
+}
+
+func (x *ReviewPanelRun) GetReviewers() []string {
+	if x != nil {
+		return x.Reviewers
+	}
+	return nil
+}
+
+func (x *ReviewPanelRun) GetChecker() string {
+	if x != nil {
+		return x.Checker
+	}
+	return ""
+}
+
+type AskReviewPanelRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkItemId    string                 `protobuf:"bytes,1,opt,name=work_item_id,json=workItemId,proto3" json:"work_item_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AskReviewPanelRequest) Reset() {
+	*x = AskReviewPanelRequest{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AskReviewPanelRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AskReviewPanelRequest) ProtoMessage() {}
+
+func (x *AskReviewPanelRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AskReviewPanelRequest.ProtoReflect.Descriptor instead.
+func (*AskReviewPanelRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *AskReviewPanelRequest) GetWorkItemId() string {
+	if x != nil {
+		return x.WorkItemId
+	}
+	return ""
+}
+
+type AskReviewPanelResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Run           *ReviewPanelRun        `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AskReviewPanelResponse) Reset() {
+	*x = AskReviewPanelResponse{}
+	mi := &file_workbench_v1_ingest_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AskReviewPanelResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AskReviewPanelResponse) ProtoMessage() {}
+
+func (x *AskReviewPanelResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_ingest_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AskReviewPanelResponse.ProtoReflect.Descriptor instead.
+func (*AskReviewPanelResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *AskReviewPanelResponse) GetRun() *ReviewPanelRun {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
 // A bot handing a work item on to another bot, or leaving it for a person
 // (ADR 0020 section 8).
 type SessionHandoff struct {
@@ -975,7 +1459,7 @@ type SessionHandoff struct {
 
 func (x *SessionHandoff) Reset() {
 	*x = SessionHandoff{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[8]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -987,7 +1471,7 @@ func (x *SessionHandoff) String() string {
 func (*SessionHandoff) ProtoMessage() {}
 
 func (x *SessionHandoff) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[8]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1000,7 +1484,7 @@ func (x *SessionHandoff) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionHandoff.ProtoReflect.Descriptor instead.
 func (*SessionHandoff) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{8}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SessionHandoff) GetFromBot() string {
@@ -1112,7 +1596,7 @@ type WorkItemSession struct {
 
 func (x *WorkItemSession) Reset() {
 	*x = WorkItemSession{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[9]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1124,7 +1608,7 @@ func (x *WorkItemSession) String() string {
 func (*WorkItemSession) ProtoMessage() {}
 
 func (x *WorkItemSession) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[9]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1137,7 +1621,7 @@ func (x *WorkItemSession) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkItemSession.ProtoReflect.Descriptor instead.
 func (*WorkItemSession) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{9}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WorkItemSession) GetBot() string {
@@ -1219,7 +1703,7 @@ type GetSessionHandoffsRequest struct {
 
 func (x *GetSessionHandoffsRequest) Reset() {
 	*x = GetSessionHandoffsRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[10]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1231,7 +1715,7 @@ func (x *GetSessionHandoffsRequest) String() string {
 func (*GetSessionHandoffsRequest) ProtoMessage() {}
 
 func (x *GetSessionHandoffsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[10]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1244,7 +1728,7 @@ func (x *GetSessionHandoffsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionHandoffsRequest.ProtoReflect.Descriptor instead.
 func (*GetSessionHandoffsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetSessionHandoffsRequest) GetSessionId() string {
@@ -1273,7 +1757,7 @@ type GetSessionHandoffsResponse struct {
 
 func (x *GetSessionHandoffsResponse) Reset() {
 	*x = GetSessionHandoffsResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[11]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1285,7 +1769,7 @@ func (x *GetSessionHandoffsResponse) String() string {
 func (*GetSessionHandoffsResponse) ProtoMessage() {}
 
 func (x *GetSessionHandoffsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[11]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1298,7 +1782,7 @@ func (x *GetSessionHandoffsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSessionHandoffsResponse.ProtoReflect.Descriptor instead.
 func (*GetSessionHandoffsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetSessionHandoffsResponse) GetWorkItemId() string {
@@ -1341,7 +1825,7 @@ type ListRoutingDecisionsRequest struct {
 
 func (x *ListRoutingDecisionsRequest) Reset() {
 	*x = ListRoutingDecisionsRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[12]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1353,7 +1837,7 @@ func (x *ListRoutingDecisionsRequest) String() string {
 func (*ListRoutingDecisionsRequest) ProtoMessage() {}
 
 func (x *ListRoutingDecisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[12]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1366,7 +1850,7 @@ func (x *ListRoutingDecisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutingDecisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListRoutingDecisionsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListRoutingDecisionsRequest) GetWorkItemId() string {
@@ -1407,7 +1891,7 @@ type ListRoutingDecisionsResponse struct {
 
 func (x *ListRoutingDecisionsResponse) Reset() {
 	*x = ListRoutingDecisionsResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[13]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1903,7 @@ func (x *ListRoutingDecisionsResponse) String() string {
 func (*ListRoutingDecisionsResponse) ProtoMessage() {}
 
 func (x *ListRoutingDecisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[13]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1916,7 @@ func (x *ListRoutingDecisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRoutingDecisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListRoutingDecisionsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{13}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListRoutingDecisionsResponse) GetDecisions() []*RoutingDecision {
@@ -1458,7 +1942,7 @@ type ReplayWorkItemRequest struct {
 
 func (x *ReplayWorkItemRequest) Reset() {
 	*x = ReplayWorkItemRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[14]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1470,7 +1954,7 @@ func (x *ReplayWorkItemRequest) String() string {
 func (*ReplayWorkItemRequest) ProtoMessage() {}
 
 func (x *ReplayWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[14]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1483,7 +1967,7 @@ func (x *ReplayWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*ReplayWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{14}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReplayWorkItemRequest) GetId() string {
@@ -1502,7 +1986,7 @@ type ReplayWorkItemResponse struct {
 
 func (x *ReplayWorkItemResponse) Reset() {
 	*x = ReplayWorkItemResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[15]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1514,7 +1998,7 @@ func (x *ReplayWorkItemResponse) String() string {
 func (*ReplayWorkItemResponse) ProtoMessage() {}
 
 func (x *ReplayWorkItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[15]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1527,7 +2011,7 @@ func (x *ReplayWorkItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayWorkItemResponse.ProtoReflect.Descriptor instead.
 func (*ReplayWorkItemResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{15}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReplayWorkItemResponse) GetItem() *WorkItem {
@@ -1548,7 +2032,7 @@ type StartWorkItemRequest struct {
 
 func (x *StartWorkItemRequest) Reset() {
 	*x = StartWorkItemRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[16]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1560,7 +2044,7 @@ func (x *StartWorkItemRequest) String() string {
 func (*StartWorkItemRequest) ProtoMessage() {}
 
 func (x *StartWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[16]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1573,7 +2057,7 @@ func (x *StartWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*StartWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{16}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *StartWorkItemRequest) GetId() string {
@@ -1599,7 +2083,7 @@ type StartWorkItemResponse struct {
 
 func (x *StartWorkItemResponse) Reset() {
 	*x = StartWorkItemResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[17]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1611,7 +2095,7 @@ func (x *StartWorkItemResponse) String() string {
 func (*StartWorkItemResponse) ProtoMessage() {}
 
 func (x *StartWorkItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[17]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1624,7 +2108,7 @@ func (x *StartWorkItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWorkItemResponse.ProtoReflect.Descriptor instead.
 func (*StartWorkItemResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{17}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *StartWorkItemResponse) GetItem() *WorkItem {
@@ -1644,7 +2128,7 @@ type AssignWorkItemRequest struct {
 
 func (x *AssignWorkItemRequest) Reset() {
 	*x = AssignWorkItemRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[18]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1656,7 +2140,7 @@ func (x *AssignWorkItemRequest) String() string {
 func (*AssignWorkItemRequest) ProtoMessage() {}
 
 func (x *AssignWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[18]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1669,7 +2153,7 @@ func (x *AssignWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*AssignWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{18}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AssignWorkItemRequest) GetId() string {
@@ -1695,7 +2179,7 @@ type AssignWorkItemResponse struct {
 
 func (x *AssignWorkItemResponse) Reset() {
 	*x = AssignWorkItemResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[19]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1707,7 +2191,7 @@ func (x *AssignWorkItemResponse) String() string {
 func (*AssignWorkItemResponse) ProtoMessage() {}
 
 func (x *AssignWorkItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[19]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1720,7 +2204,7 @@ func (x *AssignWorkItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignWorkItemResponse.ProtoReflect.Descriptor instead.
 func (*AssignWorkItemResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{19}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AssignWorkItemResponse) GetItem() *WorkItem {
@@ -1741,7 +2225,7 @@ type IgnoreWorkItemRequest struct {
 
 func (x *IgnoreWorkItemRequest) Reset() {
 	*x = IgnoreWorkItemRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[20]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1753,7 +2237,7 @@ func (x *IgnoreWorkItemRequest) String() string {
 func (*IgnoreWorkItemRequest) ProtoMessage() {}
 
 func (x *IgnoreWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[20]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1766,7 +2250,7 @@ func (x *IgnoreWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IgnoreWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*IgnoreWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{20}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *IgnoreWorkItemRequest) GetId() string {
@@ -1792,7 +2276,7 @@ type IgnoreWorkItemResponse struct {
 
 func (x *IgnoreWorkItemResponse) Reset() {
 	*x = IgnoreWorkItemResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[21]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1804,7 +2288,7 @@ func (x *IgnoreWorkItemResponse) String() string {
 func (*IgnoreWorkItemResponse) ProtoMessage() {}
 
 func (x *IgnoreWorkItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[21]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1817,7 +2301,7 @@ func (x *IgnoreWorkItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IgnoreWorkItemResponse.ProtoReflect.Descriptor instead.
 func (*IgnoreWorkItemResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{21}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *IgnoreWorkItemResponse) GetItem() *WorkItem {
@@ -1836,7 +2320,7 @@ type UndoIgnoreWorkItemRequest struct {
 
 func (x *UndoIgnoreWorkItemRequest) Reset() {
 	*x = UndoIgnoreWorkItemRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[22]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1848,7 +2332,7 @@ func (x *UndoIgnoreWorkItemRequest) String() string {
 func (*UndoIgnoreWorkItemRequest) ProtoMessage() {}
 
 func (x *UndoIgnoreWorkItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[22]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1861,7 +2345,7 @@ func (x *UndoIgnoreWorkItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoIgnoreWorkItemRequest.ProtoReflect.Descriptor instead.
 func (*UndoIgnoreWorkItemRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{22}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *UndoIgnoreWorkItemRequest) GetId() string {
@@ -1880,7 +2364,7 @@ type UndoIgnoreWorkItemResponse struct {
 
 func (x *UndoIgnoreWorkItemResponse) Reset() {
 	*x = UndoIgnoreWorkItemResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[23]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1892,7 +2376,7 @@ func (x *UndoIgnoreWorkItemResponse) String() string {
 func (*UndoIgnoreWorkItemResponse) ProtoMessage() {}
 
 func (x *UndoIgnoreWorkItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[23]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1905,7 +2389,7 @@ func (x *UndoIgnoreWorkItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoIgnoreWorkItemResponse.ProtoReflect.Descriptor instead.
 func (*UndoIgnoreWorkItemResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{23}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UndoIgnoreWorkItemResponse) GetItem() *WorkItem {
@@ -1931,7 +2415,7 @@ type BulkWorkItemsRequest struct {
 
 func (x *BulkWorkItemsRequest) Reset() {
 	*x = BulkWorkItemsRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[24]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1943,7 +2427,7 @@ func (x *BulkWorkItemsRequest) String() string {
 func (*BulkWorkItemsRequest) ProtoMessage() {}
 
 func (x *BulkWorkItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[24]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1956,7 +2440,7 @@ func (x *BulkWorkItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BulkWorkItemsRequest.ProtoReflect.Descriptor instead.
 func (*BulkWorkItemsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{24}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *BulkWorkItemsRequest) GetIds() []string {
@@ -2005,7 +2489,7 @@ type WorkItemProblem struct {
 
 func (x *WorkItemProblem) Reset() {
 	*x = WorkItemProblem{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[25]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2017,7 +2501,7 @@ func (x *WorkItemProblem) String() string {
 func (*WorkItemProblem) ProtoMessage() {}
 
 func (x *WorkItemProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[25]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2030,7 +2514,7 @@ func (x *WorkItemProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkItemProblem.ProtoReflect.Descriptor instead.
 func (*WorkItemProblem) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{25}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *WorkItemProblem) GetId() string {
@@ -2064,7 +2548,7 @@ type BulkWorkItemsResponse struct {
 
 func (x *BulkWorkItemsResponse) Reset() {
 	*x = BulkWorkItemsResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[26]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2076,7 +2560,7 @@ func (x *BulkWorkItemsResponse) String() string {
 func (*BulkWorkItemsResponse) ProtoMessage() {}
 
 func (x *BulkWorkItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[26]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2089,7 +2573,7 @@ func (x *BulkWorkItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BulkWorkItemsResponse.ProtoReflect.Descriptor instead.
 func (*BulkWorkItemsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{26}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *BulkWorkItemsResponse) GetCount() int32 {
@@ -2139,7 +2623,7 @@ type StartWaitingWorkItemsRequest struct {
 
 func (x *StartWaitingWorkItemsRequest) Reset() {
 	*x = StartWaitingWorkItemsRequest{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[27]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2151,7 +2635,7 @@ func (x *StartWaitingWorkItemsRequest) String() string {
 func (*StartWaitingWorkItemsRequest) ProtoMessage() {}
 
 func (x *StartWaitingWorkItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[27]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2164,7 +2648,7 @@ func (x *StartWaitingWorkItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWaitingWorkItemsRequest.ProtoReflect.Descriptor instead.
 func (*StartWaitingWorkItemsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{27}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *StartWaitingWorkItemsRequest) GetIntegrationId() string {
@@ -2200,7 +2684,7 @@ type StartWaitingWorkItemsResponse struct {
 
 func (x *StartWaitingWorkItemsResponse) Reset() {
 	*x = StartWaitingWorkItemsResponse{}
-	mi := &file_workbench_v1_ingest_proto_msgTypes[28]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2212,7 +2696,7 @@ func (x *StartWaitingWorkItemsResponse) String() string {
 func (*StartWaitingWorkItemsResponse) ProtoMessage() {}
 
 func (x *StartWaitingWorkItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_ingest_proto_msgTypes[28]
+	mi := &file_workbench_v1_ingest_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2225,7 +2709,7 @@ func (x *StartWaitingWorkItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartWaitingWorkItemsResponse.ProtoReflect.Descriptor instead.
 func (*StartWaitingWorkItemsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{28}
+	return file_workbench_v1_ingest_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *StartWaitingWorkItemsResponse) GetCount() int32 {
@@ -2350,7 +2834,46 @@ const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\tdecisions\x18\x02 \x03(\v2\x1d.workbench.v1.RoutingDecisionR\tdecisions\x12\x1f\n" +
 	"\vraw_payload\x18\x03 \x01(\tR\n" +
 	"rawPayload\x129\n" +
-	"\bsessions\x18\x04 \x03(\v2\x1d.workbench.v1.WorkItemSessionR\bsessions\"\xb0\x03\n" +
+	"\bsessions\x18\x04 \x03(\v2\x1d.workbench.v1.WorkItemSessionR\bsessions\"9\n" +
+	"\x15GetReviewPanelRequest\x12 \n" +
+	"\fwork_item_id\x18\x01 \x01(\tR\n" +
+	"workItemId\"\x80\x01\n" +
+	"\x16GetReviewPanelResponse\x124\n" +
+	"\x05offer\x18\x01 \x01(\v2\x1e.workbench.v1.ReviewPanelOfferR\x05offer\x120\n" +
+	"\x04runs\x18\x02 \x03(\v2\x1c.workbench.v1.ReviewPanelRunR\x04runs\"\xc5\x01\n" +
+	"\x10ReviewPanelOffer\x12\x18\n" +
+	"\aapplies\x18\x01 \x01(\bR\aapplies\x12\x17\n" +
+	"\acan_ask\x18\x02 \x01(\bR\x06canAsk\x12 \n" +
+	"\vunavailable\x18\x03 \x01(\tR\vunavailable\x123\n" +
+	"\x05seats\x18\x04 \x03(\v2\x1d.workbench.v1.ReviewPanelSeatR\x05seats\x12'\n" +
+	"\x0festimate_micros\x18\x05 \x01(\x03R\x0eestimateMicros\"v\n" +
+	"\x0fReviewPanelSeat\x12\x10\n" +
+	"\x03bot\x18\x01 \x01(\tR\x03bot\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x14\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12\x18\n" +
+	"\achecker\x18\x04 \x01(\bR\achecker\"\xbd\x03\n" +
+	"\x0eReviewPanelRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\agoal_id\x18\x02 \x01(\tR\x06goalId\x12\x16\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12\x10\n" +
+	"\x03via\x18\x04 \x01(\tR\x03via\x12!\n" +
+	"\frequested_by\x18\x05 \x01(\tR\vrequestedBy\x12*\n" +
+	"\x11requested_by_name\x18\x06 \x01(\tR\x0frequestedByName\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
+	"\vfinished_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12\x16\n" +
+	"\x06detail\x18\t \x01(\tR\x06detail\x12\x18\n" +
+	"\acomment\x18\n" +
+	" \x01(\tR\acomment\x12'\n" +
+	"\x0festimate_micros\x18\v \x01(\x03R\x0eestimateMicros\x12\x1c\n" +
+	"\treviewers\x18\f \x03(\tR\treviewers\x12\x18\n" +
+	"\achecker\x18\r \x01(\tR\achecker\"9\n" +
+	"\x15AskReviewPanelRequest\x12 \n" +
+	"\fwork_item_id\x18\x01 \x01(\tR\n" +
+	"workItemId\"H\n" +
+	"\x16AskReviewPanelResponse\x12.\n" +
+	"\x03run\x18\x01 \x01(\v2\x1c.workbench.v1.ReviewPanelRunR\x03run\"\xb0\x03\n" +
 	"\x0eSessionHandoff\x12\x19\n" +
 	"\bfrom_bot\x18\x01 \x01(\tR\afromBot\x121\n" +
 	"\x15from_bot_display_name\x18\x02 \x01(\tR\x12fromBotDisplayName\x12&\n" +
@@ -2451,10 +2974,12 @@ const file_workbench_v1_ingest_proto_rawDesc = "" +
 	"\x1cWORK_ITEM_ACTION_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16WORK_ITEM_ACTION_START\x10\x01\x12\x1b\n" +
 	"\x17WORK_ITEM_ACTION_ASSIGN\x10\x02\x12\x1b\n" +
-	"\x17WORK_ITEM_ACTION_IGNORE\x10\x032\xbd\b\n" +
+	"\x17WORK_ITEM_ACTION_IGNORE\x10\x032\xf7\t\n" +
 	"\x0fWorkItemService\x12X\n" +
 	"\rListWorkItems\x12\".workbench.v1.ListWorkItemsRequest\x1a#.workbench.v1.ListWorkItemsResponse\x12R\n" +
-	"\vGetWorkItem\x12 .workbench.v1.GetWorkItemRequest\x1a!.workbench.v1.GetWorkItemResponse\x12m\n" +
+	"\vGetWorkItem\x12 .workbench.v1.GetWorkItemRequest\x1a!.workbench.v1.GetWorkItemResponse\x12[\n" +
+	"\x0eGetReviewPanel\x12#.workbench.v1.GetReviewPanelRequest\x1a$.workbench.v1.GetReviewPanelResponse\x12[\n" +
+	"\x0eAskReviewPanel\x12#.workbench.v1.AskReviewPanelRequest\x1a$.workbench.v1.AskReviewPanelResponse\x12m\n" +
 	"\x14ListRoutingDecisions\x12).workbench.v1.ListRoutingDecisionsRequest\x1a*.workbench.v1.ListRoutingDecisionsResponse\x12[\n" +
 	"\x0eReplayWorkItem\x12#.workbench.v1.ReplayWorkItemRequest\x1a$.workbench.v1.ReplayWorkItemResponse\x12X\n" +
 	"\rStartWorkItem\x12\".workbench.v1.StartWorkItemRequest\x1a#.workbench.v1.StartWorkItemResponse\x12[\n" +
@@ -2478,7 +3003,7 @@ func file_workbench_v1_ingest_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_ingest_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_workbench_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_workbench_v1_ingest_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_workbench_v1_ingest_proto_goTypes = []any{
 	(WorkItemAction)(0),                   // 0: workbench.v1.WorkItemAction
 	(*WorkItem)(nil),                      // 1: workbench.v1.WorkItem
@@ -2489,93 +3014,110 @@ var file_workbench_v1_ingest_proto_goTypes = []any{
 	(*ListWorkItemsResponse)(nil),         // 6: workbench.v1.ListWorkItemsResponse
 	(*GetWorkItemRequest)(nil),            // 7: workbench.v1.GetWorkItemRequest
 	(*GetWorkItemResponse)(nil),           // 8: workbench.v1.GetWorkItemResponse
-	(*SessionHandoff)(nil),                // 9: workbench.v1.SessionHandoff
-	(*WorkItemSession)(nil),               // 10: workbench.v1.WorkItemSession
-	(*GetSessionHandoffsRequest)(nil),     // 11: workbench.v1.GetSessionHandoffsRequest
-	(*GetSessionHandoffsResponse)(nil),    // 12: workbench.v1.GetSessionHandoffsResponse
-	(*ListRoutingDecisionsRequest)(nil),   // 13: workbench.v1.ListRoutingDecisionsRequest
-	(*ListRoutingDecisionsResponse)(nil),  // 14: workbench.v1.ListRoutingDecisionsResponse
-	(*ReplayWorkItemRequest)(nil),         // 15: workbench.v1.ReplayWorkItemRequest
-	(*ReplayWorkItemResponse)(nil),        // 16: workbench.v1.ReplayWorkItemResponse
-	(*StartWorkItemRequest)(nil),          // 17: workbench.v1.StartWorkItemRequest
-	(*StartWorkItemResponse)(nil),         // 18: workbench.v1.StartWorkItemResponse
-	(*AssignWorkItemRequest)(nil),         // 19: workbench.v1.AssignWorkItemRequest
-	(*AssignWorkItemResponse)(nil),        // 20: workbench.v1.AssignWorkItemResponse
-	(*IgnoreWorkItemRequest)(nil),         // 21: workbench.v1.IgnoreWorkItemRequest
-	(*IgnoreWorkItemResponse)(nil),        // 22: workbench.v1.IgnoreWorkItemResponse
-	(*UndoIgnoreWorkItemRequest)(nil),     // 23: workbench.v1.UndoIgnoreWorkItemRequest
-	(*UndoIgnoreWorkItemResponse)(nil),    // 24: workbench.v1.UndoIgnoreWorkItemResponse
-	(*BulkWorkItemsRequest)(nil),          // 25: workbench.v1.BulkWorkItemsRequest
-	(*WorkItemProblem)(nil),               // 26: workbench.v1.WorkItemProblem
-	(*BulkWorkItemsResponse)(nil),         // 27: workbench.v1.BulkWorkItemsResponse
-	(*StartWaitingWorkItemsRequest)(nil),  // 28: workbench.v1.StartWaitingWorkItemsRequest
-	(*StartWaitingWorkItemsResponse)(nil), // 29: workbench.v1.StartWaitingWorkItemsResponse
-	(*Person)(nil),                        // 30: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),         // 31: google.protobuf.Timestamp
-	(*CreateOffer)(nil),                   // 32: workbench.v1.CreateOffer
-	(*PageRequest)(nil),                   // 33: workbench.v1.PageRequest
-	(*PageResponse)(nil),                  // 34: workbench.v1.PageResponse
+	(*GetReviewPanelRequest)(nil),         // 9: workbench.v1.GetReviewPanelRequest
+	(*GetReviewPanelResponse)(nil),        // 10: workbench.v1.GetReviewPanelResponse
+	(*ReviewPanelOffer)(nil),              // 11: workbench.v1.ReviewPanelOffer
+	(*ReviewPanelSeat)(nil),               // 12: workbench.v1.ReviewPanelSeat
+	(*ReviewPanelRun)(nil),                // 13: workbench.v1.ReviewPanelRun
+	(*AskReviewPanelRequest)(nil),         // 14: workbench.v1.AskReviewPanelRequest
+	(*AskReviewPanelResponse)(nil),        // 15: workbench.v1.AskReviewPanelResponse
+	(*SessionHandoff)(nil),                // 16: workbench.v1.SessionHandoff
+	(*WorkItemSession)(nil),               // 17: workbench.v1.WorkItemSession
+	(*GetSessionHandoffsRequest)(nil),     // 18: workbench.v1.GetSessionHandoffsRequest
+	(*GetSessionHandoffsResponse)(nil),    // 19: workbench.v1.GetSessionHandoffsResponse
+	(*ListRoutingDecisionsRequest)(nil),   // 20: workbench.v1.ListRoutingDecisionsRequest
+	(*ListRoutingDecisionsResponse)(nil),  // 21: workbench.v1.ListRoutingDecisionsResponse
+	(*ReplayWorkItemRequest)(nil),         // 22: workbench.v1.ReplayWorkItemRequest
+	(*ReplayWorkItemResponse)(nil),        // 23: workbench.v1.ReplayWorkItemResponse
+	(*StartWorkItemRequest)(nil),          // 24: workbench.v1.StartWorkItemRequest
+	(*StartWorkItemResponse)(nil),         // 25: workbench.v1.StartWorkItemResponse
+	(*AssignWorkItemRequest)(nil),         // 26: workbench.v1.AssignWorkItemRequest
+	(*AssignWorkItemResponse)(nil),        // 27: workbench.v1.AssignWorkItemResponse
+	(*IgnoreWorkItemRequest)(nil),         // 28: workbench.v1.IgnoreWorkItemRequest
+	(*IgnoreWorkItemResponse)(nil),        // 29: workbench.v1.IgnoreWorkItemResponse
+	(*UndoIgnoreWorkItemRequest)(nil),     // 30: workbench.v1.UndoIgnoreWorkItemRequest
+	(*UndoIgnoreWorkItemResponse)(nil),    // 31: workbench.v1.UndoIgnoreWorkItemResponse
+	(*BulkWorkItemsRequest)(nil),          // 32: workbench.v1.BulkWorkItemsRequest
+	(*WorkItemProblem)(nil),               // 33: workbench.v1.WorkItemProblem
+	(*BulkWorkItemsResponse)(nil),         // 34: workbench.v1.BulkWorkItemsResponse
+	(*StartWaitingWorkItemsRequest)(nil),  // 35: workbench.v1.StartWaitingWorkItemsRequest
+	(*StartWaitingWorkItemsResponse)(nil), // 36: workbench.v1.StartWaitingWorkItemsResponse
+	(*Person)(nil),                        // 37: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),         // 38: google.protobuf.Timestamp
+	(*CreateOffer)(nil),                   // 39: workbench.v1.CreateOffer
+	(*PageRequest)(nil),                   // 40: workbench.v1.PageRequest
+	(*PageResponse)(nil),                  // 41: workbench.v1.PageResponse
 }
 var file_workbench_v1_ingest_proto_depIdxs = []int32{
-	30, // 0: workbench.v1.WorkItem.directed_by:type_name -> workbench.v1.Person
-	31, // 1: workbench.v1.WorkItem.received_at:type_name -> google.protobuf.Timestamp
-	31, // 2: workbench.v1.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 0: workbench.v1.WorkItem.directed_by:type_name -> workbench.v1.Person
+	38, // 1: workbench.v1.WorkItem.received_at:type_name -> google.protobuf.Timestamp
+	38, // 2: workbench.v1.WorkItem.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 3: workbench.v1.WorkItem.merge_request:type_name -> workbench.v1.WorkItemMergeRequest
 	3,  // 4: workbench.v1.WorkItemMergeRequest.runs:type_name -> workbench.v1.MergeRequestRuns
-	31, // 5: workbench.v1.RoutingDecision.decided_at:type_name -> google.protobuf.Timestamp
-	32, // 6: workbench.v1.RoutingDecision.create:type_name -> workbench.v1.CreateOffer
-	33, // 7: workbench.v1.ListWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
+	38, // 5: workbench.v1.RoutingDecision.decided_at:type_name -> google.protobuf.Timestamp
+	39, // 6: workbench.v1.RoutingDecision.create:type_name -> workbench.v1.CreateOffer
+	40, // 7: workbench.v1.ListWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
 	1,  // 8: workbench.v1.ListWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
-	34, // 9: workbench.v1.ListWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
+	41, // 9: workbench.v1.ListWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
 	1,  // 10: workbench.v1.GetWorkItemResponse.item:type_name -> workbench.v1.WorkItem
 	4,  // 11: workbench.v1.GetWorkItemResponse.decisions:type_name -> workbench.v1.RoutingDecision
-	10, // 12: workbench.v1.GetWorkItemResponse.sessions:type_name -> workbench.v1.WorkItemSession
-	31, // 13: workbench.v1.SessionHandoff.at:type_name -> google.protobuf.Timestamp
-	31, // 14: workbench.v1.WorkItemSession.started_at:type_name -> google.protobuf.Timestamp
-	31, // 15: workbench.v1.WorkItemSession.finished_at:type_name -> google.protobuf.Timestamp
-	9,  // 16: workbench.v1.WorkItemSession.handed_over:type_name -> workbench.v1.SessionHandoff
-	9,  // 17: workbench.v1.WorkItemSession.next:type_name -> workbench.v1.SessionHandoff
-	10, // 18: workbench.v1.GetSessionHandoffsResponse.session:type_name -> workbench.v1.WorkItemSession
-	9,  // 19: workbench.v1.GetSessionHandoffsResponse.previous:type_name -> workbench.v1.SessionHandoff
-	9,  // 20: workbench.v1.GetSessionHandoffsResponse.next:type_name -> workbench.v1.SessionHandoff
-	33, // 21: workbench.v1.ListRoutingDecisionsRequest.page:type_name -> workbench.v1.PageRequest
-	4,  // 22: workbench.v1.ListRoutingDecisionsResponse.decisions:type_name -> workbench.v1.RoutingDecision
-	34, // 23: workbench.v1.ListRoutingDecisionsResponse.page:type_name -> workbench.v1.PageResponse
-	1,  // 24: workbench.v1.ReplayWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 25: workbench.v1.StartWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 26: workbench.v1.AssignWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 27: workbench.v1.IgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	1,  // 28: workbench.v1.UndoIgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
-	0,  // 29: workbench.v1.BulkWorkItemsRequest.action:type_name -> workbench.v1.WorkItemAction
-	26, // 30: workbench.v1.BulkWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
-	26, // 31: workbench.v1.StartWaitingWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
-	5,  // 32: workbench.v1.WorkItemService.ListWorkItems:input_type -> workbench.v1.ListWorkItemsRequest
-	7,  // 33: workbench.v1.WorkItemService.GetWorkItem:input_type -> workbench.v1.GetWorkItemRequest
-	13, // 34: workbench.v1.WorkItemService.ListRoutingDecisions:input_type -> workbench.v1.ListRoutingDecisionsRequest
-	15, // 35: workbench.v1.WorkItemService.ReplayWorkItem:input_type -> workbench.v1.ReplayWorkItemRequest
-	17, // 36: workbench.v1.WorkItemService.StartWorkItem:input_type -> workbench.v1.StartWorkItemRequest
-	19, // 37: workbench.v1.WorkItemService.AssignWorkItem:input_type -> workbench.v1.AssignWorkItemRequest
-	21, // 38: workbench.v1.WorkItemService.IgnoreWorkItem:input_type -> workbench.v1.IgnoreWorkItemRequest
-	23, // 39: workbench.v1.WorkItemService.UndoIgnoreWorkItem:input_type -> workbench.v1.UndoIgnoreWorkItemRequest
-	25, // 40: workbench.v1.WorkItemService.BulkWorkItems:input_type -> workbench.v1.BulkWorkItemsRequest
-	28, // 41: workbench.v1.WorkItemService.StartWaitingWorkItems:input_type -> workbench.v1.StartWaitingWorkItemsRequest
-	11, // 42: workbench.v1.WorkItemService.GetSessionHandoffs:input_type -> workbench.v1.GetSessionHandoffsRequest
-	6,  // 43: workbench.v1.WorkItemService.ListWorkItems:output_type -> workbench.v1.ListWorkItemsResponse
-	8,  // 44: workbench.v1.WorkItemService.GetWorkItem:output_type -> workbench.v1.GetWorkItemResponse
-	14, // 45: workbench.v1.WorkItemService.ListRoutingDecisions:output_type -> workbench.v1.ListRoutingDecisionsResponse
-	16, // 46: workbench.v1.WorkItemService.ReplayWorkItem:output_type -> workbench.v1.ReplayWorkItemResponse
-	18, // 47: workbench.v1.WorkItemService.StartWorkItem:output_type -> workbench.v1.StartWorkItemResponse
-	20, // 48: workbench.v1.WorkItemService.AssignWorkItem:output_type -> workbench.v1.AssignWorkItemResponse
-	22, // 49: workbench.v1.WorkItemService.IgnoreWorkItem:output_type -> workbench.v1.IgnoreWorkItemResponse
-	24, // 50: workbench.v1.WorkItemService.UndoIgnoreWorkItem:output_type -> workbench.v1.UndoIgnoreWorkItemResponse
-	27, // 51: workbench.v1.WorkItemService.BulkWorkItems:output_type -> workbench.v1.BulkWorkItemsResponse
-	29, // 52: workbench.v1.WorkItemService.StartWaitingWorkItems:output_type -> workbench.v1.StartWaitingWorkItemsResponse
-	12, // 53: workbench.v1.WorkItemService.GetSessionHandoffs:output_type -> workbench.v1.GetSessionHandoffsResponse
-	43, // [43:54] is the sub-list for method output_type
-	32, // [32:43] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	17, // 12: workbench.v1.GetWorkItemResponse.sessions:type_name -> workbench.v1.WorkItemSession
+	11, // 13: workbench.v1.GetReviewPanelResponse.offer:type_name -> workbench.v1.ReviewPanelOffer
+	13, // 14: workbench.v1.GetReviewPanelResponse.runs:type_name -> workbench.v1.ReviewPanelRun
+	12, // 15: workbench.v1.ReviewPanelOffer.seats:type_name -> workbench.v1.ReviewPanelSeat
+	38, // 16: workbench.v1.ReviewPanelRun.created_at:type_name -> google.protobuf.Timestamp
+	38, // 17: workbench.v1.ReviewPanelRun.finished_at:type_name -> google.protobuf.Timestamp
+	13, // 18: workbench.v1.AskReviewPanelResponse.run:type_name -> workbench.v1.ReviewPanelRun
+	38, // 19: workbench.v1.SessionHandoff.at:type_name -> google.protobuf.Timestamp
+	38, // 20: workbench.v1.WorkItemSession.started_at:type_name -> google.protobuf.Timestamp
+	38, // 21: workbench.v1.WorkItemSession.finished_at:type_name -> google.protobuf.Timestamp
+	16, // 22: workbench.v1.WorkItemSession.handed_over:type_name -> workbench.v1.SessionHandoff
+	16, // 23: workbench.v1.WorkItemSession.next:type_name -> workbench.v1.SessionHandoff
+	17, // 24: workbench.v1.GetSessionHandoffsResponse.session:type_name -> workbench.v1.WorkItemSession
+	16, // 25: workbench.v1.GetSessionHandoffsResponse.previous:type_name -> workbench.v1.SessionHandoff
+	16, // 26: workbench.v1.GetSessionHandoffsResponse.next:type_name -> workbench.v1.SessionHandoff
+	40, // 27: workbench.v1.ListRoutingDecisionsRequest.page:type_name -> workbench.v1.PageRequest
+	4,  // 28: workbench.v1.ListRoutingDecisionsResponse.decisions:type_name -> workbench.v1.RoutingDecision
+	41, // 29: workbench.v1.ListRoutingDecisionsResponse.page:type_name -> workbench.v1.PageResponse
+	1,  // 30: workbench.v1.ReplayWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 31: workbench.v1.StartWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 32: workbench.v1.AssignWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 33: workbench.v1.IgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	1,  // 34: workbench.v1.UndoIgnoreWorkItemResponse.item:type_name -> workbench.v1.WorkItem
+	0,  // 35: workbench.v1.BulkWorkItemsRequest.action:type_name -> workbench.v1.WorkItemAction
+	33, // 36: workbench.v1.BulkWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
+	33, // 37: workbench.v1.StartWaitingWorkItemsResponse.problems:type_name -> workbench.v1.WorkItemProblem
+	5,  // 38: workbench.v1.WorkItemService.ListWorkItems:input_type -> workbench.v1.ListWorkItemsRequest
+	7,  // 39: workbench.v1.WorkItemService.GetWorkItem:input_type -> workbench.v1.GetWorkItemRequest
+	9,  // 40: workbench.v1.WorkItemService.GetReviewPanel:input_type -> workbench.v1.GetReviewPanelRequest
+	14, // 41: workbench.v1.WorkItemService.AskReviewPanel:input_type -> workbench.v1.AskReviewPanelRequest
+	20, // 42: workbench.v1.WorkItemService.ListRoutingDecisions:input_type -> workbench.v1.ListRoutingDecisionsRequest
+	22, // 43: workbench.v1.WorkItemService.ReplayWorkItem:input_type -> workbench.v1.ReplayWorkItemRequest
+	24, // 44: workbench.v1.WorkItemService.StartWorkItem:input_type -> workbench.v1.StartWorkItemRequest
+	26, // 45: workbench.v1.WorkItemService.AssignWorkItem:input_type -> workbench.v1.AssignWorkItemRequest
+	28, // 46: workbench.v1.WorkItemService.IgnoreWorkItem:input_type -> workbench.v1.IgnoreWorkItemRequest
+	30, // 47: workbench.v1.WorkItemService.UndoIgnoreWorkItem:input_type -> workbench.v1.UndoIgnoreWorkItemRequest
+	32, // 48: workbench.v1.WorkItemService.BulkWorkItems:input_type -> workbench.v1.BulkWorkItemsRequest
+	35, // 49: workbench.v1.WorkItemService.StartWaitingWorkItems:input_type -> workbench.v1.StartWaitingWorkItemsRequest
+	18, // 50: workbench.v1.WorkItemService.GetSessionHandoffs:input_type -> workbench.v1.GetSessionHandoffsRequest
+	6,  // 51: workbench.v1.WorkItemService.ListWorkItems:output_type -> workbench.v1.ListWorkItemsResponse
+	8,  // 52: workbench.v1.WorkItemService.GetWorkItem:output_type -> workbench.v1.GetWorkItemResponse
+	10, // 53: workbench.v1.WorkItemService.GetReviewPanel:output_type -> workbench.v1.GetReviewPanelResponse
+	15, // 54: workbench.v1.WorkItemService.AskReviewPanel:output_type -> workbench.v1.AskReviewPanelResponse
+	21, // 55: workbench.v1.WorkItemService.ListRoutingDecisions:output_type -> workbench.v1.ListRoutingDecisionsResponse
+	23, // 56: workbench.v1.WorkItemService.ReplayWorkItem:output_type -> workbench.v1.ReplayWorkItemResponse
+	25, // 57: workbench.v1.WorkItemService.StartWorkItem:output_type -> workbench.v1.StartWorkItemResponse
+	27, // 58: workbench.v1.WorkItemService.AssignWorkItem:output_type -> workbench.v1.AssignWorkItemResponse
+	29, // 59: workbench.v1.WorkItemService.IgnoreWorkItem:output_type -> workbench.v1.IgnoreWorkItemResponse
+	31, // 60: workbench.v1.WorkItemService.UndoIgnoreWorkItem:output_type -> workbench.v1.UndoIgnoreWorkItemResponse
+	34, // 61: workbench.v1.WorkItemService.BulkWorkItems:output_type -> workbench.v1.BulkWorkItemsResponse
+	36, // 62: workbench.v1.WorkItemService.StartWaitingWorkItems:output_type -> workbench.v1.StartWaitingWorkItemsResponse
+	19, // 63: workbench.v1.WorkItemService.GetSessionHandoffs:output_type -> workbench.v1.GetSessionHandoffsResponse
+	51, // [51:64] is the sub-list for method output_type
+	38, // [38:51] is the sub-list for method input_type
+	38, // [38:38] is the sub-list for extension type_name
+	38, // [38:38] is the sub-list for extension extendee
+	0,  // [0:38] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_ingest_proto_init() }
@@ -2590,7 +3132,7 @@ func file_workbench_v1_ingest_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_ingest_proto_rawDesc), len(file_workbench_v1_ingest_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   29,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

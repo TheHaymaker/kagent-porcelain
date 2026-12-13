@@ -1,7 +1,8 @@
 # The crew bots, for one crew's namespace: the first bots (ADR 0010), the
 # software factory's Triage, Implementer and Docs writer (ADR 0021), and a
-# maker's Concierge and Analyst (P1.25, the "My work" crew). Triage
-# replaced the ticket triager.
+# maker's Concierge and Analyst (P1.25, the "My work" crew), and the two
+# reviewers of the Review panel (P1.19). Triage replaced the ticket
+# triager.
 #
 # deploy/gcp/up.sh bots (and builder) applies it to every active crew's
 # namespace (crew-<slug>): it renders this pack, moves every object into
@@ -61,6 +62,7 @@ configMapGenerator:
       - docs-writer.md=prompts/docs-writer.md
       - concierge.md=prompts/concierge.md
       - analyst.md=prompts/analyst.md
+      - review-panel.md=prompts/review-panel.md
     options:
       # systemPromptFrom names the ConfigMap literally.
       disableNameSuffixHash: true

@@ -17,6 +17,7 @@ import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
 import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/handoff";
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
 import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
+import { ReviewPanelSection } from "./ReviewPanelSection";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
@@ -218,6 +219,8 @@ export function WorkItemDetailPage() {
           <SessionChain sessions={got.data.sessions} />
         </section>
       )}
+
+      {(w.kind === "merge_request" || w.kind === "comment") && <ReviewPanelSection itemId={w.id} />}
 
       <section aria-labelledby="wi-decisions" className="section">
         <h2 id="wi-decisions">Routing decisions</h2>

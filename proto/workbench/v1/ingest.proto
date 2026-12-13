@@ -17,6 +17,15 @@ option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbenc
 service WorkItemService {
   rpc ListWorkItems(ListWorkItemsRequest) returns (ListWorkItemsResponse);
   rpc GetWorkItem(GetWorkItemRequest) returns (GetWorkItemResponse);
+  // GetReviewPanel says whether the caller can ask the Review panel to
+  // review a merge request, on which bots and at what rough cost, and the
+  // panels asked for on it so far (P1.19).
+  rpc GetReviewPanel(GetReviewPanelRequest) returns (GetReviewPanelResponse);
+  // AskReviewPanel starts the Review panel on a merge request: two reviews
+  // on different model families (and a check on a third, when the panel has
+  // one), then one comment on the merge request. Members of the item's
+  // crew only; the crew pays. It never approves or merges.
+  rpc AskReviewPanel(AskReviewPanelRequest) returns (AskReviewPanelResponse);
   rpc ListRoutingDecisions(ListRoutingDecisionsRequest) returns (ListRoutingDecisionsResponse);
   // ReplayWorkItem routes the item again under the current rules and starts
   // its bot, whatever happened to it before. Platform engineers only.
@@ -183,6 +192,70 @@ message GetWorkItemResponse {
   // The bot sessions that worked on the item's thread, oldest first, each
   // with the handoff that gave it the item and what it did with it.
   repeated WorkItemSession sessions = 4;
+}
+
+message GetReviewPanelRequest {
+  // A merge request's work item, or a comment on one.
+  string work_item_id = 1;
+}
+
+message GetReviewPanelResponse {
+  ReviewPanelOffer offer = 1;
+  // The panels asked for on the merge request, newest first.
+  repeated ReviewPanelRun runs = 2;
+}
+
+// Whether the caller can ask the Review panel, and what it would run.
+message ReviewPanelOffer {
+  // The item is a merge request, or a comment on one.
+  bool applies = 1;
+  // The caller may ask now: in the crew, and the crew can run the panel.
+  bool can_ask = 2;
+  // Why the caller cannot ask, when can_ask is false.
+  string unavailable = 3;
+  repeated ReviewPanelSeat seats = 4;
+  // The rough cost of every pass, from the crew's past panels or a default.
+  int64 estimate_micros = 5;
+}
+
+// One bot of the Review panel.
+message ReviewPanelSeat {
+  string bot = 1;
+  string display_name = 2;
+  // The gateway model it runs on.
+  string model = 3;
+  // The third pass that checks the reviewers' findings.
+  bool checker = 4;
+}
+
+// One request for the Review panel.
+message ReviewPanelRun {
+  string id = 1;
+  // The work goal whose tasks are its reviews.
+  string goal_id = 2;
+  // running, posted or failed.
+  string status = 3;
+  // workbench or comment.
+  string via = 4;
+  string requested_by = 5;
+  string requested_by_name = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp finished_at = 8;
+  // Why it failed.
+  string detail = 9;
+  // The comment it posted on the merge request.
+  string comment = 10;
+  int64 estimate_micros = 11;
+  repeated string reviewers = 12;
+  string checker = 13;
+}
+
+message AskReviewPanelRequest {
+  string work_item_id = 1;
+}
+
+message AskReviewPanelResponse {
+  ReviewPanelRun run = 1;
 }
 
 // A bot handing a work item on to another bot, or leaving it for a person

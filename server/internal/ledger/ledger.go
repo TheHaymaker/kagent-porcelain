@@ -98,8 +98,11 @@ type Conductor struct {
 	Phases PhaseAgents
 	// MaxAttempts bounds automatic retries per task (default 3).
 	MaxAttempts int
-	Log         *slog.Logger
-	now         func() time.Time
+	// Panel, when set, runs the Review panel (P1.19) on goals made by
+	// RequestReviewPanel.
+	Panel *Panel
+	Log   *slog.Logger
+	now   func() time.Time
 }
 
 func (c *Conductor) log() *slog.Logger {
@@ -144,6 +147,9 @@ type TaskSpec struct {
 
 // GoalSpec describes a new goal.
 type GoalSpec struct {
+	// ID, when set, is the new goal's ID (the Review panel records it
+	// first); otherwise one is made.
+	ID               string
 	Title            string
 	Description      string
 	CrewID           string
@@ -178,7 +184,7 @@ func (c *Conductor) CreateGoal(ctx context.Context, a Actor, spec GoalSpec) (sto
 	if err != nil {
 		return store.WorkGoal{}, nil, err
 	}
-	g, err := c.Store.CreateGoal(ctx, store.WorkGoal{Title: spec.Title, Description: spec.Description, CrewID: spec.CrewID, AppID: spec.AppID,
+	g, err := c.Store.CreateGoal(ctx, store.WorkGoal{ID: spec.ID, Title: spec.Title, Description: spec.Description, CrewID: spec.CrewID, AppID: spec.AppID,
 		RequesterID: spec.RequesterID, CreatedBy: a.ID, SourceWorkItemID: spec.SourceWorkItemID, AutoStart: spec.AutoStart}, tasks)
 	if err != nil {
 		return g, nil, err
@@ -553,6 +559,7 @@ func (c *Conductor) message(ctx context.Context, g store.WorkGoal, t store.WorkT
 	if t.Instructions != "" {
 		fmt.Fprintf(&b, "%s\n", t.Instructions)
 	}
+	b.WriteString(c.panelContext(ctx, g, t))
 	if t.Attempts > 1 && t.LastError != "" {
 		fmt.Fprintf(&b, "\nThis is attempt %d. The last attempt did not pass: %s\n", t.Attempts, t.LastError)
 	}
@@ -704,6 +711,9 @@ func (c *Conductor) Report(ctx context.Context, a Actor, r Report) (store.WorkTa
 		// The check task's product is its verdict, now on the target. It
 		// may already have been reset for the target's next attempt.
 		return c.finish(ctx, Actor{ID: actorFor(t), SessionID: t.SessionID}, t, "verdict recorded on "+t.VerifiesTaskID)
+	}
+	if ok, err := c.panelReported(ctx, g, t); ok || err != nil {
+		return t, err
 	}
 	return t, c.advance(ctx, g.ID)
 }
@@ -1035,6 +1045,9 @@ func (c *Conductor) sessionEnded(ctx context.Context, t store.WorkTask, state st
 		// A check that ended without a verdict checked nothing.
 		return c.fail(ctx, System, t, "The check finished without a verdict", true)
 	}
+	if ok, err := c.panelReported(ctx, g, t); ok || err != nil {
+		return t, err
+	}
 	return t, c.advance(ctx, g.ID)
 }
 
@@ -1164,6 +1177,7 @@ func (c *Conductor) settle(ctx context.Context, g store.WorkGoal, tasks []store.
 	}
 	c.Audit.Record(ctx, store.AuditEvent{Type: audit.WorkGoalFinished, ActorID: System.ID, OnBehalfOfID: g.RequesterID, AppID: g.AppID,
 		Summary: summary, Detail: map[string]any{"goalId": g.ID, "status": status}})
+	c.panelSettled(ctx, g, status, tasks)
 	return nil
 }
 

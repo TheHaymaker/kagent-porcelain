@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/ingest.proto.
  */
 export const file_workbench_v1_ingest: GenFile = /*@__PURE__*/
-  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEi4QQKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAkSFgoOaW50ZWdyYXRpb25faWQYGSABKAkSFAoMc3RhcnRfcXVldWVkGBogASgIEjkKDW1lcmdlX3JlcXVlc3QYGyABKAsyIi53b3JrYmVuY2gudjEuV29ya0l0ZW1NZXJnZVJlcXVlc3QisgEKFFdvcmtJdGVtTWVyZ2VSZXF1ZXN0EgsKA3VybBgBIAEoCRIRCglyZWZlcmVuY2UYAiABKAkSCwoDaWlkGAMgASgDEg0KBXRpdGxlGAQgASgJEg0KBWRyYWZ0GAUgASgIEg0KBXN0YXRlGAYgASgJEhIKCmJyYW5jaF9ib3QYByABKAkSLAoEcnVucxgIIAMoCzIeLndvcmtiZW5jaC52MS5NZXJnZVJlcXVlc3RSdW5zImcKEE1lcmdlUmVxdWVzdFJ1bnMSCwoDYm90GAEgASgJEhgKEGJvdF9kaXNwbGF5X25hbWUYAiABKAkSDAoEdXNlZBgDIAEoBRINCgVsaW1pdBgEIAEoBRIPCgdydW5uaW5nGAUgASgIIrsCCg9Sb3V0aW5nRGVjaXNpb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEi4KCmRlY2lkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJ1bGVzX3ZlcnNpb24YBCABKAkSDAoEcnVsZRgFIAEoCRIPCgdvdXRjb21lGAYgASgJEgsKA2JvdBgHIAEoCRIPCgdjcmV3X2lkGAggASgJEg4KBnJlYXNvbhgJIAEoCRIOCgZyZXBsYXkYCiABKAgSDAoEY29kZRgLIAEoCRIUCgxtaXNzaW5nX2NyZXcYDCABKAkSEwoLbWlzc2luZ19ib3QYDSABKAkSKQoGY3JlYXRlGA4gASgLMhkud29ya2JlbmNoLnYxLkNyZWF0ZU9mZmVyIpUBChRMaXN0V29ya0l0ZW1zUmVxdWVzdBIOCgZzb3VyY2UYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB2NyZXdfaWQYAyABKAkSCwoDYm90GAQgASgJEicKBHBhZ2UYBSABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QSFgoOaW50ZWdyYXRpb25faWQYBiABKAkiaAoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiAKEkdldFdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKzAQoTR2V0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEjAKCWRlY2lzaW9ucxgCIAMoCzIdLndvcmtiZW5jaC52MS5Sb3V0aW5nRGVjaXNpb24SEwoLcmF3X3BheWxvYWQYAyABKAkSLwoIc2Vzc2lvbnMYBCADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1TZXNzaW9uIqcCCg5TZXNzaW9uSGFuZG9mZhIQCghmcm9tX2JvdBgBIAEoCRIdChVmcm9tX2JvdF9kaXNwbGF5X25hbWUYAiABKAkSFwoPZnJvbV9zZXNzaW9uX2lkGAMgASgJEg4KBnRvX2JvdBgEIAEoCRIbChN0b19ib3RfZGlzcGxheV9uYW1lGAUgASgJEhUKDXRvX3Nlc3Npb25faWQYBiABKAkSEAoIdG9fc3RhdGUYByABKAkSEAoIdG9fZXJyb3IYCCABKAkSFwoPbGVmdF9mb3JfcGVyc29uGAkgASgIEgwKBG5vdGUYCiABKAkSJgoCYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHdvcmtfaXRlbV9pZBgMIAEoCSK6AgoPV29ya0l0ZW1TZXNzaW9uEgsKA2JvdBgBIAEoCRIYChBib3RfZGlzcGxheV9uYW1lGAIgASgJEg4KBmJvdF9pZBgDIAEoCRISCgpzZXNzaW9uX2lkGAQgASgJEg0KBXN0YXRlGAUgASgJEi4KCnN0YXJ0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2ZpbmlzaGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVlcnJvchgIIAEoCRIxCgtoYW5kZWRfb3ZlchgJIAEoCzIcLndvcmtiZW5jaC52MS5TZXNzaW9uSGFuZG9mZhIqCgRuZXh0GAogASgLMhwud29ya2JlbmNoLnYxLlNlc3Npb25IYW5kb2ZmIi8KGUdldFNlc3Npb25IYW5kb2Zmc1JlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCSK+AQoaR2V0U2Vzc2lvbkhhbmRvZmZzUmVzcG9uc2USFAoMd29ya19pdGVtX2lkGAEgASgJEi4KB3Nlc3Npb24YAiABKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1TZXNzaW9uEi4KCHByZXZpb3VzGAMgASgLMhwud29ya2JlbmNoLnYxLlNlc3Npb25IYW5kb2ZmEioKBG5leHQYBCABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYifgobTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXF1ZXN0EhQKDHdvcmtfaXRlbV9pZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEg8KB291dGNvbWUYAyABKAkSJwoEcGFnZRgEIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJ6ChxMaXN0Um91dGluZ0RlY2lzaW9uc1Jlc3BvbnNlEjAKCWRlY2lzaW9ucxgBIAMoCzIdLndvcmtiZW5jaC52MS5Sb3V0aW5nRGVjaXNpb24SKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiIwoVUmVwbGF5V29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJIj4KFlJlcGxheVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSIvChRTdGFydFdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCRILCgNib3QYAiABKAkiPQoVU3RhcnRXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0iMAoVQXNzaWduV29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJEgsKA2JvdBgCIAEoCSI+ChZBc3NpZ25Xb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0iMwoVSWdub3JlV29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSI+ChZJZ25vcmVXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0iJwoZVW5kb0lnbm9yZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSJCChpVbmRvSWdub3JlV29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIoUBChRCdWxrV29ya0l0ZW1zUmVxdWVzdBILCgNpZHMYASADKAkSLAoGYWN0aW9uGAIgASgOMhwud29ya2JlbmNoLnYxLldvcmtJdGVtQWN0aW9uEgsKA2JvdBgDIAEoCRIOCgZyZWFzb24YBCABKAkSFQoNY29uZmlybV9jb3VudBgFIAEoBSIuCg9Xb3JrSXRlbVByb2JsZW0SCgoCaWQYASABKAkSDwoHbWVzc2FnZRgCIAEoCSKGAQoVQnVsa1dvcmtJdGVtc1Jlc3BvbnNlEg0KBWNvdW50GAEgASgFEg8KB2FwcGxpZWQYAiABKAgSDgoGcXVldWVkGAMgASgFEgwKBGRvbmUYBCABKAUSLwoIcHJvYmxlbXMYBSADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1Qcm9ibGVtIloKHFN0YXJ0V2FpdGluZ1dvcmtJdGVtc1JlcXVlc3QSFgoOaW50ZWdyYXRpb25faWQYASABKAkSCwoDYm90GAIgASgJEhUKDWNvbmZpcm1fY291bnQYAyABKAUigAEKHVN0YXJ0V2FpdGluZ1dvcmtJdGVtc1Jlc3BvbnNlEg0KBWNvdW50GAEgASgFEg8KB2FwcGxpZWQYAiABKAgSDgoGcXVldWVkGAMgASgFEi8KCHByb2JsZW1zGAQgAygLMh0ud29ya2JlbmNoLnYxLldvcmtJdGVtUHJvYmxlbSqIAQoOV29ya0l0ZW1BY3Rpb24SIAocV09SS19JVEVNX0FDVElPTl9VTlNQRUNJRklFRBAAEhoKFldPUktfSVRFTV9BQ1RJT05fU1RBUlQQARIbChdXT1JLX0lURU1fQUNUSU9OX0FTU0lHThACEhsKF1dPUktfSVRFTV9BQ1RJT05fSUdOT1JFEAMyvQgKD1dvcmtJdGVtU2VydmljZRJYCg1MaXN0V29ya0l0ZW1zEiIud29ya2JlbmNoLnYxLkxpc3RXb3JrSXRlbXNSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkxpc3RXb3JrSXRlbXNSZXNwb25zZRJSCgtHZXRXb3JrSXRlbRIgLndvcmtiZW5jaC52MS5HZXRXb3JrSXRlbVJlcXVlc3QaIS53b3JrYmVuY2gudjEuR2V0V29ya0l0ZW1SZXNwb25zZRJtChRMaXN0Um91dGluZ0RlY2lzaW9ucxIpLndvcmtiZW5jaC52MS5MaXN0Um91dGluZ0RlY2lzaW9uc1JlcXVlc3QaKi53b3JrYmVuY2gudjEuTGlzdFJvdXRpbmdEZWNpc2lvbnNSZXNwb25zZRJbCg5SZXBsYXlXb3JrSXRlbRIjLndvcmtiZW5jaC52MS5SZXBsYXlXb3JrSXRlbVJlcXVlc3QaJC53b3JrYmVuY2gudjEuUmVwbGF5V29ya0l0ZW1SZXNwb25zZRJYCg1TdGFydFdvcmtJdGVtEiIud29ya2JlbmNoLnYxLlN0YXJ0V29ya0l0ZW1SZXF1ZXN0GiMud29ya2JlbmNoLnYxLlN0YXJ0V29ya0l0ZW1SZXNwb25zZRJbCg5Bc3NpZ25Xb3JrSXRlbRIjLndvcmtiZW5jaC52MS5Bc3NpZ25Xb3JrSXRlbVJlcXVlc3QaJC53b3JrYmVuY2gudjEuQXNzaWduV29ya0l0ZW1SZXNwb25zZRJbCg5JZ25vcmVXb3JrSXRlbRIjLndvcmtiZW5jaC52MS5JZ25vcmVXb3JrSXRlbVJlcXVlc3QaJC53b3JrYmVuY2gudjEuSWdub3JlV29ya0l0ZW1SZXNwb25zZRJnChJVbmRvSWdub3JlV29ya0l0ZW0SJy53b3JrYmVuY2gudjEuVW5kb0lnbm9yZVdvcmtJdGVtUmVxdWVzdBooLndvcmtiZW5jaC52MS5VbmRvSWdub3JlV29ya0l0ZW1SZXNwb25zZRJYCg1CdWxrV29ya0l0ZW1zEiIud29ya2JlbmNoLnYxLkJ1bGtXb3JrSXRlbXNSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkJ1bGtXb3JrSXRlbXNSZXNwb25zZRJwChVTdGFydFdhaXRpbmdXb3JrSXRlbXMSKi53b3JrYmVuY2gudjEuU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVxdWVzdBorLndvcmtiZW5jaC52MS5TdGFydFdhaXRpbmdXb3JrSXRlbXNSZXNwb25zZRJnChJHZXRTZXNzaW9uSGFuZG9mZnMSJy53b3JrYmVuY2gudjEuR2V0U2Vzc2lvbkhhbmRvZmZzUmVxdWVzdBooLndvcmtiZW5jaC52MS5HZXRTZXNzaW9uSGFuZG9mZnNSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chl3b3JrYmVuY2gvdjEvaW5nZXN0LnByb3RvEgx3b3JrYmVuY2gudjEi4QQKCFdvcmtJdGVtEgoKAmlkGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIMCgRraW5kGAMgASgJEg0KBXN0YXRlGAQgASgJEhMKC2V4dGVybmFsX2lkGAUgASgJEg0KBXRpdGxlGAYgASgJEgwKBGJvZHkYByABKAkSDQoFbGlua3MYCCADKAkSEAoIcmVwb3J0ZXIYCSABKAkSKQoLZGlyZWN0ZWRfYnkYCiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBmxhYmVscxgLIAMoCRIRCgljb21wb25lbnQYDCABKAkSDwoHcHJvamVjdBgNIAEoCRIQCghwaXBlbGluZRgOIAEoCRISCgphbGVydF9uYW1lGA8gASgJEg8KB2NyZXdfaWQYECABKAkSCwoDYm90GBEgASgJEhIKCnNlc3Npb25faWQYEiABKAkSDgoGc3RhdHVzGBMgASgJEhAKCGF0dGVtcHRzGBQgASgFEhIKCmxhc3RfZXJyb3IYFSABKAkSLwoLcmVjZWl2ZWRfYXQYFiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYFyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmRlZHVwZV9rZXkYGCABKAkSFgoOaW50ZWdyYXRpb25faWQYGSABKAkSFAoMc3RhcnRfcXVldWVkGBogASgIEjkKDW1lcmdlX3JlcXVlc3QYGyABKAsyIi53b3JrYmVuY2gudjEuV29ya0l0ZW1NZXJnZVJlcXVlc3QisgEKFFdvcmtJdGVtTWVyZ2VSZXF1ZXN0EgsKA3VybBgBIAEoCRIRCglyZWZlcmVuY2UYAiABKAkSCwoDaWlkGAMgASgDEg0KBXRpdGxlGAQgASgJEg0KBWRyYWZ0GAUgASgIEg0KBXN0YXRlGAYgASgJEhIKCmJyYW5jaF9ib3QYByABKAkSLAoEcnVucxgIIAMoCzIeLndvcmtiZW5jaC52MS5NZXJnZVJlcXVlc3RSdW5zImcKEE1lcmdlUmVxdWVzdFJ1bnMSCwoDYm90GAEgASgJEhgKEGJvdF9kaXNwbGF5X25hbWUYAiABKAkSDAoEdXNlZBgDIAEoBRINCgVsaW1pdBgEIAEoBRIPCgdydW5uaW5nGAUgASgIIrsCCg9Sb3V0aW5nRGVjaXNpb24SCgoCaWQYASABKAkSFAoMd29ya19pdGVtX2lkGAIgASgJEi4KCmRlY2lkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDXJ1bGVzX3ZlcnNpb24YBCABKAkSDAoEcnVsZRgFIAEoCRIPCgdvdXRjb21lGAYgASgJEgsKA2JvdBgHIAEoCRIPCgdjcmV3X2lkGAggASgJEg4KBnJlYXNvbhgJIAEoCRIOCgZyZXBsYXkYCiABKAgSDAoEY29kZRgLIAEoCRIUCgxtaXNzaW5nX2NyZXcYDCABKAkSEwoLbWlzc2luZ19ib3QYDSABKAkSKQoGY3JlYXRlGA4gASgLMhkud29ya2JlbmNoLnYxLkNyZWF0ZU9mZmVyIpUBChRMaXN0V29ya0l0ZW1zUmVxdWVzdBIOCgZzb3VyY2UYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB2NyZXdfaWQYAyABKAkSCwoDYm90GAQgASgJEicKBHBhZ2UYBSABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QSFgoOaW50ZWdyYXRpb25faWQYBiABKAkiaAoVTGlzdFdvcmtJdGVtc1Jlc3BvbnNlEiUKBWl0ZW1zGAEgAygLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiAKEkdldFdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKzAQoTR2V0V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtEjAKCWRlY2lzaW9ucxgCIAMoCzIdLndvcmtiZW5jaC52MS5Sb3V0aW5nRGVjaXNpb24SEwoLcmF3X3BheWxvYWQYAyABKAkSLwoIc2Vzc2lvbnMYBCADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1TZXNzaW9uIi0KFUdldFJldmlld1BhbmVsUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkicwoWR2V0UmV2aWV3UGFuZWxSZXNwb25zZRItCgVvZmZlchgBIAEoCzIeLndvcmtiZW5jaC52MS5SZXZpZXdQYW5lbE9mZmVyEioKBHJ1bnMYAiADKAsyHC53b3JrYmVuY2gudjEuUmV2aWV3UGFuZWxSdW4ikAEKEFJldmlld1BhbmVsT2ZmZXISDwoHYXBwbGllcxgBIAEoCBIPCgdjYW5fYXNrGAIgASgIEhMKC3VuYXZhaWxhYmxlGAMgASgJEiwKBXNlYXRzGAQgAygLMh0ud29ya2JlbmNoLnYxLlJldmlld1BhbmVsU2VhdBIXCg9lc3RpbWF0ZV9taWNyb3MYBSABKAMiVAoPUmV2aWV3UGFuZWxTZWF0EgsKA2JvdBgBIAEoCRIUCgxkaXNwbGF5X25hbWUYAiABKAkSDQoFbW9kZWwYAyABKAkSDwoHY2hlY2tlchgEIAEoCCK6AgoOUmV2aWV3UGFuZWxSdW4SCgoCaWQYASABKAkSDwoHZ29hbF9pZBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSCwoDdmlhGAQgASgJEhQKDHJlcXVlc3RlZF9ieRgFIAEoCRIZChFyZXF1ZXN0ZWRfYnlfbmFtZRgGIAEoCRIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZGV0YWlsGAkgASgJEg8KB2NvbW1lbnQYCiABKAkSFwoPZXN0aW1hdGVfbWljcm9zGAsgASgDEhEKCXJldmlld2VycxgMIAMoCRIPCgdjaGVja2VyGA0gASgJIi0KFUFza1Jldmlld1BhbmVsUmVxdWVzdBIUCgx3b3JrX2l0ZW1faWQYASABKAkiQwoWQXNrUmV2aWV3UGFuZWxSZXNwb25zZRIpCgNydW4YASABKAsyHC53b3JrYmVuY2gudjEuUmV2aWV3UGFuZWxSdW4ipwIKDlNlc3Npb25IYW5kb2ZmEhAKCGZyb21fYm90GAEgASgJEh0KFWZyb21fYm90X2Rpc3BsYXlfbmFtZRgCIAEoCRIXCg9mcm9tX3Nlc3Npb25faWQYAyABKAkSDgoGdG9fYm90GAQgASgJEhsKE3RvX2JvdF9kaXNwbGF5X25hbWUYBSABKAkSFQoNdG9fc2Vzc2lvbl9pZBgGIAEoCRIQCgh0b19zdGF0ZRgHIAEoCRIQCgh0b19lcnJvchgIIAEoCRIXCg9sZWZ0X2Zvcl9wZXJzb24YCSABKAgSDAoEbm90ZRgKIAEoCRImCgJhdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFAoMd29ya19pdGVtX2lkGAwgASgJIroCCg9Xb3JrSXRlbVNlc3Npb24SCwoDYm90GAEgASgJEhgKEGJvdF9kaXNwbGF5X25hbWUYAiABKAkSDgoGYm90X2lkGAMgASgJEhIKCnNlc3Npb25faWQYBCABKAkSDQoFc3RhdGUYBSABKAkSLgoKc3RhcnRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBWVycm9yGAggASgJEjEKC2hhbmRlZF9vdmVyGAkgASgLMhwud29ya2JlbmNoLnYxLlNlc3Npb25IYW5kb2ZmEioKBG5leHQYCiABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYiLwoZR2V0U2Vzc2lvbkhhbmRvZmZzUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIr4BChpHZXRTZXNzaW9uSGFuZG9mZnNSZXNwb25zZRIUCgx3b3JrX2l0ZW1faWQYASABKAkSLgoHc2Vzc2lvbhgCIAEoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVNlc3Npb24SLgoIcHJldmlvdXMYAyABKAsyHC53b3JrYmVuY2gudjEuU2Vzc2lvbkhhbmRvZmYSKgoEbmV4dBgEIAEoCzIcLndvcmtiZW5jaC52MS5TZXNzaW9uSGFuZG9mZiJ+ChtMaXN0Um91dGluZ0RlY2lzaW9uc1JlcXVlc3QSFAoMd29ya19pdGVtX2lkGAEgASgJEg8KB2NyZXdfaWQYAiABKAkSDwoHb3V0Y29tZRgDIAEoCRInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0InoKHExpc3RSb3V0aW5nRGVjaXNpb25zUmVzcG9uc2USMAoJZGVjaXNpb25zGAEgAygLMh0ud29ya2JlbmNoLnYxLlJvdXRpbmdEZWNpc2lvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIjChVSZXBsYXlXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkiPgoWUmVwbGF5V29ya0l0ZW1SZXNwb25zZRIkCgRpdGVtGAEgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIi8KFFN0YXJ0V29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJEgsKA2JvdBgCIAEoCSI9ChVTdGFydFdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSIwChVBc3NpZ25Xb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSCwoDYm90GAIgASgJIj4KFkFzc2lnbldvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSIzChVJZ25vcmVXb3JrSXRlbVJlcXVlc3QSCgoCaWQYASABKAkSDgoGcmVhc29uGAIgASgJIj4KFklnbm9yZVdvcmtJdGVtUmVzcG9uc2USJAoEaXRlbRgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbSInChlVbmRvSWdub3JlV29ya0l0ZW1SZXF1ZXN0EgoKAmlkGAEgASgJIkIKGlVuZG9JZ25vcmVXb3JrSXRlbVJlc3BvbnNlEiQKBGl0ZW0YASABKAsyFi53b3JrYmVuY2gudjEuV29ya0l0ZW0ihQEKFEJ1bGtXb3JrSXRlbXNSZXF1ZXN0EgsKA2lkcxgBIAMoCRIsCgZhY3Rpb24YAiABKA4yHC53b3JrYmVuY2gudjEuV29ya0l0ZW1BY3Rpb24SCwoDYm90GAMgASgJEg4KBnJlYXNvbhgEIAEoCRIVCg1jb25maXJtX2NvdW50GAUgASgFIi4KD1dvcmtJdGVtUHJvYmxlbRIKCgJpZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJIoYBChVCdWxrV29ya0l0ZW1zUmVzcG9uc2USDQoFY291bnQYASABKAUSDwoHYXBwbGllZBgCIAEoCBIOCgZxdWV1ZWQYAyABKAUSDAoEZG9uZRgEIAEoBRIvCghwcm9ibGVtcxgFIAMoCzIdLndvcmtiZW5jaC52MS5Xb3JrSXRlbVByb2JsZW0iWgocU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVxdWVzdBIWCg5pbnRlZ3JhdGlvbl9pZBgBIAEoCRILCgNib3QYAiABKAkSFQoNY29uZmlybV9jb3VudBgDIAEoBSKAAQodU3RhcnRXYWl0aW5nV29ya0l0ZW1zUmVzcG9uc2USDQoFY291bnQYASABKAUSDwoHYXBwbGllZBgCIAEoCBIOCgZxdWV1ZWQYAyABKAUSLwoIcHJvYmxlbXMYBCADKAsyHS53b3JrYmVuY2gudjEuV29ya0l0ZW1Qcm9ibGVtKogBCg5Xb3JrSXRlbUFjdGlvbhIgChxXT1JLX0lURU1fQUNUSU9OX1VOU1BFQ0lGSUVEEAASGgoWV09SS19JVEVNX0FDVElPTl9TVEFSVBABEhsKF1dPUktfSVRFTV9BQ1RJT05fQVNTSUdOEAISGwoXV09SS19JVEVNX0FDVElPTl9JR05PUkUQAzL3CQoPV29ya0l0ZW1TZXJ2aWNlElgKDUxpc3RXb3JrSXRlbXMSIi53b3JrYmVuY2gudjEuTGlzdFdvcmtJdGVtc1JlcXVlc3QaIy53b3JrYmVuY2gudjEuTGlzdFdvcmtJdGVtc1Jlc3BvbnNlElIKC0dldFdvcmtJdGVtEiAud29ya2JlbmNoLnYxLkdldFdvcmtJdGVtUmVxdWVzdBohLndvcmtiZW5jaC52MS5HZXRXb3JrSXRlbVJlc3BvbnNlElsKDkdldFJldmlld1BhbmVsEiMud29ya2JlbmNoLnYxLkdldFJldmlld1BhbmVsUmVxdWVzdBokLndvcmtiZW5jaC52MS5HZXRSZXZpZXdQYW5lbFJlc3BvbnNlElsKDkFza1Jldmlld1BhbmVsEiMud29ya2JlbmNoLnYxLkFza1Jldmlld1BhbmVsUmVxdWVzdBokLndvcmtiZW5jaC52MS5Bc2tSZXZpZXdQYW5lbFJlc3BvbnNlEm0KFExpc3RSb3V0aW5nRGVjaXNpb25zEikud29ya2JlbmNoLnYxLkxpc3RSb3V0aW5nRGVjaXNpb25zUmVxdWVzdBoqLndvcmtiZW5jaC52MS5MaXN0Um91dGluZ0RlY2lzaW9uc1Jlc3BvbnNlElsKDlJlcGxheVdvcmtJdGVtEiMud29ya2JlbmNoLnYxLlJlcGxheVdvcmtJdGVtUmVxdWVzdBokLndvcmtiZW5jaC52MS5SZXBsYXlXb3JrSXRlbVJlc3BvbnNlElgKDVN0YXJ0V29ya0l0ZW0SIi53b3JrYmVuY2gudjEuU3RhcnRXb3JrSXRlbVJlcXVlc3QaIy53b3JrYmVuY2gudjEuU3RhcnRXb3JrSXRlbVJlc3BvbnNlElsKDkFzc2lnbldvcmtJdGVtEiMud29ya2JlbmNoLnYxLkFzc2lnbldvcmtJdGVtUmVxdWVzdBokLndvcmtiZW5jaC52MS5Bc3NpZ25Xb3JrSXRlbVJlc3BvbnNlElsKDklnbm9yZVdvcmtJdGVtEiMud29ya2JlbmNoLnYxLklnbm9yZVdvcmtJdGVtUmVxdWVzdBokLndvcmtiZW5jaC52MS5JZ25vcmVXb3JrSXRlbVJlc3BvbnNlEmcKElVuZG9JZ25vcmVXb3JrSXRlbRInLndvcmtiZW5jaC52MS5VbmRvSWdub3JlV29ya0l0ZW1SZXF1ZXN0Gigud29ya2JlbmNoLnYxLlVuZG9JZ25vcmVXb3JrSXRlbVJlc3BvbnNlElgKDUJ1bGtXb3JrSXRlbXMSIi53b3JrYmVuY2gudjEuQnVsa1dvcmtJdGVtc1JlcXVlc3QaIy53b3JrYmVuY2gudjEuQnVsa1dvcmtJdGVtc1Jlc3BvbnNlEnAKFVN0YXJ0V2FpdGluZ1dvcmtJdGVtcxIqLndvcmtiZW5jaC52MS5TdGFydFdhaXRpbmdXb3JrSXRlbXNSZXF1ZXN0Gisud29ya2JlbmNoLnYxLlN0YXJ0V2FpdGluZ1dvcmtJdGVtc1Jlc3BvbnNlEmcKEkdldFNlc3Npb25IYW5kb2ZmcxInLndvcmtiZW5jaC52MS5HZXRTZXNzaW9uSGFuZG9mZnNSZXF1ZXN0Gigud29ya2JlbmNoLnYxLkdldFNlc3Npb25IYW5kb2Zmc1Jlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.WorkItem
@@ -523,6 +523,257 @@ export const GetWorkItemResponseSchema: GenMessage<GetWorkItemResponse> = /*@__P
   messageDesc(file_workbench_v1_ingest, 7);
 
 /**
+ * @generated from message workbench.v1.GetReviewPanelRequest
+ */
+export type GetReviewPanelRequest = Message<"workbench.v1.GetReviewPanelRequest"> & {
+  /**
+   * A merge request's work item, or a comment on one.
+   *
+   * @generated from field: string work_item_id = 1;
+   */
+  workItemId: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetReviewPanelRequest.
+ * Use `create(GetReviewPanelRequestSchema)` to create a new message.
+ */
+export const GetReviewPanelRequestSchema: GenMessage<GetReviewPanelRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 8);
+
+/**
+ * @generated from message workbench.v1.GetReviewPanelResponse
+ */
+export type GetReviewPanelResponse = Message<"workbench.v1.GetReviewPanelResponse"> & {
+  /**
+   * @generated from field: workbench.v1.ReviewPanelOffer offer = 1;
+   */
+  offer?: ReviewPanelOffer | undefined;
+
+  /**
+   * The panels asked for on the merge request, newest first.
+   *
+   * @generated from field: repeated workbench.v1.ReviewPanelRun runs = 2;
+   */
+  runs: ReviewPanelRun[];
+};
+
+/**
+ * Describes the message workbench.v1.GetReviewPanelResponse.
+ * Use `create(GetReviewPanelResponseSchema)` to create a new message.
+ */
+export const GetReviewPanelResponseSchema: GenMessage<GetReviewPanelResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 9);
+
+/**
+ * Whether the caller can ask the Review panel, and what it would run.
+ *
+ * @generated from message workbench.v1.ReviewPanelOffer
+ */
+export type ReviewPanelOffer = Message<"workbench.v1.ReviewPanelOffer"> & {
+  /**
+   * The item is a merge request, or a comment on one.
+   *
+   * @generated from field: bool applies = 1;
+   */
+  applies: boolean;
+
+  /**
+   * The caller may ask now: in the crew, and the crew can run the panel.
+   *
+   * @generated from field: bool can_ask = 2;
+   */
+  canAsk: boolean;
+
+  /**
+   * Why the caller cannot ask, when can_ask is false.
+   *
+   * @generated from field: string unavailable = 3;
+   */
+  unavailable: string;
+
+  /**
+   * @generated from field: repeated workbench.v1.ReviewPanelSeat seats = 4;
+   */
+  seats: ReviewPanelSeat[];
+
+  /**
+   * The rough cost of every pass, from the crew's past panels or a default.
+   *
+   * @generated from field: int64 estimate_micros = 5;
+   */
+  estimateMicros: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.ReviewPanelOffer.
+ * Use `create(ReviewPanelOfferSchema)` to create a new message.
+ */
+export const ReviewPanelOfferSchema: GenMessage<ReviewPanelOffer> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 10);
+
+/**
+ * One bot of the Review panel.
+ *
+ * @generated from message workbench.v1.ReviewPanelSeat
+ */
+export type ReviewPanelSeat = Message<"workbench.v1.ReviewPanelSeat"> & {
+  /**
+   * @generated from field: string bot = 1;
+   */
+  bot: string;
+
+  /**
+   * @generated from field: string display_name = 2;
+   */
+  displayName: string;
+
+  /**
+   * The gateway model it runs on.
+   *
+   * @generated from field: string model = 3;
+   */
+  model: string;
+
+  /**
+   * The third pass that checks the reviewers' findings.
+   *
+   * @generated from field: bool checker = 4;
+   */
+  checker: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.ReviewPanelSeat.
+ * Use `create(ReviewPanelSeatSchema)` to create a new message.
+ */
+export const ReviewPanelSeatSchema: GenMessage<ReviewPanelSeat> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 11);
+
+/**
+ * One request for the Review panel.
+ *
+ * @generated from message workbench.v1.ReviewPanelRun
+ */
+export type ReviewPanelRun = Message<"workbench.v1.ReviewPanelRun"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * The work goal whose tasks are its reviews.
+   *
+   * @generated from field: string goal_id = 2;
+   */
+  goalId: string;
+
+  /**
+   * running, posted or failed.
+   *
+   * @generated from field: string status = 3;
+   */
+  status: string;
+
+  /**
+   * workbench or comment.
+   *
+   * @generated from field: string via = 4;
+   */
+  via: string;
+
+  /**
+   * @generated from field: string requested_by = 5;
+   */
+  requestedBy: string;
+
+  /**
+   * @generated from field: string requested_by_name = 6;
+   */
+  requestedByName: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 7;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp finished_at = 8;
+   */
+  finishedAt?: Timestamp | undefined;
+
+  /**
+   * Why it failed.
+   *
+   * @generated from field: string detail = 9;
+   */
+  detail: string;
+
+  /**
+   * The comment it posted on the merge request.
+   *
+   * @generated from field: string comment = 10;
+   */
+  comment: string;
+
+  /**
+   * @generated from field: int64 estimate_micros = 11;
+   */
+  estimateMicros: bigint;
+
+  /**
+   * @generated from field: repeated string reviewers = 12;
+   */
+  reviewers: string[];
+
+  /**
+   * @generated from field: string checker = 13;
+   */
+  checker: string;
+};
+
+/**
+ * Describes the message workbench.v1.ReviewPanelRun.
+ * Use `create(ReviewPanelRunSchema)` to create a new message.
+ */
+export const ReviewPanelRunSchema: GenMessage<ReviewPanelRun> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 12);
+
+/**
+ * @generated from message workbench.v1.AskReviewPanelRequest
+ */
+export type AskReviewPanelRequest = Message<"workbench.v1.AskReviewPanelRequest"> & {
+  /**
+   * @generated from field: string work_item_id = 1;
+   */
+  workItemId: string;
+};
+
+/**
+ * Describes the message workbench.v1.AskReviewPanelRequest.
+ * Use `create(AskReviewPanelRequestSchema)` to create a new message.
+ */
+export const AskReviewPanelRequestSchema: GenMessage<AskReviewPanelRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 13);
+
+/**
+ * @generated from message workbench.v1.AskReviewPanelResponse
+ */
+export type AskReviewPanelResponse = Message<"workbench.v1.AskReviewPanelResponse"> & {
+  /**
+   * @generated from field: workbench.v1.ReviewPanelRun run = 1;
+   */
+  run?: ReviewPanelRun | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.AskReviewPanelResponse.
+ * Use `create(AskReviewPanelResponseSchema)` to create a new message.
+ */
+export const AskReviewPanelResponseSchema: GenMessage<AskReviewPanelResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_ingest, 14);
+
+/**
  * A bot handing a work item on to another bot, or leaving it for a person
  * (ADR 0020 section 8).
  *
@@ -611,7 +862,7 @@ export type SessionHandoff = Message<"workbench.v1.SessionHandoff"> & {
  * Use `create(SessionHandoffSchema)` to create a new message.
  */
 export const SessionHandoffSchema: GenMessage<SessionHandoff> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 8);
+  messageDesc(file_workbench_v1_ingest, 15);
 
 /**
  * One bot session in a work item's chain.
@@ -686,7 +937,7 @@ export type WorkItemSession = Message<"workbench.v1.WorkItemSession"> & {
  * Use `create(WorkItemSessionSchema)` to create a new message.
  */
 export const WorkItemSessionSchema: GenMessage<WorkItemSession> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 9);
+  messageDesc(file_workbench_v1_ingest, 16);
 
 /**
  * @generated from message workbench.v1.GetSessionHandoffsRequest
@@ -703,7 +954,7 @@ export type GetSessionHandoffsRequest = Message<"workbench.v1.GetSessionHandoffs
  * Use `create(GetSessionHandoffsRequestSchema)` to create a new message.
  */
 export const GetSessionHandoffsRequestSchema: GenMessage<GetSessionHandoffsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 10);
+  messageDesc(file_workbench_v1_ingest, 17);
 
 /**
  * @generated from message workbench.v1.GetSessionHandoffsResponse
@@ -746,7 +997,7 @@ export type GetSessionHandoffsResponse = Message<"workbench.v1.GetSessionHandoff
  * Use `create(GetSessionHandoffsResponseSchema)` to create a new message.
  */
 export const GetSessionHandoffsResponseSchema: GenMessage<GetSessionHandoffsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 11);
+  messageDesc(file_workbench_v1_ingest, 18);
 
 /**
  * @generated from message workbench.v1.ListRoutingDecisionsRequest
@@ -778,7 +1029,7 @@ export type ListRoutingDecisionsRequest = Message<"workbench.v1.ListRoutingDecis
  * Use `create(ListRoutingDecisionsRequestSchema)` to create a new message.
  */
 export const ListRoutingDecisionsRequestSchema: GenMessage<ListRoutingDecisionsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 12);
+  messageDesc(file_workbench_v1_ingest, 19);
 
 /**
  * @generated from message workbench.v1.ListRoutingDecisionsResponse
@@ -800,7 +1051,7 @@ export type ListRoutingDecisionsResponse = Message<"workbench.v1.ListRoutingDeci
  * Use `create(ListRoutingDecisionsResponseSchema)` to create a new message.
  */
 export const ListRoutingDecisionsResponseSchema: GenMessage<ListRoutingDecisionsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 13);
+  messageDesc(file_workbench_v1_ingest, 20);
 
 /**
  * @generated from message workbench.v1.ReplayWorkItemRequest
@@ -817,7 +1068,7 @@ export type ReplayWorkItemRequest = Message<"workbench.v1.ReplayWorkItemRequest"
  * Use `create(ReplayWorkItemRequestSchema)` to create a new message.
  */
 export const ReplayWorkItemRequestSchema: GenMessage<ReplayWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 14);
+  messageDesc(file_workbench_v1_ingest, 21);
 
 /**
  * @generated from message workbench.v1.ReplayWorkItemResponse
@@ -834,7 +1085,7 @@ export type ReplayWorkItemResponse = Message<"workbench.v1.ReplayWorkItemRespons
  * Use `create(ReplayWorkItemResponseSchema)` to create a new message.
  */
 export const ReplayWorkItemResponseSchema: GenMessage<ReplayWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 15);
+  messageDesc(file_workbench_v1_ingest, 22);
 
 /**
  * @generated from message workbench.v1.StartWorkItemRequest
@@ -858,7 +1109,7 @@ export type StartWorkItemRequest = Message<"workbench.v1.StartWorkItemRequest"> 
  * Use `create(StartWorkItemRequestSchema)` to create a new message.
  */
 export const StartWorkItemRequestSchema: GenMessage<StartWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 16);
+  messageDesc(file_workbench_v1_ingest, 23);
 
 /**
  * @generated from message workbench.v1.StartWorkItemResponse
@@ -875,7 +1126,7 @@ export type StartWorkItemResponse = Message<"workbench.v1.StartWorkItemResponse"
  * Use `create(StartWorkItemResponseSchema)` to create a new message.
  */
 export const StartWorkItemResponseSchema: GenMessage<StartWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 17);
+  messageDesc(file_workbench_v1_ingest, 24);
 
 /**
  * @generated from message workbench.v1.AssignWorkItemRequest
@@ -897,7 +1148,7 @@ export type AssignWorkItemRequest = Message<"workbench.v1.AssignWorkItemRequest"
  * Use `create(AssignWorkItemRequestSchema)` to create a new message.
  */
 export const AssignWorkItemRequestSchema: GenMessage<AssignWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 18);
+  messageDesc(file_workbench_v1_ingest, 25);
 
 /**
  * @generated from message workbench.v1.AssignWorkItemResponse
@@ -914,7 +1165,7 @@ export type AssignWorkItemResponse = Message<"workbench.v1.AssignWorkItemRespons
  * Use `create(AssignWorkItemResponseSchema)` to create a new message.
  */
 export const AssignWorkItemResponseSchema: GenMessage<AssignWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 19);
+  messageDesc(file_workbench_v1_ingest, 26);
 
 /**
  * @generated from message workbench.v1.IgnoreWorkItemRequest
@@ -938,7 +1189,7 @@ export type IgnoreWorkItemRequest = Message<"workbench.v1.IgnoreWorkItemRequest"
  * Use `create(IgnoreWorkItemRequestSchema)` to create a new message.
  */
 export const IgnoreWorkItemRequestSchema: GenMessage<IgnoreWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 20);
+  messageDesc(file_workbench_v1_ingest, 27);
 
 /**
  * @generated from message workbench.v1.IgnoreWorkItemResponse
@@ -955,7 +1206,7 @@ export type IgnoreWorkItemResponse = Message<"workbench.v1.IgnoreWorkItemRespons
  * Use `create(IgnoreWorkItemResponseSchema)` to create a new message.
  */
 export const IgnoreWorkItemResponseSchema: GenMessage<IgnoreWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 21);
+  messageDesc(file_workbench_v1_ingest, 28);
 
 /**
  * @generated from message workbench.v1.UndoIgnoreWorkItemRequest
@@ -972,7 +1223,7 @@ export type UndoIgnoreWorkItemRequest = Message<"workbench.v1.UndoIgnoreWorkItem
  * Use `create(UndoIgnoreWorkItemRequestSchema)` to create a new message.
  */
 export const UndoIgnoreWorkItemRequestSchema: GenMessage<UndoIgnoreWorkItemRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 22);
+  messageDesc(file_workbench_v1_ingest, 29);
 
 /**
  * @generated from message workbench.v1.UndoIgnoreWorkItemResponse
@@ -989,7 +1240,7 @@ export type UndoIgnoreWorkItemResponse = Message<"workbench.v1.UndoIgnoreWorkIte
  * Use `create(UndoIgnoreWorkItemResponseSchema)` to create a new message.
  */
 export const UndoIgnoreWorkItemResponseSchema: GenMessage<UndoIgnoreWorkItemResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 23);
+  messageDesc(file_workbench_v1_ingest, 30);
 
 /**
  * @generated from message workbench.v1.BulkWorkItemsRequest
@@ -1032,7 +1283,7 @@ export type BulkWorkItemsRequest = Message<"workbench.v1.BulkWorkItemsRequest"> 
  * Use `create(BulkWorkItemsRequestSchema)` to create a new message.
  */
 export const BulkWorkItemsRequestSchema: GenMessage<BulkWorkItemsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 24);
+  messageDesc(file_workbench_v1_ingest, 31);
 
 /**
  * An item a bulk action could not be applied to, and why.
@@ -1056,7 +1307,7 @@ export type WorkItemProblem = Message<"workbench.v1.WorkItemProblem"> & {
  * Use `create(WorkItemProblemSchema)` to create a new message.
  */
 export const WorkItemProblemSchema: GenMessage<WorkItemProblem> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 25);
+  messageDesc(file_workbench_v1_ingest, 32);
 
 /**
  * @generated from message workbench.v1.BulkWorkItemsResponse
@@ -1101,7 +1352,7 @@ export type BulkWorkItemsResponse = Message<"workbench.v1.BulkWorkItemsResponse"
  * Use `create(BulkWorkItemsResponseSchema)` to create a new message.
  */
 export const BulkWorkItemsResponseSchema: GenMessage<BulkWorkItemsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 26);
+  messageDesc(file_workbench_v1_ingest, 33);
 
 /**
  * @generated from message workbench.v1.StartWaitingWorkItemsRequest
@@ -1130,7 +1381,7 @@ export type StartWaitingWorkItemsRequest = Message<"workbench.v1.StartWaitingWor
  * Use `create(StartWaitingWorkItemsRequestSchema)` to create a new message.
  */
 export const StartWaitingWorkItemsRequestSchema: GenMessage<StartWaitingWorkItemsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 27);
+  messageDesc(file_workbench_v1_ingest, 34);
 
 /**
  * @generated from message workbench.v1.StartWaitingWorkItemsResponse
@@ -1162,7 +1413,7 @@ export type StartWaitingWorkItemsResponse = Message<"workbench.v1.StartWaitingWo
  * Use `create(StartWaitingWorkItemsResponseSchema)` to create a new message.
  */
 export const StartWaitingWorkItemsResponseSchema: GenMessage<StartWaitingWorkItemsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_ingest, 28);
+  messageDesc(file_workbench_v1_ingest, 35);
 
 /**
  * @generated from enum workbench.v1.WorkItemAction
@@ -1222,6 +1473,31 @@ export const WorkItemService: GenService<{
     methodKind: "unary";
     input: typeof GetWorkItemRequestSchema;
     output: typeof GetWorkItemResponseSchema;
+  },
+  /**
+   * GetReviewPanel says whether the caller can ask the Review panel to
+   * review a merge request, on which bots and at what rough cost, and the
+   * panels asked for on it so far (P1.19).
+   *
+   * @generated from rpc workbench.v1.WorkItemService.GetReviewPanel
+   */
+  getReviewPanel: {
+    methodKind: "unary";
+    input: typeof GetReviewPanelRequestSchema;
+    output: typeof GetReviewPanelResponseSchema;
+  },
+  /**
+   * AskReviewPanel starts the Review panel on a merge request: two reviews
+   * on different model families (and a check on a third, when the panel has
+   * one), then one comment on the merge request. Members of the item's
+   * crew only; the crew pays. It never approves or merges.
+   *
+   * @generated from rpc workbench.v1.WorkItemService.AskReviewPanel
+   */
+  askReviewPanel: {
+    methodKind: "unary";
+    input: typeof AskReviewPanelRequestSchema;
+    output: typeof AskReviewPanelResponseSchema;
   },
   /**
    * @generated from rpc workbench.v1.WorkItemService.ListRoutingDecisions

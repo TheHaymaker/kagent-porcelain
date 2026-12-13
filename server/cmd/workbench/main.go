@@ -404,6 +404,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		tools.Ingest = ingestion.consumer
 		ingestion.consumer.WriteBack = tools.WriteBack
 	}
+	// The Review panel (P1.19): a crew member asks on a merge request, its
+	// two reviewers (different model families) review it as tasks of one
+	// goal, and Workbench posts one comment with what they found. A third
+	// family's checker joins once one is enabled.
+	conductor.Panel = &ledger.Panel{DefaultModel: cfg.Crews.LiteLLM.AgentModel, Post: panelPoster(db, tools.WriteBack)}
+	if ingestion != nil {
+		ingestion.consumer.Panel, ingestion.consumer.Members = conductor, crews
+	}
 
 	opts := app.Options{
 		Authenticator: authn,

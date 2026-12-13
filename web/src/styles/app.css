@@ -1121,3 +1121,12 @@ a.tag-chip:hover { color: var(--accent-text); }
 /* A work item's merge request and the CI watcher's fixes on it (P1.21). */
 .inbox-mr { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
 dd .inbox-mr { margin: 0; }
+
+/* The Review panel's posted comment, as it reads on the merge request (P1.19). */
+.panel-comment {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+  max-height: 24rem;
+  overflow: auto;
+  margin: 0.5rem 0 0;
+}
