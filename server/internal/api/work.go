@@ -173,6 +173,12 @@ func (s *Server) CreateGoal(ctx context.Context, req *wb.CreateGoalRequest) (*wb
 			return nil, status.Error(codes.PermissionDenied, "only the crew's members set its goals")
 		}
 	}
+	if id := req.GetSourceWorkItemId(); id != "" {
+		// A goal is planned only from an item the caller can see (P5.3).
+		if _, err := s.visibleWorkItem(ctx, c, id); err != nil {
+			return nil, err
+		}
+	}
 	g, tasks, err := w.CreateGoal(ctx, s.workActor(c), ledger.GoalSpec{Title: req.GetTitle(), Description: req.GetDescription(),
 		CrewID: crewID, AppID: req.GetAppId(), RequesterID: c.ID, SourceWorkItemID: req.GetSourceWorkItemId(),
 		AutoStart: req.GetAutoStart(), BuilderPhases: req.GetBuilderPhases(), Tasks: specsFromProto(req.GetTasks())})
@@ -215,6 +221,19 @@ func (s *Server) ListGoals(ctx context.Context, req *wb.ListGoalsRequest) (*wb.L
 		if f.AppID != "" {
 			if a, err := s.Store.GetApp(ctx, f.AppID); err == nil && a.Linked() && s.usesApp(ctx, c, a) {
 				f.VisibleTo = ""
+			}
+		}
+	}
+	if id := req.GetSourceWorkItemId(); id != "" {
+		// The goals planned from a work item (P5.3), for whoever can see the
+		// item: their own, and those of the crews they belong to.
+		if _, err := s.visibleWorkItem(ctx, c, id); err != nil {
+			return nil, err
+		}
+		f.SourceWorkItemID = id
+		if f.VisibleTo != "" {
+			for crewID := range s.crewRoles(ctx, c) {
+				f.VisibleCrews = append(f.VisibleCrews, crewID)
 			}
 		}
 	}

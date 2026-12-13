@@ -163,7 +163,7 @@ function GoalRow({ goal }: { goal: Goal }) {
         {goal.createdBy && goal.createdBy !== goal.requester?.id && ` · planned by ${actorLabel(goal.createdBy)}`}
       </span>
       {goal.sourceWorkItemId && (
-        <Link to={`/work-items/${goal.sourceWorkItemId}`} className="small">
+        <Link to={`/inbox/${goal.sourceWorkItemId}`} className="small">
           Where it came from
         </Link>
       )}

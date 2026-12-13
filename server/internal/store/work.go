@@ -244,14 +244,25 @@ type GoalFilter struct {
 	CrewID    string
 	Status    string
 	VisibleTo string
+	// SourceWorkItemID limits results to goals planned from one work item.
+	SourceWorkItemID string
+	// VisibleCrews widens VisibleTo to the goals of these crews.
+	VisibleCrews []string
 }
 
 // ListGoals lists goals, most recently updated first.
 func (s *Store) ListGoals(ctx context.Context, f GoalFilter, page Page) ([]WorkGoal, error) {
+	crews := f.VisibleCrews
+	if crews == nil {
+		crews = []string{}
+	}
 	rows, err := s.pool.Query(ctx, `SELECT `+goalColumns+` FROM work_goal
 		WHERE ($1 = '' OR app_id = $1) AND ($2 = '' OR crew_id = $2) AND ($3 = '' OR status = $3)
-		  AND ($4 = '' OR requester_id = $4 OR created_by = $4 OR app_id IN (SELECT id FROM app WHERE owner_id = $4))
-		ORDER BY updated_at DESC, id LIMIT $5 OFFSET $6`, f.AppID, f.CrewID, f.Status, f.VisibleTo, page.limit(), page.Offset)
+		  AND ($4 = '' OR requester_id = $4 OR created_by = $4 OR app_id IN (SELECT id FROM app WHERE owner_id = $4)
+		       OR (crew_id <> '' AND crew_id = ANY($8)))
+		  AND ($7 = '' OR source_work_item_id = $7)
+		ORDER BY updated_at DESC, id LIMIT $5 OFFSET $6`, f.AppID, f.CrewID, f.Status, f.VisibleTo, page.limit(), page.Offset,
+		f.SourceWorkItemID, crews)
 	if err != nil {
 		return nil, err
 	}
