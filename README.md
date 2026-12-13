@@ -7,6 +7,8 @@ matter, and gets a running app with a record of everything that happened.
 
 Start with the [PRD](docs/prd.md). [docs/status.md](docs/status.md) says what
 is built, what is tested, and what is still missing.
+[docs/architecture.md](docs/architecture.md) is an overview of how the parts
+fit, with a review of strengths and risks.
 
 ```
                 ┌─────────── web (React) ── later: Teams bot, iOS/Android
