@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Check, ChevronDown, Clock, ShieldCheck, UserRound, X } from "lucide-react";
+import { Bot, Check, ChevronDown, Clock, Undo2, ShieldCheck, UserRound, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useMyId } from "@/auth/AuthContext";
-import { ActionKind, ApprovalState, RememberScope, type Approval } from "@/gen/workbench/v1/approvals_pb";
+import { ActionKind, ApprovalState, RememberScope, ReviewStatus, type Approval } from "@/gen/workbench/v1/approvals_pb";
 import {
   APPROVAL_STATE_LABEL,
   APPROVAL_STATE_TONE,
@@ -19,7 +19,7 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
 import { ErrorBanner, Skeleton } from "@/ui/States";
-import { approvalTitle, canDecide, isSettled, REMEMBER_LABEL, rememberOptions, waitingOn, whyNotDecider } from "./logic";
+import { approvalTitle, canDecide, canReverse, isSettled, REMEMBER_LABEL, rememberOptions, reviewRuleLabel, waitingOn, whyNotDecider } from "./logic";
 
 const POLL_MS = 4000;
 
@@ -132,6 +132,8 @@ export function ApprovalView({
 
       {approval.calls.length > 0 && <CallList approval={approval} defaultOpen={variant === "detail"} />}
 
+      {approval.review && approval.review.status !== ReviewStatus.UNSPECIFIED && <ReviewNote approval={approval} />}
+
       {pending && decider && <DecisionForm approval={approval} onDecided={onDecided} />}
 
       {pending && !decider && (
@@ -158,7 +160,86 @@ export function ApprovalView({
           </p>
         </div>
       )}
+
+      {approval.reversal && (
+        <div className="approval-outcome outcome-no" role="status">
+          <Undo2 size={18} aria-hidden />
+          <p>
+            Reversed by {personName(approval.reversal.reversedBy)}
+            {approval.reversal.reversedAt && <span className="muted"> · {relativeTime(approval.reversal.reversedAt)}</span>}
+            {approval.reversal.reason && <span className="approval-reason">“{approval.reversal.reason}”</span>}
+          </p>
+        </div>
+      )}
+
+      {canReverse(approval) && <ReverseForm approval={approval} onReversed={onDecided} />}
     </section>
+  );
+}
+
+/** What the crew's approval reviewer did, by which rule, and why (P3.10). */
+function ReviewNote({ approval }: { approval: Approval }) {
+  const review = approval.review!;
+  const who = review.botName ? humanToolName(review.botName) : "The approval reviewer";
+  const what =
+    review.status === ReviewStatus.REVIEWING
+      ? `${who} is looking at this first.`
+      : review.status === ReviewStatus.APPROVED
+        ? `${who} approved this as routine.`
+        : review.botName
+          ? `${who} sent this to a crew maintainer.`
+          : "This went straight to a crew maintainer.";
+  return (
+    <div className="approval-waiting approval-review" aria-label="Approval reviewer">
+      <Bot size={18} aria-hidden />
+      <div>
+        <p>
+          <strong>{what}</strong>
+        </p>
+        {review.rule && <p className="muted small">Rule: {reviewRuleLabel(review.rule)}</p>}
+        {review.risks.length > 0 && (
+          <ul className="small">
+            {review.risks.map((r) => (
+              <li key={r.rule}>{r.reason}</li>
+            ))}
+          </ul>
+        )}
+        {review.reasons && <p className="approval-reason">“{review.reasons}”</p>}
+      </div>
+    </div>
+  );
+}
+
+function ReverseForm({ approval, onReversed }: { approval: Approval; onReversed?: (approval: Approval) => void }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const reasonId = useId();
+  const reverse = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const response = await api.approvals.reverse({ approvalId: approval.id, reason: reason.trim() });
+      if (response.approval) onReversed?.(response.approval);
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="decision">
+      <label htmlFor={reasonId} className="field-label">
+        Reverse the bot's approval <span className="muted">(the requester is told why)</span>
+      </label>
+      <textarea id={reasonId} className="input textarea" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />
+      {error && <ErrorBanner message={error} />}
+      <div className="decision-actions">
+        <Button variant="secondary" icon={<Undo2 size={16} />} busy={busy} disabled={busy || !reason.trim()} onClick={() => void reverse()}>
+          Reverse
+        </Button>
+      </div>
+    </div>
   );
 }
 

@@ -67,6 +67,10 @@ type Service struct {
 	// Appliers carry out approved actions that wrap no kagent pause, by
 	// kind (a bot's change to itself, say). See RequestAction.
 	Appliers map[policy.Kind]Applier
+	// Reviewers starts a crew's approval reviewer bot on a data sharing,
+	// connector deploy or workflow publish request (P3.10). Nil sends
+	// those requests straight to the crew's maintainers.
+	Reviewers Reviewers
 	// CallbackURL is where kagent posts push notifications for watched tasks.
 	CallbackURL string
 	Log         *slog.Logger
@@ -301,7 +305,7 @@ func (s *Service) announce(ctx context.Context, a store.Approval) {
 		ApprovalID: a.ID, AppID: a.AppID, DedupeKey: "need:" + a.ID})
 	if !a.RequesterMayDecide {
 		s.Notify.Notify(ctx, []string{a.RequesterID}, notify.Notice{Kind: notify.ApprovalNeeded,
-			Title: "Waiting for approval: " + describe(a), Body: "Someone in " + strings.Join(a.ApproverGroups, ", ") + " needs to allow this.",
+			Title: "Waiting for approval: " + describe(a), Body: waitingOn(a),
 			Link: "/c/" + a.SessionID, SessionID: a.SessionID, ApprovalID: a.ID, DedupeKey: "wait:" + a.ID})
 	}
 }
@@ -420,12 +424,16 @@ func (s *Service) mayView(c identity.Caller, requesterID string) bool {
 type View struct {
 	store.Approval
 	CallerMayDecide bool
+	// CallerMayReverse: the caller may reverse the reviewer bot's
+	// approval. Set by the caller of ViewFor, which needs the crew.
+	CallerMayReverse bool
 }
 
 // Viewable reports whether the caller may see an approval: the requester,
 // anyone who may decide it, and anyone who did.
 func (s *Service) Viewable(c identity.Caller, a store.Approval, auditor bool) bool {
-	return auditor || c.ID == a.RequesterID || c.ID == a.DecidedByID || a.Routing().MayDecide(policy.Decider{ID: c.ID, Groups: c.Groups})
+	return auditor || c.ID == a.RequesterID || c.ID == a.DecidedByID || (a.Reversal != nil && c.ID == a.Reversal.ByID) ||
+		a.Routing().MayDecide(policy.Decider{ID: c.ID, Groups: c.Groups})
 }
 
 // ViewFor wraps an approval for a caller.
@@ -730,8 +738,22 @@ func describe(a store.Approval) string {
 		return "new spend (" + toolNames(a.Calls) + ")"
 	case policy.BotChange:
 		return "bot change (" + firstNonEmpty(a.Hint, toolNames(a.Calls)) + ")"
+	case policy.DataSharing, policy.ConnectorDeploy, policy.WorkflowPublish:
+		return kindWords(a.Kind) + " (" + firstNonEmpty(a.Hint, toolNames(a.Calls)) + ")"
 	}
 	return toolNames(a.Calls)
+}
+
+// waitingOn says who must allow an approval the requester cannot decide.
+func waitingOn(a store.Approval) string {
+	if a.Review.Status == store.ReviewEscalated {
+		why := "A crew maintainer needs to allow this."
+		if a.Review.Reasons != "" {
+			why += " " + a.Review.Reasons
+		}
+		return why
+	}
+	return "Someone in " + strings.Join(a.ApproverGroups, ", ") + " needs to allow this."
 }
 
 func verdict(approved bool) string {

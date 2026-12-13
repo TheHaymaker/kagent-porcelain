@@ -1,0 +1,69 @@
+# Golden path manifest. Read by the Workbench builder (using-scaffolds skill)
+# and by humans choosing a template.
+apiVersion: workbench.dev/v1
+kind: Scaffold
+name: python-mcp-server
+description: >-
+  A connector: an MCP server that gives Workbench agents a few named tools over
+  one other system's HTTP API. Read-only unless writes are switched on.
+deliverable: connector
+whenToUse:
+  - People want agents to look something up in a system that has an HTTP API
+  - The same lookup is needed in several chats, bots or apps
+  - A write (create, update, comment) that the requester asked for by name
+whenNotToUse:
+  - A page or form for people to use (use python-fastapi-cloudrun)
+  - Charts over BigQuery (use streamlit-bigquery; agents already have BigQuery tools)
+  - The system has no API, or only a person's own sign-in can reach it
+language: python
+runtime:
+  python: ">=3.12"
+  framework: mcp
+  packageManager: uv
+ports:
+  - name: http
+    containerPort: 8080
+    env: PORT
+healthCheck:
+  path: /healthz
+mcp:
+  path: /mcp
+  protocol: STREAMABLE_HTTP
+  stateless: true
+  # The tools, their read-only flags, the hosts called and the credential's
+  # name: what the Library lists and an approver reads.
+  manifest: connector.yaml
+  # Write tools are served only when this is "true". Off by default.
+  writesEnv: CONNECTOR_ALLOW_WRITES
+identity:
+  # Agents call it, not people: there is no sign-in page and no IAP. Who can
+  # connect is a network rule in the crew's namespace (IAM.md). The headers
+  # say who asked, for logs only.
+  source: none
+  headers: [X-User-Id, X-Workbench-Crew, X-Workbench-Bot]
+credentials:
+  # The other system's credential: a crew secret mounted as a file. Never in
+  # code, chat, the repository or a plain environment variable.
+  fileEnv: UPSTREAM_TOKEN_FILE
+commands:
+  install: make install
+  test: make test
+  run: make run
+  lint: make lint
+rename:
+  # Replace the placeholder name in these files when creating a connector.
+  placeholder: workbench-connector
+  # Never the package name in pyproject.toml: the lockfile records it, and a
+  # lockfile cannot be regenerated without a shell.
+  files: [app/main.py, connector.yaml, README.md]
+requiredApis:
+  - artifactregistry.googleapis.com
+  - cloudbuild.googleapis.com
+  - logging.googleapis.com
+runtimeServiceAccount:
+  # A Kubernetes service account in the crew's namespace. No Google roles by
+  # default; see IAM.md before adding one.
+  name: "connector-{name}"
+  roles: []
+state:
+  default: none (stateless; any replica answers any request)

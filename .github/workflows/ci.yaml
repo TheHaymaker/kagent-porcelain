@@ -186,7 +186,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scaffold: [python-fastapi-cloudrun, streamlit-bigquery, node-react-cloudrun]
+        scaffold: [python-fastapi-cloudrun, streamlit-bigquery, node-react-cloudrun, python-mcp-server]
     defaults:
       run:
         working-directory: scaffolds/${{ matrix.scaffold }}
