@@ -85,6 +85,46 @@ message WorkItem {
   // The start waits for a free slot (at most 5 sessions at a time per
   // integration).
   bool start_queued = 26;
+  // The merge request the item is about, or, for an issue, the one a bot
+  // opened for it on its own branch (bot/<bot>/<issue>-…). Unset when there
+  // is none, or none the caller may see (P1.21).
+  WorkItemMergeRequest merge_request = 27;
+}
+
+// A merge request as Workbench last heard of it from GitLab (P1.21).
+message WorkItemMergeRequest {
+  // Its page on GitLab; empty when no event carried it.
+  string url = 1;
+  // project!iid, as GitLab writes it.
+  string reference = 2;
+  int64 iid = 3;
+  // Empty until a merge request event (not only a pipeline or comment)
+  // arrived.
+  string title = 4;
+  // A draft: bots open drafts only, and a person marks them ready.
+  bool draft = 5;
+  // GitLab's state: opened, closed, merged or locked; empty when unknown.
+  string state = 6;
+  // The bot's own branch it is on, if it is one.
+  string branch_bot = 7;
+  // The runs that bots with a run limit on one merge request
+  // (spec.maxRunsPerMergeRequest; the CI watcher's fix attempts) have used
+  // on it, one entry per bot.
+  repeated MergeRequestRuns runs = 8;
+}
+
+// How many of its runs on one merge request a bot has used: the CI
+// watcher's "Fix 1 of 2".
+message MergeRequestRuns {
+  string bot = 1;
+  string bot_display_name = 2;
+  // Runs started, the one in progress included; runs that could not start
+  // are not counted.
+  int32 used = 3;
+  // The bot's spec.maxRunsPerMergeRequest.
+  int32 limit = 4;
+  // A run is in progress now.
+  bool running = 5;
 }
 
 message RoutingDecision {

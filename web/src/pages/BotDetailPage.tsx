@@ -273,7 +273,13 @@ export function BotDetailPage() {
         </div>
 
         <aside className="bot-side" aria-label="About this bot">
-          <SpendCard bot={b} runs={runs.data} crew={crew} canSetCap={abilities(me).platform || crew?.callerRole === CrewRole.MAINTAINER} />
+          <SpendCard
+            bot={b}
+            runs={runs.data}
+            crew={crew}
+            model={spec?.model || agentDefaultLabel(models.data?.defaultModel)}
+            canSetCap={abilities(me).platform || crew?.callerRole === CrewRole.MAINTAINER}
+          />
           <SkillsCard lessons={spec?.lessons ?? []} />
           <section aria-labelledby="tools-title" className="card bot-card">
             <h2 id="tools-title">Tools granted</h2>
@@ -550,9 +556,10 @@ export function parseCapCents(text: string): bigint | undefined {
  * Spend this month, against the bot's own cap (P0.13) and its crew's budget.
  * At its cap the bot starts nothing more and its items wait saying "bot cap
  * reached"; the crew's maintainers set the cap. Without a cap, the bot's own
- * number is the cost of its runs this month.
+ * number is the cost of its runs this month. The model it runs on sits
+ * beside the spend (P1.21): the model is most of what a run costs.
  */
-function SpendCard({ bot, runs, crew, canSetCap }: { bot: Bot; runs?: BotRun[]; crew?: Crew; canSetCap: boolean }) {
+function SpendCard({ bot, runs, crew, model, canSetCap }: { bot: Bot; runs?: BotRun[]; crew?: Crew; model: string; canSetCap: boolean }) {
   const toast = useToast();
   const limits = useRpc(async (signal) => (await api.usage.listLimits({}, { signal })).limits, [bot.id], { pollMs: 60000 });
   const cap = limits.data?.find((l) => l.subject === LimitSubject.BOT && l.subjectId === bot.id);
@@ -586,6 +593,7 @@ function SpendCard({ bot, runs, crew, canSetCap }: { bot: Bot; runs?: BotRun[]; 
   return (
     <section aria-labelledby="spend-title" className="card bot-card">
       <h2 id="spend-title">Spend this month</h2>
+      <p className="small muted">Runs on {model}</p>
       {cap ? (
         <>
           <p className="spend">

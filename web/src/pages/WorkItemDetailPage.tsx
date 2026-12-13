@@ -16,7 +16,7 @@ import { useToast } from "@/ui/Toast";
 import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
 import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/handoff";
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
-import { WhyWaiting, WorkItemActions } from "./workItemParts";
+import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
@@ -141,6 +141,14 @@ export function WorkItemDetailPage() {
               <div>
                 <dt>Component</dt>
                 <dd>{w.component}</dd>
+              </div>
+            )}
+            {w.mergeRequest && (
+              <div>
+                <dt>Merge request</dt>
+                <dd>
+                  <MergeRequestLine mr={w.mergeRequest} />
+                </dd>
               </div>
             )}
             <div>

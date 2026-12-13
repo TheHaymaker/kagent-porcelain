@@ -5,7 +5,7 @@
  */
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { BotStatus, type Bot, type BotRun } from "@/gen/workbench/v1/bots_pb";
-import type { RoutingDecision, WorkItem } from "@/gen/workbench/v1/ingest_pb";
+import type { RoutingDecision, WorkItem, WorkItemMergeRequest } from "@/gen/workbench/v1/ingest_pb";
 import { capitalize } from "./logic";
 
 /**
@@ -119,16 +119,44 @@ export function agentName(agent: string): string {
 }
 
 /**
- * "Draft MRs to review". The API has no merge-request state on work items,
- * so this counts what it can see: merge-request items (a merge request opened
- * or updated, or a comment thread on one) that are routed to an Implementer
- * bot of the item's crew and not ignored. The Implementer opens drafts only
- * (decision 5), so each is a draft waiting for a person's review.
+ * "Draft MRs to review": an open draft merge request, as GitLab last said
+ * (P1.21), whose item is not ignored. An item the server sent no merge
+ * request for falls back to what the list alone shows: a merge-request item
+ * routed to an Implementer bot of its crew, as the Implementer opens drafts
+ * only (decision 5).
  */
 export function isDraftMrToReview(w: WorkItem, bots: readonly Bot[]): boolean {
-  if (w.kind !== "merge_request" || w.status === "ignored" || !w.bot) return false;
+  if (w.status === "ignored") return false;
+  const mr = w.mergeRequest;
+  if (mr) return mr.draft && !mrDone(mr);
+  if (w.kind !== "merge_request" || !w.bot) return false;
   if (/^(closed|merged)$/i.test(w.state)) return false;
   return bots.some((b) => b.name === w.bot && b.crewId === w.crewId && isImplementer(b));
+}
+
+/** Merged or closed: nothing left to review. */
+export function mrDone(mr: WorkItemMergeRequest): boolean {
+  return /^(closed|merged)$/i.test(mr.state);
+}
+
+/** "Draft MR !58", "MR !58", "MR !58 merged". */
+export function mrLabel(mr: WorkItemMergeRequest): string {
+  const ref = mr.iid ? `!${mr.iid}` : mr.reference;
+  const label = `${mr.draft && !mrDone(mr) ? "Draft MR" : "MR"} ${ref}`;
+  return mrDone(mr) ? `${label} ${mr.state.toLowerCase()}` : label;
+}
+
+/**
+ * The CI watcher's fix attempts on the merge request ("CI watcher: fix 1 of
+ * 2"), one line per bot with a run limit there; with every run used and
+ * none in progress, the merge request waits for a person.
+ */
+export function mrRunLines(mr: WorkItemMergeRequest): string[] {
+  return mr.runs.map((r) => {
+    const who = r.botDisplayName || r.bot;
+    if (r.used >= r.limit && !r.running) return `${who}: all ${r.limit} fixes used, a person takes it from here`;
+    return `${who}: fix ${r.used} of ${r.limit}${r.running ? ", running" : ""}`;
+  });
 }
 
 export interface InboxCounts {
@@ -138,15 +166,18 @@ export interface InboxCounts {
   ignored: number;
 }
 
+/** The counts on the Inbox's stat cards. A draft merge request shown on both its issue and its own item counts once. */
 export function inboxCounts(items: readonly WorkItem[], bots: readonly Bot[]): InboxCounts {
   const c: InboxCounts = { bot: 0, person: 0, draftMrs: 0, ignored: 0 };
+  const drafts = new Set<string>();
   for (const w of items) {
     const s = inboxState(w);
     if (s === "bot") c.bot++;
     else if (s === "person") c.person++;
     else if (s === "ignored") c.ignored++;
-    if (isDraftMrToReview(w, bots)) c.draftMrs++;
+    if (isDraftMrToReview(w, bots)) drafts.add(w.mergeRequest ? w.mergeRequest.url || w.mergeRequest.reference || w.id : w.id);
   }
+  c.draftMrs = drafts.size;
   return c;
 }
 

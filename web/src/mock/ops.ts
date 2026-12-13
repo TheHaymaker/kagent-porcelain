@@ -12,7 +12,7 @@ import { ActionKind } from "@/gen/workbench/v1/approvals_pb";
 import { BotRunOutcome, BotRunTrigger, BotSchema, BotStatus, BotRunSchema, type Bot, type BotRun, type BotSpec } from "@/gen/workbench/v1/bots_pb";
 import type { Person } from "@/gen/workbench/v1/common_pb";
 import { CrewRole, type Crew } from "@/gen/workbench/v1/crews_pb";
-import { RoutingDecisionSchema, WorkItemSchema, type RoutingDecision, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
+import { RoutingDecisionSchema, WorkItemMergeRequestSchema, WorkItemSchema, type RoutingDecision, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
 import {
   AssigneeKind,
   BoardColumnSchema,
@@ -995,6 +995,17 @@ function seedFactory(
       raw: { object_kind: "issue", object_attributes: { iid, title, action: "open" }, project: { path_with_namespace: PROJECT } },
       ...rest,
     });
+  // The Implementer's draft for #41, and the CI watcher's first fix on it (P1.21).
+  const mr58 = create(WorkItemMergeRequestSchema, {
+    url: `https://gitlab.com/${PROJECT}/-/merge_requests/58`,
+    reference: `${PROJECT}!58`,
+    iid: 58n,
+    title: "Draft: Let customers pick the reminder language",
+    draft: true,
+    state: "opened",
+    branchBot: "implementer",
+    runs: [{ bot: "ci-watcher", botDisplayName: "CI watcher", used: 1, limit: 2 }],
+  });
   ops.items.unshift(
     item({
       id: "wi_fin_mr_58",
@@ -1013,8 +1024,9 @@ function seedFactory(
       status: "started",
       minutesAgo: 20,
       raw: { object_kind: "merge_request", object_attributes: { iid: 58, action: "open", draft: true, source_branch: "implementer/41-reminder-language" } },
+      mergeRequest: mr58,
     }),
-    gl(41, "Let customers pick the reminder language", 32, { bot: "implementer", sessionId: sImpl, status: "started", labels: ["workbench"] }),
+    gl(41, "Let customers pick the reminder language", 32, { bot: "implementer", sessionId: sImpl, status: "started", labels: ["workbench"], mergeRequest: mr58 }),
     gl(38, "README setup skips the SMTP settings", 60 * 3 + 10, { bot: "docs-writer", sessionId: sDocs, status: "started", labels: ["workbench", "docs"] }),
     gl(44, "Should reminders pause over public holidays?", 60 * 4, { status: "unrouted", labels: ["workbench"] }),
     gl(36, "Reminder emails go out twice (same as #31)", 60 * 5, { status: "ignored", labels: ["workbench"] }),
