@@ -160,6 +160,10 @@ anything outside the catalogue: fix and resend, don't fall back to text.
     number per label in `values`), all in one unit, with `format` `number`,
     `cents` or `percent`. Two units are two charts; past six series, keep
     the top five and an "Other".
+- **A look at the test version.** When a preview deploy is ready, show a
+  `PreviewCard` with the app's `appId` (and a `title`). Workbench draws a
+  live thumbnail of the app's own preview address and an Open button;
+  there is no `url` to give.
 - **A goal to start.** After `work_plan` creates a goal without
   `autoStart`, show a `GoalCard` with the `goalId` it returned (and a
   `title`). Workbench draws the steps, anything that stops the crew, and a

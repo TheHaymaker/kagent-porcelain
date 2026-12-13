@@ -1,0 +1,24 @@
+/* The preview card (P2.20). The thumbnail draws the site at 1280×800 and
+   scales it to 240×150; it is a picture, not something to use, so it takes
+   no clicks or focus. */
+.a2-preview {
+  display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--space-4); align-items: start;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-3); box-shadow: var(--shadow-sm);
+}
+.a2-preview[aria-busy] { display: block; }
+.a2-preview-frame {
+  position: relative; width: 240px; height: 150px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2, var(--surface));
+}
+.a2-preview-frame iframe {
+  position: absolute; top: 0; left: 0; width: 1280px; height: 800px; border: 0;
+  transform-origin: 0 0; transform: scale(0.1875); pointer-events: none;
+}
+.a2-preview-empty { display: grid; place-items: center; height: 100%; padding: var(--space-3); text-align: center; }
+.a2-preview-body { display: grid; gap: var(--space-2); justify-items: start; min-width: 0; }
+.a2-preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.a2-preview-name { font-weight: 700; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.a2-preview-name:hover { color: var(--accent-text); text-decoration: underline; }
+@media (max-width: 520px) {
+  .a2-preview { grid-template-columns: 1fr; }
+}
