@@ -97,6 +97,8 @@ ul, ol { margin: 0; padding: 0; }
 .banner > span { flex: 1; }
 .banner-danger { background: var(--danger-soft); color: var(--danger-text); }
 .banner-info { background: var(--info-soft); color: var(--info); }
+.banner-warning { background: var(--warning-soft); color: var(--warning-text); }
+.routing-problem { margin: var(--space-2) 0 0; white-space: pre-wrap; font-size: var(--text-xs); }
 .empty { display: grid; justify-items: center; gap: var(--space-2); text-align: center; padding: var(--space-10) var(--space-4); color: var(--text-muted); }
 .empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); color: var(--text-muted); }
 .empty-title { color: var(--text); font-weight: 600; }

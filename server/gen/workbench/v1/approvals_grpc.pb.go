@@ -27,6 +27,7 @@ const (
 	ApprovalService_ListRememberedAnswers_FullMethodName  = "/workbench.v1.ApprovalService/ListRememberedAnswers"
 	ApprovalService_ForgetRememberedAnswer_FullMethodName = "/workbench.v1.ApprovalService/ForgetRememberedAnswer"
 	ApprovalService_GetPolicy_FullMethodName              = "/workbench.v1.ApprovalService/GetPolicy"
+	ApprovalService_Reverse_FullMethodName                = "/workbench.v1.ApprovalService/Reverse"
 )
 
 // ApprovalServiceClient is the client API for ApprovalService service.
@@ -51,6 +52,9 @@ type ApprovalServiceClient interface {
 	ForgetRememberedAnswer(ctx context.Context, in *ForgetRememberedAnswerRequest, opts ...grpc.CallOption) (*ForgetRememberedAnswerResponse, error)
 	// GetPolicy describes the always-ask action kinds and who approves them.
 	GetPolicy(ctx context.Context, in *GetPolicyRequest, opts ...grpc.CallOption) (*GetPolicyResponse, error)
+	// Reverse undoes an approval the crew's approval reviewer bot gave
+	// (P3.10). A crew maintainer who isn't the requester may.
+	Reverse(ctx context.Context, in *ReverseRequest, opts ...grpc.CallOption) (*ReverseResponse, error)
 }
 
 type approvalServiceClient struct {
@@ -141,6 +145,16 @@ func (c *approvalServiceClient) GetPolicy(ctx context.Context, in *GetPolicyRequ
 	return out, nil
 }
 
+func (c *approvalServiceClient) Reverse(ctx context.Context, in *ReverseRequest, opts ...grpc.CallOption) (*ReverseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReverseResponse)
+	err := c.cc.Invoke(ctx, ApprovalService_Reverse_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ApprovalServiceServer is the server API for ApprovalService service.
 // All implementations must embed UnimplementedApprovalServiceServer
 // for forward compatibility.
@@ -163,6 +177,9 @@ type ApprovalServiceServer interface {
 	ForgetRememberedAnswer(context.Context, *ForgetRememberedAnswerRequest) (*ForgetRememberedAnswerResponse, error)
 	// GetPolicy describes the always-ask action kinds and who approves them.
 	GetPolicy(context.Context, *GetPolicyRequest) (*GetPolicyResponse, error)
+	// Reverse undoes an approval the crew's approval reviewer bot gave
+	// (P3.10). A crew maintainer who isn't the requester may.
+	Reverse(context.Context, *ReverseRequest) (*ReverseResponse, error)
 	mustEmbedUnimplementedApprovalServiceServer()
 }
 
@@ -196,6 +213,9 @@ func (UnimplementedApprovalServiceServer) ForgetRememberedAnswer(context.Context
 }
 func (UnimplementedApprovalServiceServer) GetPolicy(context.Context, *GetPolicyRequest) (*GetPolicyResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPolicy not implemented")
+}
+func (UnimplementedApprovalServiceServer) Reverse(context.Context, *ReverseRequest) (*ReverseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Reverse not implemented")
 }
 func (UnimplementedApprovalServiceServer) mustEmbedUnimplementedApprovalServiceServer() {}
 func (UnimplementedApprovalServiceServer) testEmbeddedByValue()                         {}
@@ -362,6 +382,24 @@ func _ApprovalService_GetPolicy_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ApprovalService_Reverse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReverseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ApprovalServiceServer).Reverse(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ApprovalService_Reverse_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ApprovalServiceServer).Reverse(ctx, req.(*ReverseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ApprovalService_ServiceDesc is the grpc.ServiceDesc for ApprovalService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -400,6 +438,10 @@ var ApprovalService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPolicy",
 			Handler:    _ApprovalService_GetPolicy_Handler,
+		},
+		{
+			MethodName: "Reverse",
+			Handler:    _ApprovalService_Reverse_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

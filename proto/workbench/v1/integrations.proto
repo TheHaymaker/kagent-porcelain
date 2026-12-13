@@ -136,6 +136,8 @@ message Integration {
   // decision 17). Empty routes every issue. Merge requests and pipelines
   // are not filtered.
   repeated string label_filter = 21;
+  // The linked app this integration feeds, if any (LinkApp).
+  string app_id = 22;
 }
 
 // WebhookSetup is what to configure at the source.

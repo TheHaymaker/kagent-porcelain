@@ -1,7 +1,7 @@
 # Golden-path scaffolds
 
 Three complete, minimal app templates the Workbench builder starts every app
-from. Each is runnable and tested as-is, and each carries the same platform
+from, and one for connectors (MCP servers). Each is runnable and tested as-is, and each carries the same platform
 contract so every app built from it is deployable, observable and reviewable
 the same way. The builder image bakes this directory in at
 `/opt/workbench/scaffolds` (see `../agents/image/Dockerfile`).
@@ -24,6 +24,30 @@ the same way. The builder image bakes this directory in at
 | **Relative maintenance** | lowest | low | highest |
 
 When two fit, prefer the left-most.
+
+## Connectors: `python-mcp-server`
+
+Not an app for people: a connector, an MCP server that gives Workbench agents
+a few named tools over one other system's HTTP API. Build it when agents need
+to look something up (or, if asked by name, change something) in a system that
+has an API.
+
+| | `python-mcp-server` |
+| --- | --- |
+| **Stack** | MCP Python SDK 2 (`MCPServer`), Starlette, httpx |
+| **Language / tooling** | Python ≥3.12, uv |
+| **Port / health / MCP** | `$PORT` (8080) / `GET /healthz` / Streamable HTTP at `/mcp`, stateless |
+| **Read-only by default** | tools are declared with `read_tool` or `write_tool`; write tools are served only when `CONNECTOR_ALLOW_WRITES=true`, and `Upstream.send` refuses too |
+| **The other system** | one https base URL; relative paths only, no redirects, a timeout and a 1 MiB answer limit |
+| **Credential** | a crew secret mounted as a file (`UPSTREAM_TOKEN_FILE`), read on every call; never in code, chat or logs |
+| **`connector.yaml`** | the tools, which only read, the hosts called and the credential's name, for the Library and the deploy approver; a test keeps it in step with the code |
+| **Identity** | none: agents call it inside the crew's namespace. `X-User-Id`, `X-Workbench-Crew` and `X-Workbench-Bot` go to the log only |
+| **Runs on** | the crew's namespace in the cluster, not Cloud Run; no IAP |
+| **Tests** | 51 pytest (tools through an in-memory MCP client, the HTTP endpoint, the read-only contract, the upstream guard rails with a fake, logging). Only `tests/test_tools.py` and the fake in `tests/conftest.py` change with the tools |
+
+It keeps the shared contract below except where a connector differs: no IAP
+identity and no browser security headers (nothing is served to a browser), and
+`IAM.md` covers what the connector may reach and who may call it.
 
 ## The shared contract
 
@@ -68,6 +92,7 @@ Every scaffold has:
 | python-fastapi-cloudrun | `make test`, `make lint`, uvicorn smoke run (`/healthz`, 401 without IAP, POST with IAP header, JSON log lines with trace) | 22 passed; ruff clean |
 | streamlit-bigquery | `make test`, `make lint`, `streamlit run` smoke (`/_stcore/health` = ok) | 17 passed; ruff clean |
 | node-react-cloudrun | `make test`, `npm run check` (incl. production build), `node server/index.js` smoke (`/healthz`, `/api/me`, SPA) | 22 passed; build ok |
+| python-mcp-server | `make test`, `make lint`, uvicorn smoke run (`/healthz`; `tools/list` and a tool call from the SDK's client over HTTP, in both its current and legacy protocol modes) | 51 passed; ruff clean |
 
 Also verified: renaming the placeholder (`using-scaffolds` skill steps) and
 refreshing the lockfile keeps the suites green. Not verified here: Docker

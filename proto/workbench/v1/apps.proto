@@ -19,6 +19,30 @@ service AppService {
   // creates an approval of kind production deploy; the promotion runs when an
   // eligible approver allows it.
   rpc RequestPromotion(RequestPromotionRequest) returns (RequestPromotionResponse);
+  // LinkApp makes an existing project an app (ADR 0020 section 5): the
+  // GitLab project behind an integration, owned by that integration's crew
+  // with one named contact. Workbench gives a linked app an inbox and a
+  // board and never deploys it. Only the crew's maintainers and platform
+  // engineers may link.
+  rpc LinkApp(LinkAppRequest) returns (LinkAppResponse);
+  // GetAppRouting returns the routing rules a linked app's repository
+  // holds in .workbench/routing.yaml on its default branch (P5.16), as
+  // Workbench last read them: read-only here, changed by merge request in
+  // the repository. For the app's crew, auditors and platform engineers.
+  rpc GetAppRouting(GetAppRoutingRequest) returns (GetAppRoutingResponse);
+  // SyncAppRouting reads the repository's file again now, instead of
+  // waiting for the next periodic read. For the app's crew and platform
+  // engineers.
+  rpc SyncAppRouting(SyncAppRoutingRequest) returns (SyncAppRoutingResponse);
+}
+
+// Where an app came from.
+enum AppOrigin {
+  APP_ORIGIN_UNSPECIFIED = 0;
+  // Built by Workbench from a scaffold, in a conversation.
+  APP_ORIGIN_BUILT = 1;
+  // An existing project, linked through an integration.
+  APP_ORIGIN_LINKED = 2;
 }
 
 enum AppStatus {
@@ -63,10 +87,19 @@ message App {
   google.protobuf.Timestamp updated_at = 13;
   // The pending promotion approval, if any.
   string pending_approval_id = 14;
+  AppOrigin origin = 15;
+  // For a linked app: the crew that owns it. Its owner is then the crew's
+  // one named contact for the app.
+  string crew_id = 16;
+  string crew_name = 17;
+  // How many work items are about this app.
+  int32 work_item_count = 18;
+  // Whether the caller may change or archive the app.
+  bool can_manage = 19;
 }
 
 message ListAppsRequest {
-  // Only apps owned by the caller.
+  // Only apps owned by the caller, and the linked apps of their crews.
   bool mine = 1;
   AppStatus status = 2;
   string query = 3;
@@ -134,4 +167,77 @@ message RequestPromotionRequest {
 
 message RequestPromotionResponse {
   string approval_id = 1;
+}
+
+message LinkAppRequest {
+  // The GitLab integration of the project. It must have a crew and feed no
+  // other app.
+  string integration_id = 1;
+  // The app's name; empty takes it from the project's path.
+  string name = 2;
+  string description = 3;
+  // The crew member to name as the app's contact; empty means the caller.
+  string contact_id = 4;
+}
+
+message LinkAppResponse {
+  App app = 1;
+}
+
+// One rule of a routing file, for reading.
+message AppRoutingRule {
+  string name = 1;
+  // What the rule matches, in words: "kind issue; label bug or urgent".
+  string match = 2;
+  // route or ignore.
+  string action = 3;
+  // The bot of the app's crew that takes the work, when the rule routes.
+  string bot = 4;
+}
+
+// The routing rules of a linked app's repository, as Workbench last read
+// them.
+message AppRouting {
+  string app_id = 1;
+  // The file's path in the repository.
+  string file = 2;
+  // Whether rules from the repository are in force. When false the
+  // repository has no (valid) file yet and the central rules route its
+  // items.
+  bool in_force = 3;
+  // The file in force, as text.
+  string rules_yaml = 4;
+  // The hash routing decisions record for these rules.
+  string version = 5;
+  // The commit that last changed the file in force, and a link to it.
+  string commit = 6;
+  string commit_url = 7;
+  repeated AppRoutingRule rules = 8;
+  // What happens to items no rule matches: "unrouted", "ignore", or
+  // "route to <bot>".
+  string default = 9;
+  // Why the newest file was not taken (it is invalid or could not be
+  // read), and its commit; the rules above stay in force. Empty when the
+  // newest file is the one in force.
+  string problem = 10;
+  string problem_commit = 11;
+  google.protobuf.Timestamp checked_at = 12;
+  // False until the repository has been read once.
+  bool checked = 13;
+}
+
+message GetAppRoutingRequest {
+  string app_id = 1;
+}
+
+message GetAppRoutingResponse {
+  AppRouting routing = 1;
+}
+
+message SyncAppRoutingRequest {
+  string app_id = 1;
+}
+
+message SyncAppRoutingResponse {
+  AppRouting routing = 1;
 }

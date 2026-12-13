@@ -22,6 +22,58 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Where an app came from.
+type AppOrigin int32
+
+const (
+	AppOrigin_APP_ORIGIN_UNSPECIFIED AppOrigin = 0
+	// Built by Workbench from a scaffold, in a conversation.
+	AppOrigin_APP_ORIGIN_BUILT AppOrigin = 1
+	// An existing project, linked through an integration.
+	AppOrigin_APP_ORIGIN_LINKED AppOrigin = 2
+)
+
+// Enum value maps for AppOrigin.
+var (
+	AppOrigin_name = map[int32]string{
+		0: "APP_ORIGIN_UNSPECIFIED",
+		1: "APP_ORIGIN_BUILT",
+		2: "APP_ORIGIN_LINKED",
+	}
+	AppOrigin_value = map[string]int32{
+		"APP_ORIGIN_UNSPECIFIED": 0,
+		"APP_ORIGIN_BUILT":       1,
+		"APP_ORIGIN_LINKED":      2,
+	}
+)
+
+func (x AppOrigin) Enum() *AppOrigin {
+	p := new(AppOrigin)
+	*p = x
+	return p
+}
+
+func (x AppOrigin) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AppOrigin) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_apps_proto_enumTypes[0].Descriptor()
+}
+
+func (AppOrigin) Type() protoreflect.EnumType {
+	return &file_workbench_v1_apps_proto_enumTypes[0]
+}
+
+func (x AppOrigin) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AppOrigin.Descriptor instead.
+func (AppOrigin) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{0}
+}
+
 type AppStatus int32
 
 const (
@@ -64,11 +116,11 @@ func (x AppStatus) String() string {
 }
 
 func (AppStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_workbench_v1_apps_proto_enumTypes[0].Descriptor()
+	return file_workbench_v1_apps_proto_enumTypes[1].Descriptor()
 }
 
 func (AppStatus) Type() protoreflect.EnumType {
-	return &file_workbench_v1_apps_proto_enumTypes[0]
+	return &file_workbench_v1_apps_proto_enumTypes[1]
 }
 
 func (x AppStatus) Number() protoreflect.EnumNumber {
@@ -77,7 +129,7 @@ func (x AppStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AppStatus.Descriptor instead.
 func (AppStatus) EnumDescriptor() ([]byte, []int) {
-	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{0}
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{1}
 }
 
 type EnvironmentName int32
@@ -113,11 +165,11 @@ func (x EnvironmentName) String() string {
 }
 
 func (EnvironmentName) Descriptor() protoreflect.EnumDescriptor {
-	return file_workbench_v1_apps_proto_enumTypes[1].Descriptor()
+	return file_workbench_v1_apps_proto_enumTypes[2].Descriptor()
 }
 
 func (EnvironmentName) Type() protoreflect.EnumType {
-	return &file_workbench_v1_apps_proto_enumTypes[1]
+	return &file_workbench_v1_apps_proto_enumTypes[2]
 }
 
 func (x EnvironmentName) Number() protoreflect.EnumNumber {
@@ -126,7 +178,7 @@ func (x EnvironmentName) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EnvironmentName.Descriptor instead.
 func (EnvironmentName) EnumDescriptor() ([]byte, []int) {
-	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{1}
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{2}
 }
 
 type Environment struct {
@@ -224,9 +276,18 @@ type App struct {
 	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The pending promotion approval, if any.
-	PendingApprovalId string `protobuf:"bytes,14,opt,name=pending_approval_id,json=pendingApprovalId,proto3" json:"pending_approval_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	PendingApprovalId string    `protobuf:"bytes,14,opt,name=pending_approval_id,json=pendingApprovalId,proto3" json:"pending_approval_id,omitempty"`
+	Origin            AppOrigin `protobuf:"varint,15,opt,name=origin,proto3,enum=workbench.v1.AppOrigin" json:"origin,omitempty"`
+	// For a linked app: the crew that owns it. Its owner is then the crew's
+	// one named contact for the app.
+	CrewId   string `protobuf:"bytes,16,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	CrewName string `protobuf:"bytes,17,opt,name=crew_name,json=crewName,proto3" json:"crew_name,omitempty"`
+	// How many work items are about this app.
+	WorkItemCount int32 `protobuf:"varint,18,opt,name=work_item_count,json=workItemCount,proto3" json:"work_item_count,omitempty"`
+	// Whether the caller may change or archive the app.
+	CanManage     bool `protobuf:"varint,19,opt,name=can_manage,json=canManage,proto3" json:"can_manage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *App) Reset() {
@@ -357,9 +418,44 @@ func (x *App) GetPendingApprovalId() string {
 	return ""
 }
 
+func (x *App) GetOrigin() AppOrigin {
+	if x != nil {
+		return x.Origin
+	}
+	return AppOrigin_APP_ORIGIN_UNSPECIFIED
+}
+
+func (x *App) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *App) GetCrewName() string {
+	if x != nil {
+		return x.CrewName
+	}
+	return ""
+}
+
+func (x *App) GetWorkItemCount() int32 {
+	if x != nil {
+		return x.WorkItemCount
+	}
+	return 0
+}
+
+func (x *App) GetCanManage() bool {
+	if x != nil {
+		return x.CanManage
+	}
+	return false
+}
+
 type ListAppsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Only apps owned by the caller.
+	// Only apps owned by the caller, and the linked apps of their crews.
 	Mine          bool         `protobuf:"varint,1,opt,name=mine,proto3" json:"mine,omitempty"`
 	Status        AppStatus    `protobuf:"varint,2,opt,name=status,proto3,enum=workbench.v1.AppStatus" json:"status,omitempty"`
 	Query         string       `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
@@ -1060,6 +1156,525 @@ func (x *RequestPromotionResponse) GetApprovalId() string {
 	return ""
 }
 
+type LinkAppRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The GitLab integration of the project. It must have a crew and feed no
+	// other app.
+	IntegrationId string `protobuf:"bytes,1,opt,name=integration_id,json=integrationId,proto3" json:"integration_id,omitempty"`
+	// The app's name; empty takes it from the project's path.
+	Name        string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// The crew member to name as the app's contact; empty means the caller.
+	ContactId     string `protobuf:"bytes,4,opt,name=contact_id,json=contactId,proto3" json:"contact_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkAppRequest) Reset() {
+	*x = LinkAppRequest{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkAppRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkAppRequest) ProtoMessage() {}
+
+func (x *LinkAppRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkAppRequest.ProtoReflect.Descriptor instead.
+func (*LinkAppRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LinkAppRequest) GetIntegrationId() string {
+	if x != nil {
+		return x.IntegrationId
+	}
+	return ""
+}
+
+func (x *LinkAppRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LinkAppRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *LinkAppRequest) GetContactId() string {
+	if x != nil {
+		return x.ContactId
+	}
+	return ""
+}
+
+type LinkAppResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	App           *App                   `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LinkAppResponse) Reset() {
+	*x = LinkAppResponse{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LinkAppResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LinkAppResponse) ProtoMessage() {}
+
+func (x *LinkAppResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LinkAppResponse.ProtoReflect.Descriptor instead.
+func (*LinkAppResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *LinkAppResponse) GetApp() *App {
+	if x != nil {
+		return x.App
+	}
+	return nil
+}
+
+// One rule of a routing file, for reading.
+type AppRoutingRule struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// What the rule matches, in words: "kind issue; label bug or urgent".
+	Match string `protobuf:"bytes,2,opt,name=match,proto3" json:"match,omitempty"`
+	// route or ignore.
+	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
+	// The bot of the app's crew that takes the work, when the rule routes.
+	Bot           string `protobuf:"bytes,4,opt,name=bot,proto3" json:"bot,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppRoutingRule) Reset() {
+	*x = AppRoutingRule{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppRoutingRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppRoutingRule) ProtoMessage() {}
+
+func (x *AppRoutingRule) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppRoutingRule.ProtoReflect.Descriptor instead.
+func (*AppRoutingRule) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *AppRoutingRule) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AppRoutingRule) GetMatch() string {
+	if x != nil {
+		return x.Match
+	}
+	return ""
+}
+
+func (x *AppRoutingRule) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AppRoutingRule) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+// The routing rules of a linked app's repository, as Workbench last read
+// them.
+type AppRouting struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	AppId string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	// The file's path in the repository.
+	File string `protobuf:"bytes,2,opt,name=file,proto3" json:"file,omitempty"`
+	// Whether rules from the repository are in force. When false the
+	// repository has no (valid) file yet and the central rules route its
+	// items.
+	InForce bool `protobuf:"varint,3,opt,name=in_force,json=inForce,proto3" json:"in_force,omitempty"`
+	// The file in force, as text.
+	RulesYaml string `protobuf:"bytes,4,opt,name=rules_yaml,json=rulesYaml,proto3" json:"rules_yaml,omitempty"`
+	// The hash routing decisions record for these rules.
+	Version string `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	// The commit that last changed the file in force, and a link to it.
+	Commit    string            `protobuf:"bytes,6,opt,name=commit,proto3" json:"commit,omitempty"`
+	CommitUrl string            `protobuf:"bytes,7,opt,name=commit_url,json=commitUrl,proto3" json:"commit_url,omitempty"`
+	Rules     []*AppRoutingRule `protobuf:"bytes,8,rep,name=rules,proto3" json:"rules,omitempty"`
+	// What happens to items no rule matches: "unrouted", "ignore", or
+	// "route to <bot>".
+	Default string `protobuf:"bytes,9,opt,name=default,proto3" json:"default,omitempty"`
+	// Why the newest file was not taken (it is invalid or could not be
+	// read), and its commit; the rules above stay in force. Empty when the
+	// newest file is the one in force.
+	Problem       string                 `protobuf:"bytes,10,opt,name=problem,proto3" json:"problem,omitempty"`
+	ProblemCommit string                 `protobuf:"bytes,11,opt,name=problem_commit,json=problemCommit,proto3" json:"problem_commit,omitempty"`
+	CheckedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	// False until the repository has been read once.
+	Checked       bool `protobuf:"varint,13,opt,name=checked,proto3" json:"checked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppRouting) Reset() {
+	*x = AppRouting{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppRouting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppRouting) ProtoMessage() {}
+
+func (x *AppRouting) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppRouting.ProtoReflect.Descriptor instead.
+func (*AppRouting) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AppRouting) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *AppRouting) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *AppRouting) GetInForce() bool {
+	if x != nil {
+		return x.InForce
+	}
+	return false
+}
+
+func (x *AppRouting) GetRulesYaml() string {
+	if x != nil {
+		return x.RulesYaml
+	}
+	return ""
+}
+
+func (x *AppRouting) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *AppRouting) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
+func (x *AppRouting) GetCommitUrl() string {
+	if x != nil {
+		return x.CommitUrl
+	}
+	return ""
+}
+
+func (x *AppRouting) GetRules() []*AppRoutingRule {
+	if x != nil {
+		return x.Rules
+	}
+	return nil
+}
+
+func (x *AppRouting) GetDefault() string {
+	if x != nil {
+		return x.Default
+	}
+	return ""
+}
+
+func (x *AppRouting) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *AppRouting) GetProblemCommit() string {
+	if x != nil {
+		return x.ProblemCommit
+	}
+	return ""
+}
+
+func (x *AppRouting) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
+func (x *AppRouting) GetChecked() bool {
+	if x != nil {
+		return x.Checked
+	}
+	return false
+}
+
+type GetAppRoutingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAppRoutingRequest) Reset() {
+	*x = GetAppRoutingRequest{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAppRoutingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAppRoutingRequest) ProtoMessage() {}
+
+func (x *GetAppRoutingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAppRoutingRequest.ProtoReflect.Descriptor instead.
+func (*GetAppRoutingRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetAppRoutingRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+type GetAppRoutingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Routing       *AppRouting            `protobuf:"bytes,1,opt,name=routing,proto3" json:"routing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAppRoutingResponse) Reset() {
+	*x = GetAppRoutingResponse{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAppRoutingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAppRoutingResponse) ProtoMessage() {}
+
+func (x *GetAppRoutingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAppRoutingResponse.ProtoReflect.Descriptor instead.
+func (*GetAppRoutingResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *GetAppRoutingResponse) GetRouting() *AppRouting {
+	if x != nil {
+		return x.Routing
+	}
+	return nil
+}
+
+type SyncAppRoutingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncAppRoutingRequest) Reset() {
+	*x = SyncAppRoutingRequest{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncAppRoutingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncAppRoutingRequest) ProtoMessage() {}
+
+func (x *SyncAppRoutingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncAppRoutingRequest.ProtoReflect.Descriptor instead.
+func (*SyncAppRoutingRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *SyncAppRoutingRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+type SyncAppRoutingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Routing       *AppRouting            `protobuf:"bytes,1,opt,name=routing,proto3" json:"routing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SyncAppRoutingResponse) Reset() {
+	*x = SyncAppRoutingResponse{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SyncAppRoutingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SyncAppRoutingResponse) ProtoMessage() {}
+
+func (x *SyncAppRoutingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SyncAppRoutingResponse.ProtoReflect.Descriptor instead.
+func (*SyncAppRoutingResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *SyncAppRoutingResponse) GetRouting() *AppRouting {
+	if x != nil {
+		return x.Routing
+	}
+	return nil
+}
+
 var File_workbench_v1_apps_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_apps_proto_rawDesc = "" +
@@ -1071,7 +1686,7 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\brevision\x18\x03 \x01(\tR\brevision\x12\x14\n" +
 	"\x05image\x18\x04 \x01(\tR\x05image\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xab\x04\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd9\x05\n" +
 	"\x03App\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1090,7 +1705,13 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12.\n" +
-	"\x13pending_approval_id\x18\x0e \x01(\tR\x11pendingApprovalId\"\x9b\x01\n" +
+	"\x13pending_approval_id\x18\x0e \x01(\tR\x11pendingApprovalId\x12/\n" +
+	"\x06origin\x18\x0f \x01(\x0e2\x17.workbench.v1.AppOriginR\x06origin\x12\x17\n" +
+	"\acrew_id\x18\x10 \x01(\tR\x06crewId\x12\x1b\n" +
+	"\tcrew_name\x18\x11 \x01(\tR\bcrewName\x12&\n" +
+	"\x0fwork_item_count\x18\x12 \x01(\x05R\rworkItemCount\x12\x1d\n" +
+	"\n" +
+	"can_manage\x18\x13 \x01(\bR\tcanManage\"\x9b\x01\n" +
 	"\x0fListAppsRequest\x12\x12\n" +
 	"\x04mine\x18\x01 \x01(\bR\x04mine\x12/\n" +
 	"\x06status\x18\x02 \x01(\x0e2\x17.workbench.v1.AppStatusR\x06status\x12\x14\n" +
@@ -1137,7 +1758,51 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\x04note\x18\x03 \x01(\tR\x04note\";\n" +
 	"\x18RequestPromotionResponse\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
-	"approvalId*\x9d\x01\n" +
+	"approvalId\"\x8c\x01\n" +
+	"\x0eLinkAppRequest\x12%\n" +
+	"\x0eintegration_id\x18\x01 \x01(\tR\rintegrationId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1d\n" +
+	"\n" +
+	"contact_id\x18\x04 \x01(\tR\tcontactId\"6\n" +
+	"\x0fLinkAppResponse\x12#\n" +
+	"\x03app\x18\x01 \x01(\v2\x11.workbench.v1.AppR\x03app\"d\n" +
+	"\x0eAppRoutingRule\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05match\x18\x02 \x01(\tR\x05match\x12\x16\n" +
+	"\x06action\x18\x03 \x01(\tR\x06action\x12\x10\n" +
+	"\x03bot\x18\x04 \x01(\tR\x03bot\"\xa6\x03\n" +
+	"\n" +
+	"AppRouting\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x12\n" +
+	"\x04file\x18\x02 \x01(\tR\x04file\x12\x19\n" +
+	"\bin_force\x18\x03 \x01(\bR\ainForce\x12\x1d\n" +
+	"\n" +
+	"rules_yaml\x18\x04 \x01(\tR\trulesYaml\x12\x18\n" +
+	"\aversion\x18\x05 \x01(\tR\aversion\x12\x16\n" +
+	"\x06commit\x18\x06 \x01(\tR\x06commit\x12\x1d\n" +
+	"\n" +
+	"commit_url\x18\a \x01(\tR\tcommitUrl\x122\n" +
+	"\x05rules\x18\b \x03(\v2\x1c.workbench.v1.AppRoutingRuleR\x05rules\x12\x18\n" +
+	"\adefault\x18\t \x01(\tR\adefault\x12\x18\n" +
+	"\aproblem\x18\n" +
+	" \x01(\tR\aproblem\x12%\n" +
+	"\x0eproblem_commit\x18\v \x01(\tR\rproblemCommit\x129\n" +
+	"\n" +
+	"checked_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12\x18\n" +
+	"\achecked\x18\r \x01(\bR\achecked\"-\n" +
+	"\x14GetAppRoutingRequest\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\"K\n" +
+	"\x15GetAppRoutingResponse\x122\n" +
+	"\arouting\x18\x01 \x01(\v2\x18.workbench.v1.AppRoutingR\arouting\".\n" +
+	"\x15SyncAppRoutingRequest\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\"L\n" +
+	"\x16SyncAppRoutingResponse\x122\n" +
+	"\arouting\x18\x01 \x01(\v2\x18.workbench.v1.AppRoutingR\arouting*T\n" +
+	"\tAppOrigin\x12\x1a\n" +
+	"\x16APP_ORIGIN_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10APP_ORIGIN_BUILT\x10\x01\x12\x15\n" +
+	"\x11APP_ORIGIN_LINKED\x10\x02*\x9d\x01\n" +
 	"\tAppStatus\x12\x1a\n" +
 	"\x16APP_STATUS_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13APP_STATUS_BUILDING\x10\x01\x12\x16\n" +
@@ -1148,7 +1813,7 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\x0fEnvironmentName\x12 \n" +
 	"\x1cENVIRONMENT_NAME_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ENVIRONMENT_NAME_PREVIEW\x10\x01\x12\x1f\n" +
-	"\x1bENVIRONMENT_NAME_PRODUCTION\x10\x022\xfe\x03\n" +
+	"\x1bENVIRONMENT_NAME_PRODUCTION\x10\x022\xfd\x05\n" +
 	"\n" +
 	"AppService\x12I\n" +
 	"\bListApps\x12\x1d.workbench.v1.ListAppsRequest\x1a\x1e.workbench.v1.ListAppsResponse\x12C\n" +
@@ -1157,7 +1822,10 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\n" +
 	"ArchiveApp\x12\x1f.workbench.v1.ArchiveAppRequest\x1a .workbench.v1.ArchiveAppResponse\x12^\n" +
 	"\x0fListDeployments\x12$.workbench.v1.ListDeploymentsRequest\x1a%.workbench.v1.ListDeploymentsResponse\x12a\n" +
-	"\x10RequestPromotion\x12%.workbench.v1.RequestPromotionRequest\x1a&.workbench.v1.RequestPromotionResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x10RequestPromotion\x12%.workbench.v1.RequestPromotionRequest\x1a&.workbench.v1.RequestPromotionResponse\x12F\n" +
+	"\aLinkApp\x12\x1c.workbench.v1.LinkAppRequest\x1a\x1d.workbench.v1.LinkAppResponse\x12X\n" +
+	"\rGetAppRouting\x12\".workbench.v1.GetAppRoutingRequest\x1a#.workbench.v1.GetAppRoutingResponse\x12[\n" +
+	"\x0eSyncAppRouting\x12#.workbench.v1.SyncAppRoutingRequest\x1a$.workbench.v1.SyncAppRoutingResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_apps_proto_rawDescOnce sync.Once
@@ -1171,67 +1839,88 @@ func file_workbench_v1_apps_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_apps_proto_rawDescData
 }
 
-var file_workbench_v1_apps_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_workbench_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_workbench_v1_apps_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_workbench_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_workbench_v1_apps_proto_goTypes = []any{
-	(AppStatus)(0),                   // 0: workbench.v1.AppStatus
-	(EnvironmentName)(0),             // 1: workbench.v1.EnvironmentName
-	(*Environment)(nil),              // 2: workbench.v1.Environment
-	(*App)(nil),                      // 3: workbench.v1.App
-	(*ListAppsRequest)(nil),          // 4: workbench.v1.ListAppsRequest
-	(*ListAppsResponse)(nil),         // 5: workbench.v1.ListAppsResponse
-	(*GetAppRequest)(nil),            // 6: workbench.v1.GetAppRequest
-	(*GetAppResponse)(nil),           // 7: workbench.v1.GetAppResponse
-	(*UpdateAppRequest)(nil),         // 8: workbench.v1.UpdateAppRequest
-	(*UpdateAppResponse)(nil),        // 9: workbench.v1.UpdateAppResponse
-	(*ArchiveAppRequest)(nil),        // 10: workbench.v1.ArchiveAppRequest
-	(*ArchiveAppResponse)(nil),       // 11: workbench.v1.ArchiveAppResponse
-	(*Deployment)(nil),               // 12: workbench.v1.Deployment
-	(*ListDeploymentsRequest)(nil),   // 13: workbench.v1.ListDeploymentsRequest
-	(*ListDeploymentsResponse)(nil),  // 14: workbench.v1.ListDeploymentsResponse
-	(*RequestPromotionRequest)(nil),  // 15: workbench.v1.RequestPromotionRequest
-	(*RequestPromotionResponse)(nil), // 16: workbench.v1.RequestPromotionResponse
-	(*timestamppb.Timestamp)(nil),    // 17: google.protobuf.Timestamp
-	(*Person)(nil),                   // 18: workbench.v1.Person
-	(*PageRequest)(nil),              // 19: workbench.v1.PageRequest
-	(*PageResponse)(nil),             // 20: workbench.v1.PageResponse
+	(AppOrigin)(0),                   // 0: workbench.v1.AppOrigin
+	(AppStatus)(0),                   // 1: workbench.v1.AppStatus
+	(EnvironmentName)(0),             // 2: workbench.v1.EnvironmentName
+	(*Environment)(nil),              // 3: workbench.v1.Environment
+	(*App)(nil),                      // 4: workbench.v1.App
+	(*ListAppsRequest)(nil),          // 5: workbench.v1.ListAppsRequest
+	(*ListAppsResponse)(nil),         // 6: workbench.v1.ListAppsResponse
+	(*GetAppRequest)(nil),            // 7: workbench.v1.GetAppRequest
+	(*GetAppResponse)(nil),           // 8: workbench.v1.GetAppResponse
+	(*UpdateAppRequest)(nil),         // 9: workbench.v1.UpdateAppRequest
+	(*UpdateAppResponse)(nil),        // 10: workbench.v1.UpdateAppResponse
+	(*ArchiveAppRequest)(nil),        // 11: workbench.v1.ArchiveAppRequest
+	(*ArchiveAppResponse)(nil),       // 12: workbench.v1.ArchiveAppResponse
+	(*Deployment)(nil),               // 13: workbench.v1.Deployment
+	(*ListDeploymentsRequest)(nil),   // 14: workbench.v1.ListDeploymentsRequest
+	(*ListDeploymentsResponse)(nil),  // 15: workbench.v1.ListDeploymentsResponse
+	(*RequestPromotionRequest)(nil),  // 16: workbench.v1.RequestPromotionRequest
+	(*RequestPromotionResponse)(nil), // 17: workbench.v1.RequestPromotionResponse
+	(*LinkAppRequest)(nil),           // 18: workbench.v1.LinkAppRequest
+	(*LinkAppResponse)(nil),          // 19: workbench.v1.LinkAppResponse
+	(*AppRoutingRule)(nil),           // 20: workbench.v1.AppRoutingRule
+	(*AppRouting)(nil),               // 21: workbench.v1.AppRouting
+	(*GetAppRoutingRequest)(nil),     // 22: workbench.v1.GetAppRoutingRequest
+	(*GetAppRoutingResponse)(nil),    // 23: workbench.v1.GetAppRoutingResponse
+	(*SyncAppRoutingRequest)(nil),    // 24: workbench.v1.SyncAppRoutingRequest
+	(*SyncAppRoutingResponse)(nil),   // 25: workbench.v1.SyncAppRoutingResponse
+	(*timestamppb.Timestamp)(nil),    // 26: google.protobuf.Timestamp
+	(*Person)(nil),                   // 27: workbench.v1.Person
+	(*PageRequest)(nil),              // 28: workbench.v1.PageRequest
+	(*PageResponse)(nil),             // 29: workbench.v1.PageResponse
 }
 var file_workbench_v1_apps_proto_depIdxs = []int32{
-	1,  // 0: workbench.v1.Environment.name:type_name -> workbench.v1.EnvironmentName
-	17, // 1: workbench.v1.Environment.updated_at:type_name -> google.protobuf.Timestamp
-	18, // 2: workbench.v1.App.owner:type_name -> workbench.v1.Person
-	0,  // 3: workbench.v1.App.status:type_name -> workbench.v1.AppStatus
-	2,  // 4: workbench.v1.App.environments:type_name -> workbench.v1.Environment
-	17, // 5: workbench.v1.App.created_at:type_name -> google.protobuf.Timestamp
-	17, // 6: workbench.v1.App.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 7: workbench.v1.ListAppsRequest.status:type_name -> workbench.v1.AppStatus
-	19, // 8: workbench.v1.ListAppsRequest.page:type_name -> workbench.v1.PageRequest
-	3,  // 9: workbench.v1.ListAppsResponse.apps:type_name -> workbench.v1.App
-	20, // 10: workbench.v1.ListAppsResponse.page:type_name -> workbench.v1.PageResponse
-	3,  // 11: workbench.v1.GetAppResponse.app:type_name -> workbench.v1.App
-	3,  // 12: workbench.v1.UpdateAppResponse.app:type_name -> workbench.v1.App
-	3,  // 13: workbench.v1.ArchiveAppResponse.app:type_name -> workbench.v1.App
-	1,  // 14: workbench.v1.Deployment.environment:type_name -> workbench.v1.EnvironmentName
-	18, // 15: workbench.v1.Deployment.deployed_by:type_name -> workbench.v1.Person
-	17, // 16: workbench.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
-	12, // 17: workbench.v1.ListDeploymentsResponse.deployments:type_name -> workbench.v1.Deployment
-	4,  // 18: workbench.v1.AppService.ListApps:input_type -> workbench.v1.ListAppsRequest
-	6,  // 19: workbench.v1.AppService.GetApp:input_type -> workbench.v1.GetAppRequest
-	8,  // 20: workbench.v1.AppService.UpdateApp:input_type -> workbench.v1.UpdateAppRequest
-	10, // 21: workbench.v1.AppService.ArchiveApp:input_type -> workbench.v1.ArchiveAppRequest
-	13, // 22: workbench.v1.AppService.ListDeployments:input_type -> workbench.v1.ListDeploymentsRequest
-	15, // 23: workbench.v1.AppService.RequestPromotion:input_type -> workbench.v1.RequestPromotionRequest
-	5,  // 24: workbench.v1.AppService.ListApps:output_type -> workbench.v1.ListAppsResponse
-	7,  // 25: workbench.v1.AppService.GetApp:output_type -> workbench.v1.GetAppResponse
-	9,  // 26: workbench.v1.AppService.UpdateApp:output_type -> workbench.v1.UpdateAppResponse
-	11, // 27: workbench.v1.AppService.ArchiveApp:output_type -> workbench.v1.ArchiveAppResponse
-	14, // 28: workbench.v1.AppService.ListDeployments:output_type -> workbench.v1.ListDeploymentsResponse
-	16, // 29: workbench.v1.AppService.RequestPromotion:output_type -> workbench.v1.RequestPromotionResponse
-	24, // [24:30] is the sub-list for method output_type
-	18, // [18:24] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	2,  // 0: workbench.v1.Environment.name:type_name -> workbench.v1.EnvironmentName
+	26, // 1: workbench.v1.Environment.updated_at:type_name -> google.protobuf.Timestamp
+	27, // 2: workbench.v1.App.owner:type_name -> workbench.v1.Person
+	1,  // 3: workbench.v1.App.status:type_name -> workbench.v1.AppStatus
+	3,  // 4: workbench.v1.App.environments:type_name -> workbench.v1.Environment
+	26, // 5: workbench.v1.App.created_at:type_name -> google.protobuf.Timestamp
+	26, // 6: workbench.v1.App.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: workbench.v1.App.origin:type_name -> workbench.v1.AppOrigin
+	1,  // 8: workbench.v1.ListAppsRequest.status:type_name -> workbench.v1.AppStatus
+	28, // 9: workbench.v1.ListAppsRequest.page:type_name -> workbench.v1.PageRequest
+	4,  // 10: workbench.v1.ListAppsResponse.apps:type_name -> workbench.v1.App
+	29, // 11: workbench.v1.ListAppsResponse.page:type_name -> workbench.v1.PageResponse
+	4,  // 12: workbench.v1.GetAppResponse.app:type_name -> workbench.v1.App
+	4,  // 13: workbench.v1.UpdateAppResponse.app:type_name -> workbench.v1.App
+	4,  // 14: workbench.v1.ArchiveAppResponse.app:type_name -> workbench.v1.App
+	2,  // 15: workbench.v1.Deployment.environment:type_name -> workbench.v1.EnvironmentName
+	27, // 16: workbench.v1.Deployment.deployed_by:type_name -> workbench.v1.Person
+	26, // 17: workbench.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
+	13, // 18: workbench.v1.ListDeploymentsResponse.deployments:type_name -> workbench.v1.Deployment
+	4,  // 19: workbench.v1.LinkAppResponse.app:type_name -> workbench.v1.App
+	20, // 20: workbench.v1.AppRouting.rules:type_name -> workbench.v1.AppRoutingRule
+	26, // 21: workbench.v1.AppRouting.checked_at:type_name -> google.protobuf.Timestamp
+	21, // 22: workbench.v1.GetAppRoutingResponse.routing:type_name -> workbench.v1.AppRouting
+	21, // 23: workbench.v1.SyncAppRoutingResponse.routing:type_name -> workbench.v1.AppRouting
+	5,  // 24: workbench.v1.AppService.ListApps:input_type -> workbench.v1.ListAppsRequest
+	7,  // 25: workbench.v1.AppService.GetApp:input_type -> workbench.v1.GetAppRequest
+	9,  // 26: workbench.v1.AppService.UpdateApp:input_type -> workbench.v1.UpdateAppRequest
+	11, // 27: workbench.v1.AppService.ArchiveApp:input_type -> workbench.v1.ArchiveAppRequest
+	14, // 28: workbench.v1.AppService.ListDeployments:input_type -> workbench.v1.ListDeploymentsRequest
+	16, // 29: workbench.v1.AppService.RequestPromotion:input_type -> workbench.v1.RequestPromotionRequest
+	18, // 30: workbench.v1.AppService.LinkApp:input_type -> workbench.v1.LinkAppRequest
+	22, // 31: workbench.v1.AppService.GetAppRouting:input_type -> workbench.v1.GetAppRoutingRequest
+	24, // 32: workbench.v1.AppService.SyncAppRouting:input_type -> workbench.v1.SyncAppRoutingRequest
+	6,  // 33: workbench.v1.AppService.ListApps:output_type -> workbench.v1.ListAppsResponse
+	8,  // 34: workbench.v1.AppService.GetApp:output_type -> workbench.v1.GetAppResponse
+	10, // 35: workbench.v1.AppService.UpdateApp:output_type -> workbench.v1.UpdateAppResponse
+	12, // 36: workbench.v1.AppService.ArchiveApp:output_type -> workbench.v1.ArchiveAppResponse
+	15, // 37: workbench.v1.AppService.ListDeployments:output_type -> workbench.v1.ListDeploymentsResponse
+	17, // 38: workbench.v1.AppService.RequestPromotion:output_type -> workbench.v1.RequestPromotionResponse
+	19, // 39: workbench.v1.AppService.LinkApp:output_type -> workbench.v1.LinkAppResponse
+	23, // 40: workbench.v1.AppService.GetAppRouting:output_type -> workbench.v1.GetAppRoutingResponse
+	25, // 41: workbench.v1.AppService.SyncAppRouting:output_type -> workbench.v1.SyncAppRoutingResponse
+	33, // [33:42] is the sub-list for method output_type
+	24, // [24:33] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_apps_proto_init() }
@@ -1245,8 +1934,8 @@ func file_workbench_v1_apps_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_apps_proto_rawDesc), len(file_workbench_v1_apps_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   15,
+			NumEnums:      3,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

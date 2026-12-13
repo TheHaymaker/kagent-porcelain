@@ -13,7 +13,8 @@ import { CheckpointService, CheckpointState } from "@/gen/kagent/api/v1/checkpoi
 import { ScheduledRunService, ScheduledRunExecutionState } from "@/gen/kagent/api/v1/scheduled_runs_pb";
 import { IdentityService, Role as WbRole } from "@/gen/workbench/v1/identity_pb";
 import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } from "@/gen/workbench/v1/approvals_pb";
-import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { AppOrigin, AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { IntegrationKind } from "@/gen/workbench/v1/integrations_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
 import { BotSpendSchema, LimitSchema, LimitSubject, UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
@@ -25,8 +26,8 @@ import { HITL_EXTENSION_URI, readAskUserResponse } from "@/api/chat/hitl";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
-import { makeApproval, ME, mockWorld, now, type World } from "./world";
-import { roleIn, serveCrews } from "./crews";
+import { makeApp, makeApproval, ME, mockWorld, now, type World } from "./world";
+import { crewState, roleIn, serveCrews } from "./crews";
 import { budgetHandlers } from "./budget";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
@@ -484,7 +485,8 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     service(AppService, {
       async listApps(request) {
         let apps = [...world.apps.values()];
-        if (request.mine) apps = apps.filter((a) => a.owner?.id === ME.id);
+        // "Mine" holds a member's crew apps as well as the apps they own.
+        if (request.mine) apps = apps.filter((a) => a.owner?.id === ME.id || (!!a.crewId && roleIn(world, a.crewId) !== CrewRole.UNSPECIFIED));
         if (request.status) apps = apps.filter((a) => a.status === request.status);
         if (request.query) {
           const q = request.query.toLowerCase();
@@ -509,7 +511,60 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         const app = world.apps.get(request.id);
         if (!app) throw notFound("app");
         app.status = AppStatus.ARCHIVED;
+        for (const i of world.ops.integrationsOf(app.crewId)) {
+          const source = world.ops.integrationSource(i.id);
+          if (source?.appId === app.id) source.appId = "";
+        }
         return { app };
+      },
+      // LinkApp (P5.1): the checks the server makes, in the same order.
+      async linkApp(request) {
+        const i = world.ops.integrationSource(request.integrationId);
+        const role = i ? roleIn(world, i.crewId) : CrewRole.UNSPECIFIED;
+        if (!i || !i.crewId || role === CrewRole.UNSPECIFIED) throw notFound("integration");
+        if (role !== CrewRole.MAINTAINER) throw new ConnectError("only the crew's maintainers and platform engineers link its projects as apps", Code.PermissionDenied);
+        if (i.kind !== IntegrationKind.GITLAB) throw new ConnectError("only a GitLab project can be linked as an app", Code.InvalidArgument);
+        if (i.appId) throw new ConnectError(`the integration ${i.name} is already linked to an app`, Code.FailedPrecondition);
+        const target = i.target ?? "";
+        const name = (request.name || (target.split("/").pop() ?? "")).toLowerCase().trim();
+        if (!/^[a-z][a-z0-9-]{1,38}[a-z0-9]$/.test(name))
+          throw new ConnectError(`app name "${name}" must be 3-40 lowercase letters, digits and dashes, starting with a letter`, Code.InvalidArgument);
+        if ([...world.apps.values()].some((a) => a.name === name && a.status !== AppStatus.ARCHIVED))
+          throw new ConnectError(`an app called "${name}" exists`, Code.FailedPrecondition);
+        const app = makeApp({
+          id: `app_${uuid().slice(0, 8)}`,
+          name,
+          description: request.description,
+          status: AppStatus.LIVE,
+          origin: AppOrigin.LINKED,
+          scaffold: "",
+          agent: "",
+          repositoryUrl: `${(i.baseUrl ?? "").replace(/\/$/, "")}/${target}`,
+          crewId: i.crewId,
+          crewName: crewState(world).crews.get(i.crewId)?.name ?? "",
+          workItemCount: world.ops.items.filter((w) => w.integrationId === i.id).length,
+          createdAt: now(),
+          updatedAt: now(),
+        });
+        world.apps.set(app.id, app);
+        i.appId = app.id;
+        return { app };
+      },
+      // GetAppRouting and SyncAppRouting (P5.16): a linked project's own
+      // routing file, as world.appRouting holds it.
+      async getAppRouting(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin !== AppOrigin.LINKED) throw new ConnectError("only a linked project has routing rules in its repository", Code.FailedPrecondition);
+        return { routing: world.appRouting.get(app.id) ?? { appId: app.id, file: ".workbench/routing.yaml" } };
+      },
+      async syncAppRouting(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin !== AppOrigin.LINKED) throw new ConnectError("only a linked project has routing rules in its repository", Code.FailedPrecondition);
+        const routing = { ...(world.appRouting.get(app.id) ?? { appId: app.id, file: ".workbench/routing.yaml" }), checked: true, checkedAt: now() };
+        world.appRouting.set(app.id, routing);
+        return { routing };
       },
       async listDeployments(request) {
         return { deployments: world.deployments.filter((d) => d.appId === request.appId) };

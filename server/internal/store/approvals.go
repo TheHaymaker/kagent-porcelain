@@ -48,6 +48,45 @@ type Approval struct {
 	Delivered          bool
 	CreatedAt          time.Time
 	DecidedAt          *time.Time
+	// Review is the approval reviewer bot's part (P3.10); zero when no bot
+	// reviews the approval.
+	Review Review
+	// Reversal is set when a maintainer reversed an approval the bot gave.
+	Reversal *Reversal
+}
+
+// Review statuses.
+const (
+	// ReviewReviewing: the reviewer bot has the request and nobody has
+	// been asked yet.
+	ReviewReviewing = "reviewing"
+	// ReviewApproved: the bot approved a routine request.
+	ReviewApproved = "approved"
+	// ReviewEscalated: the request went to a crew maintainer.
+	ReviewEscalated = "escalated"
+)
+
+// Review is what the approval reviewer did with a request, and why.
+type Review struct {
+	CrewID  string `json:"crewId,omitempty"`
+	BotID   string `json:"botId,omitempty"`
+	BotName string `json:"botName,omitempty"`
+	Status  string `json:"status,omitempty"`
+	// Rule is the review rule that made the request routine or risky.
+	Rule  string        `json:"rule,omitempty"`
+	Risks []policy.Risk `json:"risks,omitempty"`
+	// Facts are what the request said about itself.
+	Facts policy.ReviewFacts `json:"facts"`
+	// Reasons are the bot's own words, or Workbench's when no bot looked.
+	Reasons    string     `json:"reasons,omitempty"`
+	ReviewedAt *time.Time `json:"reviewedAt,omitempty"`
+}
+
+// Reversal is a maintainer undoing an approval the reviewer bot gave.
+type Reversal struct {
+	ByID   string
+	At     time.Time
+	Reason string
 }
 
 // Routing returns the approval's routing for permission checks.
@@ -67,16 +106,24 @@ func (a Approval) Request() hitl.Request {
 
 const approvalColumns = `id, fingerprint, state, session_id, task_id, agent, requester_id, kind, hint, calls,
 	approver_groups, approver_ids, requester_may_decide, app_id, decided_by_id, decisions, reason, delivered,
-	created_at, decided_at`
+	created_at, decided_at, review, reversed_by_id, reversed_at, reverse_reason`
 
 func scanApproval(row pgx.Row) (Approval, error) {
 	var a Approval
-	var calls, decisions []byte
+	var calls, decisions, review []byte
+	var reversedBy, reverseReason string
+	var reversedAt *time.Time
 	err := row.Scan(&a.ID, &a.Fingerprint, &a.State, &a.SessionID, &a.TaskID, &a.Agent, &a.RequesterID, &a.Kind, &a.Hint,
 		&calls, &a.ApproverGroups, &a.ApproverIDs, &a.RequesterMayDecide, &a.AppID, &a.DecidedByID, &decisions,
-		&a.Reason, &a.Delivered, &a.CreatedAt, &a.DecidedAt)
+		&a.Reason, &a.Delivered, &a.CreatedAt, &a.DecidedAt, &review, &reversedBy, &reversedAt, &reverseReason)
 	if err != nil {
 		return a, mapErr(err)
+	}
+	if err := json.Unmarshal(review, &a.Review); err != nil {
+		return a, fmt.Errorf("approval %s review: %w", a.ID, err)
+	}
+	if reversedAt != nil {
+		a.Reversal = &Reversal{ByID: reversedBy, At: *reversedAt, Reason: reverseReason}
 	}
 	if err := json.Unmarshal(calls, &a.Calls); err != nil {
 		return a, fmt.Errorf("approval %s calls: %w", a.ID, err)
@@ -119,14 +166,20 @@ func (s *Store) CreateApproval(ctx context.Context, a Approval) (Approval, bool,
 	if a.ApproverIDs == nil {
 		a.ApproverIDs = []string{}
 	}
+	review := []byte("{}")
+	if a.Review.Status != "" {
+		if review, err = json.Marshal(a.Review); err != nil {
+			return a, false, err
+		}
+	}
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO approval (id, fingerprint, state, session_id, task_id, agent, requester_id, kind, hint, calls,
-			approver_groups, approver_ids, requester_may_decide, app_id)
-		VALUES ($1, $2, 'pending', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+			approver_groups, approver_ids, requester_may_decide, app_id, review)
+		VALUES ($1, $2, 'pending', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		ON CONFLICT (fingerprint) DO NOTHING
 		RETURNING `+approvalColumns,
 		a.ID, a.Fingerprint, a.SessionID, a.TaskID, a.Agent, a.RequesterID, a.Kind, a.Hint, calls,
-		a.ApproverGroups, a.ApproverIDs, a.RequesterMayDecide, a.AppID)
+		a.ApproverGroups, a.ApproverIDs, a.RequesterMayDecide, a.AppID, review)
 	created, err := scanApproval(row)
 	if err == nil {
 		return created, true, nil
@@ -240,6 +293,127 @@ func (s *Store) Reassign(ctx context.Context, id, assigneeID string) (Approval, 
 		return Approval{}, fmt.Errorf("%w: approval %s is no longer pending", ErrConflict, id)
 	}
 	return a, err
+}
+
+// SetReview records the reviewer's part in a pending approval. With from
+// set, it changes the review only while its status is from, so a bot's
+// verdict and a timeout cannot both apply.
+func (s *Store) SetReview(ctx context.Context, id, from string, r Review) (Approval, error) {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return Approval{}, err
+	}
+	a, err := scanApproval(s.pool.QueryRow(ctx, `
+		UPDATE approval SET review = $2 WHERE id = $1 AND ($3 = '' OR review->>'status' = $3)
+		RETURNING `+approvalColumns, id, b, from))
+	if err == ErrNotFound {
+		if _, getErr := s.GetApproval(ctx, id); getErr != nil {
+			return Approval{}, getErr
+		}
+		return Approval{}, fmt.Errorf("%w: approval %s's review is no longer %s", ErrConflict, id, from)
+	}
+	return a, err
+}
+
+// Escalate routes a pending approval to named people and groups, replacing
+// its routing, and records the review in the same statement.
+func (s *Store) Escalate(ctx context.Context, id string, ids, groups []string, r Review) (Approval, error) {
+	b, err := json.Marshal(r)
+	if err != nil {
+		return Approval{}, err
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	if groups == nil {
+		groups = []string{}
+	}
+	a, err := scanApproval(s.pool.QueryRow(ctx, `
+		UPDATE approval SET review = $2, approver_ids = $3, approver_groups = $4
+		WHERE id = $1 AND state = 'pending' AND review->>'status' = 'reviewing' RETURNING `+approvalColumns, id, b, ids, groups))
+	if err == ErrNotFound {
+		return Approval{}, fmt.Errorf("%w: approval %s is no longer pending", ErrConflict, id)
+	}
+	return a, err
+}
+
+// ReviewApprove records the reviewer bot approving a pending request it
+// was handed, with its review and the people who may reverse it, in one
+// statement: the approval, the review and the routing cannot disagree.
+func (s *Store) ReviewApprove(ctx context.Context, id, deciderID string, decisions []hitl.Decision, reason string, ids, groups []string, r Review) (Approval, error) {
+	d, err := json.Marshal(decisions)
+	if err != nil {
+		return Approval{}, err
+	}
+	b, err := json.Marshal(r)
+	if err != nil {
+		return Approval{}, err
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	if groups == nil {
+		groups = []string{}
+	}
+	a, err := scanApproval(s.pool.QueryRow(ctx, `
+		WITH decided AS (
+			UPDATE approval SET state = 'approved', decided_by_id = $2, decisions = $3, reason = $4, decided_at = now(),
+				review = $5, approver_ids = $6, approver_groups = $7
+			WHERE id = $1 AND state = 'pending' AND review->>'status' = 'reviewing'
+			RETURNING `+approvalColumns+`
+		), resolved AS (`+resolveApprovalNotices+`n.approval_id IN (SELECT id FROM decided))
+		SELECT `+approvalColumns+` FROM decided`, id, deciderID, d, reason, b, ids, groups))
+	if err == ErrNotFound {
+		if _, getErr := s.GetApproval(ctx, id); getErr != nil {
+			return Approval{}, getErr
+		}
+		return Approval{}, fmt.Errorf("%w: approval %s is no longer waiting for its reviewer", ErrConflict, id)
+	}
+	return a, err
+}
+
+// ListReviewing returns requests still with the reviewer bot that were
+// opened before the cutoff.
+func (s *Store) ListReviewing(ctx context.Context, before time.Time, limit int) ([]Approval, error) {
+	return collectApprovals(s.pool.Query(ctx, `SELECT `+approvalColumns+` FROM approval
+		WHERE state = 'pending' AND review->>'status' = 'reviewing' AND created_at < $1 ORDER BY created_at LIMIT $2`, before, limit))
+}
+
+// Reverse records a maintainer reversing an approved approval. It fails
+// with ErrConflict if it is not approved or was already reversed.
+func (s *Store) Reverse(ctx context.Context, id, byID, reason string) (Approval, error) {
+	a, err := scanApproval(s.pool.QueryRow(ctx, `
+		UPDATE approval SET reversed_by_id = $2, reversed_at = now(), reverse_reason = $3
+		WHERE id = $1 AND state = 'approved' AND reversed_at IS NULL RETURNING `+approvalColumns, id, byID, reason))
+	if err == ErrNotFound {
+		if _, getErr := s.GetApproval(ctx, id); getErr != nil {
+			return Approval{}, getErr
+		}
+		return Approval{}, fmt.Errorf("%w: approval %s is not an approval that stands", ErrConflict, id)
+	}
+	return a, err
+}
+
+// ApprovedDataSources lists the data sources of a crew's reviewed requests
+// that were approved and not reversed: what counts as "not new" for the
+// approval reviewer's rules.
+func (s *Store) ApprovedDataSources(ctx context.Context, crewID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT DISTINCT jsonb_array_elements_text(COALESCE(review->'facts'->'dataSources', '[]'::jsonb))
+		FROM approval WHERE review->>'crewId' = $1 AND state = 'approved' AND reversed_at IS NULL ORDER BY 1`, crewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var v string
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }
 
 // LatestApprovalForApp returns the newest approval tied to an app, if any.
