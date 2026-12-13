@@ -19,17 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkItemService_ListWorkItems_FullMethodName         = "/workbench.v1.WorkItemService/ListWorkItems"
-	WorkItemService_GetWorkItem_FullMethodName           = "/workbench.v1.WorkItemService/GetWorkItem"
-	WorkItemService_ListRoutingDecisions_FullMethodName  = "/workbench.v1.WorkItemService/ListRoutingDecisions"
-	WorkItemService_ReplayWorkItem_FullMethodName        = "/workbench.v1.WorkItemService/ReplayWorkItem"
-	WorkItemService_StartWorkItem_FullMethodName         = "/workbench.v1.WorkItemService/StartWorkItem"
-	WorkItemService_AssignWorkItem_FullMethodName        = "/workbench.v1.WorkItemService/AssignWorkItem"
-	WorkItemService_IgnoreWorkItem_FullMethodName        = "/workbench.v1.WorkItemService/IgnoreWorkItem"
-	WorkItemService_UndoIgnoreWorkItem_FullMethodName    = "/workbench.v1.WorkItemService/UndoIgnoreWorkItem"
-	WorkItemService_BulkWorkItems_FullMethodName         = "/workbench.v1.WorkItemService/BulkWorkItems"
-	WorkItemService_StartWaitingWorkItems_FullMethodName = "/workbench.v1.WorkItemService/StartWaitingWorkItems"
-	WorkItemService_GetSessionHandoffs_FullMethodName    = "/workbench.v1.WorkItemService/GetSessionHandoffs"
+	WorkItemService_ListWorkItems_FullMethodName          = "/workbench.v1.WorkItemService/ListWorkItems"
+	WorkItemService_GetWorkItem_FullMethodName            = "/workbench.v1.WorkItemService/GetWorkItem"
+	WorkItemService_ListRoutingDecisions_FullMethodName   = "/workbench.v1.WorkItemService/ListRoutingDecisions"
+	WorkItemService_ReplayWorkItem_FullMethodName         = "/workbench.v1.WorkItemService/ReplayWorkItem"
+	WorkItemService_StartWorkItem_FullMethodName          = "/workbench.v1.WorkItemService/StartWorkItem"
+	WorkItemService_AssignWorkItem_FullMethodName         = "/workbench.v1.WorkItemService/AssignWorkItem"
+	WorkItemService_IgnoreWorkItem_FullMethodName         = "/workbench.v1.WorkItemService/IgnoreWorkItem"
+	WorkItemService_UndoIgnoreWorkItem_FullMethodName     = "/workbench.v1.WorkItemService/UndoIgnoreWorkItem"
+	WorkItemService_BulkWorkItems_FullMethodName          = "/workbench.v1.WorkItemService/BulkWorkItems"
+	WorkItemService_StartWaitingWorkItems_FullMethodName  = "/workbench.v1.WorkItemService/StartWaitingWorkItems"
+	WorkItemService_GetSessionHandoffs_FullMethodName     = "/workbench.v1.WorkItemService/GetSessionHandoffs"
+	WorkItemService_GetRoutingRules_FullMethodName        = "/workbench.v1.WorkItemService/GetRoutingRules"
+	WorkItemService_ReplayIntegrationItems_FullMethodName = "/workbench.v1.WorkItemService/ReplayIntegrationItems"
 )
 
 // WorkItemServiceClient is the client API for WorkItemService service.
@@ -75,6 +77,20 @@ type WorkItemServiceClient interface {
 	// person), with the next session's live state. Whoever may read the work
 	// item may read them.
 	GetSessionHandoffs(ctx context.Context, in *GetSessionHandoffsRequest, opts ...grpc.CallOption) (*GetSessionHandoffsResponse, error)
+	// GetRoutingRules shows the routing rules read-only (P5.5): the rules
+	// file, in the order it is tried, the rules Workbench applies on its own
+	// before and after it, and what each target bot may do. Rules change by
+	// merge request in Git, never here. With integration_id, says which file
+	// rules can match that integration's work. Anyone signed in may read
+	// them.
+	GetRoutingRules(ctx context.Context, in *GetRoutingRulesRequest, opts ...grpc.CallOption) (*GetRoutingRulesResponse, error)
+	// ReplayIntegrationItems routes an integration's newest items that no bot
+	// has (unrouted, failed, routed and never started, or ignored by a rule
+	// rather than by a person) again under the current rules, as
+	// ReplayWorkItem does for one. Routed items wait for a start slot, at most
+	// 5 sessions at a time per integration. The count comes first, as for
+	// BulkWorkItems. Platform engineers only.
+	ReplayIntegrationItems(ctx context.Context, in *ReplayIntegrationItemsRequest, opts ...grpc.CallOption) (*ReplayIntegrationItemsResponse, error)
 }
 
 type workItemServiceClient struct {
@@ -195,6 +211,26 @@ func (c *workItemServiceClient) GetSessionHandoffs(ctx context.Context, in *GetS
 	return out, nil
 }
 
+func (c *workItemServiceClient) GetRoutingRules(ctx context.Context, in *GetRoutingRulesRequest, opts ...grpc.CallOption) (*GetRoutingRulesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRoutingRulesResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_GetRoutingRules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) ReplayIntegrationItems(ctx context.Context, in *ReplayIntegrationItemsRequest, opts ...grpc.CallOption) (*ReplayIntegrationItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReplayIntegrationItemsResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_ReplayIntegrationItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkItemServiceServer is the server API for WorkItemService service.
 // All implementations must embed UnimplementedWorkItemServiceServer
 // for forward compatibility.
@@ -238,6 +274,20 @@ type WorkItemServiceServer interface {
 	// person), with the next session's live state. Whoever may read the work
 	// item may read them.
 	GetSessionHandoffs(context.Context, *GetSessionHandoffsRequest) (*GetSessionHandoffsResponse, error)
+	// GetRoutingRules shows the routing rules read-only (P5.5): the rules
+	// file, in the order it is tried, the rules Workbench applies on its own
+	// before and after it, and what each target bot may do. Rules change by
+	// merge request in Git, never here. With integration_id, says which file
+	// rules can match that integration's work. Anyone signed in may read
+	// them.
+	GetRoutingRules(context.Context, *GetRoutingRulesRequest) (*GetRoutingRulesResponse, error)
+	// ReplayIntegrationItems routes an integration's newest items that no bot
+	// has (unrouted, failed, routed and never started, or ignored by a rule
+	// rather than by a person) again under the current rules, as
+	// ReplayWorkItem does for one. Routed items wait for a start slot, at most
+	// 5 sessions at a time per integration. The count comes first, as for
+	// BulkWorkItems. Platform engineers only.
+	ReplayIntegrationItems(context.Context, *ReplayIntegrationItemsRequest) (*ReplayIntegrationItemsResponse, error)
 	mustEmbedUnimplementedWorkItemServiceServer()
 }
 
@@ -280,6 +330,12 @@ func (UnimplementedWorkItemServiceServer) StartWaitingWorkItems(context.Context,
 }
 func (UnimplementedWorkItemServiceServer) GetSessionHandoffs(context.Context, *GetSessionHandoffsRequest) (*GetSessionHandoffsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetSessionHandoffs not implemented")
+}
+func (UnimplementedWorkItemServiceServer) GetRoutingRules(context.Context, *GetRoutingRulesRequest) (*GetRoutingRulesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRoutingRules not implemented")
+}
+func (UnimplementedWorkItemServiceServer) ReplayIntegrationItems(context.Context, *ReplayIntegrationItemsRequest) (*ReplayIntegrationItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReplayIntegrationItems not implemented")
 }
 func (UnimplementedWorkItemServiceServer) mustEmbedUnimplementedWorkItemServiceServer() {}
 func (UnimplementedWorkItemServiceServer) testEmbeddedByValue()                         {}
@@ -500,6 +556,42 @@ func _WorkItemService_GetSessionHandoffs_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkItemService_GetRoutingRules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRoutingRulesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).GetRoutingRules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_GetRoutingRules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).GetRoutingRules(ctx, req.(*GetRoutingRulesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_ReplayIntegrationItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReplayIntegrationItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).ReplayIntegrationItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_ReplayIntegrationItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).ReplayIntegrationItems(ctx, req.(*ReplayIntegrationItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkItemService_ServiceDesc is the grpc.ServiceDesc for WorkItemService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -550,6 +642,14 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSessionHandoffs",
 			Handler:    _WorkItemService_GetSessionHandoffs_Handler,
+		},
+		{
+			MethodName: "GetRoutingRules",
+			Handler:    _WorkItemService_GetRoutingRules_Handler,
+		},
+		{
+			MethodName: "ReplayIntegrationItems",
+			Handler:    _WorkItemService_ReplayIntegrationItems_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
