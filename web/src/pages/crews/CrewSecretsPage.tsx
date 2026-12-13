@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, KeyRound, Lock, Plus } from "lucide-react";
 import { api } from "@/api/clients";
@@ -36,9 +36,12 @@ export function CrewSecretsPage() {
   const secrets = list.data?.secrets;
   const mayAdd = list.data?.callerMayAdd ?? false;
 
-  // A link that names a secret opens the form for it, once the list is in.
+  // A link that names a secret opens the form for it, once the list is in,
+  // and once only: storing reloads the list and must not reopen the form.
+  const opened = useRef(false);
   useEffect(() => {
-    if (!askedName || !secrets || form) return;
+    if (!askedName || !secrets || form || opened.current) return;
+    opened.current = true;
     const existing = secrets.find((s) => s.name === askedName);
     if (existing ? existing.callerMayChange : mayAdd) setForm({ replacing: existing });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,7 +124,8 @@ export function CrewSecretsPage() {
                   <td>
                     {relativeTime(s.setAt)} by {personName(s.setBy)}
                   </td>
-                  <td className="row-actions">
+                  <td>
+                    <div className="row-actions">
                     {s.callerMayChange ? (
                       <>
                         <Button size="sm" onClick={() => setForm({ replacing: s })} aria-label={`Replace ${s.name}`}>
@@ -134,6 +138,7 @@ export function CrewSecretsPage() {
                     ) : (
                       <span className="muted small">Only {personName(s.setBy)} or a maintainer can change it</span>
                     )}
+                  </div>
                   </td>
                 </tr>
               ))}

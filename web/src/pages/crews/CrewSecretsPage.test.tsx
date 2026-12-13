@@ -101,6 +101,15 @@ describe("crew secrets", () => {
     expect(within(dialog).getByLabelText("Name")).toHaveValue("crm-lookup-upstream");
     expect(within(dialog).getByLabelText(/What it's for/)).toHaveValue("For CRM lookup");
     expect(within(dialog).getByLabelText("Secret")).toHaveValue("");
+
+    // Storing closes the form for good; the reloaded list doesn't reopen it.
+    const user = userEvent.setup();
+    await user.type(within(dialog).getByLabelText("Secret"), VALUE);
+    await user.click(within(dialog).getByRole("button", { name: "Store secret" }));
+    expect(await screen.findByRole("rowheader", { name: "crm-lookup-upstream" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("never takes a value from a link", async () => {
