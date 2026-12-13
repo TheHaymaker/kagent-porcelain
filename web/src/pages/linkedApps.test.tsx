@@ -69,12 +69,12 @@ describe("linking a project as an app (P5.1)", () => {
     const world = useMockWorld();
     world.apps.set(LINKED.id, LINKED);
     renderMockPage(<AppsPage />, "/made", "/made");
-    const tile = (await screen.findByRole("link", { name: "workbench-sample" })).closest("article")!;
-    expect(within(tile).getByText("Linked repo")).toBeInTheDocument();
-    expect(within(tile).getByText(/Finance apps · contact Dana Lee/)).toBeInTheDocument();
-    expect(within(tile).getByText("20 items")).toBeInTheDocument();
-    expect(within(tile).getByRole("link", { name: /Repository/ })).toHaveAttribute("href", "https://gitlab.com/acme/workbench-sample");
-    expect(within(tile).queryByText("Not deployed yet")).toBeNull();
+    const row = (await screen.findByRole("link", { name: "workbench-sample" })).closest("tr")!;
+    expect(within(row).getByText("Linked repo")).toBeInTheDocument();
+    expect(within(row).getByText(/Finance apps · contact Dana Lee/)).toBeInTheDocument();
+    expect(within(row).getByText(/20 items in the Inbox/)).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: /Repository/ })).toHaveAttribute("href", "https://gitlab.com/acme/workbench-sample");
+    expect(within(row).queryByText(/Preview|Production/)).toBeNull();
   });
 
   it("never offers to deploy a linked project", async () => {
@@ -83,11 +83,50 @@ describe("linking a project as an app (P5.1)", () => {
     renderMockPage(<AppDetailPage />, `/made/${LINKED.id}`, "/made/:appId");
     expect(await screen.findByRole("heading", { name: "Linked project" })).toBeInTheDocument();
     expect(screen.getByText(/Workbench doesn't deploy it/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "20 items in the Inbox" })).toHaveAttribute("href", "/inbox");
+    expect(screen.getByRole("link", { name: "20 items in the Inbox" })).toHaveAttribute("href", "/made/app_sample?tab=inbox");
     expect(screen.getByText("Contact")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Request production" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Deployment history" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Where it runs" })).toBeNull();
+  });
+
+  it("has an Inbox tab on a linked project with the items its repository brought in (P5.2)", async () => {
+    const world = useMockWorld();
+    // Link the app to an integration of one of the person's crews that already has items.
+    const item = world.ops.items.find((w) => w.integrationId && world.ops.myCrews().includes(w.crewId))!;
+    const source = world.ops.integrationSource(item.integrationId)!;
+    source.appId = LINKED.id;
+    const mine = world.ops.items.filter((w) => w.integrationId === source.id);
+    world.apps.set(LINKED.id, { ...LINKED, crewId: source.crewId, workItemCount: mine.length });
+    renderMockPage(<AppDetailPage />, "/made/app_sample", "/made/:appId");
+
+    const tabs = await screen.findByRole("tablist", { name: "Work on this project" });
+    expect(within(tabs).getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { name: "Work" })).toBeInTheDocument();
+    await userEvent.click(within(tabs).getByRole("tab", { name: new RegExp(`^Inbox\\s*${mine.length}$`) }));
+
+    const list = await screen.findByRole("list", { name: "Work items for workbench-sample" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(mine.length);
+    const first = within(list).getByRole("link", { name: item.title });
+    expect(first).toHaveAttribute("href", `/inbox/${item.id}`);
+    expect(screen.queryByRole("heading", { name: "Work" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open in the Inbox" })).toHaveAttribute("href", `/inbox?integration=${source.id}`);
+    expect(within(screen.getByRole("group", { name: "Who has it" })).getByRole("button", { name: /^All/ })).toHaveTextContent(String(mine.length));
+  });
+
+  it("opens the Inbox tab from its address and says when nothing has arrived (P5.2)", async () => {
+    const world = useMockWorld();
+    world.apps.set(LINKED.id, { ...LINKED, workItemCount: 0 });
+    renderMockPage(<AppDetailPage />, "/made/app_sample?tab=inbox", "/made/:appId");
+    expect(await screen.findByText("Nothing in the Inbox yet")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Inbox" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("has no Inbox tab on an app Workbench built (P5.2)", async () => {
+    useMockWorld();
+    renderMockPage(<AppDetailPage />, "/made/app_lunch", "/made/:appId");
+    expect(await screen.findByRole("heading", { name: "Work" })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Work on this project" })).toBeNull();
   });
 
   it("shows the repository's routing rules read-only, with the commit in force and why a newer file is not used (P5.16)", async () => {

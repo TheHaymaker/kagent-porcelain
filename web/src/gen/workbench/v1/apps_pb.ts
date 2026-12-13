@@ -8,13 +8,15 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { PageRequest, PageResponse, Person } from "./common_pb";
 import { file_workbench_v1_common } from "./common_pb";
+import type { WorkItem } from "./ingest_pb";
+import { file_workbench_v1_ingest } from "./ingest_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file workbench/v1/apps.proto.
  */
 export const file_workbench_v1_apps: GenFile = /*@__PURE__*/
-  fileDesc("Chd3b3JrYmVuY2gvdjEvYXBwcy5wcm90bxIMd29ya2JlbmNoLnYxIpgBCgtFbnZpcm9ubWVudBIrCgRuYW1lGAEgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRILCgN1cmwYAiABKAkSEAoIcmV2aXNpb24YAyABKAkSDQoFaW1hZ2UYBCABKAkSLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAijwQKA0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiMKBW93bmVyGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhInCgZzdGF0dXMYBSABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEhAKCHNjYWZmb2xkGAYgASgJEhYKDnJlcG9zaXRvcnlfdXJsGAcgASgJEhIKCnNlc3Npb25faWQYCCABKAkSDQoFYWdlbnQYCSABKAkSLwoMZW52aXJvbm1lbnRzGAogAygLMhkud29ya2JlbmNoLnYxLkVudmlyb25tZW50EhYKDmNvc3RfY2VudHNfbXRkGAsgASgDEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE3BlbmRpbmdfYXBwcm92YWxfaWQYDiABKAkSJwoGb3JpZ2luGA8gASgOMhcud29ya2JlbmNoLnYxLkFwcE9yaWdpbhIPCgdjcmV3X2lkGBAgASgJEhEKCWNyZXdfbmFtZRgRIAEoCRIXCg93b3JrX2l0ZW1fY291bnQYEiABKAUSEgoKY2FuX21hbmFnZRgTIAEoCCKAAQoPTGlzdEFwcHNSZXF1ZXN0EgwKBG1pbmUYASABKAgSJwoGc3RhdHVzGAIgASgOMhcud29ya2JlbmNoLnYxLkFwcFN0YXR1cxINCgVxdWVyeRgDIAEoCRInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0Il0KEExpc3RBcHBzUmVzcG9uc2USHwoEYXBwcxgBIAMoCzIRLndvcmtiZW5jaC52MS5BcHASKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiGwoNR2V0QXBwUmVxdWVzdBIKCgJpZBgBIAEoCSIwCg5HZXRBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIkEKEFVwZGF0ZUFwcFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSIzChFVcGRhdGVBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIh8KEUFyY2hpdmVBcHBSZXF1ZXN0EgoKAmlkGAEgASgJIjQKEkFyY2hpdmVBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIvoBCgpEZXBsb3ltZW50EgoKAmlkGAEgASgJEg4KBmFwcF9pZBgCIAEoCRIyCgtlbnZpcm9ubWVudBgDIAEoDjIdLndvcmtiZW5jaC52MS5FbnZpcm9ubWVudE5hbWUSEAoIcmV2aXNpb24YBCABKAkSDQoFaW1hZ2UYBSABKAkSCwoDdXJsGAYgASgJEikKC2RlcGxveWVkX2J5GAcgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhITCgthcHByb3ZhbF9pZBgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIoChZMaXN0RGVwbG95bWVudHNSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCSJIChdMaXN0RGVwbG95bWVudHNSZXNwb25zZRItCgtkZXBsb3ltZW50cxgBIAMoCzIYLndvcmtiZW5jaC52MS5EZXBsb3ltZW50IkkKF1JlcXVlc3RQcm9tb3Rpb25SZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoCRIMCgRub3RlGAMgASgJIi8KGFJlcXVlc3RQcm9tb3Rpb25SZXNwb25zZRITCgthcHByb3ZhbF9pZBgBIAEoCSJfCg5MaW5rQXBwUmVxdWVzdBIWCg5pbnRlZ3JhdGlvbl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhIKCmNvbnRhY3RfaWQYBCABKAkiMQoPTGlua0FwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAiSgoOQXBwUm91dGluZ1J1bGUSDAoEbmFtZRgBIAEoCRINCgVtYXRjaBgCIAEoCRIOCgZhY3Rpb24YAyABKAkSCwoDYm90GAQgASgJIq0CCgpBcHBSb3V0aW5nEg4KBmFwcF9pZBgBIAEoCRIMCgRmaWxlGAIgASgJEhAKCGluX2ZvcmNlGAMgASgIEhIKCnJ1bGVzX3lhbWwYBCABKAkSDwoHdmVyc2lvbhgFIAEoCRIOCgZjb21taXQYBiABKAkSEgoKY29tbWl0X3VybBgHIAEoCRIrCgVydWxlcxgIIAMoCzIcLndvcmtiZW5jaC52MS5BcHBSb3V0aW5nUnVsZRIPCgdkZWZhdWx0GAkgASgJEg8KB3Byb2JsZW0YCiABKAkSFgoOcHJvYmxlbV9jb21taXQYCyABKAkSLgoKY2hlY2tlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY2hlY2tlZBgNIAEoCCImChRHZXRBcHBSb3V0aW5nUmVxdWVzdBIOCgZhcHBfaWQYASABKAkiQgoVR2V0QXBwUm91dGluZ1Jlc3BvbnNlEikKB3JvdXRpbmcYASABKAsyGC53b3JrYmVuY2gudjEuQXBwUm91dGluZyInChVTeW5jQXBwUm91dGluZ1JlcXVlc3QSDgoGYXBwX2lkGAEgASgJIkMKFlN5bmNBcHBSb3V0aW5nUmVzcG9uc2USKQoHcm91dGluZxgBIAEoCzIYLndvcmtiZW5jaC52MS5BcHBSb3V0aW5nKlQKCUFwcE9yaWdpbhIaChZBUFBfT1JJR0lOX1VOU1BFQ0lGSUVEEAASFAoQQVBQX09SSUdJTl9CVUlMVBABEhUKEUFQUF9PUklHSU5fTElOS0VEEAIqnQEKCUFwcFN0YXR1cxIaChZBUFBfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTQVBQX1NUQVRVU19CVUlMRElORxABEhYKEkFQUF9TVEFUVVNfUFJFVklFVxACEhMKD0FQUF9TVEFUVVNfTElWRRADEhUKEUFQUF9TVEFUVVNfRkFJTEVEEAQSFwoTQVBQX1NUQVRVU19BUkNISVZFRBAFKnIKD0Vudmlyb25tZW50TmFtZRIgChxFTlZJUk9OTUVOVF9OQU1FX1VOU1BFQ0lGSUVEEAASHAoYRU5WSVJPTk1FTlRfTkFNRV9QUkVWSUVXEAESHwobRU5WSVJPTk1FTlRfTkFNRV9QUk9EVUNUSU9OEAIy/QUKCkFwcFNlcnZpY2USSQoITGlzdEFwcHMSHS53b3JrYmVuY2gudjEuTGlzdEFwcHNSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLkxpc3RBcHBzUmVzcG9uc2USQwoGR2V0QXBwEhsud29ya2JlbmNoLnYxLkdldEFwcFJlcXVlc3QaHC53b3JrYmVuY2gudjEuR2V0QXBwUmVzcG9uc2USTAoJVXBkYXRlQXBwEh4ud29ya2JlbmNoLnYxLlVwZGF0ZUFwcFJlcXVlc3QaHy53b3JrYmVuY2gudjEuVXBkYXRlQXBwUmVzcG9uc2USTwoKQXJjaGl2ZUFwcBIfLndvcmtiZW5jaC52MS5BcmNoaXZlQXBwUmVxdWVzdBogLndvcmtiZW5jaC52MS5BcmNoaXZlQXBwUmVzcG9uc2USXgoPTGlzdERlcGxveW1lbnRzEiQud29ya2JlbmNoLnYxLkxpc3REZXBsb3ltZW50c1JlcXVlc3QaJS53b3JrYmVuY2gudjEuTGlzdERlcGxveW1lbnRzUmVzcG9uc2USYQoQUmVxdWVzdFByb21vdGlvbhIlLndvcmtiZW5jaC52MS5SZXF1ZXN0UHJvbW90aW9uUmVxdWVzdBomLndvcmtiZW5jaC52MS5SZXF1ZXN0UHJvbW90aW9uUmVzcG9uc2USRgoHTGlua0FwcBIcLndvcmtiZW5jaC52MS5MaW5rQXBwUmVxdWVzdBodLndvcmtiZW5jaC52MS5MaW5rQXBwUmVzcG9uc2USWAoNR2V0QXBwUm91dGluZxIiLndvcmtiZW5jaC52MS5HZXRBcHBSb3V0aW5nUmVxdWVzdBojLndvcmtiZW5jaC52MS5HZXRBcHBSb3V0aW5nUmVzcG9uc2USWwoOU3luY0FwcFJvdXRpbmcSIy53b3JrYmVuY2gudjEuU3luY0FwcFJvdXRpbmdSZXF1ZXN0GiQud29ya2JlbmNoLnYxLlN5bmNBcHBSb3V0aW5nUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chd3b3JrYmVuY2gvdjEvYXBwcy5wcm90bxIMd29ya2JlbmNoLnYxIpgBCgtFbnZpcm9ubWVudBIrCgRuYW1lGAEgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRILCgN1cmwYAiABKAkSEAoIcmV2aXNpb24YAyABKAkSDQoFaW1hZ2UYBCABKAkSLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiwQQKA0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiMKBW93bmVyGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhInCgZzdGF0dXMYBSABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEhAKCHNjYWZmb2xkGAYgASgJEhYKDnJlcG9zaXRvcnlfdXJsGAcgASgJEhIKCnNlc3Npb25faWQYCCABKAkSDQoFYWdlbnQYCSABKAkSLwoMZW52aXJvbm1lbnRzGAogAygLMhkud29ya2JlbmNoLnYxLkVudmlyb25tZW50EhYKDmNvc3RfY2VudHNfbXRkGAsgASgDEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE3BlbmRpbmdfYXBwcm92YWxfaWQYDiABKAkSJwoGb3JpZ2luGA8gASgOMhcud29ya2JlbmNoLnYxLkFwcE9yaWdpbhIPCgdjcmV3X2lkGBAgASgJEhEKCWNyZXdfbmFtZRgRIAEoCRIXCg93b3JrX2l0ZW1fY291bnQYEiABKAUSEgoKY2FuX21hbmFnZRgTIAEoCBIwCg5sYXRlc3RfaGFuZG9mZhgUIAEoCzIYLndvcmtiZW5jaC52MS5BcHBIYW5kb2ZmIoABCg9MaXN0QXBwc1JlcXVlc3QSDAoEbWluZRgBIAEoCBInCgZzdGF0dXMYAiABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEg0KBXF1ZXJ5GAMgASgJEicKBHBhZ2UYBCABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiXQoQTGlzdEFwcHNSZXNwb25zZRIfCgRhcHBzGAEgAygLMhEud29ya2JlbmNoLnYxLkFwcBIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIbCg1HZXRBcHBSZXF1ZXN0EgoKAmlkGAEgASgJIjAKDkdldEFwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAiQQoQVXBkYXRlQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIjMKEVVwZGF0ZUFwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAiHwoRQXJjaGl2ZUFwcFJlcXVlc3QSCgoCaWQYASABKAkiNAoSQXJjaGl2ZUFwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAi+gEKCkRlcGxveW1lbnQSCgoCaWQYASABKAkSDgoGYXBwX2lkGAIgASgJEjIKC2Vudmlyb25tZW50GAMgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRIQCghyZXZpc2lvbhgEIAEoCRINCgVpbWFnZRgFIAEoCRILCgN1cmwYBiABKAkSKQoLZGVwbG95ZWRfYnkYByABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEhMKC2FwcHJvdmFsX2lkGAggASgJEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIigKFkxpc3REZXBsb3ltZW50c1JlcXVlc3QSDgoGYXBwX2lkGAEgASgJIkgKF0xpc3REZXBsb3ltZW50c1Jlc3BvbnNlEi0KC2RlcGxveW1lbnRzGAEgAygLMhgud29ya2JlbmNoLnYxLkRlcGxveW1lbnQiSQoXUmVxdWVzdFByb21vdGlvblJlcXVlc3QSDgoGYXBwX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgJEgwKBG5vdGUYAyABKAkiLwoYUmVxdWVzdFByb21vdGlvblJlc3BvbnNlEhMKC2FwcHJvdmFsX2lkGAEgASgJIl8KDkxpbmtBcHBSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKY29udGFjdF9pZBgEIAEoCSIxCg9MaW5rQXBwUmVzcG9uc2USHgoDYXBwGAEgASgLMhEud29ya2JlbmNoLnYxLkFwcCJKCg5BcHBSb3V0aW5nUnVsZRIMCgRuYW1lGAEgASgJEg0KBW1hdGNoGAIgASgJEg4KBmFjdGlvbhgDIAEoCRILCgNib3QYBCABKAkirQIKCkFwcFJvdXRpbmcSDgoGYXBwX2lkGAEgASgJEgwKBGZpbGUYAiABKAkSEAoIaW5fZm9yY2UYAyABKAgSEgoKcnVsZXNfeWFtbBgEIAEoCRIPCgd2ZXJzaW9uGAUgASgJEg4KBmNvbW1pdBgGIAEoCRISCgpjb21taXRfdXJsGAcgASgJEisKBXJ1bGVzGAggAygLMhwud29ya2JlbmNoLnYxLkFwcFJvdXRpbmdSdWxlEg8KB2RlZmF1bHQYCSABKAkSDwoHcHJvYmxlbRgKIAEoCRIWCg5wcm9ibGVtX2NvbW1pdBgLIAEoCRIuCgpjaGVja2VkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdjaGVja2VkGA0gASgIIiYKFEdldEFwcFJvdXRpbmdSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCSJCChVHZXRBcHBSb3V0aW5nUmVzcG9uc2USKQoHcm91dGluZxgBIAEoCzIYLndvcmtiZW5jaC52MS5BcHBSb3V0aW5nIicKFVN5bmNBcHBSb3V0aW5nUmVxdWVzdBIOCgZhcHBfaWQYASABKAkiQwoWU3luY0FwcFJvdXRpbmdSZXNwb25zZRIpCgdyb3V0aW5nGAEgASgLMhgud29ya2JlbmNoLnYxLkFwcFJvdXRpbmciYgoXTGlzdEFwcFdvcmtJdGVtc1JlcXVlc3QSDgoGYXBwX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRInCgRwYWdlGAMgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0ImsKGExpc3RBcHBXb3JrSXRlbXNSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLxAQoKQXBwSGFuZG9mZhIKCgJpZBgBIAEoCRIOCgZhcHBfaWQYAiABKAkSDwoHY3Jld19pZBgDIAEoCRIRCgljcmV3X25hbWUYBCABKAkSJgoIYXNrZWRfYnkYBSABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEgwKBG5vdGUYBiABKAkSFAoMd29ya19pdGVtX2lkGAcgASgJEhgKEHdvcmtfaXRlbV9zdGF0dXMYCCABKAkSDwoHd2FpdGluZxgJIAEoCBIsCghhc2tlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiGgoYTGlzdEVuZ2luZWVyQ3Jld3NSZXF1ZXN0Ij0KDEVuZ2luZWVyQ3JldxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIkYKGUxpc3RFbmdpbmVlckNyZXdzUmVzcG9uc2USKQoFY3Jld3MYASADKAsyGi53b3JrYmVuY2gudjEuRW5naW5lZXJDcmV3IksKGlJlcXVlc3RFbmdpbmVlckhlbHBSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEgwKBG5vdGUYAyABKAkiSAobUmVxdWVzdEVuZ2luZWVySGVscFJlc3BvbnNlEikKB2hhbmRvZmYYASABKAsyGC53b3JrYmVuY2gudjEuQXBwSGFuZG9mZipUCglBcHBPcmlnaW4SGgoWQVBQX09SSUdJTl9VTlNQRUNJRklFRBAAEhQKEEFQUF9PUklHSU5fQlVJTFQQARIVChFBUFBfT1JJR0lOX0xJTktFRBACKp0BCglBcHBTdGF0dXMSGgoWQVBQX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE0FQUF9TVEFUVVNfQlVJTERJTkcQARIWChJBUFBfU1RBVFVTX1BSRVZJRVcQAhITCg9BUFBfU1RBVFVTX0xJVkUQAxIVChFBUFBfU1RBVFVTX0ZBSUxFRBAEEhcKE0FQUF9TVEFUVVNfQVJDSElWRUQQBSpyCg9FbnZpcm9ubWVudE5hbWUSIAocRU5WSVJPTk1FTlRfTkFNRV9VTlNQRUNJRklFRBAAEhwKGEVOVklST05NRU5UX05BTUVfUFJFVklFVxABEh8KG0VOVklST05NRU5UX05BTUVfUFJPRFVDVElPThACMrIICgpBcHBTZXJ2aWNlEkkKCExpc3RBcHBzEh0ud29ya2JlbmNoLnYxLkxpc3RBcHBzUmVxdWVzdBoeLndvcmtiZW5jaC52MS5MaXN0QXBwc1Jlc3BvbnNlEkMKBkdldEFwcBIbLndvcmtiZW5jaC52MS5HZXRBcHBSZXF1ZXN0Ghwud29ya2JlbmNoLnYxLkdldEFwcFJlc3BvbnNlEkwKCVVwZGF0ZUFwcBIeLndvcmtiZW5jaC52MS5VcGRhdGVBcHBSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLlVwZGF0ZUFwcFJlc3BvbnNlEk8KCkFyY2hpdmVBcHASHy53b3JrYmVuY2gudjEuQXJjaGl2ZUFwcFJlcXVlc3QaIC53b3JrYmVuY2gudjEuQXJjaGl2ZUFwcFJlc3BvbnNlEl4KD0xpc3REZXBsb3ltZW50cxIkLndvcmtiZW5jaC52MS5MaXN0RGVwbG95bWVudHNSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkxpc3REZXBsb3ltZW50c1Jlc3BvbnNlEmEKEFJlcXVlc3RQcm9tb3Rpb24SJS53b3JrYmVuY2gudjEuUmVxdWVzdFByb21vdGlvblJlcXVlc3QaJi53b3JrYmVuY2gudjEuUmVxdWVzdFByb21vdGlvblJlc3BvbnNlEkYKB0xpbmtBcHASHC53b3JrYmVuY2gudjEuTGlua0FwcFJlcXVlc3QaHS53b3JrYmVuY2gudjEuTGlua0FwcFJlc3BvbnNlElgKDUdldEFwcFJvdXRpbmcSIi53b3JrYmVuY2gudjEuR2V0QXBwUm91dGluZ1JlcXVlc3QaIy53b3JrYmVuY2gudjEuR2V0QXBwUm91dGluZ1Jlc3BvbnNlElsKDlN5bmNBcHBSb3V0aW5nEiMud29ya2JlbmNoLnYxLlN5bmNBcHBSb3V0aW5nUmVxdWVzdBokLndvcmtiZW5jaC52MS5TeW5jQXBwUm91dGluZ1Jlc3BvbnNlEmEKEExpc3RBcHBXb3JrSXRlbXMSJS53b3JrYmVuY2gudjEuTGlzdEFwcFdvcmtJdGVtc1JlcXVlc3QaJi53b3JrYmVuY2gudjEuTGlzdEFwcFdvcmtJdGVtc1Jlc3BvbnNlEmQKEUxpc3RFbmdpbmVlckNyZXdzEiYud29ya2JlbmNoLnYxLkxpc3RFbmdpbmVlckNyZXdzUmVxdWVzdBonLndvcmtiZW5jaC52MS5MaXN0RW5naW5lZXJDcmV3c1Jlc3BvbnNlEmoKE1JlcXVlc3RFbmdpbmVlckhlbHASKC53b3JrYmVuY2gudjEuUmVxdWVzdEVuZ2luZWVySGVscFJlcXVlc3QaKS53b3JrYmVuY2gudjEuUmVxdWVzdEVuZ2luZWVySGVscFJlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common, file_workbench_v1_ingest]);
 
 /**
  * @generated from message workbench.v1.Environment
@@ -166,6 +168,14 @@ export type App = Message<"workbench.v1.App"> & {
    * @generated from field: bool can_manage = 19;
    */
   canManage: boolean;
+
+  /**
+   * The latest time the owner asked an engineering crew for help with the
+   * app, if they ever did.
+   *
+   * @generated from field: workbench.v1.AppHandoff latest_handoff = 20;
+   */
+  latestHandoff?: AppHandoff | undefined;
 };
 
 /**
@@ -748,6 +758,231 @@ export const SyncAppRoutingResponseSchema: GenMessage<SyncAppRoutingResponse> = 
   messageDesc(file_workbench_v1_apps, 22);
 
 /**
+ * @generated from message workbench.v1.ListAppWorkItemsRequest
+ */
+export type ListAppWorkItemsRequest = Message<"workbench.v1.ListAppWorkItemsRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * A work item status to keep, such as "waiting"; empty keeps all.
+   *
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: workbench.v1.PageRequest page = 3;
+   */
+  page?: PageRequest | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ListAppWorkItemsRequest.
+ * Use `create(ListAppWorkItemsRequestSchema)` to create a new message.
+ */
+export const ListAppWorkItemsRequestSchema: GenMessage<ListAppWorkItemsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 23);
+
+/**
+ * @generated from message workbench.v1.ListAppWorkItemsResponse
+ */
+export type ListAppWorkItemsResponse = Message<"workbench.v1.ListAppWorkItemsResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.WorkItem items = 1;
+   */
+  items: WorkItem[];
+
+  /**
+   * @generated from field: workbench.v1.PageResponse page = 2;
+   */
+  page?: PageResponse | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ListAppWorkItemsResponse.
+ * Use `create(ListAppWorkItemsResponseSchema)` to create a new message.
+ */
+export const ListAppWorkItemsResponseSchema: GenMessage<ListAppWorkItemsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 24);
+
+/**
+ * AppHandoff is one "Ask an engineer": an app handed to a crew's Inbox.
+ *
+ * @generated from message workbench.v1.AppHandoff
+ */
+export type AppHandoff = Message<"workbench.v1.AppHandoff"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string app_id = 2;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: string crew_id = 3;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: string crew_name = 4;
+   */
+  crewName: string;
+
+  /**
+   * @generated from field: workbench.v1.Person asked_by = 5;
+   */
+  askedBy?: Person | undefined;
+
+  /**
+   * @generated from field: string note = 6;
+   */
+  note: string;
+
+  /**
+   * The item in the crew's Inbox, and its status now ("unrouted" until
+   * someone takes it up).
+   *
+   * @generated from field: string work_item_id = 7;
+   */
+  workItemId: string;
+
+  /**
+   * @generated from field: string work_item_status = 8;
+   */
+  workItemStatus: string;
+
+  /**
+   * True while nobody in the crew has taken it up.
+   *
+   * @generated from field: bool waiting = 9;
+   */
+  waiting: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp asked_at = 10;
+   */
+  askedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.AppHandoff.
+ * Use `create(AppHandoffSchema)` to create a new message.
+ */
+export const AppHandoffSchema: GenMessage<AppHandoff> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 25);
+
+/**
+ * @generated from message workbench.v1.ListEngineerCrewsRequest
+ */
+export type ListEngineerCrewsRequest = Message<"workbench.v1.ListEngineerCrewsRequest"> & {
+};
+
+/**
+ * Describes the message workbench.v1.ListEngineerCrewsRequest.
+ * Use `create(ListEngineerCrewsRequestSchema)` to create a new message.
+ */
+export const ListEngineerCrewsRequestSchema: GenMessage<ListEngineerCrewsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 26);
+
+/**
+ * EngineerCrew is a crew as a maker sees it when asking for help.
+ *
+ * @generated from message workbench.v1.EngineerCrew
+ */
+export type EngineerCrew = Message<"workbench.v1.EngineerCrew"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+};
+
+/**
+ * Describes the message workbench.v1.EngineerCrew.
+ * Use `create(EngineerCrewSchema)` to create a new message.
+ */
+export const EngineerCrewSchema: GenMessage<EngineerCrew> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 27);
+
+/**
+ * @generated from message workbench.v1.ListEngineerCrewsResponse
+ */
+export type ListEngineerCrewsResponse = Message<"workbench.v1.ListEngineerCrewsResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.EngineerCrew crews = 1;
+   */
+  crews: EngineerCrew[];
+};
+
+/**
+ * Describes the message workbench.v1.ListEngineerCrewsResponse.
+ * Use `create(ListEngineerCrewsResponseSchema)` to create a new message.
+ */
+export const ListEngineerCrewsResponseSchema: GenMessage<ListEngineerCrewsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 28);
+
+/**
+ * @generated from message workbench.v1.RequestEngineerHelpRequest
+ */
+export type RequestEngineerHelpRequest = Message<"workbench.v1.RequestEngineerHelpRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: string crew_id = 2;
+   */
+  crewId: string;
+
+  /**
+   * What the maker wants help with, in their own words. Optional.
+   *
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message workbench.v1.RequestEngineerHelpRequest.
+ * Use `create(RequestEngineerHelpRequestSchema)` to create a new message.
+ */
+export const RequestEngineerHelpRequestSchema: GenMessage<RequestEngineerHelpRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 29);
+
+/**
+ * @generated from message workbench.v1.RequestEngineerHelpResponse
+ */
+export type RequestEngineerHelpResponse = Message<"workbench.v1.RequestEngineerHelpResponse"> & {
+  /**
+   * @generated from field: workbench.v1.AppHandoff handoff = 1;
+   */
+  handoff?: AppHandoff | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.RequestEngineerHelpResponse.
+ * Use `create(RequestEngineerHelpResponseSchema)` to create a new message.
+ */
+export const RequestEngineerHelpResponseSchema: GenMessage<RequestEngineerHelpResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 30);
+
+/**
  * Where an app came from.
  *
  * @generated from enum workbench.v1.AppOrigin
@@ -943,6 +1178,44 @@ export const AppService: GenService<{
     methodKind: "unary";
     input: typeof SyncAppRoutingRequestSchema;
     output: typeof SyncAppRoutingResponseSchema;
+  },
+  /**
+   * ListAppWorkItems is an app's Inbox: the work items its integrations
+   * brought in, newest first. Scoped like ListWorkItems, so a person sees
+   * only the items of crews they belong to.
+   *
+   * @generated from rpc workbench.v1.AppService.ListAppWorkItems
+   */
+  listAppWorkItems: {
+    methodKind: "unary";
+    input: typeof ListAppWorkItemsRequestSchema;
+    output: typeof ListAppWorkItemsResponseSchema;
+  },
+  /**
+   * ListEngineerCrews lists the crews a maker can ask for help: every
+   * crew that is not archived and not one person's own. Open to everyone
+   * who may use Workbench.
+   *
+   * @generated from rpc workbench.v1.AppService.ListEngineerCrews
+   */
+  listEngineerCrews: {
+    methodKind: "unary";
+    input: typeof ListEngineerCrewsRequestSchema;
+    output: typeof ListEngineerCrewsResponseSchema;
+  },
+  /**
+   * RequestEngineerHelp is "Ask an engineer" (requirement 35): it puts
+   * the app, its repository and its goal history in a crew's Inbox as one
+   * work item, waiting for a person. Only the owner of an app Workbench
+   * built may ask; the maker keeps the app. Asking the same crew again
+   * fails while the first ask is still waiting.
+   *
+   * @generated from rpc workbench.v1.AppService.RequestEngineerHelp
+   */
+  requestEngineerHelp: {
+    methodKind: "unary";
+    input: typeof RequestEngineerHelpRequestSchema;
+    output: typeof RequestEngineerHelpResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_apps, 0);

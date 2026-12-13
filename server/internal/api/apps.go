@@ -78,13 +78,20 @@ func (s *Server) appsOut(ctx context.Context, c identity.Caller, apps []store.Ap
 			crews[a.CrewID] = ""
 		}
 	}
+	cost, _ := s.Store.AppSpentMicros(ctx, ids, usage.MonthStart(timeNow()))
+	items, _ := s.Store.AppWorkItemCounts(ctx, ids)
+	handoffs, _ := s.Store.LatestAppHandoffs(ctx, ids)
+	for _, h := range handoffs {
+		owners = append(owners, h.AskedBy)
+		if _, ok := crews[h.CrewID]; !ok {
+			crews[h.CrewID] = ""
+		}
+	}
 	for id := range crews {
 		if cr, err := s.Store.GetCrew(ctx, id); err == nil {
 			crews[id] = cr.Name
 		}
 	}
-	cost, _ := s.Store.AppSpentMicros(ctx, ids, usage.MonthStart(timeNow()))
-	items, _ := s.Store.AppWorkItemCounts(ctx, ids)
 	roles := s.crewRoles(ctx, c)
 	p := s.people(ctx, owners...)
 	out := make([]*wb.App, 0, len(apps))
@@ -95,9 +102,17 @@ func (s *Server) appsOut(ctx context.Context, c identity.Caller, apps []store.Ap
 		}
 		o := p.app(a, cost[a.ID], pending)
 		o.CrewName, o.WorkItemCount, o.CanManage = crews[a.CrewID], int32(items[a.ID]), s.accessTo(c, roles, a).manage
+		if h, ok := handoffs[a.ID]; ok {
+			o.LatestHandoff = p.handoff(h, crews[h.CrewID])
+		}
 		out = append(out, o)
 	}
 	return out
+}
+
+func (p people) handoff(h store.AppHandoff, crewName string) *wb.AppHandoff {
+	return &wb.AppHandoff{Id: h.ID, AppId: h.AppID, CrewId: h.CrewID, CrewName: crewName, AskedBy: p.person(h.AskedBy), Note: h.Note,
+		WorkItemId: h.WorkItemID, WorkItemStatus: h.WorkItemStatus, Waiting: h.Waiting(), AskedAt: tsp(h.CreatedAt)}
 }
 
 // ListApps implements AppService. The catalogue is visible to everyone who
@@ -390,4 +405,78 @@ func (s *Server) SyncAppRouting(ctx context.Context, req *wb.SyncAppRoutingReque
 		return &wb.SyncAppRoutingResponse{Routing: s.routingOut(ctx, a, rr, true)}, nil
 	}
 	return nil, status.Error(codes.FailedPrecondition, "the app's GitLab integration is turned off or gone")
+}
+
+// ListAppWorkItems implements AppService: an app's Inbox (P5.2). Like
+// ListWorkItems it shows a person only the items of crews they belong to,
+// so someone outside a linked app's crew gets an empty Inbox.
+func (s *Server) ListAppWorkItems(ctx context.Context, req *wb.ListAppWorkItemsRequest) (*wb.ListAppWorkItemsResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.Store.GetApp(ctx, req.GetAppId())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	scope, err := s.workScope(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	pg := page(req.GetPage())
+	items, err := s.Store.ListWorkItems(ctx, store.WorkItemFilter{AppID: a.ID, Status: req.GetStatus(), CrewIDs: scope}, pg)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	var ids []string
+	for _, it := range items {
+		ids = append(ids, it.DirectedBy)
+	}
+	p := s.people(ctx, ids...)
+	mrs, err := s.Store.MergeRequestsFor(ctx, items, scope)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	out := &wb.ListAppWorkItemsResponse{Page: nextPage(pg, len(items))}
+	for _, it := range items {
+		w := p.workItem(it)
+		w.MergeRequest = mergeRequest(mrs, it.ID)
+		out.Items = append(out.Items, w)
+	}
+	return out, nil
+}
+
+// ListEngineerCrews implements AppService: the crews a maker can ask.
+func (s *Server) ListEngineerCrews(ctx context.Context, _ *wb.ListEngineerCrewsRequest) (*wb.ListEngineerCrewsResponse, error) {
+	if _, err := s.caller(ctx); err != nil {
+		return nil, err
+	}
+	out := &wb.ListEngineerCrewsResponse{}
+	if s.Crews == nil {
+		return out, nil
+	}
+	crews, err := s.Crews.HandoffCrews(ctx)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	for _, c := range crews {
+		out.Crews = append(out.Crews, &wb.EngineerCrew{Id: c.ID, Name: c.Name, Description: c.Description})
+	}
+	return out, nil
+}
+
+// RequestEngineerHelp implements AppService: Ask an engineer (P5.4).
+func (s *Server) RequestEngineerHelp(ctx context.Context, req *wb.RequestEngineerHelpRequest) (*wb.RequestEngineerHelpResponse, error) {
+	a, err := s.crewActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	h, err := s.Crews.AskEngineer(ctx, a, req.GetAppId(), req.GetCrewId(), req.GetNote())
+	if errors.Is(err, store.ErrConflict) {
+		return nil, toStatus(err)
+	}
+	if err != nil {
+		return nil, crewStatus(err)
+	}
+	return &wb.RequestEngineerHelpResponse{Handoff: s.people(ctx, h.AskedBy).handoff(h.AppHandoff, h.Crew.Name)}, nil
 }

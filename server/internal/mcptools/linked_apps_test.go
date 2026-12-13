@@ -2,6 +2,7 @@ package mcptools
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,5 +82,99 @@ func TestLinkedAppTools(t *testing.T) {
 	}
 	if out, isErr := call(t, bs, ToolWorkPlan, map[string]any{"title": "x", "appId": app.ID}); !isErr {
 		t.Fatalf("a stranger planning a linked app's work: %v", out)
+	}
+}
+
+// work_items_list shows a conversation its requester's crews' items, and
+// takes an app by name or ID (ADR 0020 §6, P5.2).
+func TestWorkItemsListByApp(t *testing.T) {
+	tools, s, _ := setup(t)
+	ctx := context.Background()
+	crew, err := s.CreateCrew(ctx, store.Crew{Slug: "e2e", Name: "E2E", Namespace: "crew-e2e", CreatedBy: "pat"}, []store.CrewMember{
+		{Kind: "person", Subject: "alice", Role: store.CrewRoleMember, AddedBy: "pat"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.CreateCrew(ctx, store.Crew{Slug: "other", Name: "Other", Namespace: "crew-other", CreatedBy: "pat"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	integration := func(name string, crewID string) store.Integration {
+		i, err := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationGitLab, Name: name, URL: "https://gitlab.com/acme/" + name,
+			BaseURL: "https://gitlab.com", Target: "acme/" + name, CrewID: crewID, Enabled: true, CreatedBy: "pat"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i
+	}
+	gl, loose, theirs := integration("sample", crew.ID), integration("loose", crew.ID), integration("theirs", other.ID)
+	app, err := tools.Registry.Link(ctx, registry.LinkSpec{IntegrationID: gl.ID, ContactID: "cara", ActorID: "cara"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirApp, err := tools.Registry.Link(ctx, registry.LinkSpec{IntegrationID: theirs.ID, ContactID: "cara", ActorID: "cara"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	receive := func(key, title string, i store.Integration, status string) {
+		t.Helper()
+		if _, _, err := s.ReceiveWorkItem(ctx, store.WorkItem{Source: "gitlab", Kind: "issue", DedupeKey: key, Title: title,
+			IntegrationID: i.ID, CrewID: i.CrewID, Status: status}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	receive("k1", "Flaky login", gl, store.WorkUnrouted)
+	receive("k2", "Slow page", gl, store.WorkIgnored)
+	receive("k3", "Not an app's", loose, store.WorkUnrouted)
+	receive("k4", "Another crew's", theirs, store.WorkUnrouted)
+
+	titles := func(out map[string]any) string {
+		var got []string
+		for _, it := range out["items"].([]any) {
+			got = append(got, it.(map[string]any)["title"].(string))
+		}
+		slices.Sort(got)
+		return strings.Join(got, ", ")
+	}
+	cs := connect(t, tools, runtime) // alice
+	out, isErr := call(t, cs, ToolWorkItemsList, map[string]any{})
+	if isErr || titles(out) != "Flaky login, Not an app's, Slow page" {
+		t.Fatalf("a member sees their crews' items and no one else's: %v", out)
+	}
+	for _, ref := range []string{"sample", "SAMPLE", app.ID} {
+		out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"app": ref})
+		if isErr || titles(out) != "Flaky login, Slow page" || out["app"] != "sample" || out["appId"] != app.ID {
+			t.Fatalf("by app %q: %v", ref, out)
+		}
+	}
+	if out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"app": "sample", "status": "unrouted"}); isErr || titles(out) != "Flaky login" {
+		t.Fatalf("by app and status: %v", out)
+	}
+	if out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"integrationId": loose.ID}); isErr || titles(out) != "Not an app's" {
+		t.Fatalf("by integration: %v", out)
+	}
+	if out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"limit": 1}); isErr || len(out["items"].([]any)) != 1 || out["more"] != true {
+		t.Fatalf("a limit says there is more: %v", out)
+	}
+	// Another crew's work stays out, whatever is asked for.
+	if out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"integrationId": theirs.ID}); isErr || len(out["items"].([]any)) != 0 {
+		t.Fatalf("another crew's integration: %v", out)
+	}
+	if out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"app": theirApp.ID}); !isErr {
+		t.Fatalf("another crew's app by ID: %v", out)
+	}
+	// A name only matches the requester's own apps, and a miss lists them.
+	if out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"app": "theirs"}); !isErr ||
+		!strings.Contains(out["error"].(string), "sample ("+app.ID+")") || strings.Contains(out["error"].(string), theirApp.ID) {
+		t.Fatalf("an unknown name: %v", out)
+	}
+	if out, isErr = call(t, cs, ToolWorkItemsList, map[string]any{"status": "bogus"}); !isErr || !strings.Contains(out["error"].(string), "unrouted") {
+		t.Fatalf("an unknown status: %v", out)
+	}
+	// Someone in no crew sees nothing.
+	_ = s.WatchSession(ctx, store.WatchedSession{SessionID: "b", Agent: "workbench/builder", RequesterID: "bob"})
+	bs := connect(t, tools, identity.Caller{ID: "runtime:b", RuntimeSessionID: "b", CreatorID: "bob"})
+	if out, isErr = call(t, bs, ToolWorkItemsList, map[string]any{}); isErr || len(out["items"].([]any)) != 0 {
+		t.Fatalf("a stranger's list: %v", out)
 	}
 }

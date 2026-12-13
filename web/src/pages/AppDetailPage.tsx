@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useState, type ReactNode } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ArrowLeft, ExternalLink, GitBranch, MessageSquare, Rocket } from "lucide-react";
 import { api } from "@/api/clients";
@@ -7,6 +7,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useMyId } from "@/auth/AuthContext";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
+import { AppInbox } from "@/apps/AppInbox";
 import { RoutingSection } from "@/apps/RoutingSection";
 import { AppOrigin, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, ENV_LABEL, fullTime, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
@@ -15,6 +16,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, TextArea } from "@/ui/Field";
 import { EmptyState, ErrorBanner, Loading } from "@/ui/States";
+import { TabPanel, Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
 
@@ -41,6 +43,9 @@ export function AppDetailPage() {
     { enabled: !!sessionId },
   );
   const [askOpen, setAskOpen] = useState(false);
+  const [search, setSearch] = useSearchParams();
+  const workTab: "board" | "inbox" = search.get("tab") === "inbox" ? "inbox" : "board";
+  const setWorkTab = (tab: "board" | "inbox") => setSearch(tab === "inbox" ? { tab } : {}, { replace: true });
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -71,8 +76,8 @@ export function AppDetailPage() {
 
   return (
     <div className="page app-detail">
-      <Link to="/apps" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> All apps
+      <Link to="/made" className="back-link">
+        <ArrowLeft size={16} aria-hidden /> Made
       </Link>
       <header className="page-header">
         <div className="app-detail-title">
@@ -114,7 +119,7 @@ export function AppDetailPage() {
               the Inbox and its goals are on the board below. Workbench doesn't deploy it: the project's own pipeline does.
             </p>
             <p>
-              <Link to="/inbox" className="lift">
+              <Link to="?tab=inbox" className="lift">
                 {a.workItemCount === 1 ? "1 item" : `${a.workItemCount} items`} in the Inbox
               </Link>
             </p>
@@ -196,21 +201,45 @@ export function AppDetailPage() {
         </section>
       </div>
 
-      <section aria-labelledby="work-title" className="section">
-        <div className="section-head">
-          <h2 id="work-title">Work</h2>
-          <Link to={`/work?app=${a.id}`} className="small">
-            Open the full board
-          </Link>
-        </div>
-        <WorkBoard scope={{ appId: a.id }} compact
-          emptyHint={
-            linked
-              ? "When the crew sets a goal for this project, each task and its check shows up here."
-              : "When the builder plans changes to this app, each task and its check shows up here."
-          }
+      {linked && (
+        <Tabs
+          label="Work on this project"
+          idPrefix="app-work"
+          value={workTab}
+          onChange={setWorkTab}
+          items={[
+            { key: "board", label: "Board" },
+            { key: "inbox", label: "Inbox", count: Number(a.workItemCount) },
+          ]}
         />
-      </section>
+      )}
+      {linked && workTab === "inbox" ? (
+        <TabPanel idPrefix="app-work" value="inbox">
+          <section className="section" aria-label="Inbox">
+            <AppInbox appId={a.id} appName={a.name} />
+          </section>
+        </TabPanel>
+      ) : (
+        <Panel tabs={linked}>
+          <section aria-labelledby="work-title" className="section">
+            <div className="section-head">
+              <h2 id="work-title">Work</h2>
+              <Link to={`/work?app=${a.id}`} className="small">
+                Open the full board
+              </Link>
+            </div>
+            <WorkBoard
+              scope={{ appId: a.id }}
+              compact
+              emptyHint={
+                linked
+                  ? "When the crew sets a goal for this project, each task and its check shows up here."
+                  : "When the builder plans changes to this app, each task and its check shows up here."
+              }
+            />
+          </section>
+        </Panel>
+      )}
 
       {linked && <RoutingSection appId={a.id} />}
 
@@ -277,5 +306,16 @@ export function AppDetailPage() {
         </Field>
       </Dialog>
     </div>
+  );
+}
+
+/** The board is a tab's panel on a linked project's page, and a plain section on a built app's. */
+function Panel({ tabs, children }: { tabs: boolean; children: ReactNode }) {
+  return tabs ? (
+    <TabPanel idPrefix="app-work" value="board">
+      {children}
+    </TabPanel>
+  ) : (
+    <>{children}</>
   );
 }
