@@ -33,6 +33,7 @@ import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
 import { serveSearch } from "./search";
 import { serveFleetGraph } from "./graph";
+import { serveSettings } from "./settings";
 import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
 import { serveReadiness } from "./readiness";
@@ -682,6 +683,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     serveReadiness(router, world);
     serveSearch(router, () => self);
     serveFleetGraph(router, () => self);
+    serveSettings(router, world);
   }, { transport: { interceptors: options.interceptors ?? [] } });
   return self;
 }

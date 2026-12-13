@@ -24,6 +24,7 @@ import { ReadinessService } from "@/gen/workbench/v1/readiness_pb";
 import { SearchService } from "@/gen/workbench/v1/search_pb";
 import { PreferenceService } from "@/gen/workbench/v1/preferences_pb";
 import { FleetGraphService } from "@/gen/workbench/v1/graph_pb";
+import { SettingsService } from "@/gen/workbench/v1/settings_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
@@ -56,4 +57,6 @@ export const api = {
   get search() { return serviceClient(SearchService); },
   /** How work flows through the crews the person can see (P5.10). */
   get fleetGraph() { return serviceClient(FleetGraphService); },
+  /** A crew's autonomy ceiling, who may start its bots, and the rules nobody can change (P5.13). */
+  get settings() { return serviceClient(SettingsService); },
 };

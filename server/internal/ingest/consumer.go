@@ -75,7 +75,11 @@ type Consumer struct {
 	// rule naming a missing crew or bot can be offered Create (P1.24). Nil
 	// means none does.
 	HasTemplate func(name string) bool
-	Log         *slog.Logger
+	// Starts, when set, says who may start each crew's bots (P5.13): a
+	// crew may tighten the defaults (any member for one item, maintainers
+	// for many). Nil keeps the defaults.
+	Starts StartPolicies
+	Log    *slog.Logger
 
 	rules      atomic.Pointer[Rules]
 	kickOnce   sync.Once
