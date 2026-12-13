@@ -26,6 +26,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -43,20 +44,13 @@ type PlatformBot struct {
 	Autonomy string
 }
 
-// PlatformBots are the Platform crew's bots, per P1.25: Triage (the bot an
-// integration of the crew names as its default), the Implementer at draft,
-// the MR reviewer, the CI watcher (its template allows two fix attempts),
-// the Dependency maintainer report-only, the Docs writer at suggest and the
-// On-call investigator. One with no template is skipped and reported.
-var PlatformBots = []PlatformBot{
-	{Name: "triage"},
-	{Name: "implementer", Autonomy: store.AutonomyDraft},
-	{Name: "mr-reviewer"},
-	{Name: "ci-watcher"},
-	{Name: "dependency-maintainer", Autonomy: store.AutonomySuggest},
-	{Name: "docs-writer", Autonomy: store.AutonomySuggest},
-	{Name: "oncall-investigator"},
-}
+// PlatformBots are the Platform crew's bots, per P1.25, from the default
+// crews (agents/crews/defaults.yaml): Triage (the bot an integration of the
+// crew names as its default), the Implementer at draft, the MR reviewer,
+// the CI watcher (its template allows two fix attempts), the Dependency
+// maintainer report-only, the Docs writer at suggest and the On-call
+// investigator. One with no template is skipped and reported.
+var PlatformBots = platformBots()
 
 // Errors, beside crew.ErrPermission and crew.ErrInvalid.
 var (
@@ -99,6 +93,9 @@ type Service struct {
 	// PlatformGroups are the platform engineers' directory groups: the
 	// Platform crew's maintainers.
 	PlatformGroups []string
+	// Rules returns the routing rules in force, so Duplicate can say which
+	// rules name the crew it copies; nil leaves them out.
+	Rules func() *ingest.Rules
 	// BudgetCents is a created crew's monthly budget (config
 	// crews.createdCrewBudgetCents, default $20).
 	BudgetCents int64
@@ -354,6 +351,9 @@ func (s *Service) Create(ctx context.Context, a crew.Actor, by identity.Caller, 
 		n := crew.NewCrew{Slug: p.Slug, Name: crewName(p.Slug), MonthlyBudgetCents: s.BudgetCents, Grants: p.Grants,
 			Description: "Created by Workbench when " + cmp.Or(p.Target.Rule, "a routing rule") + " named it (P1.24)."}
 		if p.Slug == PlatformCrew {
+			if d, err := LoadDefaults(); err == nil && d.Platform.Slug == PlatformCrew {
+				n.Name, n.Description = d.Platform.Name, cmp.Or(d.Platform.Description, n.Description)
+			}
 			for _, g := range s.PlatformGroups {
 				n.Owners = append(n.Owners, store.CrewMember{Kind: store.CrewMemberGroup, Subject: g})
 			}

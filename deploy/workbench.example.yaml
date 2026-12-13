@@ -103,6 +103,11 @@ crews:
   # changed, paused, resumed or retired, and every syncInterval. The chart's
   # crews.rbac grants it. On by default; false leaves Agents to up.sh bots.
   # botAgents: true
+  # The server creates the default crews and bots (agents/crews/defaults.yaml,
+  # P1.25) that are missing each time it starts: the Platform crew, owned by
+  # authorization.platformGroups, and its bots. Existing ones are never
+  # changed. On by default with Kubernetes.
+  # seedDefaults: true
 # The work ledger (ADR 0008) runs without this section. phaseAgents turns on
 # the builder phase template: planner, builder, tester, reviewer and Verifier
 # each run as their own task session. Leave tester, reviewer or verifier out

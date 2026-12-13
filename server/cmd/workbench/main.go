@@ -74,6 +74,7 @@ func main() {
 	addTools := flag.String("add-bot-tools", "", "grant bots tools, and turn handoff on, then exit: "+
 		"<bot id>:<server>:<tool>[,<tool>...][;<bot id>:<server>:<tool>...] or <bot id>:+handoff")
 	setStatus := flag.String("set-bot-status", "", "pause or resume a bot, then exit: <bot id>:<paused|active>[:<reason>]")
+	crewTools := flag.String("add-crew-tools", "", "allow crews more tools, then exit: <crew id>:<server>:<tool>[,<tool>...][;...]")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -91,6 +92,11 @@ func main() {
 	if *setStatus != "" {
 		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
 			return setBotStatus(ctx, kagentPath, wbPath, *setStatus, os.Stdout)
+		}
+	}
+	if *crewTools != "" {
+		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
+			return addCrewTools(ctx, kagentPath, wbPath, *crewTools, os.Stdout)
 		}
 	}
 	if err := runServer(ctx, *kagentPath, *wbPath, *check); err != nil {
@@ -275,7 +281,20 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if ingestion != nil {
 		server.Readiness.Rules = ingestion.consumer.Rules
 		server.Missing.Items = ingestion.consumer
+		server.Missing.Rules = ingestion.consumer.Rules
 		ingestion.consumer.HasTemplate = bot.HasTemplate
+	}
+	if seedDefaults(cfg.Crews, provisioner) {
+		// The default crews and bots (P1.25) are made, where missing, at
+		// every start, so each deploy seeds them; existing ones are kept.
+		go func() {
+			res, err := server.Missing.Seed(ctx)
+			if err != nil {
+				log.WarnContext(ctx, "seeding the default crews failed", "error", err)
+				return
+			}
+			log.InfoContext(ctx, "seeded the default crews", "crew", res.Crew.Slug, "newCrew", res.NewCrew, "bots", res.Bots, "skipped", res.Skipped)
+		}()
 	}
 	server.Integrations = integrations
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
@@ -483,6 +502,17 @@ func newCrewsAndBots(cfg *config.Config, db *store.Store, recorder audit.Recorde
 		}
 	}
 	return crews, bots
+}
+
+// seedDefaults says whether the server seeds the default crews when it
+// starts: as crews.seedDefaults says, else when crews are provisioned on a
+// real cluster.
+func seedDefaults(c config.CrewsConfig, p *crew.Provisioner) bool {
+	if c.SeedDefaults != nil {
+		return *c.SeedDefaults
+	}
+	_, ok := provisionerKube(p)
+	return ok
 }
 
 // provisionerKube is the cluster crew provisioning uses, when it is a real

@@ -60,7 +60,7 @@ golden runtime's network limits.
 | `using-scaffolds` | Choosing a scaffold from `scaffold.yaml`, copying/renaming (incl. lockfile refresh), repo/branch rules |
 | `deploying-previews` | MR → CI → image digest → `cloudrun_deploy_preview` → verify → `workbench_record_deployment` → DeployPreview |
 | `requesting-production` | Readiness checklist, `workbench_request_promotion`, ApprovalCard, after the decision |
-| `emitting-components` | `workbench_show` with exact A2UI v0.9.1 messages for Progress, DeployPreview, ApprovalCard, AppCard, CostSummary, Table, Chart (validated against `../catalogue/catalog.json`) |
+| `emitting-components` | `workbench_show` with exact A2UI v0.9.1 messages for Progress, DeployPreview, ApprovalCard, AppCard, CostSummary, GoalCard, BoardCard, Table, Chart (validated against `../catalogue/catalog.json`) |
 | `working-with-bigquery-data` | Schemas, dry-runs, parameterised read-only queries, maximum bytes billed, access requests |
 
 ## Apply

@@ -9,6 +9,7 @@ import { CrewMemberKind, CrewRole, CrewService, PolicyCeilingSchema } from "@/ge
 import { checkCeiling } from "@/mock/crews";
 import { applyPersona } from "@/mock/persona";
 import { CrewDetailPage } from "@/pages/crews/CrewDetailPage";
+import { CrewsPage } from "@/pages/crews/CrewsPage";
 import { CeilingDialog } from "@/pages/crews/CrewPolicy";
 import { renderMockPage, useMockWorld, useServices } from "@/test/render";
 import { ToastProvider } from "@/ui/Toast";
@@ -97,6 +98,35 @@ describe("CrewDetailPage", () => {
     expect(await screen.findByRole("button", { name: "Change budget" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Change tools" })).toBeInTheDocument();
   });
+
+  it("lets a platform engineer duplicate a crew without its secrets or history (P1.27)", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finance", "/crews/:crewId");
+    fireEvent.click(await screen.findByRole("button", { name: "Duplicate" }));
+    const dialog = await screen.findByRole("dialog", { name: "Duplicate Finance Systems" });
+    expect(within(dialog).getByText(/Leaves out: Secrets, tokens, the model gateway key/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Finance Two" } });
+    fireEvent.change(within(dialog).getByLabelText("Short name"), { target: { value: "finance-two" } });
+    fireEvent.click(within(dialog).getByLabelText("Copy the members too"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Duplicate" }));
+    const done = await screen.findByRole("dialog", { name: "Finance Two is ready" });
+    expect(within(done).getByRole("link", { name: "Open Finance Two" })).toHaveAttribute("href", "/crews/crew_finance_two");
+    const src = await api.crews.getCrew({ id: "crew_finance" });
+    const copy = await api.crews.getCrew({ id: "crew_finance_two" });
+    expect(copy.crew?.monthlyBudgetCents).toBe(src.crew?.monthlyBudgetCents);
+    expect(copy.grants).toEqual(src.grants);
+    expect(copy.members.map((m) => m.subject).sort()).toEqual(src.members.map((m) => m.subject).sort());
+    expect((await api.crews.listCrewSessions({ crewId: "crew_finance_two" })).sessions).toEqual([]);
+  });
+
+  it("does not offer Duplicate to a maintainer", async () => {
+    useMockWorld();
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finance", "/crews/:crewId");
+    expect(await screen.findByRole("heading", { name: "Finance Systems" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+    await expect(api.crews.duplicateCrew({ id: "crew_finance", slug: "x-copy", name: "X" })).rejects.toThrow(/platform/);
+  });
 });
 
 describe("mock crew service", () => {
@@ -111,5 +141,35 @@ describe("mock crew service", () => {
     const sams = [...world.sessions.values()].find((s) => s.creator !== world.me.id)!;
     await expect(api.crews.shareSessionToCrew({ crewId: "crew_finance", sessionId: sams.id })).rejects.toThrow(/started a conversation/);
     await waitFor(async () => expect((await api.crews.listCrews({ mine: true })).crews.map((c) => c.id).sort()).toEqual(["crew_data", "crew_finance"]));
+  });
+});
+
+describe("New crew from a template (P1.25)", () => {
+  it("lets a platform engineer start a team's crew from the Team crew template", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    renderMockPage(<CrewsPage />, "/crews", "/crews");
+    fireEvent.click(await screen.findByRole("button", { name: "New crew" }));
+    const dialog = await screen.findByRole("dialog", { name: "New crew" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Payments" } });
+    const start = await within(dialog).findByLabelText("Start from");
+    fireEvent.change(start, { target: { value: "team" } });
+    expect(within(dialog).getByText(/Bots: triage, implementer, mr-reviewer, ci-watcher, docs-writer/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create crew" }));
+    await waitFor(async () => expect((await api.crews.listCrews({})).crews.map((c) => c.slug)).toContain("payments"));
+    await expect(api.crews.createCrew({ slug: "other", name: "Other", template: "nope" })).rejects.toThrow(/no crew template/);
+  });
+});
+
+describe("mock crew presets (P5.6)", () => {
+  it("applies the Software factory once; applying it again changes nothing", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    const { templates } = await api.crews.listCrewTemplates({});
+    expect(templates.find((t) => t.name === "factory")).toMatchObject({ title: "Software factory", defaultBot: "triage", ifAlertSource: ["oncall-investigator"] });
+    const first = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
+    expect(first.bots).toContain("triage");
+    const again = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
+    expect(again.bots).toEqual([]);
   });
 });

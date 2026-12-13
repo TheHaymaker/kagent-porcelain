@@ -33,6 +33,7 @@ spec:
         - work_plan
         - work_board
         - work_report
+        - workbench_show
     - server: gitlab-mcp
       tools:
         - gitlab_get_project
