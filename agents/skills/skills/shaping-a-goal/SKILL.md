@@ -21,7 +21,8 @@ from what the person will have at the end, not from the words they use.
 | A way for agents to reach another system | connector | "let Workbench read our room bookings" |
 | A change to code engineers already own | change | "add a field to the HR portal" |
 
-One request can need two: "a dashboard of no-shows" is a report first, and
+A report asked for now is answered straight away by the Analyst, with no
+goal. One request can need two: "a dashboard of no-shows" is a report first, and
 an app only if they want a page to open. Put them in the order they depend
 on each other. If you cannot tell which kind it is, ask (step 2).
 

@@ -54,7 +54,8 @@
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
-#                    the Verifier and the Concierge
+#                    the Verifier, the Concierge, and the Analyst with read-only
+#                    bigquery-mcp (ANALYST_DATASETS: the datasets it may read)
 #                    (then the bot pack, as bots does)
 #   up.sh bots       the crew bot pack (agents/bots) in every active crew's
 #                    namespace, crews without its prerequisites skipped;
@@ -2392,6 +2393,8 @@ phase_builder() {
     return 1
   fi
   apply_verifier
+  # The Analyst before the Concierge: the Concierge hands report questions to it.
+  apply_analyst
   apply_concierge
   load_exposure
   [[ -n $EXPOSED ]] && echo "The builder is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run)."
@@ -2442,6 +2445,82 @@ for name in names:
     parts.append("\n".join(lines))
 open(out, "w").write("\n\n".join(parts) + "\n")
 PY
+}
+
+# apply_analyst deploys the Analyst (P3.1): bigquery-mcp, read-only
+# (deploy/tools/bigquery.yaml.tmpl), and the Analyst agent
+# (deploy/agents/analyst-gemini.yaml.tmpl) on the builder's gateway
+# ModelConfig. bigquery-mcp acts as wb-analyst, a Google service account
+# with BigQuery Job User on the project and READER only on the datasets in
+# ANALYST_DATASETS (comma or space separated, in this project). Without
+# any, the Analyst can read Google's public datasets and nothing of the
+# company's. Workbench's own audit dataset is never one of them.
+# ANALYST_BQ_LOCATION (default US) is where its queries run and must match
+# those datasets; ANALYST_MAX_BYTES_BILLED caps each query (default 1 GiB).
+apply_analyst() {
+  local ds rc datasets=() location=${ANALYST_BQ_LOCATION:-US}
+  local ANALYST_GSA="wb-analyst@${PROJECT_ID}.iam.gserviceaccount.com"
+  IFS=', ' read -ra datasets <<<"${ANALYST_DATASETS:-}"
+  for ds in "${datasets[@]}"; do
+    [[ -z $ds ]] && continue
+    [[ $ds == "$AUDIT_DATASET" ]] && die "ANALYST_DATASETS names $AUDIT_DATASET, Workbench's audit trail; the Analyst may not read it"
+    [[ $ds =~ ^[A-Za-z0-9_]+$ ]] || die "ANALYST_DATASETS: $ds is not a dataset ID in $PROJECT_ID"
+  done
+  say "bigquery-mcp for the Analyst (read-only, as $ANALYST_GSA)"
+  gc iam service-accounts describe "$ANALYST_GSA" >/dev/null 2>&1 ||
+    gc iam service-accounts create wb-analyst --display-name "Workbench Analyst (reads BigQuery)" >/dev/null
+  retry gc iam service-accounts add-iam-policy-binding "$ANALYST_GSA" --role roles/iam.workloadIdentityUser \
+    --member "serviceAccount:$PROJECT_ID.svc.id.goog[workbench-tools/bigquery-mcp]" >/dev/null
+  retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$ANALYST_GSA" \
+    --role roles/bigquery.jobUser --condition None >/dev/null
+  # Dataset access is BigQuery's own list; READER is BigQuery Data Viewer.
+  for ds in "${datasets[@]}"; do
+    [[ -z $ds ]] && continue
+    bq --project_id "$PROJECT_ID" show --format=prettyjson "$PROJECT_ID:$ds" > "$STATE/analyst-dataset.json" ||
+      die "cannot read dataset $PROJECT_ID:$ds (ANALYST_DATASETS)"
+    rc=0
+    python3 - "$STATE/analyst-dataset.json" "$ANALYST_GSA" <<'PY' || rc=$?
+import json, sys
+path, email = sys.argv[1], sys.argv[2]
+d = json.load(open(path))
+acc = d.setdefault("access", [])
+if any(a.get("userByEmail") == email for a in acc):
+    sys.exit(3)
+acc.append({"role": "READER", "userByEmail": email})
+json.dump(d, open(path, "w"))
+PY
+    case $rc in
+      0) retry bq --project_id "$PROJECT_ID" update --source "$STATE/analyst-dataset.json" "$PROJECT_ID:$ds" >/dev/null ;;
+      3) ;;
+      *) die "cannot read $ds's access list" ;;
+    esac
+    rm -f "$STATE/analyst-dataset.json"
+    echo "  reads $PROJECT_ID:$ds"
+  done
+  [[ -n ${ANALYST_DATASETS//[ ,]/} ]] || echo "  ANALYST_DATASETS is not set: the Analyst reads public datasets only"
+  kubectl create namespace workbench-tools --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  NAMESPACE=$NAMESPACE REGISTRY=$REGISTRY TAG=$TAG PROJECT_ID=$PROJECT_ID BQ_LOCATION=$location ANALYST_SA=$ANALYST_GSA \
+    BQ_MAX_BYTES_BILLED=${ANALYST_MAX_BYTES_BILLED:-1073741824} \
+    python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/tools/bigquery.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n workbench-tools rollout status deploy/bigquery-mcp --timeout 3m; then
+    kubectl -n workbench-tools logs deploy/bigquery-mcp --tail=30 >&2 || true
+    die "bigquery-mcp did not start (logs above)"
+  fi
+  say "Analyst agent (Gemini, through the gateway)"
+  prompt_with_skills "$STATE/analyst.md" "$ROOT/deploy/agents/analyst-gemini.md" building-reports
+  kubectl -n "$NAMESPACE" create configmap workbench-analyst-prompt --from-file="analyst.md=$STATE/analyst.md" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/analyst-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-analyst --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-analyst -o jsonpath='{.status}' >&2; echo >&2
+    echo "--- agenttemplate/workbench-analyst" >&2
+    kubectl -n "$NAMESPACE" get agenttemplate workbench-analyst -o jsonpath='{.status}' >&2 || true; echo >&2
+    echo "--- remotemcpserver/bigquery-mcp" >&2
+    kubectl -n "$NAMESPACE" get remotemcpserver bigquery-mcp -o jsonpath='{.status.conditions}' >&2 || true; echo >&2
+    return 1
+  fi
 }
 
 # apply_concierge deploys the Concierge (deploy/agents/concierge-gemini.yaml.tmpl,
