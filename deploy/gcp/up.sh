@@ -54,8 +54,8 @@
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
-#                    the Verifier, the Concierge, and the Analyst with read-only
-#                    bigquery-mcp (ANALYST_DATASETS: the datasets it may read)
+#                    the Verifier, the Concierge, the Designer, and the Analyst with
+#                    read-only bigquery-mcp (ANALYST_DATASETS: the datasets it may read)
 #                    (then the bot pack, as bots does)
 #   up.sh bots       the crew bot pack (agents/bots) in every active crew's
 #                    namespace, crews without its prerequisites skipped;
@@ -2393,8 +2393,10 @@ phase_builder() {
     return 1
   fi
   apply_verifier
-  # The Analyst before the Concierge: the Concierge hands report questions to it.
+  # The Analyst and the Designer before the Concierge: it hands report
+  # questions and screen reviews to them.
   apply_analyst
+  apply_designer
   apply_concierge
   load_exposure
   [[ -n $EXPOSED ]] && echo "The Concierge is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run); it hands goals' tasks to the builder."
@@ -2519,6 +2521,27 @@ PY
     kubectl -n "$NAMESPACE" get agenttemplate workbench-analyst -o jsonpath='{.status}' >&2 || true; echo >&2
     echo "--- remotemcpserver/bigquery-mcp" >&2
     kubectl -n "$NAMESPACE" get remotemcpserver bigquery-mcp -o jsonpath='{.status.conditions}' >&2 || true; echo >&2
+    return 1
+  fi
+}
+
+# apply_designer deploys the Designer (deploy/agents/designer-gemini.yaml.tmpl,
+# P2.16) on the builder's gateway ModelConfig. It reviews and comments on
+# an app's screens through browser-mcp and gitlab-mcp's read tools, and
+# makes no images (Brett, 13 Dec 2026).
+apply_designer() {
+  kubectl -n "$NAMESPACE" get remotemcpserver browser-mcp >/dev/null 2>&1 ||
+    die "RemoteMCPServer browser-mcp is missing: run up.sh tools first (the Designer walks test versions in it)"
+  say "Designer agent (Gemini, through the gateway)"
+  prompt_with_skills "$STATE/designer.md" "$ROOT/deploy/agents/designer-gemini.md" designing-screens explaining-in-plain-words
+  kubectl -n "$NAMESPACE" create configmap workbench-designer-prompt --from-file="designer.md=$STATE/designer.md" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/designer-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-designer --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-designer -o jsonpath='{.status}' >&2; echo >&2
+    echo "--- agenttemplate/workbench-designer" >&2
+    kubectl -n "$NAMESPACE" get agenttemplate workbench-designer -o jsonpath='{.status}' >&2 || true; echo >&2
     return 1
   fi
 }
