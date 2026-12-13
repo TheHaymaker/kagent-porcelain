@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -34,6 +35,64 @@ type Rules struct {
 	// Version identifies this set of rules in routing decisions. Load sets
 	// it from the file's content.
 	Version string `json:"-"`
+	// Origin names where the rules came from when that is a repository's
+	// own file (RepoRulesFile at a commit); empty for the central rules.
+	// Decisions say it in their reason.
+	Origin string `json:"-"`
+}
+
+// RepoRulesFile is where a linked repository keeps its routing rules, on
+// its default branch (P5.16). The file has the same shape as the central
+// rules; it routes only that repository's items, and only to bots of the
+// crew that owns the app.
+const RepoRulesFile = ".workbench/routing.yaml"
+
+// MaxRepoRulesBytes bounds a repository's rules file.
+const MaxRepoRulesBytes = 64 << 10
+
+// RepoRuleSource gives the rules a linked app's repository holds: nil when
+// it has none (or none that ever passed validation), and the central rules
+// then apply. The integrations component implements it.
+type RepoRuleSource interface {
+	RepoRules(ctx context.Context, appID string) (*Rules, error)
+}
+
+// ParseRepoRules parses and validates a repository's own rules. They may
+// route only to the crew that owns the app: a rule (or the default) may
+// leave crew out, which means that crew, or name it by its slug; naming
+// any other crew is refused, so a merge request in one repository can
+// never send work to, or spend the budget of, another crew.
+func ParseRepoRules(b []byte, crewSlug string) (*Rules, error) {
+	if len(b) > MaxRepoRulesBytes {
+		return nil, fmt.Errorf("routing rules: the file is larger than %d KiB", MaxRepoRulesBytes>>10)
+	}
+	var r Rules
+	if err := yaml.UnmarshalStrict(b, &r); err != nil {
+		return nil, err
+	}
+	var errs []string
+	own := func(where string, crew *string) {
+		switch *crew {
+		case "", crewSlug:
+			*crew = crewSlug
+		default:
+			errs = append(errs, fmt.Sprintf("%s: crew %q is not this repository's crew (%s); leave crew out", where, *crew, crewSlug))
+		}
+	}
+	for i := range r.Rules {
+		if rule := &r.Rules[i]; rule.Action == "" || rule.Action == ActionRoute {
+			own(fmt.Sprintf("rule %q", rule.Name), &rule.Crew)
+		}
+	}
+	if d := r.Default; d != nil && d.Action == ActionRoute {
+		own("default", &d.Crew)
+	}
+	if len(errs) > 0 {
+		return nil, fmt.Errorf("routing rules:\n  %s", strings.Join(errs, "\n  "))
+	}
+	sum := sha256.Sum256(b)
+	r.Version = hex.EncodeToString(sum[:6])
+	return &r, r.Validate()
 }
 
 // Rule maps matching work to a bot, or drops it.
@@ -89,6 +148,22 @@ func (v *Values) UnmarshalJSON(b []byte) error {
 func (m Match) fields() map[string]Values {
 	return map[string]Values{"source": m.Source, "kind": m.Kind, "state": m.State, "label": m.Label, "component": m.Component,
 		"pipeline": m.Pipeline, "alertName": m.AlertName, "project": m.Project}
+}
+
+// matchOrder is the order Describe names fields in.
+var matchOrder = []string{"source", "kind", "state", "label", "component", "pipeline", "alertName", "project"}
+
+// Describe says what the match selects, in words, for a read-only view:
+// "kind issue; label bug or urgent".
+func (m Match) Describe() string {
+	fields := m.fields()
+	var parts []string
+	for _, f := range matchOrder {
+		if v := fields[f]; len(v) > 0 {
+			parts = append(parts, f+" "+strings.Join(v, " or "))
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (m Match) empty() bool {
@@ -224,6 +299,14 @@ func (r *Rules) Route(w WorkItem) Decision {
 	if r == nil {
 		return Decision{Outcome: store.RouteUnrouted, Reason: "no routing rules are configured"}
 	}
+	d := r.route(w)
+	if r.Origin != "" {
+		d.Reason += " in " + r.Origin
+	}
+	return d
+}
+
+func (r *Rules) route(w WorkItem) Decision {
 	for _, rule := range r.Rules {
 		if !rule.Match.matches(w) {
 			continue

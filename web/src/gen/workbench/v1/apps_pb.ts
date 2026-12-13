@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/apps.proto.
  */
 export const file_workbench_v1_apps: GenFile = /*@__PURE__*/
-  fileDesc("Chd3b3JrYmVuY2gvdjEvYXBwcy5wcm90bxIMd29ya2JlbmNoLnYxIpgBCgtFbnZpcm9ubWVudBIrCgRuYW1lGAEgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRILCgN1cmwYAiABKAkSEAoIcmV2aXNpb24YAyABKAkSDQoFaW1hZ2UYBCABKAkSLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAijwQKA0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiMKBW93bmVyGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhInCgZzdGF0dXMYBSABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEhAKCHNjYWZmb2xkGAYgASgJEhYKDnJlcG9zaXRvcnlfdXJsGAcgASgJEhIKCnNlc3Npb25faWQYCCABKAkSDQoFYWdlbnQYCSABKAkSLwoMZW52aXJvbm1lbnRzGAogAygLMhkud29ya2JlbmNoLnYxLkVudmlyb25tZW50EhYKDmNvc3RfY2VudHNfbXRkGAsgASgDEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE3BlbmRpbmdfYXBwcm92YWxfaWQYDiABKAkSJwoGb3JpZ2luGA8gASgOMhcud29ya2JlbmNoLnYxLkFwcE9yaWdpbhIPCgdjcmV3X2lkGBAgASgJEhEKCWNyZXdfbmFtZRgRIAEoCRIXCg93b3JrX2l0ZW1fY291bnQYEiABKAUSEgoKY2FuX21hbmFnZRgTIAEoCCKAAQoPTGlzdEFwcHNSZXF1ZXN0EgwKBG1pbmUYASABKAgSJwoGc3RhdHVzGAIgASgOMhcud29ya2JlbmNoLnYxLkFwcFN0YXR1cxINCgVxdWVyeRgDIAEoCRInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0Il0KEExpc3RBcHBzUmVzcG9uc2USHwoEYXBwcxgBIAMoCzIRLndvcmtiZW5jaC52MS5BcHASKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiGwoNR2V0QXBwUmVxdWVzdBIKCgJpZBgBIAEoCSIwCg5HZXRBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIkEKEFVwZGF0ZUFwcFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSIzChFVcGRhdGVBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIh8KEUFyY2hpdmVBcHBSZXF1ZXN0EgoKAmlkGAEgASgJIjQKEkFyY2hpdmVBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIvoBCgpEZXBsb3ltZW50EgoKAmlkGAEgASgJEg4KBmFwcF9pZBgCIAEoCRIyCgtlbnZpcm9ubWVudBgDIAEoDjIdLndvcmtiZW5jaC52MS5FbnZpcm9ubWVudE5hbWUSEAoIcmV2aXNpb24YBCABKAkSDQoFaW1hZ2UYBSABKAkSCwoDdXJsGAYgASgJEikKC2RlcGxveWVkX2J5GAcgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhITCgthcHByb3ZhbF9pZBgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIoChZMaXN0RGVwbG95bWVudHNSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCSJIChdMaXN0RGVwbG95bWVudHNSZXNwb25zZRItCgtkZXBsb3ltZW50cxgBIAMoCzIYLndvcmtiZW5jaC52MS5EZXBsb3ltZW50IkkKF1JlcXVlc3RQcm9tb3Rpb25SZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoCRIMCgRub3RlGAMgASgJIi8KGFJlcXVlc3RQcm9tb3Rpb25SZXNwb25zZRITCgthcHByb3ZhbF9pZBgBIAEoCSJfCg5MaW5rQXBwUmVxdWVzdBIWCg5pbnRlZ3JhdGlvbl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhIKCmNvbnRhY3RfaWQYBCABKAkiMQoPTGlua0FwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAqVAoJQXBwT3JpZ2luEhoKFkFQUF9PUklHSU5fVU5TUEVDSUZJRUQQABIUChBBUFBfT1JJR0lOX0JVSUxUEAESFQoRQVBQX09SSUdJTl9MSU5LRUQQAiqdAQoJQXBwU3RhdHVzEhoKFkFQUF9TVEFUVVNfVU5TUEVDSUZJRUQQABIXChNBUFBfU1RBVFVTX0JVSUxESU5HEAESFgoSQVBQX1NUQVRVU19QUkVWSUVXEAISEwoPQVBQX1NUQVRVU19MSVZFEAMSFQoRQVBQX1NUQVRVU19GQUlMRUQQBBIXChNBUFBfU1RBVFVTX0FSQ0hJVkVEEAUqcgoPRW52aXJvbm1lbnROYW1lEiAKHEVOVklST05NRU5UX05BTUVfVU5TUEVDSUZJRUQQABIcChhFTlZJUk9OTUVOVF9OQU1FX1BSRVZJRVcQARIfChtFTlZJUk9OTUVOVF9OQU1FX1BST0RVQ1RJT04QAjLGBAoKQXBwU2VydmljZRJJCghMaXN0QXBwcxIdLndvcmtiZW5jaC52MS5MaXN0QXBwc1JlcXVlc3QaHi53b3JrYmVuY2gudjEuTGlzdEFwcHNSZXNwb25zZRJDCgZHZXRBcHASGy53b3JrYmVuY2gudjEuR2V0QXBwUmVxdWVzdBocLndvcmtiZW5jaC52MS5HZXRBcHBSZXNwb25zZRJMCglVcGRhdGVBcHASHi53b3JrYmVuY2gudjEuVXBkYXRlQXBwUmVxdWVzdBofLndvcmtiZW5jaC52MS5VcGRhdGVBcHBSZXNwb25zZRJPCgpBcmNoaXZlQXBwEh8ud29ya2JlbmNoLnYxLkFyY2hpdmVBcHBSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkFyY2hpdmVBcHBSZXNwb25zZRJeCg9MaXN0RGVwbG95bWVudHMSJC53b3JrYmVuY2gudjEuTGlzdERlcGxveW1lbnRzUmVxdWVzdBolLndvcmtiZW5jaC52MS5MaXN0RGVwbG95bWVudHNSZXNwb25zZRJhChBSZXF1ZXN0UHJvbW90aW9uEiUud29ya2JlbmNoLnYxLlJlcXVlc3RQcm9tb3Rpb25SZXF1ZXN0GiYud29ya2JlbmNoLnYxLlJlcXVlc3RQcm9tb3Rpb25SZXNwb25zZRJGCgdMaW5rQXBwEhwud29ya2JlbmNoLnYxLkxpbmtBcHBSZXF1ZXN0Gh0ud29ya2JlbmNoLnYxLkxpbmtBcHBSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chd3b3JrYmVuY2gvdjEvYXBwcy5wcm90bxIMd29ya2JlbmNoLnYxIpgBCgtFbnZpcm9ubWVudBIrCgRuYW1lGAEgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRILCgN1cmwYAiABKAkSEAoIcmV2aXNpb24YAyABKAkSDQoFaW1hZ2UYBCABKAkSLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAijwQKA0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiMKBW93bmVyGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhInCgZzdGF0dXMYBSABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEhAKCHNjYWZmb2xkGAYgASgJEhYKDnJlcG9zaXRvcnlfdXJsGAcgASgJEhIKCnNlc3Npb25faWQYCCABKAkSDQoFYWdlbnQYCSABKAkSLwoMZW52aXJvbm1lbnRzGAogAygLMhkud29ya2JlbmNoLnYxLkVudmlyb25tZW50EhYKDmNvc3RfY2VudHNfbXRkGAsgASgDEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE3BlbmRpbmdfYXBwcm92YWxfaWQYDiABKAkSJwoGb3JpZ2luGA8gASgOMhcud29ya2JlbmNoLnYxLkFwcE9yaWdpbhIPCgdjcmV3X2lkGBAgASgJEhEKCWNyZXdfbmFtZRgRIAEoCRIXCg93b3JrX2l0ZW1fY291bnQYEiABKAUSEgoKY2FuX21hbmFnZRgTIAEoCCKAAQoPTGlzdEFwcHNSZXF1ZXN0EgwKBG1pbmUYASABKAgSJwoGc3RhdHVzGAIgASgOMhcud29ya2JlbmNoLnYxLkFwcFN0YXR1cxINCgVxdWVyeRgDIAEoCRInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0Il0KEExpc3RBcHBzUmVzcG9uc2USHwoEYXBwcxgBIAMoCzIRLndvcmtiZW5jaC52MS5BcHASKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiGwoNR2V0QXBwUmVxdWVzdBIKCgJpZBgBIAEoCSIwCg5HZXRBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIkEKEFVwZGF0ZUFwcFJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSIzChFVcGRhdGVBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIh8KEUFyY2hpdmVBcHBSZXF1ZXN0EgoKAmlkGAEgASgJIjQKEkFyY2hpdmVBcHBSZXNwb25zZRIeCgNhcHAYASABKAsyES53b3JrYmVuY2gudjEuQXBwIvoBCgpEZXBsb3ltZW50EgoKAmlkGAEgASgJEg4KBmFwcF9pZBgCIAEoCRIyCgtlbnZpcm9ubWVudBgDIAEoDjIdLndvcmtiZW5jaC52MS5FbnZpcm9ubWVudE5hbWUSEAoIcmV2aXNpb24YBCABKAkSDQoFaW1hZ2UYBSABKAkSCwoDdXJsGAYgASgJEikKC2RlcGxveWVkX2J5GAcgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhITCgthcHByb3ZhbF9pZBgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIoChZMaXN0RGVwbG95bWVudHNSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCSJIChdMaXN0RGVwbG95bWVudHNSZXNwb25zZRItCgtkZXBsb3ltZW50cxgBIAMoCzIYLndvcmtiZW5jaC52MS5EZXBsb3ltZW50IkkKF1JlcXVlc3RQcm9tb3Rpb25SZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoCRIMCgRub3RlGAMgASgJIi8KGFJlcXVlc3RQcm9tb3Rpb25SZXNwb25zZRITCgthcHByb3ZhbF9pZBgBIAEoCSJfCg5MaW5rQXBwUmVxdWVzdBIWCg5pbnRlZ3JhdGlvbl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEhIKCmNvbnRhY3RfaWQYBCABKAkiMQoPTGlua0FwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAiSgoOQXBwUm91dGluZ1J1bGUSDAoEbmFtZRgBIAEoCRINCgVtYXRjaBgCIAEoCRIOCgZhY3Rpb24YAyABKAkSCwoDYm90GAQgASgJIq0CCgpBcHBSb3V0aW5nEg4KBmFwcF9pZBgBIAEoCRIMCgRmaWxlGAIgASgJEhAKCGluX2ZvcmNlGAMgASgIEhIKCnJ1bGVzX3lhbWwYBCABKAkSDwoHdmVyc2lvbhgFIAEoCRIOCgZjb21taXQYBiABKAkSEgoKY29tbWl0X3VybBgHIAEoCRIrCgVydWxlcxgIIAMoCzIcLndvcmtiZW5jaC52MS5BcHBSb3V0aW5nUnVsZRIPCgdkZWZhdWx0GAkgASgJEg8KB3Byb2JsZW0YCiABKAkSFgoOcHJvYmxlbV9jb21taXQYCyABKAkSLgoKY2hlY2tlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHY2hlY2tlZBgNIAEoCCImChRHZXRBcHBSb3V0aW5nUmVxdWVzdBIOCgZhcHBfaWQYASABKAkiQgoVR2V0QXBwUm91dGluZ1Jlc3BvbnNlEikKB3JvdXRpbmcYASABKAsyGC53b3JrYmVuY2gudjEuQXBwUm91dGluZyInChVTeW5jQXBwUm91dGluZ1JlcXVlc3QSDgoGYXBwX2lkGAEgASgJIkMKFlN5bmNBcHBSb3V0aW5nUmVzcG9uc2USKQoHcm91dGluZxgBIAEoCzIYLndvcmtiZW5jaC52MS5BcHBSb3V0aW5nKlQKCUFwcE9yaWdpbhIaChZBUFBfT1JJR0lOX1VOU1BFQ0lGSUVEEAASFAoQQVBQX09SSUdJTl9CVUlMVBABEhUKEUFQUF9PUklHSU5fTElOS0VEEAIqnQEKCUFwcFN0YXR1cxIaChZBUFBfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTQVBQX1NUQVRVU19CVUlMRElORxABEhYKEkFQUF9TVEFUVVNfUFJFVklFVxACEhMKD0FQUF9TVEFUVVNfTElWRRADEhUKEUFQUF9TVEFUVVNfRkFJTEVEEAQSFwoTQVBQX1NUQVRVU19BUkNISVZFRBAFKnIKD0Vudmlyb25tZW50TmFtZRIgChxFTlZJUk9OTUVOVF9OQU1FX1VOU1BFQ0lGSUVEEAASHAoYRU5WSVJPTk1FTlRfTkFNRV9QUkVWSUVXEAESHwobRU5WSVJPTk1FTlRfTkFNRV9QUk9EVUNUSU9OEAIy/QUKCkFwcFNlcnZpY2USSQoITGlzdEFwcHMSHS53b3JrYmVuY2gudjEuTGlzdEFwcHNSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLkxpc3RBcHBzUmVzcG9uc2USQwoGR2V0QXBwEhsud29ya2JlbmNoLnYxLkdldEFwcFJlcXVlc3QaHC53b3JrYmVuY2gudjEuR2V0QXBwUmVzcG9uc2USTAoJVXBkYXRlQXBwEh4ud29ya2JlbmNoLnYxLlVwZGF0ZUFwcFJlcXVlc3QaHy53b3JrYmVuY2gudjEuVXBkYXRlQXBwUmVzcG9uc2USTwoKQXJjaGl2ZUFwcBIfLndvcmtiZW5jaC52MS5BcmNoaXZlQXBwUmVxdWVzdBogLndvcmtiZW5jaC52MS5BcmNoaXZlQXBwUmVzcG9uc2USXgoPTGlzdERlcGxveW1lbnRzEiQud29ya2JlbmNoLnYxLkxpc3REZXBsb3ltZW50c1JlcXVlc3QaJS53b3JrYmVuY2gudjEuTGlzdERlcGxveW1lbnRzUmVzcG9uc2USYQoQUmVxdWVzdFByb21vdGlvbhIlLndvcmtiZW5jaC52MS5SZXF1ZXN0UHJvbW90aW9uUmVxdWVzdBomLndvcmtiZW5jaC52MS5SZXF1ZXN0UHJvbW90aW9uUmVzcG9uc2USRgoHTGlua0FwcBIcLndvcmtiZW5jaC52MS5MaW5rQXBwUmVxdWVzdBodLndvcmtiZW5jaC52MS5MaW5rQXBwUmVzcG9uc2USWAoNR2V0QXBwUm91dGluZxIiLndvcmtiZW5jaC52MS5HZXRBcHBSb3V0aW5nUmVxdWVzdBojLndvcmtiZW5jaC52MS5HZXRBcHBSb3V0aW5nUmVzcG9uc2USWwoOU3luY0FwcFJvdXRpbmcSIy53b3JrYmVuY2gudjEuU3luY0FwcFJvdXRpbmdSZXF1ZXN0GiQud29ya2JlbmNoLnYxLlN5bmNBcHBSb3V0aW5nUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.Environment
@@ -539,6 +539,215 @@ export const LinkAppResponseSchema: GenMessage<LinkAppResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_apps, 16);
 
 /**
+ * One rule of a routing file, for reading.
+ *
+ * @generated from message workbench.v1.AppRoutingRule
+ */
+export type AppRoutingRule = Message<"workbench.v1.AppRoutingRule"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * What the rule matches, in words: "kind issue; label bug or urgent".
+   *
+   * @generated from field: string match = 2;
+   */
+  match: string;
+
+  /**
+   * route or ignore.
+   *
+   * @generated from field: string action = 3;
+   */
+  action: string;
+
+  /**
+   * The bot of the app's crew that takes the work, when the rule routes.
+   *
+   * @generated from field: string bot = 4;
+   */
+  bot: string;
+};
+
+/**
+ * Describes the message workbench.v1.AppRoutingRule.
+ * Use `create(AppRoutingRuleSchema)` to create a new message.
+ */
+export const AppRoutingRuleSchema: GenMessage<AppRoutingRule> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 17);
+
+/**
+ * The routing rules of a linked app's repository, as Workbench last read
+ * them.
+ *
+ * @generated from message workbench.v1.AppRouting
+ */
+export type AppRouting = Message<"workbench.v1.AppRouting"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * The file's path in the repository.
+   *
+   * @generated from field: string file = 2;
+   */
+  file: string;
+
+  /**
+   * Whether rules from the repository are in force. When false the
+   * repository has no (valid) file yet and the central rules route its
+   * items.
+   *
+   * @generated from field: bool in_force = 3;
+   */
+  inForce: boolean;
+
+  /**
+   * The file in force, as text.
+   *
+   * @generated from field: string rules_yaml = 4;
+   */
+  rulesYaml: string;
+
+  /**
+   * The hash routing decisions record for these rules.
+   *
+   * @generated from field: string version = 5;
+   */
+  version: string;
+
+  /**
+   * The commit that last changed the file in force, and a link to it.
+   *
+   * @generated from field: string commit = 6;
+   */
+  commit: string;
+
+  /**
+   * @generated from field: string commit_url = 7;
+   */
+  commitUrl: string;
+
+  /**
+   * @generated from field: repeated workbench.v1.AppRoutingRule rules = 8;
+   */
+  rules: AppRoutingRule[];
+
+  /**
+   * What happens to items no rule matches: "unrouted", "ignore", or
+   * "route to <bot>".
+   *
+   * @generated from field: string default = 9;
+   */
+  default: string;
+
+  /**
+   * Why the newest file was not taken (it is invalid or could not be
+   * read), and its commit; the rules above stay in force. Empty when the
+   * newest file is the one in force.
+   *
+   * @generated from field: string problem = 10;
+   */
+  problem: string;
+
+  /**
+   * @generated from field: string problem_commit = 11;
+   */
+  problemCommit: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp checked_at = 12;
+   */
+  checkedAt?: Timestamp | undefined;
+
+  /**
+   * False until the repository has been read once.
+   *
+   * @generated from field: bool checked = 13;
+   */
+  checked: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.AppRouting.
+ * Use `create(AppRoutingSchema)` to create a new message.
+ */
+export const AppRoutingSchema: GenMessage<AppRouting> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 18);
+
+/**
+ * @generated from message workbench.v1.GetAppRoutingRequest
+ */
+export type GetAppRoutingRequest = Message<"workbench.v1.GetAppRoutingRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetAppRoutingRequest.
+ * Use `create(GetAppRoutingRequestSchema)` to create a new message.
+ */
+export const GetAppRoutingRequestSchema: GenMessage<GetAppRoutingRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 19);
+
+/**
+ * @generated from message workbench.v1.GetAppRoutingResponse
+ */
+export type GetAppRoutingResponse = Message<"workbench.v1.GetAppRoutingResponse"> & {
+  /**
+   * @generated from field: workbench.v1.AppRouting routing = 1;
+   */
+  routing?: AppRouting | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.GetAppRoutingResponse.
+ * Use `create(GetAppRoutingResponseSchema)` to create a new message.
+ */
+export const GetAppRoutingResponseSchema: GenMessage<GetAppRoutingResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 20);
+
+/**
+ * @generated from message workbench.v1.SyncAppRoutingRequest
+ */
+export type SyncAppRoutingRequest = Message<"workbench.v1.SyncAppRoutingRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+};
+
+/**
+ * Describes the message workbench.v1.SyncAppRoutingRequest.
+ * Use `create(SyncAppRoutingRequestSchema)` to create a new message.
+ */
+export const SyncAppRoutingRequestSchema: GenMessage<SyncAppRoutingRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 21);
+
+/**
+ * @generated from message workbench.v1.SyncAppRoutingResponse
+ */
+export type SyncAppRoutingResponse = Message<"workbench.v1.SyncAppRoutingResponse"> & {
+  /**
+   * @generated from field: workbench.v1.AppRouting routing = 1;
+   */
+  routing?: AppRouting | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SyncAppRoutingResponse.
+ * Use `create(SyncAppRoutingResponseSchema)` to create a new message.
+ */
+export const SyncAppRoutingResponseSchema: GenMessage<SyncAppRoutingResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 22);
+
+/**
  * Where an app came from.
  *
  * @generated from enum workbench.v1.AppOrigin
@@ -709,6 +918,31 @@ export const AppService: GenService<{
     methodKind: "unary";
     input: typeof LinkAppRequestSchema;
     output: typeof LinkAppResponseSchema;
+  },
+  /**
+   * GetAppRouting returns the routing rules a linked app's repository
+   * holds in .workbench/routing.yaml on its default branch (P5.16), as
+   * Workbench last read them: read-only here, changed by merge request in
+   * the repository. For the app's crew, auditors and platform engineers.
+   *
+   * @generated from rpc workbench.v1.AppService.GetAppRouting
+   */
+  getAppRouting: {
+    methodKind: "unary";
+    input: typeof GetAppRoutingRequestSchema;
+    output: typeof GetAppRoutingResponseSchema;
+  },
+  /**
+   * SyncAppRouting reads the repository's file again now, instead of
+   * waiting for the next periodic read. For the app's crew and platform
+   * engineers.
+   *
+   * @generated from rpc workbench.v1.AppService.SyncAppRouting
+   */
+  syncAppRouting: {
+    methodKind: "unary";
+    input: typeof SyncAppRoutingRequestSchema;
+    output: typeof SyncAppRoutingResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_apps, 0);

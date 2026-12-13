@@ -7,6 +7,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useMyId } from "@/auth/AuthContext";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
+import { RoutingSection } from "@/apps/RoutingSection";
 import { AppOrigin, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, ENV_LABEL, fullTime, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
@@ -210,6 +211,8 @@ export function AppDetailPage() {
           }
         />
       </section>
+
+      {linked && <RoutingSection appId={a.id} />}
 
       {!linked && (
         <section aria-labelledby="deploys-title" className="section">

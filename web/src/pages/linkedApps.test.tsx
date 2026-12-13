@@ -89,4 +89,47 @@ describe("linking a project as an app (P5.1)", () => {
     expect(screen.queryByRole("heading", { name: "Deployment history" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Where it runs" })).toBeNull();
   });
+
+  it("shows the repository's routing rules read-only, with the commit in force and why a newer file is not used (P5.16)", async () => {
+    const world = useMockWorld();
+    world.apps.set(LINKED.id, LINKED);
+    world.appRouting.set(LINKED.id, {
+      appId: LINKED.id,
+      file: ".workbench/routing.yaml",
+      inForce: true,
+      checked: true,
+      commit: "1111111111aaaaaaaaaa",
+      commitUrl: "https://gitlab.com/acme/workbench-sample/-/commit/1111111111aaaaaaaaaa",
+      rules: [
+        { name: "bugs", match: "kind issue; label bug or urgent", action: "route", bot: "implementer" },
+        { name: "quiet", match: "kind pipeline; state success", action: "ignore", bot: "" },
+      ],
+      default: "route to triage",
+      problem: 'routing rules:\n  rule "x": crew "payments" is not this repository\'s crew (e2e); leave crew out',
+      problemCommit: "2222222222bbbbbbbbbb",
+    });
+    renderMockPage(<AppDetailPage />, `/made/${LINKED.id}`, "/made/:appId");
+    const section = (await screen.findByRole("heading", { name: "Routing" })).closest("section")!;
+    const table = await within(section).findByRole("table");
+    expect(within(table).getByRole("row", { name: /bugs kind issue; label bug or urgent implementer/ })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /quiet .* Ignored/ })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /Anything else .* triage/ })).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: /11111111/ })).toHaveAttribute("href", expect.stringContaining("/-/commit/1111111111aaaaaaaaaa"));
+    expect(within(section).getByText(/The newest file \(commit 22222222\) is not in use/)).toBeInTheDocument();
+    expect(within(section).getByText(/The rules below stay in force/)).toBeInTheDocument();
+    expect(within(section).getByText(/is not this repository's crew/)).toBeInTheDocument();
+    // Read-only: nothing here edits the rules.
+    expect(within(section).queryByRole("textbox")).toBeNull();
+    await userEvent.click(within(section).getByRole("button", { name: "Check again" }));
+    expect(await within(section).findByRole("table")).toBeInTheDocument();
+  });
+
+  it("says the central rules apply when the repository has no routing file", async () => {
+    const world = useMockWorld();
+    world.apps.set(LINKED.id, LINKED);
+    world.appRouting.set(LINKED.id, { appId: LINKED.id, file: ".workbench/routing.yaml", checked: true });
+    renderMockPage(<AppDetailPage />, `/made/${LINKED.id}`, "/made/:appId");
+    expect(await screen.findByText(/This repository has no \.workbench\/routing\.yaml, so Workbench's central rules route its items/)).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: /Routing rules/ })).toBeNull();
+  });
 });

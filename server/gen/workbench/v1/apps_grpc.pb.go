@@ -26,6 +26,8 @@ const (
 	AppService_ListDeployments_FullMethodName  = "/workbench.v1.AppService/ListDeployments"
 	AppService_RequestPromotion_FullMethodName = "/workbench.v1.AppService/RequestPromotion"
 	AppService_LinkApp_FullMethodName          = "/workbench.v1.AppService/LinkApp"
+	AppService_GetAppRouting_FullMethodName    = "/workbench.v1.AppService/GetAppRouting"
+	AppService_SyncAppRouting_FullMethodName   = "/workbench.v1.AppService/SyncAppRouting"
 )
 
 // AppServiceClient is the client API for AppService service.
@@ -50,6 +52,15 @@ type AppServiceClient interface {
 	// board and never deploys it. Only the crew's maintainers and platform
 	// engineers may link.
 	LinkApp(ctx context.Context, in *LinkAppRequest, opts ...grpc.CallOption) (*LinkAppResponse, error)
+	// GetAppRouting returns the routing rules a linked app's repository
+	// holds in .workbench/routing.yaml on its default branch (P5.16), as
+	// Workbench last read them: read-only here, changed by merge request in
+	// the repository. For the app's crew, auditors and platform engineers.
+	GetAppRouting(ctx context.Context, in *GetAppRoutingRequest, opts ...grpc.CallOption) (*GetAppRoutingResponse, error)
+	// SyncAppRouting reads the repository's file again now, instead of
+	// waiting for the next periodic read. For the app's crew and platform
+	// engineers.
+	SyncAppRouting(ctx context.Context, in *SyncAppRoutingRequest, opts ...grpc.CallOption) (*SyncAppRoutingResponse, error)
 }
 
 type appServiceClient struct {
@@ -130,6 +141,26 @@ func (c *appServiceClient) LinkApp(ctx context.Context, in *LinkAppRequest, opts
 	return out, nil
 }
 
+func (c *appServiceClient) GetAppRouting(ctx context.Context, in *GetAppRoutingRequest, opts ...grpc.CallOption) (*GetAppRoutingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetAppRoutingResponse)
+	err := c.cc.Invoke(ctx, AppService_GetAppRouting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appServiceClient) SyncAppRouting(ctx context.Context, in *SyncAppRoutingRequest, opts ...grpc.CallOption) (*SyncAppRoutingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncAppRoutingResponse)
+	err := c.cc.Invoke(ctx, AppService_SyncAppRouting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AppServiceServer is the server API for AppService service.
 // All implementations must embed UnimplementedAppServiceServer
 // for forward compatibility.
@@ -152,6 +183,15 @@ type AppServiceServer interface {
 	// board and never deploys it. Only the crew's maintainers and platform
 	// engineers may link.
 	LinkApp(context.Context, *LinkAppRequest) (*LinkAppResponse, error)
+	// GetAppRouting returns the routing rules a linked app's repository
+	// holds in .workbench/routing.yaml on its default branch (P5.16), as
+	// Workbench last read them: read-only here, changed by merge request in
+	// the repository. For the app's crew, auditors and platform engineers.
+	GetAppRouting(context.Context, *GetAppRoutingRequest) (*GetAppRoutingResponse, error)
+	// SyncAppRouting reads the repository's file again now, instead of
+	// waiting for the next periodic read. For the app's crew and platform
+	// engineers.
+	SyncAppRouting(context.Context, *SyncAppRoutingRequest) (*SyncAppRoutingResponse, error)
 	mustEmbedUnimplementedAppServiceServer()
 }
 
@@ -182,6 +222,12 @@ func (UnimplementedAppServiceServer) RequestPromotion(context.Context, *RequestP
 }
 func (UnimplementedAppServiceServer) LinkApp(context.Context, *LinkAppRequest) (*LinkAppResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method LinkApp not implemented")
+}
+func (UnimplementedAppServiceServer) GetAppRouting(context.Context, *GetAppRoutingRequest) (*GetAppRoutingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAppRouting not implemented")
+}
+func (UnimplementedAppServiceServer) SyncAppRouting(context.Context, *SyncAppRoutingRequest) (*SyncAppRoutingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncAppRouting not implemented")
 }
 func (UnimplementedAppServiceServer) mustEmbedUnimplementedAppServiceServer() {}
 func (UnimplementedAppServiceServer) testEmbeddedByValue()                    {}
@@ -330,6 +376,42 @@ func _AppService_LinkApp_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AppService_GetAppRouting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAppRoutingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).GetAppRouting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_GetAppRouting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).GetAppRouting(ctx, req.(*GetAppRoutingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppService_SyncAppRouting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncAppRoutingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).SyncAppRouting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_SyncAppRouting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).SyncAppRouting(ctx, req.(*SyncAppRoutingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AppService_ServiceDesc is the grpc.ServiceDesc for AppService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -364,6 +446,14 @@ var AppService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "LinkApp",
 			Handler:    _AppService_LinkApp_Handler,
+		},
+		{
+			MethodName: "GetAppRouting",
+			Handler:    _AppService_GetAppRouting_Handler,
+		},
+		{
+			MethodName: "SyncAppRouting",
+			Handler:    _AppService_SyncAppRouting_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

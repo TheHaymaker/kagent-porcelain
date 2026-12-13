@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -10,6 +12,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
@@ -191,6 +194,11 @@ func (s *Server) LinkApp(ctx context.Context, req *wb.LinkAppRequest) (*wb.LinkA
 	if err != nil {
 		return nil, toStatus(err)
 	}
+	// Read the repository's routing rules now rather than at the next
+	// periodic read; a failure is recorded there for people to see.
+	if s.Integrations != nil {
+		_, _ = s.Integrations.SyncRepoRouting(ctx, i.ID)
+	}
 	return &wb.LinkAppResponse{App: s.appsOut(ctx, c, []store.App{a})[0]}, nil
 }
 
@@ -279,4 +287,107 @@ func (s *Server) RequestPromotion(ctx context.Context, req *wb.RequestPromotionR
 		return nil, toStatus(err)
 	}
 	return &wb.RequestPromotionResponse{ApprovalId: ap.ID}, nil
+}
+
+// linkedAppFor returns a linked app whose routing the caller may read (its
+// crew, auditors and platform engineers) or, with change, re-read from the
+// repository (its crew and platform engineers).
+func (s *Server) linkedAppFor(ctx context.Context, c identity.Caller, id string, change bool) (store.App, error) {
+	a, err := s.Store.GetApp(ctx, id)
+	if err != nil {
+		return a, toStatus(err)
+	}
+	if !a.Linked() {
+		return a, status.Error(codes.FailedPrecondition, "only a linked project has routing rules in its repository")
+	}
+	if !s.usesApp(ctx, c, a) && (change || !s.has(c, authz.Auditor)) {
+		return a, status.Error(codes.PermissionDenied, "only the app's crew can do this")
+	}
+	return a, nil
+}
+
+func (s *Server) routingOut(ctx context.Context, a store.App, rr store.RepoRouting, checked bool) *wb.AppRouting {
+	out := &wb.AppRouting{AppId: a.ID, File: ingest.RepoRulesFile, Problem: rr.Problem, ProblemCommit: rr.ProblemCommit, Checked: checked}
+	if checked {
+		out.CheckedAt = tsp(rr.CheckedAt)
+	}
+	if rr.Rules == "" {
+		return out
+	}
+	out.InForce, out.RulesYaml, out.Version, out.Commit = true, rr.Rules, rr.Version, rr.Commit
+	if rr.Commit != "" && strings.HasPrefix(a.RepositoryURL, "https://") {
+		out.CommitUrl = strings.TrimRight(a.RepositoryURL, "/") + "/-/commit/" + rr.Commit
+	}
+	cr, err := s.Store.GetCrew(ctx, a.CrewID)
+	if err != nil {
+		return out
+	}
+	rules, err := ingest.ParseRepoRules([]byte(rr.Rules), cr.Slug)
+	if err != nil {
+		return out
+	}
+	for _, r := range rules.Rules {
+		action := r.Action
+		if action == "" {
+			action = ingest.ActionRoute
+		}
+		out.Rules = append(out.Rules, &wb.AppRoutingRule{Name: r.Name, Match: r.Match.Describe(), Action: action, Bot: r.Bot})
+	}
+	out.Default = ingest.ActionUnrouted
+	if d := rules.Default; d != nil {
+		switch d.Action {
+		case ingest.ActionRoute:
+			out.Default = "route to " + d.Bot
+		case ingest.ActionIgnore:
+			out.Default = ingest.ActionIgnore
+		}
+	}
+	return out
+}
+
+// GetAppRouting implements AppService.
+func (s *Server) GetAppRouting(ctx context.Context, req *wb.GetAppRoutingRequest) (*wb.GetAppRoutingResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.linkedAppFor(ctx, c, req.GetAppId(), false)
+	if err != nil {
+		return nil, err
+	}
+	rr, err := s.Store.GetRepoRouting(ctx, a.ID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return nil, toStatus(err)
+	}
+	return &wb.GetAppRoutingResponse{Routing: s.routingOut(ctx, a, rr, err == nil)}, nil
+}
+
+// SyncAppRouting implements AppService.
+func (s *Server) SyncAppRouting(ctx context.Context, req *wb.SyncAppRoutingRequest) (*wb.SyncAppRoutingResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.linkedAppFor(ctx, c, req.GetAppId(), true)
+	if err != nil {
+		return nil, err
+	}
+	if s.Integrations == nil {
+		return nil, status.Error(codes.FailedPrecondition, "integrations are not running on this server")
+	}
+	ig, err := s.Store.LinkedIntegrations(ctx)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	for _, i := range ig {
+		if i.AppID != a.ID {
+			continue
+		}
+		rr, err := s.Integrations.SyncRepoRouting(ctx, i.ID)
+		if err != nil {
+			return nil, integrationStatus(err)
+		}
+		return &wb.SyncAppRoutingResponse{Routing: s.routingOut(ctx, a, rr, true)}, nil
+	}
+	return nil, status.Error(codes.FailedPrecondition, "the app's GitLab integration is turned off or gone")
 }
