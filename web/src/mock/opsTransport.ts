@@ -10,8 +10,8 @@ import { BotSchema, BotService, BotStatus, BotWorkSourceSchema, type Bot, type B
 import { BOT_MODELS, BOT_TEMPLATES, DEFAULT_BOT_MODEL, TOOL_AUTONOMY } from "./botTemplates";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { RoutingDecisionSchema, WorkItemAction, WorkItemService, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
-import { GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
-import { check, failCheck, mayActOnGoal, passCheck } from "./ops";
+import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
+import { check, failCheck, makeGoal, makeTask, mayActOnGoal, passCheck } from "./ops";
 import { ME, now, type World } from "./world";
 import { uuid } from "./runtime";
 
@@ -37,6 +37,32 @@ export function opsServices(router: ConnectRouter, world: World): void {
     world.recordAudit(type, summary, { appId: ops.goalOf(t)?.appId ?? "", sessionId: t.sessionId, onBehalfOf: ops.goalOf(t)?.requester });
 
   router.service(WorkService, {
+    async createGoal(req) {
+      if (!req.title.trim()) throw invalid("a goal needs a title");
+      if (req.appId && world.apps.get(req.appId)?.owner?.id !== ME.id) throw denied("only an app's owner sets its goals");
+      if (req.crewId && !ops.myCrews().includes(req.crewId) && !ops.isPlatform()) throw denied("only the crew's members set its goals");
+      const goal = makeGoal({ id: `goal_${uuid()}`, title: req.title, description: req.description, appId: req.appId, crewId: req.crewId, createdBy: ME.id, minutesAgo: 0, source: req.sourceWorkItemId });
+      goal.autoStart = req.autoStart;
+      const id = (k: string) => `wt_${goal.id}_${k}`;
+      const tasks: WorkTask[] = [];
+      if (req.builderPhases) {
+        tasks.push(
+          makeTask({ id: id("plan"), goalId: goal.id, position: 1, phase: "planner", title: "Agree the plan", assignee: "workbench/planner", status: TaskStatus.PENDING, verificationKind: VerificationKind.NONE, minutesAgo: 0 }),
+          makeTask({ id: id("build"), goalId: goal.id, position: 2, phase: "builder", title: `Phase 1: ${req.title}`, assignee: "workbench/builder", status: TaskStatus.PENDING, verificationKind: VerificationKind.CHECKS, dependsOn: [id("plan")], minutesAgo: 0 }),
+        );
+      }
+      req.tasks.forEach((t, i) =>
+        tasks.push(
+          makeTask({ id: id(t.key || String(i + 1)), goalId: goal.id, position: tasks.length + 1, phase: t.phase, title: t.title, instructions: t.instructions, assignee: t.assignee, bot: t.assigneeKind === AssigneeKind.BOT, status: TaskStatus.PENDING, verificationKind: t.verificationKind || VerificationKind.NONE, minutesAgo: 0 }),
+        ),
+      );
+      ops.goals.unshift(goal);
+      ops.tasks.push(...tasks);
+      ops.advance();
+      world.recordAudit("work.goal.created", `Goal “${goal.title}” with ${tasks.length} tasks`, { appId: goal.appId, sessionId: "", onBehalfOf: goal.requester });
+      ops.changed();
+      return { goal, tasks };
+    },
     async listGoals(req) {
       const goals = ops.goals.filter(
         (g) =>
