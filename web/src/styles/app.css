@@ -405,7 +405,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .app-tile:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
 .app-tile-head { display: flex; align-items: flex-start; gap: var(--space-3); }
 .app-tile-title { flex: 1; min-width: 0; display: grid; }
-.app-tile-title h2 { font-size: var(--text-md); }
+.app-tile-title h2, .app-tile-title h3 { font-size: var(--text-md); }
 .stretched { color: var(--text); text-decoration: none; }
 .stretched::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .stretched:hover { color: var(--accent-text); }
@@ -1193,3 +1193,27 @@ dd .inbox-mr { margin: 0; }
 .factory-bot p { margin: 6px 0 0; }
 .factory-labels { margin-top: var(--space-3); max-width: 520px; }
 .factory-ready { margin: var(--space-3) 0 0; }
+
+/* Connector listings in the Library (P4.7). */
+.scope-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.connector-panel { display: grid; gap: var(--space-6); }
+.who-may-use { display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; min-width: 0; }
+.who-may-use:disabled .choice { cursor: default; }
+.who-choice { align-items: flex-start; }
+.who-choice input { margin-top: 3px; }
+.who-choice > span { display: grid; gap: 2px; }
+.who-label { font-weight: 600; }
+.who-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.tool-checks th[scope="row"] { font-weight: 400; }
+.tool-checks th[scope="row"] code { font-weight: 600; margin-right: var(--space-2); }
+.tool-checks .tool-desc { display: block; margin-top: 2px; }
+.tool-checks .tool-result { overflow-wrap: anywhere; }
+.connector-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.connector-secret.is-refused, .connector-secret.is-missing { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); }
+.connector-secret-main { display: grid; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.connector-secret-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.connector-secret-warning { color: var(--text); background: var(--warning-soft); border-radius: var(--radius-sm); padding: 6px 10px; }
+.secret-note { display: inline-flex; align-items: center; gap: 6px; }
+.made-connectors { margin-top: var(--space-6); }
+.connector-panel .table-scroll { overflow-x: auto; }

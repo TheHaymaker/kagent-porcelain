@@ -1,6 +1,6 @@
 /** CrewSecretService in mock mode: the same rules as the server (P4.4). Values are dropped, never kept. */
 import { create } from "@bufbuild/protobuf";
-import { timestampNow } from "@bufbuild/protobuf/wkt";
+import { timestampFromDate, timestampNow } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { CrewSecretSchema, CrewSecretService, type CrewSecret } from "@/gen/workbench/v1/secrets_pb";
@@ -19,8 +19,29 @@ function store(world: World): Map<string, Stored[]> {
   if (!s) {
     s = new Map();
     stores.set(world, s);
+    // The secret the seeded crm-lookup connector uses (mock/library.ts). The
+    // CRM has refused it since, so its listing asks for a reconnect.
+    s.set("crew_data", [
+      {
+        secret: create(CrewSecretSchema, {
+          id: "sec_crew_data_crm-lookup-upstream",
+          crewId: "crew_data",
+          name: "crm-lookup-upstream",
+          purpose: "Read-only key for the CRM",
+          hint: "…",
+          setBy: world.me,
+          setAt: timestampFromDate(new Date(Date.now() - 12 * 24 * 3600_000)),
+        }),
+        createdBy: world.me.id,
+      },
+    ]);
   }
   return s;
+}
+
+/** A crew's stored secrets, for the Library's connector listings. Never a value: the mock keeps none. */
+export function crewSecretsOf(world: World, crewId: string): CrewSecret[] {
+  return (store(world).get(crewId) ?? []).map((s) => s.secret);
 }
 
 const NAME = /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
