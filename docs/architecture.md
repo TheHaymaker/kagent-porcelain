@@ -214,7 +214,7 @@ The server is built with:
 
 | Agent | Role | Tools (MCP servers) |
 | --- | --- | --- |
-| `workbench-builder` (lead, default agent) | Builds an app phase by phase, deploys test versions, asks for production | workbench-api, gitlab-mcp, build-mcp, artifactregistry-mcp, cloudrun-mcp. Read-only Cloud Run tools run freely; deploy, delete, IAM and share tools require approval |
+| `workbench-builder` (lead; the Concierge hands it goals' tasks) | Builds an app phase by phase, deploys test versions, asks for production | workbench-api, gitlab-mcp, build-mcp, artifactregistry-mcp, cloudrun-mcp. Read-only Cloud Run tools run freely; deploy, delete, IAM and share tools require approval |
 | `planner` (sub-agent) | Agrees a phased plan with the requester, using `ask_user` cards | none |
 | `tester` (sub-agent) | Writes tests for the current phase's checks and runs lint and tests in Cloud Build | gitlab-mcp (read, commit), build-mcp (`build_run_checks`, `build_get_status`) |
 | `reviewer` (sub-agent) | Read-only code review: security, privacy, unmet checks | gitlab-mcp (read only) |
