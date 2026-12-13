@@ -5,6 +5,7 @@ import { renderMockPage } from "@/test/render";
 import { DOWN, useMockWorldWhere } from "@/test/states";
 import { ApprovalsPage } from "./ApprovalsPage";
 import { AppsPage } from "./AppsPage";
+import { AuditPage } from "./AuditPage";
 
 /**
  * P2.24: every screen's loading, empty and error states, through the
@@ -24,6 +25,7 @@ interface Screen {
 
 const SCREENS: Screen[] = [
   { name: "Approvals", ui: () => <ApprovalsPage />, path: "/approvals", reads: ["ListInbox"], loading: "Loading approvals", errorTitle: "Approvals didn't load", empty: "Nothing waiting for you" },
+  { name: "Activity", ui: () => <AuditPage />, path: "/audit", reads: ["ListAuditEvents"], loading: "Loading activity", errorTitle: "Activity didn't load", empty: "No activity matches" },
   { name: "Made", ui: () => <AppsPage />, path: "/made", reads: ["ListApps"], loading: "Loading apps", errorTitle: "Apps didn't load", empty: "No apps yet" },
 ];
 
