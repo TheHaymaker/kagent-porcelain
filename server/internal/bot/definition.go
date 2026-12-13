@@ -13,6 +13,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
+	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot/heartbeat"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -339,6 +340,12 @@ var forbiddenTools = []string{
 	"*delete*", "*drop*", "*truncate*",
 }
 
+// ReviewTools are the approval reviewer's own tools (P3.10): only a bot
+// named approval.ReviewerBotName may hold them, and the server checks the
+// caller again on every call. They decide data sharing, connector deploys
+// and workflow publishing only; every other approval stays with people.
+var ReviewTools = []string{"approval_review_get", "approval_review_decide"}
+
 // Forbidden reports whether no bot may hold a tool.
 func Forbidden(tool string) bool {
 	t := strings.ToLower(tool)
@@ -489,6 +496,8 @@ func problemsOf(b store.Bot) []string {
 				add("spec.toolGrants[%d].tools: %q must be an exact tool name", i, t)
 			} else if Forbidden(t) {
 				add("spec.toolGrants[%d].tools: bots may not hold %s: bots never merge, approve, deploy, change access or delete", i, t)
+			} else if slices.Contains(ReviewTools, t) && b.Name != approval.ReviewerBotName {
+				add("spec.toolGrants[%d].tools: only the %s bot may hold %s", i, approval.ReviewerBotName, t)
 			} else if instead, ok := nonDraftTools[t]; ok {
 				add("spec.toolGrants[%d].tools: bots open merge requests as drafts: grant %s instead of %s", i, instead, t)
 			} else if slices.Contains(readyTools, t) && store.AutonomyRank(level) < store.AutonomyRank(store.AutonomyReady) {

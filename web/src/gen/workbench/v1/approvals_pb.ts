@@ -14,7 +14,120 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/approvals.proto.
  */
 export const file_workbench_v1_approvals: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrYmVuY2gvdjEvYXBwcm92YWxzLnByb3RvEgx3b3JrYmVuY2gudjEihAEKCFRvb2xDYWxsEgoKAmlkGAEgASgJEg8KB2NhbGxfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIlCgRhcmdzGAQgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBImCgRraW5kGAUgASgOMhgud29ya2JlbmNoLnYxLkFjdGlvbktpbmQioQQKCEFwcHJvdmFsEgoKAmlkGAEgASgJEioKBXN0YXRlGAIgASgOMhsud29ya2JlbmNoLnYxLkFwcHJvdmFsU3RhdGUSEgoKc2Vzc2lvbl9pZBgDIAEoCRIPCgd0YXNrX2lkGAQgASgJEg0KBWFnZW50GAUgASgJEicKCXJlcXVlc3RlchgGIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SJQoFY2FsbHMYByADKAsyFi53b3JrYmVuY2gudjEuVG9vbENhbGwSJgoEa2luZBgIIAEoDjIYLndvcmtiZW5jaC52MS5BY3Rpb25LaW5kEgwKBGhpbnQYCSABKAkSFwoPYXBwcm92ZXJfZ3JvdXBzGAogAygJEicKCWFwcHJvdmVycxgLIAMoCzIULndvcmtiZW5jaC52MS5QZXJzb24SHAoUcmVxdWVzdGVyX21heV9kZWNpZGUYDCABKAgSKAoKZGVjaWRlZF9ieRgNIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SDgoGcmVhc29uGA4gASgJEi4KCmNyZWF0ZWRfYXQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmRlY2lkZWRfYXQYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEWNhbGxlcl9tYXlfZGVjaWRlGBEgASgIEg4KBmFwcF9pZBgSIAEoCSJiChBMaXN0SW5ib3hSZXF1ZXN0EiUKBHZpZXcYASABKA4yFy53b3JrYmVuY2gudjEuSW5ib3hWaWV3EicKBHBhZ2UYAiABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiaAoRTGlzdEluYm94UmVzcG9uc2USKQoJYXBwcm92YWxzGAEgAygLMhYud29ya2JlbmNoLnYxLkFwcHJvdmFsEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIiAKEkdldEFwcHJvdmFsUmVxdWVzdBIKCgJpZBgBIAEoCSI/ChNHZXRBcHByb3ZhbFJlc3BvbnNlEigKCGFwcHJvdmFsGAEgASgLMhYud29ya2JlbmNoLnYxLkFwcHJvdmFsIjEKG0xpc3RTZXNzaW9uQXBwcm92YWxzUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIkkKHExpc3RTZXNzaW9uQXBwcm92YWxzUmVzcG9uc2USKQoJYXBwcm92YWxzGAEgAygLMhYud29ya2JlbmNoLnYxLkFwcHJvdmFsIjwKDENhbGxEZWNpc2lvbhIKCgJpZBgBIAEoCRIQCghhcHByb3ZlZBgCIAEoCBIOCgZyZWFzb24YAyABKAkioAEKDURlY2lkZVJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkSKQoFY2FsbHMYAiADKAsyGi53b3JrYmVuY2gudjEuQ2FsbERlY2lzaW9uEhAKCGFwcHJvdmVkGAMgASgIEg4KBnJlYXNvbhgEIAEoCRItCghyZW1lbWJlchgFIAEoDjIbLndvcmtiZW5jaC52MS5SZW1lbWJlclNjb3BlIjoKDkRlY2lkZVJlc3BvbnNlEigKCGFwcHJvdmFsGAEgASgLMhYud29ya2JlbmNoLnYxLkFwcHJvdmFsIkYKD1JlYXNzaWduUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCRIQCghhc3NpZ25lZRgCIAEoCRIMCgRub3RlGAMgASgJIjwKEFJlYXNzaWduUmVzcG9uc2USKAoIYXBwcm92YWwYASABKAsyFi53b3JrYmVuY2gudjEuQXBwcm92YWwiwgEKEFJlbWVtYmVyZWRBbnN3ZXISCgoCaWQYASABKAkSKgoFc2NvcGUYAiABKA4yGy53b3JrYmVuY2gudjEuUmVtZW1iZXJTY29wZRIRCgl0b29sX25hbWUYAyABKAkSDQoFYWdlbnQYBCABKAkSEgoKc2Vzc2lvbl9pZBgFIAEoCRIQCghhcHByb3ZlZBgGIAEoCBIuCgpjcmVhdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIeChxMaXN0UmVtZW1iZXJlZEFuc3dlcnNSZXF1ZXN0IlAKHUxpc3RSZW1lbWJlcmVkQW5zd2Vyc1Jlc3BvbnNlEi8KB2Fuc3dlcnMYASADKAsyHi53b3JrYmVuY2gudjEuUmVtZW1iZXJlZEFuc3dlciIrCh1Gb3JnZXRSZW1lbWJlcmVkQW5zd2VyUmVxdWVzdBIKCgJpZBgBIAEoCSIgCh5Gb3JnZXRSZW1lbWJlcmVkQW5zd2VyUmVzcG9uc2UiEgoQR2V0UG9saWN5UmVxdWVzdCKAAQoKS2luZFBvbGljeRImCgRraW5kGAEgASgOMhgud29ya2JlbmNoLnYxLkFjdGlvbktpbmQSEwoLZGVzY3JpcHRpb24YAiABKAkSFwoPYXBwcm92ZXJfZ3JvdXBzGAMgAygJEhwKFHJlcXVlc3Rlcl9tYXlfZGVjaWRlGAQgASgIIjwKEUdldFBvbGljeVJlc3BvbnNlEicKBWtpbmRzGAEgAygLMhgud29ya2JlbmNoLnYxLktpbmRQb2xpY3kqmgIKCkFjdGlvbktpbmQSGwoXQUNUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIYChRBQ1RJT05fS0lORF9PUkRJTkFSWRABEiEKHUFDVElPTl9LSU5EX1BST0RVQ1RJT05fREVQTE9ZEAISGgoWQUNUSU9OX0tJTkRfSUFNX0NIQU5HRRADEh0KGUFDVElPTl9LSU5EX0RBVEFfREVMRVRJT04QBBIZChVBQ1RJT05fS0lORF9ORVdfU1BFTkQQBRIfChtBQ1RJT05fS0lORF9MSUJSQVJZX1BVQkxJU0gQBhIaChZBQ1RJT05fS0lORF9CT1RfQ0hBTkdFEAcSHwobQUNUSU9OX0tJTkRfV09SS0ZMT1dfQ0hBTkdFEAgqpAEKDUFwcHJvdmFsU3RhdGUSHgoaQVBQUk9WQUxfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZBUFBST1ZBTF9TVEFURV9QRU5ESU5HEAESGwoXQVBQUk9WQUxfU1RBVEVfQVBQUk9WRUQQAhIbChdBUFBST1ZBTF9TVEFURV9SRUpFQ1RFRBADEh0KGUFQUFJPVkFMX1NUQVRFX1NVUEVSU0VERUQQBCqEAQoNUmVtZW1iZXJTY29wZRIeChpSRU1FTUJFUl9TQ09QRV9VTlNQRUNJRklFRBAAEhcKE1JFTUVNQkVSX1NDT1BFX09OQ0UQARIfChtSRU1FTUJFUl9TQ09QRV9DT05WRVJTQVRJT04QAhIZChVSRU1FTUJFUl9TQ09QRV9BTFdBWVMQAyp7CglJbmJveFZpZXcSGgoWSU5CT1hfVklFV19VTlNQRUNJRklFRBAAEhgKFElOQk9YX1ZJRVdfVE9fREVDSURFEAESGgoWSU5CT1hfVklFV19NWV9SRVFVRVNUUxACEhwKGElOQk9YX1ZJRVdfREVDSURFRF9CWV9NRRADMucFCg9BcHByb3ZhbFNlcnZpY2USTAoJTGlzdEluYm94Eh4ud29ya2JlbmNoLnYxLkxpc3RJbmJveFJlcXVlc3QaHy53b3JrYmVuY2gudjEuTGlzdEluYm94UmVzcG9uc2USUgoLR2V0QXBwcm92YWwSIC53b3JrYmVuY2gudjEuR2V0QXBwcm92YWxSZXF1ZXN0GiEud29ya2JlbmNoLnYxLkdldEFwcHJvdmFsUmVzcG9uc2USbQoUTGlzdFNlc3Npb25BcHByb3ZhbHMSKS53b3JrYmVuY2gudjEuTGlzdFNlc3Npb25BcHByb3ZhbHNSZXF1ZXN0Gioud29ya2JlbmNoLnYxLkxpc3RTZXNzaW9uQXBwcm92YWxzUmVzcG9uc2USQwoGRGVjaWRlEhsud29ya2JlbmNoLnYxLkRlY2lkZVJlcXVlc3QaHC53b3JrYmVuY2gudjEuRGVjaWRlUmVzcG9uc2USSQoIUmVhc3NpZ24SHS53b3JrYmVuY2gudjEuUmVhc3NpZ25SZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLlJlYXNzaWduUmVzcG9uc2UScAoVTGlzdFJlbWVtYmVyZWRBbnN3ZXJzEioud29ya2JlbmNoLnYxLkxpc3RSZW1lbWJlcmVkQW5zd2Vyc1JlcXVlc3QaKy53b3JrYmVuY2gudjEuTGlzdFJlbWVtYmVyZWRBbnN3ZXJzUmVzcG9uc2UScwoWRm9yZ2V0UmVtZW1iZXJlZEFuc3dlchIrLndvcmtiZW5jaC52MS5Gb3JnZXRSZW1lbWJlcmVkQW5zd2VyUmVxdWVzdBosLndvcmtiZW5jaC52MS5Gb3JnZXRSZW1lbWJlcmVkQW5zd2VyUmVzcG9uc2USTAoJR2V0UG9saWN5Eh4ud29ya2JlbmNoLnYxLkdldFBvbGljeVJlcXVlc3QaHy53b3JrYmVuY2gudjEuR2V0UG9saWN5UmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chx3b3JrYmVuY2gvdjEvYXBwcm92YWxzLnByb3RvEgx3b3JrYmVuY2gudjEiKgoKUmV2aWV3UmlzaxIMCgRydWxlGAEgASgJEg4KBnJlYXNvbhgCIAEoCSLYAQoOQXBwcm92YWxSZXZpZXcSKgoGc3RhdHVzGAEgASgOMhoud29ya2JlbmNoLnYxLlJldmlld1N0YXR1cxIPCgdjcmV3X2lkGAIgASgJEhAKCGJvdF9uYW1lGAMgASgJEgwKBHJ1bGUYBCABKAkSJwoFcmlza3MYBSADKAsyGC53b3JrYmVuY2gudjEuUmV2aWV3UmlzaxIPCgdyZWFzb25zGAYgASgJEi8KC3Jldmlld2VkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJ+ChBBcHByb3ZhbFJldmVyc2FsEikKC3JldmVyc2VkX2J5GAEgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIvCgtyZXZlcnNlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVhc29uGAMgASgJIoQBCghUb29sQ2FsbBIKCgJpZBgBIAEoCRIPCgdjYWxsX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSJQoEYXJncxgEIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJgoEa2luZBgFIAEoDjIYLndvcmtiZW5jaC52MS5BY3Rpb25LaW5kIp0FCghBcHByb3ZhbBIKCgJpZBgBIAEoCRIqCgVzdGF0ZRgCIAEoDjIbLndvcmtiZW5jaC52MS5BcHByb3ZhbFN0YXRlEhIKCnNlc3Npb25faWQYAyABKAkSDwoHdGFza19pZBgEIAEoCRINCgVhZ2VudBgFIAEoCRInCglyZXF1ZXN0ZXIYBiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEiUKBWNhbGxzGAcgAygLMhYud29ya2JlbmNoLnYxLlRvb2xDYWxsEiYKBGtpbmQYCCABKA4yGC53b3JrYmVuY2gudjEuQWN0aW9uS2luZBIMCgRoaW50GAkgASgJEhcKD2FwcHJvdmVyX2dyb3VwcxgKIAMoCRInCglhcHByb3ZlcnMYCyADKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEhwKFHJlcXVlc3Rlcl9tYXlfZGVjaWRlGAwgASgIEigKCmRlY2lkZWRfYnkYDSABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEg4KBnJlYXNvbhgOIAEoCRIuCgpjcmVhdGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpkZWNpZGVkX2F0GBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIZChFjYWxsZXJfbWF5X2RlY2lkZRgRIAEoCBIOCgZhcHBfaWQYEiABKAkSLAoGcmV2aWV3GBMgASgLMhwud29ya2JlbmNoLnYxLkFwcHJvdmFsUmV2aWV3EjAKCHJldmVyc2FsGBQgASgLMh4ud29ya2JlbmNoLnYxLkFwcHJvdmFsUmV2ZXJzYWwSGgoSY2FsbGVyX21heV9yZXZlcnNlGBUgASgIImIKEExpc3RJbmJveFJlcXVlc3QSJQoEdmlldxgBIAEoDjIXLndvcmtiZW5jaC52MS5JbmJveFZpZXcSJwoEcGFnZRgCIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJoChFMaXN0SW5ib3hSZXNwb25zZRIpCglhcHByb3ZhbHMYASADKAsyFi53b3JrYmVuY2gudjEuQXBwcm92YWwSKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiIAoSR2V0QXBwcm92YWxSZXF1ZXN0EgoKAmlkGAEgASgJIj8KE0dldEFwcHJvdmFsUmVzcG9uc2USKAoIYXBwcm92YWwYASABKAsyFi53b3JrYmVuY2gudjEuQXBwcm92YWwiMQobTGlzdFNlc3Npb25BcHByb3ZhbHNSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkiSQocTGlzdFNlc3Npb25BcHByb3ZhbHNSZXNwb25zZRIpCglhcHByb3ZhbHMYASADKAsyFi53b3JrYmVuY2gudjEuQXBwcm92YWwiPAoMQ2FsbERlY2lzaW9uEgoKAmlkGAEgASgJEhAKCGFwcHJvdmVkGAIgASgIEg4KBnJlYXNvbhgDIAEoCSKgAQoNRGVjaWRlUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCRIpCgVjYWxscxgCIAMoCzIaLndvcmtiZW5jaC52MS5DYWxsRGVjaXNpb24SEAoIYXBwcm92ZWQYAyABKAgSDgoGcmVhc29uGAQgASgJEi0KCHJlbWVtYmVyGAUgASgOMhsud29ya2JlbmNoLnYxLlJlbWVtYmVyU2NvcGUiOgoORGVjaWRlUmVzcG9uc2USKAoIYXBwcm92YWwYASABKAsyFi53b3JrYmVuY2gudjEuQXBwcm92YWwiRgoPUmVhc3NpZ25SZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJEhAKCGFzc2lnbmVlGAIgASgJEgwKBG5vdGUYAyABKAkiPAoQUmVhc3NpZ25SZXNwb25zZRIoCghhcHByb3ZhbBgBIAEoCzIWLndvcmtiZW5jaC52MS5BcHByb3ZhbCLCAQoQUmVtZW1iZXJlZEFuc3dlchIKCgJpZBgBIAEoCRIqCgVzY29wZRgCIAEoDjIbLndvcmtiZW5jaC52MS5SZW1lbWJlclNjb3BlEhEKCXRvb2xfbmFtZRgDIAEoCRINCgVhZ2VudBgEIAEoCRISCgpzZXNzaW9uX2lkGAUgASgJEhAKCGFwcHJvdmVkGAYgASgIEi4KCmNyZWF0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIh4KHExpc3RSZW1lbWJlcmVkQW5zd2Vyc1JlcXVlc3QiUAodTGlzdFJlbWVtYmVyZWRBbnN3ZXJzUmVzcG9uc2USLwoHYW5zd2VycxgBIAMoCzIeLndvcmtiZW5jaC52MS5SZW1lbWJlcmVkQW5zd2VyIisKHUZvcmdldFJlbWVtYmVyZWRBbnN3ZXJSZXF1ZXN0EgoKAmlkGAEgASgJIiAKHkZvcmdldFJlbWVtYmVyZWRBbnN3ZXJSZXNwb25zZSISChBHZXRQb2xpY3lSZXF1ZXN0IoABCgpLaW5kUG9saWN5EiYKBGtpbmQYASABKA4yGC53b3JrYmVuY2gudjEuQWN0aW9uS2luZBITCgtkZXNjcmlwdGlvbhgCIAEoCRIXCg9hcHByb3Zlcl9ncm91cHMYAyADKAkSHAoUcmVxdWVzdGVyX21heV9kZWNpZGUYBCABKAgiPAoRR2V0UG9saWN5UmVzcG9uc2USJwoFa2luZHMYASADKAsyGC53b3JrYmVuY2gudjEuS2luZFBvbGljeSI1Cg5SZXZlcnNlUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiOwoPUmV2ZXJzZVJlc3BvbnNlEigKCGFwcHJvdmFsGAEgASgLMhYud29ya2JlbmNoLnYxLkFwcHJvdmFsKvwCCgpBY3Rpb25LaW5kEhsKF0FDVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUQUNUSU9OX0tJTkRfT1JESU5BUlkQARIhCh1BQ1RJT05fS0lORF9QUk9EVUNUSU9OX0RFUExPWRACEhoKFkFDVElPTl9LSU5EX0lBTV9DSEFOR0UQAxIdChlBQ1RJT05fS0lORF9EQVRBX0RFTEVUSU9OEAQSGQoVQUNUSU9OX0tJTkRfTkVXX1NQRU5EEAUSHwobQUNUSU9OX0tJTkRfTElCUkFSWV9QVUJMSVNIEAYSGgoWQUNUSU9OX0tJTkRfQk9UX0NIQU5HRRAHEh8KG0FDVElPTl9LSU5EX1dPUktGTE9XX0NIQU5HRRAIEhwKGEFDVElPTl9LSU5EX0RBVEFfU0hBUklORxAJEiAKHEFDVElPTl9LSU5EX0NPTk5FQ1RPUl9ERVBMT1kQChIgChxBQ1RJT05fS0lORF9XT1JLRkxPV19QVUJMSVNIEAsqgwEKDFJldmlld1N0YXR1cxIdChlSRVZJRVdfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGwoXUkVWSUVXX1NUQVRVU19SRVZJRVdJTkcQARIaChZSRVZJRVdfU1RBVFVTX0FQUFJPVkVEEAISGwoXUkVWSUVXX1NUQVRVU19FU0NBTEFURUQQAyqkAQoNQXBwcm92YWxTdGF0ZRIeChpBUFBST1ZBTF9TVEFURV9VTlNQRUNJRklFRBAAEhoKFkFQUFJPVkFMX1NUQVRFX1BFTkRJTkcQARIbChdBUFBST1ZBTF9TVEFURV9BUFBST1ZFRBACEhsKF0FQUFJPVkFMX1NUQVRFX1JFSkVDVEVEEAMSHQoZQVBQUk9WQUxfU1RBVEVfU1VQRVJTRURFRBAEKoQBCg1SZW1lbWJlclNjb3BlEh4KGlJFTUVNQkVSX1NDT1BFX1VOU1BFQ0lGSUVEEAASFwoTUkVNRU1CRVJfU0NPUEVfT05DRRABEh8KG1JFTUVNQkVSX1NDT1BFX0NPTlZFUlNBVElPThACEhkKFVJFTUVNQkVSX1NDT1BFX0FMV0FZUxADKnsKCUluYm94VmlldxIaChZJTkJPWF9WSUVXX1VOU1BFQ0lGSUVEEAASGAoUSU5CT1hfVklFV19UT19ERUNJREUQARIaChZJTkJPWF9WSUVXX01ZX1JFUVVFU1RTEAISHAoYSU5CT1hfVklFV19ERUNJREVEX0JZX01FEAMyrwYKD0FwcHJvdmFsU2VydmljZRJMCglMaXN0SW5ib3gSHi53b3JrYmVuY2gudjEuTGlzdEluYm94UmVxdWVzdBofLndvcmtiZW5jaC52MS5MaXN0SW5ib3hSZXNwb25zZRJSCgtHZXRBcHByb3ZhbBIgLndvcmtiZW5jaC52MS5HZXRBcHByb3ZhbFJlcXVlc3QaIS53b3JrYmVuY2gudjEuR2V0QXBwcm92YWxSZXNwb25zZRJtChRMaXN0U2Vzc2lvbkFwcHJvdmFscxIpLndvcmtiZW5jaC52MS5MaXN0U2Vzc2lvbkFwcHJvdmFsc1JlcXVlc3QaKi53b3JrYmVuY2gudjEuTGlzdFNlc3Npb25BcHByb3ZhbHNSZXNwb25zZRJDCgZEZWNpZGUSGy53b3JrYmVuY2gudjEuRGVjaWRlUmVxdWVzdBocLndvcmtiZW5jaC52MS5EZWNpZGVSZXNwb25zZRJJCghSZWFzc2lnbhIdLndvcmtiZW5jaC52MS5SZWFzc2lnblJlcXVlc3QaHi53b3JrYmVuY2gudjEuUmVhc3NpZ25SZXNwb25zZRJwChVMaXN0UmVtZW1iZXJlZEFuc3dlcnMSKi53b3JrYmVuY2gudjEuTGlzdFJlbWVtYmVyZWRBbnN3ZXJzUmVxdWVzdBorLndvcmtiZW5jaC52MS5MaXN0UmVtZW1iZXJlZEFuc3dlcnNSZXNwb25zZRJzChZGb3JnZXRSZW1lbWJlcmVkQW5zd2VyEisud29ya2JlbmNoLnYxLkZvcmdldFJlbWVtYmVyZWRBbnN3ZXJSZXF1ZXN0Giwud29ya2JlbmNoLnYxLkZvcmdldFJlbWVtYmVyZWRBbnN3ZXJSZXNwb25zZRJMCglHZXRQb2xpY3kSHi53b3JrYmVuY2gudjEuR2V0UG9saWN5UmVxdWVzdBofLndvcmtiZW5jaC52MS5HZXRQb2xpY3lSZXNwb25zZRJGCgdSZXZlcnNlEhwud29ya2JlbmNoLnYxLlJldmVyc2VSZXF1ZXN0Gh0ud29ya2JlbmNoLnYxLlJldmVyc2VSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common]);
+
+/**
+ * ReviewRisk is one review rule that made a request risky.
+ *
+ * @generated from message workbench.v1.ReviewRisk
+ */
+export type ReviewRisk = Message<"workbench.v1.ReviewRisk"> & {
+  /**
+   * new_data_source, costs_money, outside_crew or facts_missing.
+   *
+   * @generated from field: string rule = 1;
+   */
+  rule: string;
+
+  /**
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message workbench.v1.ReviewRisk.
+ * Use `create(ReviewRiskSchema)` to create a new message.
+ */
+export const ReviewRiskSchema: GenMessage<ReviewRisk> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_approvals, 0);
+
+/**
+ * ApprovalReview is the approval reviewer bot's part in an approval: what
+ * it decided, by which rule, and why.
+ *
+ * @generated from message workbench.v1.ApprovalReview
+ */
+export type ApprovalReview = Message<"workbench.v1.ApprovalReview"> & {
+  /**
+   * @generated from field: workbench.v1.ReviewStatus status = 1;
+   */
+  status: ReviewStatus;
+
+  /**
+   * @generated from field: string crew_id = 2;
+   */
+  crewId: string;
+
+  /**
+   * The bot, by name; empty when none could start.
+   *
+   * @generated from field: string bot_name = 3;
+   */
+  botName: string;
+
+  /**
+   * The rule that made the request routine or risky: routine,
+   * new_data_source, costs_money, outside_crew, facts_missing,
+   * bot_escalated or no_reviewer.
+   *
+   * @generated from field: string rule = 4;
+   */
+  rule: string;
+
+  /**
+   * @generated from field: repeated workbench.v1.ReviewRisk risks = 5;
+   */
+  risks: ReviewRisk[];
+
+  /**
+   * The bot's reasons, or Workbench's when no bot decided.
+   *
+   * @generated from field: string reasons = 6;
+   */
+  reasons: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp reviewed_at = 7;
+   */
+  reviewedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ApprovalReview.
+ * Use `create(ApprovalReviewSchema)` to create a new message.
+ */
+export const ApprovalReviewSchema: GenMessage<ApprovalReview> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_approvals, 1);
+
+/**
+ * ApprovalReversal is a maintainer undoing the bot's approval.
+ *
+ * @generated from message workbench.v1.ApprovalReversal
+ */
+export type ApprovalReversal = Message<"workbench.v1.ApprovalReversal"> & {
+  /**
+   * @generated from field: workbench.v1.Person reversed_by = 1;
+   */
+  reversedBy?: Person | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp reversed_at = 2;
+   */
+  reversedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message workbench.v1.ApprovalReversal.
+ * Use `create(ApprovalReversalSchema)` to create a new message.
+ */
+export const ApprovalReversalSchema: GenMessage<ApprovalReversal> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_approvals, 2);
 
 /**
  * @generated from message workbench.v1.ToolCall
@@ -53,7 +166,7 @@ export type ToolCall = Message<"workbench.v1.ToolCall"> & {
  * Use `create(ToolCallSchema)` to create a new message.
  */
 export const ToolCallSchema: GenMessage<ToolCall> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 0);
+  messageDesc(file_workbench_v1_approvals, 3);
 
 /**
  * @generated from message workbench.v1.Approval
@@ -160,6 +273,27 @@ export type Approval = Message<"workbench.v1.Approval"> & {
    * @generated from field: string app_id = 18;
    */
   appId: string;
+
+  /**
+   * Set for the kinds the approval reviewer bot reviews.
+   *
+   * @generated from field: workbench.v1.ApprovalReview review = 19;
+   */
+  review?: ApprovalReview | undefined;
+
+  /**
+   * Set when a maintainer reversed the bot's approval.
+   *
+   * @generated from field: workbench.v1.ApprovalReversal reversal = 20;
+   */
+  reversal?: ApprovalReversal | undefined;
+
+  /**
+   * Whether the caller may reverse this approval.
+   *
+   * @generated from field: bool caller_may_reverse = 21;
+   */
+  callerMayReverse: boolean;
 };
 
 /**
@@ -167,7 +301,7 @@ export type Approval = Message<"workbench.v1.Approval"> & {
  * Use `create(ApprovalSchema)` to create a new message.
  */
 export const ApprovalSchema: GenMessage<Approval> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 1);
+  messageDesc(file_workbench_v1_approvals, 4);
 
 /**
  * @generated from message workbench.v1.ListInboxRequest
@@ -189,7 +323,7 @@ export type ListInboxRequest = Message<"workbench.v1.ListInboxRequest"> & {
  * Use `create(ListInboxRequestSchema)` to create a new message.
  */
 export const ListInboxRequestSchema: GenMessage<ListInboxRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 2);
+  messageDesc(file_workbench_v1_approvals, 5);
 
 /**
  * @generated from message workbench.v1.ListInboxResponse
@@ -211,7 +345,7 @@ export type ListInboxResponse = Message<"workbench.v1.ListInboxResponse"> & {
  * Use `create(ListInboxResponseSchema)` to create a new message.
  */
 export const ListInboxResponseSchema: GenMessage<ListInboxResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 3);
+  messageDesc(file_workbench_v1_approvals, 6);
 
 /**
  * @generated from message workbench.v1.GetApprovalRequest
@@ -228,7 +362,7 @@ export type GetApprovalRequest = Message<"workbench.v1.GetApprovalRequest"> & {
  * Use `create(GetApprovalRequestSchema)` to create a new message.
  */
 export const GetApprovalRequestSchema: GenMessage<GetApprovalRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 4);
+  messageDesc(file_workbench_v1_approvals, 7);
 
 /**
  * @generated from message workbench.v1.GetApprovalResponse
@@ -245,7 +379,7 @@ export type GetApprovalResponse = Message<"workbench.v1.GetApprovalResponse"> & 
  * Use `create(GetApprovalResponseSchema)` to create a new message.
  */
 export const GetApprovalResponseSchema: GenMessage<GetApprovalResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 5);
+  messageDesc(file_workbench_v1_approvals, 8);
 
 /**
  * @generated from message workbench.v1.ListSessionApprovalsRequest
@@ -262,7 +396,7 @@ export type ListSessionApprovalsRequest = Message<"workbench.v1.ListSessionAppro
  * Use `create(ListSessionApprovalsRequestSchema)` to create a new message.
  */
 export const ListSessionApprovalsRequestSchema: GenMessage<ListSessionApprovalsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 6);
+  messageDesc(file_workbench_v1_approvals, 9);
 
 /**
  * @generated from message workbench.v1.ListSessionApprovalsResponse
@@ -279,7 +413,7 @@ export type ListSessionApprovalsResponse = Message<"workbench.v1.ListSessionAppr
  * Use `create(ListSessionApprovalsResponseSchema)` to create a new message.
  */
 export const ListSessionApprovalsResponseSchema: GenMessage<ListSessionApprovalsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 7);
+  messageDesc(file_workbench_v1_approvals, 10);
 
 /**
  * @generated from message workbench.v1.CallDecision
@@ -306,7 +440,7 @@ export type CallDecision = Message<"workbench.v1.CallDecision"> & {
  * Use `create(CallDecisionSchema)` to create a new message.
  */
 export const CallDecisionSchema: GenMessage<CallDecision> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 8);
+  messageDesc(file_workbench_v1_approvals, 11);
 
 /**
  * @generated from message workbench.v1.DecideRequest
@@ -345,7 +479,7 @@ export type DecideRequest = Message<"workbench.v1.DecideRequest"> & {
  * Use `create(DecideRequestSchema)` to create a new message.
  */
 export const DecideRequestSchema: GenMessage<DecideRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 9);
+  messageDesc(file_workbench_v1_approvals, 12);
 
 /**
  * @generated from message workbench.v1.DecideResponse
@@ -362,7 +496,7 @@ export type DecideResponse = Message<"workbench.v1.DecideResponse"> & {
  * Use `create(DecideResponseSchema)` to create a new message.
  */
 export const DecideResponseSchema: GenMessage<DecideResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 10);
+  messageDesc(file_workbench_v1_approvals, 13);
 
 /**
  * @generated from message workbench.v1.ReassignRequest
@@ -391,7 +525,7 @@ export type ReassignRequest = Message<"workbench.v1.ReassignRequest"> & {
  * Use `create(ReassignRequestSchema)` to create a new message.
  */
 export const ReassignRequestSchema: GenMessage<ReassignRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 11);
+  messageDesc(file_workbench_v1_approvals, 14);
 
 /**
  * @generated from message workbench.v1.ReassignResponse
@@ -408,7 +542,7 @@ export type ReassignResponse = Message<"workbench.v1.ReassignResponse"> & {
  * Use `create(ReassignResponseSchema)` to create a new message.
  */
 export const ReassignResponseSchema: GenMessage<ReassignResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 12);
+  messageDesc(file_workbench_v1_approvals, 15);
 
 /**
  * @generated from message workbench.v1.RememberedAnswer
@@ -455,7 +589,7 @@ export type RememberedAnswer = Message<"workbench.v1.RememberedAnswer"> & {
  * Use `create(RememberedAnswerSchema)` to create a new message.
  */
 export const RememberedAnswerSchema: GenMessage<RememberedAnswer> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 13);
+  messageDesc(file_workbench_v1_approvals, 16);
 
 /**
  * @generated from message workbench.v1.ListRememberedAnswersRequest
@@ -468,7 +602,7 @@ export type ListRememberedAnswersRequest = Message<"workbench.v1.ListRememberedA
  * Use `create(ListRememberedAnswersRequestSchema)` to create a new message.
  */
 export const ListRememberedAnswersRequestSchema: GenMessage<ListRememberedAnswersRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 14);
+  messageDesc(file_workbench_v1_approvals, 17);
 
 /**
  * @generated from message workbench.v1.ListRememberedAnswersResponse
@@ -485,7 +619,7 @@ export type ListRememberedAnswersResponse = Message<"workbench.v1.ListRemembered
  * Use `create(ListRememberedAnswersResponseSchema)` to create a new message.
  */
 export const ListRememberedAnswersResponseSchema: GenMessage<ListRememberedAnswersResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 15);
+  messageDesc(file_workbench_v1_approvals, 18);
 
 /**
  * @generated from message workbench.v1.ForgetRememberedAnswerRequest
@@ -502,7 +636,7 @@ export type ForgetRememberedAnswerRequest = Message<"workbench.v1.ForgetRemember
  * Use `create(ForgetRememberedAnswerRequestSchema)` to create a new message.
  */
 export const ForgetRememberedAnswerRequestSchema: GenMessage<ForgetRememberedAnswerRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 16);
+  messageDesc(file_workbench_v1_approvals, 19);
 
 /**
  * @generated from message workbench.v1.ForgetRememberedAnswerResponse
@@ -515,7 +649,7 @@ export type ForgetRememberedAnswerResponse = Message<"workbench.v1.ForgetRemembe
  * Use `create(ForgetRememberedAnswerResponseSchema)` to create a new message.
  */
 export const ForgetRememberedAnswerResponseSchema: GenMessage<ForgetRememberedAnswerResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 17);
+  messageDesc(file_workbench_v1_approvals, 20);
 
 /**
  * @generated from message workbench.v1.GetPolicyRequest
@@ -528,7 +662,7 @@ export type GetPolicyRequest = Message<"workbench.v1.GetPolicyRequest"> & {
  * Use `create(GetPolicyRequestSchema)` to create a new message.
  */
 export const GetPolicyRequestSchema: GenMessage<GetPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 18);
+  messageDesc(file_workbench_v1_approvals, 21);
 
 /**
  * @generated from message workbench.v1.KindPolicy
@@ -560,7 +694,7 @@ export type KindPolicy = Message<"workbench.v1.KindPolicy"> & {
  * Use `create(KindPolicySchema)` to create a new message.
  */
 export const KindPolicySchema: GenMessage<KindPolicy> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 19);
+  messageDesc(file_workbench_v1_approvals, 22);
 
 /**
  * @generated from message workbench.v1.GetPolicyResponse
@@ -577,7 +711,48 @@ export type GetPolicyResponse = Message<"workbench.v1.GetPolicyResponse"> & {
  * Use `create(GetPolicyResponseSchema)` to create a new message.
  */
 export const GetPolicyResponseSchema: GenMessage<GetPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_approvals, 20);
+  messageDesc(file_workbench_v1_approvals, 23);
+
+/**
+ * @generated from message workbench.v1.ReverseRequest
+ */
+export type ReverseRequest = Message<"workbench.v1.ReverseRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+
+  /**
+   * Why; the requester is told.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message workbench.v1.ReverseRequest.
+ * Use `create(ReverseRequestSchema)` to create a new message.
+ */
+export const ReverseRequestSchema: GenMessage<ReverseRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_approvals, 24);
+
+/**
+ * @generated from message workbench.v1.ReverseResponse
+ */
+export type ReverseResponse = Message<"workbench.v1.ReverseResponse"> & {
+  /**
+   * @generated from field: workbench.v1.Approval approval = 1;
+   */
+  approval?: Approval | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ReverseResponse.
+ * Use `create(ReverseResponseSchema)` to create a new message.
+ */
+export const ReverseResponseSchema: GenMessage<ReverseResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_approvals, 25);
 
 /**
  * ActionKind classifies a pending tool call. The non-ordinary kinds always ask.
@@ -635,6 +810,28 @@ export enum ActionKind {
    * @generated from enum value: ACTION_KIND_WORKFLOW_CHANGE = 8;
    */
   WORKFLOW_CHANGE = 8,
+
+  /**
+   * The three kinds the crew's approval reviewer bot reviews first (P3.10).
+   * Sharing a report or its data beyond the person who made it.
+   *
+   * @generated from enum value: ACTION_KIND_DATA_SHARING = 9;
+   */
+  DATA_SHARING = 9,
+
+  /**
+   * Deploying a connector (an MCP server) into a crew.
+   *
+   * @generated from enum value: ACTION_KIND_CONNECTOR_DEPLOY = 10;
+   */
+  CONNECTOR_DEPLOY = 10,
+
+  /**
+   * Publishing a maker's workflow so that it runs.
+   *
+   * @generated from enum value: ACTION_KIND_WORKFLOW_PUBLISH = 11;
+   */
+  WORKFLOW_PUBLISH = 11,
 }
 
 /**
@@ -642,6 +839,45 @@ export enum ActionKind {
  */
 export const ActionKindSchema: GenEnum<ActionKind> = /*@__PURE__*/
   enumDesc(file_workbench_v1_approvals, 0);
+
+/**
+ * ReviewStatus is where the approval reviewer bot is with a request.
+ *
+ * @generated from enum workbench.v1.ReviewStatus
+ */
+export enum ReviewStatus {
+  /**
+   * @generated from enum value: REVIEW_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The bot has it; no person has been asked yet.
+   *
+   * @generated from enum value: REVIEW_STATUS_REVIEWING = 1;
+   */
+  REVIEWING = 1,
+
+  /**
+   * The bot approved it as routine.
+   *
+   * @generated from enum value: REVIEW_STATUS_APPROVED = 2;
+   */
+  APPROVED = 2,
+
+  /**
+   * It went to a crew maintainer who isn't the requester.
+   *
+   * @generated from enum value: REVIEW_STATUS_ESCALATED = 3;
+   */
+  ESCALATED = 3,
+}
+
+/**
+ * Describes the enum workbench.v1.ReviewStatus.
+ */
+export const ReviewStatusSchema: GenEnum<ReviewStatus> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_approvals, 1);
 
 /**
  * @generated from enum workbench.v1.ApprovalState
@@ -679,7 +915,7 @@ export enum ApprovalState {
  * Describes the enum workbench.v1.ApprovalState.
  */
 export const ApprovalStateSchema: GenEnum<ApprovalState> = /*@__PURE__*/
-  enumDesc(file_workbench_v1_approvals, 1);
+  enumDesc(file_workbench_v1_approvals, 2);
 
 /**
  * RememberScope says how long an answer applies to identical later calls.
@@ -713,7 +949,7 @@ export enum RememberScope {
  * Describes the enum workbench.v1.RememberScope.
  */
 export const RememberScopeSchema: GenEnum<RememberScope> = /*@__PURE__*/
-  enumDesc(file_workbench_v1_approvals, 2);
+  enumDesc(file_workbench_v1_approvals, 3);
 
 /**
  * @generated from enum workbench.v1.InboxView
@@ -750,7 +986,7 @@ export enum InboxView {
  * Describes the enum workbench.v1.InboxView.
  */
 export const InboxViewSchema: GenEnum<InboxView> = /*@__PURE__*/
-  enumDesc(file_workbench_v1_approvals, 3);
+  enumDesc(file_workbench_v1_approvals, 4);
 
 /**
  * ApprovalService is the one place approval rules live. Every surface draws
@@ -832,6 +1068,17 @@ export const ApprovalService: GenService<{
     methodKind: "unary";
     input: typeof GetPolicyRequestSchema;
     output: typeof GetPolicyResponseSchema;
+  },
+  /**
+   * Reverse undoes an approval the crew's approval reviewer bot gave
+   * (P3.10). A crew maintainer who isn't the requester may.
+   *
+   * @generated from rpc workbench.v1.ApprovalService.Reverse
+   */
+  reverse: {
+    methodKind: "unary";
+    input: typeof ReverseRequestSchema;
+    output: typeof ReverseResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_approvals, 0);

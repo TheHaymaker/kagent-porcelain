@@ -74,6 +74,7 @@ var seedAutonomy = map[string]string{
 	"triage":                store.AutonomySuggest,
 	"implementer":           store.AutonomyDraft,
 	"docs-writer":           store.AutonomySuggest,
+	"approval-reviewer":     store.AutonomySuggest,
 }
 
 // The seeds are valid bot records, and each bot's kagent template binds

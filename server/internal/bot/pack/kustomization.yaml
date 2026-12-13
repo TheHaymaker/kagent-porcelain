@@ -57,6 +57,7 @@ configMapGenerator:
       - triage.md=prompts/triage.md
       - implementer.md=prompts/implementer.md
       - docs-writer.md=prompts/docs-writer.md
+      - approval-reviewer.md=prompts/approval-reviewer.md
     options:
       # systemPromptFrom names the ConfigMap literally.
       disableNameSuffixHash: true
