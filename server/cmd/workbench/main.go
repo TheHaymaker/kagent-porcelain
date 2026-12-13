@@ -158,7 +158,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if err != nil {
 		return err
 	}
-	authn, err := identity.New(cfg.Identity.Issuers, identity.NewDiscoveryKeySet(ctx, nil), &links{store: db, seen: map[string]time.Time{}}, internalKey)
+	signIns := &links{store: db, seen: map[string]time.Time{}}
+	authn, err := identity.New(cfg.Identity.Issuers, identity.NewDiscoveryKeySet(ctx, nil), signIns, internalKey)
 	if err != nil {
 		return err
 	}
@@ -302,6 +303,18 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			}
 			log.InfoContext(ctx, "seeded the default crews", "crew", res.Crew.Slug, "newCrew", res.NewCrew, "bots", res.Bots, "skipped", res.Skipped)
 		}()
+		// Each person's "My work" crew (P1.25) is made at their first
+		// sign-in, and gets default bots it lacks at later ones.
+		signIns.setSignedIn(func(ctx context.Context, p store.Person) {
+			res, err := server.Missing.MyWork(ctx, p)
+			if err != nil {
+				log.WarnContext(ctx, "seeding a My work crew failed", "person", p.ID, "error", err)
+				return
+			}
+			if res.NewCrew || len(res.Bots) > 0 || len(res.Skipped) > 0 {
+				log.InfoContext(ctx, "seeded a My work crew", "crew", res.Crew.Slug, "newCrew", res.NewCrew, "bots", res.Bots, "skipped", res.Skipped)
+			}
+		})
 	}
 	server.Integrations = integrations
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
@@ -721,11 +734,19 @@ func smtpAuth(addr string) smtp.Auth {
 
 // links adapts the store to the authenticator. Sign-ins are recorded at most
 // once every five minutes per person, so a busy client does not write on
-// every request.
+// every request. Each recorded sign-in also calls signedIn, when set, in
+// the background, so the request does not wait for it.
 type links struct {
-	store *store.Store
-	mu    sync.Mutex
-	seen  map[string]time.Time
+	store    *store.Store
+	mu       sync.Mutex
+	seen     map[string]time.Time
+	signedIn func(context.Context, store.Person)
+}
+
+func (l *links) setSignedIn(f func(context.Context, store.Person)) {
+	l.mu.Lock()
+	l.signedIn = f
+	l.mu.Unlock()
 }
 
 func (l *links) ResolveLink(ctx context.Context, issuer, subject string) (string, error) {
@@ -745,8 +766,18 @@ func (l *links) Seen(ctx context.Context, id, email, name string, groups []strin
 		return
 	}
 	l.seen[id] = time.Now()
+	signedIn := l.signedIn
 	l.mu.Unlock()
-	if err := l.store.UpsertPerson(ctx, store.Person{ID: id, Email: email, DisplayName: name, Groups: groups}); err != nil {
+	p := store.Person{ID: id, Email: email, DisplayName: name, Groups: groups}
+	if err := l.store.UpsertPerson(ctx, p); err != nil {
 		slog.Default().WarnContext(ctx, "record sign-in", "error", err)
+		return
+	}
+	if signedIn != nil {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		go func() {
+			defer cancel()
+			signedIn(ctx, p)
+		}()
 	}
 }

@@ -242,6 +242,8 @@ func (d *drawer) component(id string, depth int) []any {
 		return d.appCard(c)
 	case "PreviewCard":
 		return d.previewCard(c)
+	case "TryItCard":
+		return d.tryItCard(c)
 	case "GoalCard":
 		return d.goalCard(c)
 	case "BoardCard":
@@ -419,6 +421,28 @@ func (d *drawer) previewCard(c obj) []any {
 	if base := d.r.BaseURL; httpsURL(base) && id != "" {
 		items = append(items, obj{"type": "ActionSet", "actions": []any{
 			openURL("Open the app", strings.TrimRight(base, "/")+"/apps/"+url.PathEscape(id))}})
+	}
+	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
+}
+
+// tryItCard lists the phase's "You can try" steps and links to the app in
+// Workbench, where the preview, the checks and Ask for a change are.
+func (d *drawer) tryItCard(c obj) []any {
+	id, _ := c["appId"].(string)
+	items := []any{textBlock(firstNonEmpty(d.s.String(c["title"]), "Ready to try"), "weight", "Bolder")}
+	if steps, _ := c["steps"].([]any); len(steps) > 0 {
+		items = append(items, textBlock("You can try", "isSubtle", true))
+		n := 0
+		for _, s := range steps {
+			if str, _ := s.(string); str != "" && n < 8 {
+				n++
+				items = append(items, textBlock(fmt.Sprintf("%d. %s", n, str)))
+			}
+		}
+	}
+	if base := d.r.BaseURL; httpsURL(base) && id != "" {
+		items = append(items, obj{"type": "ActionSet", "actions": []any{
+			openURL("Try it in Workbench", strings.TrimRight(base, "/")+"/apps/"+url.PathEscape(id))}})
 	}
 	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
 }

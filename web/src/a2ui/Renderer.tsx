@@ -2,7 +2,7 @@
  * Our renderer for the Workbench A2UI catalogue (v0.9.1). It draws exactly the
  * catalogue's components; anything else becomes a quiet fallback. Every string
  * is rendered as text, links must be https, and domain components
- * (ApprovalCard, AppCard, PreviewCard, GoalCard, BoardCard) read their truth from the server, never the agent.
+ * (ApprovalCard, AppCard, PreviewCard, TryItCard, GoalCard, BoardCard) read their truth from the server, never the agent.
  * Table and Chart live in DataViews.tsx.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -22,6 +22,7 @@ import { ChartView, readColumns, readRows, readSeries, TableView } from "./DataV
 import { GoalCardView } from "./GoalCard";
 import { Markdown } from "./markdown";
 import { PreviewCardView } from "./PreviewCard";
+import { TryItCardView } from "./TryItCard";
 import { getAt } from "./pointer";
 import type { SurfaceStore } from "./store";
 import type { A2uiComponent, SurfaceState } from "./types";
@@ -39,6 +40,7 @@ export const CATALOG_COMPONENTS = [
   "DeployPreview",
   "AppCard",
   "PreviewCard",
+  "TryItCard",
   "CostSummary",
   "GoalCard",
   "Table",
@@ -213,6 +215,9 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
       );
     case "CostSummary":
       return <CostSummaryView component={c} />;
+    case "TryItCard":
+      if (typeof c.appId !== "string" || c.appId === "") return <Fallback reason="A try-it card is missing its app." />;
+      return <TryItNode component={c} />;
     case "GoalCard":
       if (typeof c.goalId !== "string" || c.goalId === "") return <Fallback reason="A goal card is missing its goal." />;
       return <GoalCardView goalId={c.goalId} title={resolveString(c.title, dm)} summary={resolveString(c.summary, dm)} />;
@@ -326,6 +331,32 @@ function ButtonView({ component }: { component: A2uiComponent }) {
       </Button>
       {error && <span className="a2-error" role="alert">{error}</span>}
     </span>
+  );
+}
+
+function TryItNode({ component }: { component: A2uiComponent }) {
+  const { surface, sendAction = defaultSendAction } = useSurface();
+  const str = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined);
+  const appId = component.appId as string;
+  const goalId = str(component.goalId);
+  const taskId = str(component.taskId);
+  const steps = Array.isArray(component.steps) ? component.steps.filter((s): s is string => typeof s === "string" && s !== "") : [];
+  return (
+    <TryItCardView
+      appId={appId}
+      goalId={goalId}
+      taskId={taskId}
+      title={resolveString(component.title, surface.dataModel)}
+      steps={steps}
+      onAskForChange={() =>
+        sendAction({
+          surfaceId: surface.surfaceId,
+          name: "ask_for_change",
+          sourceComponentId: component.id,
+          context: { appId, ...(taskId ? { taskId } : {}) },
+        })
+      }
+    />
   );
 }
 
