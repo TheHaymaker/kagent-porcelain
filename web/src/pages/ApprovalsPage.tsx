@@ -9,7 +9,7 @@ import { InboxView, type Approval } from "@/gen/workbench/v1/approvals_pb";
 import { APPROVAL_STATE_LABEL, APPROVAL_STATE_TONE, KIND_LABEL, KIND_TONE, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 
 type TabKey = "decide" | "mine" | "decided";
@@ -68,20 +68,27 @@ export function ApprovalsPage() {
       />
       <div className="split" id="inbox-panel" role="tabpanel" aria-labelledby={`inbox-tab-${tab}`}>
         <div className="split-list">
-          {list.error && <ErrorBanner message={list.error} onRetry={list.reload} />}
-          {list.loading && !list.data && <Skeleton lines={5} />}
-          {list.data && list.data.length === 0 && (
-            <EmptyState icon={<CheckSquare size={22} />} title={EMPTY[tab].title}>
-              {EMPTY[tab].body}
-            </EmptyState>
-          )}
-          <ul className="list">
-            {list.data?.map((a) => (
-              <li key={a.id}>
-                <InboxRow approval={a} selected={a.id === selected} tab={tab} />
-              </li>
-            ))}
-          </ul>
+          <States
+            rpc={list}
+            loading={<Skeleton shape="rows" count={5} label="Loading approvals" />}
+            errorTitle="Approvals didn't load"
+            isEmpty={(items) => items.length === 0}
+            empty={
+              <EmptyState icon={<CheckSquare size={22} />} title={EMPTY[tab].title}>
+                {EMPTY[tab].body}
+              </EmptyState>
+            }
+          >
+            {(items) => (
+              <ul className="list">
+                {items.map((a) => (
+                  <li key={a.id}>
+                    <InboxRow approval={a} selected={a.id === selected} tab={tab} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </States>
         </div>
         <div className="split-detail">
           {selected ? (
