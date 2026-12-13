@@ -245,6 +245,32 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 	return s.syncAgent(ctx, b), nil
 }
 
+// CreatePaused adds a bot that starts paused: made as Create makes it, then
+// moved from draft straight to paused, checked as a resume would check it,
+// so it is never active until a person turns it on. If the move fails the
+// bot stays a draft, which does nothing either.
+func (s *Service) CreatePaused(ctx context.Context, p Person, crewID string, d Definition, reason string) (store.Bot, error) {
+	b, err := s.Create(ctx, p, crewID, d)
+	if err != nil {
+		return b, err
+	}
+	if err := validate(b); err != nil {
+		return b, err
+	}
+	if err := s.checkCeiling(ctx, b); err != nil {
+		return b, err
+	}
+	updated, err := s.Store.SetBotStatus(ctx, b.ID, []string{store.BotDraft}, store.BotPaused)
+	if err != nil {
+		return b, err
+	}
+	updated = s.syncSchedules(ctx, updated, updated.Schedules)
+	s.Audit.Record(ctx, store.AuditEvent{Type: AuditStatusChanged, ActorID: p.ID, Surface: p.Surface,
+		Summary: fmt.Sprintf("Bot %s: %s → %s", b.Name, store.BotDraft, store.BotPaused),
+		Detail:  map[string]any{"bot": b.ID, "from": store.BotDraft, "to": store.BotPaused, "reason": reason}})
+	return s.syncAgent(ctx, updated), nil
+}
+
 // Import creates a bot from an exported definition. It always arrives as a
 // draft owned by the importer: an imported bot starts nothing until someone
 // here reads it and turns it on.
