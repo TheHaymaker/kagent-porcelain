@@ -74,6 +74,7 @@ func main() {
 	addTools := flag.String("add-bot-tools", "", "grant bots tools, and turn handoff on, then exit: "+
 		"<bot id>:<server>:<tool>[,<tool>...][;<bot id>:<server>:<tool>...] or <bot id>:+handoff")
 	setStatus := flag.String("set-bot-status", "", "pause or resume a bot, then exit: <bot id>:<paused|active>[:<reason>]")
+	crewTools := flag.String("add-crew-tools", "", "allow crews more tools, then exit: <crew id>:<server>:<tool>[,<tool>...][;...]")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -91,6 +92,11 @@ func main() {
 	if *setStatus != "" {
 		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
 			return setBotStatus(ctx, kagentPath, wbPath, *setStatus, os.Stdout)
+		}
+	}
+	if *crewTools != "" {
+		runServer = func(ctx context.Context, kagentPath, wbPath string, _ bool) error {
+			return addCrewTools(ctx, kagentPath, wbPath, *crewTools, os.Stdout)
 		}
 	}
 	if err := runServer(ctx, *kagentPath, *wbPath, *check); err != nil {

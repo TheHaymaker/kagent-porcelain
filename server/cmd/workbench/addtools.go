@@ -15,6 +15,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
@@ -116,33 +117,39 @@ func addBotTools(ctx context.Context, kagentPath, wbPath, spec string, out io.Wr
 // the audit recorder, the crew tool checks and the Agents setup. done
 // closes the database.
 func deployBots(ctx context.Context, kagentPath, wbPath string, out io.Writer) (*store.Store, *bot.Service, func(), error) {
+	db, _, bots, done, err := deployServices(ctx, kagentPath, wbPath, out)
+	return db, bots, done, err
+}
+
+// deployServices is deployBots with the crew service too.
+func deployServices(ctx context.Context, kagentPath, wbPath string, out io.Writer) (*store.Store, *crew.Service, *bot.Service, func(), error) {
 	kcfg := &configv1.ControllerConfig{}
 	if err := kconfig.Load(kagentPath, kcfg); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	kconfig.DefaultController(kcfg)
 	kconfig.ResolveControllerPaths(kcfg, kagentPath)
 	cfg, err := config.Load(wbPath)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	log := slog.Default()
 	pool, err := openDB(ctx, kcfg)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	db := store.New(pool)
 	provisioner, _, err := crewProvisioner(cfg.Crews, googleClients(ctx, log))
 	if err != nil {
 		pool.Close()
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	// No kagent sessions: these flags change bot records and start none.
-	_, bots := newCrewsAndBots(cfg, db, audit.StoreRecorder{Store: db, Log: log}, nil, provisioner, log)
+	crews, bots := newCrewsAndBots(cfg, db, audit.StoreRecorder{Store: db, Log: log}, nil, provisioner, log)
 	if bots.Agents == nil {
 		fmt.Fprintln(out, "note: bot Agents are not applied by this server (crews.kubernetes or crews.botAgents is off); the records change only")
 	}
-	return db, bots, pool.Close, nil
+	return db, crews, bots, pool.Close, nil
 }
 
 // applyBotTools makes one bot's change, attributed to the deploy.
