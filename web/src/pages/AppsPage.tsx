@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { AppWindow, ExternalLink, Search } from "lucide-react";
+import { AppWindow, ExternalLink, Plug, Search } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
+import { useAuth } from "@/auth/AuthContext";
 import { EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
+import { LibraryEntryKind, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
+import { VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, Skeleton, States } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 
 export function AppsPage() {
@@ -62,7 +65,66 @@ export function AppsPage() {
           )}
         </States>
       </div>
+      <MyConnectors query={scope === "mine" ? query.trim() : ""} hidden={scope !== "mine"} />
     </div>
+  );
+}
+
+/** The connectors the viewer made (P4.7): Made lists them beside apps, and each opens its Library listing. */
+function MyConnectors({ query, hidden }: { query: string; hidden: boolean }) {
+  const { me } = useAuth();
+  const myId = me?.person?.id ?? "";
+  const list = useRpc(
+    async (signal) => (await api.library.listLibraryEntries({ kind: LibraryEntryKind.MCP_SERVER, query }, { signal })).entries.filter((e) => e.owner?.id === myId),
+    [query, myId],
+  );
+  if (hidden || (!list.error && !list.data?.length)) return null;
+  return (
+    <section aria-labelledby="made-connectors" className="section made-connectors">
+      <h2 id="made-connectors">Connectors</h2>
+      <p className="muted small">Tools you made for agents to reach other systems. Each one's Library listing shows its tests, its secret and who may use it.</p>
+      {list.error ? (
+        <ErrorBanner message={list.error} onRetry={list.reload} />
+      ) : (
+        <ul className="card-grid">
+          {list.data?.map((e) => (
+            <li key={e.id}>
+              <ConnectorTile entry={e} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ConnectorTile({ entry }: { entry: LibraryEntry }) {
+  const latest = entry.latestPublished;
+  return (
+    <article className="card app-tile">
+      <div className="app-tile-head">
+        <span className={`app-icon kind-icon kind-${entry.kind}`} aria-hidden>
+          <Plug size={18} />
+        </span>
+        <div className="app-tile-title">
+          <h3>
+            <Link to={`/library/${entry.id}`} className="stretched">
+              {entry.name}
+            </Link>
+          </h3>
+          <span className="muted small">Connector · updated {relativeTime(entry.updatedAt)}</span>
+        </div>
+        {latest ? (
+          <Badge tone={VERSION_STATUS_TONE[latest.status]}>
+            {VERSION_STATUS_LABEL[latest.status]} {latest.semver}
+          </Badge>
+        ) : (
+          <Badge>Not published yet</Badge>
+        )}
+      </div>
+      {entry.description && <p className="app-tile-desc">{entry.description}</p>}
+      <p className="muted small">For: {whoMayUse(entry.scope).label}</p>
+    </article>
   );
 }
 

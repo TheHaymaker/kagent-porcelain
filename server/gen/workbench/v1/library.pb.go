@@ -247,6 +247,61 @@ func (LibraryInstallStatus) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_library_proto_rawDescGZIP(), []int{3}
 }
 
+// How a test call to one tool went.
+type LibraryToolCheckOutcome int32
+
+const (
+	LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED LibraryToolCheckOutcome = 0
+	LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_PASSED      LibraryToolCheckOutcome = 1
+	LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_FAILED      LibraryToolCheckOutcome = 2
+	// The other system refused the connector's secret: it expired, was
+	// revoked or was never right. The listing offers Reconnect.
+	LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED LibraryToolCheckOutcome = 3
+)
+
+// Enum value maps for LibraryToolCheckOutcome.
+var (
+	LibraryToolCheckOutcome_name = map[int32]string{
+		0: "LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED",
+		1: "LIBRARY_TOOL_CHECK_OUTCOME_PASSED",
+		2: "LIBRARY_TOOL_CHECK_OUTCOME_FAILED",
+		3: "LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED",
+	}
+	LibraryToolCheckOutcome_value = map[string]int32{
+		"LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED":     0,
+		"LIBRARY_TOOL_CHECK_OUTCOME_PASSED":          1,
+		"LIBRARY_TOOL_CHECK_OUTCOME_FAILED":          2,
+		"LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED": 3,
+	}
+)
+
+func (x LibraryToolCheckOutcome) Enum() *LibraryToolCheckOutcome {
+	p := new(LibraryToolCheckOutcome)
+	*p = x
+	return p
+}
+
+func (x LibraryToolCheckOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LibraryToolCheckOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_library_proto_enumTypes[4].Descriptor()
+}
+
+func (LibraryToolCheckOutcome) Type() protoreflect.EnumType {
+	return &file_workbench_v1_library_proto_enumTypes[4]
+}
+
+func (x LibraryToolCheckOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LibraryToolCheckOutcome.Descriptor instead.
+func (LibraryToolCheckOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{4}
+}
+
 type LibraryEntry struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -265,9 +320,14 @@ type LibraryEntry struct {
 	// The most recently published version, if any.
 	LatestPublished *LibraryVersion `protobuf:"bytes,12,opt,name=latest_published,json=latestPublished,proto3" json:"latest_published,omitempty"`
 	// Every version, newest first; only in GetLibraryEntry.
-	Versions      []*LibraryVersion `protobuf:"bytes,13,rep,name=versions,proto3" json:"versions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Versions []*LibraryVersion `protobuf:"bytes,13,rep,name=versions,proto3" json:"versions,omitempty"`
+	// Whether the caller may add versions, record tool checks and (while no
+	// version has been sent for review) change the scope.
+	CallerMayEdit bool `protobuf:"varint,14,opt,name=caller_may_edit,json=callerMayEdit,proto3" json:"caller_may_edit,omitempty"`
+	// Whether the scope can still be changed; only in GetLibraryEntry.
+	ScopeMayChange bool `protobuf:"varint,15,opt,name=scope_may_change,json=scopeMayChange,proto3" json:"scope_may_change,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *LibraryEntry) Reset() {
@@ -391,6 +451,206 @@ func (x *LibraryEntry) GetVersions() []*LibraryVersion {
 	return nil
 }
 
+func (x *LibraryEntry) GetCallerMayEdit() bool {
+	if x != nil {
+		return x.CallerMayEdit
+	}
+	return false
+}
+
+func (x *LibraryEntry) GetScopeMayChange() bool {
+	if x != nil {
+		return x.ScopeMayChange
+	}
+	return false
+}
+
+// LibraryToolCheck is the latest test call to one tool of an MCP server
+// version.
+type LibraryToolCheck struct {
+	state   protoimpl.MessageState  `protogen:"open.v1"`
+	Tool    string                  `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
+	Outcome LibraryToolCheckOutcome `protobuf:"varint,2,opt,name=outcome,proto3,enum=workbench.v1.LibraryToolCheckOutcome" json:"outcome,omitempty"`
+	// One line saying what came back. Never the secret or personal data.
+	Summary       string                 `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	LatencyMs     int32                  `protobuf:"varint,4,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	CheckedBy     *Person                `protobuf:"bytes,5,opt,name=checked_by,json=checkedBy,proto3" json:"checked_by,omitempty"`
+	CheckedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryToolCheck) Reset() {
+	*x = LibraryToolCheck{}
+	mi := &file_workbench_v1_library_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryToolCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryToolCheck) ProtoMessage() {}
+
+func (x *LibraryToolCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryToolCheck.ProtoReflect.Descriptor instead.
+func (*LibraryToolCheck) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *LibraryToolCheck) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *LibraryToolCheck) GetOutcome() LibraryToolCheckOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED
+}
+
+func (x *LibraryToolCheck) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *LibraryToolCheck) GetLatencyMs() int32 {
+	if x != nil {
+		return x.LatencyMs
+	}
+	return 0
+}
+
+func (x *LibraryToolCheck) GetCheckedBy() *Person {
+	if x != nil {
+		return x.CheckedBy
+	}
+	return nil
+}
+
+func (x *LibraryToolCheck) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
+}
+
+// LibraryConnectorSecret is a secret an MCP server version needs, and
+// whether the crew that owns the entry has stored it. Never the value.
+type LibraryConnectorSecret struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The crew secret's name (the manifest's egress secretRef).
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The origin it is sent to.
+	Origin string `protobuf:"bytes,2,opt,name=origin,proto3" json:"origin,omitempty"`
+	// The crew whose secret store holds it; empty unless the entry is a
+	// crew's, when each installing crew stores its own.
+	CrewId string                 `protobuf:"bytes,3,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	Stored bool                   `protobuf:"varint,4,opt,name=stored,proto3" json:"stored,omitempty"`
+	SetAt  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=set_at,json=setAt,proto3" json:"set_at,omitempty"`
+	SetBy  *Person                `protobuf:"bytes,6,opt,name=set_by,json=setBy,proto3" json:"set_by,omitempty"`
+	// A tool check was refused with this secret since it was last stored.
+	NeedsReconnect bool `protobuf:"varint,7,opt,name=needs_reconnect,json=needsReconnect,proto3" json:"needs_reconnect,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *LibraryConnectorSecret) Reset() {
+	*x = LibraryConnectorSecret{}
+	mi := &file_workbench_v1_library_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryConnectorSecret) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryConnectorSecret) ProtoMessage() {}
+
+func (x *LibraryConnectorSecret) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryConnectorSecret.ProtoReflect.Descriptor instead.
+func (*LibraryConnectorSecret) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *LibraryConnectorSecret) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LibraryConnectorSecret) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+func (x *LibraryConnectorSecret) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *LibraryConnectorSecret) GetStored() bool {
+	if x != nil {
+		return x.Stored
+	}
+	return false
+}
+
+func (x *LibraryConnectorSecret) GetSetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SetAt
+	}
+	return nil
+}
+
+func (x *LibraryConnectorSecret) GetSetBy() *Person {
+	if x != nil {
+		return x.SetBy
+	}
+	return nil
+}
+
+func (x *LibraryConnectorSecret) GetNeedsReconnect() bool {
+	if x != nil {
+		return x.NeedsReconnect
+	}
+	return false
+}
+
 type LibraryVersion struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -410,19 +670,23 @@ type LibraryVersion struct {
 	SubmittedBy *Person `protobuf:"bytes,11,opt,name=submitted_by,json=submittedBy,proto3" json:"submitted_by,omitempty"`
 	PublishedBy *Person `protobuf:"bytes,12,opt,name=published_by,json=publishedBy,proto3" json:"published_by,omitempty"`
 	// Why a review returned it to draft, or a deprecation note.
-	ReviewNote    string                 `protobuf:"bytes,13,opt,name=review_note,json=reviewNote,proto3" json:"review_note,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	SubmittedAt   *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
-	PublishedAt   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
-	DeprecatedAt  *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=deprecated_at,json=deprecatedAt,proto3" json:"deprecated_at,omitempty"`
-	RetiredAt     *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=retired_at,json=retiredAt,proto3" json:"retired_at,omitempty"`
+	ReviewNote   string                 `protobuf:"bytes,13,opt,name=review_note,json=reviewNote,proto3" json:"review_note,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	SubmittedAt  *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
+	PublishedAt  *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	DeprecatedAt *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=deprecated_at,json=deprecatedAt,proto3" json:"deprecated_at,omitempty"`
+	RetiredAt    *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=retired_at,json=retiredAt,proto3" json:"retired_at,omitempty"`
+	// MCP servers only, and only in GetLibraryEntry: the latest test call per
+	// tool, and the secrets the version needs.
+	ToolChecks    []*LibraryToolCheck       `protobuf:"bytes,19,rep,name=tool_checks,json=toolChecks,proto3" json:"tool_checks,omitempty"`
+	Secrets       []*LibraryConnectorSecret `protobuf:"bytes,20,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LibraryVersion) Reset() {
 	*x = LibraryVersion{}
-	mi := &file_workbench_v1_library_proto_msgTypes[1]
+	mi := &file_workbench_v1_library_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -434,7 +698,7 @@ func (x *LibraryVersion) String() string {
 func (*LibraryVersion) ProtoMessage() {}
 
 func (x *LibraryVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[1]
+	mi := &file_workbench_v1_library_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -447,7 +711,7 @@ func (x *LibraryVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryVersion.ProtoReflect.Descriptor instead.
 func (*LibraryVersion) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{1}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *LibraryVersion) GetId() string {
@@ -576,6 +840,20 @@ func (x *LibraryVersion) GetRetiredAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *LibraryVersion) GetToolChecks() []*LibraryToolCheck {
+	if x != nil {
+		return x.ToolChecks
+	}
+	return nil
+}
+
+func (x *LibraryVersion) GetSecrets() []*LibraryConnectorSecret {
+	if x != nil {
+		return x.Secrets
+	}
+	return nil
+}
+
 type LibraryInstall struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -596,7 +874,7 @@ type LibraryInstall struct {
 
 func (x *LibraryInstall) Reset() {
 	*x = LibraryInstall{}
-	mi := &file_workbench_v1_library_proto_msgTypes[2]
+	mi := &file_workbench_v1_library_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -608,7 +886,7 @@ func (x *LibraryInstall) String() string {
 func (*LibraryInstall) ProtoMessage() {}
 
 func (x *LibraryInstall) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[2]
+	mi := &file_workbench_v1_library_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -621,7 +899,7 @@ func (x *LibraryInstall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryInstall.ProtoReflect.Descriptor instead.
 func (*LibraryInstall) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{2}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *LibraryInstall) GetId() string {
@@ -722,7 +1000,7 @@ type CreateLibraryEntryRequest struct {
 
 func (x *CreateLibraryEntryRequest) Reset() {
 	*x = CreateLibraryEntryRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[3]
+	mi := &file_workbench_v1_library_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -734,7 +1012,7 @@ func (x *CreateLibraryEntryRequest) String() string {
 func (*CreateLibraryEntryRequest) ProtoMessage() {}
 
 func (x *CreateLibraryEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[3]
+	mi := &file_workbench_v1_library_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -747,7 +1025,7 @@ func (x *CreateLibraryEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLibraryEntryRequest.ProtoReflect.Descriptor instead.
 func (*CreateLibraryEntryRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{3}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateLibraryEntryRequest) GetKind() LibraryEntryKind {
@@ -794,7 +1072,7 @@ type CreateLibraryEntryResponse struct {
 
 func (x *CreateLibraryEntryResponse) Reset() {
 	*x = CreateLibraryEntryResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[4]
+	mi := &file_workbench_v1_library_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +1084,7 @@ func (x *CreateLibraryEntryResponse) String() string {
 func (*CreateLibraryEntryResponse) ProtoMessage() {}
 
 func (x *CreateLibraryEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[4]
+	mi := &file_workbench_v1_library_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +1097,7 @@ func (x *CreateLibraryEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLibraryEntryResponse.ProtoReflect.Descriptor instead.
 func (*CreateLibraryEntryResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{4}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateLibraryEntryResponse) GetEntry() *LibraryEntry {
@@ -838,7 +1116,7 @@ type GetLibraryEntryRequest struct {
 
 func (x *GetLibraryEntryRequest) Reset() {
 	*x = GetLibraryEntryRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[5]
+	mi := &file_workbench_v1_library_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -850,7 +1128,7 @@ func (x *GetLibraryEntryRequest) String() string {
 func (*GetLibraryEntryRequest) ProtoMessage() {}
 
 func (x *GetLibraryEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[5]
+	mi := &file_workbench_v1_library_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -863,7 +1141,7 @@ func (x *GetLibraryEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLibraryEntryRequest.ProtoReflect.Descriptor instead.
 func (*GetLibraryEntryRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{5}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetLibraryEntryRequest) GetId() string {
@@ -882,7 +1160,7 @@ type GetLibraryEntryResponse struct {
 
 func (x *GetLibraryEntryResponse) Reset() {
 	*x = GetLibraryEntryResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[6]
+	mi := &file_workbench_v1_library_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1172,7 @@ func (x *GetLibraryEntryResponse) String() string {
 func (*GetLibraryEntryResponse) ProtoMessage() {}
 
 func (x *GetLibraryEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[6]
+	mi := &file_workbench_v1_library_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1185,7 @@ func (x *GetLibraryEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLibraryEntryResponse.ProtoReflect.Descriptor instead.
 func (*GetLibraryEntryResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{6}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetLibraryEntryResponse) GetEntry() *LibraryEntry {
@@ -933,7 +1211,7 @@ type ListLibraryEntriesRequest struct {
 
 func (x *ListLibraryEntriesRequest) Reset() {
 	*x = ListLibraryEntriesRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[7]
+	mi := &file_workbench_v1_library_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -945,7 +1223,7 @@ func (x *ListLibraryEntriesRequest) String() string {
 func (*ListLibraryEntriesRequest) ProtoMessage() {}
 
 func (x *ListLibraryEntriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[7]
+	mi := &file_workbench_v1_library_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -958,7 +1236,7 @@ func (x *ListLibraryEntriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLibraryEntriesRequest.ProtoReflect.Descriptor instead.
 func (*ListLibraryEntriesRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{7}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListLibraryEntriesRequest) GetKind() LibraryEntryKind {
@@ -1013,7 +1291,7 @@ type ListLibraryEntriesResponse struct {
 
 func (x *ListLibraryEntriesResponse) Reset() {
 	*x = ListLibraryEntriesResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[8]
+	mi := &file_workbench_v1_library_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1025,7 +1303,7 @@ func (x *ListLibraryEntriesResponse) String() string {
 func (*ListLibraryEntriesResponse) ProtoMessage() {}
 
 func (x *ListLibraryEntriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[8]
+	mi := &file_workbench_v1_library_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1038,7 +1316,7 @@ func (x *ListLibraryEntriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLibraryEntriesResponse.ProtoReflect.Descriptor instead.
 func (*ListLibraryEntriesResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{8}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListLibraryEntriesResponse) GetEntries() []*LibraryEntry {
@@ -1067,7 +1345,7 @@ type CreateLibraryVersionRequest struct {
 
 func (x *CreateLibraryVersionRequest) Reset() {
 	*x = CreateLibraryVersionRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[9]
+	mi := &file_workbench_v1_library_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1079,7 +1357,7 @@ func (x *CreateLibraryVersionRequest) String() string {
 func (*CreateLibraryVersionRequest) ProtoMessage() {}
 
 func (x *CreateLibraryVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[9]
+	mi := &file_workbench_v1_library_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1092,7 +1370,7 @@ func (x *CreateLibraryVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLibraryVersionRequest.ProtoReflect.Descriptor instead.
 func (*CreateLibraryVersionRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{9}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateLibraryVersionRequest) GetEntryId() string {
@@ -1132,7 +1410,7 @@ type CreateLibraryVersionResponse struct {
 
 func (x *CreateLibraryVersionResponse) Reset() {
 	*x = CreateLibraryVersionResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[10]
+	mi := &file_workbench_v1_library_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1422,7 @@ func (x *CreateLibraryVersionResponse) String() string {
 func (*CreateLibraryVersionResponse) ProtoMessage() {}
 
 func (x *CreateLibraryVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[10]
+	mi := &file_workbench_v1_library_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1435,7 @@ func (x *CreateLibraryVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateLibraryVersionResponse.ProtoReflect.Descriptor instead.
 func (*CreateLibraryVersionResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateLibraryVersionResponse) GetVersion() *LibraryVersion {
@@ -1178,7 +1456,7 @@ type SubmitLibraryVersionRequest struct {
 
 func (x *SubmitLibraryVersionRequest) Reset() {
 	*x = SubmitLibraryVersionRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[11]
+	mi := &file_workbench_v1_library_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1190,7 +1468,7 @@ func (x *SubmitLibraryVersionRequest) String() string {
 func (*SubmitLibraryVersionRequest) ProtoMessage() {}
 
 func (x *SubmitLibraryVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[11]
+	mi := &file_workbench_v1_library_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1203,7 +1481,7 @@ func (x *SubmitLibraryVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitLibraryVersionRequest.ProtoReflect.Descriptor instead.
 func (*SubmitLibraryVersionRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SubmitLibraryVersionRequest) GetVersionId() string {
@@ -1231,7 +1509,7 @@ type SubmitLibraryVersionResponse struct {
 
 func (x *SubmitLibraryVersionResponse) Reset() {
 	*x = SubmitLibraryVersionResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[12]
+	mi := &file_workbench_v1_library_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1243,7 +1521,7 @@ func (x *SubmitLibraryVersionResponse) String() string {
 func (*SubmitLibraryVersionResponse) ProtoMessage() {}
 
 func (x *SubmitLibraryVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[12]
+	mi := &file_workbench_v1_library_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1256,7 +1534,7 @@ func (x *SubmitLibraryVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitLibraryVersionResponse.ProtoReflect.Descriptor instead.
 func (*SubmitLibraryVersionResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SubmitLibraryVersionResponse) GetVersion() *LibraryVersion {
@@ -1283,7 +1561,7 @@ type DeprecateLibraryVersionRequest struct {
 
 func (x *DeprecateLibraryVersionRequest) Reset() {
 	*x = DeprecateLibraryVersionRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[13]
+	mi := &file_workbench_v1_library_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1573,7 @@ func (x *DeprecateLibraryVersionRequest) String() string {
 func (*DeprecateLibraryVersionRequest) ProtoMessage() {}
 
 func (x *DeprecateLibraryVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[13]
+	mi := &file_workbench_v1_library_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1586,7 @@ func (x *DeprecateLibraryVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateLibraryVersionRequest.ProtoReflect.Descriptor instead.
 func (*DeprecateLibraryVersionRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{13}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeprecateLibraryVersionRequest) GetVersionId() string {
@@ -1334,7 +1612,7 @@ type DeprecateLibraryVersionResponse struct {
 
 func (x *DeprecateLibraryVersionResponse) Reset() {
 	*x = DeprecateLibraryVersionResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[14]
+	mi := &file_workbench_v1_library_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +1624,7 @@ func (x *DeprecateLibraryVersionResponse) String() string {
 func (*DeprecateLibraryVersionResponse) ProtoMessage() {}
 
 func (x *DeprecateLibraryVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[14]
+	mi := &file_workbench_v1_library_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,7 +1637,7 @@ func (x *DeprecateLibraryVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeprecateLibraryVersionResponse.ProtoReflect.Descriptor instead.
 func (*DeprecateLibraryVersionResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{14}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeprecateLibraryVersionResponse) GetVersion() *LibraryVersion {
@@ -1379,7 +1657,7 @@ type RetireLibraryVersionRequest struct {
 
 func (x *RetireLibraryVersionRequest) Reset() {
 	*x = RetireLibraryVersionRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[15]
+	mi := &file_workbench_v1_library_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1391,7 +1669,7 @@ func (x *RetireLibraryVersionRequest) String() string {
 func (*RetireLibraryVersionRequest) ProtoMessage() {}
 
 func (x *RetireLibraryVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[15]
+	mi := &file_workbench_v1_library_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1404,7 +1682,7 @@ func (x *RetireLibraryVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetireLibraryVersionRequest.ProtoReflect.Descriptor instead.
 func (*RetireLibraryVersionRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{15}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RetireLibraryVersionRequest) GetVersionId() string {
@@ -1430,7 +1708,7 @@ type RetireLibraryVersionResponse struct {
 
 func (x *RetireLibraryVersionResponse) Reset() {
 	*x = RetireLibraryVersionResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[16]
+	mi := &file_workbench_v1_library_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1442,7 +1720,7 @@ func (x *RetireLibraryVersionResponse) String() string {
 func (*RetireLibraryVersionResponse) ProtoMessage() {}
 
 func (x *RetireLibraryVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[16]
+	mi := &file_workbench_v1_library_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1455,7 +1733,7 @@ func (x *RetireLibraryVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetireLibraryVersionResponse.ProtoReflect.Descriptor instead.
 func (*RetireLibraryVersionResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{16}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RetireLibraryVersionResponse) GetVersion() *LibraryVersion {
@@ -1477,7 +1755,7 @@ type InstallLibraryVersionRequest struct {
 
 func (x *InstallLibraryVersionRequest) Reset() {
 	*x = InstallLibraryVersionRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[17]
+	mi := &file_workbench_v1_library_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1489,7 +1767,7 @@ func (x *InstallLibraryVersionRequest) String() string {
 func (*InstallLibraryVersionRequest) ProtoMessage() {}
 
 func (x *InstallLibraryVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[17]
+	mi := &file_workbench_v1_library_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1502,7 +1780,7 @@ func (x *InstallLibraryVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallLibraryVersionRequest.ProtoReflect.Descriptor instead.
 func (*InstallLibraryVersionRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{17}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *InstallLibraryVersionRequest) GetVersionId() string {
@@ -1535,7 +1813,7 @@ type InstallLibraryVersionResponse struct {
 
 func (x *InstallLibraryVersionResponse) Reset() {
 	*x = InstallLibraryVersionResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[18]
+	mi := &file_workbench_v1_library_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1547,7 +1825,7 @@ func (x *InstallLibraryVersionResponse) String() string {
 func (*InstallLibraryVersionResponse) ProtoMessage() {}
 
 func (x *InstallLibraryVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[18]
+	mi := &file_workbench_v1_library_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1560,7 +1838,7 @@ func (x *InstallLibraryVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallLibraryVersionResponse.ProtoReflect.Descriptor instead.
 func (*InstallLibraryVersionResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{18}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *InstallLibraryVersionResponse) GetInstall() *LibraryInstall {
@@ -1581,7 +1859,7 @@ type ListLibraryInstallsRequest struct {
 
 func (x *ListLibraryInstallsRequest) Reset() {
 	*x = ListLibraryInstallsRequest{}
-	mi := &file_workbench_v1_library_proto_msgTypes[19]
+	mi := &file_workbench_v1_library_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1593,7 +1871,7 @@ func (x *ListLibraryInstallsRequest) String() string {
 func (*ListLibraryInstallsRequest) ProtoMessage() {}
 
 func (x *ListLibraryInstallsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[19]
+	mi := &file_workbench_v1_library_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1606,7 +1884,7 @@ func (x *ListLibraryInstallsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLibraryInstallsRequest.ProtoReflect.Descriptor instead.
 func (*ListLibraryInstallsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{19}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListLibraryInstallsRequest) GetCrewId() string {
@@ -1640,7 +1918,7 @@ type ListLibraryInstallsResponse struct {
 
 func (x *ListLibraryInstallsResponse) Reset() {
 	*x = ListLibraryInstallsResponse{}
-	mi := &file_workbench_v1_library_proto_msgTypes[20]
+	mi := &file_workbench_v1_library_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1652,7 +1930,7 @@ func (x *ListLibraryInstallsResponse) String() string {
 func (*ListLibraryInstallsResponse) ProtoMessage() {}
 
 func (x *ListLibraryInstallsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_library_proto_msgTypes[20]
+	mi := &file_workbench_v1_library_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1665,7 +1943,7 @@ func (x *ListLibraryInstallsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLibraryInstallsResponse.ProtoReflect.Descriptor instead.
 func (*ListLibraryInstallsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_library_proto_rawDescGZIP(), []int{20}
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListLibraryInstallsResponse) GetInstalls() []*LibraryInstall {
@@ -1682,11 +1960,281 @@ func (x *ListLibraryInstallsResponse) GetPage() *PageResponse {
 	return nil
 }
 
+type ChangeLibraryEntryScopeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Scope LibraryScope           `protobuf:"varint,2,opt,name=scope,proto3,enum=workbench.v1.LibraryScope" json:"scope,omitempty"`
+	// The crew, for crew scope.
+	ScopeId       string `protobuf:"bytes,3,opt,name=scope_id,json=scopeId,proto3" json:"scope_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeLibraryEntryScopeRequest) Reset() {
+	*x = ChangeLibraryEntryScopeRequest{}
+	mi := &file_workbench_v1_library_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeLibraryEntryScopeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeLibraryEntryScopeRequest) ProtoMessage() {}
+
+func (x *ChangeLibraryEntryScopeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeLibraryEntryScopeRequest.ProtoReflect.Descriptor instead.
+func (*ChangeLibraryEntryScopeRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ChangeLibraryEntryScopeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ChangeLibraryEntryScopeRequest) GetScope() LibraryScope {
+	if x != nil {
+		return x.Scope
+	}
+	return LibraryScope_LIBRARY_SCOPE_UNSPECIFIED
+}
+
+func (x *ChangeLibraryEntryScopeRequest) GetScopeId() string {
+	if x != nil {
+		return x.ScopeId
+	}
+	return ""
+}
+
+type ChangeLibraryEntryScopeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entry         *LibraryEntry          `protobuf:"bytes,1,opt,name=entry,proto3" json:"entry,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeLibraryEntryScopeResponse) Reset() {
+	*x = ChangeLibraryEntryScopeResponse{}
+	mi := &file_workbench_v1_library_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeLibraryEntryScopeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeLibraryEntryScopeResponse) ProtoMessage() {}
+
+func (x *ChangeLibraryEntryScopeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeLibraryEntryScopeResponse.ProtoReflect.Descriptor instead.
+func (*ChangeLibraryEntryScopeResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ChangeLibraryEntryScopeResponse) GetEntry() *LibraryEntry {
+	if x != nil {
+		return x.Entry
+	}
+	return nil
+}
+
+type LibraryToolCheckInput struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Tool          string                  `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
+	Outcome       LibraryToolCheckOutcome `protobuf:"varint,2,opt,name=outcome,proto3,enum=workbench.v1.LibraryToolCheckOutcome" json:"outcome,omitempty"`
+	Summary       string                  `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	LatencyMs     int32                   `protobuf:"varint,4,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryToolCheckInput) Reset() {
+	*x = LibraryToolCheckInput{}
+	mi := &file_workbench_v1_library_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryToolCheckInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryToolCheckInput) ProtoMessage() {}
+
+func (x *LibraryToolCheckInput) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryToolCheckInput.ProtoReflect.Descriptor instead.
+func (*LibraryToolCheckInput) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *LibraryToolCheckInput) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *LibraryToolCheckInput) GetOutcome() LibraryToolCheckOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED
+}
+
+func (x *LibraryToolCheckInput) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *LibraryToolCheckInput) GetLatencyMs() int32 {
+	if x != nil {
+		return x.LatencyMs
+	}
+	return 0
+}
+
+type RecordLibraryToolChecksRequest struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	VersionId     string                   `protobuf:"bytes,1,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	Checks        []*LibraryToolCheckInput `protobuf:"bytes,2,rep,name=checks,proto3" json:"checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordLibraryToolChecksRequest) Reset() {
+	*x = RecordLibraryToolChecksRequest{}
+	mi := &file_workbench_v1_library_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordLibraryToolChecksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordLibraryToolChecksRequest) ProtoMessage() {}
+
+func (x *RecordLibraryToolChecksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordLibraryToolChecksRequest.ProtoReflect.Descriptor instead.
+func (*RecordLibraryToolChecksRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *RecordLibraryToolChecksRequest) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+func (x *RecordLibraryToolChecksRequest) GetChecks() []*LibraryToolCheckInput {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
+type RecordLibraryToolChecksResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Every stored check for the version, by tool name.
+	Checks        []*LibraryToolCheck `protobuf:"bytes,1,rep,name=checks,proto3" json:"checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordLibraryToolChecksResponse) Reset() {
+	*x = RecordLibraryToolChecksResponse{}
+	mi := &file_workbench_v1_library_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordLibraryToolChecksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordLibraryToolChecksResponse) ProtoMessage() {}
+
+func (x *RecordLibraryToolChecksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordLibraryToolChecksResponse.ProtoReflect.Descriptor instead.
+func (*RecordLibraryToolChecksResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *RecordLibraryToolChecksResponse) GetChecks() []*LibraryToolCheck {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
 var File_workbench_v1_library_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_library_proto_rawDesc = "" +
 	"\n" +
-	"\x1aworkbench/v1/library.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cworkbench/v1/approvals.proto\x1a\x19workbench/v1/common.proto\"\xdf\x04\n" +
+	"\x1aworkbench/v1/library.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cworkbench/v1/approvals.proto\x1a\x19workbench/v1/common.proto\"\xb1\x05\n" +
 	"\fLibraryEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.workbench.v1.LibraryEntryKindR\x04kind\x12\x12\n" +
@@ -1703,7 +2251,27 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12G\n" +
 	"\x10latest_published\x18\f \x01(\v2\x1c.workbench.v1.LibraryVersionR\x0flatestPublished\x128\n" +
-	"\bversions\x18\r \x03(\v2\x1c.workbench.v1.LibraryVersionR\bversions\"\x85\a\n" +
+	"\bversions\x18\r \x03(\v2\x1c.workbench.v1.LibraryVersionR\bversions\x12&\n" +
+	"\x0fcaller_may_edit\x18\x0e \x01(\bR\rcallerMayEdit\x12(\n" +
+	"\x10scope_may_change\x18\x0f \x01(\bR\x0escopeMayChange\"\x90\x02\n" +
+	"\x10LibraryToolCheck\x12\x12\n" +
+	"\x04tool\x18\x01 \x01(\tR\x04tool\x12?\n" +
+	"\aoutcome\x18\x02 \x01(\x0e2%.workbench.v1.LibraryToolCheckOutcomeR\aoutcome\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\x04 \x01(\x05R\tlatencyMs\x123\n" +
+	"\n" +
+	"checked_by\x18\x05 \x01(\v2\x14.workbench.v1.PersonR\tcheckedBy\x129\n" +
+	"\n" +
+	"checked_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\xfe\x01\n" +
+	"\x16LibraryConnectorSecret\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06origin\x18\x02 \x01(\tR\x06origin\x12\x17\n" +
+	"\acrew_id\x18\x03 \x01(\tR\x06crewId\x12\x16\n" +
+	"\x06stored\x18\x04 \x01(\bR\x06stored\x121\n" +
+	"\x06set_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x05setAt\x12+\n" +
+	"\x06set_by\x18\x06 \x01(\v2\x14.workbench.v1.PersonR\x05setBy\x12'\n" +
+	"\x0fneeds_reconnect\x18\a \x01(\bR\x0eneedsReconnect\"\x86\b\n" +
 	"\x0eLibraryVersion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bentry_id\x18\x02 \x01(\tR\aentryId\x12\x16\n" +
@@ -1727,7 +2295,10 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"\fpublished_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12?\n" +
 	"\rdeprecated_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\fdeprecatedAt\x129\n" +
 	"\n" +
-	"retired_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tretiredAt\x1a8\n" +
+	"retired_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tretiredAt\x12?\n" +
+	"\vtool_checks\x18\x13 \x03(\v2\x1e.workbench.v1.LibraryToolCheckR\n" +
+	"toolChecks\x12>\n" +
+	"\asecrets\x18\x14 \x03(\v2$.workbench.v1.LibraryConnectorSecretR\asecrets\x1a8\n" +
 	"\n" +
 	"FilesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
@@ -1813,7 +2384,25 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"\x04page\x18\x03 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"\x87\x01\n" +
 	"\x1bListLibraryInstallsResponse\x128\n" +
 	"\binstalls\x18\x01 \x03(\v2\x1c.workbench.v1.LibraryInstallR\binstalls\x12.\n" +
-	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page*\xd7\x01\n" +
+	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page\"}\n" +
+	"\x1eChangeLibraryEntryScopeRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
+	"\x05scope\x18\x02 \x01(\x0e2\x1a.workbench.v1.LibraryScopeR\x05scope\x12\x19\n" +
+	"\bscope_id\x18\x03 \x01(\tR\ascopeId\"S\n" +
+	"\x1fChangeLibraryEntryScopeResponse\x120\n" +
+	"\x05entry\x18\x01 \x01(\v2\x1a.workbench.v1.LibraryEntryR\x05entry\"\xa5\x01\n" +
+	"\x15LibraryToolCheckInput\x12\x12\n" +
+	"\x04tool\x18\x01 \x01(\tR\x04tool\x12?\n" +
+	"\aoutcome\x18\x02 \x01(\x0e2%.workbench.v1.LibraryToolCheckOutcomeR\aoutcome\x12\x18\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\x04 \x01(\x05R\tlatencyMs\"|\n" +
+	"\x1eRecordLibraryToolChecksRequest\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x01 \x01(\tR\tversionId\x12;\n" +
+	"\x06checks\x18\x02 \x03(\v2#.workbench.v1.LibraryToolCheckInputR\x06checks\"Y\n" +
+	"\x1fRecordLibraryToolChecksResponse\x126\n" +
+	"\x06checks\x18\x01 \x03(\v2\x1e.workbench.v1.LibraryToolCheckR\x06checks*\xd7\x01\n" +
 	"\x10LibraryEntryKind\x12\"\n" +
 	"\x1eLIBRARY_ENTRY_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18LIBRARY_ENTRY_KIND_AGENT\x10\x01\x12\x1c\n" +
@@ -1838,7 +2427,12 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"\x1dLIBRARY_INSTALL_STATUS_OPENED\x10\x01\x12!\n" +
 	"\x1dLIBRARY_INSTALL_STATUS_MERGED\x10\x02\x12!\n" +
 	"\x1dLIBRARY_INSTALL_STATUS_CLOSED\x10\x03\x12!\n" +
-	"\x1dLIBRARY_INSTALL_STATUS_FAILED\x10\x042\xe5\a\n" +
+	"\x1dLIBRARY_INSTALL_STATUS_FAILED\x10\x04*\xc3\x01\n" +
+	"\x17LibraryToolCheckOutcome\x12*\n" +
+	"&LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED\x10\x00\x12%\n" +
+	"!LIBRARY_TOOL_CHECK_OUTCOME_PASSED\x10\x01\x12%\n" +
+	"!LIBRARY_TOOL_CHECK_OUTCOME_FAILED\x10\x02\x12.\n" +
+	"*LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED\x10\x032\xd5\t\n" +
 	"\x0eLibraryService\x12g\n" +
 	"\x12CreateLibraryEntry\x12'.workbench.v1.CreateLibraryEntryRequest\x1a(.workbench.v1.CreateLibraryEntryResponse\x12^\n" +
 	"\x0fGetLibraryEntry\x12$.workbench.v1.GetLibraryEntryRequest\x1a%.workbench.v1.GetLibraryEntryResponse\x12g\n" +
@@ -1848,7 +2442,9 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"\x17DeprecateLibraryVersion\x12,.workbench.v1.DeprecateLibraryVersionRequest\x1a-.workbench.v1.DeprecateLibraryVersionResponse\x12m\n" +
 	"\x14RetireLibraryVersion\x12).workbench.v1.RetireLibraryVersionRequest\x1a*.workbench.v1.RetireLibraryVersionResponse\x12p\n" +
 	"\x15InstallLibraryVersion\x12*.workbench.v1.InstallLibraryVersionRequest\x1a+.workbench.v1.InstallLibraryVersionResponse\x12j\n" +
-	"\x13ListLibraryInstalls\x12(.workbench.v1.ListLibraryInstallsRequest\x1a).workbench.v1.ListLibraryInstallsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x13ListLibraryInstalls\x12(.workbench.v1.ListLibraryInstallsRequest\x1a).workbench.v1.ListLibraryInstallsResponse\x12v\n" +
+	"\x17ChangeLibraryEntryScope\x12,.workbench.v1.ChangeLibraryEntryScopeRequest\x1a-.workbench.v1.ChangeLibraryEntryScopeResponse\x12v\n" +
+	"\x17RecordLibraryToolChecks\x12,.workbench.v1.RecordLibraryToolChecksRequest\x1a-.workbench.v1.RecordLibraryToolChecksResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_library_proto_rawDescOnce sync.Once
@@ -1862,109 +2458,133 @@ func file_workbench_v1_library_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_library_proto_rawDescData
 }
 
-var file_workbench_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_workbench_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_workbench_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_workbench_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_workbench_v1_library_proto_goTypes = []any{
 	(LibraryEntryKind)(0),                   // 0: workbench.v1.LibraryEntryKind
 	(LibraryScope)(0),                       // 1: workbench.v1.LibraryScope
 	(LibraryVersionStatus)(0),               // 2: workbench.v1.LibraryVersionStatus
 	(LibraryInstallStatus)(0),               // 3: workbench.v1.LibraryInstallStatus
-	(*LibraryEntry)(nil),                    // 4: workbench.v1.LibraryEntry
-	(*LibraryVersion)(nil),                  // 5: workbench.v1.LibraryVersion
-	(*LibraryInstall)(nil),                  // 6: workbench.v1.LibraryInstall
-	(*CreateLibraryEntryRequest)(nil),       // 7: workbench.v1.CreateLibraryEntryRequest
-	(*CreateLibraryEntryResponse)(nil),      // 8: workbench.v1.CreateLibraryEntryResponse
-	(*GetLibraryEntryRequest)(nil),          // 9: workbench.v1.GetLibraryEntryRequest
-	(*GetLibraryEntryResponse)(nil),         // 10: workbench.v1.GetLibraryEntryResponse
-	(*ListLibraryEntriesRequest)(nil),       // 11: workbench.v1.ListLibraryEntriesRequest
-	(*ListLibraryEntriesResponse)(nil),      // 12: workbench.v1.ListLibraryEntriesResponse
-	(*CreateLibraryVersionRequest)(nil),     // 13: workbench.v1.CreateLibraryVersionRequest
-	(*CreateLibraryVersionResponse)(nil),    // 14: workbench.v1.CreateLibraryVersionResponse
-	(*SubmitLibraryVersionRequest)(nil),     // 15: workbench.v1.SubmitLibraryVersionRequest
-	(*SubmitLibraryVersionResponse)(nil),    // 16: workbench.v1.SubmitLibraryVersionResponse
-	(*DeprecateLibraryVersionRequest)(nil),  // 17: workbench.v1.DeprecateLibraryVersionRequest
-	(*DeprecateLibraryVersionResponse)(nil), // 18: workbench.v1.DeprecateLibraryVersionResponse
-	(*RetireLibraryVersionRequest)(nil),     // 19: workbench.v1.RetireLibraryVersionRequest
-	(*RetireLibraryVersionResponse)(nil),    // 20: workbench.v1.RetireLibraryVersionResponse
-	(*InstallLibraryVersionRequest)(nil),    // 21: workbench.v1.InstallLibraryVersionRequest
-	(*InstallLibraryVersionResponse)(nil),   // 22: workbench.v1.InstallLibraryVersionResponse
-	(*ListLibraryInstallsRequest)(nil),      // 23: workbench.v1.ListLibraryInstallsRequest
-	(*ListLibraryInstallsResponse)(nil),     // 24: workbench.v1.ListLibraryInstallsResponse
-	nil,                                     // 25: workbench.v1.LibraryVersion.FilesEntry
-	nil,                                     // 26: workbench.v1.CreateLibraryVersionRequest.FilesEntry
-	(*Person)(nil),                          // 27: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),           // 28: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                 // 29: google.protobuf.Struct
-	(*PageRequest)(nil),                     // 30: workbench.v1.PageRequest
-	(*PageResponse)(nil),                    // 31: workbench.v1.PageResponse
-	(*Approval)(nil),                        // 32: workbench.v1.Approval
+	(LibraryToolCheckOutcome)(0),            // 4: workbench.v1.LibraryToolCheckOutcome
+	(*LibraryEntry)(nil),                    // 5: workbench.v1.LibraryEntry
+	(*LibraryToolCheck)(nil),                // 6: workbench.v1.LibraryToolCheck
+	(*LibraryConnectorSecret)(nil),          // 7: workbench.v1.LibraryConnectorSecret
+	(*LibraryVersion)(nil),                  // 8: workbench.v1.LibraryVersion
+	(*LibraryInstall)(nil),                  // 9: workbench.v1.LibraryInstall
+	(*CreateLibraryEntryRequest)(nil),       // 10: workbench.v1.CreateLibraryEntryRequest
+	(*CreateLibraryEntryResponse)(nil),      // 11: workbench.v1.CreateLibraryEntryResponse
+	(*GetLibraryEntryRequest)(nil),          // 12: workbench.v1.GetLibraryEntryRequest
+	(*GetLibraryEntryResponse)(nil),         // 13: workbench.v1.GetLibraryEntryResponse
+	(*ListLibraryEntriesRequest)(nil),       // 14: workbench.v1.ListLibraryEntriesRequest
+	(*ListLibraryEntriesResponse)(nil),      // 15: workbench.v1.ListLibraryEntriesResponse
+	(*CreateLibraryVersionRequest)(nil),     // 16: workbench.v1.CreateLibraryVersionRequest
+	(*CreateLibraryVersionResponse)(nil),    // 17: workbench.v1.CreateLibraryVersionResponse
+	(*SubmitLibraryVersionRequest)(nil),     // 18: workbench.v1.SubmitLibraryVersionRequest
+	(*SubmitLibraryVersionResponse)(nil),    // 19: workbench.v1.SubmitLibraryVersionResponse
+	(*DeprecateLibraryVersionRequest)(nil),  // 20: workbench.v1.DeprecateLibraryVersionRequest
+	(*DeprecateLibraryVersionResponse)(nil), // 21: workbench.v1.DeprecateLibraryVersionResponse
+	(*RetireLibraryVersionRequest)(nil),     // 22: workbench.v1.RetireLibraryVersionRequest
+	(*RetireLibraryVersionResponse)(nil),    // 23: workbench.v1.RetireLibraryVersionResponse
+	(*InstallLibraryVersionRequest)(nil),    // 24: workbench.v1.InstallLibraryVersionRequest
+	(*InstallLibraryVersionResponse)(nil),   // 25: workbench.v1.InstallLibraryVersionResponse
+	(*ListLibraryInstallsRequest)(nil),      // 26: workbench.v1.ListLibraryInstallsRequest
+	(*ListLibraryInstallsResponse)(nil),     // 27: workbench.v1.ListLibraryInstallsResponse
+	(*ChangeLibraryEntryScopeRequest)(nil),  // 28: workbench.v1.ChangeLibraryEntryScopeRequest
+	(*ChangeLibraryEntryScopeResponse)(nil), // 29: workbench.v1.ChangeLibraryEntryScopeResponse
+	(*LibraryToolCheckInput)(nil),           // 30: workbench.v1.LibraryToolCheckInput
+	(*RecordLibraryToolChecksRequest)(nil),  // 31: workbench.v1.RecordLibraryToolChecksRequest
+	(*RecordLibraryToolChecksResponse)(nil), // 32: workbench.v1.RecordLibraryToolChecksResponse
+	nil,                                     // 33: workbench.v1.LibraryVersion.FilesEntry
+	nil,                                     // 34: workbench.v1.CreateLibraryVersionRequest.FilesEntry
+	(*Person)(nil),                          // 35: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),           // 36: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                 // 37: google.protobuf.Struct
+	(*PageRequest)(nil),                     // 38: workbench.v1.PageRequest
+	(*PageResponse)(nil),                    // 39: workbench.v1.PageResponse
+	(*Approval)(nil),                        // 40: workbench.v1.Approval
 }
 var file_workbench_v1_library_proto_depIdxs = []int32{
 	0,  // 0: workbench.v1.LibraryEntry.kind:type_name -> workbench.v1.LibraryEntryKind
 	1,  // 1: workbench.v1.LibraryEntry.scope:type_name -> workbench.v1.LibraryScope
-	27, // 2: workbench.v1.LibraryEntry.owner:type_name -> workbench.v1.Person
-	27, // 3: workbench.v1.LibraryEntry.author:type_name -> workbench.v1.Person
-	28, // 4: workbench.v1.LibraryEntry.created_at:type_name -> google.protobuf.Timestamp
-	28, // 5: workbench.v1.LibraryEntry.updated_at:type_name -> google.protobuf.Timestamp
-	5,  // 6: workbench.v1.LibraryEntry.latest_published:type_name -> workbench.v1.LibraryVersion
-	5,  // 7: workbench.v1.LibraryEntry.versions:type_name -> workbench.v1.LibraryVersion
-	29, // 8: workbench.v1.LibraryVersion.manifest:type_name -> google.protobuf.Struct
-	25, // 9: workbench.v1.LibraryVersion.files:type_name -> workbench.v1.LibraryVersion.FilesEntry
-	2,  // 10: workbench.v1.LibraryVersion.status:type_name -> workbench.v1.LibraryVersionStatus
-	27, // 11: workbench.v1.LibraryVersion.author:type_name -> workbench.v1.Person
-	27, // 12: workbench.v1.LibraryVersion.submitted_by:type_name -> workbench.v1.Person
-	27, // 13: workbench.v1.LibraryVersion.published_by:type_name -> workbench.v1.Person
-	28, // 14: workbench.v1.LibraryVersion.created_at:type_name -> google.protobuf.Timestamp
-	28, // 15: workbench.v1.LibraryVersion.submitted_at:type_name -> google.protobuf.Timestamp
-	28, // 16: workbench.v1.LibraryVersion.published_at:type_name -> google.protobuf.Timestamp
-	28, // 17: workbench.v1.LibraryVersion.deprecated_at:type_name -> google.protobuf.Timestamp
-	28, // 18: workbench.v1.LibraryVersion.retired_at:type_name -> google.protobuf.Timestamp
-	27, // 19: workbench.v1.LibraryInstall.requested_by:type_name -> workbench.v1.Person
-	3,  // 20: workbench.v1.LibraryInstall.status:type_name -> workbench.v1.LibraryInstallStatus
-	28, // 21: workbench.v1.LibraryInstall.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 22: workbench.v1.CreateLibraryEntryRequest.kind:type_name -> workbench.v1.LibraryEntryKind
-	1,  // 23: workbench.v1.CreateLibraryEntryRequest.scope:type_name -> workbench.v1.LibraryScope
-	4,  // 24: workbench.v1.CreateLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
-	4,  // 25: workbench.v1.GetLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
-	0,  // 26: workbench.v1.ListLibraryEntriesRequest.kind:type_name -> workbench.v1.LibraryEntryKind
-	1,  // 27: workbench.v1.ListLibraryEntriesRequest.scope:type_name -> workbench.v1.LibraryScope
-	30, // 28: workbench.v1.ListLibraryEntriesRequest.page:type_name -> workbench.v1.PageRequest
-	4,  // 29: workbench.v1.ListLibraryEntriesResponse.entries:type_name -> workbench.v1.LibraryEntry
-	31, // 30: workbench.v1.ListLibraryEntriesResponse.page:type_name -> workbench.v1.PageResponse
-	29, // 31: workbench.v1.CreateLibraryVersionRequest.manifest:type_name -> google.protobuf.Struct
-	26, // 32: workbench.v1.CreateLibraryVersionRequest.files:type_name -> workbench.v1.CreateLibraryVersionRequest.FilesEntry
-	5,  // 33: workbench.v1.CreateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	5,  // 34: workbench.v1.SubmitLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	32, // 35: workbench.v1.SubmitLibraryVersionResponse.approval:type_name -> workbench.v1.Approval
-	5,  // 36: workbench.v1.DeprecateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	5,  // 37: workbench.v1.RetireLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	6,  // 38: workbench.v1.InstallLibraryVersionResponse.install:type_name -> workbench.v1.LibraryInstall
-	30, // 39: workbench.v1.ListLibraryInstallsRequest.page:type_name -> workbench.v1.PageRequest
-	6,  // 40: workbench.v1.ListLibraryInstallsResponse.installs:type_name -> workbench.v1.LibraryInstall
-	31, // 41: workbench.v1.ListLibraryInstallsResponse.page:type_name -> workbench.v1.PageResponse
-	7,  // 42: workbench.v1.LibraryService.CreateLibraryEntry:input_type -> workbench.v1.CreateLibraryEntryRequest
-	9,  // 43: workbench.v1.LibraryService.GetLibraryEntry:input_type -> workbench.v1.GetLibraryEntryRequest
-	11, // 44: workbench.v1.LibraryService.ListLibraryEntries:input_type -> workbench.v1.ListLibraryEntriesRequest
-	13, // 45: workbench.v1.LibraryService.CreateLibraryVersion:input_type -> workbench.v1.CreateLibraryVersionRequest
-	15, // 46: workbench.v1.LibraryService.SubmitLibraryVersion:input_type -> workbench.v1.SubmitLibraryVersionRequest
-	17, // 47: workbench.v1.LibraryService.DeprecateLibraryVersion:input_type -> workbench.v1.DeprecateLibraryVersionRequest
-	19, // 48: workbench.v1.LibraryService.RetireLibraryVersion:input_type -> workbench.v1.RetireLibraryVersionRequest
-	21, // 49: workbench.v1.LibraryService.InstallLibraryVersion:input_type -> workbench.v1.InstallLibraryVersionRequest
-	23, // 50: workbench.v1.LibraryService.ListLibraryInstalls:input_type -> workbench.v1.ListLibraryInstallsRequest
-	8,  // 51: workbench.v1.LibraryService.CreateLibraryEntry:output_type -> workbench.v1.CreateLibraryEntryResponse
-	10, // 52: workbench.v1.LibraryService.GetLibraryEntry:output_type -> workbench.v1.GetLibraryEntryResponse
-	12, // 53: workbench.v1.LibraryService.ListLibraryEntries:output_type -> workbench.v1.ListLibraryEntriesResponse
-	14, // 54: workbench.v1.LibraryService.CreateLibraryVersion:output_type -> workbench.v1.CreateLibraryVersionResponse
-	16, // 55: workbench.v1.LibraryService.SubmitLibraryVersion:output_type -> workbench.v1.SubmitLibraryVersionResponse
-	18, // 56: workbench.v1.LibraryService.DeprecateLibraryVersion:output_type -> workbench.v1.DeprecateLibraryVersionResponse
-	20, // 57: workbench.v1.LibraryService.RetireLibraryVersion:output_type -> workbench.v1.RetireLibraryVersionResponse
-	22, // 58: workbench.v1.LibraryService.InstallLibraryVersion:output_type -> workbench.v1.InstallLibraryVersionResponse
-	24, // 59: workbench.v1.LibraryService.ListLibraryInstalls:output_type -> workbench.v1.ListLibraryInstallsResponse
-	51, // [51:60] is the sub-list for method output_type
-	42, // [42:51] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	35, // 2: workbench.v1.LibraryEntry.owner:type_name -> workbench.v1.Person
+	35, // 3: workbench.v1.LibraryEntry.author:type_name -> workbench.v1.Person
+	36, // 4: workbench.v1.LibraryEntry.created_at:type_name -> google.protobuf.Timestamp
+	36, // 5: workbench.v1.LibraryEntry.updated_at:type_name -> google.protobuf.Timestamp
+	8,  // 6: workbench.v1.LibraryEntry.latest_published:type_name -> workbench.v1.LibraryVersion
+	8,  // 7: workbench.v1.LibraryEntry.versions:type_name -> workbench.v1.LibraryVersion
+	4,  // 8: workbench.v1.LibraryToolCheck.outcome:type_name -> workbench.v1.LibraryToolCheckOutcome
+	35, // 9: workbench.v1.LibraryToolCheck.checked_by:type_name -> workbench.v1.Person
+	36, // 10: workbench.v1.LibraryToolCheck.checked_at:type_name -> google.protobuf.Timestamp
+	36, // 11: workbench.v1.LibraryConnectorSecret.set_at:type_name -> google.protobuf.Timestamp
+	35, // 12: workbench.v1.LibraryConnectorSecret.set_by:type_name -> workbench.v1.Person
+	37, // 13: workbench.v1.LibraryVersion.manifest:type_name -> google.protobuf.Struct
+	33, // 14: workbench.v1.LibraryVersion.files:type_name -> workbench.v1.LibraryVersion.FilesEntry
+	2,  // 15: workbench.v1.LibraryVersion.status:type_name -> workbench.v1.LibraryVersionStatus
+	35, // 16: workbench.v1.LibraryVersion.author:type_name -> workbench.v1.Person
+	35, // 17: workbench.v1.LibraryVersion.submitted_by:type_name -> workbench.v1.Person
+	35, // 18: workbench.v1.LibraryVersion.published_by:type_name -> workbench.v1.Person
+	36, // 19: workbench.v1.LibraryVersion.created_at:type_name -> google.protobuf.Timestamp
+	36, // 20: workbench.v1.LibraryVersion.submitted_at:type_name -> google.protobuf.Timestamp
+	36, // 21: workbench.v1.LibraryVersion.published_at:type_name -> google.protobuf.Timestamp
+	36, // 22: workbench.v1.LibraryVersion.deprecated_at:type_name -> google.protobuf.Timestamp
+	36, // 23: workbench.v1.LibraryVersion.retired_at:type_name -> google.protobuf.Timestamp
+	6,  // 24: workbench.v1.LibraryVersion.tool_checks:type_name -> workbench.v1.LibraryToolCheck
+	7,  // 25: workbench.v1.LibraryVersion.secrets:type_name -> workbench.v1.LibraryConnectorSecret
+	35, // 26: workbench.v1.LibraryInstall.requested_by:type_name -> workbench.v1.Person
+	3,  // 27: workbench.v1.LibraryInstall.status:type_name -> workbench.v1.LibraryInstallStatus
+	36, // 28: workbench.v1.LibraryInstall.created_at:type_name -> google.protobuf.Timestamp
+	0,  // 29: workbench.v1.CreateLibraryEntryRequest.kind:type_name -> workbench.v1.LibraryEntryKind
+	1,  // 30: workbench.v1.CreateLibraryEntryRequest.scope:type_name -> workbench.v1.LibraryScope
+	5,  // 31: workbench.v1.CreateLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
+	5,  // 32: workbench.v1.GetLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
+	0,  // 33: workbench.v1.ListLibraryEntriesRequest.kind:type_name -> workbench.v1.LibraryEntryKind
+	1,  // 34: workbench.v1.ListLibraryEntriesRequest.scope:type_name -> workbench.v1.LibraryScope
+	38, // 35: workbench.v1.ListLibraryEntriesRequest.page:type_name -> workbench.v1.PageRequest
+	5,  // 36: workbench.v1.ListLibraryEntriesResponse.entries:type_name -> workbench.v1.LibraryEntry
+	39, // 37: workbench.v1.ListLibraryEntriesResponse.page:type_name -> workbench.v1.PageResponse
+	37, // 38: workbench.v1.CreateLibraryVersionRequest.manifest:type_name -> google.protobuf.Struct
+	34, // 39: workbench.v1.CreateLibraryVersionRequest.files:type_name -> workbench.v1.CreateLibraryVersionRequest.FilesEntry
+	8,  // 40: workbench.v1.CreateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	8,  // 41: workbench.v1.SubmitLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	40, // 42: workbench.v1.SubmitLibraryVersionResponse.approval:type_name -> workbench.v1.Approval
+	8,  // 43: workbench.v1.DeprecateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	8,  // 44: workbench.v1.RetireLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	9,  // 45: workbench.v1.InstallLibraryVersionResponse.install:type_name -> workbench.v1.LibraryInstall
+	38, // 46: workbench.v1.ListLibraryInstallsRequest.page:type_name -> workbench.v1.PageRequest
+	9,  // 47: workbench.v1.ListLibraryInstallsResponse.installs:type_name -> workbench.v1.LibraryInstall
+	39, // 48: workbench.v1.ListLibraryInstallsResponse.page:type_name -> workbench.v1.PageResponse
+	1,  // 49: workbench.v1.ChangeLibraryEntryScopeRequest.scope:type_name -> workbench.v1.LibraryScope
+	5,  // 50: workbench.v1.ChangeLibraryEntryScopeResponse.entry:type_name -> workbench.v1.LibraryEntry
+	4,  // 51: workbench.v1.LibraryToolCheckInput.outcome:type_name -> workbench.v1.LibraryToolCheckOutcome
+	30, // 52: workbench.v1.RecordLibraryToolChecksRequest.checks:type_name -> workbench.v1.LibraryToolCheckInput
+	6,  // 53: workbench.v1.RecordLibraryToolChecksResponse.checks:type_name -> workbench.v1.LibraryToolCheck
+	10, // 54: workbench.v1.LibraryService.CreateLibraryEntry:input_type -> workbench.v1.CreateLibraryEntryRequest
+	12, // 55: workbench.v1.LibraryService.GetLibraryEntry:input_type -> workbench.v1.GetLibraryEntryRequest
+	14, // 56: workbench.v1.LibraryService.ListLibraryEntries:input_type -> workbench.v1.ListLibraryEntriesRequest
+	16, // 57: workbench.v1.LibraryService.CreateLibraryVersion:input_type -> workbench.v1.CreateLibraryVersionRequest
+	18, // 58: workbench.v1.LibraryService.SubmitLibraryVersion:input_type -> workbench.v1.SubmitLibraryVersionRequest
+	20, // 59: workbench.v1.LibraryService.DeprecateLibraryVersion:input_type -> workbench.v1.DeprecateLibraryVersionRequest
+	22, // 60: workbench.v1.LibraryService.RetireLibraryVersion:input_type -> workbench.v1.RetireLibraryVersionRequest
+	24, // 61: workbench.v1.LibraryService.InstallLibraryVersion:input_type -> workbench.v1.InstallLibraryVersionRequest
+	26, // 62: workbench.v1.LibraryService.ListLibraryInstalls:input_type -> workbench.v1.ListLibraryInstallsRequest
+	28, // 63: workbench.v1.LibraryService.ChangeLibraryEntryScope:input_type -> workbench.v1.ChangeLibraryEntryScopeRequest
+	31, // 64: workbench.v1.LibraryService.RecordLibraryToolChecks:input_type -> workbench.v1.RecordLibraryToolChecksRequest
+	11, // 65: workbench.v1.LibraryService.CreateLibraryEntry:output_type -> workbench.v1.CreateLibraryEntryResponse
+	13, // 66: workbench.v1.LibraryService.GetLibraryEntry:output_type -> workbench.v1.GetLibraryEntryResponse
+	15, // 67: workbench.v1.LibraryService.ListLibraryEntries:output_type -> workbench.v1.ListLibraryEntriesResponse
+	17, // 68: workbench.v1.LibraryService.CreateLibraryVersion:output_type -> workbench.v1.CreateLibraryVersionResponse
+	19, // 69: workbench.v1.LibraryService.SubmitLibraryVersion:output_type -> workbench.v1.SubmitLibraryVersionResponse
+	21, // 70: workbench.v1.LibraryService.DeprecateLibraryVersion:output_type -> workbench.v1.DeprecateLibraryVersionResponse
+	23, // 71: workbench.v1.LibraryService.RetireLibraryVersion:output_type -> workbench.v1.RetireLibraryVersionResponse
+	25, // 72: workbench.v1.LibraryService.InstallLibraryVersion:output_type -> workbench.v1.InstallLibraryVersionResponse
+	27, // 73: workbench.v1.LibraryService.ListLibraryInstalls:output_type -> workbench.v1.ListLibraryInstallsResponse
+	29, // 74: workbench.v1.LibraryService.ChangeLibraryEntryScope:output_type -> workbench.v1.ChangeLibraryEntryScopeResponse
+	32, // 75: workbench.v1.LibraryService.RecordLibraryToolChecks:output_type -> workbench.v1.RecordLibraryToolChecksResponse
+	65, // [65:76] is the sub-list for method output_type
+	54, // [54:65] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_library_proto_init() }
@@ -1979,8 +2599,8 @@ func file_workbench_v1_library_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_library_proto_rawDesc), len(file_workbench_v1_library_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   23,
+			NumEnums:      5,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

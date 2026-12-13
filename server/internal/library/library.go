@@ -112,6 +112,10 @@ type Entry struct {
 	Versions []store.LibraryVersion
 	// Latest is the most recently published version, if any.
 	Latest *store.LibraryVersion
+	// Checks and Secrets are an MCP server's tool checks and the secrets
+	// it needs, by version ID; only from GetEntry.
+	Checks  map[string][]store.LibraryToolCheck
+	Secrets map[string][]ConnectorSecret
 }
 
 // mayView: organisation entries are for everyone; personal ones for their
@@ -227,6 +231,9 @@ func (s *Service) GetEntry(ctx context.Context, c identity.Caller, id string) (E
 		if v.Status == store.LibraryPublished && (out.Latest == nil || v.PublishedAt.After(*out.Latest.PublishedAt)) {
 			out.Latest = &versions[i]
 		}
+	}
+	if err := s.connectorDetail(ctx, &out); err != nil {
+		return Entry{}, err
 	}
 	return out, nil
 }
