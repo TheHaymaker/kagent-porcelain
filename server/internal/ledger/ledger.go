@@ -406,6 +406,9 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 	if g.Status != store.GoalOpen {
 		return t, fmt.Errorf("%w: the goal is %s", ErrInvalid, g.Status)
 	}
+	if err := c.allowSpend(ctx, a, g, t); err != nil {
+		return t, err
+	}
 	agent := t.Assignee
 	if t.AssigneeKind == store.AssigneeBot {
 		if c.Bots == nil {
@@ -413,11 +416,12 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 		}
 		var err error
 		if agent, err = c.Bots.Agent(ctx, g.CrewID, t.Assignee); err != nil {
+			if errors.Is(err, usage.ErrBudgetSpent) {
+				// The bot is at its own cap (P0.13): the task waits, saying so.
+				return t, c.refuse(ctx, a, g, t, err)
+			}
 			return t, fmt.Errorf("%w: bot %s: %v", ErrInvalid, t.Assignee, err)
 		}
-	}
-	if err := c.allowSpend(ctx, a, g, t); err != nil {
-		return t, err
 	}
 	now := c.clock()
 	t, err := c.Store.UpdateTask(ctx, t.ID, []string{store.TaskReady}, func(t *store.WorkTask) error {
@@ -487,6 +491,12 @@ func (c *Conductor) allowSpend(ctx context.Context, a Actor, g store.WorkGoal, t
 	if !errors.Is(err, usage.ErrBudgetSpent) {
 		return fmt.Errorf("check the budget for %q: %w", t.Title, err)
 	}
+	return c.refuse(ctx, a, g, t, err)
+}
+
+// refuse leaves a ready task waiting with a budget refusal as its reason,
+// audited once, and returns it wrapped.
+func (c *Conductor) refuse(ctx context.Context, a Actor, g store.WorkGoal, t store.WorkTask, err error) error {
 	reason := notStarted + err.Error()
 	if t.LastError != reason {
 		if _, uerr := c.Store.UpdateTask(ctx, t.ID, []string{store.TaskReady}, func(t *store.WorkTask) error {

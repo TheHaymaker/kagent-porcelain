@@ -21,6 +21,10 @@ enum LimitSubject {
   // A crew is its own budget holder: its bots' spend, through the crew's
   // model gateway key, counts against it (ADR 0007).
   LIMIT_SUBJECT_CREW = 3;
+  // A bot's own monthly cap (P0.13), counted from the spend attributed to
+  // it. At its cap the bot starts nothing more; the rest of its crew still
+  // runs. Its crew's maintainers set it.
+  LIMIT_SUBJECT_BOT = 4;
 }
 
 message UsageLine {
@@ -54,7 +58,7 @@ message GetUsageSummaryResponse {
 
 message Limit {
   LimitSubject subject = 1;
-  // Principal ID, group name or crew ID.
+  // Principal ID, group name, crew ID or bot ID.
   string subject_id = 2;
   int64 monthly_cents = 3;
   int64 spent_cents_mtd = 4;

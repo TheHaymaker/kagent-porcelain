@@ -76,3 +76,43 @@ func TestAllowRefusesOnceSpent(t *testing.T) {
 		t.Fatalf("at a personal limit: %v", err)
 	}
 }
+
+// A bot's cap counts only its own spend; its crew's maintainers hear once a
+// month when it is reached (P0.13).
+func TestBotCap(t *testing.T) {
+	s := testdb.New(t)
+	ctx := context.Background()
+	c, err := s.CreateCrew(ctx, store.Crew{Slug: "apps", Name: "Apps", Namespace: "crew-apps", CreatedBy: "pat"}, []store.CrewMember{
+		{Kind: store.CrewMemberPerson, Subject: "bob", Role: store.CrewRoleMaint}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := s.CreateBot(ctx, store.Bot{Name: "implementer", CrewID: c.ID, Goal: "fix", AgentRef: "crew-apps/implementer", Status: store.BotActive, OwnerID: "bob"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := &count{}
+	m := &Meter{Store: s, Notify: n}
+	if err := m.AllowBot(ctx, b.ID); err != nil {
+		t.Fatalf("no cap: %v", err)
+	}
+	_ = s.SetLimit(ctx, store.Limit{Subject: "bot", SubjectID: b.ID, MonthlyCents: 50})
+	// Another bot's spend, and the crew's own, do not count.
+	_ = m.Record(ctx, store.UsageRecord{CrewID: c.ID, BotID: "bot_other", Model: "m", CostMicros: 900_000})
+	_ = m.Record(ctx, store.UsageRecord{CrewID: c.ID, Model: "m", CostMicros: 900_000})
+	if err := m.AllowBot(ctx, b.ID); err != nil {
+		t.Fatalf("under its cap: %v", err)
+	}
+	_ = m.Record(ctx, store.UsageRecord{CrewID: c.ID, BotID: b.ID, Model: "m", CostMicros: 500_000})
+	err = m.AllowBot(ctx, b.ID)
+	if !errors.Is(err, ErrBotCap) || !errors.Is(err, ErrBudgetSpent) || err.Error() != "bot cap reached: the bot has spent $0.50 of its $0.50 cap this month" {
+		t.Fatalf("at its cap: %v", err)
+	}
+	_ = m.Record(ctx, store.UsageRecord{CrewID: c.ID, BotID: b.ID, Model: "m", CostMicros: 100_000})
+	if n.n != 2 {
+		t.Fatalf("the maintainers are told on each call at the cap, under one dedupe key: got %d", n.n)
+	}
+	if err := m.AllowCrew(ctx, c.ID); err != nil || errors.Is(m.AllowCrew(ctx, c.ID), ErrBotCap) {
+		t.Fatalf("a bot's cap is not its crew's budget: %v", err)
+	}
+}

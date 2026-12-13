@@ -84,3 +84,37 @@ func TestPersonalGoalOverLimitLeavesTaskReady(t *testing.T) {
 	}
 	mustStatus(t, tasks[0], store.TaskRunning)
 }
+
+// meterBots is a bot directory whose bots are refused by a real meter's cap.
+type meterBots struct{ m *usage.Meter }
+
+func (b meterBots) Agent(ctx context.Context, _, bot string) (string, error) {
+	if err := b.m.AllowBot(ctx, bot); err != nil {
+		return "", err
+	}
+	return "crew/" + bot, nil
+}
+
+// A task assigned to a bot at its cap waits with "bot cap reached" (P0.13).
+func TestTaskForACappedBotWaits(t *testing.T) {
+	c, f, _ := newConductor(t)
+	ctx := context.Background()
+	m := &usage.Meter{Store: c.Store}
+	c.Budget, c.Bots = m, meterBots{m}
+	_ = c.Store.SetLimit(ctx, store.Limit{Subject: "bot", SubjectID: "bot_capped", MonthlyCents: 50})
+	_ = c.Store.RecordUsage(ctx, store.UsageRecord{CrewID: "crew_pilot", BotID: "bot_capped", Model: "m", CostMicros: 500_000})
+	_, tasks, err := c.CreateGoal(ctx, Actor{ID: "alice"}, GoalSpec{Title: "Fix", CrewID: "crew_pilot", RequesterID: "alice", AutoStart: true,
+		Tasks: []TaskSpec{{Key: "a", Title: "Capped", AssigneeKind: store.AssigneeBot, Assignee: "bot_capped"},
+			{Key: "b", Title: "Free", AssigneeKind: store.AssigneeBot, Assignee: "bot_free"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustStatus(t, tasks[0], store.TaskReady)
+	if !strings.Contains(tasks[0].LastError, "bot cap reached") {
+		t.Fatalf("reason: %q", tasks[0].LastError)
+	}
+	mustStatus(t, tasks[1], store.TaskRunning)
+	if len(f.started) != 1 {
+		t.Fatalf("%d sessions", len(f.started))
+	}
+}

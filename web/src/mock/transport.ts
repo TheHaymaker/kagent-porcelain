@@ -16,7 +16,8 @@ import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } 
 import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
-import { UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { LimitSchema, LimitSubject, UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { ComponentService } from "@/gen/workbench/v1/components_pb";
 import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
 import { HITL_EXTENSION_URI, readAskUserResponse } from "@/api/chat/hitl";
@@ -24,7 +25,7 @@ import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
 import { makeApproval, ME, mockWorld, now, type World } from "./world";
-import { serveCrews } from "./crews";
+import { roleIn, serveCrews } from "./crews";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
@@ -608,7 +609,20 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
       async listLimits() {
         return { limits: world.limits };
       },
-      async setLimit() {
+      async setLimit(request) {
+        const l = request.limit;
+        // A bot's crew maintainers set its cap (P0.13); zero removes it.
+        if (l?.subject === LimitSubject.BOT) {
+          const bot = world.ops.bots.find((b) => b.id === l.subjectId);
+          if (!bot) throw new ConnectError("bot not found", Code.NotFound);
+          if (!world.ops.isPlatform() && roleIn(world, bot.crewId) !== CrewRole.MAINTAINER) {
+            throw new ConnectError("only the bot's crew maintainers set its cap", Code.PermissionDenied);
+          }
+          const prior = world.limits.find((x) => x.subject === LimitSubject.BOT && x.subjectId === bot.id);
+          world.limits = world.limits.filter((x) => x !== prior);
+          if (l.monthlyCents > 0n) world.limits.push(create(LimitSchema, { ...l, spentCentsMtd: prior?.spentCentsMtd ?? 0n }));
+          return { limit: l };
+        }
         throw new ConnectError("Only platform engineers can change limits.", Code.PermissionDenied);
       },
     });

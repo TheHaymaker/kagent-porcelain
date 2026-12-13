@@ -234,6 +234,17 @@ func (s *Service) Agent(ctx context.Context, crewID, ref string) (string, error)
 	if b.Status != store.BotActive {
 		return "", fmt.Errorf("%w: %s is %s", ErrNotActive, b.Name, b.Status)
 	}
+	// A bot at its own cap takes no more tasks (P0.13); the conductor
+	// leaves the task ready with the reason. The crew's budget is the
+	// conductor's own check.
+	if s.Budget != nil {
+		if err := s.Budget.AllowBot(ctx, b.ID); err != nil {
+			if errors.Is(err, usage.ErrBudgetSpent) {
+				return "", fmt.Errorf("%s: %w", b.Name, err)
+			}
+			return "", fmt.Errorf("check %s's cap: %w", b.Name, err)
+		}
+	}
 	return b.AgentRef, nil
 }
 
@@ -323,14 +334,12 @@ func (s *Service) startRunWithin(ctx context.Context, b store.Bot, trigger, ref,
 	return started.SessionID, nil
 }
 
-// allowSpend refuses a run the bot's crew cannot pay for. A refusal is
-// audited and returned wrapping usage.ErrBudgetSpent, so ingestion leaves
-// the item waiting with the reason instead of retrying it.
+// allowSpend refuses a run the bot's crew cannot pay for, or that would
+// take the bot past its own cap. A refusal is audited and returned wrapping
+// usage.ErrBudgetSpent, so ingestion leaves the item waiting with the
+// reason instead of retrying it.
 func (s *Service) allowSpend(ctx context.Context, b store.Bot, trigger, ref, resume string) error {
-	if s.Budget == nil {
-		return nil
-	}
-	err := s.Budget.AllowCrew(ctx, b.CrewID)
+	err := s.budgetFor(ctx, b)
 	if err == nil {
 		return nil
 	}
@@ -341,6 +350,17 @@ func (s *Service) allowSpend(ctx context.Context, b store.Bot, trigger, ref, res
 		Summary: fmt.Sprintf("%s did not start on %s: %v", b.Name, cmp.Or(ref, trigger), err),
 		Detail:  map[string]any{"bot": b.ID, "crew": b.CrewID, "trigger": trigger, "ref": ref, "reason": err.Error()}})
 	return fmt.Errorf("%s cannot start: %w", b.Name, err)
+}
+
+// budgetFor checks the crew's budget, then the bot's own cap.
+func (s *Service) budgetFor(ctx context.Context, b store.Bot) error {
+	if s.Budget == nil {
+		return nil
+	}
+	if err := s.Budget.AllowCrew(ctx, b.CrewID); err != nil {
+		return err
+	}
+	return s.Budget.AllowBot(ctx, b.ID)
 }
 
 func workItemPrompt(b store.Bot, item WorkItemRef, resumed bool) string {
