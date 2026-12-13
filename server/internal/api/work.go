@@ -15,6 +15,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 )
 
 var (
@@ -58,7 +59,7 @@ func workStatus(err error) error {
 		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, ledger.ErrInvalid):
 		return status.Error(codes.InvalidArgument, err.Error())
-	case errors.Is(err, store.ErrConflict):
+	case errors.Is(err, usage.ErrBudgetSpent), errors.Is(err, store.ErrConflict):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	}
 	return toStatus(err)
