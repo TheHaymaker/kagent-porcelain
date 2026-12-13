@@ -1,0 +1,32 @@
+# Default crews and bots per kind of user (P1.25). Workbench seeds them when
+# it starts: a crew or bot listed here that does not exist is created from
+# the bot templates (agents/bots/seeds); one that exists is left as it is,
+# edits and all. A bot someone retired stays retired. Nothing here sets a
+# budget: a seeded crew gets the server's created-crew budget
+# (crews.createdCrewBudgetCents), which a platform engineer raises.
+#
+# The server keeps an embedded copy in server/internal/autocreate/defaults;
+# its tests fail when the two differ. Bump version with every change.
+version: 1
+
+# The engineers' shared Platform crew, owned by the platform engineers'
+# directory groups (authorization.platformGroups).
+platform:
+  slug: platform
+  name: Platform
+  description: The platform team's shared crew. Its bots triage, fix, review and watch the platform's projects.
+  bots:
+    # The bot an integration of the crew names as its default.
+    - name: triage
+    - name: implementer
+      autonomy: draft
+    - name: mr-reviewer
+    # Its template allows two fix attempts per merge request.
+    - name: ci-watcher
+    # Workbench makes it report-only wherever it creates it: the lowest
+    # autonomy and GitLab read tools only.
+    - name: dependency-maintainer
+      autonomy: suggest
+    - name: docs-writer
+      autonomy: suggest
+    - name: oncall-investigator

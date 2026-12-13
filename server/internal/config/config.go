@@ -158,6 +158,11 @@ type CrewsConfig struct {
 	// namespace as bots are created, changed, paused, resumed or retired,
 	// and on every SyncInterval (P1.29). On by default with Kubernetes.
 	BotAgents *bool `json:"botAgents,omitempty"`
+	// SeedDefaults, unless false, has the server create the default crews
+	// and bots (agents/crews/defaults.yaml, P1.25) that are missing when it
+	// starts: the Platform crew and its bots. It never changes ones that
+	// exist. On by default with Kubernetes; true seeds without it too.
+	SeedDefaults *bool `json:"seedDefaults,omitempty"`
 	// CredentialProvider is Substrate's credential provider, whose policy
 	// must list every crew's namespace before its bots' model calls get
 	// their key. With crews.kubernetes it is on unless disabled.
