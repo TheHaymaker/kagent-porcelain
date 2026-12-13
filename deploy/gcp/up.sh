@@ -1335,19 +1335,21 @@ select '  warning: ' || count(*) || ' calls to ' || model || ' used tokens but c
 select 'spend limits: ' || count(*) || case when count(*) = 0 then ' (none set: the Usage page says so)' else '' end from workbench.spend_limit;
 SQL
   # Which ModelConfigs are metered, in every namespace, and which agents use
-  # the ones that are not.
-  local mcs tpls
+  # the ones that are not. One in use that calls a provider directly spends
+  # outside every budget, so features-check fails (P0.8), after the rest of
+  # its report.
+  local mcs tpls unmetered=
   mcs=$(mktemp); tpls=$(mktemp)
   kubectl get modelconfigs -A -o json > "$mcs" 2>/dev/null || echo '{"items": []}' > "$mcs"
   kubectl get agenttemplates -A -o json > "$tpls" 2>/dev/null || echo '{"items": []}' > "$tpls"
-  GATEWAY_URL=$GATEWAY_URL NAMESPACE=$NAMESPACE python3 - "$mcs" "$tpls" <<'PY' || true
+  GATEWAY_URL=$GATEWAY_URL NAMESPACE=$NAMESPACE python3 - "$mcs" "$tpls" <<'PY' || unmetered=1
 import collections, json, os, sys
 gw = os.environ["GATEWAY_URL"].split("//", 1)[-1].split(":", 1)[0]
 users = collections.Counter()
 for t in json.load(open(sys.argv[2]))["items"]:
     ref = ((t.get("spec") or {}).get("modelConfig") or {}).get("name") or "default-model-config"
     users[(t["metadata"]["namespace"], ref)] += 1
-direct = 0
+direct = []
 for m in json.load(open(sys.argv[1]))["items"]:
     meta, spec = m["metadata"], m.get("spec") or {}
     ns, name = meta["namespace"], meta["name"]
@@ -1363,12 +1365,16 @@ for m in json.load(open(sys.argv[1]))["items"]:
         if name == "default-model-config":
             how += " (kagent's install default)"
     else:
-        direct += 1
+        direct.append("%s/%s" % (ns, name))
         how = "calls the provider directly, NOT metered (%s)" % used
     print("  modelconfig %s/%s (%s %s): %s" % (ns, name, spec.get("provider", "?"), spec.get("model", "?"), how))
 if direct:
-    print("  %d ModelConfig(s) in use call a provider directly: run up.sh model (platform agents) or let the"
-          " server's reconciler point crews' at the gateway (crews.liteLLM.agentModel)" % direct)
+    print("  NOT METERED: %d ModelConfig(s) in use call a provider directly, so no budget sees or stops their spend: %s"
+          % (len(direct), ", ".join(direct)))
+    print("  Fix: run up.sh model for the platform agents (workbench namespace); for a crew's, let the server's"
+          " reconciler point it at the gateway (crews.liteLLM.agentModel set, then up.sh workbench)")
+    sys.exit(1)
+print("  every ModelConfig in use is metered")
 PY
   rm -f "$mcs" "$tpls"
   say "Model gateway keys (spend this period and budget, as the gateway enforces them)"
@@ -1422,6 +1428,7 @@ for k in keys:
     curl -sS -m 20 -o /dev/null -w '  /hooks/ingest/gitlab unsigned POST -> HTTP %{http_code} (expect 401/403)\n' -X POST "https://$EXPOSE_HOST/hooks/ingest/gitlab" 2>&1 || true
     curl -sS -m 20 -o /dev/null -w '  / from this runner -> HTTP %{http_code} (403 if the runner is outside the allowlist)\n' "https://$EXPOSE_HOST/" 2>&1 || true
   fi
+  [[ -z $unmetered ]] || die "features-check: a ModelConfig in use calls a provider directly and is not metered (see \"Usage metering\" above)"
 }
 
 # phase_db_rollback puts kagent's bundled PostgreSQL back on kagent's own
