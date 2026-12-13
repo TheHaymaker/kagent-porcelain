@@ -145,8 +145,9 @@ type Seeded struct {
 
 // Seed makes the default crews and bots that are missing (P1.25), as the
 // server's own platform actor: the Platform crew, owned by the platform
-// engineers' groups, with its bots from the templates; or, when the crew
-// exists, any default bot it has never had. It never changes a crew or bot
+// engineers' groups, with its bots from the templates, turned on; or, when
+// the crew exists, any default bot it has never had, paused for a person
+// to turn on. It never changes a crew or bot
 // that exists, never brings back a bot someone retired, and leaves an
 // archived crew alone, so seeding again changes nothing.
 func (s *Service) Seed(ctx context.Context) (Seeded, error) {
@@ -182,11 +183,22 @@ func (s *Service) Seed(ctx context.Context) (Seeded, error) {
 			out.Skipped = append(out.Skipped, b.Name+": "+err.Error())
 			continue
 		}
+		// A crew that exists is someone's: a bot the seed adds to it waits,
+		// paused, for a person to turn it on.
+		person := bot.Person{ID: a.ID, Surface: a.Surface, Platform: a.Platform}
+		for _, made := range res.Bots {
+			if _, err := s.Bots.SetStatus(ctx, person, made.ID, store.BotPaused, PausedReason); err != nil {
+				out.Skipped = append(out.Skipped, made.Name+": not paused: "+err.Error())
+			}
+		}
 		r := seeded(res)
 		out.Bots, out.Skipped = append(out.Bots, r.Bots...), append(out.Skipped, r.Skipped...)
 	}
 	return out, nil
 }
+
+// PausedReason is why a bot the seed added to an existing crew is paused.
+const PausedReason = "added by the default crews (agents/crews/defaults.yaml); paused until a person turns it on"
 
 func seeded(res Result) Seeded {
 	out := Seeded{Crew: res.Crew, NewCrew: res.NewCrew, Skipped: res.Skipped}
