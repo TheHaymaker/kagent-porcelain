@@ -1,6 +1,7 @@
 package ingest
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -128,7 +129,7 @@ const ReplyOriginIssue = "originIssue"
 // ReplyBranchBot is the ReplyTo key naming the bot whose own branch a merge
 // request, pipeline or comment is on (the <bot> of bot/<bot>/<issue>-…).
 // Like ReplyOriginIssue it is read by routing, never by write-back.
-const ReplyBranchBot = "branchBot"
+const ReplyBranchBot = store.ReplyBranchBot
 
 var botBranch = regexp.MustCompile(`^bot/([a-z0-9][a-z0-9-]*)/([0-9]+)-`)
 
@@ -177,7 +178,7 @@ const ReplyBadBotBranch = "badBotBranch"
 // locked). Routing ignores events for closed or merged merge requests: a
 // person closing a bot's draft MR must not wake a bot (the closed-MR loop
 // of 12 Dec 2026). Like ReplyOriginIssue it is read by routing only.
-const ReplyMergeRequestState = "mergeRequestState"
+const ReplyMergeRequestState = store.ReplyMergeRequestState
 
 func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 	var m struct {
@@ -193,6 +194,8 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 			SourceBranch string `json:"source_branch"`
 			TargetBranch string `json:"target_branch"`
 			UpdatedAt    string `json:"updated_at"`
+			Draft        *bool  `json:"draft"`
+			WIP          *bool  `json:"work_in_progress"`
 			LastCommit   struct {
 				ID string `json:"id"`
 			} `json:"last_commit"`
@@ -225,6 +228,11 @@ func parseGitLabMergeRequest(body []byte, now time.Time) ([]WorkItem, error) {
 	setBotBranch(w.ReplyTo, a.SourceBranch)
 	if a.State != "" {
 		w.ReplyTo[ReplyMergeRequestState] = a.State
+	}
+	// GitLab sends draft, and work_in_progress on older versions; the
+	// Inbox shows it (P1.21).
+	if d := cmp.Or(a.Draft, a.WIP); d != nil {
+		w.ReplyTo[store.ReplyDraft] = strconv.FormatBool(*d)
 	}
 	if a.LastCommit.ID != "" {
 		// Routing compares it with the commit last reviewed (P1.30).

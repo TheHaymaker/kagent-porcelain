@@ -60,11 +60,33 @@ func (s *Server) ListWorkItems(ctx context.Context, req *wb.ListWorkItemsRequest
 		ids = append(ids, it.DirectedBy)
 	}
 	p := s.people(ctx, ids...)
+	mrs, err := s.Store.MergeRequestsFor(ctx, items, scope)
+	if err != nil {
+		return nil, toStatus(err)
+	}
 	out := &wb.ListWorkItemsResponse{Page: nextPage(pg, len(items))}
 	for _, it := range items {
-		out.Items = append(out.Items, p.workItem(it))
+		w := p.workItem(it)
+		w.MergeRequest = mergeRequest(mrs, it.ID)
+		out.Items = append(out.Items, w)
 	}
 	return out, nil
+}
+
+// mergeRequest is the merge request a work item is about, or the one a bot
+// opened for it (P1.21); nil when there is none.
+func mergeRequest(mrs map[string]store.MergeRequestFacts, id string) *wb.WorkItemMergeRequest {
+	f, ok := mrs[id]
+	if !ok {
+		return nil
+	}
+	out := &wb.WorkItemMergeRequest{Url: f.URL, Reference: f.Reference, Iid: f.IID, Title: f.Title, Draft: f.Draft, State: f.State,
+		BranchBot: f.BranchBot}
+	for _, r := range f.Runs {
+		out.Runs = append(out.Runs, &wb.MergeRequestRuns{Bot: r.Bot, BotDisplayName: r.BotDisplayName, Used: int32(r.Used),
+			Limit: int32(r.Limit), Running: r.Running})
+	}
+	return out
 }
 
 // GetWorkItem implements WorkItemService. The raw payload is for platform
@@ -82,7 +104,16 @@ func (s *Server) GetWorkItem(ctx context.Context, req *wb.GetWorkItemRequest) (*
 	if err != nil {
 		return nil, toStatus(err)
 	}
+	scope, err := s.workScope(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	mrs, err := s.Store.MergeRequestsFor(ctx, []store.WorkItem{it}, scope)
+	if err != nil {
+		return nil, toStatus(err)
+	}
 	out := &wb.GetWorkItemResponse{Item: s.people(ctx, it.DirectedBy).workItem(it)}
+	out.Item.MergeRequest = mergeRequest(mrs, it.ID)
 	for i, d := range decisions {
 		rd := routingDecision(d)
 		if i == 0 && it.Status == store.WorkUnrouted {

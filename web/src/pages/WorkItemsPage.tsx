@@ -35,7 +35,7 @@ import {
   type InboxState,
 } from "@/work/inbox";
 import { capitalize, sourceLabel, WORK_ITEM_SOURCES, WORK_ITEM_STATUSES } from "@/work/logic";
-import { SESSIONS_AT_A_TIME } from "./workItemParts";
+import { MergeRequestLine, SESSIONS_AT_A_TIME } from "./workItemParts";
 
 const STATE_TONE: Record<InboxState, Tone> = { bot: "accent", person: "warning", ignored: "neutral", routing: "info" };
 
@@ -267,7 +267,7 @@ export function WorkItemsPage() {
         <StatCard
           label="Draft MRs to review"
           value={counts.draftMrs}
-          title="Merge-request items routed to an Implementer bot and not ignored: the Implementer opens drafts only."
+          title="Open draft merge requests on the items shown, each counted once: bots open drafts only, and a person marks them ready."
         />
         <StatCard label="Ignored" value={counts.ignored} />
       </section>
@@ -502,6 +502,7 @@ function InboxRow({
           <Link to={`/work-items/${w.id}`}>{name}</Link>
         </div>
         <p className="inbox-reason">{reason || <span title={fullTime(w.receivedAt)}>{`${sourceLabel(w.source)} ${w.kind} · arrived ${relativeTime(w.receivedAt)}`}</span>}</p>
+        {w.mergeRequest && <MergeRequestLine mr={w.mergeRequest} />}
         {crewName && <p className="small muted">{crewName}</p>}
       </div>
       <div className="inbox-side">

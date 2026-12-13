@@ -1117,3 +1117,7 @@ a.tag-chip:hover { color: var(--accent-text); }
 .inbox-more summary { cursor: pointer; width: fit-content; }
 .inbox-more[open] summary { margin-bottom: var(--space-3); }
 .bot-card .takes-work-from { font-size: var(--text-sm); gap: 6px; }
+
+/* A work item's merge request and the CI watcher's fixes on it (P1.21). */
+.inbox-mr { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
+dd .inbox-mr { margin: 0; }
