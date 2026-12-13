@@ -1165,3 +1165,10 @@ dd .inbox-mr { margin: 0; }
 /* An app's Inbox tab (P5.2). */
 .app-inbox-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
 .app-inbox .inbox-item { grid-template-columns: 0 minmax(0, 1fr) auto; padding-left: 0; padding-right: 0; }
+
+/* Ask an engineer (P5.4): the card at the bottom of Made. */
+.ask-engineer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); margin-top: var(--space-5); }
+.ask-engineer-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); flex: none; }
+.ask-engineer-text { flex: 1 1 320px; min-width: 0; }
+.ask-engineer-text h2 { margin: 0 0 4px; font-size: var(--text-md); }
+.ask-engineer-text p { margin: 0; }

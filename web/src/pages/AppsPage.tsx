@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { AppWindow, ExternalLink, GitBranch, Link2, Search } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
+import { AskEngineerCard } from "@/apps/AskEngineerCard";
 import { LinkProjectDialog } from "@/apps/LinkProjectDialog";
 import { changeTarget, filterMade, MADE_FILTERS, MADE_TYPE_LABEL, madeCounts, madeStatus, madeType, type MadeFilter } from "@/apps/made";
 import { useMyId } from "@/auth/AuthContext";
@@ -122,6 +123,16 @@ export function AppsPage() {
           }}
         </States>
       </div>
+      {apps.data && (
+        <AskEngineerCard
+          apps={apps.data}
+          myId={myId}
+          onAsked={(h, app) => {
+            toast(`${app.name} is in ${h.crewName}'s Inbox.`, "success");
+            apps.reload();
+          }}
+        />
+      )}
       <LinkProjectDialog
         open={linking}
         onClose={() => setLinking(false)}
@@ -156,6 +167,12 @@ function MadeRow({ app, myId }: { app: App; myId: string | undefined }) {
       <td>
         <Badge tone={status.tone}>{status.label}</Badge>
         {status.reason && <span className="muted small made-reason">{status.reason}</span>}
+        {app.latestHandoff && (
+          <span className="muted small made-reason">
+            {app.latestHandoff.waiting ? "Waiting in" : "Asked"} {app.latestHandoff.crewName || "a crew"}
+            {app.latestHandoff.waiting ? "'s Inbox" : ""} · {relativeTime(app.latestHandoff.askedAt)}
+          </span>
+        )}
       </td>
       <td>{linked ? <span className="muted">—</span> : money(app.costCentsMtd)}</td>
       <td className="made-actions">

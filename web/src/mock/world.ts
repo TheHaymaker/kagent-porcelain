@@ -227,6 +227,7 @@ export function makeApp(init: Partial<App> & { id: string; name: string }): App 
     crewName: "",
     workItemCount: 0,
     canManage: true,
+    latestHandoff: undefined,
     ...init,
   };
 }
