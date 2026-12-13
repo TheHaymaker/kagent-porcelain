@@ -68,6 +68,13 @@ var kindToProto = map[policy.Kind]wb.ActionKind{
 	policy.IAMChange: wb.ActionKind_ACTION_KIND_IAM_CHANGE, policy.DataDeletion: wb.ActionKind_ACTION_KIND_DATA_DELETION,
 	policy.NewSpend: wb.ActionKind_ACTION_KIND_NEW_SPEND, policy.LibraryPublish: wb.ActionKind_ACTION_KIND_LIBRARY_PUBLISH,
 	policy.BotChange: wb.ActionKind_ACTION_KIND_BOT_CHANGE, policy.WorkflowChange: wb.ActionKind_ACTION_KIND_WORKFLOW_CHANGE,
+	policy.DataSharing: wb.ActionKind_ACTION_KIND_DATA_SHARING, policy.ConnectorDeploy: wb.ActionKind_ACTION_KIND_CONNECTOR_DEPLOY,
+	policy.WorkflowPublish: wb.ActionKind_ACTION_KIND_WORKFLOW_PUBLISH,
+}
+
+var reviewStatusToProto = map[string]wb.ReviewStatus{
+	store.ReviewReviewing: wb.ReviewStatus_REVIEW_STATUS_REVIEWING, store.ReviewApproved: wb.ReviewStatus_REVIEW_STATUS_APPROVED,
+	store.ReviewEscalated: wb.ReviewStatus_REVIEW_STATUS_ESCALATED,
 }
 
 var stateToProto = map[string]wb.ApprovalState{
@@ -80,6 +87,9 @@ func approvalIDs(list []store.Approval) []string {
 	for _, a := range list {
 		ids = append(ids, a.RequesterID, a.DecidedByID)
 		ids = append(ids, a.ApproverIDs...)
+		if a.Reversal != nil {
+			ids = append(ids, a.Reversal.ByID)
+		}
 	}
 	return ids
 }
@@ -90,10 +100,26 @@ func (p people) approval(v approval.View) *wb.Approval {
 		Id: a.ID, State: stateToProto[a.State], SessionId: a.SessionID, TaskId: a.TaskID, Agent: a.Agent,
 		Requester: p.person(a.RequesterID), Kind: kindToProto[a.Kind], Hint: a.Hint, ApproverGroups: a.ApproverGroups,
 		RequesterMayDecide: a.RequesterMayDecide, DecidedBy: p.person(a.DecidedByID), Reason: a.Reason,
-		CreatedAt: tsp(a.CreatedAt), CallerMayDecide: v.CallerMayDecide, AppId: a.AppID,
+		CreatedAt: tsp(a.CreatedAt), CallerMayDecide: v.CallerMayDecide, AppId: a.AppID, CallerMayReverse: v.CallerMayReverse,
 	}
 	if a.DecidedAt != nil {
 		out.DecidedAt = tsp(*a.DecidedAt)
+	}
+	if r := a.Review; r.Status != "" {
+		out.Review = &wb.ApprovalReview{Status: reviewStatusToProto[r.Status], CrewId: r.CrewID, BotName: r.BotName, Rule: r.Rule, Reasons: r.Reasons}
+		for _, k := range r.Risks {
+			out.Review.Risks = append(out.Review.Risks, &wb.ReviewRisk{Rule: k.Rule, Reason: k.Reason})
+		}
+		if r.ReviewedAt != nil {
+			out.Review.ReviewedAt = tsp(*r.ReviewedAt)
+		}
+		// The bot decided: show it by its name, not its principal.
+		if a.DecidedByID == "bot:"+r.BotID && r.BotName != "" && out.DecidedBy != nil {
+			out.DecidedBy.DisplayName = r.BotName
+		}
+	}
+	if x := a.Reversal; x != nil {
+		out.Reversal = &wb.ApprovalReversal{ReversedBy: p.person(x.ByID), ReversedAt: tsp(x.At), Reason: x.Reason}
 	}
 	for _, id := range a.ApproverIDs {
 		out.Approvers = append(out.Approvers, p.person(id))

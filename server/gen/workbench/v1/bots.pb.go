@@ -88,6 +88,8 @@ const (
 	BotRunTrigger_BOT_RUN_TRIGGER_SCHEDULE    BotRunTrigger = 2
 	BotRunTrigger_BOT_RUN_TRIGGER_HEARTBEAT   BotRunTrigger = 3
 	BotRunTrigger_BOT_RUN_TRIGGER_MANUAL      BotRunTrigger = 4
+	// The approval reviewer, started on a request it reviews (P3.10).
+	BotRunTrigger_BOT_RUN_TRIGGER_APPROVAL BotRunTrigger = 5
 )
 
 // Enum value maps for BotRunTrigger.
@@ -98,6 +100,7 @@ var (
 		2: "BOT_RUN_TRIGGER_SCHEDULE",
 		3: "BOT_RUN_TRIGGER_HEARTBEAT",
 		4: "BOT_RUN_TRIGGER_MANUAL",
+		5: "BOT_RUN_TRIGGER_APPROVAL",
 	}
 	BotRunTrigger_value = map[string]int32{
 		"BOT_RUN_TRIGGER_UNSPECIFIED": 0,
@@ -105,6 +108,7 @@ var (
 		"BOT_RUN_TRIGGER_SCHEDULE":    2,
 		"BOT_RUN_TRIGGER_HEARTBEAT":   3,
 		"BOT_RUN_TRIGGER_MANUAL":      4,
+		"BOT_RUN_TRIGGER_APPROVAL":    5,
 	}
 )
 
@@ -2432,13 +2436,14 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\x10BOT_STATUS_DRAFT\x10\x01\x12\x15\n" +
 	"\x11BOT_STATUS_ACTIVE\x10\x02\x12\x15\n" +
 	"\x11BOT_STATUS_PAUSED\x10\x03\x12\x16\n" +
-	"\x12BOT_STATUS_RETIRED\x10\x04*\xa8\x01\n" +
+	"\x12BOT_STATUS_RETIRED\x10\x04*\xc6\x01\n" +
 	"\rBotRunTrigger\x12\x1f\n" +
 	"\x1bBOT_RUN_TRIGGER_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19BOT_RUN_TRIGGER_WORK_ITEM\x10\x01\x12\x1c\n" +
 	"\x18BOT_RUN_TRIGGER_SCHEDULE\x10\x02\x12\x1d\n" +
 	"\x19BOT_RUN_TRIGGER_HEARTBEAT\x10\x03\x12\x1a\n" +
-	"\x16BOT_RUN_TRIGGER_MANUAL\x10\x04*\xa7\x01\n" +
+	"\x16BOT_RUN_TRIGGER_MANUAL\x10\x04\x12\x1c\n" +
+	"\x18BOT_RUN_TRIGGER_APPROVAL\x10\x05*\xa7\x01\n" +
 	"\rBotRunOutcome\x12\x1f\n" +
 	"\x1bBOT_RUN_OUTCOME_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17BOT_RUN_OUTCOME_RUNNING\x10\x01\x12\x1d\n" +

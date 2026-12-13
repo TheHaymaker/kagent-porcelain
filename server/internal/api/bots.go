@@ -30,6 +30,7 @@ var botStatusNames = map[wb.BotStatus]string{
 var runTriggers = map[string]wb.BotRunTrigger{
 	store.RunWorkItem: wb.BotRunTrigger_BOT_RUN_TRIGGER_WORK_ITEM, store.RunSchedule: wb.BotRunTrigger_BOT_RUN_TRIGGER_SCHEDULE,
 	store.RunHeartbeat: wb.BotRunTrigger_BOT_RUN_TRIGGER_HEARTBEAT, store.RunManual: wb.BotRunTrigger_BOT_RUN_TRIGGER_MANUAL,
+	store.RunApproval: wb.BotRunTrigger_BOT_RUN_TRIGGER_APPROVAL,
 }
 
 var runOutcomes = map[string]wb.BotRunOutcome{

@@ -77,6 +77,7 @@ var seedAutonomy = map[string]string{
 	"triage":                store.AutonomySuggest,
 	"implementer":           store.AutonomyDraft,
 	"docs-writer":           store.AutonomySuggest,
+	"approval-reviewer":     store.AutonomySuggest,
 	"concierge":             store.AutonomySuggest,
 	"analyst":               store.AutonomySuggest,
 }
