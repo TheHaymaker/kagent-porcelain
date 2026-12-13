@@ -55,6 +55,12 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     stateRef.current = state;
   }, [state]);
   const mounted = useRef(true);
+  // What was being attempted when the stream last broke, so "Try again" can redo it.
+  const lastAttempt = useRef<
+    | { kind: "send"; text: string; messageId: string; taskId?: string; hitl?: ReturnType<typeof askUserAnswer> }
+    | { kind: "follow"; taskId: string }
+    | undefined
+  >(undefined);
 
   const agent = session?.agent?.ref
     ? `${session.agent.ref.namespace}/${session.agent.ref.name}`
@@ -142,6 +148,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     async (taskId: string) => {
       if (followingRef.current.has(taskId) || streamRef.current) return;
       followingRef.current.add(taskId);
+      lastAttempt.current = { kind: "follow", taskId };
       const controller = new AbortController();
       try {
         await run(
@@ -241,6 +248,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
           createdAt: new Date().toISOString(),
         },
       });
+      lastAttempt.current = { kind: "send", text: trimmed, messageId };
       const controller = new AbortController();
       await run(
         chatClient().send({
@@ -270,6 +278,8 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
         answers,
         messageId,
       });
+      const hitl = askUserAnswer(request.requestId, answers);
+      lastAttempt.current = { kind: "send", text, messageId, taskId: request.taskId, hitl };
       const controller = new AbortController();
       await run(
         chatClient().send({
@@ -277,7 +287,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
           text,
           messageId,
           taskId: request.taskId,
-          hitl: askUserAnswer(request.requestId, answers),
+          hitl,
           signal: controller.signal,
         }),
         controller,
@@ -298,6 +308,40 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
       }
     }
   }, [state]);
+
+  /**
+   * Redoes whatever was under way when the stream broke. A message that was
+   * being sent goes again under the same id, so it is not drawn twice; a turn
+   * that was being watched is watched again; otherwise the approvals reload.
+   */
+  const retry = useCallback(async () => {
+    setError(undefined);
+    if (streamRef.current) return;
+    const attempt = lastAttempt.current;
+    const turn = activeTurn(stateRef.current);
+    if (turn && (turn.state === "working" || turn.state === "submitted")) {
+      // The server has the turn: watch it, whatever started it.
+      followingRef.current.delete(turn.taskId);
+      await follow(turn.taskId);
+      return;
+    }
+    if (attempt?.kind === "send") {
+      const controller = new AbortController();
+      await run(
+        chatClient().send({
+          conversation: conversationRef.current,
+          text: attempt.text,
+          messageId: attempt.messageId,
+          taskId: attempt.taskId,
+          hitl: attempt.hitl,
+          signal: controller.signal,
+        }),
+        controller,
+      );
+      return;
+    }
+    await refreshApprovals();
+  }, [follow, run, refreshApprovals]);
 
   // While a turn is running or parked, look for new approvals every few
   // seconds. A resumed task's stream does not always report its next pause,
@@ -338,6 +382,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     send,
     answer,
     stop,
+    retry,
     onApprovalSettled,
     dismissError: () => setError(undefined),
   };

@@ -127,18 +127,18 @@ export function HomePage() {
 
         <section aria-labelledby="apps-title" className="home-section">
           <div className="section-head">
-            <h2 id="apps-title">My apps</h2>
-            <Link to="/apps" className="small">
+            <h2 id="apps-title">Made for you</h2>
+            <Link to="/made" className="small">
               See all
             </Link>
           </div>
           {apps.error && <ErrorBanner message={apps.error} onRetry={apps.reload} />}
           {apps.loading && !apps.data && <Skeleton lines={4} />}
-          {apps.data && apps.data.length === 0 && <EmptyState title="No apps yet">Apps you build appear here.</EmptyState>}
+          {apps.data && apps.data.length === 0 && <EmptyState title="Nothing made yet">Describe what you need above. What the builder makes for you appears here.</EmptyState>}
           <ul className="list">
             {apps.data?.slice(0, 5).map((a) => (
               <li key={a.id}>
-                <Link to={`/apps/${a.id}`} className="list-row">
+                <Link to={`/made/${a.id}`} className="list-row">
                   <span className="app-icon" aria-hidden>
                     {a.name.slice(0, 1).toUpperCase()}
                   </span>

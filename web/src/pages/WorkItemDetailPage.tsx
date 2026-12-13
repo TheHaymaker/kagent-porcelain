@@ -17,8 +17,10 @@ import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
 import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/handoff";
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
 import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function WorkItemDetailPage() {
+  const confirm = useConfirm();
   const { itemId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
@@ -52,7 +54,7 @@ export function WorkItemDetailPage() {
   };
 
   const replay = async () => {
-    if (!window.confirm("Route this item again under the current rules and start its bot, whatever happened to it before?")) return;
+    if (!(await confirm("Route this item again? It goes through the current rules and its bot starts, whatever happened to it before.", { confirmLabel: "Route again" }))) return;
     setBusy(true);
     try {
       await api.workItems.replayWorkItem({ id: w.id });
@@ -67,7 +69,7 @@ export function WorkItemDetailPage() {
 
   return (
     <div className="page app-detail">
-      <Link to="/work-items" className="back-link">
+      <Link to="/inbox" className="back-link">
         <ArrowLeft size={16} aria-hidden /> All work items
       </Link>
       <header className="page-header">
@@ -192,7 +194,7 @@ export function WorkItemDetailPage() {
                 <dt>Integration</dt>
                 <dd>
                   <Link to={`/integrations/${w.integrationId}`}>{ig?.name ?? w.integrationId}</Link> ·{" "}
-                  <Link to={`/work-items?integration=${w.integrationId}`}>its items</Link>
+                  <Link to={`/inbox?integration=${w.integrationId}`}>its items</Link>
                 </dd>
               </div>
             )}

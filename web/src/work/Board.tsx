@@ -36,6 +36,7 @@ import {
   type TaskActor,
 } from "./logic";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
   const { board, error, loading, applyTask, reconnect } = useBoard(scope);
@@ -70,7 +71,7 @@ export function AppBoardCard({ appId, appName, state }: { appId: string; appName
     <section className="board-card" aria-label={`Work on ${appName}`}>
       <div className="board-card-head">
         <h2 className="board-card-title">Work on {appName}</h2>
-        <Link to={`/work?app=${appId}`} className="small">
+        <Link to={`/board?app=${appId}`} className="small">
           Full board
         </Link>
       </div>
@@ -163,7 +164,7 @@ function GoalRow({ goal }: { goal: Goal }) {
         {goal.createdBy && goal.createdBy !== goal.requester?.id && ` · planned by ${actorLabel(goal.createdBy)}`}
       </span>
       {goal.sourceWorkItemId && (
-        <Link to={`/work-items/${goal.sourceWorkItemId}`} className="small">
+        <Link to={`/inbox/${goal.sourceWorkItemId}`} className="small">
           Where it came from
         </Link>
       )}
@@ -239,7 +240,7 @@ export function TaskCard({
       <div className="task-foot">
         {task.sessionId && (
           <Link to={`/c/${task.sessionId}`} className="lift small">
-            <MessageSquare size={14} aria-hidden /> Open session
+            <MessageSquare size={14} aria-hidden /> Open conversation
           </Link>
         )}
         <TaskActionBar task={task} goal={goal} actor={actor} onTask={onTask} />
@@ -274,6 +275,7 @@ function TaskActionBar({
   onTask: (task: WorkTask) => void;
   withCancel?: boolean;
 }) {
+  const confirm = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState<string>();
   const [recordOpen, setRecordOpen] = useState(false);
@@ -317,8 +319,8 @@ function TaskActionBar({
           icon={<Square size={14} />}
           busy={busy === "cancel"}
           aria-label={`Cancel “${task.title}”`}
-          onClick={() => {
-            if (window.confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its session stops." : ""}`))
+          onClick={async () => {
+            if (await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " The agent working on it stops." : ""}`, { confirmLabel: "Cancel task", tone: "danger" }))
               void act("cancel", () => api.work.cancelTask({ taskId: task.id, reason: "Cancelled from the board" }), "Cancelled.");
           }}
         >

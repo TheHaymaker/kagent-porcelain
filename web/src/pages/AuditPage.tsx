@@ -6,6 +6,7 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
+import { useWorkspace } from "@/layout/Workspace";
 import { VerifyChain } from "./VerifyChain";
 import { fullTime, personName } from "@/lib/format";
 import { Field, Select } from "@/ui/Field";
@@ -32,6 +33,9 @@ const RANGES = [
 export function AuditPage() {
   const { me } = useAuth();
   const { auditor } = abilities(me);
+  // The event code under each line is for engineers and auditors; a maker reads the sentence.
+  const { mode } = useWorkspace();
+  const showCodes = auditor || mode === "engineer";
   const [type, setType] = useState("");
   const [range, setRange] = useState("7");
   const [app, setApp] = useState("");
@@ -118,10 +122,10 @@ export function AuditPage() {
                     {e.surface && ` · via ${e.surface === "web" ? "Workbench" : e.surface === "teams" ? "Teams" : e.surface}`}
                   </p>
                   <p className="audit-links small">
-                    <code className="audit-type">{e.type}</code>
+                    {showCodes && <code className="audit-type">{e.type}</code>}
                     {e.sessionId && <Link to={`/c/${e.sessionId}`}>Conversation</Link>}
                     {e.approvalId && <Link to={`/approvals/${e.approvalId}`}>Approval</Link>}
-                    {e.appId && <Link to={`/apps/${e.appId}`}>App</Link>}
+                    {e.appId && <Link to={`/made/${e.appId}`}>App</Link>}
                   </p>
                   {e.detail && Object.keys(e.detail).length > 0 && (
                     <details>

@@ -11,6 +11,7 @@ import { ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { WorkBoard } from "@/work/Board";
 import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
 import type { BoardScope } from "@/work/useBoard";
+import { useWorkspace } from "@/layout/Workspace";
 
 type ScopeKind = "app" | "crew" | "goal";
 const KINDS: { value: ScopeKind; label: string }[] = [
@@ -25,6 +26,7 @@ const KINDS: { value: ScopeKind; label: string }[] = [
  * Board › goal trail (P2.25).
  */
 export function WorkPage() {
+  const { mode } = useWorkspace();
   const [search, setSearch] = useSearchParams();
   const { me } = useAuth();
   const kind: ScopeKind = search.get("crew") ? "crew" : search.get("goal") ? "goal" : "app";
@@ -61,7 +63,11 @@ export function WorkPage() {
       {goal && <Breadcrumbs items={[{ label: "Board", to: "/board" }, { label: goal.title }]} />}
       <PageHeader
         title={goal ? "This goal's board" : "Board"}
-        description="Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+        description={
+          mode === "maker"
+            ? "Each thing you asked for, split into steps. A step counts as done only after it has been checked: by tests, by a second agent, or by you."
+            : "Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+        }
       />
       <div className="filters" role="search" aria-label="Choose a board">
         <Field label="Board for">

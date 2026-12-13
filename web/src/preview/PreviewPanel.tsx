@@ -63,6 +63,8 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (w:
     e.preventDefault();
   };
   return (
+    // A window splitter: a focusable separator that takes the pointer and the arrow keys.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <div
       className="resize-handle"
       role="separator"

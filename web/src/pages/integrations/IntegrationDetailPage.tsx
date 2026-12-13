@@ -19,8 +19,10 @@ import { useToast } from "@/ui/Toast";
 import { DefaultBotField, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
 import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function IntegrationDetailPage() {
+  const confirm = useConfirm();
   const { integrationId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
@@ -93,8 +95,8 @@ export function IntegrationDetailPage() {
       if (res.setup) setSetup({ setup: res.setup, rotated: false });
       return undefined;
     });
-  const rotate = () => {
-    if (!window.confirm(`Rotate the webhook secret of ${i.name}? The current address and secret stop working at once.${i.webhookMode === WebhookMode.AUTOMATIC ? ` Workbench updates the webhook it added in ${source}.` : ` You'll need to paste the new ones in ${source}.`}`))
+  const rotate = async () => {
+    if (!(await confirm(`Rotate the webhook secret of ${i.name}? The current address and secret stop working at once.${i.webhookMode === WebhookMode.AUTOMATIC ? ` Workbench updates the webhook it added in ${source}.` : ` You'll need to paste the new ones in ${source}.`}`, { confirmLabel: "Rotate secret", tone: "danger" })))
       return;
     void act("rotate", () => api.integrations.rotateWebhookSecret({ id: i.id }), (res) => {
       if (res.integration) update(res.integration);
@@ -113,18 +115,19 @@ export function IntegrationDetailPage() {
       if (res.integration) update(res.integration);
       return enabled ? "Turned on." : "Turned off. Deliveries are refused until you turn it back on.";
     });
-  const forget = () => {
-    if (!window.confirm(`Forget the credential for ${i.name}? Workbench stops checking access${i.kind === IntegrationKind.JIRA ? " and looking for missed events" : ""}. The webhook keeps working.`)) return;
+  const forget = async () => {
+    if (!(await confirm(`Forget the credential for ${i.name}? Workbench stops checking access${i.kind === IntegrationKind.JIRA ? " and looking for missed events" : ""}. The webhook keeps working.`, { confirmLabel: "Forget credential", tone: "danger" }))) return;
     void act("forget", () => api.integrations.updateIntegration({ id: i.id, updateMask: ["credential"], credential: { username: "", token: "" } }), (res) => {
       if (res.integration) update(res.integration);
       return "Credential forgotten.";
     });
   };
-  const remove = () => {
+  const remove = async () => {
     if (
-      !window.confirm(
+      !(await confirm(
         `Delete ${i.name}? Its deliveries stop being accepted${i.webhookMode === WebhookMode.AUTOMATIC ? `, Workbench removes the webhook it added in ${source}` : ""} and the credential is forgotten. Work items it brought in stay.`,
-      )
+        { confirmLabel: "Delete integration", tone: "danger" },
+      ))
     )
       return;
     void act("delete", () => api.integrations.deleteIntegration({ id: i.id }), () => {

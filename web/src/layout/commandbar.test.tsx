@@ -114,10 +114,11 @@ describe("search and Cmd+K", () => {
     await user.click(within(screen.getByRole("complementary")).getByRole("button", { name: "Search" }));
     await user.keyboard("watch");
     expect(await screen.findByText("Nothing matches “watch”.")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: /Search pages/ })).toHaveAttribute("placeholder", "Search pages and goals");
+    expect(screen.getByRole("combobox", { name: /Search pages/ })).toHaveAttribute("placeholder", "Search conversations, things you made, goals");
     await user.clear(screen.getByRole("combobox", { name: /Search pages/ }));
     await user.keyboard("bo");
-    await waitFor(() => expect(options()).toEqual(["Board"]));
+    // The Board page and an app the person can see; no bots, which Maker mode leaves out.
+    await waitFor(() => expect(options()).toEqual(["Board", "inventory-dashboard"]));
     expect(screen.getByText(/in Maker mode/)).toBeInTheDocument();
   });
 });

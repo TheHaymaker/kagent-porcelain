@@ -9,7 +9,7 @@ import { AppDetailPage } from "./AppDetailPage";
 afterEach(() => setApiTransport(undefined));
 
 function renderApp(id: string) {
-  renderMockPage(<AppDetailPage />, `/apps/${id}`, "/apps/:appId");
+  renderMockPage(<AppDetailPage />, `/made/${id}`, "/made/:appId");
 }
 
 describe("the app's build conversation", () => {

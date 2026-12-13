@@ -41,12 +41,25 @@ export const KIND_LABEL: Record<ActionKind, string> = {
   [ActionKind.UNSPECIFIED]: "Approval",
   [ActionKind.ORDINARY]: "Routine step",
   [ActionKind.PRODUCTION_DEPLOY]: "Production deploy",
-  [ActionKind.IAM_CHANGE]: "IAM change",
+  [ActionKind.IAM_CHANGE]: "Access change",
   [ActionKind.DATA_DELETION]: "Data deletion",
   [ActionKind.NEW_SPEND]: "New spend",
   [ActionKind.LIBRARY_PUBLISH]: "Library publish",
   [ActionKind.BOT_CHANGE]: "Bot change",
   [ActionKind.WORKFLOW_CHANGE]: "Workflow change",
+};
+
+/** One plain sentence on what approving a step of this kind means. */
+export const KIND_MEANING: Record<ActionKind, string> = {
+  [ActionKind.UNSPECIFIED]: "A step the builder needs a person to agree to before it carries on.",
+  [ActionKind.ORDINARY]: "A routine step the builder needs before it can carry on.",
+  [ActionKind.PRODUCTION_DEPLOY]: "This puts the app where the people it's for will use it.",
+  [ActionKind.IAM_CHANGE]: "This changes who or what is allowed to reach something.",
+  [ActionKind.DATA_DELETION]: "This deletes data. Check what is listed before you approve.",
+  [ActionKind.NEW_SPEND]: "This starts something that costs money each month.",
+  [ActionKind.LIBRARY_PUBLISH]: "This makes something available for other crews to install.",
+  [ActionKind.BOT_CHANGE]: "This changes what a bot is allowed to do.",
+  [ActionKind.WORKFLOW_CHANGE]: "This changes how work is passed between bots.",
 };
 
 export const KIND_TONE: Record<ActionKind, Tone> = {

@@ -38,7 +38,7 @@ describe("PreviewCard", () => {
       }),
     );
     surface({ component: "PreviewCard", appId: "app_1", title: "agent title" });
-    expect(await screen.findByRole("link", { name: "Supplier issues" })).toHaveAttribute("href", "/apps/app_1");
+    expect(await screen.findByRole("link", { name: "Supplier issues" })).toHaveAttribute("href", "/made/app_1");
     expect(screen.queryByText("agent title")).toBeNull();
     const frame = document.querySelector("iframe")!;
     expect(frame).toHaveAttribute("src", "https://preview.example.com/");

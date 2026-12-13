@@ -21,6 +21,7 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { CopyButton } from "@/ui/CopyButton";
 import { Field, TextInput } from "@/ui/Field";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function KindIcon({ kind, size = 18 }: { kind: IntegrationKind; size?: number }) {
   const Icon = kind === IntegrationKind.GITLAB ? GitBranch : kind === IntegrationKind.JIRA ? Ticket : kind === IntegrationKind.CLOUD_MONITORING ? Siren : BellRing;
@@ -189,7 +190,7 @@ export function SendSample({ integration, size = "sm" }: { integration: Integrat
           <CircleCheck size={18} aria-hidden />
           <span>
             Sample sent: <strong>{sent.title}</strong>. It shows on{" "}
-            <Link to={`/work-items?source=${WORK_ITEM_SOURCE[integration.kind]}`}>Work items</Link> within a few seconds,
+            <Link to={`/inbox?source=${WORK_ITEM_SOURCE[integration.kind]}`}>Inbox</Link> within a few seconds,
             with where the routing rules sent it.
           </span>
         </p>
@@ -206,6 +207,7 @@ export function SendSample({ integration, size = "sm" }: { integration: Integrat
  * Managers only; the server records it in the activity log.
  */
 export function ImportIssues({ integration, size = "sm" }: { integration: Integration; size?: "sm" | "md" }) {
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ImportOpenIssuesResponse>();
   const [error, setError] = useState<string>();
@@ -213,9 +215,10 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
   const run = async () => {
     if (
       integration.defaultBot &&
-      !window.confirm(
+      !(await confirm(
         `Import the open issues of ${integration.target}? Each one Workbench doesn't have yet goes to ${integration.defaultBot}, unless a routing rule claims it, and the bot starts on them ${SESSIONS_AT_A_TIME} at a time.`,
-      )
+        { confirmLabel: "Import issues" },
+      ))
     )
       return;
     setBusy(true);
@@ -254,7 +257,7 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
           <div>
             <p>{done.warning}</p>
             <p>
-              <Link to={`/work-items?integration=${integration.id}`}>See the waiting items</Link>
+              <Link to={`/inbox?integration=${integration.id}`}>See the waiting items</Link>
             </p>
           </div>
         </div>
@@ -268,7 +271,7 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
               {done.queued > 0 && (
                 <>
                   {" "}
-                  They show on <Link to={`/work-items?integration=${integration.id}`}>Work items</Link> within a few seconds.
+                  They show in the <Link to={`/inbox?integration=${integration.id}`}>Inbox</Link> within a few seconds.
                 </>
               )}
             </p>

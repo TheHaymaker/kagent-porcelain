@@ -493,3 +493,30 @@ export function completedTurnEnds(
   }
   return ends;
 }
+
+/**
+ * The newest turn, when it failed or was stopped, with the request that
+ * started it: what the page needs to say so and offer the request again.
+ */
+export function endedBadly(
+  state: ConversationState,
+): { taskId: string; state: "failed" | "canceled"; request?: string } | undefined {
+  const taskId = state.turnOrder.at(-1);
+  if (!taskId) return undefined;
+  const turn = state.turns[taskId];
+  if (turn !== "failed" && turn !== "canceled") return undefined;
+  // The newest thing the person typed, in this turn or before it.
+  let request: string | undefined;
+  for (let i = state.entries.length - 1; i >= 0 && request === undefined; i -= 1) {
+    const entry = state.entries[i]!;
+    if (entry.kind !== "message") continue;
+    const message = state.messages[entry.id];
+    if (message?.role !== "user" || state.hidden[entry.id]) continue;
+    const text = message.parts
+      .map((p) => (p.kind === "text" && !p.thought ? p.text : ""))
+      .join("")
+      .trim();
+    if (text) request = text;
+  }
+  return { taskId, state: turn, request };
+}

@@ -36,6 +36,7 @@ import {
 } from "@/work/inbox";
 import { capitalize, sourceLabel, WORK_ITEM_SOURCES, WORK_ITEM_STATUSES } from "@/work/logic";
 import { MergeRequestLine, SESSIONS_AT_A_TIME } from "./workItemParts";
+import { useConfirm } from "@/ui/useConfirm";
 
 const STATE_TONE: Record<InboxState, Tone> = { bot: "accent", person: "warning", ignored: "neutral", routing: "info" };
 
@@ -45,6 +46,7 @@ const STATE_TONE: Record<InboxState, Tone> = { bot: "accent", person: "warning",
  * waits. The route stays /work-items until the nav rename (P2.13).
  */
 export function WorkItemsPage() {
+  const confirm = useConfirm();
   const [search, setSearch] = useSearchParams();
   const source = search.get("source") ?? "";
   const status = search.get("status") ?? "";
@@ -136,7 +138,7 @@ export function WorkItemsPage() {
         setNotice({ tone: "info", text: "Nothing to do: no item matches." });
         return;
       }
-      if (!window.confirm(question(pre.count))) return;
+      if (!(await confirm(question(pre.count), { confirmLabel: "Go ahead" }))) return;
       const r = await apply(pre.count);
       setNotice({ tone: "success", text: done(r) });
       setSelected(new Set());
@@ -214,7 +216,7 @@ export function WorkItemsPage() {
         description={`${ig ? `Issues from ${ig.name}. ` : ""}Every item says who has it, or why it's waiting.`}
         actions={
           <>
-            <Link className="btn btn-secondary" to="/work">
+            <Link className="btn btn-secondary" to="/board">
               Board
             </Link>
             {/* The New goal page comes in phase 2; until then a goal starts in a new chat. */}
@@ -499,7 +501,7 @@ function InboxRow({
       <div className="inbox-main">
         <div className="inbox-title">
           {ref && <span className="muted">{ref} </span>}
-          <Link to={`/work-items/${w.id}`}>{name}</Link>
+          <Link to={`/inbox/${w.id}`}>{name}</Link>
         </div>
         <p className="inbox-reason">{reason || <span title={fullTime(w.receivedAt)}>{`${sourceLabel(w.source)} ${w.kind} · arrived ${relativeTime(w.receivedAt)}`}</span>}</p>
         {w.mergeRequest && <MergeRequestLine mr={w.mergeRequest} />}
@@ -535,10 +537,10 @@ function InboxRow({
             ) : (
               <>
                 {/* No obvious bot: the item's page offers every active bot of the crew. */}
-                <Link className="btn btn-primary btn-sm" to={`/work-items/${w.id}`}>
+                <Link className="btn btn-primary btn-sm" to={`/inbox/${w.id}`}>
                   Start with bot
                 </Link>
-                <Link className="btn btn-secondary btn-sm" to={`/work-items/${w.id}`}>
+                <Link className="btn btn-secondary btn-sm" to={`/inbox/${w.id}`}>
                   Assign
                 </Link>
               </>

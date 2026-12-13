@@ -47,7 +47,7 @@ function groups() {
   const nav = screen.getByRole("navigation", { name: "Main" });
   return within(nav)
     .getAllByRole("list")
-    .map((ul) => within(ul).getAllByRole("link").map((a) => a.textContent?.replace(/\d+$/, "")));
+    .map((ul) => within(ul).getAllByRole("link").map((a) => a.textContent?.replace(/\d+, \d+ waiting for you$/, "")));
 }
 
 describe("the rail", () => {

@@ -55,7 +55,7 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
       </div>
       <div className="a2-preview-body">
         <div className="a2-preview-head">
-          <RouterLink to={`/apps/${encodeURIComponent(appId)}`} className="a2-preview-name">
+          <RouterLink to={`/made/${encodeURIComponent(appId)}`} className="a2-preview-name">
             {name}
           </RouterLink>
           <Badge tone={environment === "production" ? "warning" : "info"}>{where}</Badge>

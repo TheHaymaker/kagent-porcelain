@@ -38,9 +38,11 @@ import {
   RUN_TRIGGER_LABEL,
 } from "@/work/logic";
 import { describeCron } from "./SchedulesPage";
+import { useConfirm } from "@/ui/useConfirm";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
+  const confirm = useConfirm();
   const { botId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
@@ -145,8 +147,8 @@ export function BotDetailPage() {
                 variant="ghost"
                 icon={<Archive size={16} />}
                 busy={busy === "retire"}
-                onClick={() => {
-                  if (window.confirm(`Retire ${b.name}? This is final: its schedules stop and the name becomes free for a new bot.`))
+                onClick={async () => {
+                  if (await confirm(`Retire ${b.name}? This is final: its schedules stop and the name becomes free for a new bot.`, { confirmLabel: "Retire bot", tone: "danger" }))
                     void act("retire", () => api.bots.retireBot({ id: b.id }), "Retired.");
                 }}
               >

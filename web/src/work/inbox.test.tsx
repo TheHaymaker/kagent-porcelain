@@ -132,14 +132,14 @@ describe("inbox logic", () => {
 });
 
 describe("Inbox", () => {
-  const open = () => renderAs("requester", "/work-items?crew=crew_finance", "/work-items", <WorkItemsPage />);
+  const open = () => renderAs("requester", "/inbox?crew=crew_finance", "/inbox", <WorkItemsPage />);
   const row = async (title: string) => (await screen.findByRole("link", { name: title })).closest("li")!;
 
   it("counts the items, says who has each one or why it waits, and previews Triage's comment", async () => {
     open();
     expect(await screen.findByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     expect(screen.getByText("Every item says who has it, or why it's waiting.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute("href", "/work");
+    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute("href", "/board");
     expect(screen.getByRole("link", { name: "New goal" })).toHaveAttribute("href", "/");
     const counts = screen.getByRole("region", { name: "Counts" });
     await waitFor(() => expect(within(counts).getByText("With a bot").nextSibling).toHaveTextContent("4"));

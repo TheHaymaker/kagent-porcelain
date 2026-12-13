@@ -19,7 +19,7 @@ export function AppsPage() {
   );
   return (
     <div className="page">
-      <PageHeader title="Apps" description="Everything Workbench has built, where it runs, and what it costs." />
+      <PageHeader title="Made" description="Everything Workbench has built, where it runs, and what it costs." />
       <div className="toolbar">
         <Tabs
           label="Which apps"
@@ -77,7 +77,7 @@ function AppTile({ app }: { app: App }) {
         </span>
         <div className="app-tile-title">
           <h2>
-            <Link to={`/apps/${app.id}`} className="stretched">
+            <Link to={`/made/${app.id}`} className="stretched">
               {app.name}
             </Link>
           </h2>

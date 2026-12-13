@@ -5,6 +5,8 @@ import { StartingBanner } from "./layout/StartingBanner";
 import { AuthCallback, SignIn } from "./auth/SignIn";
 import { AppShell } from "./layout/AppShell";
 import { ToastProvider } from "./ui/Toast";
+import { ErrorBoundary } from "./ui/ErrorBoundary";
+import { ConfirmProvider } from "./ui/useConfirm";
 import { Loading } from "./ui/States";
 import { HomePage } from "./pages/HomePage";
 import { ConversationPage } from "./pages/conversation/ConversationPage";
@@ -73,7 +75,9 @@ function Protected() {
 export function App() {
   return (
     <BrowserRouter>
+      <ErrorBoundary>
       <ToastProvider>
+      <ConfirmProvider>
         <StartingBanner />
         <AuthProvider>
           <Routes>
@@ -81,7 +85,9 @@ export function App() {
             <Route path="/*" element={<Protected />} />
           </Routes>
         </AuthProvider>
+      </ConfirmProvider>
       </ToastProvider>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

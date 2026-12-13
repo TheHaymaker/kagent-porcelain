@@ -478,7 +478,7 @@ function seed(world: World): void {
   world.notifications.push(
     note(25, NotificationKind.APPROVAL_NEEDED, "Dana needs your approval", "New spend: a managed database for inventory-dashboard.", "/approvals/apr_dana_spend", false),
     note(60 * 5, NotificationKind.TASK_FINISHED, "invoice-reminders is ready to try", "The preview is deployed.", `/c/${invoice.id}`, false),
-    note(60 * 48, NotificationKind.APP_PROMOTED, "lunch-poll is live", "Sam approved the production deploy.", "/apps/app_lunch", true),
+    note(60 * 48, NotificationKind.APP_PROMOTED, "lunch-poll is live", "Sam approved the production deploy.", "/made/app_lunch", true),
   );
 
   const allKinds = [

@@ -192,7 +192,19 @@ function steps(states: string[]): JsonObject[] {
   return labels.map((label, i) => ({ label, state: states[i] ?? "pending" }));
 }
 
+/** Typing this in mock mode makes the turn fail, to see what a failed build looks like. */
+export const MOCK_FAIL_PHRASE = "mock: fail this turn";
+
+async function failIfAsked(s: ScriptCtx, prompt: string): Promise<void> {
+  if (!prompt.toLowerCase().includes(MOCK_FAIL_PHRASE)) return;
+  s.working();
+  await s.sleep(300);
+  await s.tool("run_tests", { command: "pytest -q" }, { content: [{ type: "text", text: "1 failed" }], isError: true }, 400);
+  throw new Error("mock failure");
+}
+
 export async function buildScript(s: ScriptCtx, prompt: string): Promise<void> {
+  await failIfAsked(s, prompt);
   const world = s.world;
   s.working();
   await s.sleep(300);
@@ -390,6 +402,7 @@ export async function buildScript(s: ScriptCtx, prompt: string): Promise<void> {
 }
 
 export async function followUpScript(s: ScriptCtx, prompt: string): Promise<void> {
+  await failIfAsked(s, prompt);
   s.working();
   await s.sleep(300);
   await s.tool("read_file", { path: "app/main.py" }, { content: [{ type: "text", text: "…" }], isError: false }, 400);

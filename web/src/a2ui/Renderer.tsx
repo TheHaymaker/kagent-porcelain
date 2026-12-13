@@ -438,7 +438,7 @@ function AppCardView({ appId, name, description }: { appId: string; name: string
   return (
     <div className="a2-appcard">
       <div className="a2-appcard-head">
-        <RouterLink to={`/apps/${encodeURIComponent(appId)}`} className="a2-appcard-name">
+        <RouterLink to={`/made/${encodeURIComponent(appId)}`} className="a2-appcard-name">
           {app?.name || name || appId}
         </RouterLink>
         {app && <Badge tone={APP_STATUS_TONE[app.status]}>{APP_STATUS_LABEL[app.status]}</Badge>}

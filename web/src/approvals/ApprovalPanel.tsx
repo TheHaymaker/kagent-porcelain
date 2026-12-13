@@ -10,6 +10,7 @@ import {
   APPROVAL_STATE_LABEL,
   APPROVAL_STATE_TONE,
   KIND_LABEL,
+  KIND_MEANING,
   KIND_TONE,
   personName,
   relativeTime,
@@ -19,6 +20,7 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
 import { ErrorBanner, Skeleton } from "@/ui/States";
+import { useWorkspace } from "@/layout/Workspace";
 import { approvalTitle, canDecide, isSettled, REMEMBER_LABEL, rememberOptions, waitingOn, whyNotDecider } from "./logic";
 
 const POLL_MS = 4000;
@@ -100,6 +102,8 @@ export function ApprovalView({
   const decider = canDecide(approval);
   const why = whyNotDecider(approval, myId);
   const special = approval.kind !== ActionKind.ORDINARY && approval.kind !== ActionKind.UNSPECIFIED;
+  const { mode } = useWorkspace();
+  const cost = monthlyCost(approval);
 
   return (
     <section
@@ -119,6 +123,10 @@ export function ApprovalView({
         {title || approvalTitle(approval)}
       </h3>
       {summary && <p className="approval-summary">{summary}</p>}
+      <p className="approval-meaning">
+        {KIND_MEANING[approval.kind]}
+        {cost !== undefined && ` The builder estimates about ${cost} a month.`}
+      </p>
       <p className="muted small">
         Requested by {personName(approval.requester)}
         {approval.agent ? ` through ${approval.agent.split("/").pop()}` : ""}
@@ -130,7 +138,7 @@ export function ApprovalView({
         )}
       </p>
 
-      {approval.calls.length > 0 && <CallList approval={approval} defaultOpen={variant === "detail"} />}
+      {approval.calls.length > 0 && <CallList approval={approval} defaultOpen={variant === "detail" && mode === "engineer"} />}
 
       {pending && decider && <DecisionForm approval={approval} onDecided={onDecided} />}
 
@@ -162,6 +170,17 @@ export function ApprovalView({
   );
 }
 
+/** The monthly cost the agent put on its request, if it gave one. */
+function monthlyCost(approval: Approval): string | undefined {
+  for (const call of approval.calls) {
+    const args = call.args as Record<string, unknown> | undefined;
+    const value = args && typeof args === "object" ? args["estimated_monthly_usd"] : undefined;
+    if (typeof value === "number" && Number.isFinite(value) && value > 0)
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: value < 10 ? 2 : 0 }).format(value);
+  }
+  return undefined;
+}
+
 function CallList({ approval, defaultOpen }: { approval: Approval; defaultOpen: boolean }) {
   return (
     <ul className="call-list" aria-label="What the agent wants to do">
@@ -178,6 +197,7 @@ function CallList({ approval, defaultOpen }: { approval: Approval; defaultOpen: 
                   <Badge tone={KIND_TONE[call.kind]}>{KIND_LABEL[call.kind]}</Badge>
                 )}
               </summary>
+              <p className="call-technical muted small">Technical details, exactly as the builder sent them</p>
               <JsonView value={call.args ?? {}} label={`Details for ${call.name}`} />
             </details>
           </li>

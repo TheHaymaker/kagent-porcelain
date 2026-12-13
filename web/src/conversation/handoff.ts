@@ -44,7 +44,7 @@ export function handoffLive(h: SessionHandoff | undefined): boolean {
 
 /** The Inbox page for a work item. */
 export function inboxLink(workItemId: string): string {
-  return `/work-items/${workItemId}`;
+  return `/inbox/${workItemId}`;
 }
 
 /** Where the card points: the next session, or the item in the Inbox when there is none to open. */

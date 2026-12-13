@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowUp, ChevronRight, Clock, ListChecks, MonitorPlay, RotateCcw, Share2, Square } from "lucide-react";
+import { AlertTriangle, ArrowUp, ChevronRight, Clock, ListChecks, MonitorPlay, RotateCcw, Share2, Square } from "lucide-react";
 import { config } from "@/config";
 import { useAuth } from "@/auth/AuthContext";
 import { PreviewPanel, previewEnvironment, ResizeHandle, usePreviewWidth } from "@/preview/PreviewPanel";
@@ -9,7 +9,7 @@ import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { waitingOn } from "@/approvals/logic";
 import type { ChatMessage, ChatPart } from "@/api/chat/types";
 import { friendlyError } from "@/api/errors";
-import { activeTurn, completedTurnEnds, type Entry, type ToolActivity } from "@/conversation/state";
+import { activeTurn, completedTurnEnds, endedBadly, type Entry, type ToolActivity } from "@/conversation/state";
 import { useConversation } from "@/conversation/useConversation";
 import { Markdown } from "@/a2ui/markdown";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
@@ -31,6 +31,7 @@ import { useRpc } from "@/api/useRpc";
 import type { SurfaceStore } from "@/a2ui/store";
 import { AppBoardCard } from "@/work/Board";
 import { useBoard } from "@/work/useBoard";
+import { useWorkspace } from "@/layout/Workspace";
 
 function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
@@ -69,7 +70,11 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const isNarrow = useMediaQuery("(max-width: 1023px)");
-  const [activityOpen, setActivityOpen] = useState(true);
+  // The step-by-step panel is detail a maker opens when curious and an
+  // engineer wants beside the conversation from the start.
+  const { mode } = useWorkspace();
+  const [stepsChoice, setActivityOpen] = useState<boolean>();
+  const activityOpen = stepsChoice ?? mode === "engineer";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -150,6 +155,9 @@ function Conversation({ sessionId }: { sessionId: string }) {
       : undefined;
 
   const busy = convo.streaming || turn?.state === "working" || turn?.state === "submitted";
+  // A turn that failed or was stopped says so, and offers the request again.
+  const ended = !busy && !convo.loading ? endedBadly(state) : undefined;
+  const announcement = useAnnouncement(state, busy, ended?.state);
   const blockedReason =
     awaiting?.kind === "ask_user"
       ? "Answer the question above to continue."
@@ -235,10 +243,10 @@ function Conversation({ sessionId }: { sessionId: string }) {
                 if (showPreview) {
                   setPreviewOpen(false);
                   setActivityOpen(true);
-                } else setActivityOpen((o) => !o);
+                } else setActivityOpen(!activityOpen);
               }}
             >
-              Activity{runningCount > 0 ? ` (${runningCount})` : ""}
+              Steps{runningCount > 0 ? ` (${runningCount})` : ""}
             </Button>
           </div>
         </header>
@@ -256,7 +264,11 @@ function Conversation({ sessionId }: { sessionId: string }) {
             lastTop.current = el.scrollTop;
           }}
         >
-          <div className="timeline" aria-live="polite" aria-busy={busy}>
+          {/* Screen readers hear one line per change, not every streamed word and step. */}
+          <p className="sr-only" role="status">
+            {announcement}
+          </p>
+          <div className="timeline" aria-busy={busy}>
             {convo.loading && <Loading label="Opening conversation" />}
             {convo.loadError && <ErrorBanner message={convo.loadError} />}
             {handoffs?.previous && (
@@ -310,6 +322,32 @@ function Conversation({ sessionId }: { sessionId: string }) {
                 <span>{runningCount > 0 ? `Working — ${humanToolName(tools.filter((t) => t.status === "running").at(-1)!.name).toLowerCase()}` : "Working…"}</span>
               </div>
             )}
+            {ended && (
+              <div className={`turn-stopped ${ended.state === "failed" ? "turn-failed" : ""}`} role={ended.state === "failed" ? "alert" : "status"}>
+                {ended.state === "failed" ? <AlertTriangle size={18} aria-hidden /> : <Square size={16} aria-hidden />}
+                <div className="turn-stopped-body">
+                  <p className="turn-stopped-title">{ended.state === "failed" ? "The builder hit a problem and stopped." : "You stopped the builder."}</p>
+                  <p className="muted">
+                    {ended.state === "failed"
+                      ? "Nothing you made was lost. You can ask for the same thing again, or tell the builder what to do differently."
+                      : "Everything up to here is kept. Ask again, or tell the builder what to do instead."}
+                  </p>
+                </div>
+                {ended.request && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon={<RotateCcw size={14} />}
+                    onClick={() => {
+                      atBottom.current = true;
+                      void convo.send(ended.request!);
+                    }}
+                  >
+                    Try again
+                  </Button>
+                )}
+              </div>
+            )}
             {awaiting?.kind === "unknown" && (
               <div className="banner banner-info" role="status">
                 <Clock size={18} aria-hidden />
@@ -322,7 +360,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
         <div className="composer-wrap">
           {convo.error && (
             <div className="composer-error">
-              <ErrorBanner message={convo.error} onRetry={convo.dismissError} />
+              <ErrorBanner message={convo.error} onRetry={() => void convo.retry()} />
             </div>
           )}
           {blockedReason && (
@@ -363,9 +401,9 @@ function Conversation({ sessionId }: { sessionId: string }) {
       </div>
 
       {showPanel && (
-        <aside id="activity-panel" className="activity-panel" aria-label="Activity">
+        <aside id="activity-panel" className="activity-panel" aria-label="Steps">
           <div className="panel-head">
-            <h2>Activity</h2>
+            <h2>Steps</h2>
           </div>
           <ActivityPanel tools={tools} />
         </aside>
@@ -377,7 +415,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
         </aside>
       )}
       {isNarrow && (
-        <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Activity" variant="drawer">
+        <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Steps" variant="drawer">
           <ActivityPanel tools={tools} />
         </Dialog>
       )}
@@ -394,6 +432,32 @@ function Conversation({ sessionId }: { sessionId: string }) {
       />
     </div>
   );
+}
+
+/**
+ * One sentence for screen readers when the conversation changes hands: the
+ * builder replied, needs an answer or an approval, or stopped.
+ */
+function useAnnouncement(state: ReturnType<typeof useConversation>["state"], busy: boolean, ended: "failed" | "canceled" | undefined): string {
+  return useMemo(() => {
+    if (ended === "failed") return "The builder hit a problem and stopped.";
+    if (ended === "canceled") return "The builder was stopped.";
+    if (state.awaiting?.kind === "ask_user") return "The builder has a question for you.";
+    if (state.awaiting?.kind === "tool_approval") return "The builder is waiting for an approval.";
+    if (busy) return "The builder is working.";
+    for (let i = state.entries.length - 1; i >= 0; i -= 1) {
+      const entry = state.entries[i]!;
+      if (entry.kind !== "message") continue;
+      const message = state.messages[entry.id];
+      if (message?.role !== "agent") return "";
+      const text = message.parts
+        .map((p) => (p.kind === "text" && !p.thought ? p.text : ""))
+        .join(" ")
+        .trim();
+      return text ? `The builder replied: ${text.length > 280 ? `${text.slice(0, 280)}…` : text}` : "The builder replied.";
+    }
+    return "";
+  }, [state.awaiting, state.entries, state.messages, busy, ended]);
 }
 
 type Group =
@@ -480,14 +544,14 @@ function renderGroup(group: Group, ctx: RenderCtx) {
   }
 }
 
-/** Rows shown in a step summary; earlier ones are counted and live in Activity. */
+/** Rows shown in a step summary; earlier ones are counted and live in Steps. */
 const SUMMARY_ROWS = 4;
 
 function ToolSummary({ tools, onOpen }: { tools: ToolActivity[]; onOpen: () => void }) {
   const { shown, hidden } = newestRuns(collapseRuns(tools), SUMMARY_ROWS);
   return (
     <button type="button" className="tool-summary" onClick={onOpen}>
-      <span className="sr-only">{tools.length === 1 ? "1 step" : `${tools.length} steps`}, show details in Activity: </span>
+      <span className="sr-only">{tools.length === 1 ? "1 step" : `${tools.length} steps`}, show details in Steps: </span>
       {hidden > 0 && (
         <span className="tool-summary-more">
           {hidden === 1 ? "1 earlier step" : `${hidden} earlier steps`}

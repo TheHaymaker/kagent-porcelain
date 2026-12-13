@@ -15,6 +15,7 @@ import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { useConfirm } from "@/ui/useConfirm";
 
 const FREQUENCIES = [
   { value: "daily", label: "Every day" },
@@ -98,6 +99,7 @@ export function SchedulesPage() {
 }
 
 function ScheduleRow({ run, bot, onChange }: { run: ScheduledRun; bot?: Bot; onChange: () => void }) {
+  const confirm = useConfirm();
   const [busy, setBusy] = useState<string>();
   const toast = useToast();
   const navigate = useNavigate();
@@ -167,8 +169,8 @@ function ScheduleRow({ run, bot, onChange }: { run: ScheduledRun; bot?: Bot; onC
             icon={<Trash2 size={16} />}
             busy={busy === "delete"}
             aria-label={`Delete ${run.config?.name ?? "schedule"}`}
-            onClick={() => {
-              if (window.confirm(`Delete “${run.config?.name}”? It won't run again.`)) void act("delete", () => api.scheduleChanges.deleteSchedule({ scheduleId: run.id }));
+            onClick={async () => {
+              if (await confirm(`Delete “${run.config?.name}”? It won't run again.`, { confirmLabel: "Delete schedule", tone: "danger" })) void act("delete", () => api.scheduleChanges.deleteSchedule({ scheduleId: run.id }));
             }}
           >
             Delete

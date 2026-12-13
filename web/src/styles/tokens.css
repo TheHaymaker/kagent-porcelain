@@ -69,6 +69,7 @@
   --warning-soft: #fff3dc;
   --warning-text: #8a5300;
   --danger: #ba1a1a;          /* error */
+  --on-danger: #ffffff;       /* text on a solid danger fill */
   --danger-soft: #ffdad6;     /* error-container */
   --danger-text: #93000a;     /* on-error-container */
   --info: #1d5fa8;
@@ -121,6 +122,7 @@
   --warning-soft: #33270f;
   --warning-text: #f0b453;
   --danger: #f2877d;
+  --on-danger: #2b0906;
   --danger-soft: #3a1714;
   --danger-text: #f6a59d;
   --info: #79b0ef;
