@@ -21,6 +21,7 @@ import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { CrewPolicy } from "./CrewPolicy";
 import { CrewSessions } from "./CrewSessions";
+import { CrewFlow } from "./CrewFlow";
 
 export function CrewDetailPage() {
   const { crewId = "" } = useParams();
@@ -150,6 +151,8 @@ export function CrewDetailPage() {
       </section>
 
       <GrantsSection grants={detail.data.grants} platform={platform && !crew.archived} onChange={() => setGrantsOpen(true)} />
+
+      <CrewFlow crewId={crew.id} />
 
       <CrewPolicy crewId={crew.id} canEdit={maintainer && !crew.archived} />
 
