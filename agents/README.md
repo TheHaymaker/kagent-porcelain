@@ -41,7 +41,7 @@ flowchart LR
 | `image/install-toolchain.sh` | Script | git, bash, curl, jq, make, ripgrep, Node + npm, Python 3 + pip, Go, shellcheck, yamllint (all from Alpine's signed repos); uv copied from its image. No gcloud, docker, kubectl or credentials. |
 | `image/Dockerfile.dockerignore` | Build context filter | Sends only the toolchain script and the scaffolds (without local `.venv`/`node_modules`). |
 | `image/skills.Dockerfile` | Image | `FROM scratch` OCI artifact holding `skills/` for `spec.plugins[].source.oci`. |
-| `skills/plugin.json` + `skills/skills/*/SKILL.md` | Agent Plugins package | The six skills (below). |
+| `skills/plugin.json` + `skills/skills/*/SKILL.md` | Agent Plugins package | The ten skills (below): nine the builder selects, one for the Concierge. |
 | `model-gateway/` | Deployment, Service, SA, NetworkPolicy, ConfigMap | LiteLLM proxy: Anthropic Messages API in, Claude on Vertex AI out, with virtual keys and budgets. `kubectl apply -k agents/model-gateway/`. |
 
 ### Skills
@@ -57,11 +57,20 @@ golden runtime's network limits.
 | Skill | Used for |
 | --- | --- |
 | `building-internal-apps` | Talking to non-engineers: which questions, how to ask (ask-user), keeping them informed, handing over |
+| `explaining-in-plain-words` | Writing for people who are not engineers: short, their words, what happened and what next. Also appended to the Gemini Concierge's prompt by `deploy/gcp/up.sh` |
 | `using-scaffolds` | Choosing a scaffold from `scaffold.yaml`, copying/renaming (incl. lockfile refresh), repo/branch rules |
+| `designing-app-screens` | The app's screens: start from the person's task, one primary action, the five states of a data view, forms, tables, phones and keyboards, accessibility, plain wording, the shared stylesheet (`../scaffolds/_shared/workbench-app.css`), and a self-check before every preview |
 | `deploying-previews` | MR → CI → image digest → `cloudrun_deploy_preview` → verify → `workbench_record_deployment` → DeployPreview |
 | `requesting-production` | Readiness checklist, `workbench_request_promotion`, ApprovalCard, after the decision |
 | `emitting-components` | `workbench_show` with exact A2UI v0.9.1 messages for Progress, DeployPreview, PreviewCard, ApprovalCard, AppCard, CostSummary, GoalCard, BoardCard, Table, Chart (validated against `../catalogue/catalog.json`) |
 | `working-with-bigquery-data` | Schemas, dry-runs, parameterised read-only queries, maximum bytes billed, access requests |
+| `building-reports` | Answering a question from data as a Table or Chart card: one safe read-only query, cost checked first, a caption saying where the figures came from. Also appended to the Gemini Analyst's prompt by `deploy/gcp/up.sh` |
+
+Not selected by the builder: `shaping-a-goal`, the Concierge's skill for
+turning a request into a goal (`deploy/agents/concierge-gemini.yaml.tmpl`).
+It tells its reader to plan and never build, so it stays out of the
+builder's selection. Adding or changing a skill means rebuilding the skills
+image and pinning its new digest in `agenttemplates.yaml`.
 
 ## Apply
 

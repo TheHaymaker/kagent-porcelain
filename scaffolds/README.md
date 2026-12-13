@@ -20,7 +20,8 @@ the same way. The builder image bakes this directory in at
 | **Cost guard** | - | `maximum_bytes_billed` on every query (default 1 GiB), free dry-run first, job labels | - |
 | **Runtime SA roles** | none by default | `bigquery.jobUser` (billing project) + `bigquery.dataViewer` (datasets read) | none by default |
 | **Cloud Run notes** | defaults | session affinity on, 3600 s timeout (websocket) | defaults |
-| **Tests** | 22 pytest (routes, IAP identity, logging) | 17 pytest (query guard rails with a fake client, Streamlit `AppTest`, identity) | 22 vitest (supertest API, React with jsdom, logger) |
+| **Look** | `workbench-app.css` + a small `app.css` | `[theme]` in `.streamlit/config.toml` | `workbench-app.css` + a small `app.css` |
+| **Tests** | 35 pytest (routes and page states, stores, IAP identity, logging) | 17 pytest (query guard rails with a fake client, Streamlit `AppTest`, identity) | 28 vitest (supertest API, React states with jsdom, logger); ESLint with React, hooks and jsx-a11y rules |
 | **Relative maintenance** | lowest | low | highest |
 
 When two fit, prefer the left-most.
@@ -48,6 +49,10 @@ Every scaffold has:
 - **Security headers** - CSP `default-src 'self'` (no inline scripts, no CDNs),
   `nosniff`, `X-Frame-Options: DENY` (web scaffolds); XSRF on and error details
   hidden (Streamlit).
+- **The starter look** - one stylesheet, `_shared/workbench-app.css` (below),
+  and a starter screen that shows the states every screen needs: loading,
+  empty with a next step, an error with a way forward, input refused in
+  plain words next to its field, and a busy indicator while saving.
 - **`Dockerfile`** - multi-stage, locked dependencies only (`uv sync --frozen`
   / `npm ci`), non-root user, listens on `$PORT`.
 - **`.gitlab-ci.yml`** - `test` (lint + tests with JUnit report) then
@@ -61,13 +66,53 @@ Every scaffold has:
   privilege per feature, who may open the app (IAP), who may deploy where.
 - **Tests that pass** on a fresh checkout with no cloud credentials.
 
+## `_shared`: the starter stylesheet
+
+`_shared/workbench-app.css` is the look every app starts with: a small,
+dependency-free stylesheet built on Workbench's own design tokens
+(`../web/src/styles/tokens.css`). Plain HTML already looks right with it, and
+a few classes cover the page shell, buttons, forms, tables, rows, badges,
+cards and the loading / empty / error / busy states; the comment at its top
+lists them. It follows the device's light or dark setting, wraps cleanly at
+390px, keeps form text at 16px and touch targets at 44px, respects reduced
+motion, and every text colour meets WCAG AA (4.5:1) on the backgrounds it is
+used on in both schemes.
+
+`_shared` is not a scaffold (it has no `scaffold.yaml`, so nothing publishes
+or offers it). Because an app is a copy of one scaffold directory, the file is
+vendored into each web scaffold, and CI (`cmp` in `.github/workflows/ci.yaml`)
+fails when a copy differs:
+
+| Scaffold | Copy | App's own layer (loads after it) |
+| --- | --- | --- |
+| `python-fastapi-cloudrun` | `app/static/workbench-app.css` | `app/static/app.css` |
+| `node-react-cloudrun` | `web/src/workbench-app.css` | `web/src/app.css` |
+| `streamlit-bigquery` | none: the same colours, radius and font stack as `[theme]` in `.streamlit/config.toml` | - |
+
+To change the look, edit `_shared/workbench-app.css`, check the contrast of
+any colour you touch, and copy it over both vendored files:
+
+```sh
+cp scaffolds/_shared/workbench-app.css scaffolds/python-fastapi-cloudrun/app/static/
+cp scaffolds/_shared/workbench-app.css scaffolds/node-react-cloudrun/web/src/
+```
+
+Apps never edit their copy; their own rules go in `app.css`. The builder's
+`designing-app-screens` skill (`../agents/skills`) says how to design screens
+with it.
+
 ## Verified locally
 
 | Scaffold | Command | Result |
 | --- | --- | --- |
-| python-fastapi-cloudrun | `make test`, `make lint`, uvicorn smoke run (`/healthz`, 401 without IAP, POST with IAP header, JSON log lines with trace) | 22 passed; ruff clean |
-| streamlit-bigquery | `make test`, `make lint`, `streamlit run` smoke (`/_stcore/health` = ok) | 17 passed; ruff clean |
-| node-react-cloudrun | `make test`, `npm run check` (incl. production build), `node server/index.js` smoke (`/healthz`, `/api/me`, SPA) | 22 passed; build ok |
+| python-fastapi-cloudrun | `make test`, `make lint`, uvicorn smoke run (`/healthz`, 401 without IAP, POST with IAP header, JSON log lines with trace) | 35 passed; ruff clean |
+| streamlit-bigquery | `make test`, `make lint`, `streamlit run` smoke (`/_stcore/health` = ok; the theme applies in light and dark) | 17 passed; ruff clean |
+| node-react-cloudrun | `make test`, `npm run check` (ESLint, server syntax check, production build), `node server/index.js` smoke (`/healthz`, `/api/me`, SPA) | 28 passed; ESLint clean; build ok |
+
+Both web scaffolds were also driven in Chromium at 1440x900 and 390x844, in
+light and dark (add three items, mark one done, submit an empty name): no
+horizontal scrolling, no console errors, and axe-core reports no WCAG 2 A/AA
+or 2.2 AA violations.
 
 Also verified: renaming the placeholder (`using-scaffolds` skill steps) and
 refreshing the lockfile keeps the suites green. Not verified here: Docker

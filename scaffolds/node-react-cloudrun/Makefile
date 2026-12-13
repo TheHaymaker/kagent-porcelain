@@ -6,7 +6,9 @@ install:
 test: install
 	npm test
 
-# Syntax-checks the server and type-checks the client by building it.
+# ESLint (JavaScript, React hooks and accessibility rules), a syntax check of
+# the server, and a production build of the client. There is no type checker:
+# this is plain JavaScript, so the tests are what catch a wrong value.
 lint: install
 	npm run check
 

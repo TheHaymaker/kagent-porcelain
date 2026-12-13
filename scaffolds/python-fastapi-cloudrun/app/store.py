@@ -34,12 +34,22 @@ class Item:
     done: bool = False
 
 
+class InvalidInput(ValueError):
+    """Input the store refuses. ``code`` is what the page turns into a plain
+    sentence for the person (``MESSAGES`` in ``app/main.py``); the text is for
+    logs and tests, never shown."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(detail)
+        self.code = code
+
+
 def _check_title(title: str) -> str:
     title = title.strip()
     if not title:
-        raise ValueError("title must not be empty")
+        raise InvalidInput("title_required", "title must not be empty")
     if len(title) > 200:
-        raise ValueError("title must be at most 200 characters")
+        raise InvalidInput("title_too_long", "title must be at most 200 characters")
     return title
 
 

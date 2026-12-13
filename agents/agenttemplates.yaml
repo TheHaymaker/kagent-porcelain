@@ -101,13 +101,20 @@ spec:
   # at runtime and inherit golden-runtime networking limits
   # (configuration-and-compilation.md, "OCI skill delivery"). The Claude harness
   # copies the selected skills into a generated `kagent-skills` plugin.
+  # The package holds one more skill that is deliberately not selected here:
+  # shaping-a-goal is the Concierge's (deploy/agents/concierge-gemini.yaml.tmpl).
+  # It tells its reader to plan goals and never build, the opposite of this
+  # agent's job.
   plugins:
     - source:
         oci: europe-docker.pkg.dev/workbench-platform/workbench/builder-skills@sha256:0000000000000000000000000000000000000000000000000000000000000000
       skills:
         - building-internal-apps
+        - explaining-in-plain-words
         - using-scaffolds
+        - designing-app-screens
         - deploying-previews
         - requesting-production
         - emitting-components
         - working-with-bigquery-data
+        - building-reports
