@@ -14,6 +14,9 @@ connector safe and useful:
 - Raise ``ToolError`` with a sentence the model can act on. Any other exception
   reaches the caller as "Error executing tool" with no details.
 - List every tool in ``connector.yaml``; a test keeps the two in step.
+- Test each tool in ``tests/test_tools.py`` against the fake in
+  ``tests/conftest.py``. The other test files check the guard rails for any
+  set of tools and need no changes.
 """
 
 from __future__ import annotations

@@ -1,7 +1,14 @@
-import anyio
+"""The fake of the other system, and the connectors built on it.
+
+This file and tests/test_tools.py are the two test files that change with the
+tools. The other test files check the scaffold's guard rails and stay as
+they are.
+"""
+
+import json
+
 import httpx
 import pytest
-from mcp.client import Client
 
 from app.main import build_connector
 from app.upstream import Upstream
@@ -36,8 +43,6 @@ class FakeRecords:
             record = RECORDS.get(path.split("/")[2])
             return httpx.Response(200, json=record) if record else httpx.Response(404)
         if request.method == "POST" and path.endswith("/notes"):
-            import json
-
             self.notes.append((path.split("/")[2], json.loads(request.content)["text"]))
             return httpx.Response(201, json={"ok": True})
         return httpx.Response(500)
@@ -59,24 +64,6 @@ def upstream_for(fake, **kwargs) -> Upstream:
     return Upstream(
         "https://records.example.com/api", transport=httpx.MockTransport(fake), **kwargs
     )
-
-
-def call(connector, tool: str, arguments: dict):
-    """Calls one tool the way an agent would and returns the MCP result."""
-
-    async def run():
-        async with Client(connector.mcp) as client:
-            return await client.call_tool(tool, arguments)
-
-    return anyio.run(run)
-
-
-def list_tools(connector):
-    async def run():
-        async with Client(connector.mcp) as client:
-            return (await client.list_tools()).tools
-
-    return anyio.run(run)
 
 
 @pytest.fixture

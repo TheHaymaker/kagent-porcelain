@@ -110,7 +110,9 @@ def _transport_security() -> TransportSecuritySettings:
     return TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts)
 
 
-def build_connector(upstream: Upstream | None = None, *, allow_writes: bool | None = None):
+def build_connector(
+    upstream: Upstream | None = None, *, allow_writes: bool | None = None
+) -> Connector:
     """The connector with its tools registered. Tests pass a fake upstream."""
     allow = writes_allowed() if allow_writes is None else allow_writes
     connector = Connector(APP_NAME, INSTRUCTIONS, allow_writes=allow)
@@ -118,8 +120,14 @@ def build_connector(upstream: Upstream | None = None, *, allow_writes: bool | No
     return connector
 
 
-def create_app(upstream: Upstream | None = None, *, allow_writes: bool | None = None) -> ASGIApp:
-    connector = build_connector(upstream, allow_writes=allow_writes)
+def create_app(
+    upstream: Upstream | None = None,
+    *,
+    allow_writes: bool | None = None,
+    connector: Connector | None = None,
+) -> ASGIApp:
+    """The ASGI app. Tests pass a fake upstream, or a whole connector."""
+    connector = connector or build_connector(upstream, allow_writes=allow_writes)
     mcp_app = connector.mcp.streamable_http_app(
         stateless_http=True,
         json_response=True,
