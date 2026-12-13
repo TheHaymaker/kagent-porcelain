@@ -21,6 +21,17 @@ option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbenc
 // role, with separation of duties.
 service CrewService {
   rpc CreateCrew(CreateCrewRequest) returns (CreateCrewResponse);
+  // ListCrewTemplates lists the crew templates CreateCrew can start from
+  // (P1.25), such as the Team crew.
+  rpc ListCrewTemplates(ListCrewTemplatesRequest) returns (ListCrewTemplatesResponse);
+  // ApplyCrewTemplate applies a crew template or preset, such as the
+  // Software factory (P5.6), to a crew that exists: the tools its bots need
+  // are granted, each bot the crew does not have is made from its template
+  // (at most at the crew's ceiling) and turned on, and the template's
+  // default bot becomes the default of the crew's GitLab and Jira
+  // integrations that have none. What the crew has is left as it is, so
+  // applying it twice changes nothing. Platform engineers only.
+  rpc ApplyCrewTemplate(ApplyCrewTemplateRequest) returns (ApplyCrewTemplateResponse);
   rpc GetCrew(GetCrewRequest) returns (GetCrewResponse);
   rpc ListCrews(ListCrewsRequest) returns (ListCrewsResponse);
   rpc UpdateCrew(UpdateCrewRequest) returns (UpdateCrewResponse);
@@ -196,10 +207,54 @@ message CreateCrewRequest {
   string description = 3;
   // Initial members; the creator is always added as a maintainer.
   repeated CrewMember members = 4;
+  // A crew template to start from, by name (ListCrewTemplates); empty for
+  // a crew with no bots. Its bots are made from their templates, turned
+  // on, at most at the crew's autonomy ceiling, with the tools they need
+  // granted. An unknown template is refused with INVALID_ARGUMENT.
+  string template = 5;
 }
 
 message CreateCrewResponse {
   Crew crew = 1;
+  // The bots made from the template, by name.
+  repeated string bots = 2;
+  // What the template's bots left out, each with why.
+  repeated string skipped = 3;
+}
+
+// CrewTemplate is a crew a platform engineer starts from (P1.25).
+message CrewTemplate {
+  string name = 1;
+  string title = 2;
+  string description = 3;
+  // The bots it makes, by template name.
+  repeated string bots = 4;
+  // Bots it makes only for a crew with an alert integration.
+  repeated string if_alert_source = 5;
+  // The default bot it gives the crew's GitLab and Jira integrations
+  // that have none.
+  string default_bot = 6;
+}
+
+message ApplyCrewTemplateRequest {
+  string crew_id = 1;
+  string template = 2;
+}
+
+message ApplyCrewTemplateResponse {
+  Crew crew = 1;
+  // The bots made, by name; empty when the crew had them all.
+  repeated string bots = 2;
+  // The integrations given the template's default bot, by name.
+  repeated string integrations = 3;
+  // What was not made, or made without some tools, each with why.
+  repeated string skipped = 4;
+}
+
+message ListCrewTemplatesRequest {}
+
+message ListCrewTemplatesResponse {
+  repeated CrewTemplate templates = 1;
 }
 
 message GetCrewRequest {

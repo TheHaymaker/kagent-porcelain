@@ -120,6 +120,9 @@ func (s *Server) CreateCrew(ctx context.Context, req *wb.CreateCrewRequest) (*wb
 	for _, m := range req.GetMembers() {
 		n.Members = append(n.Members, memberIn(m))
 	}
+	if req.GetTemplate() != "" {
+		return s.createFromTemplate(ctx, a, n, req.GetTemplate())
+	}
 	c, _, err := s.Crews.Create(ctx, a, n)
 	if err != nil {
 		return nil, crewStatus(err)

@@ -20,6 +20,7 @@ import {
   CrewSchema,
   CrewService,
   CrewSessionSchema,
+  CrewTemplateSchema,
   CrewToolGrantSchema,
   PolicyCeilingSchema,
   type Crew,
@@ -52,6 +53,31 @@ export interface CrewState {
   ceilings: Map<string, PolicyCeiling>;
   sessions: Map<string, CrewSession[]>;
 }
+
+/** The crew templates (agents/crews/defaults.yaml, P1.25). */
+export const CREW_TEMPLATES = [
+  {
+    name: "team",
+    title: "Team crew",
+    description:
+      "A team's own crew. Triage sorts the team's issues; the Implementer drafts fixes; the MR reviewer and CI watcher look after its merge requests; the Docs writer suggests docs.",
+    bots: ["triage", "implementer", "mr-reviewer", "ci-watcher", "docs-writer"],
+    ifAlertSource: [] as string[],
+    defaultBot: "",
+  },
+  {
+    name: "factory",
+    title: "Software factory",
+    description:
+      "Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer reports.",
+    bots: ["triage", "implementer", "docs-writer", "mr-reviewer", "ci-watcher", "dependency-maintainer"],
+    ifAlertSource: ["oncall-investigator"],
+    defaultBot: "triage",
+  },
+];
+
+/** The bots each mock crew was given from a template (ApplyCrewTemplate). */
+const templateBots = new WeakMap<World, Map<string, Set<string>>>();
 
 const states = new WeakMap<World, CrewState>();
 
@@ -253,6 +279,7 @@ export function serveCrews(router: ConnectRouter, world: World): void {
       if (!/^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$/.test(slug)) throw invalid("The short name must be lowercase letters, digits and hyphens.");
       if ([...state().crews.values()].some((c) => c.slug === slug)) throw new ConnectError("A crew with that short name already exists.", Code.AlreadyExists);
       if (!request.name.trim()) throw invalid("A crew needs a name.");
+      if (request.template && !CREW_TEMPLATES.some((t) => t.name === request.template)) throw invalid(`There is no crew template called "${request.template}".`);
       const id = `crew_${slug.replace(/-/g, "_")}`;
       const crew = makeCrew({ id, slug, name: request.name.trim(), description: request.description.trim(), budget: 0n, spent: 0n, createdBy: world.me, minutesAgo: 0 });
       state().crews.set(id, crew);
@@ -264,7 +291,28 @@ export function serveCrews(router: ConnectRouter, world: World): void {
       state().ceilings.set(id, create(PolicyCeilingSchema, {}));
       state().sessions.set(id, []);
       world.recordAudit("crew.created", `Created crew ${crew.name}`);
-      return { crew: view(world, crew) };
+      if (!request.template) return { crew: view(world, crew), bots: [], skipped: [] };
+      const template = CREW_TEMPLATES.find((t) => t.name === request.template);
+      if (!template) throw invalid(`There is no crew template called "${request.template}".`);
+      return { crew: view(world, crew), bots: template.bots, skipped: [] };
+    },
+    async applyCrewTemplate(request) {
+      platformOnly(world, "apply crew templates");
+      const crew = load(world, request.crewId);
+      if (crew.archived) throw new ConnectError("The crew is archived.", Code.FailedPrecondition);
+      const template = CREW_TEMPLATES.find((t) => t.name === request.template);
+      if (!template) throw invalid(`There is no crew template called "${request.template}".`);
+      let byCrew = templateBots.get(world);
+      if (!byCrew) templateBots.set(world, (byCrew = new Map()));
+      const has = byCrew.get(crew.id) ?? new Set<string>();
+      byCrew.set(crew.id, has);
+      const bots = template.bots.filter((b) => !has.has(b));
+      bots.forEach((b) => has.add(b));
+      if (bots.length) world.recordAudit("crew.template_applied", `Applied the ${template.title} template to crew ${crew.slug}`);
+      return { crew: view(world, crew), bots, integrations: [], skipped: [] };
+    },
+    async listCrewTemplates() {
+      return { templates: CREW_TEMPLATES.map((t) => create(CrewTemplateSchema, t)) };
     },
     async duplicateCrew(request) {
       platformOnly(world, "duplicate crews");

@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/crews.proto.
  */
 export const file_workbench_v1_crews: GenFile = /*@__PURE__*/
-  fileDesc("Chh3b3JrYmVuY2gvdjEvY3Jld3MucHJvdG8SDHdvcmtiZW5jaC52MSLgAwoEQ3JldxIKCgJpZBgBIAEoCRIMCgRzbHVnGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEQoJbmFtZXNwYWNlGAUgASgJEhsKE2djcF9zZXJ2aWNlX2FjY291bnQYBiABKAkSFwoPbGl0ZWxsbV9rZXlfcmVmGAcgASgJEigKCmNyZWF0ZWRfYnkYCCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGFyY2hpdmVkGAsgASgIEjkKD3Byb3Zpc2lvbl9zdGF0ZRgMIAEoDjIgLndvcmtiZW5jaC52MS5DcmV3UHJvdmlzaW9uU3RhdGUSFwoPcHJvdmlzaW9uX2Vycm9yGA0gASgJEisKC2NhbGxlcl9yb2xlGA4gASgOMhYud29ya2JlbmNoLnYxLkNyZXdSb2xlEhwKFG1vbnRobHlfYnVkZ2V0X2NlbnRzGA8gASgDEhcKD3NwZW50X2NlbnRzX210ZBgQIAEoAyLrAQoKQ3Jld01lbWJlchIqCgRraW5kGAEgASgOMhwud29ya2JlbmNoLnYxLkNyZXdNZW1iZXJLaW5kEg8KB3N1YmplY3QYAiABKAkSJAoEcm9sZRgDIAEoDjIWLndvcmtiZW5jaC52MS5DcmV3Um9sZRIkCgZwZXJzb24YBCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEiYKCGFkZGVkX2J5GAUgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIsCghhZGRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiLQoNQ3Jld1Rvb2xHcmFudBIOCgZzZXJ2ZXIYASABKAkSDAoEdG9vbBgCIAEoCSJECgtDZWlsaW5nUnVsZRImCgRraW5kGAEgASgOMhgud29ya2JlbmNoLnYxLkFjdGlvbktpbmQSDQoFdG9vbHMYAiADKAkiiwEKDEtpbmRPdmVycmlkZRImCgRraW5kGAEgASgOMhgud29ya2JlbmNoLnYxLkFjdGlvbktpbmQSIQoUcmVxdWVzdGVyX21heV9kZWNpZGUYAiABKAhIAIgBARIXCg9hcHByb3Zlcl9ncm91cHMYAyADKAlCFwoVX3JlcXVlc3Rlcl9tYXlfZGVjaWRlIowCCg1Qb2xpY3lDZWlsaW5nEhQKDGRlbmllZF90b29scxgBIAMoCRIuCgtleHRyYV9ydWxlcxgCIAMoCzIZLndvcmtiZW5jaC52MS5DZWlsaW5nUnVsZRItCglvdmVycmlkZXMYAyADKAsyGi53b3JrYmVuY2gudjEuS2luZE92ZXJyaWRlEhYKDmFza19ldmVyeV9jYWxsGAQgASgIEigKCnVwZGF0ZWRfYnkYBSABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEi4KCnVwZGF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDG1heF9hdXRvbm9teRgHIAEoCSLTAQoLQ3Jld1Nlc3Npb24SEgoKc2Vzc2lvbl9pZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEg0KBWFnZW50GAMgASgJEiUKB2NyZWF0b3IYBCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEiYKCGFkZGVkX2J5GAUgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIsCghhZGRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLc2hhcmVfdG9rZW4YByABKAkibwoRQ3JlYXRlQ3Jld1JlcXVlc3QSDAoEc2x1ZxgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEikKB21lbWJlcnMYBCADKAsyGC53b3JrYmVuY2gudjEuQ3Jld01lbWJlciI2ChJDcmVhdGVDcmV3UmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3IhwKDkdldENyZXdSZXF1ZXN0EgoKAmlkGAEgASgJIosBCg9HZXRDcmV3UmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3EikKB21lbWJlcnMYAiADKAsyGC53b3JrYmVuY2gudjEuQ3Jld01lbWJlchIrCgZncmFudHMYAyADKAsyGy53b3JrYmVuY2gudjEuQ3Jld1Rvb2xHcmFudCJjChBMaXN0Q3Jld3NSZXF1ZXN0EgwKBG1pbmUYASABKAgSGAoQaW5jbHVkZV9hcmNoaXZlZBgCIAEoCBInCgRwYWdlGAMgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0ImAKEUxpc3RDcmV3c1Jlc3BvbnNlEiEKBWNyZXdzGAEgAygLMhIud29ya2JlbmNoLnYxLkNyZXcSKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiQgoRVXBkYXRlQ3Jld1JlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSI2ChJVcGRhdGVDcmV3UmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3IiAKEkFyY2hpdmVDcmV3UmVxdWVzdBIKCgJpZBgBIAEoCSI3ChNBcmNoaXZlQ3Jld1Jlc3BvbnNlEiAKBGNyZXcYASABKAsyEi53b3JrYmVuY2gudjEuQ3JldyIiChRQcm92aXNpb25DcmV3UmVxdWVzdBIKCgJpZBgBIAEoCSJIChVQcm92aXNpb25DcmV3UmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3Eg0KBXN0ZXBzGAIgAygJIlEKFEFkZENyZXdNZW1iZXJSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSKAoGbWVtYmVyGAIgASgLMhgud29ya2JlbmNoLnYxLkNyZXdNZW1iZXIiQgoVQWRkQ3Jld01lbWJlclJlc3BvbnNlEikKB21lbWJlcnMYASADKAsyGC53b3JrYmVuY2gudjEuQ3Jld01lbWJlciJnChdSZW1vdmVDcmV3TWVtYmVyUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEioKBGtpbmQYAiABKA4yHC53b3JrYmVuY2gudjEuQ3Jld01lbWJlcktpbmQSDwoHc3ViamVjdBgDIAEoCSJFChhSZW1vdmVDcmV3TWVtYmVyUmVzcG9uc2USKQoHbWVtYmVycxgBIAMoCzIYLndvcmtiZW5jaC52MS5DcmV3TWVtYmVyIlgKGFNldENyZXdUb29sR3JhbnRzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEisKBmdyYW50cxgCIAMoCzIbLndvcmtiZW5jaC52MS5DcmV3VG9vbEdyYW50IkgKGVNldENyZXdUb29sR3JhbnRzUmVzcG9uc2USKwoGZ3JhbnRzGAEgAygLMhsud29ya2JlbmNoLnYxLkNyZXdUb29sR3JhbnQiPgoUU2V0Q3Jld0J1ZGdldFJlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRIVCg1tb250aGx5X2NlbnRzGAIgASgDIjkKFVNldENyZXdCdWRnZXRSZXNwb25zZRIgCgRjcmV3GAEgASgLMhIud29ya2JlbmNoLnYxLkNyZXciLgobR2V0Q3Jld1BvbGljeUNlaWxpbmdSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkiTAocR2V0Q3Jld1BvbGljeUNlaWxpbmdSZXNwb25zZRIsCgdjZWlsaW5nGAEgASgLMhsud29ya2JlbmNoLnYxLlBvbGljeUNlaWxpbmciXAobU2V0Q3Jld1BvbGljeUNlaWxpbmdSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSLAoHY2VpbGluZxgCIAEoCzIbLndvcmtiZW5jaC52MS5Qb2xpY3lDZWlsaW5nIkwKHFNldENyZXdQb2xpY3lDZWlsaW5nUmVzcG9uc2USLAoHY2VpbGluZxgBIAEoCzIbLndvcmtiZW5jaC52MS5Qb2xpY3lDZWlsaW5nIlUKGVNoYXJlU2Vzc2lvblRvQ3Jld1JlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhMKC3NoYXJlX3Rva2VuGAMgASgJIkgKGlNoYXJlU2Vzc2lvblRvQ3Jld1Jlc3BvbnNlEioKB3Nlc3Npb24YASABKAsyGS53b3JrYmVuY2gudjEuQ3Jld1Nlc3Npb24iRAodVW5zaGFyZVNlc3Npb25Gcm9tQ3Jld1JlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJIiAKHlVuc2hhcmVTZXNzaW9uRnJvbUNyZXdSZXNwb25zZSJTChdMaXN0Q3Jld1Nlc3Npb25zUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEicKBHBhZ2UYAiABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QicQoYTGlzdENyZXdTZXNzaW9uc1Jlc3BvbnNlEisKCHNlc3Npb25zGAEgAygLMhkud29ya2JlbmNoLnYxLkNyZXdTZXNzaW9uEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIl0KF1N0ZWVyQ3Jld1Nlc3Npb25SZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIMCgR0ZXh0GAMgASgJEg8KB3Rhc2tfaWQYBCABKAkiGgoYU3RlZXJDcmV3U2Vzc2lvblJlc3BvbnNlIlUKFENyZWF0ZU1pc3NpbmdSZXF1ZXN0EgwKBGNyZXcYASABKAkSCwoDYm90GAIgASgJEgwKBHJ1bGUYAyABKAkSFAoMd29ya19pdGVtX2lkGAQgASgJIp8BChVDcmVhdGVNaXNzaW5nUmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3EhAKCG5ld19jcmV3GAIgASgIEgwKBGJvdHMYAyADKAkSDwoHc2tpcHBlZBgEIAMoCRINCgVzdGVwcxgFIAMoCRIkCgRpdGVtGAYgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIlcKFER1cGxpY2F0ZUNyZXdSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHNsdWcYAiABKAkSDAoEbmFtZRgDIAEoCRIXCg9pbmNsdWRlX21lbWJlcnMYBCABKAgigAEKFUR1cGxpY2F0ZUNyZXdSZXNwb25zZRIgCgRjcmV3GAEgASgLMhIud29ya2JlbmNoLnYxLkNyZXcSDAoEYm90cxgCIAMoCRIUCgxpbnRlZ3JhdGlvbnMYAyADKAkSEgoKbm90X2NvcGllZBgEIAMoCRINCgVzdGVwcxgFIAMoCSpVCghDcmV3Um9sZRIZChVDUkVXX1JPTEVfVU5TUEVDSUZJRUQQABIUChBDUkVXX1JPTEVfTUVNQkVSEAESGAoUQ1JFV19ST0xFX01BSU5UQUlORVIQAiprCg5DcmV3TWVtYmVyS2luZBIgChxDUkVXX01FTUJFUl9LSU5EX1VOU1BFQ0lGSUVEEAASGgoWQ1JFV19NRU1CRVJfS0lORF9HUk9VUBABEhsKF0NSRVdfTUVNQkVSX0tJTkRfUEVSU09OEAIqnQEKEkNyZXdQcm92aXNpb25TdGF0ZRIkCiBDUkVXX1BST1ZJU0lPTl9TVEFURV9VTlNQRUNJRklFRBAAEiAKHENSRVdfUFJPVklTSU9OX1NUQVRFX1BFTkRJTkcQARIeChpDUkVXX1BST1ZJU0lPTl9TVEFURV9SRUFEWRACEh8KG0NSRVdfUFJPVklTSU9OX1NUQVRFX0ZBSUxFRBADMqYNCgtDcmV3U2VydmljZRJPCgpDcmVhdGVDcmV3Eh8ud29ya2JlbmNoLnYxLkNyZWF0ZUNyZXdSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkNyZWF0ZUNyZXdSZXNwb25zZRJGCgdHZXRDcmV3Ehwud29ya2JlbmNoLnYxLkdldENyZXdSZXF1ZXN0Gh0ud29ya2JlbmNoLnYxLkdldENyZXdSZXNwb25zZRJMCglMaXN0Q3Jld3MSHi53b3JrYmVuY2gudjEuTGlzdENyZXdzUmVxdWVzdBofLndvcmtiZW5jaC52MS5MaXN0Q3Jld3NSZXNwb25zZRJPCgpVcGRhdGVDcmV3Eh8ud29ya2JlbmNoLnYxLlVwZGF0ZUNyZXdSZXF1ZXN0GiAud29ya2JlbmNoLnYxLlVwZGF0ZUNyZXdSZXNwb25zZRJSCgtBcmNoaXZlQ3JldxIgLndvcmtiZW5jaC52MS5BcmNoaXZlQ3Jld1JlcXVlc3QaIS53b3JrYmVuY2gudjEuQXJjaGl2ZUNyZXdSZXNwb25zZRJYCg1Qcm92aXNpb25DcmV3EiIud29ya2JlbmNoLnYxLlByb3Zpc2lvbkNyZXdSZXF1ZXN0GiMud29ya2JlbmNoLnYxLlByb3Zpc2lvbkNyZXdSZXNwb25zZRJYCg1BZGRDcmV3TWVtYmVyEiIud29ya2JlbmNoLnYxLkFkZENyZXdNZW1iZXJSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkFkZENyZXdNZW1iZXJSZXNwb25zZRJhChBSZW1vdmVDcmV3TWVtYmVyEiUud29ya2JlbmNoLnYxLlJlbW92ZUNyZXdNZW1iZXJSZXF1ZXN0GiYud29ya2JlbmNoLnYxLlJlbW92ZUNyZXdNZW1iZXJSZXNwb25zZRJkChFTZXRDcmV3VG9vbEdyYW50cxImLndvcmtiZW5jaC52MS5TZXRDcmV3VG9vbEdyYW50c1JlcXVlc3QaJy53b3JrYmVuY2gudjEuU2V0Q3Jld1Rvb2xHcmFudHNSZXNwb25zZRJYCg1TZXRDcmV3QnVkZ2V0EiIud29ya2JlbmNoLnYxLlNldENyZXdCdWRnZXRSZXF1ZXN0GiMud29ya2JlbmNoLnYxLlNldENyZXdCdWRnZXRSZXNwb25zZRJtChRHZXRDcmV3UG9saWN5Q2VpbGluZxIpLndvcmtiZW5jaC52MS5HZXRDcmV3UG9saWN5Q2VpbGluZ1JlcXVlc3QaKi53b3JrYmVuY2gudjEuR2V0Q3Jld1BvbGljeUNlaWxpbmdSZXNwb25zZRJtChRTZXRDcmV3UG9saWN5Q2VpbGluZxIpLndvcmtiZW5jaC52MS5TZXRDcmV3UG9saWN5Q2VpbGluZ1JlcXVlc3QaKi53b3JrYmVuY2gudjEuU2V0Q3Jld1BvbGljeUNlaWxpbmdSZXNwb25zZRJnChJTaGFyZVNlc3Npb25Ub0NyZXcSJy53b3JrYmVuY2gudjEuU2hhcmVTZXNzaW9uVG9DcmV3UmVxdWVzdBooLndvcmtiZW5jaC52MS5TaGFyZVNlc3Npb25Ub0NyZXdSZXNwb25zZRJzChZVbnNoYXJlU2Vzc2lvbkZyb21DcmV3Eisud29ya2JlbmNoLnYxLlVuc2hhcmVTZXNzaW9uRnJvbUNyZXdSZXF1ZXN0Giwud29ya2JlbmNoLnYxLlVuc2hhcmVTZXNzaW9uRnJvbUNyZXdSZXNwb25zZRJhChBMaXN0Q3Jld1Nlc3Npb25zEiUud29ya2JlbmNoLnYxLkxpc3RDcmV3U2Vzc2lvbnNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkxpc3RDcmV3U2Vzc2lvbnNSZXNwb25zZRJhChBTdGVlckNyZXdTZXNzaW9uEiUud29ya2JlbmNoLnYxLlN0ZWVyQ3Jld1Nlc3Npb25SZXF1ZXN0GiYud29ya2JlbmNoLnYxLlN0ZWVyQ3Jld1Nlc3Npb25SZXNwb25zZRJYCg1DcmVhdGVNaXNzaW5nEiIud29ya2JlbmNoLnYxLkNyZWF0ZU1pc3NpbmdSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkNyZWF0ZU1pc3NpbmdSZXNwb25zZRJYCg1EdXBsaWNhdGVDcmV3EiIud29ya2JlbmNoLnYxLkR1cGxpY2F0ZUNyZXdSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkR1cGxpY2F0ZUNyZXdSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_approvals, file_workbench_v1_common, file_workbench_v1_ingest]);
+  fileDesc("Chh3b3JrYmVuY2gvdjEvY3Jld3MucHJvdG8SDHdvcmtiZW5jaC52MSLgAwoEQ3JldxIKCgJpZBgBIAEoCRIMCgRzbHVnGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEQoJbmFtZXNwYWNlGAUgASgJEhsKE2djcF9zZXJ2aWNlX2FjY291bnQYBiABKAkSFwoPbGl0ZWxsbV9rZXlfcmVmGAcgASgJEigKCmNyZWF0ZWRfYnkYCCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGFyY2hpdmVkGAsgASgIEjkKD3Byb3Zpc2lvbl9zdGF0ZRgMIAEoDjIgLndvcmtiZW5jaC52MS5DcmV3UHJvdmlzaW9uU3RhdGUSFwoPcHJvdmlzaW9uX2Vycm9yGA0gASgJEisKC2NhbGxlcl9yb2xlGA4gASgOMhYud29ya2JlbmNoLnYxLkNyZXdSb2xlEhwKFG1vbnRobHlfYnVkZ2V0X2NlbnRzGA8gASgDEhcKD3NwZW50X2NlbnRzX210ZBgQIAEoAyLrAQoKQ3Jld01lbWJlchIqCgRraW5kGAEgASgOMhwud29ya2JlbmNoLnYxLkNyZXdNZW1iZXJLaW5kEg8KB3N1YmplY3QYAiABKAkSJAoEcm9sZRgDIAEoDjIWLndvcmtiZW5jaC52MS5DcmV3Um9sZRIkCgZwZXJzb24YBCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEiYKCGFkZGVkX2J5GAUgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIsCghhZGRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiLQoNQ3Jld1Rvb2xHcmFudBIOCgZzZXJ2ZXIYASABKAkSDAoEdG9vbBgCIAEoCSJECgtDZWlsaW5nUnVsZRImCgRraW5kGAEgASgOMhgud29ya2JlbmNoLnYxLkFjdGlvbktpbmQSDQoFdG9vbHMYAiADKAkiiwEKDEtpbmRPdmVycmlkZRImCgRraW5kGAEgASgOMhgud29ya2JlbmNoLnYxLkFjdGlvbktpbmQSIQoUcmVxdWVzdGVyX21heV9kZWNpZGUYAiABKAhIAIgBARIXCg9hcHByb3Zlcl9ncm91cHMYAyADKAlCFwoVX3JlcXVlc3Rlcl9tYXlfZGVjaWRlIowCCg1Qb2xpY3lDZWlsaW5nEhQKDGRlbmllZF90b29scxgBIAMoCRIuCgtleHRyYV9ydWxlcxgCIAMoCzIZLndvcmtiZW5jaC52MS5DZWlsaW5nUnVsZRItCglvdmVycmlkZXMYAyADKAsyGi53b3JrYmVuY2gudjEuS2luZE92ZXJyaWRlEhYKDmFza19ldmVyeV9jYWxsGAQgASgIEigKCnVwZGF0ZWRfYnkYBSABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEi4KCnVwZGF0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDG1heF9hdXRvbm9teRgHIAEoCSLTAQoLQ3Jld1Nlc3Npb24SEgoKc2Vzc2lvbl9pZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEg0KBWFnZW50GAMgASgJEiUKB2NyZWF0b3IYBCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEiYKCGFkZGVkX2J5GAUgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIsCghhZGRlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLc2hhcmVfdG9rZW4YByABKAkigQEKEUNyZWF0ZUNyZXdSZXF1ZXN0EgwKBHNsdWcYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIpCgdtZW1iZXJzGAQgAygLMhgud29ya2JlbmNoLnYxLkNyZXdNZW1iZXISEAoIdGVtcGxhdGUYBSABKAkiVQoSQ3JlYXRlQ3Jld1Jlc3BvbnNlEiAKBGNyZXcYASABKAsyEi53b3JrYmVuY2gudjEuQ3JldxIMCgRib3RzGAIgAygJEg8KB3NraXBwZWQYAyADKAkifAoMQ3Jld1RlbXBsYXRlEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDAoEYm90cxgEIAMoCRIXCg9pZl9hbGVydF9zb3VyY2UYBSADKAkSEwoLZGVmYXVsdF9ib3QYBiABKAkiPQoYQXBwbHlDcmV3VGVtcGxhdGVSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSEAoIdGVtcGxhdGUYAiABKAkicgoZQXBwbHlDcmV3VGVtcGxhdGVSZXNwb25zZRIgCgRjcmV3GAEgASgLMhIud29ya2JlbmNoLnYxLkNyZXcSDAoEYm90cxgCIAMoCRIUCgxpbnRlZ3JhdGlvbnMYAyADKAkSDwoHc2tpcHBlZBgEIAMoCSIaChhMaXN0Q3Jld1RlbXBsYXRlc1JlcXVlc3QiSgoZTGlzdENyZXdUZW1wbGF0ZXNSZXNwb25zZRItCgl0ZW1wbGF0ZXMYASADKAsyGi53b3JrYmVuY2gudjEuQ3Jld1RlbXBsYXRlIhwKDkdldENyZXdSZXF1ZXN0EgoKAmlkGAEgASgJIosBCg9HZXRDcmV3UmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3EikKB21lbWJlcnMYAiADKAsyGC53b3JrYmVuY2gudjEuQ3Jld01lbWJlchIrCgZncmFudHMYAyADKAsyGy53b3JrYmVuY2gudjEuQ3Jld1Rvb2xHcmFudCJjChBMaXN0Q3Jld3NSZXF1ZXN0EgwKBG1pbmUYASABKAgSGAoQaW5jbHVkZV9hcmNoaXZlZBgCIAEoCBInCgRwYWdlGAMgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0ImAKEUxpc3RDcmV3c1Jlc3BvbnNlEiEKBWNyZXdzGAEgAygLMhIud29ya2JlbmNoLnYxLkNyZXcSKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiQgoRVXBkYXRlQ3Jld1JlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSI2ChJVcGRhdGVDcmV3UmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3IiAKEkFyY2hpdmVDcmV3UmVxdWVzdBIKCgJpZBgBIAEoCSI3ChNBcmNoaXZlQ3Jld1Jlc3BvbnNlEiAKBGNyZXcYASABKAsyEi53b3JrYmVuY2gudjEuQ3JldyIiChRQcm92aXNpb25DcmV3UmVxdWVzdBIKCgJpZBgBIAEoCSJIChVQcm92aXNpb25DcmV3UmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3Eg0KBXN0ZXBzGAIgAygJIlEKFEFkZENyZXdNZW1iZXJSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSKAoGbWVtYmVyGAIgASgLMhgud29ya2JlbmNoLnYxLkNyZXdNZW1iZXIiQgoVQWRkQ3Jld01lbWJlclJlc3BvbnNlEikKB21lbWJlcnMYASADKAsyGC53b3JrYmVuY2gudjEuQ3Jld01lbWJlciJnChdSZW1vdmVDcmV3TWVtYmVyUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEioKBGtpbmQYAiABKA4yHC53b3JrYmVuY2gudjEuQ3Jld01lbWJlcktpbmQSDwoHc3ViamVjdBgDIAEoCSJFChhSZW1vdmVDcmV3TWVtYmVyUmVzcG9uc2USKQoHbWVtYmVycxgBIAMoCzIYLndvcmtiZW5jaC52MS5DcmV3TWVtYmVyIlgKGFNldENyZXdUb29sR3JhbnRzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEisKBmdyYW50cxgCIAMoCzIbLndvcmtiZW5jaC52MS5DcmV3VG9vbEdyYW50IkgKGVNldENyZXdUb29sR3JhbnRzUmVzcG9uc2USKwoGZ3JhbnRzGAEgAygLMhsud29ya2JlbmNoLnYxLkNyZXdUb29sR3JhbnQiPgoUU2V0Q3Jld0J1ZGdldFJlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRIVCg1tb250aGx5X2NlbnRzGAIgASgDIjkKFVNldENyZXdCdWRnZXRSZXNwb25zZRIgCgRjcmV3GAEgASgLMhIud29ya2JlbmNoLnYxLkNyZXciLgobR2V0Q3Jld1BvbGljeUNlaWxpbmdSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkiTAocR2V0Q3Jld1BvbGljeUNlaWxpbmdSZXNwb25zZRIsCgdjZWlsaW5nGAEgASgLMhsud29ya2JlbmNoLnYxLlBvbGljeUNlaWxpbmciXAobU2V0Q3Jld1BvbGljeUNlaWxpbmdSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSLAoHY2VpbGluZxgCIAEoCzIbLndvcmtiZW5jaC52MS5Qb2xpY3lDZWlsaW5nIkwKHFNldENyZXdQb2xpY3lDZWlsaW5nUmVzcG9uc2USLAoHY2VpbGluZxgBIAEoCzIbLndvcmtiZW5jaC52MS5Qb2xpY3lDZWlsaW5nIlUKGVNoYXJlU2Vzc2lvblRvQ3Jld1JlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEhMKC3NoYXJlX3Rva2VuGAMgASgJIkgKGlNoYXJlU2Vzc2lvblRvQ3Jld1Jlc3BvbnNlEioKB3Nlc3Npb24YASABKAsyGS53b3JrYmVuY2gudjEuQ3Jld1Nlc3Npb24iRAodVW5zaGFyZVNlc3Npb25Gcm9tQ3Jld1JlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJIiAKHlVuc2hhcmVTZXNzaW9uRnJvbUNyZXdSZXNwb25zZSJTChdMaXN0Q3Jld1Nlc3Npb25zUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEicKBHBhZ2UYAiABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QicQoYTGlzdENyZXdTZXNzaW9uc1Jlc3BvbnNlEisKCHNlc3Npb25zGAEgAygLMhkud29ya2JlbmNoLnYxLkNyZXdTZXNzaW9uEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIl0KF1N0ZWVyQ3Jld1Nlc3Npb25SZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIMCgR0ZXh0GAMgASgJEg8KB3Rhc2tfaWQYBCABKAkiGgoYU3RlZXJDcmV3U2Vzc2lvblJlc3BvbnNlIlUKFENyZWF0ZU1pc3NpbmdSZXF1ZXN0EgwKBGNyZXcYASABKAkSCwoDYm90GAIgASgJEgwKBHJ1bGUYAyABKAkSFAoMd29ya19pdGVtX2lkGAQgASgJIp8BChVDcmVhdGVNaXNzaW5nUmVzcG9uc2USIAoEY3JldxgBIAEoCzISLndvcmtiZW5jaC52MS5DcmV3EhAKCG5ld19jcmV3GAIgASgIEgwKBGJvdHMYAyADKAkSDwoHc2tpcHBlZBgEIAMoCRINCgVzdGVwcxgFIAMoCRIkCgRpdGVtGAYgASgLMhYud29ya2JlbmNoLnYxLldvcmtJdGVtIlcKFER1cGxpY2F0ZUNyZXdSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHNsdWcYAiABKAkSDAoEbmFtZRgDIAEoCRIXCg9pbmNsdWRlX21lbWJlcnMYBCABKAgigAEKFUR1cGxpY2F0ZUNyZXdSZXNwb25zZRIgCgRjcmV3GAEgASgLMhIud29ya2JlbmNoLnYxLkNyZXcSDAoEYm90cxgCIAMoCRIUCgxpbnRlZ3JhdGlvbnMYAyADKAkSEgoKbm90X2NvcGllZBgEIAMoCRINCgVzdGVwcxgFIAMoCSpVCghDcmV3Um9sZRIZChVDUkVXX1JPTEVfVU5TUEVDSUZJRUQQABIUChBDUkVXX1JPTEVfTUVNQkVSEAESGAoUQ1JFV19ST0xFX01BSU5UQUlORVIQAiprCg5DcmV3TWVtYmVyS2luZBIgChxDUkVXX01FTUJFUl9LSU5EX1VOU1BFQ0lGSUVEEAASGgoWQ1JFV19NRU1CRVJfS0lORF9HUk9VUBABEhsKF0NSRVdfTUVNQkVSX0tJTkRfUEVSU09OEAIqnQEKEkNyZXdQcm92aXNpb25TdGF0ZRIkCiBDUkVXX1BST1ZJU0lPTl9TVEFURV9VTlNQRUNJRklFRBAAEiAKHENSRVdfUFJPVklTSU9OX1NUQVRFX1BFTkRJTkcQARIeChpDUkVXX1BST1ZJU0lPTl9TVEFURV9SRUFEWRACEh8KG0NSRVdfUFJPVklTSU9OX1NUQVRFX0ZBSUxFRBADMvIOCgtDcmV3U2VydmljZRJPCgpDcmVhdGVDcmV3Eh8ud29ya2JlbmNoLnYxLkNyZWF0ZUNyZXdSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkNyZWF0ZUNyZXdSZXNwb25zZRJkChFMaXN0Q3Jld1RlbXBsYXRlcxImLndvcmtiZW5jaC52MS5MaXN0Q3Jld1RlbXBsYXRlc1JlcXVlc3QaJy53b3JrYmVuY2gudjEuTGlzdENyZXdUZW1wbGF0ZXNSZXNwb25zZRJkChFBcHBseUNyZXdUZW1wbGF0ZRImLndvcmtiZW5jaC52MS5BcHBseUNyZXdUZW1wbGF0ZVJlcXVlc3QaJy53b3JrYmVuY2gudjEuQXBwbHlDcmV3VGVtcGxhdGVSZXNwb25zZRJGCgdHZXRDcmV3Ehwud29ya2JlbmNoLnYxLkdldENyZXdSZXF1ZXN0Gh0ud29ya2JlbmNoLnYxLkdldENyZXdSZXNwb25zZRJMCglMaXN0Q3Jld3MSHi53b3JrYmVuY2gudjEuTGlzdENyZXdzUmVxdWVzdBofLndvcmtiZW5jaC52MS5MaXN0Q3Jld3NSZXNwb25zZRJPCgpVcGRhdGVDcmV3Eh8ud29ya2JlbmNoLnYxLlVwZGF0ZUNyZXdSZXF1ZXN0GiAud29ya2JlbmNoLnYxLlVwZGF0ZUNyZXdSZXNwb25zZRJSCgtBcmNoaXZlQ3JldxIgLndvcmtiZW5jaC52MS5BcmNoaXZlQ3Jld1JlcXVlc3QaIS53b3JrYmVuY2gudjEuQXJjaGl2ZUNyZXdSZXNwb25zZRJYCg1Qcm92aXNpb25DcmV3EiIud29ya2JlbmNoLnYxLlByb3Zpc2lvbkNyZXdSZXF1ZXN0GiMud29ya2JlbmNoLnYxLlByb3Zpc2lvbkNyZXdSZXNwb25zZRJYCg1BZGRDcmV3TWVtYmVyEiIud29ya2JlbmNoLnYxLkFkZENyZXdNZW1iZXJSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkFkZENyZXdNZW1iZXJSZXNwb25zZRJhChBSZW1vdmVDcmV3TWVtYmVyEiUud29ya2JlbmNoLnYxLlJlbW92ZUNyZXdNZW1iZXJSZXF1ZXN0GiYud29ya2JlbmNoLnYxLlJlbW92ZUNyZXdNZW1iZXJSZXNwb25zZRJkChFTZXRDcmV3VG9vbEdyYW50cxImLndvcmtiZW5jaC52MS5TZXRDcmV3VG9vbEdyYW50c1JlcXVlc3QaJy53b3JrYmVuY2gudjEuU2V0Q3Jld1Rvb2xHcmFudHNSZXNwb25zZRJYCg1TZXRDcmV3QnVkZ2V0EiIud29ya2JlbmNoLnYxLlNldENyZXdCdWRnZXRSZXF1ZXN0GiMud29ya2JlbmNoLnYxLlNldENyZXdCdWRnZXRSZXNwb25zZRJtChRHZXRDcmV3UG9saWN5Q2VpbGluZxIpLndvcmtiZW5jaC52MS5HZXRDcmV3UG9saWN5Q2VpbGluZ1JlcXVlc3QaKi53b3JrYmVuY2gudjEuR2V0Q3Jld1BvbGljeUNlaWxpbmdSZXNwb25zZRJtChRTZXRDcmV3UG9saWN5Q2VpbGluZxIpLndvcmtiZW5jaC52MS5TZXRDcmV3UG9saWN5Q2VpbGluZ1JlcXVlc3QaKi53b3JrYmVuY2gudjEuU2V0Q3Jld1BvbGljeUNlaWxpbmdSZXNwb25zZRJnChJTaGFyZVNlc3Npb25Ub0NyZXcSJy53b3JrYmVuY2gudjEuU2hhcmVTZXNzaW9uVG9DcmV3UmVxdWVzdBooLndvcmtiZW5jaC52MS5TaGFyZVNlc3Npb25Ub0NyZXdSZXNwb25zZRJzChZVbnNoYXJlU2Vzc2lvbkZyb21DcmV3Eisud29ya2JlbmNoLnYxLlVuc2hhcmVTZXNzaW9uRnJvbUNyZXdSZXF1ZXN0Giwud29ya2JlbmNoLnYxLlVuc2hhcmVTZXNzaW9uRnJvbUNyZXdSZXNwb25zZRJhChBMaXN0Q3Jld1Nlc3Npb25zEiUud29ya2JlbmNoLnYxLkxpc3RDcmV3U2Vzc2lvbnNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkxpc3RDcmV3U2Vzc2lvbnNSZXNwb25zZRJhChBTdGVlckNyZXdTZXNzaW9uEiUud29ya2JlbmNoLnYxLlN0ZWVyQ3Jld1Nlc3Npb25SZXF1ZXN0GiYud29ya2JlbmNoLnYxLlN0ZWVyQ3Jld1Nlc3Npb25SZXNwb25zZRJYCg1DcmVhdGVNaXNzaW5nEiIud29ya2JlbmNoLnYxLkNyZWF0ZU1pc3NpbmdSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkNyZWF0ZU1pc3NpbmdSZXNwb25zZRJYCg1EdXBsaWNhdGVDcmV3EiIud29ya2JlbmNoLnYxLkR1cGxpY2F0ZUNyZXdSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkR1cGxpY2F0ZUNyZXdSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_approvals, file_workbench_v1_common, file_workbench_v1_ingest]);
 
 /**
  * @generated from message workbench.v1.Crew
@@ -391,6 +391,16 @@ export type CreateCrewRequest = Message<"workbench.v1.CreateCrewRequest"> & {
    * @generated from field: repeated workbench.v1.CrewMember members = 4;
    */
   members: CrewMember[];
+
+  /**
+   * A crew template to start from, by name (ListCrewTemplates); empty for
+   * a crew with no bots. Its bots are made from their templates, turned
+   * on, at most at the crew's autonomy ceiling, with the tools they need
+   * granted. An unknown template is refused with INVALID_ARGUMENT.
+   *
+   * @generated from field: string template = 5;
+   */
+  template: string;
 };
 
 /**
@@ -408,6 +418,20 @@ export type CreateCrewResponse = Message<"workbench.v1.CreateCrewResponse"> & {
    * @generated from field: workbench.v1.Crew crew = 1;
    */
   crew?: Crew | undefined;
+
+  /**
+   * The bots made from the template, by name.
+   *
+   * @generated from field: repeated string bots = 2;
+   */
+  bots: string[];
+
+  /**
+   * What the template's bots left out, each with why.
+   *
+   * @generated from field: repeated string skipped = 3;
+   */
+  skipped: string[];
 };
 
 /**
@@ -416,6 +440,147 @@ export type CreateCrewResponse = Message<"workbench.v1.CreateCrewResponse"> & {
  */
 export const CreateCrewResponseSchema: GenMessage<CreateCrewResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_crews, 8);
+
+/**
+ * CrewTemplate is a crew a platform engineer starts from (P1.25).
+ *
+ * @generated from message workbench.v1.CrewTemplate
+ */
+export type CrewTemplate = Message<"workbench.v1.CrewTemplate"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * The bots it makes, by template name.
+   *
+   * @generated from field: repeated string bots = 4;
+   */
+  bots: string[];
+
+  /**
+   * Bots it makes only for a crew with an alert integration.
+   *
+   * @generated from field: repeated string if_alert_source = 5;
+   */
+  ifAlertSource: string[];
+
+  /**
+   * The default bot it gives the crew's GitLab and Jira integrations
+   * that have none.
+   *
+   * @generated from field: string default_bot = 6;
+   */
+  defaultBot: string;
+};
+
+/**
+ * Describes the message workbench.v1.CrewTemplate.
+ * Use `create(CrewTemplateSchema)` to create a new message.
+ */
+export const CrewTemplateSchema: GenMessage<CrewTemplate> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_crews, 9);
+
+/**
+ * @generated from message workbench.v1.ApplyCrewTemplateRequest
+ */
+export type ApplyCrewTemplateRequest = Message<"workbench.v1.ApplyCrewTemplateRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: string template = 2;
+   */
+  template: string;
+};
+
+/**
+ * Describes the message workbench.v1.ApplyCrewTemplateRequest.
+ * Use `create(ApplyCrewTemplateRequestSchema)` to create a new message.
+ */
+export const ApplyCrewTemplateRequestSchema: GenMessage<ApplyCrewTemplateRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_crews, 10);
+
+/**
+ * @generated from message workbench.v1.ApplyCrewTemplateResponse
+ */
+export type ApplyCrewTemplateResponse = Message<"workbench.v1.ApplyCrewTemplateResponse"> & {
+  /**
+   * @generated from field: workbench.v1.Crew crew = 1;
+   */
+  crew?: Crew | undefined;
+
+  /**
+   * The bots made, by name; empty when the crew had them all.
+   *
+   * @generated from field: repeated string bots = 2;
+   */
+  bots: string[];
+
+  /**
+   * The integrations given the template's default bot, by name.
+   *
+   * @generated from field: repeated string integrations = 3;
+   */
+  integrations: string[];
+
+  /**
+   * What was not made, or made without some tools, each with why.
+   *
+   * @generated from field: repeated string skipped = 4;
+   */
+  skipped: string[];
+};
+
+/**
+ * Describes the message workbench.v1.ApplyCrewTemplateResponse.
+ * Use `create(ApplyCrewTemplateResponseSchema)` to create a new message.
+ */
+export const ApplyCrewTemplateResponseSchema: GenMessage<ApplyCrewTemplateResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_crews, 11);
+
+/**
+ * @generated from message workbench.v1.ListCrewTemplatesRequest
+ */
+export type ListCrewTemplatesRequest = Message<"workbench.v1.ListCrewTemplatesRequest"> & {
+};
+
+/**
+ * Describes the message workbench.v1.ListCrewTemplatesRequest.
+ * Use `create(ListCrewTemplatesRequestSchema)` to create a new message.
+ */
+export const ListCrewTemplatesRequestSchema: GenMessage<ListCrewTemplatesRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_crews, 12);
+
+/**
+ * @generated from message workbench.v1.ListCrewTemplatesResponse
+ */
+export type ListCrewTemplatesResponse = Message<"workbench.v1.ListCrewTemplatesResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.CrewTemplate templates = 1;
+   */
+  templates: CrewTemplate[];
+};
+
+/**
+ * Describes the message workbench.v1.ListCrewTemplatesResponse.
+ * Use `create(ListCrewTemplatesResponseSchema)` to create a new message.
+ */
+export const ListCrewTemplatesResponseSchema: GenMessage<ListCrewTemplatesResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_crews, 13);
 
 /**
  * @generated from message workbench.v1.GetCrewRequest
@@ -432,7 +597,7 @@ export type GetCrewRequest = Message<"workbench.v1.GetCrewRequest"> & {
  * Use `create(GetCrewRequestSchema)` to create a new message.
  */
 export const GetCrewRequestSchema: GenMessage<GetCrewRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 9);
+  messageDesc(file_workbench_v1_crews, 14);
 
 /**
  * @generated from message workbench.v1.GetCrewResponse
@@ -459,7 +624,7 @@ export type GetCrewResponse = Message<"workbench.v1.GetCrewResponse"> & {
  * Use `create(GetCrewResponseSchema)` to create a new message.
  */
 export const GetCrewResponseSchema: GenMessage<GetCrewResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 10);
+  messageDesc(file_workbench_v1_crews, 15);
 
 /**
  * @generated from message workbench.v1.ListCrewsRequest
@@ -488,7 +653,7 @@ export type ListCrewsRequest = Message<"workbench.v1.ListCrewsRequest"> & {
  * Use `create(ListCrewsRequestSchema)` to create a new message.
  */
 export const ListCrewsRequestSchema: GenMessage<ListCrewsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 11);
+  messageDesc(file_workbench_v1_crews, 16);
 
 /**
  * @generated from message workbench.v1.ListCrewsResponse
@@ -510,7 +675,7 @@ export type ListCrewsResponse = Message<"workbench.v1.ListCrewsResponse"> & {
  * Use `create(ListCrewsResponseSchema)` to create a new message.
  */
 export const ListCrewsResponseSchema: GenMessage<ListCrewsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 12);
+  messageDesc(file_workbench_v1_crews, 17);
 
 /**
  * @generated from message workbench.v1.UpdateCrewRequest
@@ -537,7 +702,7 @@ export type UpdateCrewRequest = Message<"workbench.v1.UpdateCrewRequest"> & {
  * Use `create(UpdateCrewRequestSchema)` to create a new message.
  */
 export const UpdateCrewRequestSchema: GenMessage<UpdateCrewRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 13);
+  messageDesc(file_workbench_v1_crews, 18);
 
 /**
  * @generated from message workbench.v1.UpdateCrewResponse
@@ -554,7 +719,7 @@ export type UpdateCrewResponse = Message<"workbench.v1.UpdateCrewResponse"> & {
  * Use `create(UpdateCrewResponseSchema)` to create a new message.
  */
 export const UpdateCrewResponseSchema: GenMessage<UpdateCrewResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 14);
+  messageDesc(file_workbench_v1_crews, 19);
 
 /**
  * @generated from message workbench.v1.ArchiveCrewRequest
@@ -571,7 +736,7 @@ export type ArchiveCrewRequest = Message<"workbench.v1.ArchiveCrewRequest"> & {
  * Use `create(ArchiveCrewRequestSchema)` to create a new message.
  */
 export const ArchiveCrewRequestSchema: GenMessage<ArchiveCrewRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 15);
+  messageDesc(file_workbench_v1_crews, 20);
 
 /**
  * @generated from message workbench.v1.ArchiveCrewResponse
@@ -588,7 +753,7 @@ export type ArchiveCrewResponse = Message<"workbench.v1.ArchiveCrewResponse"> & 
  * Use `create(ArchiveCrewResponseSchema)` to create a new message.
  */
 export const ArchiveCrewResponseSchema: GenMessage<ArchiveCrewResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 16);
+  messageDesc(file_workbench_v1_crews, 21);
 
 /**
  * @generated from message workbench.v1.ProvisionCrewRequest
@@ -605,7 +770,7 @@ export type ProvisionCrewRequest = Message<"workbench.v1.ProvisionCrewRequest"> 
  * Use `create(ProvisionCrewRequestSchema)` to create a new message.
  */
 export const ProvisionCrewRequestSchema: GenMessage<ProvisionCrewRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 17);
+  messageDesc(file_workbench_v1_crews, 22);
 
 /**
  * @generated from message workbench.v1.ProvisionCrewResponse
@@ -629,7 +794,7 @@ export type ProvisionCrewResponse = Message<"workbench.v1.ProvisionCrewResponse"
  * Use `create(ProvisionCrewResponseSchema)` to create a new message.
  */
 export const ProvisionCrewResponseSchema: GenMessage<ProvisionCrewResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 18);
+  messageDesc(file_workbench_v1_crews, 23);
 
 /**
  * @generated from message workbench.v1.AddCrewMemberRequest
@@ -651,7 +816,7 @@ export type AddCrewMemberRequest = Message<"workbench.v1.AddCrewMemberRequest"> 
  * Use `create(AddCrewMemberRequestSchema)` to create a new message.
  */
 export const AddCrewMemberRequestSchema: GenMessage<AddCrewMemberRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 19);
+  messageDesc(file_workbench_v1_crews, 24);
 
 /**
  * @generated from message workbench.v1.AddCrewMemberResponse
@@ -668,7 +833,7 @@ export type AddCrewMemberResponse = Message<"workbench.v1.AddCrewMemberResponse"
  * Use `create(AddCrewMemberResponseSchema)` to create a new message.
  */
 export const AddCrewMemberResponseSchema: GenMessage<AddCrewMemberResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 20);
+  messageDesc(file_workbench_v1_crews, 25);
 
 /**
  * @generated from message workbench.v1.RemoveCrewMemberRequest
@@ -695,7 +860,7 @@ export type RemoveCrewMemberRequest = Message<"workbench.v1.RemoveCrewMemberRequ
  * Use `create(RemoveCrewMemberRequestSchema)` to create a new message.
  */
 export const RemoveCrewMemberRequestSchema: GenMessage<RemoveCrewMemberRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 21);
+  messageDesc(file_workbench_v1_crews, 26);
 
 /**
  * @generated from message workbench.v1.RemoveCrewMemberResponse
@@ -712,7 +877,7 @@ export type RemoveCrewMemberResponse = Message<"workbench.v1.RemoveCrewMemberRes
  * Use `create(RemoveCrewMemberResponseSchema)` to create a new message.
  */
 export const RemoveCrewMemberResponseSchema: GenMessage<RemoveCrewMemberResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 22);
+  messageDesc(file_workbench_v1_crews, 27);
 
 /**
  * @generated from message workbench.v1.SetCrewToolGrantsRequest
@@ -736,7 +901,7 @@ export type SetCrewToolGrantsRequest = Message<"workbench.v1.SetCrewToolGrantsRe
  * Use `create(SetCrewToolGrantsRequestSchema)` to create a new message.
  */
 export const SetCrewToolGrantsRequestSchema: GenMessage<SetCrewToolGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 23);
+  messageDesc(file_workbench_v1_crews, 28);
 
 /**
  * @generated from message workbench.v1.SetCrewToolGrantsResponse
@@ -753,7 +918,7 @@ export type SetCrewToolGrantsResponse = Message<"workbench.v1.SetCrewToolGrantsR
  * Use `create(SetCrewToolGrantsResponseSchema)` to create a new message.
  */
 export const SetCrewToolGrantsResponseSchema: GenMessage<SetCrewToolGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 24);
+  messageDesc(file_workbench_v1_crews, 29);
 
 /**
  * @generated from message workbench.v1.SetCrewBudgetRequest
@@ -775,7 +940,7 @@ export type SetCrewBudgetRequest = Message<"workbench.v1.SetCrewBudgetRequest"> 
  * Use `create(SetCrewBudgetRequestSchema)` to create a new message.
  */
 export const SetCrewBudgetRequestSchema: GenMessage<SetCrewBudgetRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 25);
+  messageDesc(file_workbench_v1_crews, 30);
 
 /**
  * @generated from message workbench.v1.SetCrewBudgetResponse
@@ -792,7 +957,7 @@ export type SetCrewBudgetResponse = Message<"workbench.v1.SetCrewBudgetResponse"
  * Use `create(SetCrewBudgetResponseSchema)` to create a new message.
  */
 export const SetCrewBudgetResponseSchema: GenMessage<SetCrewBudgetResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 26);
+  messageDesc(file_workbench_v1_crews, 31);
 
 /**
  * @generated from message workbench.v1.GetCrewPolicyCeilingRequest
@@ -809,7 +974,7 @@ export type GetCrewPolicyCeilingRequest = Message<"workbench.v1.GetCrewPolicyCei
  * Use `create(GetCrewPolicyCeilingRequestSchema)` to create a new message.
  */
 export const GetCrewPolicyCeilingRequestSchema: GenMessage<GetCrewPolicyCeilingRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 27);
+  messageDesc(file_workbench_v1_crews, 32);
 
 /**
  * @generated from message workbench.v1.GetCrewPolicyCeilingResponse
@@ -826,7 +991,7 @@ export type GetCrewPolicyCeilingResponse = Message<"workbench.v1.GetCrewPolicyCe
  * Use `create(GetCrewPolicyCeilingResponseSchema)` to create a new message.
  */
 export const GetCrewPolicyCeilingResponseSchema: GenMessage<GetCrewPolicyCeilingResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 28);
+  messageDesc(file_workbench_v1_crews, 33);
 
 /**
  * @generated from message workbench.v1.SetCrewPolicyCeilingRequest
@@ -848,7 +1013,7 @@ export type SetCrewPolicyCeilingRequest = Message<"workbench.v1.SetCrewPolicyCei
  * Use `create(SetCrewPolicyCeilingRequestSchema)` to create a new message.
  */
 export const SetCrewPolicyCeilingRequestSchema: GenMessage<SetCrewPolicyCeilingRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 29);
+  messageDesc(file_workbench_v1_crews, 34);
 
 /**
  * @generated from message workbench.v1.SetCrewPolicyCeilingResponse
@@ -865,7 +1030,7 @@ export type SetCrewPolicyCeilingResponse = Message<"workbench.v1.SetCrewPolicyCe
  * Use `create(SetCrewPolicyCeilingResponseSchema)` to create a new message.
  */
 export const SetCrewPolicyCeilingResponseSchema: GenMessage<SetCrewPolicyCeilingResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 30);
+  messageDesc(file_workbench_v1_crews, 35);
 
 /**
  * @generated from message workbench.v1.ShareSessionToCrewRequest
@@ -894,7 +1059,7 @@ export type ShareSessionToCrewRequest = Message<"workbench.v1.ShareSessionToCrew
  * Use `create(ShareSessionToCrewRequestSchema)` to create a new message.
  */
 export const ShareSessionToCrewRequestSchema: GenMessage<ShareSessionToCrewRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 31);
+  messageDesc(file_workbench_v1_crews, 36);
 
 /**
  * @generated from message workbench.v1.ShareSessionToCrewResponse
@@ -911,7 +1076,7 @@ export type ShareSessionToCrewResponse = Message<"workbench.v1.ShareSessionToCre
  * Use `create(ShareSessionToCrewResponseSchema)` to create a new message.
  */
 export const ShareSessionToCrewResponseSchema: GenMessage<ShareSessionToCrewResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 32);
+  messageDesc(file_workbench_v1_crews, 37);
 
 /**
  * @generated from message workbench.v1.UnshareSessionFromCrewRequest
@@ -933,7 +1098,7 @@ export type UnshareSessionFromCrewRequest = Message<"workbench.v1.UnshareSession
  * Use `create(UnshareSessionFromCrewRequestSchema)` to create a new message.
  */
 export const UnshareSessionFromCrewRequestSchema: GenMessage<UnshareSessionFromCrewRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 33);
+  messageDesc(file_workbench_v1_crews, 38);
 
 /**
  * @generated from message workbench.v1.UnshareSessionFromCrewResponse
@@ -946,7 +1111,7 @@ export type UnshareSessionFromCrewResponse = Message<"workbench.v1.UnshareSessio
  * Use `create(UnshareSessionFromCrewResponseSchema)` to create a new message.
  */
 export const UnshareSessionFromCrewResponseSchema: GenMessage<UnshareSessionFromCrewResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 34);
+  messageDesc(file_workbench_v1_crews, 39);
 
 /**
  * @generated from message workbench.v1.ListCrewSessionsRequest
@@ -968,7 +1133,7 @@ export type ListCrewSessionsRequest = Message<"workbench.v1.ListCrewSessionsRequ
  * Use `create(ListCrewSessionsRequestSchema)` to create a new message.
  */
 export const ListCrewSessionsRequestSchema: GenMessage<ListCrewSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 35);
+  messageDesc(file_workbench_v1_crews, 40);
 
 /**
  * @generated from message workbench.v1.ListCrewSessionsResponse
@@ -990,7 +1155,7 @@ export type ListCrewSessionsResponse = Message<"workbench.v1.ListCrewSessionsRes
  * Use `create(ListCrewSessionsResponseSchema)` to create a new message.
  */
 export const ListCrewSessionsResponseSchema: GenMessage<ListCrewSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 36);
+  messageDesc(file_workbench_v1_crews, 41);
 
 /**
  * @generated from message workbench.v1.SteerCrewSessionRequest
@@ -1025,7 +1190,7 @@ export type SteerCrewSessionRequest = Message<"workbench.v1.SteerCrewSessionRequ
  * Use `create(SteerCrewSessionRequestSchema)` to create a new message.
  */
 export const SteerCrewSessionRequestSchema: GenMessage<SteerCrewSessionRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 37);
+  messageDesc(file_workbench_v1_crews, 42);
 
 /**
  * @generated from message workbench.v1.SteerCrewSessionResponse
@@ -1038,7 +1203,7 @@ export type SteerCrewSessionResponse = Message<"workbench.v1.SteerCrewSessionRes
  * Use `create(SteerCrewSessionResponseSchema)` to create a new message.
  */
 export const SteerCrewSessionResponseSchema: GenMessage<SteerCrewSessionResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 38);
+  messageDesc(file_workbench_v1_crews, 43);
 
 /**
  * @generated from message workbench.v1.CreateMissingRequest
@@ -1077,7 +1242,7 @@ export type CreateMissingRequest = Message<"workbench.v1.CreateMissingRequest"> 
  * Use `create(CreateMissingRequestSchema)` to create a new message.
  */
 export const CreateMissingRequestSchema: GenMessage<CreateMissingRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 39);
+  messageDesc(file_workbench_v1_crews, 44);
 
 /**
  * @generated from message workbench.v1.CreateMissingResponse
@@ -1129,7 +1294,7 @@ export type CreateMissingResponse = Message<"workbench.v1.CreateMissingResponse"
  * Use `create(CreateMissingResponseSchema)` to create a new message.
  */
 export const CreateMissingResponseSchema: GenMessage<CreateMissingResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 40);
+  messageDesc(file_workbench_v1_crews, 45);
 
 /**
  * @generated from message workbench.v1.DuplicateCrewRequest
@@ -1167,7 +1332,7 @@ export type DuplicateCrewRequest = Message<"workbench.v1.DuplicateCrewRequest"> 
  * Use `create(DuplicateCrewRequestSchema)` to create a new message.
  */
 export const DuplicateCrewRequestSchema: GenMessage<DuplicateCrewRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 41);
+  messageDesc(file_workbench_v1_crews, 46);
 
 /**
  * @generated from message workbench.v1.DuplicateCrewResponse
@@ -1212,7 +1377,7 @@ export type DuplicateCrewResponse = Message<"workbench.v1.DuplicateCrewResponse"
  * Use `create(DuplicateCrewResponseSchema)` to create a new message.
  */
 export const DuplicateCrewResponseSchema: GenMessage<DuplicateCrewResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_crews, 42);
+  messageDesc(file_workbench_v1_crews, 47);
 
 /**
  * @generated from enum workbench.v1.CrewRole
@@ -1323,6 +1488,33 @@ export const CrewService: GenService<{
     methodKind: "unary";
     input: typeof CreateCrewRequestSchema;
     output: typeof CreateCrewResponseSchema;
+  },
+  /**
+   * ListCrewTemplates lists the crew templates CreateCrew can start from
+   * (P1.25), such as the Team crew.
+   *
+   * @generated from rpc workbench.v1.CrewService.ListCrewTemplates
+   */
+  listCrewTemplates: {
+    methodKind: "unary";
+    input: typeof ListCrewTemplatesRequestSchema;
+    output: typeof ListCrewTemplatesResponseSchema;
+  },
+  /**
+   * ApplyCrewTemplate applies a crew template or preset, such as the
+   * Software factory (P5.6), to a crew that exists: the tools its bots need
+   * are granted, each bot the crew does not have is made from its template
+   * (at most at the crew's ceiling) and turned on, and the template's
+   * default bot becomes the default of the crew's GitLab and Jira
+   * integrations that have none. What the crew has is left as it is, so
+   * applying it twice changes nothing. Platform engineers only.
+   *
+   * @generated from rpc workbench.v1.CrewService.ApplyCrewTemplate
+   */
+  applyCrewTemplate: {
+    methodKind: "unary";
+    input: typeof ApplyCrewTemplateRequestSchema;
+    output: typeof ApplyCrewTemplateResponseSchema;
   },
   /**
    * @generated from rpc workbench.v1.CrewService.GetCrew

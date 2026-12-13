@@ -12,7 +12,7 @@ import { money } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
-import { Field, TextArea, TextInput } from "@/ui/Field";
+import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
@@ -120,6 +120,9 @@ function CreateCrewDialog({ open, onClose }: { open: boolean; onClose: () => voi
   const [slugTouched, setSlugTouched] = useState(false);
   const [description, setDescription] = useState("");
   const [groups, setGroups] = useState("");
+  const [template, setTemplate] = useState("");
+  const templates = useRpc(async (signal) => (await api.crews.listCrewTemplates({}, { signal })).templates, []);
+  const chosen = templates.data?.find((t) => t.name === template);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const effectiveSlug = slugTouched ? slug : slugify(name);
@@ -133,7 +136,7 @@ function CreateCrewDialog({ open, onClose }: { open: boolean; onClose: () => voi
         .map((g) => g.trim())
         .filter(Boolean)
         .map((subject) => ({ kind: CrewMemberKind.GROUP, subject, role: CrewRole.MEMBER }));
-      const { crew } = await api.crews.createCrew({ name: name.trim(), slug: effectiveSlug, description: description.trim(), members });
+      const { crew } = await api.crews.createCrew({ name: name.trim(), slug: effectiveSlug, description: description.trim(), members, template });
       onClose();
       navigate(`/crews/${crew!.id}`);
     } catch (err) {
@@ -177,6 +180,20 @@ function CreateCrewDialog({ open, onClose }: { open: boolean; onClose: () => voi
           />
         )}
       </Field>
+      {(templates.data?.length ?? 0) > 0 && (
+        <Field label="Start from" hint={chosen ? `${chosen.description} Bots: ${chosen.bots.join(", ")}.` : "A crew with no bots yet."}>
+          {(id, hintId) => (
+            <Select id={id} aria-describedby={hintId} value={template} onChange={(e) => setTemplate(e.target.value)}>
+              <option value="">An empty crew</option>
+              {templates.data?.map((t) => (
+                <option key={t.name} value={t.name}>
+                  {t.title}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      )}
       <Field label="What the crew looks after (optional)">{(id) => <TextArea id={id} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
       <Field label="Directory groups to add as members (optional)" hint="One per line. Everyone in a group is a member.">
         {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={2} value={groups} onChange={(e) => setGroups(e.target.value)} placeholder="finance-engineering" />}

@@ -48,6 +48,10 @@ func TestParseDefaultsRefuses(t *testing.T) {
 		{"version: 1\nplatform: {slug: Platform!, name: Platform, bots: [{name: triage}]}", "slug"},
 		{"version: 1\nplatform: {slug: platform, name: Platform, bots: [{name: triage}]}\nextra: 1", "unknown field"},
 		{"platform: {slug: platform, name: Platform, bots: [{name: triage}]}", "version"},
+		{"version: 1\nplatform: {slug: platform, name: Platform, bots: [{name: triage}]}\ntemplates: [{name: team, title: Team, bots: [{name: nobody}]}]", "template team: no template makes bot nobody"},
+		{"version: 1\nplatform: {slug: platform, name: Platform, bots: [{name: triage}]}\ntemplates: [{name: team, title: Team, bots: [{name: triage}]}, {name: team, title: T, bots: [{name: triage}]}]", "listed twice"},
+		{"version: 1\nplatform: {slug: platform, name: Platform, bots: [{name: triage}]}\ntemplates: [{name: team, title: Team, bots: []}]", "template team: no bots"},
+		{"version: 1\nplatform: {slug: platform, name: Platform, bots: [{name: triage}]}\ntemplates: [{name: team, title: Team, defaultBot: implementer, bots: [{name: triage}]}]", "default bot implementer is not one of its bots"},
 	} {
 		if _, err := ParseDefaults([]byte(c.raw)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: %v, want %q", c.raw, err, c.want)

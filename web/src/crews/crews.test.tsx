@@ -9,6 +9,7 @@ import { CrewMemberKind, CrewRole, CrewService, PolicyCeilingSchema } from "@/ge
 import { checkCeiling } from "@/mock/crews";
 import { applyPersona } from "@/mock/persona";
 import { CrewDetailPage } from "@/pages/crews/CrewDetailPage";
+import { CrewsPage } from "@/pages/crews/CrewsPage";
 import { CeilingDialog } from "@/pages/crews/CrewPolicy";
 import { renderMockPage, useMockWorld, useServices } from "@/test/render";
 import { ToastProvider } from "@/ui/Toast";
@@ -140,5 +141,35 @@ describe("mock crew service", () => {
     const sams = [...world.sessions.values()].find((s) => s.creator !== world.me.id)!;
     await expect(api.crews.shareSessionToCrew({ crewId: "crew_finance", sessionId: sams.id })).rejects.toThrow(/started a conversation/);
     await waitFor(async () => expect((await api.crews.listCrews({ mine: true })).crews.map((c) => c.id).sort()).toEqual(["crew_data", "crew_finance"]));
+  });
+});
+
+describe("New crew from a template (P1.25)", () => {
+  it("lets a platform engineer start a team's crew from the Team crew template", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    renderMockPage(<CrewsPage />, "/crews", "/crews");
+    fireEvent.click(await screen.findByRole("button", { name: "New crew" }));
+    const dialog = await screen.findByRole("dialog", { name: "New crew" });
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Payments" } });
+    const start = await within(dialog).findByLabelText("Start from");
+    fireEvent.change(start, { target: { value: "team" } });
+    expect(within(dialog).getByText(/Bots: triage, implementer, mr-reviewer, ci-watcher, docs-writer/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create crew" }));
+    await waitFor(async () => expect((await api.crews.listCrews({})).crews.map((c) => c.slug)).toContain("payments"));
+    await expect(api.crews.createCrew({ slug: "other", name: "Other", template: "nope" })).rejects.toThrow(/no crew template/);
+  });
+});
+
+describe("mock crew presets (P5.6)", () => {
+  it("applies the Software factory once; applying it again changes nothing", async () => {
+    const world = useMockWorld();
+    applyPersona(world, "platform");
+    const { templates } = await api.crews.listCrewTemplates({});
+    expect(templates.find((t) => t.name === "factory")).toMatchObject({ title: "Software factory", defaultBot: "triage", ifAlertSource: ["oncall-investigator"] });
+    const first = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
+    expect(first.bots).toContain("triage");
+    const again = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
+    expect(again.bots).toEqual([]);
   });
 });
