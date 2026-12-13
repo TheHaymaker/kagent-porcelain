@@ -58,3 +58,35 @@ func TestParseDefaultsRefuses(t *testing.T) {
 		}
 	}
 }
+
+// The defaults give every maker a "My work" crew with the Concierge and the
+// Analyst (P1.25), each from a template; its bots are checked like any
+// other crew's.
+func TestDefaultMyWorkCrew(t *testing.T) {
+	d, err := LoadDefaults()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.MyWork == nil || d.MyWork.Name != "My work" {
+		t.Fatalf("%+v", d.MyWork)
+	}
+	var names []string
+	for _, b := range d.MyWork.Bots {
+		names = append(names, b.Name)
+	}
+	if !slices.Equal(names, []string{"concierge", "analyst"}) {
+		t.Fatalf("bots %v", names)
+	}
+	for _, bad := range []string{
+		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: '', bots: [{name: concierge}]}\n",
+		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: Mine, bots: [{name: no-such-bot}]}\n",
+		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: Mine, bots: [{name: analyst, ifAlertSource: true}]}\n",
+	} {
+		if _, err := ParseDefaults([]byte(bad)); err == nil || !strings.Contains(err.Error(), "myWork") {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if a, b := MyWorkSlug("maya"), MyWorkSlug("omar"); a == b || a != MyWorkSlug("maya") || len(a) > 40 {
+		t.Fatalf("slugs %s %s", a, b)
+	}
+}

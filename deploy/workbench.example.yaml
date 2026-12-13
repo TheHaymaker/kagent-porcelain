@@ -105,8 +105,9 @@ crews:
   # botAgents: true
   # The server creates the default crews and bots (agents/crews/defaults.yaml,
   # P1.25) that are missing each time it starts: the Platform crew, owned by
-  # authorization.platformGroups, and its bots. Existing ones are never
-  # changed. On by default with Kubernetes.
+  # authorization.platformGroups, and its bots; and each person's "My work"
+  # crew (the Concierge and the Analyst) at their first sign-in. Existing
+  # ones are never changed. On by default with Kubernetes.
   # seedDefaults: true
 # The work ledger (ADR 0008) runs without this section. phaseAgents turns on
 # the builder phase template: planner, builder, tester, reviewer and Verifier

@@ -7,7 +7,7 @@
 #
 # The server keeps an embedded copy in server/internal/autocreate/defaults;
 # its tests fail when the two differ. Bump version with every change.
-version: 3
+version: 4
 
 # The engineers' shared Platform crew, owned by the platform engineers'
 # directory groups (authorization.platformGroups).
@@ -30,6 +30,22 @@ platform:
     - name: docs-writer
       autonomy: suggest
     - name: oncall-investigator
+
+# A maker's personal "My work" crew: one per person, made the first time
+# they sign in, with them as its only maintainer and the owner of its bots,
+# which run on the crew's own budget (the server's created-crew budget,
+# crews.createdCrewBudgetCents). Its slug is my-work- and a hash of the
+# person's ID. A bot added here later reaches existing "My work" crews at
+# their owner's next sign-in, paused for them to turn on; bots they have,
+# edited or retired are left as they are. Sharing a bot between makers is
+# the bot library's job (P1.26). The Designer and the App builder join when
+# they exist as bot templates (P2.16).
+myWork:
+  name: My work
+  description: Your own crew. Its Concierge turns what you want into a goal you start; its Analyst answers questions from data.
+  bots:
+    - name: concierge
+    - name: analyst
 
 # Crew templates (and presets) a platform engineer starts a team's crew
 # from, in one step on the New crew form, or applies to a crew that exists.

@@ -160,8 +160,9 @@ type CrewsConfig struct {
 	BotAgents *bool `json:"botAgents,omitempty"`
 	// SeedDefaults, unless false, has the server create the default crews
 	// and bots (agents/crews/defaults.yaml, P1.25) that are missing when it
-	// starts: the Platform crew and its bots. It never changes ones that
-	// exist. On by default with Kubernetes; true seeds without it too.
+	// starts: the Platform crew and its bots, and each person's "My work"
+	// crew at their first sign-in. It never changes ones that exist. On by
+	// default with Kubernetes; true seeds without it too.
 	SeedDefaults *bool `json:"seedDefaults,omitempty"`
 	// CredentialProvider is Substrate's credential provider, whose policy
 	// must list every crew's namespace before its bots' model calls get
