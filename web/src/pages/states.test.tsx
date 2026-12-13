@@ -3,6 +3,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderMockPage } from "@/test/render";
 import { DOWN, useMockWorldWhere } from "@/test/states";
+import { IntegrationsPage } from "./integrations/IntegrationsPage";
 import { SettingsPage } from "./SettingsPage";
 import { SchedulesPage } from "./SchedulesPage";
 import { LessonsPage } from "./LessonsPage";
@@ -39,6 +40,7 @@ const SCREENS: Screen[] = [
   { name: "Lessons", ui: () => <LessonsPage />, path: "/lessons", reads: ["ListLessons"], loading: "Loading lessons", errorTitle: "Lessons didn't load", empty: "No lessons here" },
   { name: "Schedules", ui: () => <SchedulesPage />, path: "/schedules", reads: ["ListScheduledRuns"], loading: "Loading schedules", errorTitle: "Schedules didn't load", empty: "No schedules yet" },
   { name: "Settings", ui: () => <SettingsPage />, path: "/settings", reads: ["ListLinkedIdentities", "ListRememberedAnswers", "GetPreferences"], loading: "Loading linked accounts", errorTitle: "Linked accounts didn't load", empty: "No linked accounts." },
+  { name: "Integrations", ui: () => <IntegrationsPage />, path: "/integrations", reads: ["ListIntegrations"], loading: "Loading integrations", errorTitle: "Integrations didn't load", empty: "No integrations yet" },
 ];
 
 const all = (reads: string[], fate: "hang" | "fail" | "empty") => Object.fromEntries(reads.map((r) => [r, fate]));

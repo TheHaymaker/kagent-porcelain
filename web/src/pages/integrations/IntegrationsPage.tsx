@@ -13,7 +13,7 @@ import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, Skeleton, States } from "@/ui/States";
 import { AddIntegrationDialog, useManagedCrews } from "./AddIntegrationDialog";
 import { KindLabel, StatusBadge } from "./parts";
 
@@ -53,7 +53,6 @@ export function IntegrationsPage() {
   const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? id;
   const notSetUp = list.data?.notSetUp;
   const mayAdd = !notSetUp && (platform || (managed.data?.length ?? 0) > 0);
-  const items = list.data?.integrations;
 
   return (
     <div className="page">
@@ -99,64 +98,69 @@ export function IntegrationsPage() {
               </Field>
             </div>
           )}
-          {list.error && <ErrorBanner message={list.error} onRetry={list.reload} />}
-          {list.loading && !list.data && <Skeleton lines={5} />}
-          {items && items.length === 0 && (
-            <EmptyState
-              icon={<Plug size={22} />}
-              title={crew ? "No integrations for this crew" : "No integrations yet"}
-              action={
-                mayAdd && (
-                  <Button icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
-                    Add integration
-                  </Button>
-                )
-              }
-            >
-              Connect a Jira project, a GitLab project or an alert source, and its tickets, pipelines and alerts arrive as work items for a crew's bots. Paste the
-              project's address and Workbench does the rest, or shows you what to paste where.
-            </EmptyState>
-          )}
-          {items && items.length > 0 && (
-            <div className="table-wrap">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">Integration</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Crew</th>
-                    <th scope="col">Last delivery</th>
-                    <th scope="col">Webhook</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((i) => (
-                    <tr key={i.id}>
-                      <td>
-                        <Link to={`/integrations/${i.id}`} className="table-title">
-                          {i.name}
-                        </Link>
-                        <span className="muted small table-sub">
-                          <KindLabel kind={i.kind} />
-                          {i.target && ` · ${targetLabel(i)}`}
-                        </span>
-                      </td>
-                      <td>
-                        <StatusBadge status={i.status} />
-                        {i.statusDetail && <span className="muted small table-sub integration-detail">{i.statusDetail}</span>}
-                      </td>
-                      <td>
-                        {i.crewId ? crewName(i.crewId) : <span className="muted">No crew</span>}
-                        {i.defaultBot && <span className="muted small table-sub">Default bot {i.defaultBot}</span>}
-                      </td>
-                      <td title={fullTime(i.lastDeliveryAt)}>{i.lastDeliveryAt ? relativeTime(i.lastDeliveryAt) : <span className="muted">None yet</span>}</td>
-                      <td>{i.webhookMode === WebhookMode.AUTOMATIC ? "Added automatically" : "Manual"}</td>
+          <States
+            rpc={list}
+            loading={<Skeleton shape="rows" count={5} label="Loading integrations" />}
+            errorTitle="Integrations didn't load"
+            isEmpty={(d) => d.integrations.length === 0}
+            empty={
+              <EmptyState
+                icon={<Plug size={22} />}
+                title={crew ? "No integrations for this crew" : "No integrations yet"}
+                action={
+                  mayAdd && (
+                    <Button icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
+                      Add integration
+                    </Button>
+                  )
+                }
+              >
+                Connect a Jira project, a GitLab project or an alert source, and its tickets, pipelines and alerts arrive as work items for a crew's bots. Paste the
+                project's address and Workbench does the rest, or shows you what to paste where.
+              </EmptyState>
+            }
+          >
+            {(d) => (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Integration</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Crew</th>
+                      <th scope="col">Last delivery</th>
+                      <th scope="col">Webhook</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody>
+                    {d.integrations.map((i) => (
+                      <tr key={i.id}>
+                        <td>
+                          <Link to={`/integrations/${i.id}`} className="table-title">
+                            {i.name}
+                          </Link>
+                          <span className="muted small table-sub">
+                            <KindLabel kind={i.kind} />
+                            {i.target && ` · ${targetLabel(i)}`}
+                          </span>
+                        </td>
+                        <td>
+                          <StatusBadge status={i.status} />
+                          {i.statusDetail && <span className="muted small table-sub integration-detail">{i.statusDetail}</span>}
+                        </td>
+                        <td>
+                          {i.crewId ? crewName(i.crewId) : <span className="muted">No crew</span>}
+                          {i.defaultBot && <span className="muted small table-sub">Default bot {i.defaultBot}</span>}
+                        </td>
+                        <td title={fullTime(i.lastDeliveryAt)}>{i.lastDeliveryAt ? relativeTime(i.lastDeliveryAt) : <span className="muted">None yet</span>}</td>
+                        <td>{i.webhookMode === WebhookMode.AUTOMATIC ? "Added automatically" : "Manual"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </States>
           <aside className="card teams-card" aria-labelledby="teams-title">
             <span className="app-icon" aria-hidden>
               <MessagesSquare size={18} />
