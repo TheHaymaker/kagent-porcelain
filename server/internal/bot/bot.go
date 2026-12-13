@@ -92,8 +92,22 @@ type Service struct {
 	// bot's prompt states it as a fact (P1.30); *writeback.Writer
 	// implements it. Nil leaves the bot to read it with its tools.
 	Pipelines Pipelines
-	Now       func() time.Time
-	Log       *slog.Logger
+	// Budget, when set, refuses a run whose crew has spent its monthly
+	// budget (P0.6), or whose bot is at its own cap (P0.13); *usage.Meter
+	// implements it. Nil starts runs whatever
+	// the crew has spent.
+	Budget Budget
+	Now    func() time.Time
+	Log    *slog.Logger
+}
+
+// Budget says whether a crew, and a bot within it, may spend on another run.
+// A refusal matches usage.ErrBudgetSpent and reads as its reason: "crew
+// budget spent: ..." or, for a bot at its own cap (P0.13), "bot cap
+// reached: ...".
+type Budget interface {
+	AllowCrew(ctx context.Context, crewID string) error
+	AllowBot(ctx context.Context, botID string) error
 }
 
 func (s *Service) now() time.Time {
@@ -243,6 +257,32 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 	s.Audit.Record(ctx, store.AuditEvent{Type: AuditCreated, ActorID: p.ID, Surface: p.Surface,
 		Summary: fmt.Sprintf("Created bot %s as a draft", b.Name), Detail: map[string]any{"bot": b.ID, "crew": crewID, "definition": DefinitionOf(b)}})
 	return s.syncAgent(ctx, b), nil
+}
+
+// CreatePaused adds a bot that starts paused: made as Create makes it, then
+// moved from draft straight to paused, checked as a resume would check it,
+// so it is never active until a person turns it on. If the move fails the
+// bot stays a draft, which does nothing either.
+func (s *Service) CreatePaused(ctx context.Context, p Person, crewID string, d Definition, reason string) (store.Bot, error) {
+	b, err := s.Create(ctx, p, crewID, d)
+	if err != nil {
+		return b, err
+	}
+	if err := validate(b); err != nil {
+		return b, err
+	}
+	if err := s.checkCeiling(ctx, b); err != nil {
+		return b, err
+	}
+	updated, err := s.Store.SetBotStatus(ctx, b.ID, []string{store.BotDraft}, store.BotPaused)
+	if err != nil {
+		return b, err
+	}
+	updated = s.syncSchedules(ctx, updated, updated.Schedules)
+	s.Audit.Record(ctx, store.AuditEvent{Type: AuditStatusChanged, ActorID: p.ID, Surface: p.Surface,
+		Summary: fmt.Sprintf("Bot %s: %s → %s", b.Name, store.BotDraft, store.BotPaused),
+		Detail:  map[string]any{"bot": b.ID, "from": store.BotDraft, "to": store.BotPaused, "reason": reason}})
+	return s.syncAgent(ctx, updated), nil
 }
 
 // Import creates a bot from an exported definition. It always arrives as a

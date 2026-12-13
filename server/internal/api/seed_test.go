@@ -96,8 +96,8 @@ func TestSeedDefaultCrews(t *testing.T) {
 	}
 }
 
-// A Platform crew made by hand gets the default bots it never had, paused
-// for a person to turn on; its own bot and settings are kept, and seeding
+// A Platform crew made by hand gets the default bots it never had, made
+// paused (never active) for a person to turn on; its own bot and settings are kept, and seeding
 // again changes nothing.
 func TestSeedFillsAnExistingPlatformCrew(t *testing.T) {
 	w := newCreateWorld(t)
@@ -122,6 +122,18 @@ func TestSeedFillsAnExistingPlatformCrew(t *testing.T) {
 		if b.Name != "triage" && b.Status != store.BotPaused {
 			t.Errorf("%s added to an existing crew is %s, not paused", b.Name, b.Status)
 		}
+		// Made paused directly: never turned on, not even for a moment.
+		for _, e := range w.rec.Events {
+			if e.Type != bot.AuditStatusChanged || e.Detail["bot"] != b.ID {
+				continue
+			}
+			if e.Detail["from"] != store.BotDraft || e.Detail["to"] != store.BotPaused || e.Detail["reason"] != autocreate.PausedReason {
+				t.Errorf("%s: went %v → %v (%v)", b.Name, e.Detail["from"], e.Detail["to"], e.Detail["reason"])
+			}
+		}
+		if b.Name != "triage" && b.LastRunAt != nil {
+			t.Errorf("%s ran", b.Name)
+		}
 	}
 	if again, err := w.srv.Missing.Seed(ctx); err != nil || len(again.Bots) != 0 || len(again.Skipped) != 0 {
 		t.Fatalf("seeded twice: %+v %v", again, err)
@@ -134,3 +146,23 @@ func TestSeedFillsAnExistingPlatformCrew(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// A bot made paused can be turned on by a person like any paused bot.
+func TestCreatePausedResumes(t *testing.T) {
+	w := newCreateWorld(t)
+	ctx := context.Background()
+	pa := crew.Actor{ID: "pat", Platform: true}
+	c, _, err := w.crews.Create(ctx, pa, crew.NewCrew{Slug: "docs", Name: "Docs", Grants: []store.CrewToolGrant{{Server: "gitlab-mcp", Tool: "*"}, {Server: "workbench-api", Tool: "*"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, _ := bot.Template("docs-writer")
+	person := bot.Person{ID: "pat", Platform: true}
+	b, err := w.srv.Bots.CreatePaused(ctx, person, c.ID, d, "test")
+	if err != nil || b.Status != store.BotPaused {
+		t.Fatalf("%+v %v", b, err)
+	}
+	if b, err = w.srv.Bots.SetStatus(ctx, person, b.ID, store.BotActive, "turned on"); err != nil || b.Status != store.BotActive {
+		t.Fatalf("%+v %v", b, err)
+	}
+}

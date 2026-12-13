@@ -336,6 +336,12 @@ type Result struct {
 // Create makes what the plan says, then routes and starts the work item, if
 // one is given, under the current rules. by is the person pressing Create.
 func (s *Service) Create(ctx context.Context, a crew.Actor, by identity.Caller, t Target, workItemID string) (Result, error) {
+	return s.create(ctx, a, by, t, workItemID, "")
+}
+
+// create is Create; with a paused reason, the bots it makes start paused
+// (bot.CreatePaused) instead of turned on, and are never active.
+func (s *Service) create(ctx context.Context, a crew.Actor, by identity.Caller, t Target, workItemID, paused string) (Result, error) {
 	p, err := s.Plan(ctx, a, t)
 	if err != nil {
 		return Result{}, err
@@ -384,9 +390,14 @@ func (s *Service) Create(ctx context.Context, a crew.Actor, by identity.Caller, 
 	person := bot.Person{ID: a.ID, Surface: a.Surface, Platform: a.Platform}
 	for _, name := range p.Bots {
 		def, dropped := s.definition(name, ceiling, s.platformLevel(p.Slug, name))
-		b, err := s.Bots.Create(ctx, person, res.Crew.ID, def)
-		if err == nil {
-			b, err = s.Bots.SetStatus(ctx, person, b.ID, store.BotActive, "created and turned on by Create")
+		var b store.Bot
+		if paused != "" {
+			b, err = s.Bots.CreatePaused(ctx, person, res.Crew.ID, def, paused)
+		} else {
+			b, err = s.Bots.Create(ctx, person, res.Crew.ID, def)
+			if err == nil {
+				b, err = s.Bots.SetStatus(ctx, person, b.ID, store.BotActive, "created and turned on by Create")
+			}
 		}
 		if err != nil {
 			if name == p.Target.Bot {

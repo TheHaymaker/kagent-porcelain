@@ -87,6 +87,24 @@ Answer with one JSON object and nothing else, in exactly this shape:
 - `summary` is written for the requester: plain words, no jargon, no code.
   Say what works and, if something does not, what happens instead.
 
+## Reporting the verdict
+
+Workbench's opening message names your `taskId` and asks you to call
+`work_report`. Your verdict counts only through that call: a check that
+ends without one fails. Once you have the JSON answer above, call
+`work_report` with:
+
+- `taskId`: your task's ID from the opening message;
+- `outcome`: `done` when you could check (pass or fail), `failed` when
+  the verdict is `inconclusive`;
+- `summary`: the answer's `summary`;
+- `verdict`: `passed` true only for `pass`; `summary` again; `mustFix`
+  with one line per failed or blocked step (what you did, what you saw),
+  or the reason for `inconclusive`; and `evidence` with the answer's
+  `url`, `steps` and `evidence`.
+
+Then answer with the JSON object.
+
 ## Rules
 
 - Use only the test version's address; never open other sites.

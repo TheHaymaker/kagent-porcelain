@@ -213,12 +213,15 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	lessons.Crews = crews
 	bots.Approvals = approvals
+	// A crew that has spent its budget starts no more bot runs (P0.6).
+	bots.Budget = meter
 	approvals.Appliers = map[policy.Kind]approval.Applier{policy.BotChange: bots}
 	crews.BotCrew = botCrew(bots)
 	// The conductor starts task sessions as the goal's requester over
 	// loopback A2A, like every other Workbench call into kagent; a task
 	// assigned to a bot runs as the bot's agent.
-	conductor := &ledger.Conductor{Store: db, Sessions: kc, Bots: bots, Audit: recorder, CallbackURL: cfg.Hooks.CallbackURL,
+	// A task waits, saying why, while its crew or requester is over budget.
+	conductor := &ledger.Conductor{Store: db, Sessions: kc, Bots: bots, Budget: meter, Audit: recorder, CallbackURL: cfg.Hooks.CallbackURL,
 		Phases: cfg.Work.PhaseAgents, MaxAttempts: cfg.Work.MaxAttempts, Log: log}
 	ingestion, err := setupIngest(cfg, db, recorder, googleClient, log)
 	if err != nil {
@@ -244,10 +247,12 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		if botRunners != nil {
 			// Bots run: routed work starts them (ADR 0009, 0010).
 			ingestion.consumer.Starter = bots
-			// A bot that used its runs on a merge request is a refusal, not
-			// trouble that may pass: the item waits for a person at once
-			// instead of being retried.
-			ingestion.consumer.Refused = func(err error) bool { return errors.Is(err, bot.ErrRunLimit) }
+			// A bot that used its runs on a merge request, or whose crew has
+			// spent its budget, is a refusal, not trouble that may pass: the
+			// item waits at once, with the reason, instead of being retried.
+			ingestion.consumer.Refused = func(err error) bool {
+				return errors.Is(err, bot.ErrRunLimit) || errors.Is(err, usage.ErrBudgetSpent)
+			}
 		}
 	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,

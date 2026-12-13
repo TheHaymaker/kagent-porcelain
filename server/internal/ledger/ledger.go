@@ -22,6 +22,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 )
 
 // Errors the API and tool layers map to their own codes.
@@ -46,6 +47,19 @@ type Sessions interface {
 type Bots interface {
 	Agent(ctx context.Context, crewID, bot string) (string, error)
 }
+
+// Budget says whether whoever pays for a task may spend on it: the crew for
+// a crew's goal, the requester for a personal goal (P0.6). A refusal wraps
+// usage.ErrBudgetSpent and reads as its reason, e.g. "crew budget spent:
+// ...". *usage.Meter implements it.
+type Budget interface {
+	AllowCrew(ctx context.Context, crewID string) error
+	AllowPerson(ctx context.Context, personID string) error
+}
+
+// notStarted begins a ready task's last error while its payer's budget is
+// spent; the next start clears it.
+const notStarted = "Not started: "
 
 // ChecksReader confirms a build_run_checks run by its build ID, so a
 // tester's account of the checks is replaced by what the build recorded.
@@ -74,7 +88,10 @@ type Conductor struct {
 	Sessions Sessions
 	Bots     Bots
 	Checks   ChecksReader
-	Audit    audit.Recorder
+	// Budget, when set, leaves a task ready, with the reason as its last
+	// error, while its crew or requester has spent this month's budget.
+	Budget Budget
+	Audit  audit.Recorder
 	// CallbackURL is where kagent posts push notifications for task sessions.
 	CallbackURL string
 	// Phases names the agents of the builder phase template.
@@ -389,6 +406,9 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 	if g.Status != store.GoalOpen {
 		return t, fmt.Errorf("%w: the goal is %s", ErrInvalid, g.Status)
 	}
+	if err := c.allowSpend(ctx, a, g, t); err != nil {
+		return t, err
+	}
 	agent := t.Assignee
 	if t.AssigneeKind == store.AssigneeBot {
 		if c.Bots == nil {
@@ -396,12 +416,19 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 		}
 		var err error
 		if agent, err = c.Bots.Agent(ctx, g.CrewID, t.Assignee); err != nil {
+			if errors.Is(err, usage.ErrBudgetSpent) {
+				// The bot is at its own cap (P0.13): the task waits, saying so.
+				return t, c.refuse(ctx, a, g, t, err)
+			}
 			return t, fmt.Errorf("%w: bot %s: %v", ErrInvalid, t.Assignee, err)
 		}
 	}
 	now := c.clock()
 	t, err := c.Store.UpdateTask(ctx, t.ID, []string{store.TaskReady}, func(t *store.WorkTask) error {
 		t.Status, t.Attempts, t.StartedAt, t.FinishedAt = store.TaskRunning, t.Attempts+1, &now, nil
+		if strings.HasPrefix(t.LastError, notStarted) {
+			t.LastError = ""
+		}
 		t.SessionID, t.A2ATaskID, t.Report = "", "", nil
 		t.Verification = store.Verification{Attempt: t.Attempts}
 		return nil
@@ -443,6 +470,71 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 		return c.sessionEnded(ctx, t, kt.State)
 	}
 	return t, nil
+}
+
+// allowSpend refuses a start whose payer has spent its budget. The task
+// stays ready and says why; the refusal is audited once, not on every
+// auto-start pass, and returned wrapping usage.ErrBudgetSpent.
+func (c *Conductor) allowSpend(ctx context.Context, a Actor, g store.WorkGoal, t store.WorkTask) error {
+	if c.Budget == nil {
+		return nil
+	}
+	var err error
+	if g.CrewID != "" {
+		err = c.Budget.AllowCrew(ctx, g.CrewID)
+	} else {
+		err = c.Budget.AllowPerson(ctx, g.RequesterID)
+	}
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, usage.ErrBudgetSpent) {
+		return fmt.Errorf("check the budget for %q: %w", t.Title, err)
+	}
+	return c.refuse(ctx, a, g, t, err)
+}
+
+// Resume starts again a goal's tasks a spent budget held: on an auto-start
+// goal its ready tasks start, each checked against the budget again. Tasks
+// of other goals stay ready for a person to start. It returns how many
+// tasks are now running that were not before.
+func (c *Conductor) Resume(ctx context.Context, goalID string) (int, error) {
+	count := func() (int, error) {
+		tasks, err := c.Store.ListTasks(ctx, goalID)
+		n := 0
+		for _, t := range tasks {
+			if t.Status == store.TaskRunning {
+				n++
+			}
+		}
+		return n, err
+	}
+	before, err := count()
+	if err != nil {
+		return 0, err
+	}
+	if err := c.advance(ctx, goalID); err != nil {
+		return 0, err
+	}
+	after, err := count()
+	return max(0, after-before), err
+}
+
+// refuse leaves a ready task waiting with a budget refusal as its reason,
+// audited once, and returns it wrapped.
+func (c *Conductor) refuse(ctx context.Context, a Actor, g store.WorkGoal, t store.WorkTask, err error) error {
+	reason := notStarted + err.Error()
+	if t.LastError != reason {
+		if _, uerr := c.Store.UpdateTask(ctx, t.ID, []string{store.TaskReady}, func(t *store.WorkTask) error {
+			t.LastError = reason
+			return nil
+		}); uerr != nil && !errors.Is(uerr, store.ErrConflict) {
+			return uerr
+		}
+		c.Audit.Record(ctx, store.AuditEvent{Type: audit.WorkTaskRefused, ActorID: a.ID, OnBehalfOfID: g.RequesterID, AppID: g.AppID,
+			Summary: fmt.Sprintf("%q did not start: %v", t.Title, err), Detail: map[string]any{"goalId": g.ID, "workTaskId": t.ID, "reason": err.Error()}})
+	}
+	return fmt.Errorf("%q cannot start: %w", t.Title, err)
 }
 
 // message is the task's opening message: the goal, the task, what it checks

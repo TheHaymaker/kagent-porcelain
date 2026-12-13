@@ -110,12 +110,12 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(v.Components()); n != 16 {
+	if n := len(v.Components()); n != 17 {
 		t.Fatalf("the catalogue has %d components; update the Teams mapping and this test", n)
 	}
 	s := messaging.NewSurface("s")
 	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
-		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "goal", "board", "cost", "table", "chart"}},
+		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "preview", "goal", "board", "cost", "table", "chart"}},
 		map[string]any{"id": "text", "component": "Text", "text": "hi"},
 		map[string]any{"id": "row", "component": "Row", "children": []any{"text"}},
 		map[string]any{"id": "card", "component": "Card", "child": "text"},
@@ -126,6 +126,7 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 		map[string]any{"id": "prog", "component": "Progress", "steps": []any{map[string]any{"label": "a", "state": "done"}}},
 		map[string]any{"id": "dep", "component": "DeployPreview", "appName": "x", "environment": "preview", "status": "ready"},
 		map[string]any{"id": "app", "component": "AppCard", "appId": "app_1"},
+		map[string]any{"id": "preview", "component": "PreviewCard", "appId": "app_1"},
 		map[string]any{"id": "goal", "component": "GoalCard", "goalId": "g_1"},
 		map[string]any{"id": "board", "component": "BoardCard", "goalId": "g_1"},
 		map[string]any{"id": "cost", "component": "CostSummary", "totalCents": 5.0},

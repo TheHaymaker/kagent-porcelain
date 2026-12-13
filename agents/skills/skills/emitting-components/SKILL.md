@@ -1,6 +1,6 @@
 ---
 name: emitting-components
-description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary, ApprovalCard, GoalCard, BoardCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
+description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, PreviewCard, AppCard, CostSummary, ApprovalCard, GoalCard, BoardCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
 ---
 
 # Emitting components with `workbench_show`
@@ -11,7 +11,7 @@ build status or figures. Only components in the Workbench catalogue
 (`https://workbench.dev/catalogs/workbench/v1/catalog.json`) render:
 
 `Text`, `Column`, `Row`, `Card`, `Divider`, `Link`, `Button` (layout) and
-`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard`, `GoalCard`, `BoardCard` (domain),
+`Progress`, `DeployPreview`, `PreviewCard`, `AppCard`, `CostSummary`, `ApprovalCard`, `GoalCard`, `BoardCard` (domain),
 `Table` and `Chart` (data).
 
 ## The tool
@@ -101,6 +101,23 @@ While deploying, then again when ready (same surface, same component id):
 everything you deploy; `production` only appears when describing an app that
 Workbench already promoted. On failure use `"status": "failed"` and, if you have
 it, `logsUrl`.
+
+## PreviewCard: a look at the test version
+
+Once a deploy is ready, a `PreviewCard` shows a small live picture of the
+app's preview with a button to open it. Workbench takes the address, version
+and when it changed from the app itself; you give only `appId`, an optional
+`title` and `environment` (`preview` unless you are showing what is live).
+There is no `url` property: the card can only show the app's own site.
+
+```json
+{"messages": [
+  {"version": "v0.9.1", "createSurface": {"surfaceId": "preview-app_01", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+  {"version": "v0.9.1", "updateComponents": {"surfaceId": "preview-app_01", "components": [
+    {"id": "root", "component": "PreviewCard", "appId": "app_01", "title": "Supplier issues tracker"}
+  ]}}
+]}
+```
 
 ## ApprovalCard: after `workbench_request_promotion`
 
