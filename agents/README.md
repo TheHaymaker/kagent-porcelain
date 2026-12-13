@@ -57,11 +57,12 @@ golden runtime's network limits.
 | Skill | Used for |
 | --- | --- |
 | `building-internal-apps` | Talking to non-engineers: which questions, how to ask (ask-user), keeping them informed, handing over |
-| `using-scaffolds` | Choosing a scaffold from `scaffold.yaml`, copying/renaming (incl. lockfile refresh), repo/branch rules |
+| `using-scaffolds` | Choosing a scaffold from `scaffold.yaml` (apps, and the connector scaffold), copying/renaming (incl. lockfile refresh), repo/branch rules |
 | `deploying-previews` | MR → CI → image digest → `cloudrun_deploy_preview` → verify → `workbench_record_deployment` → DeployPreview |
 | `requesting-production` | Readiness checklist, `workbench_request_promotion`, ApprovalCard, after the decision |
 | `emitting-components` | `workbench_show` with exact A2UI v0.9.1 messages for Progress, DeployPreview, PreviewCard, TryItCard, ApprovalCard, AppCard, CostSummary, GoalCard, BoardCard, Table, Chart (validated against `../catalogue/catalog.json`) |
 | `working-with-bigquery-data` | Schemas, dry-runs, parameterised read-only queries, maximum bytes billed, access requests |
+| `building-mcp-servers` | Connectors from the `python-mcp-server` scaffold: one tool per described action, read-only unless a write was asked for, the credential never in chat, `connector.yaml`, tests per tool |
 
 ## Apply
 

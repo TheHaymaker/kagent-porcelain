@@ -39,20 +39,30 @@ const (
 	ActionKind_ACTION_KIND_BOT_CHANGE ActionKind = 7
 	// Moving or reassigning work tracked outside Workbench (a Jira transition).
 	ActionKind_ACTION_KIND_WORKFLOW_CHANGE ActionKind = 8
+	// The three kinds the crew's approval reviewer bot reviews first (P3.10).
+	// Sharing a report or its data beyond the person who made it.
+	ActionKind_ACTION_KIND_DATA_SHARING ActionKind = 9
+	// Deploying a connector (an MCP server) into a crew.
+	ActionKind_ACTION_KIND_CONNECTOR_DEPLOY ActionKind = 10
+	// Publishing a maker's workflow so that it runs.
+	ActionKind_ACTION_KIND_WORKFLOW_PUBLISH ActionKind = 11
 )
 
 // Enum value maps for ActionKind.
 var (
 	ActionKind_name = map[int32]string{
-		0: "ACTION_KIND_UNSPECIFIED",
-		1: "ACTION_KIND_ORDINARY",
-		2: "ACTION_KIND_PRODUCTION_DEPLOY",
-		3: "ACTION_KIND_IAM_CHANGE",
-		4: "ACTION_KIND_DATA_DELETION",
-		5: "ACTION_KIND_NEW_SPEND",
-		6: "ACTION_KIND_LIBRARY_PUBLISH",
-		7: "ACTION_KIND_BOT_CHANGE",
-		8: "ACTION_KIND_WORKFLOW_CHANGE",
+		0:  "ACTION_KIND_UNSPECIFIED",
+		1:  "ACTION_KIND_ORDINARY",
+		2:  "ACTION_KIND_PRODUCTION_DEPLOY",
+		3:  "ACTION_KIND_IAM_CHANGE",
+		4:  "ACTION_KIND_DATA_DELETION",
+		5:  "ACTION_KIND_NEW_SPEND",
+		6:  "ACTION_KIND_LIBRARY_PUBLISH",
+		7:  "ACTION_KIND_BOT_CHANGE",
+		8:  "ACTION_KIND_WORKFLOW_CHANGE",
+		9:  "ACTION_KIND_DATA_SHARING",
+		10: "ACTION_KIND_CONNECTOR_DEPLOY",
+		11: "ACTION_KIND_WORKFLOW_PUBLISH",
 	}
 	ActionKind_value = map[string]int32{
 		"ACTION_KIND_UNSPECIFIED":       0,
@@ -64,6 +74,9 @@ var (
 		"ACTION_KIND_LIBRARY_PUBLISH":   6,
 		"ACTION_KIND_BOT_CHANGE":        7,
 		"ACTION_KIND_WORKFLOW_CHANGE":   8,
+		"ACTION_KIND_DATA_SHARING":      9,
+		"ACTION_KIND_CONNECTOR_DEPLOY":  10,
+		"ACTION_KIND_WORKFLOW_PUBLISH":  11,
 	}
 )
 
@@ -92,6 +105,62 @@ func (x ActionKind) Number() protoreflect.EnumNumber {
 // Deprecated: Use ActionKind.Descriptor instead.
 func (ActionKind) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{0}
+}
+
+// ReviewStatus is where the approval reviewer bot is with a request.
+type ReviewStatus int32
+
+const (
+	ReviewStatus_REVIEW_STATUS_UNSPECIFIED ReviewStatus = 0
+	// The bot has it; no person has been asked yet.
+	ReviewStatus_REVIEW_STATUS_REVIEWING ReviewStatus = 1
+	// The bot approved it as routine.
+	ReviewStatus_REVIEW_STATUS_APPROVED ReviewStatus = 2
+	// It went to a crew maintainer who isn't the requester.
+	ReviewStatus_REVIEW_STATUS_ESCALATED ReviewStatus = 3
+)
+
+// Enum value maps for ReviewStatus.
+var (
+	ReviewStatus_name = map[int32]string{
+		0: "REVIEW_STATUS_UNSPECIFIED",
+		1: "REVIEW_STATUS_REVIEWING",
+		2: "REVIEW_STATUS_APPROVED",
+		3: "REVIEW_STATUS_ESCALATED",
+	}
+	ReviewStatus_value = map[string]int32{
+		"REVIEW_STATUS_UNSPECIFIED": 0,
+		"REVIEW_STATUS_REVIEWING":   1,
+		"REVIEW_STATUS_APPROVED":    2,
+		"REVIEW_STATUS_ESCALATED":   3,
+	}
+)
+
+func (x ReviewStatus) Enum() *ReviewStatus {
+	p := new(ReviewStatus)
+	*p = x
+	return p
+}
+
+func (x ReviewStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReviewStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_approvals_proto_enumTypes[1].Descriptor()
+}
+
+func (ReviewStatus) Type() protoreflect.EnumType {
+	return &file_workbench_v1_approvals_proto_enumTypes[1]
+}
+
+func (x ReviewStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReviewStatus.Descriptor instead.
+func (ReviewStatus) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{1}
 }
 
 type ApprovalState int32
@@ -134,11 +203,11 @@ func (x ApprovalState) String() string {
 }
 
 func (ApprovalState) Descriptor() protoreflect.EnumDescriptor {
-	return file_workbench_v1_approvals_proto_enumTypes[1].Descriptor()
+	return file_workbench_v1_approvals_proto_enumTypes[2].Descriptor()
 }
 
 func (ApprovalState) Type() protoreflect.EnumType {
-	return &file_workbench_v1_approvals_proto_enumTypes[1]
+	return &file_workbench_v1_approvals_proto_enumTypes[2]
 }
 
 func (x ApprovalState) Number() protoreflect.EnumNumber {
@@ -147,7 +216,7 @@ func (x ApprovalState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ApprovalState.Descriptor instead.
 func (ApprovalState) EnumDescriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{1}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{2}
 }
 
 // RememberScope says how long an answer applies to identical later calls.
@@ -188,11 +257,11 @@ func (x RememberScope) String() string {
 }
 
 func (RememberScope) Descriptor() protoreflect.EnumDescriptor {
-	return file_workbench_v1_approvals_proto_enumTypes[2].Descriptor()
+	return file_workbench_v1_approvals_proto_enumTypes[3].Descriptor()
 }
 
 func (RememberScope) Type() protoreflect.EnumType {
-	return &file_workbench_v1_approvals_proto_enumTypes[2]
+	return &file_workbench_v1_approvals_proto_enumTypes[3]
 }
 
 func (x RememberScope) Number() protoreflect.EnumNumber {
@@ -201,7 +270,7 @@ func (x RememberScope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RememberScope.Descriptor instead.
 func (RememberScope) EnumDescriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{2}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{3}
 }
 
 type InboxView int32
@@ -243,11 +312,11 @@ func (x InboxView) String() string {
 }
 
 func (InboxView) Descriptor() protoreflect.EnumDescriptor {
-	return file_workbench_v1_approvals_proto_enumTypes[3].Descriptor()
+	return file_workbench_v1_approvals_proto_enumTypes[4].Descriptor()
 }
 
 func (InboxView) Type() protoreflect.EnumType {
-	return &file_workbench_v1_approvals_proto_enumTypes[3]
+	return &file_workbench_v1_approvals_proto_enumTypes[4]
 }
 
 func (x InboxView) Number() protoreflect.EnumNumber {
@@ -256,7 +325,221 @@ func (x InboxView) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use InboxView.Descriptor instead.
 func (InboxView) EnumDescriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{3}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{4}
+}
+
+// ReviewRisk is one review rule that made a request risky.
+type ReviewRisk struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// new_data_source, costs_money, outside_crew or facts_missing.
+	Rule          string `protobuf:"bytes,1,opt,name=rule,proto3" json:"rule,omitempty"`
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewRisk) Reset() {
+	*x = ReviewRisk{}
+	mi := &file_workbench_v1_approvals_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewRisk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewRisk) ProtoMessage() {}
+
+func (x *ReviewRisk) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_approvals_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewRisk.ProtoReflect.Descriptor instead.
+func (*ReviewRisk) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ReviewRisk) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *ReviewRisk) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// ApprovalReview is the approval reviewer bot's part in an approval: what
+// it decided, by which rule, and why.
+type ApprovalReview struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Status ReviewStatus           `protobuf:"varint,1,opt,name=status,proto3,enum=workbench.v1.ReviewStatus" json:"status,omitempty"`
+	CrewId string                 `protobuf:"bytes,2,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	// The bot, by name; empty when none could start.
+	BotName string `protobuf:"bytes,3,opt,name=bot_name,json=botName,proto3" json:"bot_name,omitempty"`
+	// The rule that made the request routine or risky: routine,
+	// new_data_source, costs_money, outside_crew, facts_missing,
+	// bot_escalated or no_reviewer.
+	Rule  string        `protobuf:"bytes,4,opt,name=rule,proto3" json:"rule,omitempty"`
+	Risks []*ReviewRisk `protobuf:"bytes,5,rep,name=risks,proto3" json:"risks,omitempty"`
+	// The bot's reasons, or Workbench's when no bot decided.
+	Reasons       string                 `protobuf:"bytes,6,opt,name=reasons,proto3" json:"reasons,omitempty"`
+	ReviewedAt    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=reviewed_at,json=reviewedAt,proto3" json:"reviewed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovalReview) Reset() {
+	*x = ApprovalReview{}
+	mi := &file_workbench_v1_approvals_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovalReview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovalReview) ProtoMessage() {}
+
+func (x *ApprovalReview) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_approvals_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovalReview.ProtoReflect.Descriptor instead.
+func (*ApprovalReview) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ApprovalReview) GetStatus() ReviewStatus {
+	if x != nil {
+		return x.Status
+	}
+	return ReviewStatus_REVIEW_STATUS_UNSPECIFIED
+}
+
+func (x *ApprovalReview) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *ApprovalReview) GetBotName() string {
+	if x != nil {
+		return x.BotName
+	}
+	return ""
+}
+
+func (x *ApprovalReview) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *ApprovalReview) GetRisks() []*ReviewRisk {
+	if x != nil {
+		return x.Risks
+	}
+	return nil
+}
+
+func (x *ApprovalReview) GetReasons() string {
+	if x != nil {
+		return x.Reasons
+	}
+	return ""
+}
+
+func (x *ApprovalReview) GetReviewedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReviewedAt
+	}
+	return nil
+}
+
+// ApprovalReversal is a maintainer undoing the bot's approval.
+type ApprovalReversal struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReversedBy    *Person                `protobuf:"bytes,1,opt,name=reversed_by,json=reversedBy,proto3" json:"reversed_by,omitempty"`
+	ReversedAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=reversed_at,json=reversedAt,proto3" json:"reversed_at,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApprovalReversal) Reset() {
+	*x = ApprovalReversal{}
+	mi := &file_workbench_v1_approvals_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApprovalReversal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApprovalReversal) ProtoMessage() {}
+
+func (x *ApprovalReversal) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_approvals_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApprovalReversal.ProtoReflect.Descriptor instead.
+func (*ApprovalReversal) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ApprovalReversal) GetReversedBy() *Person {
+	if x != nil {
+		return x.ReversedBy
+	}
+	return nil
+}
+
+func (x *ApprovalReversal) GetReversedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReversedAt
+	}
+	return nil
+}
+
+func (x *ApprovalReversal) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
 }
 
 type ToolCall struct {
@@ -273,7 +556,7 @@ type ToolCall struct {
 
 func (x *ToolCall) Reset() {
 	*x = ToolCall{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[0]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -285,7 +568,7 @@ func (x *ToolCall) String() string {
 func (*ToolCall) ProtoMessage() {}
 
 func (x *ToolCall) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[0]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -298,7 +581,7 @@ func (x *ToolCall) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolCall.ProtoReflect.Descriptor instead.
 func (*ToolCall) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{0}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ToolCall) GetId() string {
@@ -362,13 +645,19 @@ type Approval struct {
 	// Whether the caller may decide this approval. Clients draw buttons from this.
 	CallerMayDecide bool   `protobuf:"varint,17,opt,name=caller_may_decide,json=callerMayDecide,proto3" json:"caller_may_decide,omitempty"`
 	AppId           string `protobuf:"bytes,18,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Set for the kinds the approval reviewer bot reviews.
+	Review *ApprovalReview `protobuf:"bytes,19,opt,name=review,proto3" json:"review,omitempty"`
+	// Set when a maintainer reversed the bot's approval.
+	Reversal *ApprovalReversal `protobuf:"bytes,20,opt,name=reversal,proto3" json:"reversal,omitempty"`
+	// Whether the caller may reverse this approval.
+	CallerMayReverse bool `protobuf:"varint,21,opt,name=caller_may_reverse,json=callerMayReverse,proto3" json:"caller_may_reverse,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Approval) Reset() {
 	*x = Approval{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[1]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -380,7 +669,7 @@ func (x *Approval) String() string {
 func (*Approval) ProtoMessage() {}
 
 func (x *Approval) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[1]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -393,7 +682,7 @@ func (x *Approval) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Approval.ProtoReflect.Descriptor instead.
 func (*Approval) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{1}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Approval) GetId() string {
@@ -522,6 +811,27 @@ func (x *Approval) GetAppId() string {
 	return ""
 }
 
+func (x *Approval) GetReview() *ApprovalReview {
+	if x != nil {
+		return x.Review
+	}
+	return nil
+}
+
+func (x *Approval) GetReversal() *ApprovalReversal {
+	if x != nil {
+		return x.Reversal
+	}
+	return nil
+}
+
+func (x *Approval) GetCallerMayReverse() bool {
+	if x != nil {
+		return x.CallerMayReverse
+	}
+	return false
+}
+
 type ListInboxRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	View          InboxView              `protobuf:"varint,1,opt,name=view,proto3,enum=workbench.v1.InboxView" json:"view,omitempty"`
@@ -532,7 +842,7 @@ type ListInboxRequest struct {
 
 func (x *ListInboxRequest) Reset() {
 	*x = ListInboxRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[2]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -544,7 +854,7 @@ func (x *ListInboxRequest) String() string {
 func (*ListInboxRequest) ProtoMessage() {}
 
 func (x *ListInboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[2]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -557,7 +867,7 @@ func (x *ListInboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInboxRequest.ProtoReflect.Descriptor instead.
 func (*ListInboxRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{2}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListInboxRequest) GetView() InboxView {
@@ -584,7 +894,7 @@ type ListInboxResponse struct {
 
 func (x *ListInboxResponse) Reset() {
 	*x = ListInboxResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[3]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -596,7 +906,7 @@ func (x *ListInboxResponse) String() string {
 func (*ListInboxResponse) ProtoMessage() {}
 
 func (x *ListInboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[3]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -609,7 +919,7 @@ func (x *ListInboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInboxResponse.ProtoReflect.Descriptor instead.
 func (*ListInboxResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{3}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListInboxResponse) GetApprovals() []*Approval {
@@ -635,7 +945,7 @@ type GetApprovalRequest struct {
 
 func (x *GetApprovalRequest) Reset() {
 	*x = GetApprovalRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[4]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -647,7 +957,7 @@ func (x *GetApprovalRequest) String() string {
 func (*GetApprovalRequest) ProtoMessage() {}
 
 func (x *GetApprovalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[4]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -660,7 +970,7 @@ func (x *GetApprovalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApprovalRequest.ProtoReflect.Descriptor instead.
 func (*GetApprovalRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{4}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetApprovalRequest) GetId() string {
@@ -679,7 +989,7 @@ type GetApprovalResponse struct {
 
 func (x *GetApprovalResponse) Reset() {
 	*x = GetApprovalResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[5]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -691,7 +1001,7 @@ func (x *GetApprovalResponse) String() string {
 func (*GetApprovalResponse) ProtoMessage() {}
 
 func (x *GetApprovalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[5]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -704,7 +1014,7 @@ func (x *GetApprovalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApprovalResponse.ProtoReflect.Descriptor instead.
 func (*GetApprovalResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{5}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetApprovalResponse) GetApproval() *Approval {
@@ -723,7 +1033,7 @@ type ListSessionApprovalsRequest struct {
 
 func (x *ListSessionApprovalsRequest) Reset() {
 	*x = ListSessionApprovalsRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[6]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -735,7 +1045,7 @@ func (x *ListSessionApprovalsRequest) String() string {
 func (*ListSessionApprovalsRequest) ProtoMessage() {}
 
 func (x *ListSessionApprovalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[6]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -748,7 +1058,7 @@ func (x *ListSessionApprovalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionApprovalsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionApprovalsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{6}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListSessionApprovalsRequest) GetSessionId() string {
@@ -767,7 +1077,7 @@ type ListSessionApprovalsResponse struct {
 
 func (x *ListSessionApprovalsResponse) Reset() {
 	*x = ListSessionApprovalsResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[7]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +1089,7 @@ func (x *ListSessionApprovalsResponse) String() string {
 func (*ListSessionApprovalsResponse) ProtoMessage() {}
 
 func (x *ListSessionApprovalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[7]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +1102,7 @@ func (x *ListSessionApprovalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionApprovalsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionApprovalsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{7}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListSessionApprovalsResponse) GetApprovals() []*Approval {
@@ -813,7 +1123,7 @@ type CallDecision struct {
 
 func (x *CallDecision) Reset() {
 	*x = CallDecision{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[8]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +1135,7 @@ func (x *CallDecision) String() string {
 func (*CallDecision) ProtoMessage() {}
 
 func (x *CallDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[8]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +1148,7 @@ func (x *CallDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallDecision.ProtoReflect.Descriptor instead.
 func (*CallDecision) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{8}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CallDecision) GetId() string {
@@ -876,7 +1186,7 @@ type DecideRequest struct {
 
 func (x *DecideRequest) Reset() {
 	*x = DecideRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[9]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -888,7 +1198,7 @@ func (x *DecideRequest) String() string {
 func (*DecideRequest) ProtoMessage() {}
 
 func (x *DecideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[9]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -901,7 +1211,7 @@ func (x *DecideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideRequest.ProtoReflect.Descriptor instead.
 func (*DecideRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{9}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DecideRequest) GetApprovalId() string {
@@ -948,7 +1258,7 @@ type DecideResponse struct {
 
 func (x *DecideResponse) Reset() {
 	*x = DecideResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[10]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1270,7 @@ func (x *DecideResponse) String() string {
 func (*DecideResponse) ProtoMessage() {}
 
 func (x *DecideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[10]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1283,7 @@ func (x *DecideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideResponse.ProtoReflect.Descriptor instead.
 func (*DecideResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DecideResponse) GetApproval() *Approval {
@@ -995,7 +1305,7 @@ type ReassignRequest struct {
 
 func (x *ReassignRequest) Reset() {
 	*x = ReassignRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[11]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1007,7 +1317,7 @@ func (x *ReassignRequest) String() string {
 func (*ReassignRequest) ProtoMessage() {}
 
 func (x *ReassignRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[11]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1020,7 +1330,7 @@ func (x *ReassignRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReassignRequest.ProtoReflect.Descriptor instead.
 func (*ReassignRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReassignRequest) GetApprovalId() string {
@@ -1053,7 +1363,7 @@ type ReassignResponse struct {
 
 func (x *ReassignResponse) Reset() {
 	*x = ReassignResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[12]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1065,7 +1375,7 @@ func (x *ReassignResponse) String() string {
 func (*ReassignResponse) ProtoMessage() {}
 
 func (x *ReassignResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[12]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1078,7 +1388,7 @@ func (x *ReassignResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReassignResponse.ProtoReflect.Descriptor instead.
 func (*ReassignResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReassignResponse) GetApproval() *Approval {
@@ -1103,7 +1413,7 @@ type RememberedAnswer struct {
 
 func (x *RememberedAnswer) Reset() {
 	*x = RememberedAnswer{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[13]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1115,7 +1425,7 @@ func (x *RememberedAnswer) String() string {
 func (*RememberedAnswer) ProtoMessage() {}
 
 func (x *RememberedAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[13]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1128,7 +1438,7 @@ func (x *RememberedAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RememberedAnswer.ProtoReflect.Descriptor instead.
 func (*RememberedAnswer) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{13}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RememberedAnswer) GetId() string {
@@ -1188,7 +1498,7 @@ type ListRememberedAnswersRequest struct {
 
 func (x *ListRememberedAnswersRequest) Reset() {
 	*x = ListRememberedAnswersRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[14]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1200,7 +1510,7 @@ func (x *ListRememberedAnswersRequest) String() string {
 func (*ListRememberedAnswersRequest) ProtoMessage() {}
 
 func (x *ListRememberedAnswersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[14]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1213,7 +1523,7 @@ func (x *ListRememberedAnswersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRememberedAnswersRequest.ProtoReflect.Descriptor instead.
 func (*ListRememberedAnswersRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{14}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{17}
 }
 
 type ListRememberedAnswersResponse struct {
@@ -1225,7 +1535,7 @@ type ListRememberedAnswersResponse struct {
 
 func (x *ListRememberedAnswersResponse) Reset() {
 	*x = ListRememberedAnswersResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[15]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1547,7 @@ func (x *ListRememberedAnswersResponse) String() string {
 func (*ListRememberedAnswersResponse) ProtoMessage() {}
 
 func (x *ListRememberedAnswersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[15]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1560,7 @@ func (x *ListRememberedAnswersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRememberedAnswersResponse.ProtoReflect.Descriptor instead.
 func (*ListRememberedAnswersResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{15}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListRememberedAnswersResponse) GetAnswers() []*RememberedAnswer {
@@ -1269,7 +1579,7 @@ type ForgetRememberedAnswerRequest struct {
 
 func (x *ForgetRememberedAnswerRequest) Reset() {
 	*x = ForgetRememberedAnswerRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[16]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1281,7 +1591,7 @@ func (x *ForgetRememberedAnswerRequest) String() string {
 func (*ForgetRememberedAnswerRequest) ProtoMessage() {}
 
 func (x *ForgetRememberedAnswerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[16]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1294,7 +1604,7 @@ func (x *ForgetRememberedAnswerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetRememberedAnswerRequest.ProtoReflect.Descriptor instead.
 func (*ForgetRememberedAnswerRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{16}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ForgetRememberedAnswerRequest) GetId() string {
@@ -1312,7 +1622,7 @@ type ForgetRememberedAnswerResponse struct {
 
 func (x *ForgetRememberedAnswerResponse) Reset() {
 	*x = ForgetRememberedAnswerResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[17]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1324,7 +1634,7 @@ func (x *ForgetRememberedAnswerResponse) String() string {
 func (*ForgetRememberedAnswerResponse) ProtoMessage() {}
 
 func (x *ForgetRememberedAnswerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[17]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1337,7 +1647,7 @@ func (x *ForgetRememberedAnswerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ForgetRememberedAnswerResponse.ProtoReflect.Descriptor instead.
 func (*ForgetRememberedAnswerResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{17}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{20}
 }
 
 type GetPolicyRequest struct {
@@ -1348,7 +1658,7 @@ type GetPolicyRequest struct {
 
 func (x *GetPolicyRequest) Reset() {
 	*x = GetPolicyRequest{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[18]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1670,7 @@ func (x *GetPolicyRequest) String() string {
 func (*GetPolicyRequest) ProtoMessage() {}
 
 func (x *GetPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[18]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1683,7 @@ func (x *GetPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPolicyRequest.ProtoReflect.Descriptor instead.
 func (*GetPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{18}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{21}
 }
 
 type KindPolicy struct {
@@ -1388,7 +1698,7 @@ type KindPolicy struct {
 
 func (x *KindPolicy) Reset() {
 	*x = KindPolicy{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[19]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1400,7 +1710,7 @@ func (x *KindPolicy) String() string {
 func (*KindPolicy) ProtoMessage() {}
 
 func (x *KindPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[19]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1413,7 +1723,7 @@ func (x *KindPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KindPolicy.ProtoReflect.Descriptor instead.
 func (*KindPolicy) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{19}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *KindPolicy) GetKind() ActionKind {
@@ -1453,7 +1763,7 @@ type GetPolicyResponse struct {
 
 func (x *GetPolicyResponse) Reset() {
 	*x = GetPolicyResponse{}
-	mi := &file_workbench_v1_approvals_proto_msgTypes[20]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1465,7 +1775,7 @@ func (x *GetPolicyResponse) String() string {
 func (*GetPolicyResponse) ProtoMessage() {}
 
 func (x *GetPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_approvals_proto_msgTypes[20]
+	mi := &file_workbench_v1_approvals_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1478,7 +1788,7 @@ func (x *GetPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPolicyResponse.ProtoReflect.Descriptor instead.
 func (*GetPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{20}
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetPolicyResponse) GetKinds() []*KindPolicy {
@@ -1488,17 +1798,133 @@ func (x *GetPolicyResponse) GetKinds() []*KindPolicy {
 	return nil
 }
 
+type ReverseRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ApprovalId string                 `protobuf:"bytes,1,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	// Why; the requester is told.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReverseRequest) Reset() {
+	*x = ReverseRequest{}
+	mi := &file_workbench_v1_approvals_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReverseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReverseRequest) ProtoMessage() {}
+
+func (x *ReverseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_approvals_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReverseRequest.ProtoReflect.Descriptor instead.
+func (*ReverseRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ReverseRequest) GetApprovalId() string {
+	if x != nil {
+		return x.ApprovalId
+	}
+	return ""
+}
+
+func (x *ReverseRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type ReverseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Approval      *Approval              `protobuf:"bytes,1,opt,name=approval,proto3" json:"approval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReverseResponse) Reset() {
+	*x = ReverseResponse{}
+	mi := &file_workbench_v1_approvals_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReverseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReverseResponse) ProtoMessage() {}
+
+func (x *ReverseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_approvals_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReverseResponse.ProtoReflect.Descriptor instead.
+func (*ReverseResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_approvals_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ReverseResponse) GetApproval() *Approval {
+	if x != nil {
+		return x.Approval
+	}
+	return nil
+}
+
 var File_workbench_v1_approvals_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\n" +
-	"\x1cworkbench/v1/approvals.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xa2\x01\n" +
+	"\x1cworkbench/v1/approvals.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"8\n" +
+	"\n" +
+	"ReviewRisk\x12\x12\n" +
+	"\x04rule\x18\x01 \x01(\tR\x04rule\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x93\x02\n" +
+	"\x0eApprovalReview\x122\n" +
+	"\x06status\x18\x01 \x01(\x0e2\x1a.workbench.v1.ReviewStatusR\x06status\x12\x17\n" +
+	"\acrew_id\x18\x02 \x01(\tR\x06crewId\x12\x19\n" +
+	"\bbot_name\x18\x03 \x01(\tR\abotName\x12\x12\n" +
+	"\x04rule\x18\x04 \x01(\tR\x04rule\x12.\n" +
+	"\x05risks\x18\x05 \x03(\v2\x18.workbench.v1.ReviewRiskR\x05risks\x12\x18\n" +
+	"\areasons\x18\x06 \x01(\tR\areasons\x12;\n" +
+	"\vreviewed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"reviewedAt\"\x9e\x01\n" +
+	"\x10ApprovalReversal\x125\n" +
+	"\vreversed_by\x18\x01 \x01(\v2\x14.workbench.v1.PersonR\n" +
+	"reversedBy\x12;\n" +
+	"\vreversed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"reversedAt\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"\xa2\x01\n" +
 	"\bToolCall\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\acall_id\x18\x02 \x01(\tR\x06callId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12+\n" +
 	"\x04args\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x04args\x12,\n" +
-	"\x04kind\x18\x05 \x01(\x0e2\x18.workbench.v1.ActionKindR\x04kind\"\xd4\x05\n" +
+	"\x04kind\x18\x05 \x01(\x0e2\x18.workbench.v1.ActionKindR\x04kind\"\xf4\x06\n" +
 	"\bApproval\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1b.workbench.v1.ApprovalStateR\x05state\x12\x1d\n" +
@@ -1522,7 +1948,10 @@ const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\n" +
 	"decided_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12*\n" +
 	"\x11caller_may_decide\x18\x11 \x01(\bR\x0fcallerMayDecide\x12\x15\n" +
-	"\x06app_id\x18\x12 \x01(\tR\x05appId\"n\n" +
+	"\x06app_id\x18\x12 \x01(\tR\x05appId\x124\n" +
+	"\x06review\x18\x13 \x01(\v2\x1c.workbench.v1.ApprovalReviewR\x06review\x12:\n" +
+	"\breversal\x18\x14 \x01(\v2\x1e.workbench.v1.ApprovalReversalR\breversal\x12,\n" +
+	"\x12caller_may_reverse\x18\x15 \x01(\bR\x10callerMayReverse\"n\n" +
 	"\x10ListInboxRequest\x12+\n" +
 	"\x04view\x18\x01 \x01(\x0e2\x17.workbench.v1.InboxViewR\x04view\x12-\n" +
 	"\x04page\x18\x02 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"y\n" +
@@ -1582,7 +2011,13 @@ const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\x0fapprover_groups\x18\x03 \x03(\tR\x0eapproverGroups\x120\n" +
 	"\x14requester_may_decide\x18\x04 \x01(\bR\x12requesterMayDecide\"C\n" +
 	"\x11GetPolicyResponse\x12.\n" +
-	"\x05kinds\x18\x01 \x03(\v2\x18.workbench.v1.KindPolicyR\x05kinds*\x9a\x02\n" +
+	"\x05kinds\x18\x01 \x03(\v2\x18.workbench.v1.KindPolicyR\x05kinds\"I\n" +
+	"\x0eReverseRequest\x12\x1f\n" +
+	"\vapproval_id\x18\x01 \x01(\tR\n" +
+	"approvalId\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"E\n" +
+	"\x0fReverseResponse\x122\n" +
+	"\bapproval\x18\x01 \x01(\v2\x16.workbench.v1.ApprovalR\bapproval*\xfc\x02\n" +
 	"\n" +
 	"ActionKind\x12\x1b\n" +
 	"\x17ACTION_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
@@ -1593,7 +2028,16 @@ const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\x15ACTION_KIND_NEW_SPEND\x10\x05\x12\x1f\n" +
 	"\x1bACTION_KIND_LIBRARY_PUBLISH\x10\x06\x12\x1a\n" +
 	"\x16ACTION_KIND_BOT_CHANGE\x10\a\x12\x1f\n" +
-	"\x1bACTION_KIND_WORKFLOW_CHANGE\x10\b*\xa4\x01\n" +
+	"\x1bACTION_KIND_WORKFLOW_CHANGE\x10\b\x12\x1c\n" +
+	"\x18ACTION_KIND_DATA_SHARING\x10\t\x12 \n" +
+	"\x1cACTION_KIND_CONNECTOR_DEPLOY\x10\n" +
+	"\x12 \n" +
+	"\x1cACTION_KIND_WORKFLOW_PUBLISH\x10\v*\x83\x01\n" +
+	"\fReviewStatus\x12\x1d\n" +
+	"\x19REVIEW_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17REVIEW_STATUS_REVIEWING\x10\x01\x12\x1a\n" +
+	"\x16REVIEW_STATUS_APPROVED\x10\x02\x12\x1b\n" +
+	"\x17REVIEW_STATUS_ESCALATED\x10\x03*\xa4\x01\n" +
 	"\rApprovalState\x12\x1e\n" +
 	"\x1aAPPROVAL_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16APPROVAL_STATE_PENDING\x10\x01\x12\x1b\n" +
@@ -1609,7 +2053,7 @@ const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\x16INBOX_VIEW_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14INBOX_VIEW_TO_DECIDE\x10\x01\x12\x1a\n" +
 	"\x16INBOX_VIEW_MY_REQUESTS\x10\x02\x12\x1c\n" +
-	"\x18INBOX_VIEW_DECIDED_BY_ME\x10\x032\xe7\x05\n" +
+	"\x18INBOX_VIEW_DECIDED_BY_ME\x10\x032\xaf\x06\n" +
 	"\x0fApprovalService\x12L\n" +
 	"\tListInbox\x12\x1e.workbench.v1.ListInboxRequest\x1a\x1f.workbench.v1.ListInboxResponse\x12R\n" +
 	"\vGetApproval\x12 .workbench.v1.GetApprovalRequest\x1a!.workbench.v1.GetApprovalResponse\x12m\n" +
@@ -1618,7 +2062,8 @@ const file_workbench_v1_approvals_proto_rawDesc = "" +
 	"\bReassign\x12\x1d.workbench.v1.ReassignRequest\x1a\x1e.workbench.v1.ReassignResponse\x12p\n" +
 	"\x15ListRememberedAnswers\x12*.workbench.v1.ListRememberedAnswersRequest\x1a+.workbench.v1.ListRememberedAnswersResponse\x12s\n" +
 	"\x16ForgetRememberedAnswer\x12+.workbench.v1.ForgetRememberedAnswerRequest\x1a,.workbench.v1.ForgetRememberedAnswerResponse\x12L\n" +
-	"\tGetPolicy\x12\x1e.workbench.v1.GetPolicyRequest\x1a\x1f.workbench.v1.GetPolicyResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\tGetPolicy\x12\x1e.workbench.v1.GetPolicyRequest\x1a\x1f.workbench.v1.GetPolicyResponse\x12F\n" +
+	"\aReverse\x12\x1c.workbench.v1.ReverseRequest\x1a\x1d.workbench.v1.ReverseResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_approvals_proto_rawDescOnce sync.Once
@@ -1632,87 +2077,103 @@ func file_workbench_v1_approvals_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_approvals_proto_rawDescData
 }
 
-var file_workbench_v1_approvals_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_workbench_v1_approvals_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_workbench_v1_approvals_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_workbench_v1_approvals_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_workbench_v1_approvals_proto_goTypes = []any{
 	(ActionKind)(0),                        // 0: workbench.v1.ActionKind
-	(ApprovalState)(0),                     // 1: workbench.v1.ApprovalState
-	(RememberScope)(0),                     // 2: workbench.v1.RememberScope
-	(InboxView)(0),                         // 3: workbench.v1.InboxView
-	(*ToolCall)(nil),                       // 4: workbench.v1.ToolCall
-	(*Approval)(nil),                       // 5: workbench.v1.Approval
-	(*ListInboxRequest)(nil),               // 6: workbench.v1.ListInboxRequest
-	(*ListInboxResponse)(nil),              // 7: workbench.v1.ListInboxResponse
-	(*GetApprovalRequest)(nil),             // 8: workbench.v1.GetApprovalRequest
-	(*GetApprovalResponse)(nil),            // 9: workbench.v1.GetApprovalResponse
-	(*ListSessionApprovalsRequest)(nil),    // 10: workbench.v1.ListSessionApprovalsRequest
-	(*ListSessionApprovalsResponse)(nil),   // 11: workbench.v1.ListSessionApprovalsResponse
-	(*CallDecision)(nil),                   // 12: workbench.v1.CallDecision
-	(*DecideRequest)(nil),                  // 13: workbench.v1.DecideRequest
-	(*DecideResponse)(nil),                 // 14: workbench.v1.DecideResponse
-	(*ReassignRequest)(nil),                // 15: workbench.v1.ReassignRequest
-	(*ReassignResponse)(nil),               // 16: workbench.v1.ReassignResponse
-	(*RememberedAnswer)(nil),               // 17: workbench.v1.RememberedAnswer
-	(*ListRememberedAnswersRequest)(nil),   // 18: workbench.v1.ListRememberedAnswersRequest
-	(*ListRememberedAnswersResponse)(nil),  // 19: workbench.v1.ListRememberedAnswersResponse
-	(*ForgetRememberedAnswerRequest)(nil),  // 20: workbench.v1.ForgetRememberedAnswerRequest
-	(*ForgetRememberedAnswerResponse)(nil), // 21: workbench.v1.ForgetRememberedAnswerResponse
-	(*GetPolicyRequest)(nil),               // 22: workbench.v1.GetPolicyRequest
-	(*KindPolicy)(nil),                     // 23: workbench.v1.KindPolicy
-	(*GetPolicyResponse)(nil),              // 24: workbench.v1.GetPolicyResponse
-	(*structpb.Struct)(nil),                // 25: google.protobuf.Struct
-	(*Person)(nil),                         // 26: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),          // 27: google.protobuf.Timestamp
-	(*PageRequest)(nil),                    // 28: workbench.v1.PageRequest
-	(*PageResponse)(nil),                   // 29: workbench.v1.PageResponse
+	(ReviewStatus)(0),                      // 1: workbench.v1.ReviewStatus
+	(ApprovalState)(0),                     // 2: workbench.v1.ApprovalState
+	(RememberScope)(0),                     // 3: workbench.v1.RememberScope
+	(InboxView)(0),                         // 4: workbench.v1.InboxView
+	(*ReviewRisk)(nil),                     // 5: workbench.v1.ReviewRisk
+	(*ApprovalReview)(nil),                 // 6: workbench.v1.ApprovalReview
+	(*ApprovalReversal)(nil),               // 7: workbench.v1.ApprovalReversal
+	(*ToolCall)(nil),                       // 8: workbench.v1.ToolCall
+	(*Approval)(nil),                       // 9: workbench.v1.Approval
+	(*ListInboxRequest)(nil),               // 10: workbench.v1.ListInboxRequest
+	(*ListInboxResponse)(nil),              // 11: workbench.v1.ListInboxResponse
+	(*GetApprovalRequest)(nil),             // 12: workbench.v1.GetApprovalRequest
+	(*GetApprovalResponse)(nil),            // 13: workbench.v1.GetApprovalResponse
+	(*ListSessionApprovalsRequest)(nil),    // 14: workbench.v1.ListSessionApprovalsRequest
+	(*ListSessionApprovalsResponse)(nil),   // 15: workbench.v1.ListSessionApprovalsResponse
+	(*CallDecision)(nil),                   // 16: workbench.v1.CallDecision
+	(*DecideRequest)(nil),                  // 17: workbench.v1.DecideRequest
+	(*DecideResponse)(nil),                 // 18: workbench.v1.DecideResponse
+	(*ReassignRequest)(nil),                // 19: workbench.v1.ReassignRequest
+	(*ReassignResponse)(nil),               // 20: workbench.v1.ReassignResponse
+	(*RememberedAnswer)(nil),               // 21: workbench.v1.RememberedAnswer
+	(*ListRememberedAnswersRequest)(nil),   // 22: workbench.v1.ListRememberedAnswersRequest
+	(*ListRememberedAnswersResponse)(nil),  // 23: workbench.v1.ListRememberedAnswersResponse
+	(*ForgetRememberedAnswerRequest)(nil),  // 24: workbench.v1.ForgetRememberedAnswerRequest
+	(*ForgetRememberedAnswerResponse)(nil), // 25: workbench.v1.ForgetRememberedAnswerResponse
+	(*GetPolicyRequest)(nil),               // 26: workbench.v1.GetPolicyRequest
+	(*KindPolicy)(nil),                     // 27: workbench.v1.KindPolicy
+	(*GetPolicyResponse)(nil),              // 28: workbench.v1.GetPolicyResponse
+	(*ReverseRequest)(nil),                 // 29: workbench.v1.ReverseRequest
+	(*ReverseResponse)(nil),                // 30: workbench.v1.ReverseResponse
+	(*timestamppb.Timestamp)(nil),          // 31: google.protobuf.Timestamp
+	(*Person)(nil),                         // 32: workbench.v1.Person
+	(*structpb.Struct)(nil),                // 33: google.protobuf.Struct
+	(*PageRequest)(nil),                    // 34: workbench.v1.PageRequest
+	(*PageResponse)(nil),                   // 35: workbench.v1.PageResponse
 }
 var file_workbench_v1_approvals_proto_depIdxs = []int32{
-	25, // 0: workbench.v1.ToolCall.args:type_name -> google.protobuf.Struct
-	0,  // 1: workbench.v1.ToolCall.kind:type_name -> workbench.v1.ActionKind
-	1,  // 2: workbench.v1.Approval.state:type_name -> workbench.v1.ApprovalState
-	26, // 3: workbench.v1.Approval.requester:type_name -> workbench.v1.Person
-	4,  // 4: workbench.v1.Approval.calls:type_name -> workbench.v1.ToolCall
-	0,  // 5: workbench.v1.Approval.kind:type_name -> workbench.v1.ActionKind
-	26, // 6: workbench.v1.Approval.approvers:type_name -> workbench.v1.Person
-	26, // 7: workbench.v1.Approval.decided_by:type_name -> workbench.v1.Person
-	27, // 8: workbench.v1.Approval.created_at:type_name -> google.protobuf.Timestamp
-	27, // 9: workbench.v1.Approval.decided_at:type_name -> google.protobuf.Timestamp
-	3,  // 10: workbench.v1.ListInboxRequest.view:type_name -> workbench.v1.InboxView
-	28, // 11: workbench.v1.ListInboxRequest.page:type_name -> workbench.v1.PageRequest
-	5,  // 12: workbench.v1.ListInboxResponse.approvals:type_name -> workbench.v1.Approval
-	29, // 13: workbench.v1.ListInboxResponse.page:type_name -> workbench.v1.PageResponse
-	5,  // 14: workbench.v1.GetApprovalResponse.approval:type_name -> workbench.v1.Approval
-	5,  // 15: workbench.v1.ListSessionApprovalsResponse.approvals:type_name -> workbench.v1.Approval
-	12, // 16: workbench.v1.DecideRequest.calls:type_name -> workbench.v1.CallDecision
-	2,  // 17: workbench.v1.DecideRequest.remember:type_name -> workbench.v1.RememberScope
-	5,  // 18: workbench.v1.DecideResponse.approval:type_name -> workbench.v1.Approval
-	5,  // 19: workbench.v1.ReassignResponse.approval:type_name -> workbench.v1.Approval
-	2,  // 20: workbench.v1.RememberedAnswer.scope:type_name -> workbench.v1.RememberScope
-	27, // 21: workbench.v1.RememberedAnswer.created_at:type_name -> google.protobuf.Timestamp
-	17, // 22: workbench.v1.ListRememberedAnswersResponse.answers:type_name -> workbench.v1.RememberedAnswer
-	0,  // 23: workbench.v1.KindPolicy.kind:type_name -> workbench.v1.ActionKind
-	23, // 24: workbench.v1.GetPolicyResponse.kinds:type_name -> workbench.v1.KindPolicy
-	6,  // 25: workbench.v1.ApprovalService.ListInbox:input_type -> workbench.v1.ListInboxRequest
-	8,  // 26: workbench.v1.ApprovalService.GetApproval:input_type -> workbench.v1.GetApprovalRequest
-	10, // 27: workbench.v1.ApprovalService.ListSessionApprovals:input_type -> workbench.v1.ListSessionApprovalsRequest
-	13, // 28: workbench.v1.ApprovalService.Decide:input_type -> workbench.v1.DecideRequest
-	15, // 29: workbench.v1.ApprovalService.Reassign:input_type -> workbench.v1.ReassignRequest
-	18, // 30: workbench.v1.ApprovalService.ListRememberedAnswers:input_type -> workbench.v1.ListRememberedAnswersRequest
-	20, // 31: workbench.v1.ApprovalService.ForgetRememberedAnswer:input_type -> workbench.v1.ForgetRememberedAnswerRequest
-	22, // 32: workbench.v1.ApprovalService.GetPolicy:input_type -> workbench.v1.GetPolicyRequest
-	7,  // 33: workbench.v1.ApprovalService.ListInbox:output_type -> workbench.v1.ListInboxResponse
-	9,  // 34: workbench.v1.ApprovalService.GetApproval:output_type -> workbench.v1.GetApprovalResponse
-	11, // 35: workbench.v1.ApprovalService.ListSessionApprovals:output_type -> workbench.v1.ListSessionApprovalsResponse
-	14, // 36: workbench.v1.ApprovalService.Decide:output_type -> workbench.v1.DecideResponse
-	16, // 37: workbench.v1.ApprovalService.Reassign:output_type -> workbench.v1.ReassignResponse
-	19, // 38: workbench.v1.ApprovalService.ListRememberedAnswers:output_type -> workbench.v1.ListRememberedAnswersResponse
-	21, // 39: workbench.v1.ApprovalService.ForgetRememberedAnswer:output_type -> workbench.v1.ForgetRememberedAnswerResponse
-	24, // 40: workbench.v1.ApprovalService.GetPolicy:output_type -> workbench.v1.GetPolicyResponse
-	33, // [33:41] is the sub-list for method output_type
-	25, // [25:33] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	1,  // 0: workbench.v1.ApprovalReview.status:type_name -> workbench.v1.ReviewStatus
+	5,  // 1: workbench.v1.ApprovalReview.risks:type_name -> workbench.v1.ReviewRisk
+	31, // 2: workbench.v1.ApprovalReview.reviewed_at:type_name -> google.protobuf.Timestamp
+	32, // 3: workbench.v1.ApprovalReversal.reversed_by:type_name -> workbench.v1.Person
+	31, // 4: workbench.v1.ApprovalReversal.reversed_at:type_name -> google.protobuf.Timestamp
+	33, // 5: workbench.v1.ToolCall.args:type_name -> google.protobuf.Struct
+	0,  // 6: workbench.v1.ToolCall.kind:type_name -> workbench.v1.ActionKind
+	2,  // 7: workbench.v1.Approval.state:type_name -> workbench.v1.ApprovalState
+	32, // 8: workbench.v1.Approval.requester:type_name -> workbench.v1.Person
+	8,  // 9: workbench.v1.Approval.calls:type_name -> workbench.v1.ToolCall
+	0,  // 10: workbench.v1.Approval.kind:type_name -> workbench.v1.ActionKind
+	32, // 11: workbench.v1.Approval.approvers:type_name -> workbench.v1.Person
+	32, // 12: workbench.v1.Approval.decided_by:type_name -> workbench.v1.Person
+	31, // 13: workbench.v1.Approval.created_at:type_name -> google.protobuf.Timestamp
+	31, // 14: workbench.v1.Approval.decided_at:type_name -> google.protobuf.Timestamp
+	6,  // 15: workbench.v1.Approval.review:type_name -> workbench.v1.ApprovalReview
+	7,  // 16: workbench.v1.Approval.reversal:type_name -> workbench.v1.ApprovalReversal
+	4,  // 17: workbench.v1.ListInboxRequest.view:type_name -> workbench.v1.InboxView
+	34, // 18: workbench.v1.ListInboxRequest.page:type_name -> workbench.v1.PageRequest
+	9,  // 19: workbench.v1.ListInboxResponse.approvals:type_name -> workbench.v1.Approval
+	35, // 20: workbench.v1.ListInboxResponse.page:type_name -> workbench.v1.PageResponse
+	9,  // 21: workbench.v1.GetApprovalResponse.approval:type_name -> workbench.v1.Approval
+	9,  // 22: workbench.v1.ListSessionApprovalsResponse.approvals:type_name -> workbench.v1.Approval
+	16, // 23: workbench.v1.DecideRequest.calls:type_name -> workbench.v1.CallDecision
+	3,  // 24: workbench.v1.DecideRequest.remember:type_name -> workbench.v1.RememberScope
+	9,  // 25: workbench.v1.DecideResponse.approval:type_name -> workbench.v1.Approval
+	9,  // 26: workbench.v1.ReassignResponse.approval:type_name -> workbench.v1.Approval
+	3,  // 27: workbench.v1.RememberedAnswer.scope:type_name -> workbench.v1.RememberScope
+	31, // 28: workbench.v1.RememberedAnswer.created_at:type_name -> google.protobuf.Timestamp
+	21, // 29: workbench.v1.ListRememberedAnswersResponse.answers:type_name -> workbench.v1.RememberedAnswer
+	0,  // 30: workbench.v1.KindPolicy.kind:type_name -> workbench.v1.ActionKind
+	27, // 31: workbench.v1.GetPolicyResponse.kinds:type_name -> workbench.v1.KindPolicy
+	9,  // 32: workbench.v1.ReverseResponse.approval:type_name -> workbench.v1.Approval
+	10, // 33: workbench.v1.ApprovalService.ListInbox:input_type -> workbench.v1.ListInboxRequest
+	12, // 34: workbench.v1.ApprovalService.GetApproval:input_type -> workbench.v1.GetApprovalRequest
+	14, // 35: workbench.v1.ApprovalService.ListSessionApprovals:input_type -> workbench.v1.ListSessionApprovalsRequest
+	17, // 36: workbench.v1.ApprovalService.Decide:input_type -> workbench.v1.DecideRequest
+	19, // 37: workbench.v1.ApprovalService.Reassign:input_type -> workbench.v1.ReassignRequest
+	22, // 38: workbench.v1.ApprovalService.ListRememberedAnswers:input_type -> workbench.v1.ListRememberedAnswersRequest
+	24, // 39: workbench.v1.ApprovalService.ForgetRememberedAnswer:input_type -> workbench.v1.ForgetRememberedAnswerRequest
+	26, // 40: workbench.v1.ApprovalService.GetPolicy:input_type -> workbench.v1.GetPolicyRequest
+	29, // 41: workbench.v1.ApprovalService.Reverse:input_type -> workbench.v1.ReverseRequest
+	11, // 42: workbench.v1.ApprovalService.ListInbox:output_type -> workbench.v1.ListInboxResponse
+	13, // 43: workbench.v1.ApprovalService.GetApproval:output_type -> workbench.v1.GetApprovalResponse
+	15, // 44: workbench.v1.ApprovalService.ListSessionApprovals:output_type -> workbench.v1.ListSessionApprovalsResponse
+	18, // 45: workbench.v1.ApprovalService.Decide:output_type -> workbench.v1.DecideResponse
+	20, // 46: workbench.v1.ApprovalService.Reassign:output_type -> workbench.v1.ReassignResponse
+	23, // 47: workbench.v1.ApprovalService.ListRememberedAnswers:output_type -> workbench.v1.ListRememberedAnswersResponse
+	25, // 48: workbench.v1.ApprovalService.ForgetRememberedAnswer:output_type -> workbench.v1.ForgetRememberedAnswerResponse
+	28, // 49: workbench.v1.ApprovalService.GetPolicy:output_type -> workbench.v1.GetPolicyResponse
+	30, // 50: workbench.v1.ApprovalService.Reverse:output_type -> workbench.v1.ReverseResponse
+	42, // [42:51] is the sub-list for method output_type
+	33, // [33:42] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_approvals_proto_init() }
@@ -1726,8 +2187,8 @@ func file_workbench_v1_approvals_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_approvals_proto_rawDesc), len(file_workbench_v1_approvals_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   21,
+			NumEnums:      5,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

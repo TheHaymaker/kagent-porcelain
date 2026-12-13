@@ -21,7 +21,9 @@ func (s *Server) views(ctx context.Context, c identity.Caller, list []store.Appr
 	p := s.people(ctx, approvalIDs(list)...)
 	out := make([]*wb.Approval, 0, len(list))
 	for _, a := range list {
-		out = append(out, p.approval(approval.ViewFor(c, a)))
+		v := approval.ViewFor(c, a)
+		v.CallerMayReverse = s.Approvals.MayReverse(ctx, c, a)
+		out = append(out, p.approval(v))
 	}
 	return out
 }
@@ -147,6 +149,23 @@ func (s *Server) Decide(ctx context.Context, req *wb.DecideRequest) (*wb.DecideR
 		return nil, toStatus(err)
 	}
 	return &wb.DecideResponse{Approval: s.views(ctx, c, []store.Approval{a})[0]}, nil
+}
+
+// Reverse implements ApprovalService: a crew maintainer undoes an approval
+// the approval reviewer bot gave (P3.10).
+func (s *Server) Reverse(ctx context.Context, req *wb.ReverseRequest) (*wb.ReverseResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.viewable(ctx, c, req.GetApprovalId()); err != nil {
+		return nil, err
+	}
+	a, err := s.Approvals.Reverse(ctx, c, req.GetApprovalId(), req.GetReason())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	return &wb.ReverseResponse{Approval: s.views(ctx, c, []store.Approval{a})[0]}, nil
 }
 
 // Reassign implements ApprovalService.

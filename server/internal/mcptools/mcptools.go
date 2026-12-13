@@ -94,6 +94,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerLibrary(s)
 	t.registerLessons(s)
 	t.registerBots(s)
+	t.registerReview(s)
 	t.registerWorkItems(s)
 	t.registerHandoff(s)
 	return nil

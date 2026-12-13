@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot/heartbeat"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
@@ -595,4 +596,21 @@ func (t Tracker) importExecutions(ctx context.Context) {
 			}
 		}
 	}
+}
+
+// StartReview implements approval.Reviewers: it starts the crew's approval
+// reviewer (P3.10) on one request. The run's reference is the approval, so
+// its history shows which request each run reviewed.
+func (s *Service) StartReview(ctx context.Context, crewID, approvalID, summary, prompt string) (approval.ReviewerBot, error) {
+	b, err := s.Store.FindBot(ctx, crewID, approval.ReviewerBotName)
+	if errors.Is(err, store.ErrNotFound) {
+		return approval.ReviewerBot{}, fmt.Errorf("%w: crew %q has no approval reviewer", ErrNotFound, crewID)
+	}
+	if err != nil {
+		return approval.ReviewerBot{}, err
+	}
+	if _, err := s.startRun(ctx, b, store.RunApproval, "approval:"+approvalID, summary, "", prompt); err != nil {
+		return approval.ReviewerBot{}, err
+	}
+	return approval.ReviewerBot{ID: b.ID, Name: b.Name}, nil
 }

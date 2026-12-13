@@ -111,6 +111,7 @@ export const RUN_TRIGGER_LABEL: Record<BotRunTrigger, string> = {
   [BotRunTrigger.SCHEDULE]: "Schedule",
   [BotRunTrigger.HEARTBEAT]: "Heartbeat",
   [BotRunTrigger.MANUAL]: "Started by hand",
+  [BotRunTrigger.APPROVAL]: "Approval review",
 };
 
 export const RUN_OUTCOME_LABEL: Record<BotRunOutcome, string> = {

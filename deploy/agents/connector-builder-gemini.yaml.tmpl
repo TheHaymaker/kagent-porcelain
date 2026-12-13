@@ -1,0 +1,93 @@
+# The Workbench connector builder (P4.3, ADR 0021 journey M3) on Gemini, for
+# the GKE test cluster. Rendered by deploy/gcp/up.sh
+# (apply_connector_builder): ${NAMESPACE}.
+#
+# Builds a connector, an MCP server with one tool per described action, from
+# the python-mcp-server template in GitLab, with tests, read-only unless a
+# write was asked for by name. It stops at a tested, reviewed project: it has
+# no tool that builds an image, deploys, registers or grants anything, and
+# none that reads or stores a credential. Trying it against a test copy,
+# the credential form and the approved deploy are P4.4 to P4.6.
+#
+# Default harness, workbench-gemini through the gateway. Its prompt ends with
+# the building-mcp-servers skill (agents/skills), appended by up.sh until
+# default-harness agents can bind the skills plugin (P2.26).
+#
+# The reviewer is a Shared subagent (ADR 0006): kagent compiles it into the
+# connector builder's runtime with only its own, read-only tools.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-connector-reviewer
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: Reads a connector's code and reports what must change before approval. Read-only.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-connector-builder-prompt
+    key: connector-reviewer.md
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-connector-builder
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Builds connectors: small servers that give agents named tools over
+    another system, read-only unless asked. Stops at a tested project; it
+    deploys nothing and never sees a credential.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-connector-builder-prompt
+    key: connector-builder.md
+  tools:
+    # Only what building and checking a project needs, and the default
+    # harness enforces these lists. No merge request, image build, Cloud Run
+    # or app registration tool: a connector is not an app and is not
+    # deployed from here.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - work_report
+          - memory_recall
+          - lesson_propose
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_list_templates
+          - gitlab_create_project
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_commit_files
+          - gitlab_restore_from_template
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_run_checks, build_get_status]
+    - subAgent:
+        name: reviewer
+        description: >-
+          Reads the connector's code after its checks pass and reports
+          must-fix problems: a tool nobody agreed, a write not declared as
+          one, a secret, an unchecked argument, a changed guard rail.
+          Read-only.
+        templateRef: {name: workbench-connector-reviewer}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-connector-builder
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-connector-builder}
+  harnessRef: {name: kagent-default}
