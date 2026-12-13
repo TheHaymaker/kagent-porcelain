@@ -1,6 +1,7 @@
 package bot
 
 import (
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -63,14 +64,15 @@ func manifests(t *testing.T, file string) map[string]manifest {
 }
 
 // The bots in the pack and their autonomy (ADR 0021, decision 5): the
-// Implementer, CI watcher and Dependency maintainer open drafts, the Docs
-// writer suggests, and the rest change no code, a maker's Concierge and
+// Implementer and CI watcher open drafts, the Docs writer suggests, the
+// Dependency maintainer reports only (P1.22: a factory crew's own
+// maintainer is the one that drafts), and the rest change no code, a maker's Concierge and
 // Analyst (P1.25) included. No seed starts at ready: a crew turns that on
 // for one bot. The Review panel's reviewers (P1.19) only read.
 var seedAutonomy = map[string]string{
 	"ci-watcher":            store.AutonomyDraft,
 	"mr-reviewer":           store.AutonomySuggest,
-	"dependency-maintainer": store.AutonomyDraft,
+	"dependency-maintainer": store.AutonomySuggest,
 	"oncall-investigator":   store.AutonomySuggest,
 	"triage":                store.AutonomySuggest,
 	"implementer":           store.AutonomyDraft,
@@ -291,6 +293,42 @@ func TestReviewPanelSeedsAreTwoFamiliesThatOnlyRead(t *testing.T) {
 	for _, want := range []string{"work_report", "findings", "Never comment on, approve, merge"} {
 		if !strings.Contains(string(prompt), want) {
 			t.Errorf("the Review panel's prompt does not say %q", want)
+		}
+	}
+}
+
+// P1.22: the Dependency maintainer that covers makers' apps is report-only,
+// and the server holds it there: its template grants no tool that opens a
+// branch, commits or opens a merge request, and a record that adds one at
+// its dial is refused, so the bot's Agent (which binds exactly the record's
+// tools) never has it.
+func TestMaintainerOnMakersAppsCannotWrite(t *testing.T) {
+	d, ok := Template("dependency-maintainer")
+	if !ok {
+		t.Fatal("no template")
+	}
+	if d.Spec.Autonomy != store.AutonomySuggest {
+		t.Fatalf("autonomy %s", d.Spec.Autonomy)
+	}
+	for _, g := range d.Spec.ToolGrants {
+		for _, tool := range g.Tools {
+			if slices.Contains(draftTools, tool) || slices.Contains(readyTools, tool) {
+				t.Errorf("the template grants %s/%s", g.Server, tool)
+			}
+		}
+	}
+	base := d.Record()
+	base.AgentRef = "crew-pilot/dependency-maintainer"
+	if err := validate(base); err != nil {
+		t.Fatalf("the template is not a valid bot: %v", err)
+	}
+	for _, tool := range []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_create_draft_merge_request"} {
+		b := d.Record()
+		b.AgentRef = base.AgentRef
+		b.ToolGrants = append(slices.Clone(b.ToolGrants), store.ToolGrant{Server: "gitlab-mcp", Tools: []string{tool}})
+		err := validate(b)
+		if err == nil || !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), tool+" changes code") {
+			t.Errorf("%s at suggest: %v", tool, err)
 		}
 	}
 }

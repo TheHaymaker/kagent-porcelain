@@ -143,6 +143,9 @@ type TaskSpec struct {
 	Verifies    string
 	MaxAttempts int
 	ParentID    string
+	// Deliverable marks the task as one of the goal's deliverables: app,
+	// report, connector or change. The board draws a lane for each.
+	Deliverable string
 }
 
 // GoalSpec describes a new goal.
@@ -311,6 +314,14 @@ func (c *Conductor) resolve(existing []store.WorkTask, specs []TaskSpec) ([]stor
 		}
 		t.Title, t.Instructions, t.Phase, t.AssigneeKind, t.Assignee = name, s.Instructions, s.Phase, kind, s.Assignee
 		t.VerificationKind, t.ParentID = vk, s.ParentID
+		if s.Deliverable != "" && !slices.Contains(store.Deliverables, s.Deliverable) {
+			return nil, fmt.Errorf("%w: task %q: a deliverable is app, report, connector or change", ErrInvalid, name)
+		}
+		// A check belongs to the deliverable it checks; it is not one itself.
+		if s.Deliverable != "" && s.Verifies != "" {
+			return nil, fmt.Errorf("%w: check task %q cannot be a deliverable; the task it checks is", ErrInvalid, name)
+		}
+		t.Deliverable = s.Deliverable
 		t.MaxAttempts = s.MaxAttempts
 		if t.MaxAttempts <= 0 {
 			t.MaxAttempts = c.maxAttempts()

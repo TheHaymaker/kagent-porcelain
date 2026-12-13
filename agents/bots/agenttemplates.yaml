@@ -88,16 +88,17 @@ metadata:
   labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: dependency-maintainer}
 spec:
   description: >-
-    The Maintainer from ADR 0006. Weekly, it updates dependencies of live apps
-    and templates, one merge request per app, with the checks run. The change
-    then goes through preview and approval like any other; it never merges or
-    deploys.
+    The Maintainer from ADR 0006. Weekly, it reports the outdated and
+    vulnerable dependencies of live apps and templates and the upgrades it
+    suggests. On makers' apps it is report-only (P1.22); a factory crew's own
+    maintainer drafts merge requests on the crew's linked repositories. It
+    never merges or deploys.
   modelConfig: {name: workbench-gemini}
   systemPromptFrom: {name: workbench-bot-prompts, key: dependency-maintainer.md}
   tools:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show] # lesson tools assumed (lessons)
+        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show, workbench_reply_to_work_item] # lesson tools assumed (lessons)
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools:
@@ -105,9 +106,6 @@ spec:
           - gitlab_list_files
           - gitlab_get_file
           - gitlab_list_branches
-          - gitlab_create_branch
-          - gitlab_commit_files
-          - gitlab_create_draft_merge_request
           - gitlab_list_merge_requests
     - mcp:
         server: {kind: RemoteMCPServer, name: build-mcp}

@@ -87,6 +87,10 @@ type DefaultBot struct {
 	// IfAlertSource, in a crew template, makes the bot only for a crew with
 	// an alert integration (Cloud Monitoring or Grafana).
 	IfAlertSource bool `json:"ifAlertSource,omitempty"`
+	// LinkedRepos, in a crew template, makes the Dependency maintainer the
+	// crew's own: at draft, on the repositories linked to the crew (P1.22).
+	// Without it the maintainer is report-only.
+	LinkedRepos bool `json:"linkedRepos,omitempty"`
 }
 
 // ParseDefaults reads and checks a defaults file: every bot has a template
@@ -105,6 +109,9 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 		problems = append(problems, fmt.Sprintf("platform: slug %q and a name are required", c.Slug))
 	}
 	problems = append(problems, botProblems("platform", c.Bots)...)
+	if slices.ContainsFunc(c.Bots, func(b DefaultBot) bool { return b.LinkedRepos }) {
+		problems = append(problems, "platform: linkedRepos is for crew templates")
+	}
 	if m := d.MyWork; m != nil {
 		if strings.TrimSpace(m.Name) == "" {
 			problems = append(problems, "myWork: a name is required")
@@ -122,6 +129,9 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 		if slices.ContainsFunc(d.MyWorkBots(), func(b DefaultBot) bool { return b.IfAlertSource }) {
 			problems = append(problems, "myWork: a personal crew has no alert integration, so none of its bots may be ifAlertSource")
 		}
+		if slices.ContainsFunc(m.Bots, func(b DefaultBot) bool { return b.LinkedRepos }) {
+			problems = append(problems, "myWork: linkedRepos is for crew templates")
+		}
 	}
 	names := map[string]bool{}
 	for _, t := range d.Templates {
@@ -134,6 +144,11 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 		}
 		names[t.Name] = true
 		problems = append(problems, botProblems(where, t.Bots)...)
+		for _, b := range t.Bots {
+			if b.LinkedRepos && !slices.Contains(ReportOnlyBots, b.Name) {
+				problems = append(problems, fmt.Sprintf("%s: linkedRepos is for the Dependency maintainer, not %s", where, b.Name))
+			}
+		}
 		if t.DefaultBot != "" && !slices.ContainsFunc(t.Bots, func(b DefaultBot) bool { return b.Name == t.DefaultBot && !b.IfAlertSource }) {
 			problems = append(problems, fmt.Sprintf("%s: default bot %s is not one of its bots", where, t.DefaultBot))
 		}
