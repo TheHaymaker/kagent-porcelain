@@ -47,6 +47,8 @@ const (
 	EventGrantsSet       = "crew.grants_set"
 	EventBudgetSet       = "crew.budget_set"
 	EventCeilingSet      = "crew.ceiling_set"
+	// EventStartPolicySet: who may start the crew's bots changed (P5.13).
+	EventStartPolicySet  = "crew.start_policy_set"
 	EventSessionShared   = "crew.session_shared"
 	EventSessionUnshared = "crew.session_unshared"
 	EventSessionSteered  = "crew.session_steered"
@@ -708,25 +710,16 @@ func (s *Service) ceiling(ctx context.Context, crewID string) (StoredCeiling, er
 // platform engineers; a ceiling that would widen the organisation's policy
 // is refused with ErrWidens.
 func (s *Service) SetCeiling(ctx context.Context, a Actor, crewID string, c Ceiling) (StoredCeiling, error) {
-	cr, _, err := s.manage(ctx, a, crewID)
-	if err != nil {
-		return StoredCeiling{}, err
+	if c.StartPolicy == nil {
+		// A caller that does not know the start policy (the ceiling form,
+		// an older client) keeps it rather than resetting it to the default.
+		cur, err := s.ceiling(ctx, crewID)
+		if err != nil {
+			return StoredCeiling{}, err
+		}
+		c.StartPolicy = cur.Ceiling.StartPolicy
 	}
-	if err := c.Validate(s.Org); err != nil {
-		return StoredCeiling{}, err
-	}
-	raw, err := json.Marshal(c)
-	if err != nil {
-		return StoredCeiling{}, err
-	}
-	stored, err := s.Store.SetCrewPolicyCeiling(ctx, crewID, a.ID, raw)
-	if err != nil {
-		return StoredCeiling{}, err
-	}
-	var detail map[string]any
-	_ = json.Unmarshal(raw, &detail)
-	s.record(ctx, a, EventCeilingSet, cr, "Set crew "+cr.Name+"'s policy ceiling", detail)
-	return StoredCeiling{Ceiling: c, StoredCeiling: stored}, nil
+	return s.setCeiling(ctx, a, crewID, c, EventCeilingSet, "policy ceiling")
 }
 
 // EffectivePolicy is the organisation's policy narrowed by the crew's
