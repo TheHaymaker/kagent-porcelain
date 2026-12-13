@@ -46,6 +46,20 @@ service WorkItemService {
   // person), with the next session's live state. Whoever may read the work
   // item may read them.
   rpc GetSessionHandoffs(GetSessionHandoffsRequest) returns (GetSessionHandoffsResponse);
+  // GetRoutingRules shows the routing rules read-only (P5.5): the rules
+  // file, in the order it is tried, the rules Workbench applies on its own
+  // before and after it, and what each target bot may do. Rules change by
+  // merge request in Git, never here. With integration_id, says which file
+  // rules can match that integration's work. Anyone signed in may read
+  // them.
+  rpc GetRoutingRules(GetRoutingRulesRequest) returns (GetRoutingRulesResponse);
+  // ReplayIntegrationItems routes an integration's newest items that no bot
+  // has (unrouted, failed, routed and never started, or ignored by a rule
+  // rather than by a person) again under the current rules, as
+  // ReplayWorkItem does for one. Routed items wait for a start slot, at most
+  // 5 sessions at a time per integration. The count comes first, as for
+  // BulkWorkItems. Platform engineers only.
+  rpc ReplayIntegrationItems(ReplayIntegrationItemsRequest) returns (ReplayIntegrationItemsResponse);
 }
 
 message WorkItem {
@@ -354,4 +368,98 @@ message StartWaitingWorkItemsResponse {
   bool applied = 2;
   int32 queued = 3;
   repeated WorkItemProblem problems = 4;
+}
+
+message GetRoutingRulesRequest {
+  // Optional: mark which file rules can match this integration's work.
+  string integration_id = 1;
+}
+
+message GetRoutingRulesResponse {
+  // Where the file rules live in Git: the central
+  // deploy/routing/rules.yaml until each repo has its own (P5.16).
+  string file = 1;
+  // The rules' version, as routing decisions record it.
+  string version = 2;
+  // The file's rules, in the order they are tried; the first match wins.
+  repeated RoutingRule rules = 3;
+  // What happens to work no rule matches; its name is "default".
+  RoutingRule default = 4;
+  // The rules Workbench applies on its own, in the order it applies them.
+  // They are not in the file and cannot be changed there.
+  repeated BuiltInRoutingRule built_in = 5;
+  // False when ingestion is off or has no rules: then the lists are empty.
+  bool configured = 6;
+}
+
+// One rule of the routing rules file.
+message RoutingRule {
+  string name = 1;
+  // Each field the rule matches on, in a fixed order (source, kind, state,
+  // label, component, pipeline, alertName, project). A value is a glob.
+  repeated RoutingMatch match = 2;
+  // route, ignore or, for the default only, unrouted.
+  string action = 3;
+  string bot = 4;
+  // As the file names it: a crew's slug or ID.
+  string crew = 5;
+  // With integration_id: the rule can match that integration's work (its
+  // source and, for GitLab, its project).
+  bool may_apply = 6;
+  // The bot the rule routes to, as the crew has it; unset for ignore and
+  // unrouted.
+  RoutingTarget target = 7;
+}
+
+message RoutingMatch {
+  string field = 1;
+  repeated string values = 2;
+}
+
+// What a rule's bot may do: the limits a person reading the rule needs.
+message RoutingTarget {
+  // False when the crew or the bot does not exist (yet): routing then
+  // leaves the item waiting with Create (P1.24).
+  bool found = 1;
+  string crew_id = 2;
+  string bot_id = 3;
+  string bot_display_name = 4;
+  // active, paused or draft.
+  string status = 5;
+  // suggest, draft or ready.
+  string autonomy = 6;
+  // It may hand each item on once (Triage).
+  bool handoff = 7;
+  // At most this many runs on one merge request (the CI watcher's fixes);
+  // 0 for no limit.
+  int32 max_runs_per_merge_request = 8;
+}
+
+// A rule Workbench applies itself, outside the file.
+message BuiltInRoutingRule {
+  // The rule name its routing decisions record (or their prefix).
+  string name = 1;
+  // What it does, in a sentence.
+  string summary = 2;
+  // Before the file's rules are tried, or after none matched.
+  bool before_file = 3;
+}
+
+message ReplayIntegrationItemsRequest {
+  string integration_id = 1;
+  // How many of its newest such items; 0 for 20, at most 50.
+  int32 limit = 2;
+  // 0 asks for the count only; otherwise it must equal the count.
+  int32 confirm_count = 3;
+}
+
+message ReplayIntegrationItemsResponse {
+  int32 count = 1;
+  // False for a count-only request: nothing changed.
+  bool applied = 2;
+  // Items routed again and waiting for a start slot.
+  int32 queued = 3;
+  // Items routed again to no bot (unrouted or ignored).
+  int32 done = 4;
+  repeated WorkItemProblem problems = 5;
 }
