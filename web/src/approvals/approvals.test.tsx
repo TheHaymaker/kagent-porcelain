@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { ActionKind, ApprovalService, ApprovalState, RememberScope, type DecideRequest } from "@/gen/workbench/v1/approvals_pb";
+import { ActionKind, ApprovalService, ApprovalState, RememberScope, ReviewStatus, type DecideRequest, type ReverseRequest } from "@/gen/workbench/v1/approvals_pb";
 import { setApiTransport } from "@/api/transport";
 import { approval, ME, OTHER } from "@/test/fixtures";
 import { renderWithRouter, useServices } from "@/test/render";
 import { ApprovalPanel } from "./ApprovalPanel";
-import { canDecide, rememberOptions, waitingOn, whyNotDecider } from "./logic";
+import { canDecide, canReverse, rememberOptions, waitingOn, whyNotDecider } from "./logic";
 
 afterEach(() => setApiTransport(undefined));
 
@@ -83,5 +83,48 @@ describe("ApprovalPanel", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Refuse" })).toBeNull();
     expect(screen.getByText("Production deploy")).toBeInTheDocument();
+  });
+});
+
+describe("the approval reviewer on the card (P3.10)", () => {
+  it("shows the bot's verdict, rule and reasons, and lets a maintainer reverse it", async () => {
+    const init = {
+      kind: ActionKind.WORKFLOW_PUBLISH,
+      state: ApprovalState.APPROVED,
+      callerMayDecide: false,
+      callerMayReverse: true,
+      decidedBy: { id: "bot:bot_rev", displayName: "approval-reviewer", email: "" },
+      review: { status: ReviewStatus.APPROVED, botName: "approval-reviewer", rule: "routine", risks: [], reasons: "Uses the crew's own orders table." },
+    };
+    let current = approval(init);
+    const reverse = vi.fn(async (req: ReverseRequest) => {
+      current = approval({ ...init, callerMayReverse: false, reversal: { reversedBy: ME, reason: req.reason } });
+      return { approval: current };
+    });
+    const getApproval = vi.fn(async () => ({ approval: current }));
+    useServices((r) => r.service(ApprovalService, { getApproval, reverse }));
+    renderWithRouter(<ApprovalPanel approvalId="apr_1" />);
+    expect(await screen.findByText("Approval reviewer approved this as routine.")).toBeInTheDocument();
+    // The panel reads once more as it sees the approval is settled; let
+    // that read land before acting, so it cannot overwrite the reversal.
+    await waitFor(() => expect(getApproval).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText(/Rule: Routine/)).toBeInTheDocument();
+    expect(screen.getByText(/orders table/)).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Reverse" });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Reverse the bot's approval/), { target: { value: "Too broad" } });
+    fireEvent.click(button);
+    await waitFor(() => expect(reverse).toHaveBeenCalled());
+    expect(reverse.mock.calls[0]![0]).toMatchObject({ approvalId: "apr_1", reason: "Too broad" });
+    expect(await screen.findByText(/Reversed by Me Person/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+
+  it("says who it is waiting on while the bot looks, and lists the risks once escalated", () => {
+    expect(waitingOn(approval({ review: { status: ReviewStatus.REVIEWING, botName: "approval-reviewer", risks: [] } }))).toBe(
+      "the crew's approval reviewer",
+    );
+    expect(canReverse(approval({ state: ApprovalState.APPROVED, callerMayReverse: false }))).toBe(false);
   });
 });

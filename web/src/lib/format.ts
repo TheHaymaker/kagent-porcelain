@@ -47,6 +47,9 @@ export const KIND_LABEL: Record<ActionKind, string> = {
   [ActionKind.LIBRARY_PUBLISH]: "Library publish",
   [ActionKind.BOT_CHANGE]: "Bot change",
   [ActionKind.WORKFLOW_CHANGE]: "Workflow change",
+  [ActionKind.DATA_SHARING]: "Data sharing",
+  [ActionKind.CONNECTOR_DEPLOY]: "Connector deploy",
+  [ActionKind.WORKFLOW_PUBLISH]: "Workflow publish",
 };
 
 export const KIND_TONE: Record<ActionKind, Tone> = {
@@ -59,6 +62,9 @@ export const KIND_TONE: Record<ActionKind, Tone> = {
   [ActionKind.LIBRARY_PUBLISH]: "warning",
   [ActionKind.BOT_CHANGE]: "danger",
   [ActionKind.WORKFLOW_CHANGE]: "warning",
+  [ActionKind.DATA_SHARING]: "warning",
+  [ActionKind.CONNECTOR_DEPLOY]: "warning",
+  [ActionKind.WORKFLOW_PUBLISH]: "warning",
 };
 
 export const APPROVAL_STATE_LABEL: Record<ApprovalState, string> = {
