@@ -68,7 +68,7 @@ func manifests(t *testing.T, file string) map[string]manifest {
 // Dependency maintainer reports only (P1.22: a factory crew's own
 // maintainer is the one that drafts), and the rest change no code, a maker's Concierge and
 // Analyst (P1.25) included. No seed starts at ready: a crew turns that on
-// for one bot.
+// for one bot. The Review panel's reviewers (P1.19) only read.
 var seedAutonomy = map[string]string{
 	"ci-watcher":            store.AutonomyDraft,
 	"mr-reviewer":           store.AutonomySuggest,
@@ -80,6 +80,8 @@ var seedAutonomy = map[string]string{
 	"approval-reviewer":     store.AutonomySuggest,
 	"concierge":             store.AutonomySuggest,
 	"analyst":               store.AutonomySuggest,
+	"review-panel":          store.AutonomySuggest,
+	"review-panel-oss":      store.AutonomySuggest,
 }
 
 // The seeds are valid bot records, and each bot's kagent template binds
@@ -245,6 +247,52 @@ func TestMRReviewerSeedHandsBack(t *testing.T) {
 	for _, want := range []string{"woken again", "same branch", "Never say checks passed"} {
 		if !strings.Contains(string(impl), want) {
 			t.Errorf("the Implementer's prompt does not say %q", want)
+		}
+	}
+}
+
+// The Review panel's two reviewers (P1.19) run on different model
+// families, read only (no tool that comments, approves or merges), report
+// through work_report, and no routing rule or heartbeat starts them.
+func TestReviewPanelSeedsAreTwoFamiliesThatOnlyRead(t *testing.T) {
+	models := map[string]string{}
+	for _, name := range []string{"review-panel", "review-panel-oss"} {
+		raw, err := os.ReadFile(filepath.Join(pack, "seeds", name+".bot.yaml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d, err := ParseDefinition(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		models[name] = d.Spec.Model
+		if len(d.Spec.Triggers) != 0 || d.Spec.Heartbeat != nil {
+			t.Errorf("%s: started by triggers %v or a heartbeat: the panel runs only on request", name, d.Spec.Triggers)
+		}
+		reports := false
+		for _, g := range d.Spec.ToolGrants {
+			for _, tool := range g.Tools {
+				reports = reports || tool == "work_report"
+				if slices.Contains(draftTools, tool) || slices.Contains(readyTools, tool) || strings.Contains(tool, "comment") ||
+					strings.Contains(tool, "approve") || strings.Contains(tool, "merge_request_ready") {
+					t.Errorf("%s: may change things with %s", name, tool)
+				}
+			}
+		}
+		if !reports {
+			t.Errorf("%s: cannot report its review with work_report", name)
+		}
+	}
+	if models["review-panel"] != "gemini-4-neon" || models["review-panel-oss"] != "gpt-oss-120b" {
+		t.Errorf("panel models %v, want gemini-4-neon and gpt-oss-120b", models)
+	}
+	prompt, err := os.ReadFile(filepath.Join(pack, "prompts", "review-panel.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"work_report", "findings", "Never comment on, approve, merge"} {
+		if !strings.Contains(string(prompt), want) {
+			t.Errorf("the Review panel's prompt does not say %q", want)
 		}
 	}
 }

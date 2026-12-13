@@ -21,6 +21,8 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	WorkItemService_ListWorkItems_FullMethodName          = "/workbench.v1.WorkItemService/ListWorkItems"
 	WorkItemService_GetWorkItem_FullMethodName            = "/workbench.v1.WorkItemService/GetWorkItem"
+	WorkItemService_GetReviewPanel_FullMethodName         = "/workbench.v1.WorkItemService/GetReviewPanel"
+	WorkItemService_AskReviewPanel_FullMethodName         = "/workbench.v1.WorkItemService/AskReviewPanel"
 	WorkItemService_ListRoutingDecisions_FullMethodName   = "/workbench.v1.WorkItemService/ListRoutingDecisions"
 	WorkItemService_ReplayWorkItem_FullMethodName         = "/workbench.v1.WorkItemService/ReplayWorkItem"
 	WorkItemService_StartWorkItem_FullMethodName          = "/workbench.v1.WorkItemService/StartWorkItem"
@@ -48,6 +50,15 @@ const (
 type WorkItemServiceClient interface {
 	ListWorkItems(ctx context.Context, in *ListWorkItemsRequest, opts ...grpc.CallOption) (*ListWorkItemsResponse, error)
 	GetWorkItem(ctx context.Context, in *GetWorkItemRequest, opts ...grpc.CallOption) (*GetWorkItemResponse, error)
+	// GetReviewPanel says whether the caller can ask the Review panel to
+	// review a merge request, on which bots and at what rough cost, and the
+	// panels asked for on it so far (P1.19).
+	GetReviewPanel(ctx context.Context, in *GetReviewPanelRequest, opts ...grpc.CallOption) (*GetReviewPanelResponse, error)
+	// AskReviewPanel starts the Review panel on a merge request: two reviews
+	// on different model families (and a check on a third, when the panel has
+	// one), then one comment on the merge request. Members of the item's
+	// crew only; the crew pays. It never approves or merges.
+	AskReviewPanel(ctx context.Context, in *AskReviewPanelRequest, opts ...grpc.CallOption) (*AskReviewPanelResponse, error)
 	ListRoutingDecisions(ctx context.Context, in *ListRoutingDecisionsRequest, opts ...grpc.CallOption) (*ListRoutingDecisionsResponse, error)
 	// ReplayWorkItem routes the item again under the current rules and starts
 	// its bot, whatever happened to it before. Platform engineers only.
@@ -115,6 +126,26 @@ func (c *workItemServiceClient) GetWorkItem(ctx context.Context, in *GetWorkItem
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetWorkItemResponse)
 	err := c.cc.Invoke(ctx, WorkItemService_GetWorkItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) GetReviewPanel(ctx context.Context, in *GetReviewPanelRequest, opts ...grpc.CallOption) (*GetReviewPanelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetReviewPanelResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_GetReviewPanel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workItemServiceClient) AskReviewPanel(ctx context.Context, in *AskReviewPanelRequest, opts ...grpc.CallOption) (*AskReviewPanelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AskReviewPanelResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_AskReviewPanel_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -245,6 +276,15 @@ func (c *workItemServiceClient) ReplayIntegrationItems(ctx context.Context, in *
 type WorkItemServiceServer interface {
 	ListWorkItems(context.Context, *ListWorkItemsRequest) (*ListWorkItemsResponse, error)
 	GetWorkItem(context.Context, *GetWorkItemRequest) (*GetWorkItemResponse, error)
+	// GetReviewPanel says whether the caller can ask the Review panel to
+	// review a merge request, on which bots and at what rough cost, and the
+	// panels asked for on it so far (P1.19).
+	GetReviewPanel(context.Context, *GetReviewPanelRequest) (*GetReviewPanelResponse, error)
+	// AskReviewPanel starts the Review panel on a merge request: two reviews
+	// on different model families (and a check on a third, when the panel has
+	// one), then one comment on the merge request. Members of the item's
+	// crew only; the crew pays. It never approves or merges.
+	AskReviewPanel(context.Context, *AskReviewPanelRequest) (*AskReviewPanelResponse, error)
 	ListRoutingDecisions(context.Context, *ListRoutingDecisionsRequest) (*ListRoutingDecisionsResponse, error)
 	// ReplayWorkItem routes the item again under the current rules and starts
 	// its bot, whatever happened to it before. Platform engineers only.
@@ -303,6 +343,12 @@ func (UnimplementedWorkItemServiceServer) ListWorkItems(context.Context, *ListWo
 }
 func (UnimplementedWorkItemServiceServer) GetWorkItem(context.Context, *GetWorkItemRequest) (*GetWorkItemResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetWorkItem not implemented")
+}
+func (UnimplementedWorkItemServiceServer) GetReviewPanel(context.Context, *GetReviewPanelRequest) (*GetReviewPanelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetReviewPanel not implemented")
+}
+func (UnimplementedWorkItemServiceServer) AskReviewPanel(context.Context, *AskReviewPanelRequest) (*AskReviewPanelResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AskReviewPanel not implemented")
 }
 func (UnimplementedWorkItemServiceServer) ListRoutingDecisions(context.Context, *ListRoutingDecisionsRequest) (*ListRoutingDecisionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRoutingDecisions not implemented")
@@ -390,6 +436,42 @@ func _WorkItemService_GetWorkItem_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkItemServiceServer).GetWorkItem(ctx, req.(*GetWorkItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_GetReviewPanel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReviewPanelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).GetReviewPanel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_GetReviewPanel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).GetReviewPanel(ctx, req.(*GetReviewPanelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkItemService_AskReviewPanel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AskReviewPanelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).AskReviewPanel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_AskReviewPanel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).AskReviewPanel(ctx, req.(*AskReviewPanelRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -606,6 +688,14 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetWorkItem",
 			Handler:    _WorkItemService_GetWorkItem_Handler,
+		},
+		{
+			MethodName: "GetReviewPanel",
+			Handler:    _WorkItemService_GetReviewPanel_Handler,
+		},
+		{
+			MethodName: "AskReviewPanel",
+			Handler:    _WorkItemService_AskReviewPanel_Handler,
 		},
 		{
 			MethodName: "ListRoutingDecisions",

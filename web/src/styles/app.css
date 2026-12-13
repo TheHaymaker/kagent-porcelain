@@ -1220,3 +1220,12 @@ dd .inbox-mr { margin: 0; }
 .secret-note { display: inline-flex; align-items: center; gap: 6px; }
 .made-connectors { margin-top: var(--space-6); }
 .connector-panel .table-scroll { overflow-x: auto; }
+
+/* The Review panel's posted comment, as it reads on the merge request (P1.19). */
+.panel-comment {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+  max-height: 24rem;
+  overflow: auto;
+  margin: 0.5rem 0 0;
+}

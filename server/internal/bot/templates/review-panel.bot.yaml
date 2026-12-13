@@ -1,0 +1,31 @@
+# Workbench bot record for one reviewer of the Review panel (P1.19), on
+# Gemini 4 Neon. The panel runs only when someone in the crew asks for it
+# on a merge request ("Ask the Review panel" in Workbench, or a
+# /review-panel comment): no routing rule sends work here. Workbench gives
+# the same merge request to each panel reviewer as a task of one goal; each
+# reviews it alone and reports its findings with work_report, and Workbench
+# posts one comment with the findings of all of them. It reads only: it
+# never comments, approves or merges. The crew needs both review-panel and
+# review-panel-oss, so the two reviews come from different model families.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: review-panel
+  displayName: Review panel (Gemini)
+spec:
+  goal: >-
+    When a crew member asks, review one merge request independently of the
+    other panel reviewer and report each finding with the file, line and
+    evidence from the diff. Read only; never comment, approve, merge or
+    deploy.
+  agent: crew-pilot/review-panel
+  model: gemini-4-neon
+  autonomy: suggest
+  milestones:
+    - {id: reported, title: Every panel review reported with work_report}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [work_report, memory_recall, bot_request_change]
+    - server: gitlab-mcp
+      tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_merge_request, gitlab_get_pipeline_status]
