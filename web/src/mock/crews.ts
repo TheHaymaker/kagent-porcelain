@@ -69,7 +69,7 @@ export const CREW_TEMPLATES = [
     name: "factory",
     title: "Software factory",
     description:
-      "Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer reports.",
+      "Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer drafts dependency updates on the linked project.",
     bots: ["triage", "implementer", "docs-writer", "mr-reviewer", "ci-watcher", "dependency-maintainer"],
     ifAlertSource: ["oncall-investigator"],
     defaultBot: "triage",

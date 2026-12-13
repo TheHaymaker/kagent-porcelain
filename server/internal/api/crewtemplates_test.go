@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc/codes"
@@ -143,8 +144,22 @@ func TestApplySoftwareFactoryPreset(t *testing.T) {
 			t.Errorf("the crew's own implementer changed: %+v", b)
 		}
 	}
-	if level["docs-writer"] != store.AutonomySuggest || level["ci-watcher"] != store.AutonomyDraft || level["dependency-maintainer"] != store.AutonomySuggest {
+	// The factory's maintainer is the crew's own (P1.22): draft, with the
+	// tools to open a draft merge request on the crew's linked repositories.
+	if level["docs-writer"] != store.AutonomySuggest || level["ci-watcher"] != store.AutonomyDraft || level["dependency-maintainer"] != store.AutonomyDraft {
 		t.Fatalf("dial %v", level)
+	}
+	for _, b := range bots {
+		if b.Name != "dependency-maintainer" {
+			continue
+		}
+		drafts := slices.ContainsFunc(b.ToolGrants, func(g store.ToolGrant) bool {
+			return g.Server == "gitlab-mcp" && slices.Contains(g.Tools, "gitlab_create_branch") && slices.Contains(g.Tools, "gitlab_commit_files") &&
+				slices.Contains(g.Tools, "gitlab_create_draft_merge_request")
+		})
+		if !drafts || !strings.Contains(b.Goal, autocreate.LinkedReposNote) || strings.Contains(b.Goal, autocreate.ReportOnlyNote) {
+			t.Errorf("the factory's maintainer: %v %q", b.ToolGrants, b.Goal)
+		}
 	}
 	if got, _ := w.s.GetIntegration(ctx, gitlab.ID); got.DefaultBot != "triage" {
 		t.Fatalf("gitlab default %q", got.DefaultBot)

@@ -136,7 +136,7 @@ func (s *Service) myWorkBots(ctx context.Context, a crew.Actor, owner bot.Person
 		return out, err
 	}
 	for _, b := range missing {
-		def, dropped := s.definition(b.Name, ceiling, b.Autonomy)
+		def, dropped := s.presetDefinition(b, ceiling)
 		var made store.Bot
 		if fresh {
 			made, err = s.Bots.Create(ctx, owner, c.ID, def)

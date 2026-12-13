@@ -72,7 +72,7 @@ templates:
   # draft for the bots that change code and suggest for the Docs writer.
   - name: factory
     title: Software factory
-    description: Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer reports.
+    description: Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer drafts dependency updates on the linked project.
     defaultBot: triage
     bots:
       - name: triage
@@ -83,8 +83,10 @@ templates:
       - name: mr-reviewer
       - name: ci-watcher
         autonomy: draft
-      # Made report-only, as everywhere Workbench creates it.
+      # The crew's own maintainer (P1.22): draft, on the repositories
+      # linked to the crew. Everywhere else the maintainer is report-only.
       - name: dependency-maintainer
-        autonomy: suggest
+        autonomy: draft
+        linkedRepos: true
       - name: oncall-investigator
         ifAlertSource: true

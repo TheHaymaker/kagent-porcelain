@@ -261,8 +261,68 @@ func (s *Service) definition(name, ceiling, level string) (bot.Definition, []str
 	return d, dropped
 }
 
+// presetDefinition is definition for a preset's bot. A bot the preset marks
+// linkedRepos is the crew's own maintainer of its linked repositories
+// (P1.22): it drafts when the crew's ceiling and the preset's level allow
+// draft, and is report-only like any other maintainer when they do not.
+func (s *Service) presetDefinition(b DefaultBot, ceiling string) (bot.Definition, []string) {
+	d, dropped := s.definition(b.Name, ceiling, b.Autonomy)
+	if !b.LinkedRepos {
+		return d, dropped
+	}
+	draft := store.AutonomyRank(store.AutonomyDraft)
+	if store.AutonomyRank(cmp.Or(ceiling, bot.CrewDefaultAutonomy)) < draft || store.AutonomyRank(cmp.Or(b.Autonomy, store.AutonomyDraft)) < draft {
+		return d, dropped
+	}
+	tmpl, _ := bot.Template(b.Name)
+	return LinkedRepos(tmpl), nil
+}
+
+// LinkedReposTools are the GitLab tools a crew's own maintainer drafts with.
+var LinkedReposTools = []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_create_draft_merge_request"}
+
+// LinkedReposNote ends the goal and is the scope of the schedule prompts of
+// a crew's own maintainer. Which repositories it may write to is its
+// instructions; that the shared maintainer cannot write at all is its tools.
+const LinkedReposNote = "Scope: only the repositories linked to this crew. One draft merge request per repository. Never open a branch or a merge request on an app a maker made in Workbench: those are reported, not changed."
+
+// LinkedRepos makes the maintainer template a crew's own maintainer of its
+// linked repositories (P1.22): draft, with the tools to open a branch,
+// commit and open a draft merge request, and a goal and schedule prompts
+// scoped to the crew's linked repositories. The template itself is
+// report-only, which is what every other maintainer stays.
+func LinkedRepos(d bot.Definition) bot.Definition {
+	d.Spec.Autonomy = store.AutonomyDraft
+	grants := make([]store.ToolGrant, 0, len(d.Spec.ToolGrants)+1)
+	seen := false
+	for _, g := range d.Spec.ToolGrants {
+		g.Tools = slices.Clone(g.Tools)
+		if g.Server == "gitlab-mcp" {
+			seen = true
+			for _, t := range LinkedReposTools {
+				if !slices.Contains(g.Tools, t) {
+					g.Tools = append(g.Tools, t)
+				}
+			}
+		}
+		grants = append(grants, g)
+	}
+	if !seen {
+		grants = append(grants, store.ToolGrant{Server: "gitlab-mcp", Tools: slices.Clone(LinkedReposTools)})
+	}
+	d.Spec.ToolGrants = grants
+	d.Spec.Goal = "Keep this crew's linked repositories on supported, patched dependencies: weekly, one draft merge request per repository, checks run, through the usual review. Never merge or deploy. " + LinkedReposNote
+	schedules := slices.Clone(d.Spec.Schedules)
+	for i := range schedules {
+		schedules[i].Prompt = "Weekly dependency run. " + LinkedReposNote
+	}
+	d.Spec.Schedules = schedules
+	return d
+}
+
 // ReportOnlyBots are the bots Create makes report-only: the Dependency
-// maintainer (P1.25).
+// maintainer (P1.25). Its template is report-only too (P1.22), so this
+// holds whatever the template becomes.
 var ReportOnlyBots = []string{"dependency-maintainer"}
 
 // ReportOnlyNote ends a report-only bot's goal and schedule prompts. Its
