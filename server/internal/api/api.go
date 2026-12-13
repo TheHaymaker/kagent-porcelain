@@ -69,6 +69,7 @@ type Server struct {
 	wb.UnimplementedReadinessServiceServer
 	wb.UnimplementedPreferenceServiceServer
 	wb.UnimplementedSearchServiceServer
+	wb.UnimplementedFleetGraphServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -139,6 +140,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterReadinessServiceServer(r, s)
 	wb.RegisterPreferenceServiceServer(r, s)
 	wb.RegisterSearchServiceServer(r, s)
+	wb.RegisterFleetGraphServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -150,7 +152,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
-		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc} {
+		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}
