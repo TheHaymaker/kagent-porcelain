@@ -1,5 +1,6 @@
-# The crew bots, for one crew's namespace: the first bots (ADR 0010) and the
-# software factory's Triage, Implementer and Docs writer (ADR 0021). Triage
+# The crew bots, for one crew's namespace: the first bots (ADR 0010), the
+# software factory's Triage, Implementer and Docs writer (ADR 0021), and a
+# maker's Concierge and Analyst (P1.25, the "My work" crew). Triage
 # replaced the ticket triager.
 #
 # deploy/gcp/up.sh bots (and builder) applies it to every active crew's
@@ -17,13 +18,14 @@
 # The phase applies a bot only where the namespace holds what it names: the
 # ModelConfig workbench-gemini, the Harness kagent-default and the
 # RemoteMCPServers its template binds (workbench-api, gitlab-mcp, build-mcp,
-# cloudrun-mcp, jira-mcp); otherwise it says what is missing and goes on.
+# cloudrun-mcp, jira-mcp, bigquery-mcp); otherwise it says what is missing
+# and goes on.
 # The server writes all of them. workbench-gemini (crews.liteLLM.agentModel)
 # calls the model gateway with the crew's key, so the bots' calls are
 # metered and stop at the crew's budget (ADR 0019, phase 0). The Harness,
 # the WorkerPool it runs on and the RemoteMCPServers are copies of kagent's
-# namespace's (crews.botPrerequisites, P1.18); cloudrun-mcp and jira-mcp only
-# where kagent's namespace has them.
+# namespace's (crews.botPrerequisites, P1.18); cloudrun-mcp, jira-mcp and
+# bigquery-mcp only where kagent's namespace has them.
 #
 # The server applies the same objects itself (P1.29), from a copy of this
 # pack (server/internal/bot/pack), when a bot is created, changed, paused,
@@ -58,6 +60,8 @@ configMapGenerator:
       - implementer.md=prompts/implementer.md
       - docs-writer.md=prompts/docs-writer.md
       - approval-reviewer.md=prompts/approval-reviewer.md
+      - concierge.md=prompts/concierge.md
+      - analyst.md=prompts/analyst.md
     options:
       # systemPromptFrom names the ConfigMap literally.
       disableNameSuffixHash: true

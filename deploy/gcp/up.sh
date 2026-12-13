@@ -1062,7 +1062,7 @@ W
   # Full chat in Teams (ADR 0015), at /bot/teams/messages on the public host.
   messaging:
     bindAddress: ":8091"
-    defaultAgent: $NAMESPACE/workbench-builder
+    defaultAgent: $NAMESPACE/workbench-concierge
     streamInterval: 3s
     teams:
       appId: $TEAMS_BOT_APP_ID
@@ -1759,7 +1759,7 @@ W
     backendConfig: {securityPolicy: workbench-allowlist}
   runtimeConfig:
     apiBaseUrl: /api
-    defaultAgent: $NAMESPACE/workbench-builder
+    defaultAgent: $NAMESPACE/workbench-concierge
 $(if [[ -n ${WORKBENCH_GOOGLE_CLIENT_ID:-} ]]; then
   printf '    authProvider: google\n    googleClientId: %s\n' "$WORKBENCH_GOOGLE_CLIENT_ID"
 else
@@ -2397,7 +2397,7 @@ phase_builder() {
   apply_analyst
   apply_concierge
   load_exposure
-  [[ -n $EXPOSED ]] && echo "The builder is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run)."
+  [[ -n $EXPOSED ]] && echo "The Concierge is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run); it hands goals' tasks to the builder."
   # The crews' bots need the same model, harness and tool servers.
   apply_bot_pack
 }
@@ -2497,7 +2497,7 @@ PY
     rm -f "$STATE/analyst-dataset.json"
     echo "  reads $PROJECT_ID:$ds"
   done
-  [[ -n ${ANALYST_DATASETS//[ ,]/} ]] || echo "  ANALYST_DATASETS is not set: the Analyst reads public datasets only"
+  [[ -n ${datasets[*]:-} ]] || echo "  ANALYST_DATASETS is not set: the Analyst reads public datasets only"
   kubectl create namespace workbench-tools --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   NAMESPACE=$NAMESPACE REGISTRY=$REGISTRY TAG=$TAG PROJECT_ID=$PROJECT_ID BQ_LOCATION=$location ANALYST_SA=$ANALYST_GSA \
     BQ_MAX_BYTES_BILLED=${ANALYST_MAX_BYTES_BILLED:-1073741824} \

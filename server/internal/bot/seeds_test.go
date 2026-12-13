@@ -64,8 +64,9 @@ func manifests(t *testing.T, file string) map[string]manifest {
 
 // The bots in the pack and their autonomy (ADR 0021, decision 5): the
 // Implementer, CI watcher and Dependency maintainer open drafts, the Docs
-// writer suggests, and the rest change no code. No seed starts at ready:
-// a crew turns that on for one bot.
+// writer suggests, and the rest change no code, a maker's Concierge and
+// Analyst (P1.25) included. No seed starts at ready: a crew turns that on
+// for one bot.
 var seedAutonomy = map[string]string{
 	"ci-watcher":            store.AutonomyDraft,
 	"mr-reviewer":           store.AutonomySuggest,
@@ -75,6 +76,8 @@ var seedAutonomy = map[string]string{
 	"implementer":           store.AutonomyDraft,
 	"docs-writer":           store.AutonomySuggest,
 	"approval-reviewer":     store.AutonomySuggest,
+	"concierge":             store.AutonomySuggest,
+	"analyst":               store.AutonomySuggest,
 }
 
 // The seeds are valid bot records, and each bot's kagent template binds

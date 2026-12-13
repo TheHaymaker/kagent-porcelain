@@ -1,0 +1,27 @@
+# Workbench bot record for the Analyst as a crew bot (P1.25): a maker's
+# "My work" crew answers questions about data with it, as the platform
+# Analyst does (deploy/agents/analyst-gemini.*, P3.1), but in the crew's
+# namespace, on the crew's budget. Read-only: bigquery-mcp's create and
+# delete tools are never granted, and its identity can only read. Import
+# with BotService.ImportBot; it arrives as a draft owned by whoever
+# imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: analyst
+  displayName: Analyst
+spec:
+  goal: >-
+    Answer questions about company data with read-only BigQuery queries,
+    shown as table and chart cards with a caption saying where the figures
+    came from. Never change data, ask for access, merge or deploy.
+  agent: crew-pilot/analyst
+  autonomy: suggest
+  milestones:
+    - {id: answered, title: Every report question answered from a query or told why not}
+  memoryScope: crew
+  toolGrants:
+    - server: bigquery-mcp
+      tools: [bigquery_list_datasets, bigquery_list_tables, bigquery_get_schema, bigquery_dry_run_query, bigquery_run_query]
+    - server: workbench-api
+      tools: [workbench_get_requester, workbench_show, work_report, memory_recall, lesson_propose, bot_request_change, bot_milestone]

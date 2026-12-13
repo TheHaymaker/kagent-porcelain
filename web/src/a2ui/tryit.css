@@ -1,0 +1,11 @@
+/* The "Try it" card (P2.10). */
+.a2-tryit {
+  display: grid; gap: var(--space-3);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm);
+}
+.a2-tryit-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.a2-tryit-title { font-size: var(--text-md); overflow-wrap: anywhere; }
+.a2-tryit-steps { display: grid; gap: var(--space-1); }
+.a2-tryit-steps ol { display: grid; gap: 6px; padding-left: var(--space-5); font-size: var(--text-sm); }
+.a2-tryit-steps li { overflow-wrap: anywhere; }
+.a2-tryit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
