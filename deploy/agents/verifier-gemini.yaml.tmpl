@@ -1,0 +1,51 @@
+# The Workbench Verifier (requirement 31, ADR 0016) on Gemini, for the GKE
+# test cluster. Rendered by deploy/gcp/up.sh (apply_verifier): ${NAMESPACE}.
+#
+# agents/verifier.yaml is the same agent for the Claude-harness pack. This
+# one runs on kagent's default harness with the workbench-gemini ModelConfig,
+# which up.sh model routes through the model gateway, so its calls are
+# metered on the platform agents' key. Its prompt is agents/prompts/verifier.md,
+# in the builder's prompt ConfigMap.
+#
+# It is its own Agent, not a helper of the builder: the work ledger runs each
+# phase check as a separate task Session, and Workbench starts the Verifier's
+# with the task_id, the project, the phase and the test version's URL in the
+# first message (work.phaseAgents.verifier).
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-verifier
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Uses an app's deployed test version in a browser, following the current
+    phase's "You can try" steps from PLAN.md, and reports pass or fail per
+    step with screenshots as evidence. Changes nothing.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-builder-prompt
+    key: verifier.md
+  tools:
+    # The browser: test versions only, IAP passed as wb-verifier. Not gated:
+    # it changes nothing outside the requester's own test version, and a
+    # pause per click would make verification unusable.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: browser-mcp}
+    # PLAN.md only. The default harness enforces this selection, so the
+    # Verifier has no GitLab write tools at all.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_get_file]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-verifier
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-verifier}
+  harnessRef: {name: kagent-default}

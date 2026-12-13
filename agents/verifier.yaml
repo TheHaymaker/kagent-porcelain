@@ -9,6 +9,10 @@
 # ledger runs each check as a separate task Session anyway. Workbench starts a
 # Session of this Agent with the task_id, the project, the phase and the
 # preview URL in the first message.
+#
+# This is the Claude-harness pack. The GKE test cluster runs the same agent on
+# the default harness and the gateway ModelConfig, from
+# deploy/agents/verifier-gemini.yaml.tmpl (up.sh builder).
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
