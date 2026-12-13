@@ -1,0 +1,81 @@
+/**
+ * The preview card (P2.20): a small live thumbnail of an app's preview or
+ * production site, with a link to open it. The address, version and when it
+ * changed come from the AppService by appId; the agent only names the app, so
+ * it cannot point the thumbnail at another site.
+ */
+import { Link as RouterLink } from "react-router";
+import { ExternalLink } from "lucide-react";
+import { api } from "@/api/clients";
+import { useRpc } from "@/api/useRpc";
+import { EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { APP_STATUS_LABEL, APP_STATUS_TONE, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { Badge } from "@/ui/Badge";
+import { ErrorBanner, Skeleton } from "@/ui/States";
+import "./preview.css";
+
+export type PreviewEnvironment = "preview" | "production";
+
+export function PreviewCardView({ appId, environment, title }: { appId: string; environment: PreviewEnvironment; title: string }) {
+  const rpc = useRpc(async (signal) => (await api.apps.getApp({ id: appId }, { signal })).app, [appId], { pollMs: 15000 });
+  const app = rpc.data;
+  const want = environment === "production" ? EnvironmentName.PRODUCTION : EnvironmentName.PREVIEW;
+  const env = app?.environments.find((e) => e.name === want);
+  const url = safeHttpsUrl(env?.url);
+  const name = app?.name || title || appId;
+  const where = environment === "production" ? "Production" : "Preview";
+
+  if (!app) {
+    if (rpc.error) return <ErrorBanner message={`Couldn't load the ${where.toLowerCase()} of ${title || "this app"}. ${rpc.error}`} onRetry={rpc.reload} />;
+    return (
+      <div className="a2-preview" aria-busy>
+        <Skeleton lines={3} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="a2-preview">
+      <div className="a2-preview-frame">
+        {url ? (
+          <iframe
+            src={url}
+            title={`${where} of ${name}`}
+            sandbox="allow-scripts allow-same-origin"
+            referrerPolicy="no-referrer"
+            loading="lazy"
+            tabIndex={-1}
+            aria-hidden
+          />
+        ) : (
+          <p className="a2-preview-empty muted small">
+            {environment === "production" ? "Not live yet." : "No preview yet. It shows here once the app is deployed."}
+          </p>
+        )}
+      </div>
+      <div className="a2-preview-body">
+        <div className="a2-preview-head">
+          <RouterLink to={`/apps/${encodeURIComponent(appId)}`} className="a2-preview-name">
+            {name}
+          </RouterLink>
+          <Badge tone={environment === "production" ? "warning" : "info"}>{where}</Badge>
+          <Badge tone={APP_STATUS_TONE[app.status]}>{APP_STATUS_LABEL[app.status]}</Badge>
+        </div>
+        {env && (env.revision || env.updatedAt) && (
+          <p className="muted small">
+            {env.revision && <>Version {env.revision}</>}
+            {env.revision && env.updatedAt && " · "}
+            {env.updatedAt && <>updated {relativeTime(env.updatedAt)}</>}
+          </p>
+        )}
+        {url && (
+          <a className="btn btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer">
+            <span>Open {where.toLowerCase()}</span>
+            <ExternalLink size={14} aria-hidden />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}

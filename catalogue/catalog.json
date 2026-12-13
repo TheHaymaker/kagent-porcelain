@@ -141,6 +141,15 @@
       },
       "required": ["appId"]
     },
+    "PreviewCard": {
+      "description": "A small live thumbnail of an app's preview (or production) site, with a link to open it. The address, version and when it last changed come from the AppService by appId, never from the agent, so an agent cannot point the thumbnail at another site.",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1 },
+        "environment": { "$ref": "#/$defs/Environment" },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["appId"]
+    },
     "GoalCard": {
       "description": "Points at a goal on the work board. Its steps, status, whether its crew is ready, and the Start button come from the WorkService and ReadinessService, never from the agent. Start is the person's confirmation: one click starts the goal's ready tasks.",
       "properties": {

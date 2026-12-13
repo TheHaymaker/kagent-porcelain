@@ -2,7 +2,7 @@
  * Our renderer for the Workbench A2UI catalogue (v0.9.1). It draws exactly the
  * catalogue's components; anything else becomes a quiet fallback. Every string
  * is rendered as text, links must be https, and domain components
- * (ApprovalCard, AppCard, GoalCard) read their truth from the server, never the agent.
+ * (ApprovalCard, AppCard, PreviewCard, GoalCard) read their truth from the server, never the agent.
  * Table and Chart live in DataViews.tsx.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -20,6 +20,7 @@ import { Meter } from "@/ui/Meter";
 import { ChartView, readColumns, readRows, readSeries, TableView } from "./DataViews";
 import { GoalCardView } from "./GoalCard";
 import { Markdown } from "./markdown";
+import { PreviewCardView } from "./PreviewCard";
 import { getAt } from "./pointer";
 import type { SurfaceStore } from "./store";
 import type { A2uiComponent, SurfaceState } from "./types";
@@ -36,6 +37,7 @@ export const CATALOG_COMPONENTS = [
   "Progress",
   "DeployPreview",
   "AppCard",
+  "PreviewCard",
   "CostSummary",
   "GoalCard",
   "Table",
@@ -198,6 +200,15 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
     case "AppCard":
       if (typeof c.appId !== "string" || c.appId === "") return <Fallback reason="An app card is missing its app." />;
       return <AppCardView appId={c.appId} name={resolveString(c.name, dm)} description={resolveString(c.description, dm)} />;
+    case "PreviewCard":
+      if (typeof c.appId !== "string" || !c.appId) return <Fallback reason="A preview card is missing its app." />;
+      return (
+        <PreviewCardView
+          appId={c.appId}
+          environment={c.environment === "production" ? "production" : "preview"}
+          title={resolveString(c.title, dm)}
+        />
+      );
     case "CostSummary":
       return <CostSummaryView component={c} />;
     case "GoalCard":
