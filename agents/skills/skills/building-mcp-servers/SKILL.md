@@ -21,9 +21,14 @@ For each thing they want agents to do, you need:
 | Read or change | Assume read. Ask only if they used a word like add, update, send or delete: "Should it be able to change things there, or only look?" |
 | The system | "Which system is this, and who looks after it?" |
 
-Ask in one round, at most four questions. Do not ask about APIs, endpoints
-or tokens: find the API from the system's documentation, and get access
-through its owner (step 3).
+Ask in one round, at most four questions. Never ask for a token (step 3).
+
+You also need the system's API: its base address and, for each action, the
+request to make and an example of the answer. Read the system's
+documentation if you can open it. If you cannot, ask for exactly those
+things, and say the system's owner is the person who has them. Never guess
+an address, a path or the shape of an answer: a connector built on a guess
+passes its own tests and fails on the real system.
 
 Write the list back before building: "It will be able to: search orders by
 customer; get one order. It will not be able to change anything."
@@ -119,18 +124,20 @@ the test.
 
 ## 6. Test every tool
 
-Change the fake in `tests/conftest.py` to answer like the real system
-(copy the shape of its answers from its documentation, with made-up
-values), then for each tool test:
+Two test files change with the tools: the fake of the other system in
+`tests/conftest.py` and the tool tests in `tests/test_tools.py`. Make the
+fake answer like the real system (copy the shape of its answers from its
+documentation, with made-up values), then for each tool test:
 
 1. the normal answer, including that only the summary fields come back;
 2. a bad argument is refused before anything is sent;
 3. what the caller sees when the other system says not found or fails.
 
 For a write tool, also test that it is absent by default and works when
-writes are on. Run the checks (`make lint test`) after every tool. Keep the
-scaffold's own tests for `app/upstream.py`, `app/connector.py` and the
-server: they prove the guard rails still hold.
+writes are on. Run the checks (`make lint test`) after every tool. Leave
+the other test files as they are: they check the server, the read-only
+default, `connector.yaml` and `app/upstream.py` for any set of tools, and
+prove the guard rails still hold.
 
 ## 7. Hand over
 
