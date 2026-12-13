@@ -40,6 +40,17 @@ spec:
           - work_board
           - memory_recall
           - lesson_propose
+    # Report questions go to the Analyst in the same conversation
+    # (transfer_to_agent), so its table and chart cards appear in the
+    # person's chat. A Shared subagent (ADR 0006): kagent compiles it into
+    # the Concierge's runtime with only its own tools.
+    - subAgent:
+        name: analyst
+        description: >-
+          Answers a question about company data with read-only BigQuery
+          queries, shown as table and chart cards. Use for figures, counts,
+          trends and lists from data, asked for now.
+        templateRef: {name: workbench-analyst}
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent
