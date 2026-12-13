@@ -241,6 +241,26 @@ spec:
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
 metadata:
+  name: approval-reviewer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: approval-reviewer}
+spec:
+  description: >-
+    P3.10's approval reviewer. Reviews the crew's data sharing, connector
+    deploy and workflow publish requests first: approves the routine ones
+    and sends risky ones to a crew maintainer. It holds no tool that
+    changes code, access or data, and never decides production deploys,
+    IAM, deletions, merges or bot changes.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: approval-reviewer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [approval_review_get, approval_review_decide, memory_recall, bot_milestone]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
   name: concierge
   namespace: crew-pilot
   labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: concierge}
