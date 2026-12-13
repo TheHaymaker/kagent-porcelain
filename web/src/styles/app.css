@@ -1161,3 +1161,7 @@ dd .inbox-mr { margin: 0; }
   border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted);
   font-size: var(--text-xs); font-weight: 600; white-space: nowrap;
 }
+
+/* An app's Inbox tab (P5.2). */
+.app-inbox-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.app-inbox .inbox-item { grid-template-columns: 0 minmax(0, 1fr) auto; padding-left: 0; padding-right: 0; }

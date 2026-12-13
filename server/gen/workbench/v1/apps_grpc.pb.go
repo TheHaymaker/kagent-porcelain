@@ -28,6 +28,7 @@ const (
 	AppService_LinkApp_FullMethodName          = "/workbench.v1.AppService/LinkApp"
 	AppService_GetAppRouting_FullMethodName    = "/workbench.v1.AppService/GetAppRouting"
 	AppService_SyncAppRouting_FullMethodName   = "/workbench.v1.AppService/SyncAppRouting"
+	AppService_ListAppWorkItems_FullMethodName = "/workbench.v1.AppService/ListAppWorkItems"
 )
 
 // AppServiceClient is the client API for AppService service.
@@ -61,6 +62,10 @@ type AppServiceClient interface {
 	// waiting for the next periodic read. For the app's crew and platform
 	// engineers.
 	SyncAppRouting(ctx context.Context, in *SyncAppRoutingRequest, opts ...grpc.CallOption) (*SyncAppRoutingResponse, error)
+	// ListAppWorkItems is an app's Inbox: the work items its integrations
+	// brought in, newest first. Scoped like ListWorkItems, so a person sees
+	// only the items of crews they belong to.
+	ListAppWorkItems(ctx context.Context, in *ListAppWorkItemsRequest, opts ...grpc.CallOption) (*ListAppWorkItemsResponse, error)
 }
 
 type appServiceClient struct {
@@ -161,6 +166,16 @@ func (c *appServiceClient) SyncAppRouting(ctx context.Context, in *SyncAppRoutin
 	return out, nil
 }
 
+func (c *appServiceClient) ListAppWorkItems(ctx context.Context, in *ListAppWorkItemsRequest, opts ...grpc.CallOption) (*ListAppWorkItemsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppWorkItemsResponse)
+	err := c.cc.Invoke(ctx, AppService_ListAppWorkItems_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AppServiceServer is the server API for AppService service.
 // All implementations must embed UnimplementedAppServiceServer
 // for forward compatibility.
@@ -192,6 +207,10 @@ type AppServiceServer interface {
 	// waiting for the next periodic read. For the app's crew and platform
 	// engineers.
 	SyncAppRouting(context.Context, *SyncAppRoutingRequest) (*SyncAppRoutingResponse, error)
+	// ListAppWorkItems is an app's Inbox: the work items its integrations
+	// brought in, newest first. Scoped like ListWorkItems, so a person sees
+	// only the items of crews they belong to.
+	ListAppWorkItems(context.Context, *ListAppWorkItemsRequest) (*ListAppWorkItemsResponse, error)
 	mustEmbedUnimplementedAppServiceServer()
 }
 
@@ -228,6 +247,9 @@ func (UnimplementedAppServiceServer) GetAppRouting(context.Context, *GetAppRouti
 }
 func (UnimplementedAppServiceServer) SyncAppRouting(context.Context, *SyncAppRoutingRequest) (*SyncAppRoutingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SyncAppRouting not implemented")
+}
+func (UnimplementedAppServiceServer) ListAppWorkItems(context.Context, *ListAppWorkItemsRequest) (*ListAppWorkItemsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAppWorkItems not implemented")
 }
 func (UnimplementedAppServiceServer) mustEmbedUnimplementedAppServiceServer() {}
 func (UnimplementedAppServiceServer) testEmbeddedByValue()                    {}
@@ -412,6 +434,24 @@ func _AppService_SyncAppRouting_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AppService_ListAppWorkItems_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppWorkItemsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).ListAppWorkItems(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_ListAppWorkItems_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).ListAppWorkItems(ctx, req.(*ListAppWorkItemsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AppService_ServiceDesc is the grpc.ServiceDesc for AppService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -454,6 +494,10 @@ var AppService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SyncAppRouting",
 			Handler:    _AppService_SyncAppRouting_Handler,
+		},
+		{
+			MethodName: "ListAppWorkItems",
+			Handler:    _AppService_ListAppWorkItems_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

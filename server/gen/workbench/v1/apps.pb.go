@@ -1675,11 +1675,124 @@ func (x *SyncAppRoutingResponse) GetRouting() *AppRouting {
 	return nil
 }
 
+type ListAppWorkItemsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	AppId string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	// A work item status to keep, such as "waiting"; empty keeps all.
+	Status        string       `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Page          *PageRequest `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppWorkItemsRequest) Reset() {
+	*x = ListAppWorkItemsRequest{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppWorkItemsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppWorkItemsRequest) ProtoMessage() {}
+
+func (x *ListAppWorkItemsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppWorkItemsRequest.ProtoReflect.Descriptor instead.
+func (*ListAppWorkItemsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListAppWorkItemsRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+func (x *ListAppWorkItemsRequest) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ListAppWorkItemsRequest) GetPage() *PageRequest {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+type ListAppWorkItemsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Items         []*WorkItem            `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	Page          *PageResponse          `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppWorkItemsResponse) Reset() {
+	*x = ListAppWorkItemsResponse{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppWorkItemsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppWorkItemsResponse) ProtoMessage() {}
+
+func (x *ListAppWorkItemsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppWorkItemsResponse.ProtoReflect.Descriptor instead.
+func (*ListAppWorkItemsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListAppWorkItemsResponse) GetItems() []*WorkItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListAppWorkItemsResponse) GetPage() *PageResponse {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 var File_workbench_v1_apps_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\n" +
-	"\x17workbench/v1/apps.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xbf\x01\n" +
+	"\x17workbench/v1/apps.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\x1a\x19workbench/v1/ingest.proto\"\xbf\x01\n" +
 	"\vEnvironment\x121\n" +
 	"\x04name\x18\x01 \x01(\x0e2\x1d.workbench.v1.EnvironmentNameR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x1a\n" +
@@ -1798,7 +1911,14 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\x15SyncAppRoutingRequest\x12\x15\n" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\"L\n" +
 	"\x16SyncAppRoutingResponse\x122\n" +
-	"\arouting\x18\x01 \x01(\v2\x18.workbench.v1.AppRoutingR\arouting*T\n" +
+	"\arouting\x18\x01 \x01(\v2\x18.workbench.v1.AppRoutingR\arouting\"w\n" +
+	"\x17ListAppWorkItemsRequest\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12-\n" +
+	"\x04page\x18\x03 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"x\n" +
+	"\x18ListAppWorkItemsResponse\x12,\n" +
+	"\x05items\x18\x01 \x03(\v2\x16.workbench.v1.WorkItemR\x05items\x12.\n" +
+	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page*T\n" +
 	"\tAppOrigin\x12\x1a\n" +
 	"\x16APP_ORIGIN_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10APP_ORIGIN_BUILT\x10\x01\x12\x15\n" +
@@ -1813,7 +1933,7 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\x0fEnvironmentName\x12 \n" +
 	"\x1cENVIRONMENT_NAME_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ENVIRONMENT_NAME_PREVIEW\x10\x01\x12\x1f\n" +
-	"\x1bENVIRONMENT_NAME_PRODUCTION\x10\x022\xfd\x05\n" +
+	"\x1bENVIRONMENT_NAME_PRODUCTION\x10\x022\xe0\x06\n" +
 	"\n" +
 	"AppService\x12I\n" +
 	"\bListApps\x12\x1d.workbench.v1.ListAppsRequest\x1a\x1e.workbench.v1.ListAppsResponse\x12C\n" +
@@ -1825,7 +1945,8 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\x10RequestPromotion\x12%.workbench.v1.RequestPromotionRequest\x1a&.workbench.v1.RequestPromotionResponse\x12F\n" +
 	"\aLinkApp\x12\x1c.workbench.v1.LinkAppRequest\x1a\x1d.workbench.v1.LinkAppResponse\x12X\n" +
 	"\rGetAppRouting\x12\".workbench.v1.GetAppRoutingRequest\x1a#.workbench.v1.GetAppRoutingResponse\x12[\n" +
-	"\x0eSyncAppRouting\x12#.workbench.v1.SyncAppRoutingRequest\x1a$.workbench.v1.SyncAppRoutingResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x0eSyncAppRouting\x12#.workbench.v1.SyncAppRoutingRequest\x1a$.workbench.v1.SyncAppRoutingResponse\x12a\n" +
+	"\x10ListAppWorkItems\x12%.workbench.v1.ListAppWorkItemsRequest\x1a&.workbench.v1.ListAppWorkItemsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_apps_proto_rawDescOnce sync.Once
@@ -1840,7 +1961,7 @@ func file_workbench_v1_apps_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_apps_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_workbench_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_workbench_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_workbench_v1_apps_proto_goTypes = []any{
 	(AppOrigin)(0),                   // 0: workbench.v1.AppOrigin
 	(AppStatus)(0),                   // 1: workbench.v1.AppStatus
@@ -1868,59 +1989,67 @@ var file_workbench_v1_apps_proto_goTypes = []any{
 	(*GetAppRoutingResponse)(nil),    // 23: workbench.v1.GetAppRoutingResponse
 	(*SyncAppRoutingRequest)(nil),    // 24: workbench.v1.SyncAppRoutingRequest
 	(*SyncAppRoutingResponse)(nil),   // 25: workbench.v1.SyncAppRoutingResponse
-	(*timestamppb.Timestamp)(nil),    // 26: google.protobuf.Timestamp
-	(*Person)(nil),                   // 27: workbench.v1.Person
-	(*PageRequest)(nil),              // 28: workbench.v1.PageRequest
-	(*PageResponse)(nil),             // 29: workbench.v1.PageResponse
+	(*ListAppWorkItemsRequest)(nil),  // 26: workbench.v1.ListAppWorkItemsRequest
+	(*ListAppWorkItemsResponse)(nil), // 27: workbench.v1.ListAppWorkItemsResponse
+	(*timestamppb.Timestamp)(nil),    // 28: google.protobuf.Timestamp
+	(*Person)(nil),                   // 29: workbench.v1.Person
+	(*PageRequest)(nil),              // 30: workbench.v1.PageRequest
+	(*PageResponse)(nil),             // 31: workbench.v1.PageResponse
+	(*WorkItem)(nil),                 // 32: workbench.v1.WorkItem
 }
 var file_workbench_v1_apps_proto_depIdxs = []int32{
 	2,  // 0: workbench.v1.Environment.name:type_name -> workbench.v1.EnvironmentName
-	26, // 1: workbench.v1.Environment.updated_at:type_name -> google.protobuf.Timestamp
-	27, // 2: workbench.v1.App.owner:type_name -> workbench.v1.Person
+	28, // 1: workbench.v1.Environment.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 2: workbench.v1.App.owner:type_name -> workbench.v1.Person
 	1,  // 3: workbench.v1.App.status:type_name -> workbench.v1.AppStatus
 	3,  // 4: workbench.v1.App.environments:type_name -> workbench.v1.Environment
-	26, // 5: workbench.v1.App.created_at:type_name -> google.protobuf.Timestamp
-	26, // 6: workbench.v1.App.updated_at:type_name -> google.protobuf.Timestamp
+	28, // 5: workbench.v1.App.created_at:type_name -> google.protobuf.Timestamp
+	28, // 6: workbench.v1.App.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 7: workbench.v1.App.origin:type_name -> workbench.v1.AppOrigin
 	1,  // 8: workbench.v1.ListAppsRequest.status:type_name -> workbench.v1.AppStatus
-	28, // 9: workbench.v1.ListAppsRequest.page:type_name -> workbench.v1.PageRequest
+	30, // 9: workbench.v1.ListAppsRequest.page:type_name -> workbench.v1.PageRequest
 	4,  // 10: workbench.v1.ListAppsResponse.apps:type_name -> workbench.v1.App
-	29, // 11: workbench.v1.ListAppsResponse.page:type_name -> workbench.v1.PageResponse
+	31, // 11: workbench.v1.ListAppsResponse.page:type_name -> workbench.v1.PageResponse
 	4,  // 12: workbench.v1.GetAppResponse.app:type_name -> workbench.v1.App
 	4,  // 13: workbench.v1.UpdateAppResponse.app:type_name -> workbench.v1.App
 	4,  // 14: workbench.v1.ArchiveAppResponse.app:type_name -> workbench.v1.App
 	2,  // 15: workbench.v1.Deployment.environment:type_name -> workbench.v1.EnvironmentName
-	27, // 16: workbench.v1.Deployment.deployed_by:type_name -> workbench.v1.Person
-	26, // 17: workbench.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
+	29, // 16: workbench.v1.Deployment.deployed_by:type_name -> workbench.v1.Person
+	28, // 17: workbench.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
 	13, // 18: workbench.v1.ListDeploymentsResponse.deployments:type_name -> workbench.v1.Deployment
 	4,  // 19: workbench.v1.LinkAppResponse.app:type_name -> workbench.v1.App
 	20, // 20: workbench.v1.AppRouting.rules:type_name -> workbench.v1.AppRoutingRule
-	26, // 21: workbench.v1.AppRouting.checked_at:type_name -> google.protobuf.Timestamp
+	28, // 21: workbench.v1.AppRouting.checked_at:type_name -> google.protobuf.Timestamp
 	21, // 22: workbench.v1.GetAppRoutingResponse.routing:type_name -> workbench.v1.AppRouting
 	21, // 23: workbench.v1.SyncAppRoutingResponse.routing:type_name -> workbench.v1.AppRouting
-	5,  // 24: workbench.v1.AppService.ListApps:input_type -> workbench.v1.ListAppsRequest
-	7,  // 25: workbench.v1.AppService.GetApp:input_type -> workbench.v1.GetAppRequest
-	9,  // 26: workbench.v1.AppService.UpdateApp:input_type -> workbench.v1.UpdateAppRequest
-	11, // 27: workbench.v1.AppService.ArchiveApp:input_type -> workbench.v1.ArchiveAppRequest
-	14, // 28: workbench.v1.AppService.ListDeployments:input_type -> workbench.v1.ListDeploymentsRequest
-	16, // 29: workbench.v1.AppService.RequestPromotion:input_type -> workbench.v1.RequestPromotionRequest
-	18, // 30: workbench.v1.AppService.LinkApp:input_type -> workbench.v1.LinkAppRequest
-	22, // 31: workbench.v1.AppService.GetAppRouting:input_type -> workbench.v1.GetAppRoutingRequest
-	24, // 32: workbench.v1.AppService.SyncAppRouting:input_type -> workbench.v1.SyncAppRoutingRequest
-	6,  // 33: workbench.v1.AppService.ListApps:output_type -> workbench.v1.ListAppsResponse
-	8,  // 34: workbench.v1.AppService.GetApp:output_type -> workbench.v1.GetAppResponse
-	10, // 35: workbench.v1.AppService.UpdateApp:output_type -> workbench.v1.UpdateAppResponse
-	12, // 36: workbench.v1.AppService.ArchiveApp:output_type -> workbench.v1.ArchiveAppResponse
-	15, // 37: workbench.v1.AppService.ListDeployments:output_type -> workbench.v1.ListDeploymentsResponse
-	17, // 38: workbench.v1.AppService.RequestPromotion:output_type -> workbench.v1.RequestPromotionResponse
-	19, // 39: workbench.v1.AppService.LinkApp:output_type -> workbench.v1.LinkAppResponse
-	23, // 40: workbench.v1.AppService.GetAppRouting:output_type -> workbench.v1.GetAppRoutingResponse
-	25, // 41: workbench.v1.AppService.SyncAppRouting:output_type -> workbench.v1.SyncAppRoutingResponse
-	33, // [33:42] is the sub-list for method output_type
-	24, // [24:33] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	30, // 24: workbench.v1.ListAppWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
+	32, // 25: workbench.v1.ListAppWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
+	31, // 26: workbench.v1.ListAppWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
+	5,  // 27: workbench.v1.AppService.ListApps:input_type -> workbench.v1.ListAppsRequest
+	7,  // 28: workbench.v1.AppService.GetApp:input_type -> workbench.v1.GetAppRequest
+	9,  // 29: workbench.v1.AppService.UpdateApp:input_type -> workbench.v1.UpdateAppRequest
+	11, // 30: workbench.v1.AppService.ArchiveApp:input_type -> workbench.v1.ArchiveAppRequest
+	14, // 31: workbench.v1.AppService.ListDeployments:input_type -> workbench.v1.ListDeploymentsRequest
+	16, // 32: workbench.v1.AppService.RequestPromotion:input_type -> workbench.v1.RequestPromotionRequest
+	18, // 33: workbench.v1.AppService.LinkApp:input_type -> workbench.v1.LinkAppRequest
+	22, // 34: workbench.v1.AppService.GetAppRouting:input_type -> workbench.v1.GetAppRoutingRequest
+	24, // 35: workbench.v1.AppService.SyncAppRouting:input_type -> workbench.v1.SyncAppRoutingRequest
+	26, // 36: workbench.v1.AppService.ListAppWorkItems:input_type -> workbench.v1.ListAppWorkItemsRequest
+	6,  // 37: workbench.v1.AppService.ListApps:output_type -> workbench.v1.ListAppsResponse
+	8,  // 38: workbench.v1.AppService.GetApp:output_type -> workbench.v1.GetAppResponse
+	10, // 39: workbench.v1.AppService.UpdateApp:output_type -> workbench.v1.UpdateAppResponse
+	12, // 40: workbench.v1.AppService.ArchiveApp:output_type -> workbench.v1.ArchiveAppResponse
+	15, // 41: workbench.v1.AppService.ListDeployments:output_type -> workbench.v1.ListDeploymentsResponse
+	17, // 42: workbench.v1.AppService.RequestPromotion:output_type -> workbench.v1.RequestPromotionResponse
+	19, // 43: workbench.v1.AppService.LinkApp:output_type -> workbench.v1.LinkAppResponse
+	23, // 44: workbench.v1.AppService.GetAppRouting:output_type -> workbench.v1.GetAppRoutingResponse
+	25, // 45: workbench.v1.AppService.SyncAppRouting:output_type -> workbench.v1.SyncAppRoutingResponse
+	27, // 46: workbench.v1.AppService.ListAppWorkItems:output_type -> workbench.v1.ListAppWorkItemsResponse
+	37, // [37:47] is the sub-list for method output_type
+	27, // [27:37] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_apps_proto_init() }
@@ -1929,13 +2058,14 @@ func file_workbench_v1_apps_proto_init() {
 		return
 	}
 	file_workbench_v1_common_proto_init()
+	file_workbench_v1_ingest_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_apps_proto_rawDesc), len(file_workbench_v1_apps_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

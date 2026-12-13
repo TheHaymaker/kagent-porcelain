@@ -119,6 +119,30 @@ func TestLinkedAppsOverAPI(t *testing.T) {
 		t.Fatalf("can_manage: %v", manage)
 	}
 
+	// The app's Inbox: its crew's members see the items, a stranger sees
+	// none, and a platform engineer sees them all.
+	srv.WorkCrews = srv.Crews
+	if MethodPolicies()["/workbench.v1.AppService/ListAppWorkItems"] != auth.AccessRead {
+		t.Fatal("ListAppWorkItems access mode")
+	}
+	for _, c := range []identity.Caller{{ID: "dev"}, {ID: "mallory"}, {ID: "pat", Groups: []string{"platform"}}} {
+		*as = c
+		inbox, err := srv.ListAppWorkItems(ctx, &wb.ListAppWorkItemsRequest{AppId: app.Id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := map[bool]int{true: 0, false: 2}[c.ID == "mallory"]; len(inbox.Items) != want {
+			t.Fatalf("%s's inbox for the app: %d items", c.ID, len(inbox.Items))
+		}
+	}
+	*as = identity.Caller{ID: "dev"}
+	if inbox, _ := srv.ListAppWorkItems(ctx, &wb.ListAppWorkItemsRequest{AppId: app.Id, Status: store.WorkIgnored}); len(inbox.GetItems()) != 0 {
+		t.Fatalf("the inbox by status: %+v", inbox)
+	}
+	if _, err := srv.ListAppWorkItems(ctx, &wb.ListAppWorkItemsRequest{AppId: "nope"}); code(err) != codes.NotFound {
+		t.Fatalf("no such app: %v", err)
+	}
+
 	// Changing it: maintainers and the contact, not other members or strangers.
 	for id, want := range map[string]codes.Code{"dev": codes.PermissionDenied, "mallory": codes.PermissionDenied, "cara": codes.OK, "mia": codes.OK} {
 		*as = identity.Caller{ID: id}

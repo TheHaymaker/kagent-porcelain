@@ -64,6 +64,15 @@ describe("what Made says about each thing (P2.12)", () => {
 });
 
 describe("the Made screen (P2.12)", () => {
+  it("opens on the Linked repos filter from its address (P5.2)", async () => {
+    const world = useMockWorld();
+    world.apps.set(LINKED.id, LINKED);
+    renderMockPage(<AppsPage />, "/made?type=linked", "/made");
+    const rows = within(await screen.findByRole("table", { name: "Made" })).getAllByRole("row");
+    expect(rows).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /^Linked repos/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("lists what was made in a table with a type, the people, a status with its reason, and a link to the Library", async () => {
     const world = useMockWorld();
     world.apps.set(LINKED.id, LINKED);

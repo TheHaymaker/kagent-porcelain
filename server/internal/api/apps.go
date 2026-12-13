@@ -391,3 +391,42 @@ func (s *Server) SyncAppRouting(ctx context.Context, req *wb.SyncAppRoutingReque
 	}
 	return nil, status.Error(codes.FailedPrecondition, "the app's GitLab integration is turned off or gone")
 }
+
+// ListAppWorkItems implements AppService: an app's Inbox (P5.2). Like
+// ListWorkItems it shows a person only the items of crews they belong to,
+// so someone outside a linked app's crew gets an empty Inbox.
+func (s *Server) ListAppWorkItems(ctx context.Context, req *wb.ListAppWorkItemsRequest) (*wb.ListAppWorkItemsResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.Store.GetApp(ctx, req.GetAppId())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	scope, err := s.workScope(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	pg := page(req.GetPage())
+	items, err := s.Store.ListWorkItems(ctx, store.WorkItemFilter{AppID: a.ID, Status: req.GetStatus(), CrewIDs: scope}, pg)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	var ids []string
+	for _, it := range items {
+		ids = append(ids, it.DirectedBy)
+	}
+	p := s.people(ctx, ids...)
+	mrs, err := s.Store.MergeRequestsFor(ctx, items, scope)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	out := &wb.ListAppWorkItemsResponse{Page: nextPage(pg, len(items))}
+	for _, it := range items {
+		w := p.workItem(it)
+		w.MergeRequest = mergeRequest(mrs, it.ID)
+		out.Items = append(out.Items, w)
+	}
+	return out, nil
+}

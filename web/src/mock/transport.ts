@@ -565,6 +565,22 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         world.appRouting.set(app.id, routing);
         return { routing };
       },
+      // ListAppWorkItems (P5.2): an app's Inbox, scoped like ListWorkItems.
+      async listAppWorkItems(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        const mine = world.ops.isAuditor() ? undefined : world.ops.myCrews();
+        const from = new Set(
+          world.ops
+            .integrationsOf(app.crewId)
+            .filter((i) => world.ops.integrationSource(i.id)?.appId === app.id)
+            .map((i) => i.id),
+        );
+        const items = world.ops.items.filter(
+          (w) => from.has(w.integrationId) && (!mine || mine.includes(w.crewId)) && (!request.status || w.status === request.status),
+        );
+        return { items };
+      },
       async listDeployments(request) {
         return { deployments: world.deployments.filter((d) => d.appId === request.appId) };
       },
