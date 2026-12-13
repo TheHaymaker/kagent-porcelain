@@ -177,8 +177,12 @@ func TestTheExistingSkillsImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(drafts) != 6 {
-		t.Fatalf("want the six skills, got %d", len(drafts))
+	dirs, err := os.ReadDir("../../../agents/skills/skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(drafts) != len(dirs) || len(drafts) < 6 {
+		t.Fatalf("want one draft per skill directory (%d), got %d", len(dirs), len(drafts))
 	}
 	for _, d := range drafts {
 		if d.Scope != ScopeOrganisation || d.Semver != "0.1.0" || d.Files["SKILL.md"] == "" || d.Description == "" {

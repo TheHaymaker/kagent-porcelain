@@ -53,7 +53,8 @@
 #   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
-#   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers
+#   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
+#                    and the Concierge
 #                    (then the bot pack, as bots does)
 #   up.sh bots       the crew bot pack (agents/bots) in every active crew's
 #                    namespace, crews without its prerequisites skipped;
@@ -2378,10 +2379,54 @@ phase_builder() {
     done
     return 1
   fi
+  apply_concierge
   load_exposure
   [[ -n $EXPOSED ]] && echo "The builder is the web app's default agent at https://$EXPOSE_HOST (after the next workbench or expose run)."
   # The crews' bots need the same model, harness and tool servers.
   apply_bot_pack
+}
+
+# prompt_with_skills OUT PROMPT SKILL... writes PROMPT, with ${NAMESPACE}
+# filled in, then each named skill from agents/skills (front matter dropped,
+# headings one level down) to OUT. Default-harness agents get their skills
+# this way until they can bind the skills plugin (P2.26).
+prompt_with_skills() {
+  NAMESPACE=$NAMESPACE python3 - "$ROOT/agents/skills/skills" "$@" <<'PY'
+import os, re, sys
+
+skills, out, prompt, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+parts = [open(prompt).read().replace("${NAMESPACE}", os.environ["NAMESPACE"]).rstrip()]
+for name in names:
+    text = open(os.path.join(skills, name, "SKILL.md")).read()
+    m = re.match(r"\A---\n.*?\n---\n", text, re.S)
+    if not m:
+        sys.exit(f"skill {name}: SKILL.md has no front matter")
+    lines, fenced = [], False
+    for line in text[m.end():].strip().splitlines():
+        if line.startswith("```"):
+            fenced = not fenced
+        lines.append("#" + line if not fenced and line.startswith("#") else line)
+    parts.append("\n".join(lines))
+open(out, "w").write("\n\n".join(parts) + "\n")
+PY
+}
+
+# apply_concierge deploys the Concierge (deploy/agents/concierge-gemini.yaml.tmpl,
+# ADR 0021), the agent a new chat starts with, on the builder's gateway
+# ModelConfig. Its goals' tasks go to the builder and the Verifier.
+apply_concierge() {
+  say "Concierge agent (Gemini, through the gateway)"
+  prompt_with_skills "$STATE/concierge.md" "$ROOT/deploy/agents/concierge-gemini.md" shaping-a-goal explaining-in-plain-words
+  kubectl -n "$NAMESPACE" create configmap workbench-concierge-prompt --from-file="concierge.md=$STATE/concierge.md" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/concierge-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-concierge --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-concierge -o jsonpath='{.status}' >&2; echo >&2
+    echo "--- agenttemplate/workbench-concierge" >&2
+    kubectl -n "$NAMESPACE" get agenttemplate workbench-concierge -o jsonpath='{.status}' >&2 || true; echo >&2
+    return 1
+  fi
 }
 
 # The bot pack (agents/bots, ADRs 0010 and 0021): each bot's AgentTemplate,
