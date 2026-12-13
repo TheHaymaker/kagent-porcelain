@@ -13,6 +13,7 @@ import { Button } from "@/ui/Button";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { CrewSettingsSection } from "@/settings/CrewSettings";
 
 const KINDS: { kind: NotificationKind; label: string }[] = [
   { kind: NotificationKind.APPROVAL_NEEDED, label: "Someone needs my approval" },
@@ -46,6 +47,7 @@ export function SettingsPage() {
           ))}
         </div>
       </section>
+      <CrewSettingsSection />
       <Identities />
       <Remembered />
       <Preferences />

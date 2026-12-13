@@ -1,0 +1,64 @@
+# The Workbench Concierge (ADR 0021, decision 1) on Gemini, for the GKE test
+# cluster. Rendered by deploy/gcp/up.sh (apply_concierge): ${NAMESPACE}.
+#
+# The default chat agent: it turns a request into a goal on the work ledger
+# (work_plan) and shows it as a GoalCard; the person's Start runs the goal's
+# tasks as their own sessions (the builder, then the Verifier). It runs on
+# kagent's default harness and the workbench-gemini ModelConfig, which
+# up.sh model routes through the model gateway, so its calls are metered on
+# the platform agents' key until P0.3 attributes them to the requester.
+#
+# Skills: its prompt ends with the shaping-a-goal and explaining-in-plain-words
+# skills (agents/skills), appended by up.sh, until default-harness agents can
+# bind the skills plugin (P2.26).
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-concierge
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Workbench's first agent: turns what a person wants into a goal they can
+    start, and says how it is going. Starts nothing and builds nothing itself.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-concierge-prompt
+    key: concierge.md
+  tools:
+    # Only what shaping and following a goal needs. work_plan creates a goal
+    # for the requester and never starts it without autoStart, which the
+    # prompt forbids; Start is the person's (decision 8).
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - workbench_get_requester
+          - workbench_get_app
+          - workbench_show
+          - work_plan
+          - work_board
+          - memory_recall
+          - lesson_propose
+    # Report questions go to the Analyst in the same conversation
+    # (transfer_to_agent), so its table and chart cards appear in the
+    # person's chat. A Shared subagent (ADR 0006): kagent compiles it into
+    # the Concierge's runtime with only its own tools.
+    - subAgent:
+        name: analyst
+        description: >-
+          Answers a question about company data with read-only BigQuery
+          queries, shown as table and chart cards. Use for figures, counts,
+          trends and lists from data, asked for now.
+        templateRef: {name: workbench-analyst}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-concierge
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-concierge}
+  harnessRef: {name: kagent-default}

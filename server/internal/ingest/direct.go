@@ -175,7 +175,46 @@ func (c *Consumer) Direct(ctx context.Context, a Actor, id string, act Action) (
 		// Not found rather than denied: whether it exists is not theirs to know.
 		return store.WorkItem{}, store.ErrNotFound
 	}
+	if err := c.mayStart(ctx, a, rec.CrewID, roles[rec.CrewID], act.Kind, false); err != nil {
+		return rec, err
+	}
 	return c.direct(ctx, a, rec, act, false)
+}
+
+// StartPolicies says who may start a crew's bots (P5.13): "members",
+// "maintainers" or "platform", for one item and for many. crew.Service
+// implements it.
+type StartPolicies interface {
+	StartRoles(ctx context.Context, crewID string) (single, bulk string, err error)
+}
+
+// mayStart applies the crew's start policy to a person starting or
+// assigning its bots. Ignoring and undoing an ignore are not starts.
+// Platform engineers may always act (ADR 0021 decision 7).
+func (c *Consumer) mayStart(ctx context.Context, a Actor, crewID, role, kind string, bulk bool) error {
+	if a.Platform || (kind != DirectStart && kind != DirectAssign) {
+		return nil
+	}
+	single, many := "members", "maintainers"
+	if c.Starts != nil {
+		var err error
+		if single, many, err = c.Starts.StartRoles(ctx, crewID); err != nil {
+			return fmt.Errorf("crew %s's start policy: %w", crewID, err)
+		}
+	}
+	need, scope := single, ""
+	if bulk {
+		need, scope = many, " on many items"
+	}
+	switch {
+	case need == "members" && role != "":
+		return nil
+	case need == "maintainers" && role == store.CrewRoleMaint:
+		return nil
+	case need == "platform":
+		return fmt.Errorf("%w: this crew lets only platform engineers start its bots%s", ErrPermission, scope)
+	}
+	return fmt.Errorf("%w: this crew lets only its maintainers start its bots%s", ErrPermission, scope)
 }
 
 // direct applies act to rec, whose permission the caller checked. With
@@ -373,6 +412,9 @@ func (c *Consumer) DirectMany(ctx context.Context, a Actor, ids []string, act Ac
 		if !a.Platform && roles[rec.CrewID] != store.CrewRoleMaint {
 			return BulkResult{}, fmt.Errorf("%w: bulk actions are for the crew's maintainers", ErrPermission)
 		}
+		if err := c.mayStart(ctx, a, rec.CrewID, roles[rec.CrewID], act.Kind, true); err != nil {
+			return BulkResult{}, err
+		}
 		items = append(items, rec)
 	}
 	return c.bulk(ctx, a, items, act, confirm, fmt.Sprintf("%d chosen items", len(items)))
@@ -400,6 +442,9 @@ func (c *Consumer) StartWaiting(ctx context.Context, a Actor, integrationID, bot
 			return BulkResult{}, store.ErrNotFound
 		case roles[ig.CrewID] != store.CrewRoleMaint:
 			return BulkResult{}, fmt.Errorf("%w: bulk actions are for the crew's maintainers", ErrPermission)
+		}
+		if err := c.mayStart(ctx, a, ig.CrewID, roles[ig.CrewID], DirectStart, true); err != nil {
+			return BulkResult{}, err
 		}
 	}
 	items, err := c.Store.WaitingWorkItems(ctx, ig.ID, MaxBulk)
