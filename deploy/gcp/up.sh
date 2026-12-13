@@ -2320,6 +2320,26 @@ phase_e2e_ci_watcher_status() {
 
 # phase_crew_bots lists every crew and its bots, read only: crew slug,
 # archived, and each bot's name, status, autonomy and heartbeat watcher.
+# phase_approval_rows (read-only) counts the approval rows that migration
+# 000021 (PR #80) would refuse: a bot decider outside the three reviewable
+# kinds, or reversal columns already filled. All three counts must be 0.
+phase_approval_rows() {
+  kubeconfig
+  local pg
+  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "kagent's database pod not found"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' <<'SQL' | sed 's/^/  /'
+select 'approvals: ' || count(*) from workbench.approval;
+select 'bot deciders outside data_sharing/connector_deploy/workflow_publish: ' || count(*) from workbench.approval
+ where decided_by_id like 'bot:%' and kind not in ('data_sharing', 'connector_deploy', 'workflow_publish');
+select 'deciders by prefix: ' || coalesce(string_agg(k || '=' || n, ', '), 'none') from (
+  select split_part(decided_by_id, ':', 1) as k, count(*) as n from workbench.approval where decided_by_id <> '' group by 1) t;
+select 'columns 000021 adds already present: ' || count(*) from information_schema.columns
+ where table_schema = 'workbench' and table_name = 'approval' and column_name in ('review', 'reversed_by_id', 'reversed_at', 'reverse_reason');
+select 'bot_run triggers: ' || coalesce(string_agg(trigger || '=' || n, ', '), 'none') from (select trigger, count(*) as n from workbench.bot_run group by 1) t;
+SQL
+}
+
 phase_crew_bots() {
   kubeconfig
   local pg
@@ -3618,6 +3638,7 @@ case ${1:-} in
   gitlab-ci-watcher-mr-close) CLEANUP=close phase_gitlab_ci_watcher_mrs ;;
   e2e-bot-show) phase_e2e_bots_show ;;
   crew-bots) phase_crew_bots ;;
+  approval-rows) phase_approval_rows ;;
   bots-show-grant-list) phase_bots_grant_show ;;
   bots-show-grant-apply) GRANT=apply phase_bots_grant_show ;;
   crews-allow-show) phase_crews_allow_show ;;
