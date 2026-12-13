@@ -15,14 +15,15 @@ import { StaticAuthProvider } from "@/auth/AuthContext";
 import { BotSchema, BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { CrewToolGrantSchema } from "@/gen/workbench/v1/crews_pb";
 import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
-import { RoutingDecisionSchema, WorkItemSchema } from "@/gen/workbench/v1/ingest_pb";
+import { RoutingDecisionSchema, WorkItemMergeRequestSchema, WorkItemSchema } from "@/gen/workbench/v1/ingest_pb";
+import { DEFAULT_BOT_MODEL } from "@/mock/botTemplates";
 import { applyPersona } from "@/mock/persona";
 import { createMockTransport } from "@/mock/transport";
 import { resetMockWorld } from "@/mock/world";
 import { BotDetailPage } from "@/pages/BotDetailPage";
 import { WorkItemsPage } from "@/pages/WorkItemsPage";
 import { dialChange } from "@/bots/logic";
-import { handoffComment, inboxCounts, inboxState, reasonLine, triageTarget } from "./inbox";
+import { handoffComment, inboxCounts, inboxState, mrLabel, mrRunLines, reasonLine, triageTarget } from "./inbox";
 
 afterEach(() => {
   setApiTransport(undefined);
@@ -70,6 +71,27 @@ describe("inbox logic", () => {
     expect(items.map(inboxState)).toEqual(["bot", "bot", "person", "person", "person", "ignored", "bot", "bot", "bot"]);
     // Draft MRs: open merge-request items routed to an Implementer bot.
     expect(inboxCounts(items, [impl, triage])).toEqual({ bot: 5, person: 3, draftMrs: 1, ignored: 1 });
+  });
+
+  it("counts each open draft merge request once, from what GitLab last said", () => {
+    const mr = (init: Parameters<typeof create<typeof WorkItemMergeRequestSchema>>[1]) =>
+      create(WorkItemMergeRequestSchema, { url: "https://gitlab.example/g/s/-/merge_requests/3", reference: "g/s!3", iid: 3n, state: "opened", ...init });
+    const draft = mr({ draft: true });
+    const items = [
+      // The issue and its own merge request item: one draft.
+      item({ id: "a", status: "started", bot: "implementer", mergeRequest: draft }),
+      item({ id: "b", kind: "merge_request", status: "started", bot: "mr-reviewer", mergeRequest: draft }),
+      // Marked ready, merged, or ignored: nothing to review.
+      item({ id: "c", kind: "merge_request", status: "started", bot: "implementer", mergeRequest: mr({ url: "u4", iid: 4n, draft: false }) }),
+      item({ id: "d", kind: "merge_request", status: "started", bot: "implementer", mergeRequest: mr({ url: "u5", iid: 5n, draft: true, state: "merged" }) }),
+      item({ id: "e", kind: "merge_request", status: "ignored", mergeRequest: mr({ url: "u6", iid: 6n, draft: true }) }),
+    ];
+    expect(inboxCounts(items, [impl, triage]).draftMrs).toBe(1);
+    expect(mrLabel(draft)).toBe("Draft MR !3");
+    expect(mrLabel(mr({ draft: false }))).toBe("MR !3");
+    expect(mrLabel(mr({ draft: true, state: "merged" }))).toBe("MR !3 merged");
+    expect(mrRunLines(mr({ runs: [{ bot: "ci-watcher", botDisplayName: "CI watcher", used: 1, limit: 2, running: true }] }))).toEqual(["CI watcher: fix 1 of 2, running"]);
+    expect(mrRunLines(mr({ runs: [{ bot: "ci-watcher", used: 2, limit: 2 }] }))).toEqual(["ci-watcher: all 2 fixes used, a person takes it from here"]);
   });
 
   it("gives the honest reason: the bot's own words, the last error, or the routing reason", () => {
@@ -130,6 +152,9 @@ describe("Inbox", () => {
     await waitFor(() => expect(handed).toHaveTextContent("Triage: this is a small feature in the reminder emails"));
     expect(within(handed).getByText("With Implementer")).toBeInTheDocument();
     await waitFor(() => expect(handed).toHaveTextContent("Draft MR !58, checks running"));
+    // Its merge request, the draft state and the CI watcher's fixes on it (P1.21).
+    expect(within(handed).getByRole("link", { name: "Draft MR !58" })).toHaveAttribute("href", "https://gitlab.com/acme/finance/invoice-reminders/-/merge_requests/58");
+    expect(handed).toHaveTextContent("CI watcher: fix 1 of 2");
 
     const waiting = await row("Should reminders pause over public holidays?");
     expect(waiting).toHaveTextContent("Triage left it for a person: a product decision, not a code change");
@@ -261,6 +286,8 @@ describe("Bot detail", () => {
     expect(within(spend).getByRole("progressbar", { name: "Finance Systems crew budget used" })).toBeInTheDocument();
     expect(spend).toHaveTextContent("Counted at the model gateway. At the limit it stops and the item says so.");
     expect(spend).toHaveTextContent("of $1,500.00");
+    // The model beside its spend (P1.21): this one runs on the agent's default.
+    await waitFor(() => expect(spend).toHaveTextContent(`Runs on Agent default (${DEFAULT_BOT_MODEL})`));
 
     const skills = await screen.findByRole("list", { name: "Skills it uses" });
     await waitFor(() => expect(within(skills).getAllByRole("link")[0]).toHaveTextContent(/uv run pytest/));

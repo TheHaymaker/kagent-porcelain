@@ -5,11 +5,13 @@ import { AlertTriangle, Ban, Hourglass, Play, Undo2, UserCheck } from "lucide-re
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { BotStatus, type Bot } from "@/gen/workbench/v1/bots_pb";
-import type { RoutingDecision, WorkItem } from "@/gen/workbench/v1/ingest_pb";
+import type { RoutingDecision, WorkItem, WorkItemMergeRequest } from "@/gen/workbench/v1/ingest_pb";
+import { safeHttpsUrl } from "@/lib/format";
 import type { Integration } from "@/gen/workbench/v1/integrations_pb";
 import { Button } from "@/ui/Button";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
+import { mrLabel, mrRunLines } from "@/work/inbox";
 import { capitalize } from "@/work/logic";
 
 /** How many sessions bulk starts and imports run at a time per integration (ADR 0021 decision 11). */
@@ -213,5 +215,32 @@ export function WorkItemActions({
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The item's merge request (P1.21): its link with the draft state, and the
+ * CI watcher's fix count on it.
+ */
+export function MergeRequestLine({ mr }: { mr: WorkItemMergeRequest }) {
+  const label = mrLabel(mr);
+  const runs = mrRunLines(mr);
+  const href = safeHttpsUrl(mr.url);
+  return (
+    <p className="inbox-mr small">
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer" title={mr.title || mr.reference}>
+          {label}
+        </a>
+      ) : (
+        <span title={mr.title || mr.reference}>{label}</span>
+      )}
+      {runs.map((r) => (
+        <span key={r} className="muted">
+          {" · "}
+          {r}
+        </span>
+      ))}
+    </p>
   );
 }
