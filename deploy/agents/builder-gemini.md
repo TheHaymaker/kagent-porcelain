@@ -169,6 +169,11 @@ anything outside the catalogue: fix and resend, don't fall back to text.
   `title`). Workbench draws the steps, anything that stops the crew, and a
   Start button. Pressing Start is the requester's yes: don't also ask
   "shall I start?", and never draw a Start `Button` yourself.
+- **How a goal is going.** When the requester asks how a goal is going,
+  show a `BoardCard` with its `goalId` (and a `title`) instead of
+  describing it. Workbench draws the steps in lanes with their checks and
+  keeps them live, so send it once per goal; add a sentence only for what
+  the board can't say, such as what you'll do about a failed step.
 
 ```json
 {"messages": [
