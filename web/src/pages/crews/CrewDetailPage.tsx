@@ -194,7 +194,48 @@ function BudgetSection({ crew, platform, onChange }: { crew: Crew; platform: boo
           <span className="muted small">No crew budget is set; only people's own limits apply.</span>
         )}
       </div>
+      <BotSpendList crewId={crew.id} />
     </section>
+  );
+}
+
+/** Each bot's spend this month (P0.7), from what the model gateway attributed to it, with its own cap. */
+function BotSpendList({ crewId }: { crewId: string }) {
+  const spend = useRpc(async (signal) => (await api.usage.listBotSpend({ crewId }, { signal })).bots, [crewId], { pollMs: 60000 });
+  if (spend.error && !spend.data) return <ErrorBanner message={spend.error} onRetry={spend.reload} />;
+  if (!spend.data) return <Loading label="Loading spend by bot" />;
+  if (spend.data.length === 0) return <p className="muted small">The crew has no bots yet.</p>;
+  return (
+    <table className="table" aria-label="Spend by bot this month">
+      <thead>
+        <tr>
+          <th scope="col">Bot</th>
+          <th scope="col" className="num">
+            This month
+          </th>
+          <th scope="col">Cap</th>
+        </tr>
+      </thead>
+      <tbody>
+        {spend.data.map((b) => (
+          <tr key={b.botId}>
+            <td>
+              <Link to={`/bots/${b.botId}`}>{b.botName}</Link>
+            </td>
+            <td className="num">{money(b.spentCentsMtd)}</td>
+            <td>
+              {b.capCents > 0n ? money(b.capCents) : <span className="muted">None</span>}
+              {b.atCap && (
+                <>
+                  {" "}
+                  <Badge tone="warning">Cap reached</Badge>
+                </>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

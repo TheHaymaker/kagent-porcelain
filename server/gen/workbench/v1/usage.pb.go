@@ -564,6 +564,176 @@ func (x *SetLimitResponse) GetLimit() *Limit {
 	return nil
 }
 
+type ListBotSpendRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotSpendRequest) Reset() {
+	*x = ListBotSpendRequest{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotSpendRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotSpendRequest) ProtoMessage() {}
+
+func (x *ListBotSpendRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotSpendRequest.ProtoReflect.Descriptor instead.
+func (*ListBotSpendRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListBotSpendRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+// BotSpend is one bot's spend this month, from the usage the model gateway
+// attributed to it.
+type BotSpend struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BotId         string                 `protobuf:"bytes,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	BotName       string                 `protobuf:"bytes,2,opt,name=bot_name,json=botName,proto3" json:"bot_name,omitempty"`
+	SpentCentsMtd int64                  `protobuf:"varint,3,opt,name=spent_cents_mtd,json=spentCentsMtd,proto3" json:"spent_cents_mtd,omitempty"`
+	// The bot's own monthly cap (P0.13); 0 when it has none.
+	CapCents int64 `protobuf:"varint,4,opt,name=cap_cents,json=capCents,proto3" json:"cap_cents,omitempty"`
+	// At or over its cap: it starts nothing more this month.
+	AtCap         bool `protobuf:"varint,5,opt,name=at_cap,json=atCap,proto3" json:"at_cap,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BotSpend) Reset() {
+	*x = BotSpend{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotSpend) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotSpend) ProtoMessage() {}
+
+func (x *BotSpend) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotSpend.ProtoReflect.Descriptor instead.
+func (*BotSpend) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BotSpend) GetBotId() string {
+	if x != nil {
+		return x.BotId
+	}
+	return ""
+}
+
+func (x *BotSpend) GetBotName() string {
+	if x != nil {
+		return x.BotName
+	}
+	return ""
+}
+
+func (x *BotSpend) GetSpentCentsMtd() int64 {
+	if x != nil {
+		return x.SpentCentsMtd
+	}
+	return 0
+}
+
+func (x *BotSpend) GetCapCents() int64 {
+	if x != nil {
+		return x.CapCents
+	}
+	return 0
+}
+
+func (x *BotSpend) GetAtCap() bool {
+	if x != nil {
+		return x.AtCap
+	}
+	return false
+}
+
+type ListBotSpendResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Highest spend first. Retired bots are left out unless they spent this
+	// month.
+	Bots          []*BotSpend `protobuf:"bytes,1,rep,name=bots,proto3" json:"bots,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListBotSpendResponse) Reset() {
+	*x = ListBotSpendResponse{}
+	mi := &file_workbench_v1_usage_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListBotSpendResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListBotSpendResponse) ProtoMessage() {}
+
+func (x *ListBotSpendResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_usage_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListBotSpendResponse.ProtoReflect.Descriptor instead.
+func (*ListBotSpendResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_usage_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListBotSpendResponse) GetBots() []*BotSpend {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
 var File_workbench_v1_usage_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_usage_proto_rawDesc = "" +
@@ -595,7 +765,17 @@ const file_workbench_v1_usage_proto_rawDesc = "" +
 	"\x0fSetLimitRequest\x12)\n" +
 	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit\"=\n" +
 	"\x10SetLimitResponse\x12)\n" +
-	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit*\x8e\x01\n" +
+	"\x05limit\x18\x01 \x01(\v2\x13.workbench.v1.LimitR\x05limit\".\n" +
+	"\x13ListBotSpendRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"\x98\x01\n" +
+	"\bBotSpend\x12\x15\n" +
+	"\x06bot_id\x18\x01 \x01(\tR\x05botId\x12\x19\n" +
+	"\bbot_name\x18\x02 \x01(\tR\abotName\x12&\n" +
+	"\x0fspent_cents_mtd\x18\x03 \x01(\x03R\rspentCentsMtd\x12\x1b\n" +
+	"\tcap_cents\x18\x04 \x01(\x03R\bcapCents\x12\x15\n" +
+	"\x06at_cap\x18\x05 \x01(\bR\x05atCap\"B\n" +
+	"\x14ListBotSpendResponse\x12*\n" +
+	"\x04bots\x18\x01 \x03(\v2\x16.workbench.v1.BotSpendR\x04bots*\x8e\x01\n" +
 	"\fLimitSubject\x12\x1d\n" +
 	"\x19LIMIT_SUBJECT_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14LIMIT_SUBJECT_PERSON\x10\x01\x12\x16\n" +
@@ -607,12 +787,13 @@ const file_workbench_v1_usage_proto_rawDesc = "" +
 	"\x15USAGE_GROUP_BY_PERSON\x10\x01\x12\x16\n" +
 	"\x12USAGE_GROUP_BY_APP\x10\x02\x12\x18\n" +
 	"\x14USAGE_GROUP_BY_MODEL\x10\x03\x12\x16\n" +
-	"\x12USAGE_GROUP_BY_DAY\x10\x042\x8a\x02\n" +
+	"\x12USAGE_GROUP_BY_DAY\x10\x042\xe1\x02\n" +
 	"\fUsageService\x12^\n" +
 	"\x0fGetUsageSummary\x12$.workbench.v1.GetUsageSummaryRequest\x1a%.workbench.v1.GetUsageSummaryResponse\x12O\n" +
 	"\n" +
 	"ListLimits\x12\x1f.workbench.v1.ListLimitsRequest\x1a .workbench.v1.ListLimitsResponse\x12I\n" +
-	"\bSetLimit\x12\x1d.workbench.v1.SetLimitRequest\x1a\x1e.workbench.v1.SetLimitResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\bSetLimit\x12\x1d.workbench.v1.SetLimitRequest\x1a\x1e.workbench.v1.SetLimitResponse\x12U\n" +
+	"\fListBotSpend\x12!.workbench.v1.ListBotSpendRequest\x1a\".workbench.v1.ListBotSpendResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_usage_proto_rawDescOnce sync.Once
@@ -627,7 +808,7 @@ func file_workbench_v1_usage_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_usage_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_workbench_v1_usage_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_workbench_v1_usage_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_workbench_v1_usage_proto_goTypes = []any{
 	(LimitSubject)(0),               // 0: workbench.v1.LimitSubject
 	(UsageGroupBy)(0),               // 1: workbench.v1.UsageGroupBy
@@ -639,28 +820,34 @@ var file_workbench_v1_usage_proto_goTypes = []any{
 	(*ListLimitsResponse)(nil),      // 7: workbench.v1.ListLimitsResponse
 	(*SetLimitRequest)(nil),         // 8: workbench.v1.SetLimitRequest
 	(*SetLimitResponse)(nil),        // 9: workbench.v1.SetLimitResponse
-	(*timestamppb.Timestamp)(nil),   // 10: google.protobuf.Timestamp
+	(*ListBotSpendRequest)(nil),     // 10: workbench.v1.ListBotSpendRequest
+	(*BotSpend)(nil),                // 11: workbench.v1.BotSpend
+	(*ListBotSpendResponse)(nil),    // 12: workbench.v1.ListBotSpendResponse
+	(*timestamppb.Timestamp)(nil),   // 13: google.protobuf.Timestamp
 }
 var file_workbench_v1_usage_proto_depIdxs = []int32{
-	10, // 0: workbench.v1.GetUsageSummaryRequest.since:type_name -> google.protobuf.Timestamp
-	10, // 1: workbench.v1.GetUsageSummaryRequest.until:type_name -> google.protobuf.Timestamp
+	13, // 0: workbench.v1.GetUsageSummaryRequest.since:type_name -> google.protobuf.Timestamp
+	13, // 1: workbench.v1.GetUsageSummaryRequest.until:type_name -> google.protobuf.Timestamp
 	1,  // 2: workbench.v1.GetUsageSummaryRequest.group_by:type_name -> workbench.v1.UsageGroupBy
 	2,  // 3: workbench.v1.GetUsageSummaryResponse.lines:type_name -> workbench.v1.UsageLine
 	0,  // 4: workbench.v1.Limit.subject:type_name -> workbench.v1.LimitSubject
 	5,  // 5: workbench.v1.ListLimitsResponse.limits:type_name -> workbench.v1.Limit
 	5,  // 6: workbench.v1.SetLimitRequest.limit:type_name -> workbench.v1.Limit
 	5,  // 7: workbench.v1.SetLimitResponse.limit:type_name -> workbench.v1.Limit
-	3,  // 8: workbench.v1.UsageService.GetUsageSummary:input_type -> workbench.v1.GetUsageSummaryRequest
-	6,  // 9: workbench.v1.UsageService.ListLimits:input_type -> workbench.v1.ListLimitsRequest
-	8,  // 10: workbench.v1.UsageService.SetLimit:input_type -> workbench.v1.SetLimitRequest
-	4,  // 11: workbench.v1.UsageService.GetUsageSummary:output_type -> workbench.v1.GetUsageSummaryResponse
-	7,  // 12: workbench.v1.UsageService.ListLimits:output_type -> workbench.v1.ListLimitsResponse
-	9,  // 13: workbench.v1.UsageService.SetLimit:output_type -> workbench.v1.SetLimitResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	11, // 8: workbench.v1.ListBotSpendResponse.bots:type_name -> workbench.v1.BotSpend
+	3,  // 9: workbench.v1.UsageService.GetUsageSummary:input_type -> workbench.v1.GetUsageSummaryRequest
+	6,  // 10: workbench.v1.UsageService.ListLimits:input_type -> workbench.v1.ListLimitsRequest
+	8,  // 11: workbench.v1.UsageService.SetLimit:input_type -> workbench.v1.SetLimitRequest
+	10, // 12: workbench.v1.UsageService.ListBotSpend:input_type -> workbench.v1.ListBotSpendRequest
+	4,  // 13: workbench.v1.UsageService.GetUsageSummary:output_type -> workbench.v1.GetUsageSummaryResponse
+	7,  // 14: workbench.v1.UsageService.ListLimits:output_type -> workbench.v1.ListLimitsResponse
+	9,  // 15: workbench.v1.UsageService.SetLimit:output_type -> workbench.v1.SetLimitResponse
+	12, // 16: workbench.v1.UsageService.ListBotSpend:output_type -> workbench.v1.ListBotSpendResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_usage_proto_init() }
@@ -674,7 +861,7 @@ func file_workbench_v1_usage_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_usage_proto_rawDesc), len(file_workbench_v1_usage_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

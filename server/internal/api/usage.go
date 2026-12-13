@@ -1,9 +1,11 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -195,4 +197,58 @@ func contains(list []string, v string) bool {
 		}
 	}
 	return false
+}
+
+// ListBotSpend implements UsageService: each of a crew's bots with its
+// spend this month and its cap (P0.7). Members of the crew and platform
+// engineers see it; to anyone else the crew does not exist.
+func (s *Server) ListBotSpend(ctx context.Context, req *wb.ListBotSpendRequest) (*wb.ListBotSpendResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	crewID := req.GetCrewId()
+	if crewID == "" {
+		return nil, status.Error(codes.InvalidArgument, "name the crew")
+	}
+	if !s.has(c, authz.PlatformEngineer) && !s.inCrew(ctx, c.ID, c.Groups, crewID) {
+		return nil, status.Error(codes.NotFound, "crew not found")
+	}
+	if _, err := s.Store.GetCrew(ctx, crewID); err != nil {
+		return nil, toStatus(err)
+	}
+	bots, err := s.Store.ListBots(ctx, store.BotFilter{CrewID: crewID}, store.Page{Size: 500})
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	ids := make([]string, 0, len(bots))
+	for _, b := range bots {
+		ids = append(ids, b.ID)
+	}
+	spent, err := s.Store.BotSpentMicros(ctx, ids, usage.MonthStart(timeNow()))
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	limits, err := s.Store.Limits(ctx)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	caps := map[string]int64{}
+	for _, l := range limits {
+		if l.Subject == "bot" {
+			caps[l.SubjectID] = l.MonthlyCents
+		}
+	}
+	out := &wb.ListBotSpendResponse{}
+	for _, b := range bots {
+		cents := spent[b.ID] / 10_000
+		if b.Status == store.BotRetired && spent[b.ID] == 0 {
+			continue
+		}
+		capCents, capped := caps[b.ID]
+		out.Bots = append(out.Bots, &wb.BotSpend{BotId: b.ID, BotName: b.Name, SpentCentsMtd: cents, CapCents: capCents,
+			AtCap: capped && cents >= capCents})
+	}
+	slices.SortStableFunc(out.Bots, func(a, b *wb.BotSpend) int { return cmp.Compare(b.SpentCentsMtd, a.SpentCentsMtd) })
+	return out, nil
 }
