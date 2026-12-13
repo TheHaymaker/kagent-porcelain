@@ -4,7 +4,7 @@ import logging
 import pytest
 
 from app.connector import Connector, ToolError
-from tests.conftest import call
+from tests.helpers import call
 
 
 def test_a_tool_needs_a_docstring_and_a_plain_name():

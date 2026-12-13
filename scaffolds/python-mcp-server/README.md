@@ -26,7 +26,8 @@ fake of the other system and need no network or credentials.
 | `app/main.py` | The server: `/mcp`, `/healthz`, request logging |
 | `app/logging_config.py` | One JSON object per log line, with Cloud Logging `severity` and trace fields |
 | `connector.yaml` | The tools, which only read, the hosts called and the credential's name. The Library and the deploy approver read this |
-| `tests/` | pytest suite |
+| `tests/test_tools.py`, `tests/conftest.py` | Tests for the tools, and the fake of the other system. They change with the tools |
+| `tests/` (the rest) | The guard rails: the server, the read-only contract, `connector.yaml`, the upstream rules, logging. They stay as they are |
 | `Dockerfile` | Two-stage, non-root image; listens on `$PORT` |
 | `.gitlab-ci.yml` | Test, then build the image into Artifact Registry. No deploy job |
 | `IAM.md` | What the connector may reach, who may call it, who may deploy |
@@ -59,8 +60,10 @@ fake of the other system and need no network or credentials.
    and return only the fields people asked for, with a cap on rows.
 3. Raise `ToolError("...")` with a sentence the model can act on.
 4. List the tool in `connector.yaml`, and its host under `egress` if new.
-5. Add tests against the fake in `tests/conftest.py`: the happy path, a bad
-   argument, and what the caller sees when the other system fails.
+5. Make the fake in `tests/conftest.py` answer like the other system, and
+   test the tool in `tests/test_tools.py`: the normal answer, a bad argument,
+   and what the caller sees when the other system fails. Leave the other test
+   files alone.
 
 ## What is logged
 

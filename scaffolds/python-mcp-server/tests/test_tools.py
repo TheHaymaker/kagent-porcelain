@@ -1,8 +1,6 @@
-from tests.conftest import call, list_tools
+"""Tests for the tools in app/tools.py. Replace them along with the tools."""
 
-
-def text(result) -> str:
-    return " ".join(c.text for c in result.content)
+from tests.helpers import call, text
 
 
 def test_search_returns_only_the_summary_fields(connector):
@@ -55,35 +53,12 @@ def test_not_connected_is_said_plainly():
     assert result.is_error and "not connected yet" in text(result)
 
 
-# Read-only by default.
-
-
-def test_write_tools_are_absent_by_default(connector, fake):
-    assert {t.name for t in list_tools(connector)} == {"records_search", "records_get"}
-    assert connector.withheld == ["records_add_note"]
+def test_the_write_tool_is_absent_by_default(connector, fake):
     result = call(connector, "records_add_note", {"record_id": "r1", "text": "hello"})
     assert result.is_error and fake.notes == []
 
 
-def test_every_default_tool_is_marked_read_only(connector):
-    for tool in list_tools(connector):
-        assert tool.annotations.read_only_hint is True, tool.name
-        assert tool.description, tool.name
-
-
-def test_writes_must_be_switched_on(monkeypatch, fake):
-    from app.main import build_connector
-    from tests.conftest import upstream_for
-
-    monkeypatch.setenv("CONNECTOR_ALLOW_WRITES", "yes")  # only "true" counts
-    assert "records_add_note" not in build_connector(upstream_for(fake)).registered
-    monkeypatch.setenv("CONNECTOR_ALLOW_WRITES", "true")
-    assert build_connector(upstream_for(fake)).registered["records_add_note"] is False
-
-
-def test_a_write_tool_writes_when_switched_on(writing_connector, fake):
-    tools = {t.name: t for t in list_tools(writing_connector)}
-    assert tools["records_add_note"].annotations.read_only_hint is False
+def test_the_write_tool_writes_when_switched_on(writing_connector, fake):
     result = call(writing_connector, "records_add_note", {"record_id": "r1", "text": " hello "})
     assert not result.is_error
     assert fake.notes == [("r1", "hello")]
