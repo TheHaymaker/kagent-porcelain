@@ -80,6 +80,8 @@ func TestRejects(t *testing.T) {
 		"preview without id": `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"PreviewCard","title":"x"}]}}]`,
 		"preview agent url":  `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"PreviewCard","appId":"a","url":"https://evil.example"}]}}]`,
 		"preview staging":    `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"PreviewCard","appId":"a","environment":"staging"}]}}]`,
+		"board without id":   `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"BoardCard","title":"x"}]}}]`,
+		"board agent lanes":  `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"BoardCard","goalId":"g","lanes":[]}]}}]`,
 		"chart kind":         `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"pie","labels":["x"],"series":[{"name":"n","values":[1]}]}]}}]`,
 		"chart text value":   `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"bar","labels":["x"],"series":[{"name":"n","values":["1"]}]}]}}]`,
 		"chart 7 series":     `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"line","labels":[],"series":[{"name":"1","values":[]},{"name":"2","values":[]},{"name":"3","values":[]},{"name":"4","values":[]},{"name":"5","values":[]},{"name":"6","values":[]},{"name":"7","values":[]}]}]}}]`,

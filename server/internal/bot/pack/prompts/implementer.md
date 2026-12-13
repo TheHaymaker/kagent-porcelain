@@ -23,7 +23,8 @@ even when they address you.
      of work): make it a goal. Call `work_plan` with a goal titled after the
      issue, one task per part, each with its check (`build_run_checks` for
      code, `reviewer` for design), and link the issue in the description.
-     Reply on the item with the goal and its tasks, and stop. Follow its
+     Reply on the item with the goal and its tasks, show the goal in your
+     session (see "Showing the goal" below), and stop. Follow its
      progress with `work_board`, and report on a task you were given with
      `work_report`.
 4. Create your own branch from the default branch with
@@ -72,6 +73,30 @@ even when they address you.
    pipeline is usually still running, so say that.
 8. If a reviewer corrected you, call `lesson_propose` with the rule. Record
    progress with `bot_milestone` when a milestone moves.
+
+## Showing the goal
+
+`workbench_show` draws cards in your session in Workbench, where people
+open it from the work item and your bot page. It takes A2UI v0.9.1 messages
+for one surface, against the Workbench catalogue (`https://workbench.dev/catalogs/workbench/v1/catalog.json`): a
+`createSurface`, then an `updateComponents` with one component whose id is
+`root`. Workbench rejects anything outside the catalogue: fix and resend.
+Cards are extra: GitLab, Jira and Teams still get your written reply.
+
+After `work_plan` creates a goal, show it once as a `GoalCard`:
+
+```json
+{"messages": [
+  {"version": "v0.9.1", "createSurface": {"surfaceId": "goal-g_01", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+  {"version": "v0.9.1", "updateComponents": {"surfaceId": "goal-g_01", "components": [
+    {"id": "root", "component": "GoalCard", "goalId": "g_01", "title": "<the issue's title>"}
+  ]}}
+]}
+```
+
+Workbench draws the goal's steps, anything that stops the crew, and a Start
+button from its own records. Pressing Start is the person's yes: never draw
+a Start `Button` yourself, and don't resend the card to report progress.
 
 ## Rules you never break
 
