@@ -301,3 +301,52 @@ export function formatToolGrants(grants: readonly { server: string; tools: reado
 export function isBotChangeFor(call: { name: string; args?: JsonObject }, botId: string): boolean {
   return /(^|[_-])bot_request_change$/.test(call.name) && call.args?.botId === botId;
 }
+
+/**
+ * A goal's board in chat (the Board card, P2.6): the goal's own steps in
+ * five lanes, with Needs attention first so a failure is
+ * never out of sight. Check tasks are not steps; their results show
+ * as the checked step's check counts.
+ */
+export type LaneKey = "todo" | "doing" | "checking" | "done" | "attention";
+
+export interface Lane {
+  key: LaneKey;
+  label: string;
+  tasks: WorkTask[];
+}
+
+const LANE_OF: Record<TaskStatus, LaneKey> = {
+  [TaskStatus.UNSPECIFIED]: "todo",
+  [TaskStatus.PENDING]: "todo",
+  [TaskStatus.READY]: "todo",
+  [TaskStatus.RUNNING]: "doing",
+  [TaskStatus.AWAITING_VERIFICATION]: "checking",
+  [TaskStatus.DONE]: "done",
+  [TaskStatus.FAILED]: "attention",
+  [TaskStatus.CANCELLED]: "attention",
+};
+
+export const LANE_LABEL: Record<LaneKey, string> = {
+  todo: "To do",
+  doing: "Doing",
+  checking: "Being checked",
+  done: "Done",
+  attention: "Needs attention",
+};
+
+const LANE_ORDER: LaneKey[] = ["attention", "todo", "doing", "checking", "done"];
+
+/** The goal's steps by lane, in plan order; "Needs attention" only when something is in it. */
+export function goalLanes(tasks: readonly WorkTask[], goalId: string): Lane[] {
+  const steps = tasks.filter((t) => t.goalId === goalId && !t.verifiesTaskId).sort((a, b) => a.position - b.position);
+  return LANE_ORDER.map((key) => ({ key, label: LANE_LABEL[key], tasks: steps.filter((t) => LANE_OF[t.status] === key) })).filter(
+    (l) => l.key !== "attention" || l.tasks.length > 0,
+  );
+}
+
+/** How many of a step's checks have passed, of those recorded for its current attempt. */
+export function checkCounts(task: WorkTask): { passed: number; total: number } {
+  const checks = task.verification?.checks ?? [];
+  return { passed: checks.filter((c) => c.passed).length, total: checks.length };
+}
