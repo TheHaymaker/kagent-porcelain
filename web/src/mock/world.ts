@@ -195,6 +195,7 @@ export function makeApproval(init: Partial<Approval> & { id: string }): Approval
     requesterMayDecide: true,
     reason: "",
     callerMayDecide: false,
+    callerMayReverse: false,
     appId: "",
     createdAt: now(),
     ...init,
