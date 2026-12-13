@@ -1,0 +1,165 @@
+/**
+ * The Goal card (plan item P2.5): a goal on the work board, drawn in chat
+ * from the server, never from the agent. It shows the goal in the person's
+ * words, its steps in order, what stops its crew (readiness, ADR 0020) and
+ * a Start button. Start is the confirmation (design decision 8): one click
+ * starts the goal's ready tasks, with no dialog.
+ */
+import { useState } from "react";
+import { Link as RouterLink } from "react-router";
+import { AlertTriangle, CircleDashed, Play } from "lucide-react";
+import { api } from "@/api/clients";
+import { friendlyError } from "@/api/errors";
+import { useRpc } from "@/api/useRpc";
+import { ReadinessKind, ReadinessStatus, type ReadinessCheck } from "@/gen/workbench/v1/readiness_pb";
+import { GoalStatus, TaskStatus, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
+import { isNotSetUp } from "@/integrations/logic";
+import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE, TASK_STATUS_LABEL, TASK_STATUS_TONE } from "@/work/logic";
+import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
+import "./goal.css";
+
+/** The goal's own steps in order: check tasks are part of the step they check. */
+export function goalSteps(tasks: readonly WorkTask[]): WorkTask[] {
+  return tasks.filter((t) => !t.verifiesTaskId).sort((a, b) => a.position - b.position);
+}
+
+/** Whether nothing of the goal has run yet, so Start is still the person's to press. */
+export function notStarted(tasks: readonly WorkTask[]): boolean {
+  return tasks.every((t) => !t.sessionId && (t.status === TaskStatus.PENDING || t.status === TaskStatus.READY));
+}
+
+/** What the card offers: Start, why Start is blocked, or nothing. */
+export function goalStart(goal: Goal, tasks: readonly WorkTask[], blockers: readonly ReadinessCheck[]): "start" | "blocked" | "none" {
+  if (goal.status !== GoalStatus.OPEN || goal.autoStart) return "none";
+  if (!notStarted(tasks) || !tasks.some((t) => t.status === TaskStatus.READY)) return "none";
+  return blockers.length > 0 ? "blocked" : "start";
+}
+
+export function GoalCardView({ goalId, title, summary }: { goalId: string; title: string; summary: string }) {
+  const goalRpc = useRpc(async (signal) => await api.work.getGoal({ id: goalId }, { signal }), [goalId], { pollMs: 15000 });
+  const goal = goalRpc.data?.goal;
+  const tasks = goalRpc.data?.tasks ?? [];
+  const crewId = goal?.crewId ?? "";
+  const readiness = useRpc(
+    async (signal) => {
+      try {
+        return await api.readiness.getReadiness({ kind: ReadinessKind.CREW, id: crewId }, { signal });
+      } catch (err) {
+        // A server without readiness, or a crew the person can't see,
+        // doesn't block Start: the server still refuses what it must.
+        if (isNotSetUp(err)) return undefined;
+        throw err;
+      }
+    },
+    [crewId],
+    { pollMs: 30000, enabled: crewId !== "" },
+  );
+  const blockers = (readiness.data?.checks ?? []).filter((c) => c.status === ReadinessStatus.NEEDS_YOU);
+  const [state, setState] = useState<"idle" | "busy" | "started">("idle");
+  const [error, setError] = useState<string>();
+
+  const name = goal?.title || title || "A goal";
+  const words = goal?.description || summary;
+  const steps = goalSteps(tasks);
+  const offer = goal ? goalStart(goal, tasks, blockers) : "none";
+  const board = `/board?goal=${encodeURIComponent(goalId)}`;
+
+  async function start() {
+    setState("busy");
+    setError(undefined);
+    try {
+      for (const t of tasks.filter((x) => x.status === TaskStatus.READY && !x.sessionId)) {
+        await api.work.startTask({ taskId: t.id });
+      }
+      setState("started");
+      goalRpc.reload();
+    } catch (err) {
+      setError(friendlyError(err));
+      setState("idle");
+      goalRpc.reload();
+    }
+  }
+
+  return (
+    <div className="a2-goal">
+      <div className="a2-goal-head">
+        <RouterLink to={board} className="a2-goal-name">
+          {name}
+        </RouterLink>
+        {goal && <Badge tone={GOAL_STATUS_TONE[goal.status]}>{GOAL_STATUS_LABEL[goal.status]}</Badge>}
+      </div>
+      {words && (
+        <div className="a2-goal-words">
+          <p className="detail-label">In your words</p>
+          <p>{words}</p>
+        </div>
+      )}
+      {steps.length > 0 && (
+        <ol className="a2-goal-steps" aria-label="Steps">
+          {steps.map((t) => (
+            <li key={t.id}>
+              <span className="a2-goal-step">{t.title}</span>
+              <Badge tone={TASK_STATUS_TONE[t.status]}>{TASK_STATUS_LABEL[t.status]}</Badge>
+            </li>
+          ))}
+        </ol>
+      )}
+      {blockers.length > 0 && goal?.status === GoalStatus.OPEN && (
+        <div className="a2-goal-blockers" role="group" aria-label="What stops this goal">
+          <p className="a2-goal-blockers-title">
+            <AlertTriangle size={16} aria-hidden /> {blockers.length === 1 ? "1 thing stops this goal" : `${blockers.length} things stop this goal`}
+          </p>
+          <ul>
+            {blockers.map((c, i) => (
+              <li key={`${c.code}:${i}`}>
+                <span>{c.message}</span>
+                {c.fix?.label &&
+                  (c.fix.link.startsWith("/") ? (
+                    <RouterLink to={c.fix.link} className="a2-link">
+                      {c.fix.label}
+                    </RouterLink>
+                  ) : (
+                    <span className="muted small">{c.fix.label}</span>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="a2-goal-actions">
+        {(offer === "start" || offer === "blocked" || state === "busy") && (
+          <Button
+            variant="primary"
+            icon={<Play size={14} />}
+            busy={state === "busy"}
+            disabled={offer === "blocked"}
+            onClick={() => void start()}
+          >
+            Start
+          </Button>
+        )}
+        {offer === "blocked" && <span className="muted small">Start once the above is fixed.</span>}
+        {state === "started" && (
+          <span className="small" role="status">
+            Started. Follow it on the board.
+          </span>
+        )}
+        <RouterLink to={board} className="a2-link">
+          Open on the board
+        </RouterLink>
+      </div>
+      {error && (
+        <p className="a2-error" role="alert">
+          {error}
+        </p>
+      )}
+      {goalRpc.error && !goal && <p className="muted small">Couldn't load the goal. {goalRpc.error}</p>}
+      {!goal && !goalRpc.error && (
+        <p className="muted small">
+          <CircleDashed size={14} aria-hidden /> Loading the goal…
+        </p>
+      )}
+    </div>
+  );
+}
