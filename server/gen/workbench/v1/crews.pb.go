@@ -2878,6 +2878,157 @@ func (x *CreateMissingResponse) GetItem() *WorkItem {
 	return nil
 }
 
+type DuplicateCrewRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The crew to copy.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// The copy's slug and name.
+	Slug string `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Copy the crew's members too; otherwise the caller is its only maintainer.
+	IncludeMembers bool `protobuf:"varint,4,opt,name=include_members,json=includeMembers,proto3" json:"include_members,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *DuplicateCrewRequest) Reset() {
+	*x = DuplicateCrewRequest{}
+	mi := &file_workbench_v1_crews_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DuplicateCrewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DuplicateCrewRequest) ProtoMessage() {}
+
+func (x *DuplicateCrewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_crews_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DuplicateCrewRequest.ProtoReflect.Descriptor instead.
+func (*DuplicateCrewRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *DuplicateCrewRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DuplicateCrewRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *DuplicateCrewRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DuplicateCrewRequest) GetIncludeMembers() bool {
+	if x != nil {
+		return x.IncludeMembers
+	}
+	return false
+}
+
+type DuplicateCrewResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Crew  *Crew                  `protobuf:"bytes,1,opt,name=crew,proto3" json:"crew,omitempty"`
+	// The bots copied, by name.
+	Bots []string `protobuf:"bytes,2,rep,name=bots,proto3" json:"bots,omitempty"`
+	// The integrations copied, by name; each waits for a credential.
+	Integrations []string `protobuf:"bytes,3,rep,name=integrations,proto3" json:"integrations,omitempty"`
+	// What was not copied, each with why, such as a routing rule in Git.
+	NotCopied []string `protobuf:"bytes,4,rep,name=not_copied,json=notCopied,proto3" json:"not_copied,omitempty"`
+	// The copy's provisioning steps.
+	Steps         []string `protobuf:"bytes,5,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DuplicateCrewResponse) Reset() {
+	*x = DuplicateCrewResponse{}
+	mi := &file_workbench_v1_crews_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DuplicateCrewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DuplicateCrewResponse) ProtoMessage() {}
+
+func (x *DuplicateCrewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_crews_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DuplicateCrewResponse.ProtoReflect.Descriptor instead.
+func (*DuplicateCrewResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_crews_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *DuplicateCrewResponse) GetCrew() *Crew {
+	if x != nil {
+		return x.Crew
+	}
+	return nil
+}
+
+func (x *DuplicateCrewResponse) GetBots() []string {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
+func (x *DuplicateCrewResponse) GetIntegrations() []string {
+	if x != nil {
+		return x.Integrations
+	}
+	return nil
+}
+
+func (x *DuplicateCrewResponse) GetNotCopied() []string {
+	if x != nil {
+		return x.NotCopied
+	}
+	return nil
+}
+
+func (x *DuplicateCrewResponse) GetSteps() []string {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
 var File_workbench_v1_crews_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_crews_proto_rawDesc = "" +
@@ -3070,7 +3221,19 @@ const file_workbench_v1_crews_proto_rawDesc = "" +
 	"\x04bots\x18\x03 \x03(\tR\x04bots\x12\x18\n" +
 	"\askipped\x18\x04 \x03(\tR\askipped\x12\x14\n" +
 	"\x05steps\x18\x05 \x03(\tR\x05steps\x12*\n" +
-	"\x04item\x18\x06 \x01(\v2\x16.workbench.v1.WorkItemR\x04item*U\n" +
+	"\x04item\x18\x06 \x01(\v2\x16.workbench.v1.WorkItemR\x04item\"w\n" +
+	"\x14DuplicateCrewRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12'\n" +
+	"\x0finclude_members\x18\x04 \x01(\bR\x0eincludeMembers\"\xac\x01\n" +
+	"\x15DuplicateCrewResponse\x12&\n" +
+	"\x04crew\x18\x01 \x01(\v2\x12.workbench.v1.CrewR\x04crew\x12\x12\n" +
+	"\x04bots\x18\x02 \x03(\tR\x04bots\x12\"\n" +
+	"\fintegrations\x18\x03 \x03(\tR\fintegrations\x12\x1d\n" +
+	"\n" +
+	"not_copied\x18\x04 \x03(\tR\tnotCopied\x12\x14\n" +
+	"\x05steps\x18\x05 \x03(\tR\x05steps*U\n" +
 	"\bCrewRole\x12\x19\n" +
 	"\x15CREW_ROLE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10CREW_ROLE_MEMBER\x10\x01\x12\x18\n" +
@@ -3083,7 +3246,7 @@ const file_workbench_v1_crews_proto_rawDesc = "" +
 	" CREW_PROVISION_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCREW_PROVISION_STATE_PENDING\x10\x01\x12\x1e\n" +
 	"\x1aCREW_PROVISION_STATE_READY\x10\x02\x12\x1f\n" +
-	"\x1bCREW_PROVISION_STATE_FAILED\x10\x032\x98\x0e\n" +
+	"\x1bCREW_PROVISION_STATE_FAILED\x10\x032\xf2\x0e\n" +
 	"\vCrewService\x12O\n" +
 	"\n" +
 	"CreateCrew\x12\x1f.workbench.v1.CreateCrewRequest\x1a .workbench.v1.CreateCrewResponse\x12d\n" +
@@ -3105,7 +3268,8 @@ const file_workbench_v1_crews_proto_rawDesc = "" +
 	"\x16UnshareSessionFromCrew\x12+.workbench.v1.UnshareSessionFromCrewRequest\x1a,.workbench.v1.UnshareSessionFromCrewResponse\x12a\n" +
 	"\x10ListCrewSessions\x12%.workbench.v1.ListCrewSessionsRequest\x1a&.workbench.v1.ListCrewSessionsResponse\x12a\n" +
 	"\x10SteerCrewSession\x12%.workbench.v1.SteerCrewSessionRequest\x1a&.workbench.v1.SteerCrewSessionResponse\x12X\n" +
-	"\rCreateMissing\x12\".workbench.v1.CreateMissingRequest\x1a#.workbench.v1.CreateMissingResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\rCreateMissing\x12\".workbench.v1.CreateMissingRequest\x1a#.workbench.v1.CreateMissingResponse\x12X\n" +
+	"\rDuplicateCrew\x12\".workbench.v1.DuplicateCrewRequest\x1a#.workbench.v1.DuplicateCrewResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_crews_proto_rawDescOnce sync.Once
@@ -3120,7 +3284,7 @@ func file_workbench_v1_crews_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_crews_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_workbench_v1_crews_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_workbench_v1_crews_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_workbench_v1_crews_proto_goTypes = []any{
 	(CrewRole)(0),                          // 0: workbench.v1.CrewRole
 	(CrewMemberKind)(0),                    // 1: workbench.v1.CrewMemberKind
@@ -3171,33 +3335,35 @@ var file_workbench_v1_crews_proto_goTypes = []any{
 	(*SteerCrewSessionResponse)(nil),       // 46: workbench.v1.SteerCrewSessionResponse
 	(*CreateMissingRequest)(nil),           // 47: workbench.v1.CreateMissingRequest
 	(*CreateMissingResponse)(nil),          // 48: workbench.v1.CreateMissingResponse
-	(*Person)(nil),                         // 49: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),          // 50: google.protobuf.Timestamp
-	(ActionKind)(0),                        // 51: workbench.v1.ActionKind
-	(*PageRequest)(nil),                    // 52: workbench.v1.PageRequest
-	(*PageResponse)(nil),                   // 53: workbench.v1.PageResponse
-	(*WorkItem)(nil),                       // 54: workbench.v1.WorkItem
+	(*DuplicateCrewRequest)(nil),           // 49: workbench.v1.DuplicateCrewRequest
+	(*DuplicateCrewResponse)(nil),          // 50: workbench.v1.DuplicateCrewResponse
+	(*Person)(nil),                         // 51: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),          // 52: google.protobuf.Timestamp
+	(ActionKind)(0),                        // 53: workbench.v1.ActionKind
+	(*PageRequest)(nil),                    // 54: workbench.v1.PageRequest
+	(*PageResponse)(nil),                   // 55: workbench.v1.PageResponse
+	(*WorkItem)(nil),                       // 56: workbench.v1.WorkItem
 }
 var file_workbench_v1_crews_proto_depIdxs = []int32{
-	49, // 0: workbench.v1.Crew.created_by:type_name -> workbench.v1.Person
-	50, // 1: workbench.v1.Crew.created_at:type_name -> google.protobuf.Timestamp
-	50, // 2: workbench.v1.Crew.updated_at:type_name -> google.protobuf.Timestamp
+	51, // 0: workbench.v1.Crew.created_by:type_name -> workbench.v1.Person
+	52, // 1: workbench.v1.Crew.created_at:type_name -> google.protobuf.Timestamp
+	52, // 2: workbench.v1.Crew.updated_at:type_name -> google.protobuf.Timestamp
 	2,  // 3: workbench.v1.Crew.provision_state:type_name -> workbench.v1.CrewProvisionState
 	0,  // 4: workbench.v1.Crew.caller_role:type_name -> workbench.v1.CrewRole
 	1,  // 5: workbench.v1.CrewMember.kind:type_name -> workbench.v1.CrewMemberKind
 	0,  // 6: workbench.v1.CrewMember.role:type_name -> workbench.v1.CrewRole
-	49, // 7: workbench.v1.CrewMember.person:type_name -> workbench.v1.Person
-	49, // 8: workbench.v1.CrewMember.added_by:type_name -> workbench.v1.Person
-	50, // 9: workbench.v1.CrewMember.added_at:type_name -> google.protobuf.Timestamp
-	51, // 10: workbench.v1.CeilingRule.kind:type_name -> workbench.v1.ActionKind
-	51, // 11: workbench.v1.KindOverride.kind:type_name -> workbench.v1.ActionKind
+	51, // 7: workbench.v1.CrewMember.person:type_name -> workbench.v1.Person
+	51, // 8: workbench.v1.CrewMember.added_by:type_name -> workbench.v1.Person
+	52, // 9: workbench.v1.CrewMember.added_at:type_name -> google.protobuf.Timestamp
+	53, // 10: workbench.v1.CeilingRule.kind:type_name -> workbench.v1.ActionKind
+	53, // 11: workbench.v1.KindOverride.kind:type_name -> workbench.v1.ActionKind
 	6,  // 12: workbench.v1.PolicyCeiling.extra_rules:type_name -> workbench.v1.CeilingRule
 	7,  // 13: workbench.v1.PolicyCeiling.overrides:type_name -> workbench.v1.KindOverride
-	49, // 14: workbench.v1.PolicyCeiling.updated_by:type_name -> workbench.v1.Person
-	50, // 15: workbench.v1.PolicyCeiling.updated_at:type_name -> google.protobuf.Timestamp
-	49, // 16: workbench.v1.CrewSession.creator:type_name -> workbench.v1.Person
-	49, // 17: workbench.v1.CrewSession.added_by:type_name -> workbench.v1.Person
-	50, // 18: workbench.v1.CrewSession.added_at:type_name -> google.protobuf.Timestamp
+	51, // 14: workbench.v1.PolicyCeiling.updated_by:type_name -> workbench.v1.Person
+	52, // 15: workbench.v1.PolicyCeiling.updated_at:type_name -> google.protobuf.Timestamp
+	51, // 16: workbench.v1.CrewSession.creator:type_name -> workbench.v1.Person
+	51, // 17: workbench.v1.CrewSession.added_by:type_name -> workbench.v1.Person
+	52, // 18: workbench.v1.CrewSession.added_at:type_name -> google.protobuf.Timestamp
 	4,  // 19: workbench.v1.CreateCrewRequest.members:type_name -> workbench.v1.CrewMember
 	3,  // 20: workbench.v1.CreateCrewResponse.crew:type_name -> workbench.v1.Crew
 	3,  // 21: workbench.v1.ApplyCrewTemplateResponse.crew:type_name -> workbench.v1.Crew
@@ -3205,9 +3371,9 @@ var file_workbench_v1_crews_proto_depIdxs = []int32{
 	3,  // 23: workbench.v1.GetCrewResponse.crew:type_name -> workbench.v1.Crew
 	4,  // 24: workbench.v1.GetCrewResponse.members:type_name -> workbench.v1.CrewMember
 	5,  // 25: workbench.v1.GetCrewResponse.grants:type_name -> workbench.v1.CrewToolGrant
-	52, // 26: workbench.v1.ListCrewsRequest.page:type_name -> workbench.v1.PageRequest
+	54, // 26: workbench.v1.ListCrewsRequest.page:type_name -> workbench.v1.PageRequest
 	3,  // 27: workbench.v1.ListCrewsResponse.crews:type_name -> workbench.v1.Crew
-	53, // 28: workbench.v1.ListCrewsResponse.page:type_name -> workbench.v1.PageResponse
+	55, // 28: workbench.v1.ListCrewsResponse.page:type_name -> workbench.v1.PageResponse
 	3,  // 29: workbench.v1.UpdateCrewResponse.crew:type_name -> workbench.v1.Crew
 	3,  // 30: workbench.v1.ArchiveCrewResponse.crew:type_name -> workbench.v1.Crew
 	3,  // 31: workbench.v1.ProvisionCrewResponse.crew:type_name -> workbench.v1.Crew
@@ -3222,54 +3388,57 @@ var file_workbench_v1_crews_proto_depIdxs = []int32{
 	8,  // 40: workbench.v1.SetCrewPolicyCeilingRequest.ceiling:type_name -> workbench.v1.PolicyCeiling
 	8,  // 41: workbench.v1.SetCrewPolicyCeilingResponse.ceiling:type_name -> workbench.v1.PolicyCeiling
 	9,  // 42: workbench.v1.ShareSessionToCrewResponse.session:type_name -> workbench.v1.CrewSession
-	52, // 43: workbench.v1.ListCrewSessionsRequest.page:type_name -> workbench.v1.PageRequest
+	54, // 43: workbench.v1.ListCrewSessionsRequest.page:type_name -> workbench.v1.PageRequest
 	9,  // 44: workbench.v1.ListCrewSessionsResponse.sessions:type_name -> workbench.v1.CrewSession
-	53, // 45: workbench.v1.ListCrewSessionsResponse.page:type_name -> workbench.v1.PageResponse
+	55, // 45: workbench.v1.ListCrewSessionsResponse.page:type_name -> workbench.v1.PageResponse
 	3,  // 46: workbench.v1.CreateMissingResponse.crew:type_name -> workbench.v1.Crew
-	54, // 47: workbench.v1.CreateMissingResponse.item:type_name -> workbench.v1.WorkItem
-	10, // 48: workbench.v1.CrewService.CreateCrew:input_type -> workbench.v1.CreateCrewRequest
-	15, // 49: workbench.v1.CrewService.ListCrewTemplates:input_type -> workbench.v1.ListCrewTemplatesRequest
-	13, // 50: workbench.v1.CrewService.ApplyCrewTemplate:input_type -> workbench.v1.ApplyCrewTemplateRequest
-	17, // 51: workbench.v1.CrewService.GetCrew:input_type -> workbench.v1.GetCrewRequest
-	19, // 52: workbench.v1.CrewService.ListCrews:input_type -> workbench.v1.ListCrewsRequest
-	21, // 53: workbench.v1.CrewService.UpdateCrew:input_type -> workbench.v1.UpdateCrewRequest
-	23, // 54: workbench.v1.CrewService.ArchiveCrew:input_type -> workbench.v1.ArchiveCrewRequest
-	25, // 55: workbench.v1.CrewService.ProvisionCrew:input_type -> workbench.v1.ProvisionCrewRequest
-	27, // 56: workbench.v1.CrewService.AddCrewMember:input_type -> workbench.v1.AddCrewMemberRequest
-	29, // 57: workbench.v1.CrewService.RemoveCrewMember:input_type -> workbench.v1.RemoveCrewMemberRequest
-	31, // 58: workbench.v1.CrewService.SetCrewToolGrants:input_type -> workbench.v1.SetCrewToolGrantsRequest
-	33, // 59: workbench.v1.CrewService.SetCrewBudget:input_type -> workbench.v1.SetCrewBudgetRequest
-	35, // 60: workbench.v1.CrewService.GetCrewPolicyCeiling:input_type -> workbench.v1.GetCrewPolicyCeilingRequest
-	37, // 61: workbench.v1.CrewService.SetCrewPolicyCeiling:input_type -> workbench.v1.SetCrewPolicyCeilingRequest
-	39, // 62: workbench.v1.CrewService.ShareSessionToCrew:input_type -> workbench.v1.ShareSessionToCrewRequest
-	41, // 63: workbench.v1.CrewService.UnshareSessionFromCrew:input_type -> workbench.v1.UnshareSessionFromCrewRequest
-	43, // 64: workbench.v1.CrewService.ListCrewSessions:input_type -> workbench.v1.ListCrewSessionsRequest
-	45, // 65: workbench.v1.CrewService.SteerCrewSession:input_type -> workbench.v1.SteerCrewSessionRequest
-	47, // 66: workbench.v1.CrewService.CreateMissing:input_type -> workbench.v1.CreateMissingRequest
-	11, // 67: workbench.v1.CrewService.CreateCrew:output_type -> workbench.v1.CreateCrewResponse
-	16, // 68: workbench.v1.CrewService.ListCrewTemplates:output_type -> workbench.v1.ListCrewTemplatesResponse
-	14, // 69: workbench.v1.CrewService.ApplyCrewTemplate:output_type -> workbench.v1.ApplyCrewTemplateResponse
-	18, // 70: workbench.v1.CrewService.GetCrew:output_type -> workbench.v1.GetCrewResponse
-	20, // 71: workbench.v1.CrewService.ListCrews:output_type -> workbench.v1.ListCrewsResponse
-	22, // 72: workbench.v1.CrewService.UpdateCrew:output_type -> workbench.v1.UpdateCrewResponse
-	24, // 73: workbench.v1.CrewService.ArchiveCrew:output_type -> workbench.v1.ArchiveCrewResponse
-	26, // 74: workbench.v1.CrewService.ProvisionCrew:output_type -> workbench.v1.ProvisionCrewResponse
-	28, // 75: workbench.v1.CrewService.AddCrewMember:output_type -> workbench.v1.AddCrewMemberResponse
-	30, // 76: workbench.v1.CrewService.RemoveCrewMember:output_type -> workbench.v1.RemoveCrewMemberResponse
-	32, // 77: workbench.v1.CrewService.SetCrewToolGrants:output_type -> workbench.v1.SetCrewToolGrantsResponse
-	34, // 78: workbench.v1.CrewService.SetCrewBudget:output_type -> workbench.v1.SetCrewBudgetResponse
-	36, // 79: workbench.v1.CrewService.GetCrewPolicyCeiling:output_type -> workbench.v1.GetCrewPolicyCeilingResponse
-	38, // 80: workbench.v1.CrewService.SetCrewPolicyCeiling:output_type -> workbench.v1.SetCrewPolicyCeilingResponse
-	40, // 81: workbench.v1.CrewService.ShareSessionToCrew:output_type -> workbench.v1.ShareSessionToCrewResponse
-	42, // 82: workbench.v1.CrewService.UnshareSessionFromCrew:output_type -> workbench.v1.UnshareSessionFromCrewResponse
-	44, // 83: workbench.v1.CrewService.ListCrewSessions:output_type -> workbench.v1.ListCrewSessionsResponse
-	46, // 84: workbench.v1.CrewService.SteerCrewSession:output_type -> workbench.v1.SteerCrewSessionResponse
-	48, // 85: workbench.v1.CrewService.CreateMissing:output_type -> workbench.v1.CreateMissingResponse
-	67, // [67:86] is the sub-list for method output_type
-	48, // [48:67] is the sub-list for method input_type
-	48, // [48:48] is the sub-list for extension type_name
-	48, // [48:48] is the sub-list for extension extendee
-	0,  // [0:48] is the sub-list for field type_name
+	56, // 47: workbench.v1.CreateMissingResponse.item:type_name -> workbench.v1.WorkItem
+	3,  // 48: workbench.v1.DuplicateCrewResponse.crew:type_name -> workbench.v1.Crew
+	10, // 49: workbench.v1.CrewService.CreateCrew:input_type -> workbench.v1.CreateCrewRequest
+	15, // 50: workbench.v1.CrewService.ListCrewTemplates:input_type -> workbench.v1.ListCrewTemplatesRequest
+	13, // 51: workbench.v1.CrewService.ApplyCrewTemplate:input_type -> workbench.v1.ApplyCrewTemplateRequest
+	17, // 52: workbench.v1.CrewService.GetCrew:input_type -> workbench.v1.GetCrewRequest
+	19, // 53: workbench.v1.CrewService.ListCrews:input_type -> workbench.v1.ListCrewsRequest
+	21, // 54: workbench.v1.CrewService.UpdateCrew:input_type -> workbench.v1.UpdateCrewRequest
+	23, // 55: workbench.v1.CrewService.ArchiveCrew:input_type -> workbench.v1.ArchiveCrewRequest
+	25, // 56: workbench.v1.CrewService.ProvisionCrew:input_type -> workbench.v1.ProvisionCrewRequest
+	27, // 57: workbench.v1.CrewService.AddCrewMember:input_type -> workbench.v1.AddCrewMemberRequest
+	29, // 58: workbench.v1.CrewService.RemoveCrewMember:input_type -> workbench.v1.RemoveCrewMemberRequest
+	31, // 59: workbench.v1.CrewService.SetCrewToolGrants:input_type -> workbench.v1.SetCrewToolGrantsRequest
+	33, // 60: workbench.v1.CrewService.SetCrewBudget:input_type -> workbench.v1.SetCrewBudgetRequest
+	35, // 61: workbench.v1.CrewService.GetCrewPolicyCeiling:input_type -> workbench.v1.GetCrewPolicyCeilingRequest
+	37, // 62: workbench.v1.CrewService.SetCrewPolicyCeiling:input_type -> workbench.v1.SetCrewPolicyCeilingRequest
+	39, // 63: workbench.v1.CrewService.ShareSessionToCrew:input_type -> workbench.v1.ShareSessionToCrewRequest
+	41, // 64: workbench.v1.CrewService.UnshareSessionFromCrew:input_type -> workbench.v1.UnshareSessionFromCrewRequest
+	43, // 65: workbench.v1.CrewService.ListCrewSessions:input_type -> workbench.v1.ListCrewSessionsRequest
+	45, // 66: workbench.v1.CrewService.SteerCrewSession:input_type -> workbench.v1.SteerCrewSessionRequest
+	47, // 67: workbench.v1.CrewService.CreateMissing:input_type -> workbench.v1.CreateMissingRequest
+	49, // 68: workbench.v1.CrewService.DuplicateCrew:input_type -> workbench.v1.DuplicateCrewRequest
+	11, // 69: workbench.v1.CrewService.CreateCrew:output_type -> workbench.v1.CreateCrewResponse
+	16, // 70: workbench.v1.CrewService.ListCrewTemplates:output_type -> workbench.v1.ListCrewTemplatesResponse
+	14, // 71: workbench.v1.CrewService.ApplyCrewTemplate:output_type -> workbench.v1.ApplyCrewTemplateResponse
+	18, // 72: workbench.v1.CrewService.GetCrew:output_type -> workbench.v1.GetCrewResponse
+	20, // 73: workbench.v1.CrewService.ListCrews:output_type -> workbench.v1.ListCrewsResponse
+	22, // 74: workbench.v1.CrewService.UpdateCrew:output_type -> workbench.v1.UpdateCrewResponse
+	24, // 75: workbench.v1.CrewService.ArchiveCrew:output_type -> workbench.v1.ArchiveCrewResponse
+	26, // 76: workbench.v1.CrewService.ProvisionCrew:output_type -> workbench.v1.ProvisionCrewResponse
+	28, // 77: workbench.v1.CrewService.AddCrewMember:output_type -> workbench.v1.AddCrewMemberResponse
+	30, // 78: workbench.v1.CrewService.RemoveCrewMember:output_type -> workbench.v1.RemoveCrewMemberResponse
+	32, // 79: workbench.v1.CrewService.SetCrewToolGrants:output_type -> workbench.v1.SetCrewToolGrantsResponse
+	34, // 80: workbench.v1.CrewService.SetCrewBudget:output_type -> workbench.v1.SetCrewBudgetResponse
+	36, // 81: workbench.v1.CrewService.GetCrewPolicyCeiling:output_type -> workbench.v1.GetCrewPolicyCeilingResponse
+	38, // 82: workbench.v1.CrewService.SetCrewPolicyCeiling:output_type -> workbench.v1.SetCrewPolicyCeilingResponse
+	40, // 83: workbench.v1.CrewService.ShareSessionToCrew:output_type -> workbench.v1.ShareSessionToCrewResponse
+	42, // 84: workbench.v1.CrewService.UnshareSessionFromCrew:output_type -> workbench.v1.UnshareSessionFromCrewResponse
+	44, // 85: workbench.v1.CrewService.ListCrewSessions:output_type -> workbench.v1.ListCrewSessionsResponse
+	46, // 86: workbench.v1.CrewService.SteerCrewSession:output_type -> workbench.v1.SteerCrewSessionResponse
+	48, // 87: workbench.v1.CrewService.CreateMissing:output_type -> workbench.v1.CreateMissingResponse
+	50, // 88: workbench.v1.CrewService.DuplicateCrew:output_type -> workbench.v1.DuplicateCrewResponse
+	69, // [69:89] is the sub-list for method output_type
+	49, // [49:69] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_crews_proto_init() }
@@ -3287,7 +3456,7 @@ func file_workbench_v1_crews_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_crews_proto_rawDesc), len(file_workbench_v1_crews_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   46,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

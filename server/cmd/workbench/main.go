@@ -275,6 +275,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if ingestion != nil {
 		server.Readiness.Rules = ingestion.consumer.Rules
 		server.Missing.Items = ingestion.consumer
+		server.Missing.Rules = ingestion.consumer.Rules
 		ingestion.consumer.HasTemplate = bot.HasTemplate
 	}
 	if seedDefaults(cfg.Crews, provisioner) {

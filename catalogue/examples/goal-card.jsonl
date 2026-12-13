@@ -1,0 +1,2 @@
+{"version":"v0.9.1","createSurface":{"surfaceId":"goal-g_01","catalogId":"https://workbench.dev/catalogs/workbench/v1/catalog.json"}}
+{"version":"v0.9.1","updateComponents":{"surfaceId":"goal-g_01","components":[{"id":"root","component":"GoalCard","goalId":"g_01","title":"Supplier issues tracker","summary":"A page where the team logs supplier issues and sees the open ones."}]}}

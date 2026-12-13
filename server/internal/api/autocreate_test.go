@@ -118,6 +118,7 @@ func newCreateWorld(t *testing.T) createWorld {
 	srv.Crews, srv.WorkCrews, srv.Bots, srv.Ingest = crews, crews, bots, consumer
 	srv.Missing = &autocreate.Service{Store: s, Crews: crews, Bots: bots, Items: consumer, Notify: n, Audit: rec,
 		PlatformGroups: []string{"platform"}, BudgetCents: 2000}
+	srv.Missing.Rules = consumer.Rules
 	srv.Readiness = &readiness.Service{Store: s, Crews: crews, Rules: consumer.Rules, HasTemplate: bot.HasTemplate}
 	return createWorld{srv: srv, s: s, as: as, consumer: consumer, crews: crews, keys: keys, creds: cr, notices: n, rec: rec, apps: apps}
 }

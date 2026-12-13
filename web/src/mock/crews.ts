@@ -21,6 +21,7 @@ import {
   CrewService,
   CrewSessionSchema,
   CrewTemplateSchema,
+  CrewToolGrantSchema,
   PolicyCeilingSchema,
   type Crew,
   type CrewMember,
@@ -312,6 +313,30 @@ export function serveCrews(router: ConnectRouter, world: World): void {
     },
     async listCrewTemplates() {
       return { templates: CREW_TEMPLATES.map((t) => create(CrewTemplateSchema, t)) };
+    },
+    async duplicateCrew(request) {
+      platformOnly(world, "duplicate crews");
+      const src = load(world, request.id);
+      const slug = request.slug.trim();
+      if (!/^[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?$/.test(slug)) throw invalid("The short name must be lowercase letters, digits and hyphens.");
+      if ([...state().crews.values()].some((c) => c.slug === slug)) throw new ConnectError("A crew with that short name already exists.", Code.AlreadyExists);
+      if (!request.name.trim()) throw invalid("A crew needs a name.");
+      const id = `crew_${slug.replace(/-/g, "_")}`;
+      const crew = makeCrew({ id, slug, name: request.name.trim(), description: src.description, budget: src.monthlyBudgetCents, spent: 0n, createdBy: world.me, minutesAgo: 0 });
+      state().crews.set(id, crew);
+      const copied = request.includeMembers ? (state().members.get(src.id) ?? []).filter((m) => m.subject !== world.me.id) : [];
+      state().members.set(id, [member(CrewMemberKind.PERSON, world.me.id, CrewRole.MAINTAINER, world.me, 0), ...copied.map((m) => member(m.kind, m.subject, m.role, world.me, 0))]);
+      state().grants.set(id, (state().grants.get(src.id) ?? []).map((g) => clone(CrewToolGrantSchema, g)));
+      state().ceilings.set(id, clone(PolicyCeilingSchema, state().ceilings.get(src.id) ?? create(PolicyCeilingSchema, {})));
+      state().sessions.set(id, []);
+      world.recordAudit("crew.duplicated", `Duplicated crew ${src.slug} as ${slug}`);
+      return {
+        crew: view(world, crew),
+        bots: [],
+        integrations: [],
+        notCopied: [],
+        steps: ["Created namespace " + crew.namespace, "Issued the crew's model gateway key"],
+      };
     },
     async getCrew(request) {
       const crew = load(world, request.id);
