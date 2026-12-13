@@ -242,6 +242,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	defer closeBots()
 	if ingestion != nil {
 		ingestion.consumer.Crews = crews
+		// A crew may tighten who starts its bots (P5.13).
+		ingestion.consumer.Starts = crews
 		// A crew's maintainers hear about items Triage leaves for a person.
 		ingestion.consumer.Notify = notifier
 		if botRunners != nil {

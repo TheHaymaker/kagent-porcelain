@@ -23,6 +23,8 @@ var ErrWidens = errors.New("a crew's policy may only narrow the organisation's")
 //   - Overrides: bar the requester from deciding a kind the organisation
 //     lets them decide, or route a kind to fewer of its approver groups.
 //   - AskEveryCall: ordinary calls ask too, and no answer is remembered.
+//   - StartPolicy: who may start the crew's bots, one item or many. It
+//     may only be tightened from members (one) and maintainers (many).
 //   - MaxAutonomy: the highest autonomy level (suggest, draft or ready) a
 //     bot of the crew may be set to. Empty is draft: Ready stays off until
 //     a crew turns it on (ADR 0021, decision 5). The organisation's policy
@@ -37,6 +39,9 @@ type Ceiling struct {
 	Overrides    []KindOverride `json:"overrides,omitempty"`
 	AskEveryCall bool           `json:"askEveryCall,omitempty"`
 	MaxAutonomy  string         `json:"maxAutonomy,omitempty"`
+	// StartPolicy says who may start the crew's bots (P5.13); nil is the
+	// default: any member for one item, maintainers for many.
+	StartPolicy *StartPolicy `json:"startPolicy,omitempty"`
 }
 
 // DefaultMaxAutonomy is a crew's autonomy ceiling until it sets one.
@@ -73,6 +78,11 @@ type KindOverride struct {
 func (c Ceiling) Validate(org policy.Policy) error {
 	if c.MaxAutonomy != "" && store.AutonomyRank(c.MaxAutonomy) == 0 {
 		return fmt.Errorf("%w: max autonomy %q must be suggest, draft or ready", ErrInvalid, c.MaxAutonomy)
+	}
+	if c.StartPolicy != nil {
+		if err := c.StartPolicy.Validate(); err != nil {
+			return err
+		}
 	}
 	for _, pat := range c.DeniedTools {
 		if err := checkPattern(pat); err != nil {
