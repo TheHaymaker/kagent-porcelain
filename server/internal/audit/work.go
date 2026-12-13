@@ -8,6 +8,7 @@ const (
 	WorkTasksPlanned     = "work.tasks_planned"
 	WorkTaskReady        = "work.task_ready"
 	WorkTaskStarted      = "work.task_started"
+	WorkTaskRefused      = "work.task_refused"
 	WorkTaskReported     = "work.task_reported"
 	WorkTaskVerification = "work.task_verification"
 	WorkTaskDone         = "work.task_done"

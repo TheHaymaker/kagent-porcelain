@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
@@ -93,6 +94,57 @@ func (m *Meter) CheckCrew(ctx context.Context, crewID string) (Status, error) {
 	}
 	return Status{}, nil
 }
+
+// ErrBudgetSpent is why a start was refused: whoever pays for it has spent
+// this month's budget. It is a refusal, not trouble that may pass: the work
+// waits until a maintainer raises the budget or the month turns.
+var ErrBudgetSpent = errors.New("budget spent")
+
+// spent is a refusal whose text is the reason as people read it, e.g.
+// "crew budget spent: ...", and which matches ErrBudgetSpent.
+type spent string
+
+func (e spent) Error() string      { return string(e) }
+func (spent) Is(target error) bool { return target == ErrBudgetSpent }
+
+// AllowCrew refuses, with an error wrapping ErrBudgetSpent and saying "crew
+// budget spent", a start a crew would pay for once it is at its budget. A
+// crew without a budget is always allowed.
+func (m *Meter) AllowCrew(ctx context.Context, crewID string) error {
+	if crewID == "" {
+		return nil
+	}
+	st, err := m.CheckCrew(ctx, crewID)
+	if err != nil {
+		return err
+	}
+	if st.Over {
+		return spent(fmt.Sprintf("crew budget spent: the crew has spent %s of its %s budget this month", dollars(st.SpentCents), dollars(st.LimitCents)))
+	}
+	return nil
+}
+
+// AllowPerson refuses a start a person would pay for (a personal goal) once
+// they are at any limit that applies to them, their own or their team's.
+func (m *Meter) AllowPerson(ctx context.Context, personID string) error {
+	if personID == "" {
+		return nil
+	}
+	st, err := m.Check(ctx, personID, nil)
+	if err != nil {
+		return err
+	}
+	if !st.Over {
+		return nil
+	}
+	whose := "your"
+	if subject, id, _ := strings.Cut(st.Subject, ":"); subject == "team" {
+		whose = "team " + id + "'s"
+	}
+	return spent(fmt.Sprintf("personal budget spent: %s spend this month is %s of %s", whose, dollars(st.SpentCents), dollars(st.LimitCents)))
+}
+
+func dollars(cents int64) string { return fmt.Sprintf("$%.2f", float64(cents)/100) }
 
 // warnCrew tells a crew's maintainers when it reaches its budget.
 func (m *Meter) warnCrew(ctx context.Context, crewID string) {

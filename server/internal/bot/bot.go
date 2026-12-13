@@ -92,8 +92,18 @@ type Service struct {
 	// bot's prompt states it as a fact (P1.30); *writeback.Writer
 	// implements it. Nil leaves the bot to read it with its tools.
 	Pipelines Pipelines
-	Now       func() time.Time
-	Log       *slog.Logger
+	// Budget, when set, refuses a run whose crew has spent its monthly
+	// budget (P0.6); *usage.Meter implements it. Nil starts runs whatever
+	// the crew has spent.
+	Budget Budget
+	Now    func() time.Time
+	Log    *slog.Logger
+}
+
+// Budget says whether a crew may spend on another run. The error for a crew
+// at its budget wraps usage.ErrBudgetSpent and reads "crew budget spent: ...".
+type Budget interface {
+	AllowCrew(ctx context.Context, crewID string) error
 }
 
 func (s *Service) now() time.Time {

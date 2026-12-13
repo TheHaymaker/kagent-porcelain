@@ -2,6 +2,8 @@ package usage
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -43,5 +45,34 @@ func TestLimits(t *testing.T) {
 	}
 	if MonthStart(time.Date(2026, 11, 14, 9, 0, 0, 0, time.UTC)).Day() != 1 {
 		t.Fatal("month start")
+	}
+}
+
+func TestAllowRefusesOnceSpent(t *testing.T) {
+	s := testdb.New(t)
+	ctx := context.Background()
+	m := &Meter{Store: s}
+	if err := m.AllowCrew(ctx, "crew_a"); err != nil {
+		t.Fatalf("a crew with no budget: %v", err)
+	}
+	_ = s.SetLimit(ctx, store.Limit{Subject: "crew", SubjectID: "crew_a", MonthlyCents: 200})
+	_ = s.RecordUsage(ctx, store.UsageRecord{CrewID: "crew_a", Model: "m", CostMicros: 1_990_000})
+	if err := m.AllowCrew(ctx, "crew_a"); err != nil {
+		t.Fatalf("under budget: %v", err)
+	}
+	_ = s.RecordUsage(ctx, store.UsageRecord{CrewID: "crew_a", Model: "m", CostMicros: 10_000})
+	err := m.AllowCrew(ctx, "crew_a")
+	if !errors.Is(err, ErrBudgetSpent) || err.Error() != "crew budget spent: the crew has spent $2.00 of its $2.00 budget this month" {
+		t.Fatalf("at budget: %v", err)
+	}
+	// The crew's spend is not its members': a person's own limit is apart.
+	_ = s.UpsertPerson(ctx, store.Person{ID: "alice"})
+	if err := m.AllowPerson(ctx, "alice"); err != nil {
+		t.Fatalf("no personal limit: %v", err)
+	}
+	_ = s.SetLimit(ctx, store.Limit{Subject: "person", SubjectID: "alice", MonthlyCents: 100})
+	_ = s.RecordUsage(ctx, store.UsageRecord{PersonID: "alice", Model: "m", CostMicros: 1_000_000})
+	if err := m.AllowPerson(ctx, "alice"); !errors.Is(err, ErrBudgetSpent) || !strings.Contains(err.Error(), "personal budget spent: your spend") {
+		t.Fatalf("at a personal limit: %v", err)
 	}
 }
