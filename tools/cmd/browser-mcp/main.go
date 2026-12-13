@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/app"
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/browser"
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/config"
+	"github.com/thehaymaker/kagent-porcelain/tools/internal/gcpauth"
 )
 
 const name = "browser-mcp"
@@ -30,6 +32,7 @@ func main() {
 	iap := config.Bool(fs, "iap-id-token", "BROWSER_IAP_ID_TOKEN", false, "send the pod's Google ID token (Workload Identity) to the preview origin, to pass IAP")
 	audience := config.String(fs, "iap-audience", "BROWSER_IAP_AUDIENCE", "", "ID token audience (default: the preview's origin)")
 	artifacts := config.String(fs, "artifact-dir", "BROWSER_ARTIFACT_DIR", "", "keep a copy of each screenshot here")
+	evidence := config.String(fs, "evidence-bucket", "BROWSER_EVIDENCE_BUCKET", "", "Cloud Storage bucket that keeps every screenshot as screenshots/<sha256>.png, for the board (Workload Identity, create-only)")
 	script := fs.String("run", "", "run this JSON script of steps and exit (no MCP server)")
 	out := fs.String("out", ".", "with -run: directory for results.json and screenshots")
 	_ = fs.Parse(os.Args[1:])
@@ -45,6 +48,13 @@ func main() {
 	}
 	if *iap {
 		cfg.IDToken = browser.MetadataIDToken(nil)
+	}
+	if *evidence != "" {
+		hc, err := gcpauth.Client(context.Background(), "https://www.googleapis.com/auth/devstorage.read_write")
+		if err != nil {
+			app.Fatal(name, err)
+		}
+		cfg.Evidence = &browser.Evidence{Bucket: *evidence, HTTP: hc}
 	}
 	if err := cfg.Validate(); err != nil {
 		app.Fatal(name, err)

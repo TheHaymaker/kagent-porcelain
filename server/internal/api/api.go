@@ -23,6 +23,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
@@ -71,6 +72,7 @@ type Server struct {
 	wb.UnimplementedPreferenceServiceServer
 	wb.UnimplementedSearchServiceServer
 	wb.UnimplementedFleetGraphServiceServer
+	wb.UnimplementedEvidenceServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -113,6 +115,9 @@ type Server struct {
 	// Readiness checks integrations, crews and bots (ADR 0020 section 3);
 	// nil leaves ReadinessService unimplemented.
 	Readiness *readiness.Service
+	// Evidence reads the screenshots checks cite (P2.9); nil answers
+	// GetEvidence with Unavailable.
+	Evidence evidence.Store
 	// Missing creates the crews and bots routing names but Workbench does
 	// not have, when someone presses Create (P1.24); nil leaves
 	// CreateMissing unimplemented and offers no Create.
@@ -143,6 +148,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterSearchServiceServer(r, s)
 	wb.RegisterFleetGraphServiceServer(r, s)
 	wb.RegisterSettingsServiceServer(r, s)
+	wb.RegisterEvidenceServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -155,7 +161,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
 		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc,
-		wb.SettingsService_ServiceDesc} {
+		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}
