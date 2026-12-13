@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// FleetGraphService draws how work flows through the fleet (P5.10): where
+// work comes in, the routing rules that send it on, the bots that take it,
+// what they may use and what they write back. It is read-only and computed
+// each time from records Workbench already keeps; nothing is stored for it.
+// A person sees the crews they belong to; platform engineers and auditors
+// see every crew.
+service FleetGraphService {
+  rpc GetFleetGraph(GetFleetGraphRequest) returns (GetFleetGraphResponse);
+}
+
+enum FleetNodeKind {
+  FLEET_NODE_KIND_UNSPECIFIED = 0;
+  // A crew. Every other node but a source, a rule and a tool server
+  // belongs to one, so a canvas can group by it.
+  FLEET_NODE_KIND_CREW = 1;
+  // Where work comes in: an integration (ADR 0017), or a source that
+  // delivered work without one (ref_id is then the source's name).
+  FLEET_NODE_KIND_SOURCE = 2;
+  // A routing rule, or the rules' catch-all (ref_id "default").
+  FLEET_NODE_KIND_RULE = 3;
+  FLEET_NODE_KIND_BOT = 4;
+  // An MCP server (a RemoteMCPServer) a crew or a bot was granted.
+  FLEET_NODE_KIND_TOOL_SERVER = 5;
+  // What a crew's bots write back: comments, or draft merge requests.
+  FLEET_NODE_KIND_OUTPUT = 6;
+}
+
+enum FleetEdgeKind {
+  FLEET_EDGE_KIND_UNSPECIFIED = 0;
+  // Work goes from a source to a rule or a bot (its default bot), or from a
+  // rule to its bot.
+  FLEET_EDGE_KIND_ROUTE = 1;
+  // A bot handed work items on to another bot of its crew.
+  FLEET_EDGE_KIND_HANDOFF = 2;
+  // A crew or a bot may call tools on a server.
+  FLEET_EDGE_KIND_TOOL_GRANT = 3;
+  // A goal task assigned to one bot waits on a task assigned to another.
+  FLEET_EDGE_KIND_DEPENDS_ON = 4;
+  // A bot writes back to where the work came from.
+  FLEET_EDGE_KIND_WRITE_BACK = 5;
+}
+
+// FleetCounts are live counts over the request's window. For a source and
+// a route, they count work items received in the window by their status
+// now, as the Inbox shows them: routed (routed or started, and not waiting
+// for a start slot), waiting (received, unrouted, or queued for a start
+// slot) and failed. Ignored items are not counted. For a handoff, routed
+// counts the items handed on; for depends_on, the dependencies between
+// tasks created in the window.
+message FleetCounts {
+  int32 routed = 1;
+  int32 waiting = 2;
+  int32 failed = 3;
+}
+
+message FleetNode {
+  // Unique within the graph, e.g. "bot:<crew id>/<name>".
+  string id = 1;
+  FleetNodeKind kind = 2;
+  // What people read.
+  string label = 3;
+  // The crew it belongs to; empty for a source without a crew, a rule, and
+  // a tool server.
+  string crew_id = 4;
+  // What its page is opened by: a crew's, integration's or bot's ID, a
+  // rule's name, a server's name, or an output's kind (comments or
+  // merge_requests).
+  string ref_id = 5;
+  // One line under the label: an integration's kind and target, a bot's
+  // goal, a rule's match.
+  string detail = 6;
+  // Bots only: suggest, draft or ready.
+  string autonomy = 7;
+  // Bots only: the model it runs on (the default when it names none).
+  string model = 8;
+  // Bots: active, paused or draft. Sources: the integration's status.
+  string status = 9;
+  // Sources only: every item the source brought in during the window.
+  FleetCounts counts = 10;
+}
+
+message FleetEdge {
+  string id = 1;
+  FleetEdgeKind kind = 2;
+  string from = 3;
+  string to = 4;
+  // What people read: "default bot", a tool list, a rule's name.
+  string label = 5;
+  FleetCounts counts = 6;
+}
+
+message GetFleetGraphRequest {
+  // One crew, which the caller must be able to see. Empty draws every
+  // crew the caller can see.
+  string crew_id = 1;
+  // The window for live counts, in days; 0 means 7, and at most 90.
+  int32 window_days = 2;
+}
+
+message GetFleetGraphResponse {
+  repeated FleetNode nodes = 1;
+  repeated FleetEdge edges = 2;
+  int32 window_days = 3;
+}
