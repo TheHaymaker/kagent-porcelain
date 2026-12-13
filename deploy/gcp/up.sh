@@ -2497,7 +2497,7 @@ PY
     rm -f "$STATE/analyst-dataset.json"
     echo "  reads $PROJECT_ID:$ds"
   done
-  [[ -n ${ANALYST_DATASETS//[ ,]/} ]] || echo "  ANALYST_DATASETS is not set: the Analyst reads public datasets only"
+  [[ -n ${datasets[*]:-} ]] || echo "  ANALYST_DATASETS is not set: the Analyst reads public datasets only"
   kubectl create namespace workbench-tools --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   NAMESPACE=$NAMESPACE REGISTRY=$REGISTRY TAG=$TAG PROJECT_ID=$PROJECT_ID BQ_LOCATION=$location ANALYST_SA=$ANALYST_GSA \
     BQ_MAX_BYTES_BILLED=${ANALYST_MAX_BYTES_BILLED:-1073741824} \
