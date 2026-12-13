@@ -40,6 +40,17 @@ service AppService {
   // brought in, newest first. Scoped like ListWorkItems, so a person sees
   // only the items of crews they belong to.
   rpc ListAppWorkItems(ListAppWorkItemsRequest) returns (ListAppWorkItemsResponse);
+
+  // ListEngineerCrews lists the crews a maker can ask for help: every
+  // crew that is not archived and not one person's own. Open to everyone
+  // who may use Workbench.
+  rpc ListEngineerCrews(ListEngineerCrewsRequest) returns (ListEngineerCrewsResponse);
+  // RequestEngineerHelp is "Ask an engineer" (requirement 35): it puts
+  // the app, its repository and its goal history in a crew's Inbox as one
+  // work item, waiting for a person. Only the owner of an app Workbench
+  // built may ask; the maker keeps the app. Asking the same crew again
+  // fails while the first ask is still waiting.
+  rpc RequestEngineerHelp(RequestEngineerHelpRequest) returns (RequestEngineerHelpResponse);
 }
 
 // Where an app came from.
@@ -102,6 +113,9 @@ message App {
   int32 work_item_count = 18;
   // Whether the caller may change or archive the app.
   bool can_manage = 19;
+  // The latest time the owner asked an engineering crew for help with the
+  // app, if they ever did.
+  AppHandoff latest_handoff = 20;
 }
 
 message ListAppsRequest {
@@ -258,4 +272,45 @@ message ListAppWorkItemsRequest {
 message ListAppWorkItemsResponse {
   repeated WorkItem items = 1;
   PageResponse page = 2;
+}
+
+// AppHandoff is one "Ask an engineer": an app handed to a crew's Inbox.
+message AppHandoff {
+  string id = 1;
+  string app_id = 2;
+  string crew_id = 3;
+  string crew_name = 4;
+  Person asked_by = 5;
+  string note = 6;
+  // The item in the crew's Inbox, and its status now ("unrouted" until
+  // someone takes it up).
+  string work_item_id = 7;
+  string work_item_status = 8;
+  // True while nobody in the crew has taken it up.
+  bool waiting = 9;
+  google.protobuf.Timestamp asked_at = 10;
+}
+
+message ListEngineerCrewsRequest {}
+
+// EngineerCrew is a crew as a maker sees it when asking for help.
+message EngineerCrew {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message ListEngineerCrewsResponse {
+  repeated EngineerCrew crews = 1;
+}
+
+message RequestEngineerHelpRequest {
+  string app_id = 1;
+  string crew_id = 2;
+  // What the maker wants help with, in their own words. Optional.
+  string note = 3;
+}
+
+message RequestEngineerHelpResponse {
+  AppHandoff handoff = 1;
 }

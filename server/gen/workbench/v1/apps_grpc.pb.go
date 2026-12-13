@@ -19,16 +19,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AppService_ListApps_FullMethodName         = "/workbench.v1.AppService/ListApps"
-	AppService_GetApp_FullMethodName           = "/workbench.v1.AppService/GetApp"
-	AppService_UpdateApp_FullMethodName        = "/workbench.v1.AppService/UpdateApp"
-	AppService_ArchiveApp_FullMethodName       = "/workbench.v1.AppService/ArchiveApp"
-	AppService_ListDeployments_FullMethodName  = "/workbench.v1.AppService/ListDeployments"
-	AppService_RequestPromotion_FullMethodName = "/workbench.v1.AppService/RequestPromotion"
-	AppService_LinkApp_FullMethodName          = "/workbench.v1.AppService/LinkApp"
-	AppService_GetAppRouting_FullMethodName    = "/workbench.v1.AppService/GetAppRouting"
-	AppService_SyncAppRouting_FullMethodName   = "/workbench.v1.AppService/SyncAppRouting"
-	AppService_ListAppWorkItems_FullMethodName = "/workbench.v1.AppService/ListAppWorkItems"
+	AppService_ListApps_FullMethodName            = "/workbench.v1.AppService/ListApps"
+	AppService_GetApp_FullMethodName              = "/workbench.v1.AppService/GetApp"
+	AppService_UpdateApp_FullMethodName           = "/workbench.v1.AppService/UpdateApp"
+	AppService_ArchiveApp_FullMethodName          = "/workbench.v1.AppService/ArchiveApp"
+	AppService_ListDeployments_FullMethodName     = "/workbench.v1.AppService/ListDeployments"
+	AppService_RequestPromotion_FullMethodName    = "/workbench.v1.AppService/RequestPromotion"
+	AppService_LinkApp_FullMethodName             = "/workbench.v1.AppService/LinkApp"
+	AppService_GetAppRouting_FullMethodName       = "/workbench.v1.AppService/GetAppRouting"
+	AppService_SyncAppRouting_FullMethodName      = "/workbench.v1.AppService/SyncAppRouting"
+	AppService_ListAppWorkItems_FullMethodName    = "/workbench.v1.AppService/ListAppWorkItems"
+	AppService_ListEngineerCrews_FullMethodName   = "/workbench.v1.AppService/ListEngineerCrews"
+	AppService_RequestEngineerHelp_FullMethodName = "/workbench.v1.AppService/RequestEngineerHelp"
 )
 
 // AppServiceClient is the client API for AppService service.
@@ -66,6 +68,16 @@ type AppServiceClient interface {
 	// brought in, newest first. Scoped like ListWorkItems, so a person sees
 	// only the items of crews they belong to.
 	ListAppWorkItems(ctx context.Context, in *ListAppWorkItemsRequest, opts ...grpc.CallOption) (*ListAppWorkItemsResponse, error)
+	// ListEngineerCrews lists the crews a maker can ask for help: every
+	// crew that is not archived and not one person's own. Open to everyone
+	// who may use Workbench.
+	ListEngineerCrews(ctx context.Context, in *ListEngineerCrewsRequest, opts ...grpc.CallOption) (*ListEngineerCrewsResponse, error)
+	// RequestEngineerHelp is "Ask an engineer" (requirement 35): it puts
+	// the app, its repository and its goal history in a crew's Inbox as one
+	// work item, waiting for a person. Only the owner of an app Workbench
+	// built may ask; the maker keeps the app. Asking the same crew again
+	// fails while the first ask is still waiting.
+	RequestEngineerHelp(ctx context.Context, in *RequestEngineerHelpRequest, opts ...grpc.CallOption) (*RequestEngineerHelpResponse, error)
 }
 
 type appServiceClient struct {
@@ -176,6 +188,26 @@ func (c *appServiceClient) ListAppWorkItems(ctx context.Context, in *ListAppWork
 	return out, nil
 }
 
+func (c *appServiceClient) ListEngineerCrews(ctx context.Context, in *ListEngineerCrewsRequest, opts ...grpc.CallOption) (*ListEngineerCrewsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListEngineerCrewsResponse)
+	err := c.cc.Invoke(ctx, AppService_ListEngineerCrews_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *appServiceClient) RequestEngineerHelp(ctx context.Context, in *RequestEngineerHelpRequest, opts ...grpc.CallOption) (*RequestEngineerHelpResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestEngineerHelpResponse)
+	err := c.cc.Invoke(ctx, AppService_RequestEngineerHelp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AppServiceServer is the server API for AppService service.
 // All implementations must embed UnimplementedAppServiceServer
 // for forward compatibility.
@@ -211,6 +243,16 @@ type AppServiceServer interface {
 	// brought in, newest first. Scoped like ListWorkItems, so a person sees
 	// only the items of crews they belong to.
 	ListAppWorkItems(context.Context, *ListAppWorkItemsRequest) (*ListAppWorkItemsResponse, error)
+	// ListEngineerCrews lists the crews a maker can ask for help: every
+	// crew that is not archived and not one person's own. Open to everyone
+	// who may use Workbench.
+	ListEngineerCrews(context.Context, *ListEngineerCrewsRequest) (*ListEngineerCrewsResponse, error)
+	// RequestEngineerHelp is "Ask an engineer" (requirement 35): it puts
+	// the app, its repository and its goal history in a crew's Inbox as one
+	// work item, waiting for a person. Only the owner of an app Workbench
+	// built may ask; the maker keeps the app. Asking the same crew again
+	// fails while the first ask is still waiting.
+	RequestEngineerHelp(context.Context, *RequestEngineerHelpRequest) (*RequestEngineerHelpResponse, error)
 	mustEmbedUnimplementedAppServiceServer()
 }
 
@@ -250,6 +292,12 @@ func (UnimplementedAppServiceServer) SyncAppRouting(context.Context, *SyncAppRou
 }
 func (UnimplementedAppServiceServer) ListAppWorkItems(context.Context, *ListAppWorkItemsRequest) (*ListAppWorkItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListAppWorkItems not implemented")
+}
+func (UnimplementedAppServiceServer) ListEngineerCrews(context.Context, *ListEngineerCrewsRequest) (*ListEngineerCrewsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListEngineerCrews not implemented")
+}
+func (UnimplementedAppServiceServer) RequestEngineerHelp(context.Context, *RequestEngineerHelpRequest) (*RequestEngineerHelpResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestEngineerHelp not implemented")
 }
 func (UnimplementedAppServiceServer) mustEmbedUnimplementedAppServiceServer() {}
 func (UnimplementedAppServiceServer) testEmbeddedByValue()                    {}
@@ -452,6 +500,42 @@ func _AppService_ListAppWorkItems_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AppService_ListEngineerCrews_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListEngineerCrewsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).ListEngineerCrews(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_ListEngineerCrews_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).ListEngineerCrews(ctx, req.(*ListEngineerCrewsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AppService_RequestEngineerHelp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestEngineerHelpRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).RequestEngineerHelp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_RequestEngineerHelp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).RequestEngineerHelp(ctx, req.(*RequestEngineerHelpRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AppService_ServiceDesc is the grpc.ServiceDesc for AppService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -498,6 +582,14 @@ var AppService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListAppWorkItems",
 			Handler:    _AppService_ListAppWorkItems_Handler,
+		},
+		{
+			MethodName: "ListEngineerCrews",
+			Handler:    _AppService_ListEngineerCrews_Handler,
+		},
+		{
+			MethodName: "RequestEngineerHelp",
+			Handler:    _AppService_RequestEngineerHelp_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
