@@ -6,6 +6,7 @@ import { DOWN, useMockWorldWhere } from "@/test/states";
 import { ApprovalsPage } from "./ApprovalsPage";
 import { AppsPage } from "./AppsPage";
 import { AuditPage } from "./AuditPage";
+import { UsagePage } from "./UsagePage";
 
 /**
  * P2.24: every screen's loading, empty and error states, through the
@@ -27,6 +28,7 @@ const SCREENS: Screen[] = [
   { name: "Approvals", ui: () => <ApprovalsPage />, path: "/approvals", reads: ["ListInbox"], loading: "Loading approvals", errorTitle: "Approvals didn't load", empty: "Nothing waiting for you" },
   { name: "Activity", ui: () => <AuditPage />, path: "/audit", reads: ["ListAuditEvents"], loading: "Loading activity", errorTitle: "Activity didn't load", empty: "No activity matches" },
   { name: "Made", ui: () => <AppsPage />, path: "/made", reads: ["ListApps"], loading: "Loading apps", errorTitle: "Apps didn't load", empty: "No apps yet" },
+  { name: "Usage", ui: () => <UsagePage />, path: "/usage", reads: ["GetUsageSummary", "ListLimits"], loading: "Loading limits", errorTitle: "Limits didn't load", empty: /No spending limits? (are set|applies to you)/ },
 ];
 
 const all = (reads: string[], fate: "hang" | "fail" | "empty") => Object.fromEntries(reads.map((r) => [r, fate]));
