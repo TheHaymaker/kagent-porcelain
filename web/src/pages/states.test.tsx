@@ -1,0 +1,60 @@
+import type { ReactElement } from "react";
+import { cleanup, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { renderMockPage } from "@/test/render";
+import { DOWN, useMockWorldWhere } from "@/test/states";
+import { ApprovalsPage } from "./ApprovalsPage";
+import { AppsPage } from "./AppsPage";
+import { AuditPage } from "./AuditPage";
+import { UsagePage } from "./UsagePage";
+
+/**
+ * P2.24: every screen's loading, empty and error states, through the
+ * shared ones in ui/States. Each row names the read that fills the page
+ * and what the person sees in each state.
+ */
+interface Screen {
+  name: string;
+  ui: () => ReactElement;
+  path: string;
+  /** The RPC(s) whose fate decides the page's state, as named in the proto. */
+  reads: string[];
+  loading: string;
+  errorTitle: string;
+  empty: string | RegExp;
+}
+
+const SCREENS: Screen[] = [
+  { name: "Approvals", ui: () => <ApprovalsPage />, path: "/approvals", reads: ["ListInbox"], loading: "Loading approvals", errorTitle: "Approvals didn't load", empty: "Nothing waiting for you" },
+  { name: "Activity", ui: () => <AuditPage />, path: "/audit", reads: ["ListAuditEvents"], loading: "Loading activity", errorTitle: "Activity didn't load", empty: "No activity matches" },
+  { name: "Made", ui: () => <AppsPage />, path: "/made", reads: ["ListApps"], loading: "Loading apps", errorTitle: "Apps didn't load", empty: "No apps yet" },
+  { name: "Usage", ui: () => <UsagePage />, path: "/usage", reads: ["GetUsageSummary", "ListLimits"], loading: "Loading limits", errorTitle: "Limits didn't load", empty: /No spending limits? (are set|applies to you)/ },
+];
+
+const all = (reads: string[], fate: "hang" | "fail" | "empty") => Object.fromEntries(reads.map((r) => [r, fate]));
+
+afterEach(cleanup);
+
+describe.each(SCREENS)("$name", ({ ui, path, reads, loading, errorTitle, empty }) => {
+  it("sketches the page while it loads", async () => {
+    useMockWorldWhere(all(reads, "hang"));
+    renderMockPage(ui(), path);
+    expect(await screen.findByText(`${loading}…`)).toBeInTheDocument();
+    expect(screen.queryByText(errorTitle)).not.toBeInTheDocument();
+  });
+
+  it("says what didn't load, and why, with Try again", async () => {
+    useMockWorldWhere(all(reads, "fail"));
+    renderMockPage(ui(), path);
+    expect(await screen.findByText(errorTitle)).toBeInTheDocument();
+    expect(screen.getAllByText(DOWN).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Try again" }).length).toBeGreaterThan(0);
+  });
+
+  it("explains an empty page", async () => {
+    useMockWorldWhere(all(reads, "empty"));
+    renderMockPage(ui(), path);
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    expect(screen.queryByText(errorTitle)).not.toBeInTheDocument();
+  });
+});

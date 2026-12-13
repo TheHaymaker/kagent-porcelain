@@ -8,7 +8,7 @@ import { LimitSubject, UsageGroupBy, type UsageLine } from "@/gen/workbench/v1/u
 import { money } from "@/lib/format";
 import { PageHeader } from "@/ui/PageHeader";
 import { Meter } from "@/ui/Meter";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, Skeleton, States } from "@/ui/States";
 
 function since(days: number) {
   return timestampFromDate(new Date(Date.now() - days * 86400_000));
@@ -27,54 +27,71 @@ export function UsagePage() {
       <PageHeader title="Usage" description="What your requests have cost this month, and the limits that apply to you." />
       <section className="section" aria-labelledby="limits-title">
         <h2 id="limits-title">Limits</h2>
-        {limits.error && <ErrorBanner message={limits.error} onRetry={limits.reload} />}
-        {limits.loading && !limits.data && <Skeleton lines={2} />}
-        {limits.data?.length === 0 && (
-          <EmptyState title={platform ? "No spending limits are set" : "No spending limit applies to you"}>
-            {platform
-              ? "Platform engineers set a monthly limit for a person or a team with the Usage API (SetLimit); a crew's budget is set on the crew's page. People are told when they reach their limit."
-              : "Your spending is not capped. A platform engineer can set a monthly limit for you or your team; you will see it here, and be told when you reach it."}
-          </EmptyState>
-        )}
-        <div className="stat-grid">
-          {limits.data?.map((l) => {
-            const spent = Number(l.spentCentsMtd);
-            const cap = Number(l.monthlyCents);
-            const label = l.subject === LimitSubject.PERSON ? (l.subjectId === me?.person?.id ? "Your monthly limit" : "Personal limit") : `${humanGroup(l.subjectId)} limit`;
-            return (
-              <div key={`${l.subject}-${l.subjectId}`} className="card stat">
-                <p className="stat-label">{label}</p>
-                <p className="stat-value">
-                  {money(spent)} <span className="muted stat-of">of {money(cap)}</span>
-                </p>
-                <Meter value={spent} max={cap} label={`${label}: ${money(spent)} of ${money(cap)}`} />
-                <p className="muted small">{cap > 0 ? `${Math.round((spent / cap) * 100)}% used · ${money(Math.max(0, cap - spent))} left` : "No limit"}</p>
-              </div>
-            );
-          })}
-        </div>
+        <States
+          rpc={limits}
+          loading={<Skeleton shape="cards" count={2} label="Loading limits" />}
+          errorTitle="Limits didn't load"
+          isEmpty={(items) => items.length === 0}
+          empty={
+            <EmptyState title={platform ? "No spending limits are set" : "No spending limit applies to you"}>
+              {platform
+                ? "Platform engineers set a monthly limit for a person or a team with the Usage API (SetLimit); a crew's budget is set on the crew's page. People are told when they reach their limit."
+                : "Your spending is not capped. A platform engineer can set a monthly limit for you or your team; you will see it here, and be told when you reach it."}
+            </EmptyState>
+          }
+        >
+          {(items) => (
+            <div className="stat-grid">
+              {items.map((l) => {
+                const spent = Number(l.spentCentsMtd);
+                const cap = Number(l.monthlyCents);
+                const label = l.subject === LimitSubject.PERSON ? (l.subjectId === me?.person?.id ? "Your monthly limit" : "Personal limit") : `${humanGroup(l.subjectId)} limit`;
+                return (
+                  <div key={`${l.subject}-${l.subjectId}`} className="card stat">
+                    <p className="stat-label">{label}</p>
+                    <p className="stat-value">
+                      {money(spent)} <span className="muted stat-of">of {money(cap)}</span>
+                    </p>
+                    <Meter value={spent} max={cap} label={`${label}: ${money(spent)} of ${money(cap)}`} />
+                    <p className="muted small">{cap > 0 ? `${Math.round((spent / cap) * 100)}% used · ${money(Math.max(0, cap - spent))} left` : "No limit"}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </States>
       </section>
 
       <section className="section" aria-labelledby="daily-title">
         <h2 id="daily-title">Spend per day, last 14 days</h2>
-        {daily.error && <ErrorBanner message={daily.error} onRetry={daily.reload} />}
-        {daily.data && <DailyBars lines={daily.data.lines} total={Number(daily.data.totalCostCents)} />}
-        {daily.data && daily.data.lines.length === 0 && (
-          <p className="muted small">
-            Nothing recorded for you yet. Spend is counted for model calls made through Workbench's model gateway.
-            {platform && " If agents ran but nothing shows, check that their model goes through the gateway: up.sh features-check reports usage metering."}
-          </p>
-        )}
+        <States
+          rpc={daily}
+          loading={<Skeleton shape="cards" count={1} label="Loading daily spend" />}
+          errorTitle="Daily spend didn't load"
+          isEmpty={(d) => d.lines.length === 0}
+          empty={
+            <p className="muted small">
+              Nothing recorded for you yet. Spend is counted for model calls made through Workbench's model gateway.
+              {platform && " If agents ran but nothing shows, check that their model goes through the gateway: up.sh features-check reports usage metering."}
+            </p>
+          }
+        >
+          {(d) => <DailyBars lines={d.lines} total={Number(d.totalCostCents)} />}
+        </States>
       </section>
 
       <div className="detail-grid">
         <section className="section" aria-labelledby="byapp-title">
           <h2 id="byapp-title">By app, this month</h2>
-          {byApp.data && <Breakdown lines={byApp.data.lines} blank="Not tied to an app" />}
+          <States rpc={byApp} loading={<Skeleton lines={3} label="Loading spend by app" />} errorTitle="Spend by app didn't load">
+            {(d) => <Breakdown lines={d.lines} blank="Not tied to an app" />}
+          </States>
         </section>
         <section className="section" aria-labelledby="bymodel-title">
           <h2 id="bymodel-title">By what was used</h2>
-          {byModel.data && <Breakdown lines={byModel.data.lines} />}
+          <States rpc={byModel} loading={<Skeleton lines={3} label="Loading spend by model" />} errorTitle="Spend by model didn't load">
+            {(d) => <Breakdown lines={d.lines} />}
+          </States>
         </section>
       </div>
     </div>

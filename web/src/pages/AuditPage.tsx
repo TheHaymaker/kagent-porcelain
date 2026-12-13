@@ -10,7 +10,7 @@ import { VerifyChain } from "./VerifyChain";
 import { fullTime, personName } from "@/lib/format";
 import { Field, Select } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, Skeleton, States } from "@/ui/States";
 import { JsonView } from "@/ui/JsonView";
 
 const TYPES = [
@@ -94,40 +94,47 @@ export function AuditPage() {
           )}
         </Field>
       </div>
-      {events.error && <ErrorBanner message={events.error} onRetry={events.reload} />}
-      {events.loading && !events.data && <Skeleton lines={6} />}
-      {events.data && events.data.length === 0 && (
-        <EmptyState icon={<History size={22} />} title="No activity matches">
-          Try a wider time range.
-        </EmptyState>
-      )}
-      <ol className="audit-list">
-        {events.data?.map((e) => (
-          <li key={e.id} className="audit-item">
-            <span className="audit-dot" aria-hidden />
-            <div className="audit-body">
-              <p className="audit-summary">{e.summary}</p>
-              <p className="muted small">
-                {personName(e.actor)}
-                {e.onBehalfOf && ` for ${personName(e.onBehalfOf)}`} · {fullTime(e.time)}
-                {e.surface && ` · via ${e.surface === "web" ? "Workbench" : e.surface === "teams" ? "Teams" : e.surface}`}
-              </p>
-              <p className="audit-links small">
-                <code className="audit-type">{e.type}</code>
-                {e.sessionId && <Link to={`/c/${e.sessionId}`}>Conversation</Link>}
-                {e.approvalId && <Link to={`/approvals/${e.approvalId}`}>Approval</Link>}
-                {e.appId && <Link to={`/apps/${e.appId}`}>App</Link>}
-              </p>
-              {e.detail && Object.keys(e.detail).length > 0 && (
-                <details>
-                  <summary className="small">Details</summary>
-                  <JsonView value={e.detail} />
-                </details>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
+      <States
+        rpc={events}
+        loading={<Skeleton shape="rows" count={6} label="Loading activity" />}
+        errorTitle="Activity didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={
+          <EmptyState icon={<History size={22} />} title="No activity matches">
+            Try a wider time range.
+          </EmptyState>
+        }
+      >
+        {(items) => (
+          <ol className="audit-list">
+            {items.map((e) => (
+              <li key={e.id} className="audit-item">
+                <span className="audit-dot" aria-hidden />
+                <div className="audit-body">
+                  <p className="audit-summary">{e.summary}</p>
+                  <p className="muted small">
+                    {personName(e.actor)}
+                    {e.onBehalfOf && ` for ${personName(e.onBehalfOf)}`} · {fullTime(e.time)}
+                    {e.surface && ` · via ${e.surface === "web" ? "Workbench" : e.surface === "teams" ? "Teams" : e.surface}`}
+                  </p>
+                  <p className="audit-links small">
+                    <code className="audit-type">{e.type}</code>
+                    {e.sessionId && <Link to={`/c/${e.sessionId}`}>Conversation</Link>}
+                    {e.approvalId && <Link to={`/approvals/${e.approvalId}`}>Approval</Link>}
+                    {e.appId && <Link to={`/apps/${e.appId}`}>App</Link>}
+                  </p>
+                  {e.detail && Object.keys(e.detail).length > 0 && (
+                    <details>
+                      <summary className="small">Details</summary>
+                      <JsonView value={e.detail} />
+                    </details>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </States>
     </div>
   );
 }
