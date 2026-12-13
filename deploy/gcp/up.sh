@@ -2544,20 +2544,20 @@ def call(method, p, body=None):
         headers={"PRIVATE-TOKEN": os.environ["GITLAB_TOKEN"], "Content-Type": "application/json"})
     with urllib.request.urlopen(r, timeout=30) as f:
         return json.load(f)
-title = "Show the next meeting date on the home page"
+title = "Show how many books the club has read on the home page"
 for i in call("GET", "/issues?state=opened&per_page=100&search=" + urllib.parse.quote(title)):
     if i["title"] == title:
         print("  already open: #%s %s" % (i["iid"], i["web_url"]))
         raise SystemExit(0)
-body = """The home page lists the club's books but not when we next meet.
+body = """The home page lists the club's books but not how many the club has read so far.
 
-Show the date and time of the next meeting near the top of the home page, in the club's time zone. If no meeting is scheduled, show "No meeting scheduled yet".
+Under the page heading, show "Books read: N", where N is the number of books in the club's list. With no books, show "Books read: 0".
 
 Done when:
-- the home page shows the next meeting, or the empty message;
+- the home page shows the count, including 0;
 - a test covers both cases.
 
-(Filed by Workbench's deploy pipeline to try the factory run: Triage → Implementer → draft MR → MR reviewer.)"""
+(Filed by Workbench's deploy pipeline for the live factory run, P1.14: Triage → Implementer → draft MR → checks → MR reviewer.)"""
 i = call("POST", "/issues", {"title": title, "description": body, "labels": "feature"})
 print("  filed #%s %s" % (i["iid"], i["web_url"]))
 PY2
