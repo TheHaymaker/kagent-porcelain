@@ -96,7 +96,7 @@ func (s *Service) templateGrants(t CrewTemplate, alerts bool) []store.CrewToolGr
 		if b.IfAlertSource && !alerts {
 			continue
 		}
-		def, _ := s.definition(b.Name, bot.CrewDefaultAutonomy, b.Autonomy)
+		def, _ := s.presetDefinition(b, bot.CrewDefaultAutonomy)
 		for _, g := range def.Spec.ToolGrants {
 			for _, tool := range g.Tools {
 				if cg := (store.CrewToolGrant{Server: g.Server, Tool: tool}); !slices.Contains(out, cg) {
@@ -148,7 +148,7 @@ func (s *Service) apply(ctx context.Context, a crew.Actor, c store.Crew, t CrewT
 		if _, err := s.Store.FindBot(ctx, c.ID, b.Name); err == nil {
 			continue
 		}
-		def, dropped := s.definition(b.Name, ceiling, b.Autonomy)
+		def, dropped := s.presetDefinition(b, ceiling)
 		made, err := s.Bots.Create(ctx, person, c.ID, def)
 		if err == nil {
 			made, err = s.Bots.SetStatus(ctx, person, made.ID, store.BotActive, "made from crew template "+t.Name)

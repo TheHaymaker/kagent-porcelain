@@ -59,6 +59,19 @@ func TestCrewGoalsAndWork(t *testing.T) {
 	if task := created.Tasks[0]; task.Status != wb.TaskStatus_TASK_STATUS_RUNNING || task.SessionId == "" {
 		t.Fatalf("the crew's bot takes its task: %+v", task)
 	}
+	// A task can be one of the goal's deliverables (P2.3); the API carries it both ways.
+	withChange, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "Add a field", Tasks: []*wb.TaskSpec{
+		{Key: "mr", Title: "Open the merge request", Assignee: "crew-payments/fixer", Deliverable: wb.DeliverableKind_DELIVERABLE_KIND_CHANGE},
+		{Key: "notes", Title: "Write it up", Assignee: "crew-payments/fixer"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := withChange.Tasks; got[0].Deliverable != wb.DeliverableKind_DELIVERABLE_KIND_CHANGE || got[1].Deliverable != wb.DeliverableKind_DELIVERABLE_KIND_UNSPECIFIED {
+		t.Fatalf("deliverables: %v %v", got[0].Deliverable, got[1].Deliverable)
+	}
+	if read, err := srv.GetGoal(ctx, &wb.GetGoalRequest{Id: withChange.Goal.Id}); err != nil || read.Tasks[0].Deliverable != wb.DeliverableKind_DELIVERABLE_KIND_CHANGE {
+		t.Fatalf("read back: %v %v", read, err)
+	}
 	if _, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "x", CrewId: cr.ID, AutoStart: true, Tasks: []*wb.TaskSpec{
 		{Key: "a", Title: "a", AssigneeKind: wb.AssigneeKind_ASSIGNEE_KIND_BOT, Assignee: "nobody"}}}); err != nil {
 		t.Fatal(err)
