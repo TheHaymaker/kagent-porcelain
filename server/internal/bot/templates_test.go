@@ -68,7 +68,7 @@ func TestTemplates(t *testing.T) {
 			t.Errorf("%s: agent %s", d.Metadata.Name, d.Spec.Agent)
 		}
 	}
-	for _, want := range []string{"triage", "implementer", "docs-writer", "mr-reviewer", "ci-watcher", "dependency-maintainer", "oncall-investigator"} {
+	for _, want := range []string{"triage", "implementer", "docs-writer", "mr-reviewer", "ci-watcher", "dependency-maintainer", "oncall-investigator", "concierge", "analyst"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("no %s template in %v", want, names)
 		}

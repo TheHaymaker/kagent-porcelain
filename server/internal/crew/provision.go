@@ -186,7 +186,7 @@ const DefaultBotHarness = "kagent-default"
 
 var (
 	DefaultBotServers         = []string{"workbench-api", "gitlab-mcp", "build-mcp"}
-	DefaultOptionalBotServers = []string{"cloudrun-mcp", "jira-mcp"}
+	DefaultOptionalBotServers = []string{"cloudrun-mcp", "jira-mcp", "bigquery-mcp"}
 )
 
 // The custom objects provisioning copies. They are handled as unstructured
