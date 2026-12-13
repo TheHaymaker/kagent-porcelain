@@ -18,6 +18,7 @@ import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { DefaultBotField, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
+import { RoutingSection } from "./RoutingSection";
 import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
 
 export function IntegrationDetailPage() {
@@ -288,6 +289,8 @@ export function IntegrationDetailPage() {
           </section>
         )}
       </div>
+
+      <RoutingSection integration={i} platform={isPlatform(me)} onSaved={update} />
 
       {i.canManage && (
         <section aria-labelledby="webhook-title" className="section">
