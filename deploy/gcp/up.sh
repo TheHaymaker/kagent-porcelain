@@ -2334,6 +2334,40 @@ select 'crew ' || c.slug || ' (' || c.name || ', ' || c.id || ')' || case when c
 SQL
 }
 
+# phase_bots_grant_show lists (bots-show-grant-list) or updates
+# (bots-show-grant-apply) every working bot, in every crew, made from the
+# implementer, oncall-investigator or dependency-maintainer templates
+# (matched by bot name), adding workbench-api workbench_show to match the
+# templates (PR #61). It goes through the server's audited bot path
+# (/app --add-bot-tools); nothing else on a bot changes.
+phase_bots_grant_show() {
+  kubeconfig
+  local pg ids spec="" id
+  pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "kagent's database pod not found"
+  say "Bots from the implementer, oncall-investigator and dependency-maintainer templates"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' <<'SQL' | sed 's/^/  /'
+select b.id || ' ' || b.name || ' crew=' || coalesce(c.slug, b.crew_id) || ' ' || b.status || ' v' || b.version
+       || ' has_show=' || (b.tool_grants::text like '%"workbench_show"%')
+  from workbench.bot b left join workbench.crew c on c.id = b.crew_id
+ where b.status <> 'retired' and b.name in ('implementer', 'oncall-investigator', 'dependency-maintainer')
+ order by c.slug, b.name;
+SQL
+  ids=$(kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1' <<'SQL'
+select b.id from workbench.bot b
+ where b.status <> 'retired' and b.name in ('implementer', 'oncall-investigator', 'dependency-maintainer')
+   and b.tool_grants::text not like '%"workbench_show"%' order by b.id;
+SQL
+)
+  [[ -n $ids ]] || { say "Every matching bot already has workbench_show"; return 0; }
+  for id in $ids; do spec+="${spec:+;}$id:workbench-api:workbench_show"; done
+  [[ ${GRANT:-list} == apply ]] || { say "To update: ${ids//$'\n'/ }"; return 0; }
+  deploy_hold
+  say "Adding workbench_show"
+  kubectl -n "$NAMESPACE" exec deploy/kagent-controller -- /app --add-bot-tools="$spec" 2>&1 | sed 's/^/  /'
+  return "${PIPESTATUS[0]}"
+}
+
 # phase_vertex_models lists what this project can call on Vertex AI, from
 # the model gateway's pod and with its identity: Gemini, Claude, partner and
 # open models, and image models, each with its Model Garden entry, the
@@ -3563,6 +3597,8 @@ case ${1:-} in
   gitlab-ci-watcher-mr-close) CLEANUP=close phase_gitlab_ci_watcher_mrs ;;
   e2e-bot-show) phase_e2e_bots_show ;;
   crew-bots) phase_crew_bots ;;
+  bots-show-grant-list) phase_bots_grant_show ;;
+  bots-show-grant-apply) GRANT=apply phase_bots_grant_show ;;
   e2e-bot-refresh) phase_e2e_bots_refresh ;;
   e2e-ci-watcher-pause) phase_e2e_ci_watcher_status paused "stop the CI fix loop from closed merge requests until closed and merged ones are ignored" ;;
   e2e-ci-watcher-resume) phase_e2e_ci_watcher_status active "turned back on after the loop fix" ;;
