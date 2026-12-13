@@ -21,6 +21,8 @@ import (
 type Defaults struct {
 	Version  int         `json:"version"`
 	Platform DefaultCrew `json:"platform"`
+	// MyWork is the personal crew every maker gets on first sign-in.
+	MyWork *PersonalCrew `json:"myWork,omitempty"`
 	// Templates are the crews a platform engineer starts a team's crew
 	// from, such as the Team crew.
 	Templates []CrewTemplate `json:"templates,omitempty"`
@@ -44,6 +46,14 @@ func (d Defaults) Template(name string) (CrewTemplate, bool) {
 		return CrewTemplate{}, false
 	}
 	return d.Templates[i], true
+}
+
+// PersonalCrew is a crew each person gets for themselves, such as "My
+// work": its slug comes from the person (MyWorkSlug).
+type PersonalCrew struct {
+	Name        string       `json:"name"`
+	Description string       `json:"description,omitempty"`
+	Bots        []DefaultBot `json:"bots"`
 }
 
 // DefaultCrew is a crew Workbench seeds.
@@ -80,6 +90,15 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 		problems = append(problems, fmt.Sprintf("platform: slug %q and a name are required", c.Slug))
 	}
 	problems = append(problems, botProblems("platform", c.Bots)...)
+	if m := d.MyWork; m != nil {
+		if strings.TrimSpace(m.Name) == "" {
+			problems = append(problems, "myWork: a name is required")
+		}
+		problems = append(problems, botProblems("myWork", m.Bots)...)
+		if slices.ContainsFunc(m.Bots, func(b DefaultBot) bool { return b.IfAlertSource }) {
+			problems = append(problems, "myWork: ifAlertSource is for crew templates")
+		}
+	}
 	names := map[string]bool{}
 	for _, t := range d.Templates {
 		where := "template " + t.Name

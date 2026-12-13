@@ -9,7 +9,7 @@ import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { BotSchema, BotService, BotStatus, BotWorkSourceSchema, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
 import { BOT_MODELS, BOT_TEMPLATES, DEFAULT_BOT_MODEL, TOOL_AUTONOMY } from "./botTemplates";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
-import { RoutingDecisionSchema, WorkItemAction, WorkItemService, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
+import { RoutingDecisionSchema, RoutingRuleSchema, RoutingTargetSchema, WorkItemAction, WorkItemService, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
 import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { check, failCheck, makeGoal, makeTask, mayActOnGoal, passCheck } from "./ops";
 import { ME, now, type World } from "./world";
@@ -488,6 +488,47 @@ export function opsServices(router: ConnectRouter, world: World): void {
     },
     async listRoutingDecisions(req) {
       return { decisions: ops.decisions.filter((d) => (!req.workItemId || d.workItemId === req.workItemId) && (!req.crewId || d.crewId === req.crewId) && (!req.outcome || d.outcome === req.outcome)) };
+    },
+    async getRoutingRules(req) {
+      // The central rules file as the mock world has it (P5.5).
+      const ig = req.integrationId ? ops.integrationSource(req.integrationId) : undefined;
+      if (req.integrationId && (!ig || (!ops.isPlatform() && !ops.myCrews().includes(ig.crewId)))) throw notFound("integration");
+      const target = (crew: string, name: string) => {
+        const b = ops.bots.find((x) => x.name === name && (x.crewId === crew || crew === "*"));
+        return create(RoutingTargetSchema, b
+          ? { found: true, crewId: b.crewId, botId: b.id, botDisplayName: b.spec?.displayName || b.name, status: BotStatus[b.status].toLowerCase(),
+              autonomy: b.spec?.autonomy ?? "", handoff: !!b.spec?.handoff, maxRunsPerMergeRequest: b.spec?.maxRunsPerMergeRequest ?? 0 }
+          : {});
+      };
+      const m = (field: string, ...values: string[]) => ({ field, values });
+      const rule = (name: string, match: { field: string; values: string[] }[], action: string, bot = "", crew = "", gitlab = true) =>
+        create(RoutingRuleSchema, { name, match, action, bot, crew, mayApply: !!ig && gitlab, target: action === "route" ? target(crew, bot) : undefined });
+      return {
+        file: "deploy/routing/rules.yaml",
+        version: "7c41e2a",
+        configured: true,
+        rules: [
+          rule("quiet-pipelines", [m("source", "gitlab"), m("kind", "pipeline"), m("state", "success", "canceled", "skipped")], "ignore"),
+          rule("failed-pipelines", [m("source", "gitlab"), m("kind", "pipeline"), m("state", "failed")], "route", "ci-watcher", "*"),
+          rule("merge-request-review", [m("source", "gitlab"), m("kind", "merge_request"), m("state", "open", "reopen", "update")], "route", "mr-reviewer", "*"),
+          rule("alerts", [m("kind", "alert"), m("state", "open", "firing")], "route", "oncall-investigator", "platform", false),
+        ],
+        default: create(RoutingRuleSchema, { name: "default", action: "unrouted", mayApply: !!ig }),
+        builtIn: [
+          { name: "integration:", summary: "An integration's label filter comes first: an issue without one of its labels stays in the Inbox and goes to no bot.", beforeFile: true },
+          { name: "closed-merge-request", summary: "Events for a closed or merged merge request wake no bot.", beforeFile: true },
+          { name: "integration:", summary: "Work no file rule routes goes to its integration's default bot, if the integration has a crew and the bot is active there.", beforeFile: false },
+        ],
+      };
+    },
+    async replayIntegrationItems(req) {
+      if (!ops.isPlatform()) throw denied("only platform engineers replay work items");
+      const ig = ops.integrationSource(req.integrationId);
+      if (!ig) throw notFound("integration");
+      const items = ops.items
+        .filter((w) => w.integrationId === ig.id && !w.startQueued && (w.status === "unrouted" || w.status === "failed" || (w.status === "routed" && !w.sessionId)))
+        .slice(0, req.limit || 20);
+      return bulk(items, "start", ig.defaultBot, "", req.confirmCount, `a replay of integration ${ig.name}`);
     },
     async replayWorkItem(req) {
       if (!ops.isPlatform()) throw denied("only platform engineers replay work items");

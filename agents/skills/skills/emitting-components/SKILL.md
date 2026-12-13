@@ -1,6 +1,6 @@
 ---
 name: emitting-components
-description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, PreviewCard, AppCard, CostSummary, ApprovalCard, GoalCard, BoardCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
+description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, PreviewCard, TryItCard, AppCard, CostSummary, ApprovalCard, GoalCard, BoardCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
 ---
 
 # Emitting components with `workbench_show`
@@ -11,7 +11,7 @@ build status or figures. Only components in the Workbench catalogue
 (`https://workbench.dev/catalogs/workbench/v1/catalog.json`) render:
 
 `Text`, `Column`, `Row`, `Card`, `Divider`, `Link`, `Button` (layout) and
-`Progress`, `DeployPreview`, `PreviewCard`, `AppCard`, `CostSummary`, `ApprovalCard`, `GoalCard`, `BoardCard` (domain),
+`Progress`, `DeployPreview`, `PreviewCard`, `TryItCard`, `AppCard`, `CostSummary`, `ApprovalCard`, `GoalCard`, `BoardCard` (domain),
 `Table` and `Chart` (data).
 
 ## The tool
@@ -118,6 +118,28 @@ There is no `url` property: the card can only show the app's own site.
   ]}}
 ]}
 ```
+
+## TryItCard: a phase ready to try
+
+After a phase's preview deploy, show what to try. `steps` is the phase's
+"You can try" from PLAN.md split into at most 8 short actions a person would
+take. Give `goalId` and `taskId` when you work on a goal's task, and
+Workbench shows how many of the phase's checks passed. The Open button uses
+the app's own preview address; there is no `url`.
+
+```json
+{"messages": [
+  {"version": "v0.9.1", "createSurface": {"surfaceId": "try-app_01-phase-1", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+  {"version": "v0.9.1", "updateComponents": {"surfaceId": "try-app_01-phase-1", "components": [
+    {"id": "root", "component": "TryItCard", "appId": "app_01", "goalId": "g_01", "taskId": "t_01",
+     "title": "Phase 1: log and see supplier issues",
+     "steps": ["Add an issue for Acme: \"Late delivery\"", "See it at the top of the open issues"]}
+  ]}}
+]}
+```
+
+"Ask for a change" comes back to you as the action `ask_for_change` (with
+`appId` and `taskId` in its context): ask what they would like changed.
 
 ## ApprovalCard: after `workbench_request_promotion`
 
