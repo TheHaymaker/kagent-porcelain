@@ -25,7 +25,7 @@ spec:
   autonomy: draft
   toolGrants:
     - server: workbench-api
-      tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose]
+      tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show]
     - server: gitlab-mcp
       tools:
         - gitlab_get_project
