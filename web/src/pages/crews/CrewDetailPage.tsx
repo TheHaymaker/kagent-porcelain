@@ -76,6 +76,11 @@ export function CrewDetailPage() {
           {member && <Badge tone={crew.callerRole === CrewRole.MAINTAINER ? "info" : "neutral"}>{`You're a ${CREW_ROLE_LABEL[crew.callerRole].toLowerCase()}`}</Badge>}
           <Badge tone={PROVISION_TONE[crew.provisionState]}>{PROVISION_LABEL[crew.provisionState]}</Badge>
           {crew.archived && <Badge>Archived</Badge>}
+          {maintainer && !crew.archived && (
+            <Link to={`/crews/${crew.id}/factory`} className="btn btn-secondary">
+              Set up a software factory
+            </Link>
+          )}
           {platform && !crew.archived && (
             <>
               <Button icon={<RefreshCw size={16} />} busy={busy === "provision"} onClick={() => void act("provision", () => api.crews.provisionCrew({ id: crew.id }), "Provisioning ran; every step is done.")}>
