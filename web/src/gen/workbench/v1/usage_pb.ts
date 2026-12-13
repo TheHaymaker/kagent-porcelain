@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/usage.proto.
  */
 export const file_workbench_v1_usage: GenFile = /*@__PURE__*/
-  fileDesc("Chh3b3JrYmVuY2gvdjEvdXNhZ2UucHJvdG8SDHdvcmtiZW5jaC52MSJZCglVc2FnZUxpbmUSCwoDa2V5GAEgASgJEhQKDGlucHV0X3Rva2VucxgCIAEoAxIVCg1vdXRwdXRfdG9rZW5zGAMgASgDEhIKCmNvc3RfY2VudHMYBCABKAMiqgEKFkdldFVzYWdlU3VtbWFyeVJlcXVlc3QSKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghncm91cF9ieRgDIAEoDjIaLndvcmtiZW5jaC52MS5Vc2FnZUdyb3VwQnkSDAoEbWluZRgEIAEoCCJbChdHZXRVc2FnZVN1bW1hcnlSZXNwb25zZRImCgVsaW5lcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Vc2FnZUxpbmUSGAoQdG90YWxfY29zdF9jZW50cxgCIAEoAyJ4CgVMaW1pdBIrCgdzdWJqZWN0GAEgASgOMhoud29ya2JlbmNoLnYxLkxpbWl0U3ViamVjdBISCgpzdWJqZWN0X2lkGAIgASgJEhUKDW1vbnRobHlfY2VudHMYAyABKAMSFwoPc3BlbnRfY2VudHNfbXRkGAQgASgDIhMKEUxpc3RMaW1pdHNSZXF1ZXN0IjkKEkxpc3RMaW1pdHNSZXNwb25zZRIjCgZsaW1pdHMYASADKAsyEy53b3JrYmVuY2gudjEuTGltaXQiNQoPU2V0TGltaXRSZXF1ZXN0EiIKBWxpbWl0GAEgASgLMhMud29ya2JlbmNoLnYxLkxpbWl0IjYKEFNldExpbWl0UmVzcG9uc2USIgoFbGltaXQYASABKAsyEy53b3JrYmVuY2gudjEuTGltaXQqjgEKDExpbWl0U3ViamVjdBIdChlMSU1JVF9TVUJKRUNUX1VOU1BFQ0lGSUVEEAASGAoUTElNSVRfU1VCSkVDVF9QRVJTT04QARIWChJMSU1JVF9TVUJKRUNUX1RFQU0QAhIWChJMSU1JVF9TVUJKRUNUX0NSRVcQAxIVChFMSU1JVF9TVUJKRUNUX0JPVBAEKpMBCgxVc2FnZUdyb3VwQnkSHgoaVVNBR0VfR1JPVVBfQllfVU5TUEVDSUZJRUQQABIZChVVU0FHRV9HUk9VUF9CWV9QRVJTT04QARIWChJVU0FHRV9HUk9VUF9CWV9BUFAQAhIYChRVU0FHRV9HUk9VUF9CWV9NT0RFTBADEhYKElVTQUdFX0dST1VQX0JZX0RBWRAEMooCCgxVc2FnZVNlcnZpY2USXgoPR2V0VXNhZ2VTdW1tYXJ5EiQud29ya2JlbmNoLnYxLkdldFVzYWdlU3VtbWFyeVJlcXVlc3QaJS53b3JrYmVuY2gudjEuR2V0VXNhZ2VTdW1tYXJ5UmVzcG9uc2USTwoKTGlzdExpbWl0cxIfLndvcmtiZW5jaC52MS5MaXN0TGltaXRzUmVxdWVzdBogLndvcmtiZW5jaC52MS5MaXN0TGltaXRzUmVzcG9uc2USSQoIU2V0TGltaXQSHS53b3JrYmVuY2gudjEuU2V0TGltaXRSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLlNldExpbWl0UmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chh3b3JrYmVuY2gvdjEvdXNhZ2UucHJvdG8SDHdvcmtiZW5jaC52MSJZCglVc2FnZUxpbmUSCwoDa2V5GAEgASgJEhQKDGlucHV0X3Rva2VucxgCIAEoAxIVCg1vdXRwdXRfdG9rZW5zGAMgASgDEhIKCmNvc3RfY2VudHMYBCABKAMiqgEKFkdldFVzYWdlU3VtbWFyeVJlcXVlc3QSKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghncm91cF9ieRgDIAEoDjIaLndvcmtiZW5jaC52MS5Vc2FnZUdyb3VwQnkSDAoEbWluZRgEIAEoCCJbChdHZXRVc2FnZVN1bW1hcnlSZXNwb25zZRImCgVsaW5lcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Vc2FnZUxpbmUSGAoQdG90YWxfY29zdF9jZW50cxgCIAEoAyJ4CgVMaW1pdBIrCgdzdWJqZWN0GAEgASgOMhoud29ya2JlbmNoLnYxLkxpbWl0U3ViamVjdBISCgpzdWJqZWN0X2lkGAIgASgJEhUKDW1vbnRobHlfY2VudHMYAyABKAMSFwoPc3BlbnRfY2VudHNfbXRkGAQgASgDIhMKEUxpc3RMaW1pdHNSZXF1ZXN0IjkKEkxpc3RMaW1pdHNSZXNwb25zZRIjCgZsaW1pdHMYASADKAsyEy53b3JrYmVuY2gudjEuTGltaXQiNQoPU2V0TGltaXRSZXF1ZXN0EiIKBWxpbWl0GAEgASgLMhMud29ya2JlbmNoLnYxLkxpbWl0IjYKEFNldExpbWl0UmVzcG9uc2USIgoFbGltaXQYASABKAsyEy53b3JrYmVuY2gudjEuTGltaXQiJgoTTGlzdEJvdFNwZW5kUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJImgKCEJvdFNwZW5kEg4KBmJvdF9pZBgBIAEoCRIQCghib3RfbmFtZRgCIAEoCRIXCg9zcGVudF9jZW50c19tdGQYAyABKAMSEQoJY2FwX2NlbnRzGAQgASgDEg4KBmF0X2NhcBgFIAEoCCI8ChRMaXN0Qm90U3BlbmRSZXNwb25zZRIkCgRib3RzGAEgAygLMhYud29ya2JlbmNoLnYxLkJvdFNwZW5kKo4BCgxMaW1pdFN1YmplY3QSHQoZTElNSVRfU1VCSkVDVF9VTlNQRUNJRklFRBAAEhgKFExJTUlUX1NVQkpFQ1RfUEVSU09OEAESFgoSTElNSVRfU1VCSkVDVF9URUFNEAISFgoSTElNSVRfU1VCSkVDVF9DUkVXEAMSFQoRTElNSVRfU1VCSkVDVF9CT1QQBCqTAQoMVXNhZ2VHcm91cEJ5Eh4KGlVTQUdFX0dST1VQX0JZX1VOU1BFQ0lGSUVEEAASGQoVVVNBR0VfR1JPVVBfQllfUEVSU09OEAESFgoSVVNBR0VfR1JPVVBfQllfQVBQEAISGAoUVVNBR0VfR1JPVVBfQllfTU9ERUwQAxIWChJVU0FHRV9HUk9VUF9CWV9EQVkQBDLhAgoMVXNhZ2VTZXJ2aWNlEl4KD0dldFVzYWdlU3VtbWFyeRIkLndvcmtiZW5jaC52MS5HZXRVc2FnZVN1bW1hcnlSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkdldFVzYWdlU3VtbWFyeVJlc3BvbnNlEk8KCkxpc3RMaW1pdHMSHy53b3JrYmVuY2gudjEuTGlzdExpbWl0c1JlcXVlc3QaIC53b3JrYmVuY2gudjEuTGlzdExpbWl0c1Jlc3BvbnNlEkkKCFNldExpbWl0Eh0ud29ya2JlbmNoLnYxLlNldExpbWl0UmVxdWVzdBoeLndvcmtiZW5jaC52MS5TZXRMaW1pdFJlc3BvbnNlElUKDExpc3RCb3RTcGVuZBIhLndvcmtiZW5jaC52MS5MaXN0Qm90U3BlbmRSZXF1ZXN0GiIud29ya2JlbmNoLnYxLkxpc3RCb3RTcGVuZFJlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message workbench.v1.UsageLine
@@ -203,6 +203,87 @@ export const SetLimitResponseSchema: GenMessage<SetLimitResponse> = /*@__PURE__*
   messageDesc(file_workbench_v1_usage, 7);
 
 /**
+ * @generated from message workbench.v1.ListBotSpendRequest
+ */
+export type ListBotSpendRequest = Message<"workbench.v1.ListBotSpendRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+};
+
+/**
+ * Describes the message workbench.v1.ListBotSpendRequest.
+ * Use `create(ListBotSpendRequestSchema)` to create a new message.
+ */
+export const ListBotSpendRequestSchema: GenMessage<ListBotSpendRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 8);
+
+/**
+ * BotSpend is one bot's spend this month, from the usage the model gateway
+ * attributed to it.
+ *
+ * @generated from message workbench.v1.BotSpend
+ */
+export type BotSpend = Message<"workbench.v1.BotSpend"> & {
+  /**
+   * @generated from field: string bot_id = 1;
+   */
+  botId: string;
+
+  /**
+   * @generated from field: string bot_name = 2;
+   */
+  botName: string;
+
+  /**
+   * @generated from field: int64 spent_cents_mtd = 3;
+   */
+  spentCentsMtd: bigint;
+
+  /**
+   * The bot's own monthly cap (P0.13); 0 when it has none.
+   *
+   * @generated from field: int64 cap_cents = 4;
+   */
+  capCents: bigint;
+
+  /**
+   * At or over its cap: it starts nothing more this month.
+   *
+   * @generated from field: bool at_cap = 5;
+   */
+  atCap: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.BotSpend.
+ * Use `create(BotSpendSchema)` to create a new message.
+ */
+export const BotSpendSchema: GenMessage<BotSpend> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 9);
+
+/**
+ * @generated from message workbench.v1.ListBotSpendResponse
+ */
+export type ListBotSpendResponse = Message<"workbench.v1.ListBotSpendResponse"> & {
+  /**
+   * Highest spend first. Retired bots are left out unless they spent this
+   * month.
+   *
+   * @generated from field: repeated workbench.v1.BotSpend bots = 1;
+   */
+  bots: BotSpend[];
+};
+
+/**
+ * Describes the message workbench.v1.ListBotSpendResponse.
+ * Use `create(ListBotSpendResponseSchema)` to create a new message.
+ */
+export const ListBotSpendResponseSchema: GenMessage<ListBotSpendResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 10);
+
+/**
  * @generated from enum workbench.v1.LimitSubject
  */
 export enum LimitSubject {
@@ -311,6 +392,17 @@ export const UsageService: GenService<{
     methodKind: "unary";
     input: typeof SetLimitRequestSchema;
     output: typeof SetLimitResponseSchema;
+  },
+  /**
+   * Each of a crew's bots with what it spent this month and its cap (P0.7).
+   * Members of the crew and platform engineers may read it.
+   *
+   * @generated from rpc workbench.v1.UsageService.ListBotSpend
+   */
+  listBotSpend: {
+    methodKind: "unary";
+    input: typeof ListBotSpendRequestSchema;
+    output: typeof ListBotSpendResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_usage, 0);

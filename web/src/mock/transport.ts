@@ -16,7 +16,8 @@ import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } 
 import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
-import { LimitSchema, LimitSubject, UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { BotSpendSchema, LimitSchema, LimitSubject, UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { ComponentService } from "@/gen/workbench/v1/components_pb";
 import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
@@ -624,6 +625,24 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
           return { limit: l };
         }
         throw new ConnectError("Only platform engineers can change limits.", Code.PermissionDenied);
+      },
+      async listBotSpend(request) {
+        // A bot's spend this month is its runs' cost, as the gateway would attribute it.
+        if (!world.ops.isPlatform() && roleIn(world, request.crewId) === CrewRole.UNSPECIFIED) throw new ConnectError("crew not found", Code.NotFound);
+        const from = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+        const bots = world.ops.bots
+          .filter((b) => b.crewId === request.crewId)
+          .map((b) => {
+            const spent = world.ops.runs
+              .filter((r) => r.botId === b.id && r.startedAt && timestampDate(r.startedAt).getTime() >= from)
+              .reduce((sum, r) => sum + r.costCents, 0n);
+            const cap = world.limits.find((l) => l.subject === LimitSubject.BOT && l.subjectId === b.id)?.monthlyCents ?? 0n;
+            const row = create(BotSpendSchema, { botId: b.id, botName: b.name, spentCentsMtd: spent, capCents: cap, atCap: cap > 0n && spent >= cap });
+            return b.status === BotStatus.RETIRED && spent === 0n ? undefined : row;
+          })
+          .filter((b) => b !== undefined);
+        bots.sort((a, b) => (a.spentCentsMtd === b.spentCentsMtd ? 0 : a.spentCentsMtd > b.spentCentsMtd ? -1 : 1));
+        return { bots };
       },
     });
 

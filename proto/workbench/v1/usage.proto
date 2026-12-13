@@ -12,6 +12,9 @@ service UsageService {
   rpc GetUsageSummary(GetUsageSummaryRequest) returns (GetUsageSummaryResponse);
   rpc ListLimits(ListLimitsRequest) returns (ListLimitsResponse);
   rpc SetLimit(SetLimitRequest) returns (SetLimitResponse);
+  // Each of a crew's bots with what it spent this month and its cap (P0.7).
+  // Members of the crew and platform engineers may read it.
+  rpc ListBotSpend(ListBotSpendRequest) returns (ListBotSpendResponse);
 }
 
 enum LimitSubject {
@@ -76,4 +79,26 @@ message SetLimitRequest {
 
 message SetLimitResponse {
   Limit limit = 1;
+}
+
+message ListBotSpendRequest {
+  string crew_id = 1;
+}
+
+// BotSpend is one bot's spend this month, from the usage the model gateway
+// attributed to it.
+message BotSpend {
+  string bot_id = 1;
+  string bot_name = 2;
+  int64 spent_cents_mtd = 3;
+  // The bot's own monthly cap (P0.13); 0 when it has none.
+  int64 cap_cents = 4;
+  // At or over its cap: it starts nothing more this month.
+  bool at_cap = 5;
+}
+
+message ListBotSpendResponse {
+  // Highest spend first. Retired bots are left out unless they spent this
+  // month.
+  repeated BotSpend bots = 1;
 }

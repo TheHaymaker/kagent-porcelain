@@ -6,6 +6,9 @@ import { setApiTransport } from "@/api/transport";
 import { api } from "@/api/clients";
 import { ActionKind, KindPolicySchema } from "@/gen/workbench/v1/approvals_pb";
 import { CrewMemberKind, CrewRole, CrewService, PolicyCeilingSchema } from "@/gen/workbench/v1/crews_pb";
+import { BotRunSchema } from "@/gen/workbench/v1/bots_pb";
+import { LimitSchema, LimitSubject } from "@/gen/workbench/v1/usage_pb";
+import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { checkCeiling } from "@/mock/crews";
 import { applyPersona } from "@/mock/persona";
 import { CrewDetailPage } from "@/pages/crews/CrewDetailPage";
@@ -171,5 +174,33 @@ describe("mock crew presets (P5.6)", () => {
     expect(first.bots).toContain("triage");
     const again = await api.crews.applyCrewTemplate({ crewId: "crew_finance", template: "factory" });
     expect(again.bots).toEqual([]);
+  });
+});
+
+describe("spend by bot (P0.7)", () => {
+  it("lists each of the crew's bots with its spend this month and its cap", async () => {
+    const world = useMockWorld();
+    world.ops.runs.push(create(BotRunSchema, { id: "run_now", botId: "bot_deps", startedAt: timestampNow(), costCents: 75n }));
+    world.limits.push(create(LimitSchema, { subject: LimitSubject.BOT, subjectId: "bot_deps", monthlyCents: 50n }));
+    renderMockPage(<CrewDetailPage />, "/crews/crew_finance", "/crews/:crewId");
+    const table = await screen.findByRole("table", { name: "Spend by bot this month" });
+    const link = within(table).getByRole("link", { name: "dependency-maintainer" });
+    expect(link).toHaveAttribute("href", "/bots/bot_deps");
+    const row = link.closest("tr")!;
+    expect(within(row).getByText("$0.50")).toBeInTheDocument();
+    expect(within(row).getByText("Cap reached")).toBeInTheDocument();
+    // Highest spend first, and only this crew's bots.
+    const amounts = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => Number(r.querySelector("td.num")!.textContent!.replace(/[$,]/g, "")));
+    expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
+    const names = within(table).getAllByRole("link").map((a) => a.textContent);
+    expect(names).not.toContain("oncall-investigator");
+  });
+
+  it("tells an outsider nothing about another crew's bots", async () => {
+    useMockWorld();
+    await expect(api.usage.listBotSpend({ crewId: "crew_nope" })).rejects.toMatchObject({ code: Code.NotFound });
   });
 });
