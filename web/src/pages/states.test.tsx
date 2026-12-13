@@ -3,6 +3,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderMockPage } from "@/test/render";
 import { DOWN, useMockWorldWhere } from "@/test/states";
+import { WorkPage } from "./WorkPage";
 import { IntegrationsPage } from "./integrations/IntegrationsPage";
 import { SettingsPage } from "./SettingsPage";
 import { SchedulesPage } from "./SchedulesPage";
@@ -41,6 +42,7 @@ const SCREENS: Screen[] = [
   { name: "Schedules", ui: () => <SchedulesPage />, path: "/schedules", reads: ["ListScheduledRuns"], loading: "Loading schedules", errorTitle: "Schedules didn't load", empty: "No schedules yet" },
   { name: "Settings", ui: () => <SettingsPage />, path: "/settings", reads: ["ListLinkedIdentities", "ListRememberedAnswers", "GetPreferences"], loading: "Loading linked accounts", errorTitle: "Linked accounts didn't load", empty: "No linked accounts." },
   { name: "Integrations", ui: () => <IntegrationsPage />, path: "/integrations", reads: ["ListIntegrations"], loading: "Loading integrations", errorTitle: "Integrations didn't load", empty: "No integrations yet" },
+  { name: "Board", ui: () => <WorkPage />, path: "/board", reads: ["ListGoals"], loading: "Loading the board", errorTitle: "Goals didn't load", empty: "No work here yet" },
 ];
 
 const all = (reads: string[], fate: "hang" | "fail" | "empty") => Object.fromEntries(reads.map((r) => [r, fate]));
@@ -78,5 +80,22 @@ describe("Settings, notifications", () => {
     expect(await screen.findByText("Notification settings didn't load")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Board, one board chosen", () => {
+  const renderBoard = () => renderMockPage(<WorkPage />, "/board?goal=goal_expense", "/board");
+
+  it("sketches the board while it connects", async () => {
+    useMockWorldWhere({ WatchBoard: "hang" });
+    renderBoard();
+    expect(await screen.findByText("Loading the board…")).toBeInTheDocument();
+  });
+
+  it("says the board didn't load, with Try again", async () => {
+    useMockWorldWhere({ WatchBoard: "fail" });
+    renderBoard();
+    expect(await screen.findByText("The board didn't load")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
