@@ -324,6 +324,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		})
 	}
 	server.Integrations = integrations
+	if integrations != nil {
+		// Crew secrets (P4.4) are sealed with the integrations' credential
+		// key, each under its own prefixed ID.
+		server.Secrets = integrations.Sealer
+	}
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
@@ -410,6 +415,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		// the issue (ADR 0020 section 8).
 		tools.Ingest = ingestion.consumer
 		ingestion.consumer.WriteBack = tools.WriteBack
+	}
+	// The Review panel (P1.19): a crew member asks on a merge request, its
+	// two reviewers (different model families) review it as tasks of one
+	// goal, and Workbench posts one comment with what they found. A third
+	// family's checker joins once one is enabled.
+	conductor.Panel = &ledger.Panel{DefaultModel: cfg.Crews.LiteLLM.AgentModel, Post: panelPoster(db, tools.WriteBack)}
+	if ingestion != nil {
+		ingestion.consumer.Panel, ingestion.consumer.Members = conductor, crews
 	}
 
 	opts := app.Options{

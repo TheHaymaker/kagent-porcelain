@@ -35,6 +35,9 @@ var BuiltInRules = []BuiltInRule{
 		Summary: fmt.Sprintf("Comments on merge requests: one Workbench or a bot posted wakes no one; a person's comment on a bot's own branch "+
 			"(bot/<bot>/<issue>-…) goes to that bot in the crew holding the issue, at most %d review/fix rounds per merge request, then a person "+
 			"takes over; other comments go to no bot.", MaxReviewRounds)},
+	{Name: RulePanel, BeforeFile: true,
+		Summary: "A /review-panel comment from a member of the merge request's crew starts the Review panel (two reviews on different model families, " +
+			"one comment); anyone else's is ignored with the reason. Nothing else starts it."},
 	{Name: RuleClosedMergeRequest, BeforeFile: true,
 		Summary: "Events for a closed or merged merge request wake no bot."},
 	{Name: RuleBadBotBranch, BeforeFile: true,

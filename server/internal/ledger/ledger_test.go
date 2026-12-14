@@ -389,3 +389,60 @@ func TestPhaseTemplate(t *testing.T) {
 		t.Fatalf("full template %+v", full)
 	}
 }
+
+// A goal's deliverables are tasks that say what the requester gets (P2.3).
+func TestDeliverables(t *testing.T) {
+	c, _, _ := newConductor(t)
+	ctx := context.Background()
+	alice := Actor{ID: "alice"}
+	g, tasks, err := c.CreateGoal(ctx, alice, GoalSpec{Title: "No-shows", RequesterID: "alice", Tasks: []TaskSpec{
+		{Key: "report", Title: "No-shows per office", Assignee: "workbench/analyst", Deliverable: store.DeliverableReport},
+		{Key: "app", Title: "A page to open", Assignee: "workbench/builder", DependsOn: []string{"report"}, Deliverable: store.DeliverableApp, VerificationKind: store.VerifyVerifier},
+		{Key: "try", Title: "Try the page", Assignee: "workbench/verifier", Verifies: "app", VerificationKind: store.VerifyVerifier},
+		{Key: "notes", Title: "Write it up", Assignee: "workbench/builder"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{store.DeliverableReport, store.DeliverableApp, "", ""}
+	for i, task := range tasks {
+		if task.Deliverable != want[i] {
+			t.Fatalf("task %q: deliverable %q, want %q", task.Title, task.Deliverable, want[i])
+		}
+	}
+	// It survives a status change, and tasks planned later can carry one.
+	started, err := c.StartTask(ctx, alice, tasks[0].ID)
+	if err != nil || started.Deliverable != store.DeliverableReport {
+		t.Fatalf("after start: %+v %v", started, err)
+	}
+	added, err := c.Plan(ctx, alice, g.ID, []TaskSpec{{Key: "mr", Title: "Add the field", Assignee: "workbench/builder", Deliverable: store.DeliverableChange}})
+	if err != nil || added[0].Deliverable != store.DeliverableChange {
+		t.Fatalf("planned later: %+v %v", added, err)
+	}
+	b, err := c.Board(ctx, BoardScope{GoalID: g.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, col := range b.Columns {
+		for _, task := range col.Tasks {
+			if task.Deliverable != "" {
+				n++
+			}
+		}
+	}
+	if n != 3 {
+		t.Fatalf("the board carries %d deliverables, want 3", n)
+	}
+
+	// Only the four kinds, and never a check task.
+	if _, _, err := c.CreateGoal(ctx, alice, GoalSpec{Title: "x", RequesterID: "alice", Tasks: []TaskSpec{
+		{Key: "a", Title: "A", Assignee: "crew/a", Deliverable: "spreadsheet"}}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unknown deliverable: %v", err)
+	}
+	if _, _, err := c.CreateGoal(ctx, alice, GoalSpec{Title: "x", RequesterID: "alice", Tasks: []TaskSpec{
+		{Key: "a", Title: "A", Assignee: "crew/a", Deliverable: store.DeliverableApp},
+		{Key: "b", Title: "Check A", Assignee: "crew/b", Verifies: "a", VerificationKind: store.VerifyReviewer, Deliverable: store.DeliverableApp}}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("a check task as a deliverable: %v", err)
+	}
+}

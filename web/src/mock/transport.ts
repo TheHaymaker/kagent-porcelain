@@ -13,7 +13,8 @@ import { CheckpointService, CheckpointState } from "@/gen/kagent/api/v1/checkpoi
 import { ScheduledRunService, ScheduledRunExecutionState } from "@/gen/kagent/api/v1/scheduled_runs_pb";
 import { IdentityService, Role as WbRole } from "@/gen/workbench/v1/identity_pb";
 import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } from "@/gen/workbench/v1/approvals_pb";
-import { AppOrigin, AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { AppHandoffSchema, AppOrigin, AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { WorkItemSchema } from "@/gen/workbench/v1/ingest_pb";
 import { IntegrationKind } from "@/gen/workbench/v1/integrations_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
@@ -32,6 +33,7 @@ import { budgetHandlers } from "./budget";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
+import { serveSecrets } from "./secrets";
 import { serveSearch } from "./search";
 import { serveFleetGraph } from "./graph";
 import { serveSettings } from "./settings";
@@ -481,6 +483,8 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
       },
     });
 
+    // Work items Ask an engineer made, by app: they come through no integration.
+    const handoffItems = new Map<string, Set<string>>();
     service(AppService, {
       async listApps(request) {
         let apps = [...world.apps.values()];
@@ -576,10 +580,63 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
             .filter((i) => world.ops.integrationSource(i.id)?.appId === app.id)
             .map((i) => i.id),
         );
+        const asked = handoffItems.get(app.id);
         const items = world.ops.items.filter(
-          (w) => from.has(w.integrationId) && (!mine || mine.includes(w.crewId)) && (!request.status || w.status === request.status),
+          (w) => (from.has(w.integrationId) || asked?.has(w.id)) && (!mine || mine.includes(w.crewId)) && (!request.status || w.status === request.status),
         );
         return { items };
+      },
+      // ListEngineerCrews and RequestEngineerHelp (P5.4): Ask an engineer
+      // puts the app in a crew's Inbox as one item, waiting for a person.
+      async listEngineerCrews() {
+        const crews = [...crewState(world).crews.values()].filter((c) => !c.archived && !c.slug.startsWith("my-work-"));
+        return { crews: crews.map((c) => ({ id: c.id, name: c.name, description: c.description })) };
+      },
+      async requestEngineerHelp(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin === AppOrigin.LINKED) throw new ConnectError(`${app.name} is a linked project, so it is a crew's already`, Code.InvalidArgument);
+        if (app.owner?.id !== world.me.id) throw new ConnectError("only the app's owner asks an engineer about it", Code.PermissionDenied);
+        const crew = crewState(world).crews.get(request.crewId);
+        if (!crew || crew.archived || crew.slug.startsWith("my-work-")) throw new ConnectError("which crew?", Code.InvalidArgument);
+        const earlier = app.latestHandoff;
+        const earlierItem = world.ops.items.find((w) => w.id === earlier?.workItemId);
+        if (earlier?.crewId === crew.id && earlierItem && ["received", "routed", "unrouted"].includes(earlierItem.status))
+          throw new ConnectError(`${crew.name} already has this in its Inbox, waiting for someone to pick it up`, Code.FailedPrecondition);
+        const id = `wi_ask_${uuid().slice(0, 8)}`;
+        const note = request.note.trim();
+        world.ops.items.unshift(
+          create(WorkItemSchema, {
+            id,
+            source: "workbench",
+            kind: "handoff",
+            title: `Help with ${app.name}`,
+            body: `${world.me.displayName} asked for an engineer's help with the app **${app.name}**.${note ? `\n\n> ${note}` : ""}\n\nRepository: ${app.repositoryUrl}`,
+            reporter: world.me.displayName,
+            project: app.name,
+            labels: ["ask-an-engineer"],
+            crewId: crew.id,
+            status: "unrouted",
+            attempts: 0,
+            receivedAt: now(),
+            updatedAt: now(),
+          }),
+        );
+        handoffItems.set(app.id, (handoffItems.get(app.id) ?? new Set()).add(id));
+        const handoff = create(AppHandoffSchema, {
+          id: `ho_${uuid().slice(0, 8)}`,
+          appId: app.id,
+          crewId: crew.id,
+          crewName: crew.name,
+          askedBy: world.me,
+          note,
+          workItemId: id,
+          workItemStatus: "unrouted",
+          waiting: true,
+          askedAt: now(),
+        });
+        world.apps.set(app.id, { ...app, latestHandoff: handoff });
+        return { handoff };
       },
       async listDeployments(request) {
         return { deployments: world.deployments.filter((d) => d.appId === request.appId) };
@@ -746,6 +803,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
 
     serveCrews(router, world);
     servePreferences(router, world);
+    serveSecrets(router, world);
     serveLessons(router, world);
     serveLibrary(router, world);
     attachPreviewVerifier(world);
