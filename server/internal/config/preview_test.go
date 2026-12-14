@@ -25,11 +25,13 @@ func TestPreviewConfig(t *testing.T) {
 		t.Fatalf("defaults: %+v", c.Preview)
 	}
 	for name, p := range map[string]*Preview{
-		"Workbench's own origin":   {Origin: "https://workbench.example.com"},
-		"a pattern Workbench fits": {Origin: "https://{app}.example.com"},
-		"not an origin":            {Origin: "https://preview.example.com/apps"},
-		"the hooks listener":       {Origin: "https://preview.example.com", BindAddress: ":8090"},
-		"an unknown token source":  {Origin: "https://preview.example.com", IDToken: "viewer"},
+		"Workbench's own origin":        {Origin: "https://workbench.example.com"},
+		"a pattern Workbench fits":      {Origin: "https://{app}.example.com"},
+		"not an origin":                 {Origin: "https://preview.example.com/apps"},
+		"the hooks listener":            {Origin: "https://preview.example.com", BindAddress: ":8090"},
+		"an unknown token source":       {Origin: "https://preview.example.com", IDToken: "viewer"},
+		"an ID token with no audience":  {Origin: "https://preview.example.com", IDToken: "metadata"},
+		"a signed JWT with an audience": {Origin: "https://preview.example.com", IDToken: "jwt", Audience: "x.apps.googleusercontent.com"},
 	} {
 		c := base()
 		c.Preview = p

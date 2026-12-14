@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httputil"
@@ -26,8 +27,9 @@ type Apps interface {
 	PreviewApp(ctx context.Context, id string) (App, error)
 }
 
-// IDToken returns a Google-signed ID token for audience, as the server's
-// own service account.
+// IDToken returns the credential that passes the test version's sign-in
+// (IAP) for audience, as the server's own service account: a JWT signed as
+// that account (SignedJWT), or a Google-signed ID token (MetadataIDToken).
 type IDToken func(ctx context.Context, audience string) (string, error)
 
 // Proxy serves test versions on the preview origin.
@@ -42,8 +44,9 @@ type Proxy struct {
 	ServicePrefix string
 	// IDToken passes IAP; nil sends requests without one.
 	IDToken IDToken
-	// Audience is the ID token's audience; empty means the test version's
-	// own origin.
+	// Audience is the credential's audience; empty means the test version's
+	// own origin, which is what SignedJWT needs. An ID token needs IAP's
+	// OAuth client ID here.
 	Audience   string
 	SessionTTL time.Duration
 	Transport  http.RoundTripper
@@ -285,8 +288,7 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 	if loc := h.Get("Location"); resp.StatusCode/100 == 3 && loc != "" {
 		if u, err := url.Parse(loc); err == nil && u.Host != "" && !strings.EqualFold(u.Host, t.upstream.Host) {
 			if strings.HasSuffix(strings.ToLower(u.Hostname()), "accounts.google.com") || strings.Contains(strings.ToLower(u.Hostname()), "iap.googleapis.com") {
-				return p.replace(resp, http.StatusBadGateway, "The preview isn't allowed to open this test version",
-					"Its sign-in turned the preview proxy away. Open it in a new tab instead, and ask a platform engineer to let the preview proxy through.")
+				return p.refused(resp, t, "it sent the proxy to sign in at "+u.Hostname())
 			}
 		} else if err == nil && u.Host != "" {
 			// A redirect to the app's own address stays on the preview origin.
@@ -298,8 +300,8 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 		}
 	}
 	if h.Get("X-Goog-Iap-Generated-Response") != "" && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
-		return p.replace(resp, http.StatusBadGateway, "The preview isn't allowed to open this test version",
-			"Its sign-in turned the preview proxy away. Open it in a new tab instead, and ask a platform engineer to let the preview proxy through.")
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<10))
+		return p.refused(resp, t, snippet(b))
 	}
 	// Framing: Workbench may, nobody else.
 	h.Del("X-Frame-Options")
@@ -323,6 +325,16 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 		}
 	}
 	return nil
+}
+
+// refused replaces IAP's answer with the proxy's own page, and logs what IAP
+// said: its reason ("Invalid JWT audience", "access denied") is the only
+// way to tell a wrong credential from a missing grant.
+func (p *Proxy) refused(resp *http.Response, t target, reason string) error {
+	p.Log.Warn("preview: the test version's sign-in (IAP) refused the proxy",
+		"service", t.upstream.Host, "status", resp.StatusCode, "reason", reason, "path", resp.Request.URL.Path)
+	return p.replace(resp, http.StatusBadGateway, "The preview isn't allowed to open this test version",
+		"Its sign-in turned the preview proxy away. Open it in a new tab instead, and ask a platform engineer to let the preview proxy through.")
 }
 
 func (p *Proxy) frameHeaders(h http.Header) {

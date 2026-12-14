@@ -2,6 +2,7 @@ package preview
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -358,5 +359,57 @@ func TestLinker(t *testing.T) {
 		if _, _, err := l.Link(context.Background(), "app_1", "tracker", other, "alice"); err == nil {
 			t.Fatalf("no link to %s: it is not this app's own test version", other)
 		}
+	}
+}
+
+func TestSignedJWT(t *testing.T) {
+	var payload map[string]any
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/default/email"):
+			if r.Header.Get("Metadata-Flavor") != "Google" {
+				t.Error("metadata calls carry Metadata-Flavor")
+			}
+			_, _ = rw.Write([]byte("workbench-server@p.iam.gserviceaccount.com\n"))
+		case strings.HasSuffix(r.URL.Path, "/default/token"):
+			_, _ = rw.Write([]byte(`{"access_token":"at-1","expires_in":3000}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/projects/-/serviceAccounts/workbench-server@p.iam.gserviceaccount.com:signJwt":
+			if r.Header.Get("Authorization") != "Bearer at-1" {
+				t.Errorf("signJwt is called as the account itself: %q", r.Header.Get("Authorization"))
+			}
+			var in struct{ Payload string }
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			_ = json.Unmarshal([]byte(in.Payload), &payload)
+			if status != http.StatusOK {
+				rw.WriteHeader(status)
+				_, _ = rw.Write([]byte(`{"error":{"message":"Permission iam.serviceAccounts.signJwt denied"}}`))
+				return
+			}
+			_, _ = rw.Write([]byte(`{"keyId":"k","signedJwt":"a.b.c"}`))
+		default:
+			t.Errorf("unexpected call %s %s", r.Method, r.URL.Path)
+			rw.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	s := &SignedJWT{MetadataURL: srv.URL, IAMURL: srv.URL}
+	tok, err := s.Token(context.Background(), "https://wb-preview-tracker-abc123-uc.a.run.app")
+	if err != nil || tok != "a.b.c" {
+		t.Fatalf("token: %q %v", tok, err)
+	}
+	const sa = "workbench-server@p.iam.gserviceaccount.com"
+	// IAP on Cloud Run wants the service's own address, with /* for every path.
+	if payload["iss"] != sa || payload["sub"] != sa || payload["aud"] != "https://wb-preview-tracker-abc123-uc.a.run.app/*" {
+		t.Fatalf("claims: %v", payload)
+	}
+	iat, exp := payload["iat"].(float64), payload["exp"].(float64)
+	if exp-iat != 3600 || time.Since(time.Unix(int64(iat), 0)) > time.Minute {
+		t.Fatalf("an hour at most, from now: %v", payload)
+	}
+	status = http.StatusForbidden
+	if _, err := s.Token(context.Background(), "https://wb-preview-tracker-abc123-uc.a.run.app"); err == nil ||
+		!strings.Contains(err.Error(), "serviceAccountTokenCreator") || !strings.Contains(err.Error(), "signJwt denied") {
+		t.Fatalf("a missing grant must say which: %v", err)
 	}
 }
