@@ -490,8 +490,12 @@ replaces an older queued one.
 - each template's `make lint test`;
 - Helm lint.
 
-**State.** The deploy state lives in `gs://<project>-workbench-state`.
-Each workflow run restores it before running and saves it after. It
+**State.** The deploy state lives in `gs://<project>-workbench-state`,
+which keeps earlier object versions. Each workflow run restores it before
+running and saves it after. A restore that fails stops the run, and the
+save then does not run. `up.sh` also stops rather than make a new secret
+whose state file is missing while the cluster's Secret already holds it
+(`WORKBENCH_NEW_SECRETS=1` makes one on purpose, for a local run). It
 holds:
 
 - generated secrets (internal key, usage secret, push signing key, smoke
