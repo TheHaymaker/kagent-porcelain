@@ -69,6 +69,11 @@ service WorkItemService {
   // 5 sessions at a time per integration. The count comes first, as for
   // BulkWorkItems. Platform engineers only.
   rpc ReplayIntegrationItems(ReplayIntegrationItemsRequest) returns (ReplayIntegrationItemsResponse);
+  // DryRunRouting says where one work item would go under the rules in
+  // force now, decided as routing decides it, with the file's rules matched
+  // one by one and the handoffs in its thread so far. Nothing is routed,
+  // started or recorded. Anyone who can see the item may run it.
+  rpc DryRunRouting(DryRunRoutingRequest) returns (DryRunRoutingResponse);
 }
 
 message WorkItem {
@@ -524,6 +529,40 @@ message ReplayIntegrationItemsRequest {
   int32 limit = 2;
   // 0 asks for the count only; otherwise it must equal the count.
   int32 confirm_count = 3;
+}
+
+message DryRunRoutingRequest {
+  string work_item_id = 1;
+}
+
+message DryRunRoutingResponse {
+  // What routing would decide now. It has no id: nothing stored it.
+  RoutingDecision decision = 1;
+  // The bot it would go to, when it would go to one.
+  RoutingTarget target = 2;
+  // The rules that would route it: the central file, or the item's linked
+  // repository's own (P5.16), and their version.
+  string rules_file = 3;
+  string rules_version = 4;
+  // The file's rules in order, each matched against the item.
+  repeated DryRunRuleCheck rule_checks = 5;
+  // The rule the file alone would pick (empty for its default). When a
+  // built-in rule decided instead, built_in names it.
+  string file_rule = 6;
+  string built_in = 7;
+  // The item's latest stored decision, and whether the dry run agrees.
+  RoutingDecision last = 8;
+  bool same_as_last = 9;
+  // The bot sessions and handoffs in the item's thread so far.
+  repeated WorkItemSession sessions = 10;
+}
+
+// One rule of the rules file, as it meets an item.
+message DryRunRuleCheck {
+  string name = 1;
+  bool matches = 2;
+  // The first rule that matches: the one the file picks.
+  bool chosen = 3;
 }
 
 message ReplayIntegrationItemsResponse {
