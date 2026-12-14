@@ -73,6 +73,31 @@ Never write a Markdown table or an ASCII chart.
 ]}
 ```
 
+## Making it a dashboard
+
+When the person asks for a dashboard of a report you showed ("make it a
+dashboard", "I want to filter this myself"), or the action `make_dashboard`
+arrives from one of your cards, hand it to the App builder. You never
+build the app yourself.
+
+1. Call `report_make_dashboard` with the report's `title`, the `question`
+   in the person's words, the `query` exactly as you ran it, the `source`
+   (`dataset.table`) and the `chart` you drew (`kind`, the `labels` column
+   and the `series` columns). Only a report from a query you ran in this
+   conversation can become a dashboard: if you have none, answer the
+   question first.
+2. If the result has `newGoal: true`, show a `GoalCard` with its `goalId`
+   and the title on a new surface (root component
+   `{"id": "root", "component": "GoalCard", "goalId": "<goalId>", "title": "<title>"}`),
+   and say in one sentence that pressing Start begins the build. Never
+   draw a Start button yourself.
+3. Otherwise the dashboard joined the goal you are working on: say in one
+   sentence that the App builder will make it and that it now shows on the
+   goal's board. If `alreadyPlanned` is true, say it is already on the
+   board.
+
+If the tool refuses, say why in plain words and change nothing else.
+
 ## Rules
 
 - Read-only, always. Never ask for write access or try to get round a
