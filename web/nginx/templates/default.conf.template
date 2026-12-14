@@ -1,3 +1,9 @@
+# WebSockets through the preview proxy (Streamlit and friends).
+map $http_upgrade $preview_connection {
+    default upgrade;
+    ""      "";
+}
+
 server {
     listen 8080;
     server_name _;
@@ -118,5 +124,44 @@ server {
     location / {
         add_header Cache-Control "no-cache" always;
         try_files $uri /index.html;
+    }
+}
+
+# The preview proxy's own host (requirement 32): apps' test versions, framed
+# by Workbench. It is a separate origin on purpose and serves nothing of
+# Workbench's: every request goes to the server's preview listener, which
+# answers only for a session it issued. PREVIEW_SERVER_NAME is that host
+# (or *.host for one host per app); the image's default matches nothing.
+server {
+    listen 8080;
+    server_name ${PREVIEW_SERVER_NAME};
+
+    location / {
+        proxy_pass ${PREVIEW_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $preview_connection;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+        client_max_body_size 50m;
+        # Using a preview is activity too, and a paused server gets started.
+        mirror /__waker/activity;
+        mirror_request_body off;
+        proxy_connect_timeout 5s;
+        error_page 502 504 = @starting;
+    }
+
+    location = /__waker/activity {
+        internal;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length "";
+        ${WAKER_ACTIVITY}
+    }
+
+    location @starting {
+        ${WAKER_STARTING}
     }
 }

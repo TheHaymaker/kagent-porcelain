@@ -204,6 +204,10 @@ spec:
             # The Verifier (browser-mcp's identity) is let through IAP on
             # every test version this deploys (ADR 0016).
             - {name: CLOUDRUN_VERIFIER_SERVICE_ACCOUNT, value: "${VERIFIER_SA}"}
+            # So is Workbench's preview proxy (requirement 32), which shows
+            # test versions inside the app as the server's own account.
+            # Empty until that account exists: nothing is granted then.
+            - {name: CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT, value: "${PREVIEW_PROXY_SA}"}
           readinessProbe:
             httpGet: {path: /healthz, port: http}
           resources:
