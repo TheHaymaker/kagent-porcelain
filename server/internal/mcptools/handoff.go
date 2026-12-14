@@ -24,10 +24,14 @@ const (
 )
 
 func (t *Tools) registerHandoff(s *mcp.Server) {
-	if t.Bots == nil || t.Ingest == nil {
+	if t.Ingest == nil {
 		return
 	}
 	no, yes := new(false), new(true)
+	t.registerRequesterActions(s)
+	if t.Bots == nil {
+		return
+	}
 	mcp.AddTool(s, &mcp.Tool{Name: ToolHandoff, Title: "Hand the work item to a bot",
 		Description: "Hand the work item this conversation was started for to another active bot of your crew, by its name, with a " +
 			"one-line reason people will read on the item and on the issue. The bot you choose starts its own session; you no longer " +
@@ -37,11 +41,6 @@ func (t *Tools) registerHandoff(s *mcp.Server) {
 			"bot continues its own session, the merge request's next update comes back to the reviewer, and after two review/fix " +
 			"rounds it is left for a person.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, OpenWorldHint: yes}}, t.handoff)
-	mcp.AddTool(s, &mcp.Tool{Name: ToolIgnore, Title: "Set the work item aside",
-		Description: "Mark the work item this conversation was started for as ignored in Workbench, with a one-line reason (spam, a " +
-			"duplicate you can name, a question already answered). The issue itself stays open at its source: this never closes it. " +
-			"Anyone on the crew can take it back.",
-		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, IdempotentHint: true, OpenWorldHint: no}}, t.ignore)
 }
 
 // HandoffInput is work_item_handoff's input.
@@ -53,13 +52,24 @@ type HandoffInput struct {
 // IgnoreInput is work_item_ignore's input.
 type IgnoreInput struct {
 	Reason string `json:"reason" jsonschema:"one plain line, shown to people: why this is not work"`
+	// The rest is for a person's conversation (workitems.go); a bot's
+	// session decides which item, never the arguments.
+	WorkItemID   string   `json:"workItemId,omitempty" jsonschema:"in a person's conversation: the item to set aside, by its ID from work_items_list"`
+	WorkItemIDs  []string `json:"workItemIds,omitempty" jsonschema:"in a person's conversation: several items to set aside at once"`
+	ConfirmCount int      `json:"confirmCount,omitempty" jsonschema:"for several items: the count the requester agreed to, from the first call's answer"`
 }
 
 // WorkItemActionOutput says what became of the item.
 type WorkItemActionOutput struct {
-	WorkItemID string `json:"workItemId"`
-	Status     string `json:"status" jsonschema:"routed or started (handed off), unrouted (waits for a person) or ignored"`
+	WorkItemID string `json:"workItemId,omitempty"`
+	Status     string `json:"status" jsonschema:"routed or started (a bot has it), unrouted (waits for a person), ignored, done (several items), or needs_confirmation: nothing changed yet, read message"`
 	Bot        string `json:"bot,omitempty" jsonschema:"the bot that holds it now"`
+	Message    string `json:"message,omitempty" jsonschema:"what to tell or ask the requester"`
+	// For several items at once.
+	Count    int               `json:"count,omitempty" jsonschema:"how many items the action covers"`
+	Queued   int               `json:"queued,omitempty" jsonschema:"starts waiting for a free slot"`
+	Done     int               `json:"done,omitempty" jsonschema:"items the action was carried out on"`
+	Problems map[string]string `json:"problems,omitempty" jsonschema:"items the action could not be applied to, by ID, with why"`
 }
 
 // heldItem returns the bot behind the call and the work item its session
@@ -114,9 +124,18 @@ func (t *Tools) handoff(ctx context.Context, _ *mcp.CallToolRequest, in HandoffI
 }
 
 func (t *Tools) ignore(ctx context.Context, _ *mcp.CallToolRequest, in IgnoreInput) (*mcp.CallToolResult, WorkItemActionOutput, error) {
+	ids := itemIDs(in.WorkItemID, in.WorkItemIDs)
+	if !t.isBotSession(ctx) {
+		return t.requesterIgnore(ctx, ids, in)
+	}
 	bc, item, err := t.heldItem(ctx)
 	if err != nil {
 		return nil, WorkItemActionOutput{}, err
+	}
+	// A bot acts only on the item its session holds: naming another one
+	// would let it act as the person it works for.
+	if len(ids) > 1 || (len(ids) == 1 && ids[0] != item.ID) {
+		return nil, WorkItemActionOutput{}, fmt.Errorf("a bot sets aside only the work item its conversation was started for (%s)", item.ID)
 	}
 	rec, err := t.Ingest.Direct(ctx, botActor(bc), item.ID, ingest.Action{Kind: ingest.DirectIgnore, Reason: in.Reason})
 	if err != nil {
