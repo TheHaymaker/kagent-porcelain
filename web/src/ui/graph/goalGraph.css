@@ -47,7 +47,7 @@
 .dep-node-blocked { border-color: var(--warning); border-style: dashed; }
 .dep-node-pinned { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .dep-node-dim { opacity: 0.4; }
-.dep-node-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.dep-node-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); min-width: 0; }
 .dep-node-head .badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .dep-node-kind {
   font-size: var(--text-2xs);
