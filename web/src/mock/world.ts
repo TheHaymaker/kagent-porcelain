@@ -443,6 +443,8 @@ function seed(world: World): void {
   );
 
   // Audit
+  const SYSTEM_ACTOR: Person = { $typeName: "workbench.v1.Person", id: "workbench-system", displayName: "Workbench", email: "" };
+  const BOT_ACTOR: Person = { $typeName: "workbench.v1.Person", id: "bot:bot_deps", displayName: "dependency-maintainer", email: "" };
   const audit = (minutes: number, type: string, summary: string, actor: Person, extra: Partial<AuditEvent> = {}): AuditEvent => ({
     $typeName: "workbench.v1.AuditEvent",
     id: uuid(),
@@ -462,6 +464,11 @@ function seed(world: World): void {
   world.audit.push(
     audit(70, "approval.decided", "Approved deleting 1,204 test rows", ME, { approvalId: "apr_old_delete", sessionId: danaSession.id }),
     audit(80, "approval.requested", "Asked to delete 1,204 test rows", DANA, { approvalId: "apr_old_delete", sessionId: danaSession.id }),
+    audit(95, "mcp.tool_called", "Me called list_work_items with the personal token “laptop”", ME, { surface: "mcp" }),
+    audit(110, "work_item.directed", "Started triage on “Login page times out”", ME, { surface: "wb" }),
+    audit(60 * 2, "work_item.received", "gitlab issue: Login page times out", SYSTEM_ACTOR, { surface: "gitlab" }),
+    audit(60 * 3, "bot.run_started", "Started dependency-maintainer (schedule): weekly check", BOT_ACTOR, { surface: "schedule" }),
+    audit(60 * 4, "work_item.handed_off", "triage handed “Login page times out” to implementer", BOT_ACTOR, { surface: "handoff" }),
     audit(60 * 5, "app.deployed", "Deployed invoice-reminders-00004 to preview", ME, { appId: "app_invoice", sessionId: invoice.id }),
     audit(60 * 6, "app.registered", "Registered invoice-reminders", ME, { appId: "app_invoice", sessionId: invoice.id }),
     audit(60 * 6, "conversation.started", "Started “Invoice reminder emails”", ME, { sessionId: invoice.id }),
