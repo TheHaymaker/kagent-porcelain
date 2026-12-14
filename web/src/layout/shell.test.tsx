@@ -59,7 +59,7 @@ describe("the rail", () => {
     expect(groups()).toEqual([
       ["Approvals", "Made", "Board", "Inbox"],
       ["Bots", "Integrations", "Crews", "Library", "Lessons", "Schedules"],
-      ["Activity", "Usage", "Settings"],
+      ["Activity", "Usage", "CLI and /mcp", "Settings"],
     ]);
     expect(screen.queryByRole("link", { name: /Flows/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();

@@ -48,6 +48,8 @@ func (t *Tools) registerWork(s *mcp.Server) {
 		Description: "List the requester's apps by name and ID, with their status and URLs. Use it to find the app a person names " +
 			"before work_plan, work_board or workbench_get_app.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.listApps)
+	// "Make it a dashboard" (P3.5, dashboard.go).
+	t.registerDashboard(s)
 }
 
 // workActor names the calling session's agent for attribution.

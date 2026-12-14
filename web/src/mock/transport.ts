@@ -4,6 +4,7 @@
  * (`setApiTransport`), so mock and live share every line above the wire —
  * the generated clients, the A2A chat client, the interceptors.
  */
+import { canonicalSurface } from "@/audit/surfaces";
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from "@connectrpc/connect";
@@ -34,8 +35,10 @@ import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
 import { servePreferences } from "./preferences";
 import { serveSecrets } from "./secrets";
+import { serveAccess } from "./access";
 import { serveSearch } from "./search";
 import { serveFleetGraph } from "./graph";
+import { serveEstimates } from "./estimates";
 import { serveSettings } from "./settings";
 import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
@@ -684,11 +687,13 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
             (!request.appId || e.appId === request.appId) &&
             (!request.actorId || e.actor?.id === request.actorId) &&
             (!request.typePrefix || e.type.startsWith(request.typePrefix)) &&
+            (request.surfaces.length === 0 || request.surfaces.includes(canonicalSurface(e.surface))) &&
             t >= since &&
             t <= until
           );
         });
-        return { events };
+        // As the server does, every event shows one of the named surfaces.
+        return { events: events.map((e) => ({ ...e, surface: canonicalSurface(e.surface) })) };
       },
       async verifyChain() {
         if (!world.roles.includes(WbRole.AUDITOR) && !world.roles.includes(WbRole.PLATFORM_ENGINEER)) {
@@ -816,6 +821,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     serveCrews(router, world);
     servePreferences(router, world);
     serveSecrets(router, world);
+    serveAccess(router, world);
     serveLessons(router, world);
     serveLibrary(router, world);
     attachPreviewVerifier(world);
@@ -824,6 +830,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     serveReadiness(router, world);
     serveSearch(router, () => self);
     serveFleetGraph(router, () => self);
+    serveEstimates(router, world);
     serveSettings(router, world);
   }, { transport: { interceptors: options.interceptors ?? [] } });
   return self;

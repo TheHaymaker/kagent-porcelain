@@ -37,6 +37,9 @@ type Settings struct {
 	UseAccessToken bool `json:"useAccessToken,omitempty"`
 	// Agent is the default agent for `wb chat`, as namespace/name.
 	Agent string `json:"agent,omitempty"`
+	// Crew is the crew `wb auth login --crew` chose, by its handle: the
+	// default for commands that work in one crew, such as a CI key.
+	Crew string `json:"crew,omitempty"`
 }
 
 const (
