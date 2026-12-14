@@ -253,6 +253,7 @@ jobs:
       - name: Deploy scripts parse
         run: |
           bash -n deploy/gcp/up.sh
+          bash deploy/gcp/test_secret_missing.sh
           bash -n deploy/teams/package.sh
           python3 -m py_compile deploy/gitlab/setup.py deploy/gitlab/sample.py deploy/teams/icons.py
           python3 -m unittest discover -s deploy/gitlab

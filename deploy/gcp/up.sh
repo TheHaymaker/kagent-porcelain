@@ -140,6 +140,25 @@ retry() {
 }
 need() { command -v "$1" >/dev/null || die "$1 is not installed${2:+ ($2)}"; }
 
+# secret_missing FILE NAMESPACE SECRET KEY succeeds when up.sh should make
+# the generated secret FILE: it is not in the state directory and the
+# cluster's Secret NAMESPACE/SECRET does not hold KEY yet. A missing FILE
+# whose KEY is already live means the state was lost (a failed state
+# download): a new value would replace the running one and break what
+# depends on it, so stop. WORKBENCH_NEW_SECRETS=1 makes a new one on
+# purpose. (Marker lines for deploy/gcp/test_secret_missing.sh.)
+# BEGIN secret_missing
+secret_missing() {
+  local file=$1 ns=$2 name=$3 key=$4 live
+  [[ -s $file ]] && return 1
+  live=$(kubectl -n "$ns" get secret "$name" --ignore-not-found \
+    -o go-template="{{with .data}}{{if index . \"$key\"}}live{{end}}{{end}}") ||
+    die "cannot tell whether $ns/$name already holds $key, so not making a new $file"
+  [[ -z $live || ${WORKBENCH_NEW_SECRETS:-} == 1 ]] && return 0
+  die "$file is missing from the deploy state, but $ns/$name already holds $key. Restore deploy/gcp/.state/secrets (the state bucket keeps earlier versions) instead of replacing a live secret, or set WORKBENCH_NEW_SECRETS=1 to make a new one on purpose"
+}
+# END secret_missing
+
 gc() { gcloud --project "$PROJECT_ID" --quiet "$@"; }
 
 phase_check() {
@@ -351,13 +370,21 @@ phase_workbench() {
   deploy_hold
   local secrets="$STATE/secrets"; mkdir -p "$secrets"; chmod 700 "$secrets"
   say "Generating secrets (kept in $secrets, never committed)"
-  [[ -s $secrets/internal-key ]] || openssl rand -base64 48 > "$secrets/internal-key"
-  [[ -s $secrets/usage-secret ]] || openssl rand -hex 32 > "$secrets/usage-secret"
+  if secret_missing "$secrets/internal-key" "$NAMESPACE" workbench-secrets internal-key; then
+    openssl rand -base64 48 > "$secrets/internal-key"
+  fi
+  if secret_missing "$secrets/usage-secret" "$NAMESPACE" workbench-secrets usage-secret; then
+    openssl rand -hex 32 > "$secrets/usage-secret"
+  fi
   # Encrypts the credentials people give integrations (ADR 0017); only the
   # server reads it. Replacing it makes every stored credential unreadable.
-  [[ -s $secrets/integration-credential-key ]] || (umask 077; openssl rand -base64 32 > "$secrets/integration-credential-key")
-  [[ -s $secrets/push-private-key.pem ]] || openssl genpkey -algorithm ED25519 -out "$secrets/push-private-key.pem"
-  if [[ ! -s $secrets/smoke/jwks.json ]]; then
+  if secret_missing "$secrets/integration-credential-key" "$NAMESPACE" workbench-secrets integration-credential-key; then
+    (umask 077; openssl rand -base64 32 > "$secrets/integration-credential-key")
+  fi
+  if secret_missing "$secrets/push-private-key.pem" "$NAMESPACE" workbench-push-signing private-key.pem; then
+    openssl genpkey -algorithm ED25519 -out "$secrets/push-private-key.pem"
+  fi
+  if secret_missing "$secrets/smoke/jwks.json" "$NAMESPACE" workbench-secrets smoke-jwks.json; then
     mkdir -p "$secrets/smoke"
     (cd "$ROOT/server" && go run ./cmd/workbench-smoke keys -dir "$secrets/smoke")
   fi
@@ -1033,7 +1060,9 @@ platform_secrets() {
   local name args=()
   mkdir -p "$secrets/ingest"; chmod 700 "$secrets/ingest"
   for name in "${INGEST_SECRETS[@]}"; do
-    [[ -s $secrets/ingest/$name ]] || (umask 077; printf '%s' "$(openssl rand -hex 32)" > "$secrets/ingest/$name")
+    if secret_missing "$secrets/ingest/$name" "$NAMESPACE" workbench-ingest "$name"; then
+      (umask 077; printf '%s' "$(openssl rand -hex 32)" > "$secrets/ingest/$name")
+    fi
     args+=(--from-file="$name=$secrets/ingest/$name")
   done
   kubectl -n "$NAMESPACE" create secret generic workbench-ingest --dry-run=client -o yaml "${args[@]}" | kubectl apply -f -
@@ -1678,8 +1707,12 @@ phase_gateway() {
   gc services enable aiplatform.googleapis.com >/dev/null
 
   say "Model gateway (LiteLLM) in workbench-system"
-  [[ -s $secrets/litellm-master-key ]] || (umask 077; printf 'sk-%s' "$(openssl rand -hex 24)" > "$secrets/litellm-master-key")
-  [[ -s $secrets/gateway-db-password ]] || (umask 077; printf '%s' "$(openssl rand -hex 24)" > "$secrets/gateway-db-password")
+  if secret_missing "$secrets/litellm-master-key" workbench-system model-gateway master-key; then
+    (umask 077; printf 'sk-%s' "$(openssl rand -hex 24)" > "$secrets/litellm-master-key")
+  fi
+  if secret_missing "$secrets/gateway-db-password" workbench-system model-gateway-db password; then
+    (umask 077; printf '%s' "$(openssl rand -hex 24)" > "$secrets/gateway-db-password")
+  fi
   kubectl create namespace workbench-system --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   kubectl -n workbench-system create secret generic model-gateway-db --dry-run=client -o yaml \
     --from-file=password="$secrets/gateway-db-password" | kubectl apply -f - >/dev/null
