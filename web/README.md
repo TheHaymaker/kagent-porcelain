@@ -211,6 +211,10 @@ Test versions sit behind IAP on Cloud Run, which cannot be framed from Workbench
 `X-Frame-Options`). The server's preview proxy (`server/internal/preview`) serves them on an origin of its own, and the
 preview panel and the chat preview card frame that.
 
+The Made page and an app's own page draw a small live thumbnail the same way (`src/preview/AppThumbnail.tsx`). With one
+shared preview host a browser shows one app at a time, so Made shows one thumbnail at a time (a "Show preview" button on
+each row); with a host per app every row's thumbnail is live.
+
 * **The link**: the web app calls `AppService.GetPreviewLink`, which checks the person may use the app (owner, a linked
   app's crew, platform engineers) and returns `https://<preview origin>/_workbench/preview/open?t=<ticket>`. The ticket
   works once, for a minute. The web app frames the link only if it is on `previewOrigin` and at that path

@@ -6,15 +6,19 @@ import { useRpc } from "@/api/useRpc";
 import { AskEngineerCard } from "@/apps/AskEngineerCard";
 import { LinkProjectDialog } from "@/apps/LinkProjectDialog";
 import { changeTarget, filterMade, filterReports, MADE_FILTERS, MADE_TYPE_LABEL, madeCounts, madeStatus, madeType, withReports, type MadeFilter } from "@/apps/made";
+import { useConversationOpens } from "@/apps/useConversationOpens";
 import { useMyId } from "@/auth/AuthContext";
 import { AppOrigin, EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
 import { LibraryEntryKind, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
 import type { ReportSchedule } from "@/gen/workbench/v1/schedules_pb";
 import { VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
+import { AppThumbnail, previewHosts } from "@/preview/AppThumbnail";
+import { PreviewPanel } from "@/preview/PreviewPanel";
 import { money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { describeCron } from "@/pages/SchedulesPage";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
+import { Dialog } from "@/ui/Dialog";
 import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
@@ -47,6 +51,13 @@ export function AppsPage() {
   // Reports are a person's own, so they are listed under Mine only.
   const reports = useRpc(async (signal) => (await api.scheduleChanges.listReportSchedules({}, { signal })).reportSchedules, []);
   const myReports = scope === "mine" ? filterReports(reports.data ?? [], query) : [];
+  // Thumbnails are drawn through the preview proxy. With one preview host
+  // for every app a browser shows one app at a time, so one is picked.
+  const hosts = previewHosts();
+  const thumbs = hosts !== "none";
+  const [shown, setShown] = useState<string>();
+  // Preview opens the same panel the conversation has, here on the page.
+  const [previewing, setPreviewing] = useState<App>();
   const counts = apps.data ? withReports(madeCounts(apps.data), myReports.length) : undefined;
   return (
     <div className="page">
@@ -112,6 +123,7 @@ export function AppsPage() {
                   <thead>
                     <tr>
                       <th scope="col">Type</th>
+                      {thumbs && <th scope="col">Preview</th>}
                       <th scope="col">Name and users</th>
                       <th scope="col">Status</th>
                       <th scope="col">Cost this month</th>
@@ -122,10 +134,23 @@ export function AppsPage() {
                   </thead>
                   <tbody>
                     {rows.map((app) => (
-                      <MadeRow key={app.id} app={app} myId={myId} />
+                      <MadeRow key={app.id} app={app} myId={myId} thumbs={thumbs} live={hosts === "per-app" || shown === app.id}
+                        onShow={() => setShown(app.id)}
+                        onPreview={
+                          thumbs
+                            ? () => {
+                                setShown(app.id);
+                                setPreviewing(app);
+                              }
+                            : undefined
+                        }
+                      />
                     ))}
                   </tbody>
                 </table>
+                {hosts === "shared" && rows.some((a) => a.environments.some((e) => e.name === EnvironmentName.PREVIEW && e.url)) && (
+                  <p className="muted small made-thumb-note">Previews show one at a time here. Showing one replaces the last.</p>
+                )}
               </div>
             );
           }}
@@ -142,6 +167,11 @@ export function AppsPage() {
             apps.reload();
           }}
         />
+      )}
+      {previewing && (
+        <Dialog open onClose={() => setPreviewing(undefined)} title={`Preview · ${previewing.name}`} variant="drawer">
+          <PreviewPanel app={previewing} />
+        </Dialog>
       )}
       <LinkProjectDialog
         open={linking}
@@ -251,10 +281,29 @@ function ConnectorTile({ entry }: { entry: LibraryEntry }) {
   );
 }
 
-function MadeRow({ app, myId }: { app: App; myId: string | undefined }) {
+function MadeRow({
+  app,
+  myId,
+  thumbs,
+  live,
+  onShow,
+  onPreview,
+}: {
+  app: App;
+  myId: string | undefined;
+  thumbs: boolean;
+  live: boolean;
+  onShow: () => void;
+  /** Opens the preview panel on the page; without it (no preview proxy) Preview opens the test version in a new tab. */
+  onPreview?: () => void;
+}) {
   const linked = app.origin === AppOrigin.LINKED;
   const status = madeStatus(app);
-  const change = changeTarget(app, myId);
+  // The conversation that built it may be gone; then the app's own page says so.
+  const target = changeTarget(app, myId);
+  const inConversation = !!target?.startsWith("/c/");
+  const opens = useConversationOpens(inConversation ? app.sessionId : "");
+  const change = inConversation && opens === false ? `/made/${app.id}` : target;
   const preview = safeHttpsUrl(app.environments.find((e) => e.name === EnvironmentName.PREVIEW)?.url);
   const production = safeHttpsUrl(app.environments.find((e) => e.name === EnvironmentName.PRODUCTION)?.url);
   const repository = linked ? safeHttpsUrl(app.repositoryUrl) : undefined;
@@ -263,6 +312,11 @@ function MadeRow({ app, myId }: { app: App; myId: string | undefined }) {
       <td>
         <span className={`type-chip type-chip-${madeType(app)}`}>{MADE_TYPE_LABEL[madeType(app)]}</span>
       </td>
+      {thumbs && (
+        <td className="made-thumb">
+          <AppThumbnail app={app} live={live} onShow={onShow} />
+        </td>
+      )}
       <th scope="row" className="made-name">
         <Link to={`/made/${app.id}`}>{app.name}</Link>
         <span className="muted small">
@@ -281,7 +335,14 @@ function MadeRow({ app, myId }: { app: App; myId: string | undefined }) {
       </td>
       <td>{linked ? <span className="muted">—</span> : money(app.costCentsMtd)}</td>
       <td className="made-actions">
-        {preview && <Out href={preview}>Preview</Out>}
+        {preview &&
+          (onPreview ? (
+            <button type="button" className="link-button" onClick={onPreview} aria-label={`Preview ${app.name}`}>
+              Preview
+            </button>
+          ) : (
+            <Out href={preview}>Preview</Out>
+          ))}
         {production && <Out href={production}>Production</Out>}
         {repository && (
           <Out href={repository}>
