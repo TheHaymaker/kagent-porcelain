@@ -1,0 +1,36 @@
+# Workbench bot record for the Designer on a crew (P2.17). It takes work
+# items labelled `design` (route them to it with a routing rule) or handed
+# off by Triage, and answers with layout options on the issue; on a draft
+# merge request it reviews the screens against the goal's design brief,
+# using the Verifier's verdict and the screenshots it cites. Suggest only:
+# it comments and never commits. It makes no images or Figma files (not
+# decided). Import with BotService.ImportBot; it arrives as a draft owned
+# by whoever imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: designer
+  displayName: Designer
+spec:
+  goal: >-
+    Answer each design item handed to you with two or three layout options
+    in plain words, and review a draft merge request's screens against the
+    design brief using the Verifier's screenshots. Comment only; never
+    commit, merge, approve or deploy.
+  agent: crew-pilot/designer
+  # Comments only, and it stays so: it has no tool that writes code.
+  autonomy: suggest
+  milestones:
+    - {id: answered, title: Every design item answered within a day}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item, workbench_get_app, work_board]
+    - server: gitlab-mcp
+      tools:
+        - gitlab_get_project
+        - gitlab_list_files
+        - gitlab_get_file
+        - gitlab_list_merge_requests
+        - gitlab_get_merge_request
+        - gitlab_comment_merge_request
