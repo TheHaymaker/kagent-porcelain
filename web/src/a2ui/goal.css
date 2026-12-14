@@ -18,3 +18,20 @@
 .a2-goal-blockers ul { list-style: none; display: grid; gap: var(--space-1); }
 .a2-goal-blockers li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .a2-goal-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+/* The plan the card confirms (P2.14): deliverables in order, who sees it,
+   the data it touches, approvals and the estimated cost. */
+.a2-goal-head { align-items: flex-start; }
+.a2-goal-title { display: grid; gap: 2px; min-width: 0; }
+.a2-goal-words { background: var(--surface-2); border-radius: var(--radius); padding: var(--space-3); }
+.a2-goal-made { display: grid; gap: var(--space-2); }
+.a2-goal-deliverables { list-style: none; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.a2-goal-deliverables li { display: flex; align-items: flex-start; gap: var(--space-2); flex-wrap: wrap; }
+.a2-goal-deliverables .a2-goal-step { flex: 1; min-width: 0; margin-right: 0; font-weight: 600; overflow-wrap: anywhere; }
+.a2-goal-cost { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.a2-goal-facts { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--border); font-size: var(--text-sm); }
+.a2-goal-facts > div { display: grid; gap: 2px; }
+.a2-goal-facts dt { font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
+.a2-goal-facts dd { overflow-wrap: anywhere; }
+.a2-goal-estimate dd { display: grid; gap: 2px; }
+.a2-goal-estimate strong { font-variant-numeric: tabular-nums; }
+.a2-goal-actions { padding-top: var(--space-3); border-top: 1px solid var(--border); }
