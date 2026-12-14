@@ -79,6 +79,7 @@ type Server struct {
 	wb.UnimplementedEvidenceServiceServer
 	wb.UnimplementedCrewSecretServiceServer
 	wb.UnimplementedWorkflowServiceServer
+	wb.UnimplementedEstimateServiceServer
 	wb.UnimplementedAccessServiceServer
 
 	Store      *store.Store
@@ -177,6 +178,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterSettingsServiceServer(r, s)
 	wb.RegisterEvidenceServiceServer(r, s)
 	wb.RegisterWorkflowServiceServer(r, s)
+	wb.RegisterEstimateServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -189,7 +191,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
 		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc, wb.CrewSecretService_ServiceDesc,
-		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc, wb.WorkflowService_ServiceDesc, wb.AccessService_ServiceDesc} {
+		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc, wb.WorkflowService_ServiceDesc, wb.EstimateService_ServiceDesc, wb.AccessService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}
