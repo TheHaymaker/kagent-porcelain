@@ -26,6 +26,9 @@ ENV WAKER_STARTING="return 502;"
 ENV MCP_ROUTE="return 404;"
 # Without the Teams bot (ADR 0015), its endpoint does not exist.
 ENV TEAMS_BOT="return 404;"
+# Without a preview proxy (requirement 32), no host is the preview host.
+ENV PREVIEW_SERVER_NAME=preview.invalid
+ENV PREVIEW_UPSTREAM=http://127.0.0.1:9
 COPY web/nginx/templates/ /etc/nginx/templates/
 COPY --from=build /src/web/dist /usr/share/nginx/html
 EXPOSE 8080

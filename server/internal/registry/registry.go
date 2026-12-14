@@ -32,6 +32,11 @@ type Registry struct {
 	Deployer Deployer
 	Audit    audit.Recorder
 	Notify   Notifier
+	// PreviewAddress, if set, refuses a preview address that is not the
+	// app's own test version. It is set when the preview proxy is on: the
+	// proxy opens these addresses with the server's own identity, and the
+	// builder (or whatever steers it) chooses what to record.
+	PreviewAddress func(appName, address string) error
 }
 
 // ErrInvalid marks bad input.
@@ -176,7 +181,8 @@ func (r *Registry) builtApp(ctx context.Context, appID string) (store.App, error
 
 // RecordPreview records a preview deployment the builder made.
 func (r *Registry) RecordPreview(ctx context.Context, appID, url, revision, image, actorID, sessionID string) (store.Deployment, error) {
-	if _, err := r.builtApp(ctx, appID); err != nil {
+	app, err := r.builtApp(ctx, appID)
+	if err != nil {
 		return store.Deployment{}, err
 	}
 	if revision == "" {
@@ -184,6 +190,11 @@ func (r *Registry) RecordPreview(ctx context.Context, appID, url, revision, imag
 	}
 	if url != "" && !strings.HasPrefix(url, "https://") {
 		return store.Deployment{}, fmt.Errorf("%w: preview URL must be https", ErrInvalid)
+	}
+	if url != "" && r.PreviewAddress != nil {
+		if err := r.PreviewAddress(app.Name, url); err != nil {
+			return store.Deployment{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
 	}
 	d, err := r.Store.RecordDeployment(ctx, store.Deployment{AppID: appID, Environment: store.EnvPreview, Revision: revision,
 		Image: image, URL: url, DeployedBy: actorID})

@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { setApiTransport } from "@/api/transport";
+import { normaliseConfig, setConfig } from "@/config";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { ApprovalService, ApprovalState, RememberScope, type DecideRequest } from "@/gen/workbench/v1/approvals_pb";
@@ -46,6 +47,26 @@ describe("PreviewCard", () => {
     expect(frame).toHaveAttribute("tabindex", "-1");
     expect(screen.getByRole("link", { name: /Open preview/ })).toHaveAttribute("href", "https://preview.example.com/");
     expect(screen.getByText(/Version r7 · updated/)).toBeInTheDocument();
+  });
+
+  it("draws a test version's thumbnail through the preview proxy when there is one", async () => {
+    setConfig(normaliseConfig({ previewOrigin: "https://{app}.preview.example.com" }));
+    let asked = "";
+    useServices((r) =>
+      r.service(AppService, {
+        getApp: async () => ({ app: { id: "app_1", name: "supplier-issues", status: AppStatus.PREVIEW, environments: [{ name: EnvironmentName.PREVIEW, url: "https://wb-preview-x.a.run.app/", revision: "r7" }] } }),
+        getPreviewLink: async (req) => {
+          asked = req.appId;
+          return { url: "https://supplier-issues.preview.example.com/_workbench/preview/open?t=abc" };
+        },
+      }),
+    );
+    surface({ component: "PreviewCard", appId: "app_1" });
+    await waitFor(() => expect(document.querySelector("iframe")).toHaveAttribute("src", "https://supplier-issues.preview.example.com/_workbench/preview/open?t=abc"));
+    expect(asked).toBe("app_1");
+    // Open still goes to the test version itself.
+    expect(screen.getByRole("link", { name: /Open preview/ })).toHaveAttribute("href", "https://wb-preview-x.a.run.app/");
+    setConfig(normaliseConfig({}));
   });
 
   it("shows production when asked, and says so when there is nothing to show yet", async () => {

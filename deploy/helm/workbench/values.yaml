@@ -20,6 +20,25 @@ messaging:
   enabled: false
   port: 8091
 
+# The preview proxy (requirement 32): apps' test versions framed inside
+# Workbench. The server serves it on its own listener (config.preview, which
+# must be set too, with origin https://<host>, "*" written as {app}); the web
+# app's nginx sends the preview host's requests there, and the Ingress routes
+# the host to the web app. The host must never be web.host.
+preview:
+  enabled: false
+  port: 8092
+  # preview.workbench.example.com: one host for every app (a browser then
+  # shows one app's preview at a time). *.preview.workbench.example.com: one
+  # host per app, which keeps apps' cookies and storage apart; it needs
+  # wildcard DNS and a wildcard certificate (tlsSecretName).
+  host: ""
+  # The TLS secret for the preview host. Not needed with
+  # web.gke.managedCertificate and a single host: a second Google-managed
+  # certificate is then made for it. Google-managed certificates cannot be
+  # wildcards, so a *. host always needs a secret.
+  tlsSecretName: ""
+
 # deploy/routing/rules.yaml, as text (helm --set-file routingRules=...).
 # Mounted beside the configuration as /etc/workbench/routing-rules.yaml;
 # point config.ingest.routingRulesFile there.

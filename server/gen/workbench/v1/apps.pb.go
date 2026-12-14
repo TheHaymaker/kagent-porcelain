@@ -2164,6 +2164,105 @@ func (x *RequestEngineerHelpResponse) GetHandoff() *AppHandoff {
 	return nil
 }
 
+type GetPreviewLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPreviewLinkRequest) Reset() {
+	*x = GetPreviewLinkRequest{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPreviewLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPreviewLinkRequest) ProtoMessage() {}
+
+func (x *GetPreviewLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPreviewLinkRequest.ProtoReflect.Descriptor instead.
+func (*GetPreviewLinkRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetPreviewLinkRequest) GetAppId() string {
+	if x != nil {
+		return x.AppId
+	}
+	return ""
+}
+
+type GetPreviewLinkResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The address to frame. It is on the preview proxy's origin, never
+	// Workbench's.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// When the ticket in the address stops working.
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetPreviewLinkResponse) Reset() {
+	*x = GetPreviewLinkResponse{}
+	mi := &file_workbench_v1_apps_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetPreviewLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetPreviewLinkResponse) ProtoMessage() {}
+
+func (x *GetPreviewLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_apps_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetPreviewLinkResponse.ProtoReflect.Descriptor instead.
+func (*GetPreviewLinkResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_apps_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetPreviewLinkResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *GetPreviewLinkResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 var File_workbench_v1_apps_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_apps_proto_rawDesc = "" +
@@ -2322,7 +2421,13 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\acrew_id\x18\x02 \x01(\tR\x06crewId\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\"Q\n" +
 	"\x1bRequestEngineerHelpResponse\x122\n" +
-	"\ahandoff\x18\x01 \x01(\v2\x18.workbench.v1.AppHandoffR\ahandoff*T\n" +
+	"\ahandoff\x18\x01 \x01(\v2\x18.workbench.v1.AppHandoffR\ahandoff\".\n" +
+	"\x15GetPreviewLinkRequest\x12\x15\n" +
+	"\x06app_id\x18\x01 \x01(\tR\x05appId\"e\n" +
+	"\x16GetPreviewLinkResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt*T\n" +
 	"\tAppOrigin\x12\x1a\n" +
 	"\x16APP_ORIGIN_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10APP_ORIGIN_BUILT\x10\x01\x12\x15\n" +
@@ -2337,7 +2442,7 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\x0fEnvironmentName\x12 \n" +
 	"\x1cENVIRONMENT_NAME_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18ENVIRONMENT_NAME_PREVIEW\x10\x01\x12\x1f\n" +
-	"\x1bENVIRONMENT_NAME_PRODUCTION\x10\x022\xb2\b\n" +
+	"\x1bENVIRONMENT_NAME_PRODUCTION\x10\x022\x8f\t\n" +
 	"\n" +
 	"AppService\x12I\n" +
 	"\bListApps\x12\x1d.workbench.v1.ListAppsRequest\x1a\x1e.workbench.v1.ListAppsResponse\x12C\n" +
@@ -2352,7 +2457,8 @@ const file_workbench_v1_apps_proto_rawDesc = "" +
 	"\x0eSyncAppRouting\x12#.workbench.v1.SyncAppRoutingRequest\x1a$.workbench.v1.SyncAppRoutingResponse\x12a\n" +
 	"\x10ListAppWorkItems\x12%.workbench.v1.ListAppWorkItemsRequest\x1a&.workbench.v1.ListAppWorkItemsResponse\x12d\n" +
 	"\x11ListEngineerCrews\x12&.workbench.v1.ListEngineerCrewsRequest\x1a'.workbench.v1.ListEngineerCrewsResponse\x12j\n" +
-	"\x13RequestEngineerHelp\x12(.workbench.v1.RequestEngineerHelpRequest\x1a).workbench.v1.RequestEngineerHelpResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x13RequestEngineerHelp\x12(.workbench.v1.RequestEngineerHelpRequest\x1a).workbench.v1.RequestEngineerHelpResponse\x12[\n" +
+	"\x0eGetPreviewLink\x12#.workbench.v1.GetPreviewLinkRequest\x1a$.workbench.v1.GetPreviewLinkResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_apps_proto_rawDescOnce sync.Once
@@ -2367,7 +2473,7 @@ func file_workbench_v1_apps_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_apps_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_workbench_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_workbench_v1_apps_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_workbench_v1_apps_proto_goTypes = []any{
 	(AppOrigin)(0),                      // 0: workbench.v1.AppOrigin
 	(AppStatus)(0),                      // 1: workbench.v1.AppStatus
@@ -2403,74 +2509,79 @@ var file_workbench_v1_apps_proto_goTypes = []any{
 	(*ListEngineerCrewsResponse)(nil),   // 31: workbench.v1.ListEngineerCrewsResponse
 	(*RequestEngineerHelpRequest)(nil),  // 32: workbench.v1.RequestEngineerHelpRequest
 	(*RequestEngineerHelpResponse)(nil), // 33: workbench.v1.RequestEngineerHelpResponse
-	(*timestamppb.Timestamp)(nil),       // 34: google.protobuf.Timestamp
-	(*Person)(nil),                      // 35: workbench.v1.Person
-	(*PageRequest)(nil),                 // 36: workbench.v1.PageRequest
-	(*PageResponse)(nil),                // 37: workbench.v1.PageResponse
-	(*WorkItem)(nil),                    // 38: workbench.v1.WorkItem
+	(*GetPreviewLinkRequest)(nil),       // 34: workbench.v1.GetPreviewLinkRequest
+	(*GetPreviewLinkResponse)(nil),      // 35: workbench.v1.GetPreviewLinkResponse
+	(*timestamppb.Timestamp)(nil),       // 36: google.protobuf.Timestamp
+	(*Person)(nil),                      // 37: workbench.v1.Person
+	(*PageRequest)(nil),                 // 38: workbench.v1.PageRequest
+	(*PageResponse)(nil),                // 39: workbench.v1.PageResponse
+	(*WorkItem)(nil),                    // 40: workbench.v1.WorkItem
 }
 var file_workbench_v1_apps_proto_depIdxs = []int32{
 	2,  // 0: workbench.v1.Environment.name:type_name -> workbench.v1.EnvironmentName
-	34, // 1: workbench.v1.Environment.updated_at:type_name -> google.protobuf.Timestamp
-	35, // 2: workbench.v1.App.owner:type_name -> workbench.v1.Person
+	36, // 1: workbench.v1.Environment.updated_at:type_name -> google.protobuf.Timestamp
+	37, // 2: workbench.v1.App.owner:type_name -> workbench.v1.Person
 	1,  // 3: workbench.v1.App.status:type_name -> workbench.v1.AppStatus
 	3,  // 4: workbench.v1.App.environments:type_name -> workbench.v1.Environment
-	34, // 5: workbench.v1.App.created_at:type_name -> google.protobuf.Timestamp
-	34, // 6: workbench.v1.App.updated_at:type_name -> google.protobuf.Timestamp
+	36, // 5: workbench.v1.App.created_at:type_name -> google.protobuf.Timestamp
+	36, // 6: workbench.v1.App.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 7: workbench.v1.App.origin:type_name -> workbench.v1.AppOrigin
 	28, // 8: workbench.v1.App.latest_handoff:type_name -> workbench.v1.AppHandoff
 	1,  // 9: workbench.v1.ListAppsRequest.status:type_name -> workbench.v1.AppStatus
-	36, // 10: workbench.v1.ListAppsRequest.page:type_name -> workbench.v1.PageRequest
+	38, // 10: workbench.v1.ListAppsRequest.page:type_name -> workbench.v1.PageRequest
 	4,  // 11: workbench.v1.ListAppsResponse.apps:type_name -> workbench.v1.App
-	37, // 12: workbench.v1.ListAppsResponse.page:type_name -> workbench.v1.PageResponse
+	39, // 12: workbench.v1.ListAppsResponse.page:type_name -> workbench.v1.PageResponse
 	4,  // 13: workbench.v1.GetAppResponse.app:type_name -> workbench.v1.App
 	4,  // 14: workbench.v1.UpdateAppResponse.app:type_name -> workbench.v1.App
 	4,  // 15: workbench.v1.ArchiveAppResponse.app:type_name -> workbench.v1.App
 	2,  // 16: workbench.v1.Deployment.environment:type_name -> workbench.v1.EnvironmentName
-	35, // 17: workbench.v1.Deployment.deployed_by:type_name -> workbench.v1.Person
-	34, // 18: workbench.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
+	37, // 17: workbench.v1.Deployment.deployed_by:type_name -> workbench.v1.Person
+	36, // 18: workbench.v1.Deployment.created_at:type_name -> google.protobuf.Timestamp
 	13, // 19: workbench.v1.ListDeploymentsResponse.deployments:type_name -> workbench.v1.Deployment
 	4,  // 20: workbench.v1.LinkAppResponse.app:type_name -> workbench.v1.App
 	20, // 21: workbench.v1.AppRouting.rules:type_name -> workbench.v1.AppRoutingRule
-	34, // 22: workbench.v1.AppRouting.checked_at:type_name -> google.protobuf.Timestamp
+	36, // 22: workbench.v1.AppRouting.checked_at:type_name -> google.protobuf.Timestamp
 	21, // 23: workbench.v1.GetAppRoutingResponse.routing:type_name -> workbench.v1.AppRouting
 	21, // 24: workbench.v1.SyncAppRoutingResponse.routing:type_name -> workbench.v1.AppRouting
-	36, // 25: workbench.v1.ListAppWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
-	38, // 26: workbench.v1.ListAppWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
-	37, // 27: workbench.v1.ListAppWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
-	35, // 28: workbench.v1.AppHandoff.asked_by:type_name -> workbench.v1.Person
-	34, // 29: workbench.v1.AppHandoff.asked_at:type_name -> google.protobuf.Timestamp
+	38, // 25: workbench.v1.ListAppWorkItemsRequest.page:type_name -> workbench.v1.PageRequest
+	40, // 26: workbench.v1.ListAppWorkItemsResponse.items:type_name -> workbench.v1.WorkItem
+	39, // 27: workbench.v1.ListAppWorkItemsResponse.page:type_name -> workbench.v1.PageResponse
+	37, // 28: workbench.v1.AppHandoff.asked_by:type_name -> workbench.v1.Person
+	36, // 29: workbench.v1.AppHandoff.asked_at:type_name -> google.protobuf.Timestamp
 	30, // 30: workbench.v1.ListEngineerCrewsResponse.crews:type_name -> workbench.v1.EngineerCrew
 	28, // 31: workbench.v1.RequestEngineerHelpResponse.handoff:type_name -> workbench.v1.AppHandoff
-	5,  // 32: workbench.v1.AppService.ListApps:input_type -> workbench.v1.ListAppsRequest
-	7,  // 33: workbench.v1.AppService.GetApp:input_type -> workbench.v1.GetAppRequest
-	9,  // 34: workbench.v1.AppService.UpdateApp:input_type -> workbench.v1.UpdateAppRequest
-	11, // 35: workbench.v1.AppService.ArchiveApp:input_type -> workbench.v1.ArchiveAppRequest
-	14, // 36: workbench.v1.AppService.ListDeployments:input_type -> workbench.v1.ListDeploymentsRequest
-	16, // 37: workbench.v1.AppService.RequestPromotion:input_type -> workbench.v1.RequestPromotionRequest
-	18, // 38: workbench.v1.AppService.LinkApp:input_type -> workbench.v1.LinkAppRequest
-	22, // 39: workbench.v1.AppService.GetAppRouting:input_type -> workbench.v1.GetAppRoutingRequest
-	24, // 40: workbench.v1.AppService.SyncAppRouting:input_type -> workbench.v1.SyncAppRoutingRequest
-	26, // 41: workbench.v1.AppService.ListAppWorkItems:input_type -> workbench.v1.ListAppWorkItemsRequest
-	29, // 42: workbench.v1.AppService.ListEngineerCrews:input_type -> workbench.v1.ListEngineerCrewsRequest
-	32, // 43: workbench.v1.AppService.RequestEngineerHelp:input_type -> workbench.v1.RequestEngineerHelpRequest
-	6,  // 44: workbench.v1.AppService.ListApps:output_type -> workbench.v1.ListAppsResponse
-	8,  // 45: workbench.v1.AppService.GetApp:output_type -> workbench.v1.GetAppResponse
-	10, // 46: workbench.v1.AppService.UpdateApp:output_type -> workbench.v1.UpdateAppResponse
-	12, // 47: workbench.v1.AppService.ArchiveApp:output_type -> workbench.v1.ArchiveAppResponse
-	15, // 48: workbench.v1.AppService.ListDeployments:output_type -> workbench.v1.ListDeploymentsResponse
-	17, // 49: workbench.v1.AppService.RequestPromotion:output_type -> workbench.v1.RequestPromotionResponse
-	19, // 50: workbench.v1.AppService.LinkApp:output_type -> workbench.v1.LinkAppResponse
-	23, // 51: workbench.v1.AppService.GetAppRouting:output_type -> workbench.v1.GetAppRoutingResponse
-	25, // 52: workbench.v1.AppService.SyncAppRouting:output_type -> workbench.v1.SyncAppRoutingResponse
-	27, // 53: workbench.v1.AppService.ListAppWorkItems:output_type -> workbench.v1.ListAppWorkItemsResponse
-	31, // 54: workbench.v1.AppService.ListEngineerCrews:output_type -> workbench.v1.ListEngineerCrewsResponse
-	33, // 55: workbench.v1.AppService.RequestEngineerHelp:output_type -> workbench.v1.RequestEngineerHelpResponse
-	44, // [44:56] is the sub-list for method output_type
-	32, // [32:44] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	36, // 32: workbench.v1.GetPreviewLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 33: workbench.v1.AppService.ListApps:input_type -> workbench.v1.ListAppsRequest
+	7,  // 34: workbench.v1.AppService.GetApp:input_type -> workbench.v1.GetAppRequest
+	9,  // 35: workbench.v1.AppService.UpdateApp:input_type -> workbench.v1.UpdateAppRequest
+	11, // 36: workbench.v1.AppService.ArchiveApp:input_type -> workbench.v1.ArchiveAppRequest
+	14, // 37: workbench.v1.AppService.ListDeployments:input_type -> workbench.v1.ListDeploymentsRequest
+	16, // 38: workbench.v1.AppService.RequestPromotion:input_type -> workbench.v1.RequestPromotionRequest
+	18, // 39: workbench.v1.AppService.LinkApp:input_type -> workbench.v1.LinkAppRequest
+	22, // 40: workbench.v1.AppService.GetAppRouting:input_type -> workbench.v1.GetAppRoutingRequest
+	24, // 41: workbench.v1.AppService.SyncAppRouting:input_type -> workbench.v1.SyncAppRoutingRequest
+	26, // 42: workbench.v1.AppService.ListAppWorkItems:input_type -> workbench.v1.ListAppWorkItemsRequest
+	29, // 43: workbench.v1.AppService.ListEngineerCrews:input_type -> workbench.v1.ListEngineerCrewsRequest
+	32, // 44: workbench.v1.AppService.RequestEngineerHelp:input_type -> workbench.v1.RequestEngineerHelpRequest
+	34, // 45: workbench.v1.AppService.GetPreviewLink:input_type -> workbench.v1.GetPreviewLinkRequest
+	6,  // 46: workbench.v1.AppService.ListApps:output_type -> workbench.v1.ListAppsResponse
+	8,  // 47: workbench.v1.AppService.GetApp:output_type -> workbench.v1.GetAppResponse
+	10, // 48: workbench.v1.AppService.UpdateApp:output_type -> workbench.v1.UpdateAppResponse
+	12, // 49: workbench.v1.AppService.ArchiveApp:output_type -> workbench.v1.ArchiveAppResponse
+	15, // 50: workbench.v1.AppService.ListDeployments:output_type -> workbench.v1.ListDeploymentsResponse
+	17, // 51: workbench.v1.AppService.RequestPromotion:output_type -> workbench.v1.RequestPromotionResponse
+	19, // 52: workbench.v1.AppService.LinkApp:output_type -> workbench.v1.LinkAppResponse
+	23, // 53: workbench.v1.AppService.GetAppRouting:output_type -> workbench.v1.GetAppRoutingResponse
+	25, // 54: workbench.v1.AppService.SyncAppRouting:output_type -> workbench.v1.SyncAppRoutingResponse
+	27, // 55: workbench.v1.AppService.ListAppWorkItems:output_type -> workbench.v1.ListAppWorkItemsResponse
+	31, // 56: workbench.v1.AppService.ListEngineerCrews:output_type -> workbench.v1.ListEngineerCrewsResponse
+	33, // 57: workbench.v1.AppService.RequestEngineerHelp:output_type -> workbench.v1.RequestEngineerHelpResponse
+	35, // 58: workbench.v1.AppService.GetPreviewLink:output_type -> workbench.v1.GetPreviewLinkResponse
+	46, // [46:59] is the sub-list for method output_type
+	33, // [33:46] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_apps_proto_init() }
@@ -2486,7 +2597,7 @@ func file_workbench_v1_apps_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_apps_proto_rawDesc), len(file_workbench_v1_apps_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   31,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
