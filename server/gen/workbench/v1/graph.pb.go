@@ -9,6 +9,7 @@ package workbenchv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -151,6 +152,150 @@ func (x FleetEdgeKind) Number() protoreflect.EnumNumber {
 // Deprecated: Use FleetEdgeKind.Descriptor instead.
 func (FleetEdgeKind) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{1}
+}
+
+// GoalNodeKind is what a step of a goal's dependency graph is. The screen
+// draws them left to right in this order.
+type GoalNodeKind int32
+
+const (
+	GoalNodeKind_GOAL_NODE_KIND_UNSPECIFIED GoalNodeKind = 0
+	// A data source (a BigQuery table or dataset, an API) that a request
+	// raised by one of the goal's sessions said it reads.
+	GoalNodeKind_GOAL_NODE_KIND_DATA_SOURCE GoalNodeKind = 1
+	// A Library MCP server entry installed in the goal's crew, which one of
+	// the graph's connectors runs from.
+	GoalNodeKind_GOAL_NODE_KIND_PACKAGE GoalNodeKind = 2
+	// An MCP server a bot working on a deliverable was granted tools on.
+	GoalNodeKind_GOAL_NODE_KIND_CONNECTOR GoalNodeKind = 3
+	// A task that is one of the goal's deliverables (WorkTask.deliverable).
+	GoalNodeKind_GOAL_NODE_KIND_DELIVERABLE GoalNodeKind = 4
+	// A person's decision: a sign-off that finishes a task, or an approval
+	// one of the goal's sessions asked for.
+	GoalNodeKind_GOAL_NODE_KIND_GATE GoalNodeKind = 5
+)
+
+// Enum value maps for GoalNodeKind.
+var (
+	GoalNodeKind_name = map[int32]string{
+		0: "GOAL_NODE_KIND_UNSPECIFIED",
+		1: "GOAL_NODE_KIND_DATA_SOURCE",
+		2: "GOAL_NODE_KIND_PACKAGE",
+		3: "GOAL_NODE_KIND_CONNECTOR",
+		4: "GOAL_NODE_KIND_DELIVERABLE",
+		5: "GOAL_NODE_KIND_GATE",
+	}
+	GoalNodeKind_value = map[string]int32{
+		"GOAL_NODE_KIND_UNSPECIFIED": 0,
+		"GOAL_NODE_KIND_DATA_SOURCE": 1,
+		"GOAL_NODE_KIND_PACKAGE":     2,
+		"GOAL_NODE_KIND_CONNECTOR":   3,
+		"GOAL_NODE_KIND_DELIVERABLE": 4,
+		"GOAL_NODE_KIND_GATE":        5,
+	}
+)
+
+func (x GoalNodeKind) Enum() *GoalNodeKind {
+	p := new(GoalNodeKind)
+	*p = x
+	return p
+}
+
+func (x GoalNodeKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GoalNodeKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_graph_proto_enumTypes[2].Descriptor()
+}
+
+func (GoalNodeKind) Type() protoreflect.EnumType {
+	return &file_workbench_v1_graph_proto_enumTypes[2]
+}
+
+func (x GoalNodeKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GoalNodeKind.Descriptor instead.
+func (GoalNodeKind) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{2}
+}
+
+// GoalNodeState is where a deliverable or a gate stands. Data sources,
+// packages and connectors have none; their status line says what is known.
+type GoalNodeState int32
+
+const (
+	GoalNodeState_GOAL_NODE_STATE_UNSPECIFIED GoalNodeState = 0
+	// Waiting for the steps before it.
+	GoalNodeState_GOAL_NODE_STATE_WAITING GoalNodeState = 1
+	GoalNodeState_GOAL_NODE_STATE_READY   GoalNodeState = 2
+	GoalNodeState_GOAL_NODE_STATE_RUNNING GoalNodeState = 3
+	// Reported; waiting for its independent check.
+	GoalNodeState_GOAL_NODE_STATE_CHECKING  GoalNodeState = 4
+	GoalNodeState_GOAL_NODE_STATE_DONE      GoalNodeState = 5
+	GoalNodeState_GOAL_NODE_STATE_FAILED    GoalNodeState = 6
+	GoalNodeState_GOAL_NODE_STATE_CANCELLED GoalNodeState = 7
+	// Gates only: a person has been asked and has not answered.
+	GoalNodeState_GOAL_NODE_STATE_WAITING_FOR_PERSON GoalNodeState = 8
+	// Gates only: the person said no.
+	GoalNodeState_GOAL_NODE_STATE_REJECTED GoalNodeState = 9
+)
+
+// Enum value maps for GoalNodeState.
+var (
+	GoalNodeState_name = map[int32]string{
+		0: "GOAL_NODE_STATE_UNSPECIFIED",
+		1: "GOAL_NODE_STATE_WAITING",
+		2: "GOAL_NODE_STATE_READY",
+		3: "GOAL_NODE_STATE_RUNNING",
+		4: "GOAL_NODE_STATE_CHECKING",
+		5: "GOAL_NODE_STATE_DONE",
+		6: "GOAL_NODE_STATE_FAILED",
+		7: "GOAL_NODE_STATE_CANCELLED",
+		8: "GOAL_NODE_STATE_WAITING_FOR_PERSON",
+		9: "GOAL_NODE_STATE_REJECTED",
+	}
+	GoalNodeState_value = map[string]int32{
+		"GOAL_NODE_STATE_UNSPECIFIED":        0,
+		"GOAL_NODE_STATE_WAITING":            1,
+		"GOAL_NODE_STATE_READY":              2,
+		"GOAL_NODE_STATE_RUNNING":            3,
+		"GOAL_NODE_STATE_CHECKING":           4,
+		"GOAL_NODE_STATE_DONE":               5,
+		"GOAL_NODE_STATE_FAILED":             6,
+		"GOAL_NODE_STATE_CANCELLED":          7,
+		"GOAL_NODE_STATE_WAITING_FOR_PERSON": 8,
+		"GOAL_NODE_STATE_REJECTED":           9,
+	}
+)
+
+func (x GoalNodeState) Enum() *GoalNodeState {
+	p := new(GoalNodeState)
+	*p = x
+	return p
+}
+
+func (x GoalNodeState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GoalNodeState) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_graph_proto_enumTypes[3].Descriptor()
+}
+
+func (GoalNodeState) Type() protoreflect.EnumType {
+	return &file_workbench_v1_graph_proto_enumTypes[3]
+}
+
+func (x GoalNodeState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GoalNodeState.Descriptor instead.
+func (GoalNodeState) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{3}
 }
 
 // FleetCounts are live counts over the request's window. For a source and
@@ -549,11 +694,562 @@ func (x *GetFleetGraphResponse) GetWindowDays() int32 {
 	return 0
 }
 
+type GoalNode struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unique within the graph, e.g. "deliverable:<task id>".
+	Id   string       `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind GoalNodeKind `protobuf:"varint,2,opt,name=kind,proto3,enum=workbench.v1.GoalNodeKind" json:"kind,omitempty"`
+	// What people read: a task's title, a server's or a package's name.
+	Label string `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	// One line under the label: who works on it and what checks it, a
+	// package's versions, who a gate waits for.
+	Detail string `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
+	// A few words on where it stands: "Checking", "Waiting for Dana".
+	Status string        `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	State  GoalNodeState `protobuf:"varint,6,opt,name=state,proto3,enum=workbench.v1.GoalNodeState" json:"state,omitempty"`
+	// It cannot move on by itself: a failed or cancelled deliverable, one
+	// waiting on a step that failed, or a gate waiting for a person.
+	Blocked bool `protobuf:"varint,7,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	// Deliverables only.
+	Deliverable DeliverableKind `protobuf:"varint,8,opt,name=deliverable,proto3,enum=workbench.v1.DeliverableKind" json:"deliverable,omitempty"`
+	// What its page is opened by: a deliverable's task ID, an approval's ID,
+	// a connector's server name, a package's Library entry ID.
+	RefId string `protobuf:"bytes,9,opt,name=ref_id,json=refId,proto3" json:"ref_id,omitempty"`
+	// Deliverables, and gates raised in a session: the session to open.
+	SessionId string `protobuf:"bytes,10,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Packages only: the merge request that installs or updates it.
+	Url           string `protobuf:"bytes,11,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoalNode) Reset() {
+	*x = GoalNode{}
+	mi := &file_workbench_v1_graph_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalNode) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalNode) ProtoMessage() {}
+
+func (x *GoalNode) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_graph_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalNode.ProtoReflect.Descriptor instead.
+func (*GoalNode) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GoalNode) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GoalNode) GetKind() GoalNodeKind {
+	if x != nil {
+		return x.Kind
+	}
+	return GoalNodeKind_GOAL_NODE_KIND_UNSPECIFIED
+}
+
+func (x *GoalNode) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *GoalNode) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *GoalNode) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *GoalNode) GetState() GoalNodeState {
+	if x != nil {
+		return x.State
+	}
+	return GoalNodeState_GOAL_NODE_STATE_UNSPECIFIED
+}
+
+func (x *GoalNode) GetBlocked() bool {
+	if x != nil {
+		return x.Blocked
+	}
+	return false
+}
+
+func (x *GoalNode) GetDeliverable() DeliverableKind {
+	if x != nil {
+		return x.Deliverable
+	}
+	return DeliverableKind_DELIVERABLE_KIND_UNSPECIFIED
+}
+
+func (x *GoalNode) GetRefId() string {
+	if x != nil {
+		return x.RefId
+	}
+	return ""
+}
+
+func (x *GoalNode) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *GoalNode) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+// GoalEdge points from what is needed to what it unblocks.
+type GoalEdge struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	From  string                 `protobuf:"bytes,2,opt,name=from,proto3" json:"from,omitempty"`
+	To    string                 `protobuf:"bytes,3,opt,name=to,proto3" json:"to,omitempty"`
+	// Not a hard dependency: a bot working on the deliverable may call the
+	// connector's tools, which does not say that it has to.
+	Optional bool `protobuf:"varint,4,opt,name=optional,proto3" json:"optional,omitempty"`
+	// Holding up a blocked step: `to` is blocked and `from` is not done.
+	Blocked bool `protobuf:"varint,5,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	// What people read: the bots a grant is for.
+	Label         string `protobuf:"bytes,6,opt,name=label,proto3" json:"label,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoalEdge) Reset() {
+	*x = GoalEdge{}
+	mi := &file_workbench_v1_graph_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalEdge) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalEdge) ProtoMessage() {}
+
+func (x *GoalEdge) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_graph_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalEdge.ProtoReflect.Descriptor instead.
+func (*GoalEdge) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GoalEdge) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GoalEdge) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *GoalEdge) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *GoalEdge) GetOptional() bool {
+	if x != nil {
+		return x.Optional
+	}
+	return false
+}
+
+func (x *GoalEdge) GetBlocked() bool {
+	if x != nil {
+		return x.Blocked
+	}
+	return false
+}
+
+func (x *GoalEdge) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+// GoalMaintainerRun is the Dependency maintainer's latest scheduled run.
+type GoalMaintainerRun struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	StartedAt  *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	FinishedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	// running, succeeded or failed.
+	Outcome       string `protobuf:"bytes,3,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Summary       string `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	SessionId     string `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoalMaintainerRun) Reset() {
+	*x = GoalMaintainerRun{}
+	mi := &file_workbench_v1_graph_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalMaintainerRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalMaintainerRun) ProtoMessage() {}
+
+func (x *GoalMaintainerRun) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_graph_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalMaintainerRun.ProtoReflect.Descriptor instead.
+func (*GoalMaintainerRun) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GoalMaintainerRun) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *GoalMaintainerRun) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+func (x *GoalMaintainerRun) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *GoalMaintainerRun) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *GoalMaintainerRun) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+// GoalMaintainer is the Dependency maintainer bot of the goal's crew and
+// its schedule (P1.22).
+type GoalMaintainer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	BotId string                 `protobuf:"bytes,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// The schedule's name, cron expression and time zone, as on the bot.
+	Schedule string `protobuf:"bytes,3,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	Cron     string `protobuf:"bytes,4,opt,name=cron,proto3" json:"cron,omitempty"`
+	TimeZone string `protobuf:"bytes,5,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// When the schedule next fires; unset when the bot is not active or the
+	// expression could not be read.
+	NextRun *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=next_run,json=nextRun,proto3" json:"next_run,omitempty"`
+	// suggest (report only), draft or ready.
+	Autonomy string `protobuf:"bytes,7,opt,name=autonomy,proto3" json:"autonomy,omitempty"`
+	// active, paused or draft.
+	Status string `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	// Unset when it has not run on this schedule yet.
+	LastRun *GoalMaintainerRun `protobuf:"bytes,9,opt,name=last_run,json=lastRun,proto3" json:"last_run,omitempty"`
+	// What the bot is for, in its own record's words.
+	Goal          string `protobuf:"bytes,10,opt,name=goal,proto3" json:"goal,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GoalMaintainer) Reset() {
+	*x = GoalMaintainer{}
+	mi := &file_workbench_v1_graph_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GoalMaintainer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GoalMaintainer) ProtoMessage() {}
+
+func (x *GoalMaintainer) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_graph_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GoalMaintainer.ProtoReflect.Descriptor instead.
+func (*GoalMaintainer) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *GoalMaintainer) GetBotId() string {
+	if x != nil {
+		return x.BotId
+	}
+	return ""
+}
+
+func (x *GoalMaintainer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GoalMaintainer) GetSchedule() string {
+	if x != nil {
+		return x.Schedule
+	}
+	return ""
+}
+
+func (x *GoalMaintainer) GetCron() string {
+	if x != nil {
+		return x.Cron
+	}
+	return ""
+}
+
+func (x *GoalMaintainer) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *GoalMaintainer) GetNextRun() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextRun
+	}
+	return nil
+}
+
+func (x *GoalMaintainer) GetAutonomy() string {
+	if x != nil {
+		return x.Autonomy
+	}
+	return ""
+}
+
+func (x *GoalMaintainer) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *GoalMaintainer) GetLastRun() *GoalMaintainerRun {
+	if x != nil {
+		return x.LastRun
+	}
+	return nil
+}
+
+func (x *GoalMaintainer) GetGoal() string {
+	if x != nil {
+		return x.Goal
+	}
+	return ""
+}
+
+type GetGoalGraphRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GoalId        string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGoalGraphRequest) Reset() {
+	*x = GetGoalGraphRequest{}
+	mi := &file_workbench_v1_graph_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGoalGraphRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGoalGraphRequest) ProtoMessage() {}
+
+func (x *GetGoalGraphRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_graph_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGoalGraphRequest.ProtoReflect.Descriptor instead.
+func (*GetGoalGraphRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetGoalGraphRequest) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+type GetGoalGraphResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Goal  *Goal                  `protobuf:"bytes,1,opt,name=goal,proto3" json:"goal,omitempty"`
+	// The goal's crew, for the trail; empty for a goal of no crew.
+	CrewName string      `protobuf:"bytes,2,opt,name=crew_name,json=crewName,proto3" json:"crew_name,omitempty"`
+	Nodes    []*GoalNode `protobuf:"bytes,3,rep,name=nodes,proto3" json:"nodes,omitempty"`
+	Edges    []*GoalEdge `protobuf:"bytes,4,rep,name=edges,proto3" json:"edges,omitempty"`
+	// Unset when the goal has no crew, the crew has no Dependency
+	// maintainer, or the caller may not see the crew's bots.
+	Maintainer    *GoalMaintainer `protobuf:"bytes,5,opt,name=maintainer,proto3" json:"maintainer,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetGoalGraphResponse) Reset() {
+	*x = GetGoalGraphResponse{}
+	mi := &file_workbench_v1_graph_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGoalGraphResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGoalGraphResponse) ProtoMessage() {}
+
+func (x *GetGoalGraphResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_graph_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGoalGraphResponse.ProtoReflect.Descriptor instead.
+func (*GetGoalGraphResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_graph_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetGoalGraphResponse) GetGoal() *Goal {
+	if x != nil {
+		return x.Goal
+	}
+	return nil
+}
+
+func (x *GetGoalGraphResponse) GetCrewName() string {
+	if x != nil {
+		return x.CrewName
+	}
+	return ""
+}
+
+func (x *GetGoalGraphResponse) GetNodes() []*GoalNode {
+	if x != nil {
+		return x.Nodes
+	}
+	return nil
+}
+
+func (x *GetGoalGraphResponse) GetEdges() []*GoalEdge {
+	if x != nil {
+		return x.Edges
+	}
+	return nil
+}
+
+func (x *GetGoalGraphResponse) GetMaintainer() *GoalMaintainer {
+	if x != nil {
+		return x.Maintainer
+	}
+	return nil
+}
+
 var File_workbench_v1_graph_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_graph_proto_rawDesc = "" +
 	"\n" +
-	"\x18workbench/v1/graph.proto\x12\fworkbench.v1\"W\n" +
+	"\x18workbench/v1/graph.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x17workbench/v1/work.proto\"W\n" +
 	"\vFleetCounts\x12\x16\n" +
 	"\x06routed\x18\x01 \x01(\x05R\x06routed\x12\x18\n" +
 	"\awaiting\x18\x02 \x01(\x05R\awaiting\x12\x16\n" +
@@ -585,7 +1281,59 @@ const file_workbench_v1_graph_proto_rawDesc = "" +
 	"\x05nodes\x18\x01 \x03(\v2\x17.workbench.v1.FleetNodeR\x05nodes\x12-\n" +
 	"\x05edges\x18\x02 \x03(\v2\x17.workbench.v1.FleetEdgeR\x05edges\x12\x1f\n" +
 	"\vwindow_days\x18\x03 \x01(\x05R\n" +
-	"windowDays*\xd6\x01\n" +
+	"windowDays\"\xe6\x02\n" +
+	"\bGoalNode\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1a.workbench.v1.GoalNodeKindR\x04kind\x12\x14\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\x12\x16\n" +
+	"\x06detail\x18\x04 \x01(\tR\x06detail\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x121\n" +
+	"\x05state\x18\x06 \x01(\x0e2\x1b.workbench.v1.GoalNodeStateR\x05state\x12\x18\n" +
+	"\ablocked\x18\a \x01(\bR\ablocked\x12?\n" +
+	"\vdeliverable\x18\b \x01(\x0e2\x1d.workbench.v1.DeliverableKindR\vdeliverable\x12\x15\n" +
+	"\x06ref_id\x18\t \x01(\tR\x05refId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\n" +
+	" \x01(\tR\tsessionId\x12\x10\n" +
+	"\x03url\x18\v \x01(\tR\x03url\"\x8a\x01\n" +
+	"\bGoalEdge\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x03 \x01(\tR\x02to\x12\x1a\n" +
+	"\boptional\x18\x04 \x01(\bR\boptional\x12\x18\n" +
+	"\ablocked\x18\x05 \x01(\bR\ablocked\x12\x14\n" +
+	"\x05label\x18\x06 \x01(\tR\x05label\"\xde\x01\n" +
+	"\x11GoalMaintainerRun\x129\n" +
+	"\n" +
+	"started_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n" +
+	"\vfinished_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\x12\x18\n" +
+	"\aoutcome\x18\x03 \x01(\tR\aoutcome\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x05 \x01(\tR\tsessionId\"\xc3\x02\n" +
+	"\x0eGoalMaintainer\x12\x15\n" +
+	"\x06bot_id\x18\x01 \x01(\tR\x05botId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\bschedule\x18\x03 \x01(\tR\bschedule\x12\x12\n" +
+	"\x04cron\x18\x04 \x01(\tR\x04cron\x12\x1b\n" +
+	"\ttime_zone\x18\x05 \x01(\tR\btimeZone\x125\n" +
+	"\bnext_run\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\anextRun\x12\x1a\n" +
+	"\bautonomy\x18\a \x01(\tR\bautonomy\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\x12:\n" +
+	"\blast_run\x18\t \x01(\v2\x1f.workbench.v1.GoalMaintainerRunR\alastRun\x12\x12\n" +
+	"\x04goal\x18\n" +
+	" \x01(\tR\x04goal\".\n" +
+	"\x13GetGoalGraphRequest\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\"\xf5\x01\n" +
+	"\x14GetGoalGraphResponse\x12&\n" +
+	"\x04goal\x18\x01 \x01(\v2\x12.workbench.v1.GoalR\x04goal\x12\x1b\n" +
+	"\tcrew_name\x18\x02 \x01(\tR\bcrewName\x12,\n" +
+	"\x05nodes\x18\x03 \x03(\v2\x16.workbench.v1.GoalNodeR\x05nodes\x12,\n" +
+	"\x05edges\x18\x04 \x03(\v2\x16.workbench.v1.GoalEdgeR\x05edges\x12<\n" +
+	"\n" +
+	"maintainer\x18\x05 \x01(\v2\x1c.workbench.v1.GoalMaintainerR\n" +
+	"maintainer*\xd6\x01\n" +
 	"\rFleetNodeKind\x12\x1f\n" +
 	"\x1bFLEET_NODE_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14FLEET_NODE_KIND_CREW\x10\x01\x12\x1a\n" +
@@ -600,9 +1348,28 @@ const file_workbench_v1_graph_proto_rawDesc = "" +
 	"\x17FLEET_EDGE_KIND_HANDOFF\x10\x02\x12\x1e\n" +
 	"\x1aFLEET_EDGE_KIND_TOOL_GRANT\x10\x03\x12\x1e\n" +
 	"\x1aFLEET_EDGE_KIND_DEPENDS_ON\x10\x04\x12\x1e\n" +
-	"\x1aFLEET_EDGE_KIND_WRITE_BACK\x10\x052m\n" +
+	"\x1aFLEET_EDGE_KIND_WRITE_BACK\x10\x05*\xc1\x01\n" +
+	"\fGoalNodeKind\x12\x1e\n" +
+	"\x1aGOAL_NODE_KIND_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aGOAL_NODE_KIND_DATA_SOURCE\x10\x01\x12\x1a\n" +
+	"\x16GOAL_NODE_KIND_PACKAGE\x10\x02\x12\x1c\n" +
+	"\x18GOAL_NODE_KIND_CONNECTOR\x10\x03\x12\x1e\n" +
+	"\x1aGOAL_NODE_KIND_DELIVERABLE\x10\x04\x12\x17\n" +
+	"\x13GOAL_NODE_KIND_GATE\x10\x05*\xbe\x02\n" +
+	"\rGoalNodeState\x12\x1f\n" +
+	"\x1bGOAL_NODE_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17GOAL_NODE_STATE_WAITING\x10\x01\x12\x19\n" +
+	"\x15GOAL_NODE_STATE_READY\x10\x02\x12\x1b\n" +
+	"\x17GOAL_NODE_STATE_RUNNING\x10\x03\x12\x1c\n" +
+	"\x18GOAL_NODE_STATE_CHECKING\x10\x04\x12\x18\n" +
+	"\x14GOAL_NODE_STATE_DONE\x10\x05\x12\x1a\n" +
+	"\x16GOAL_NODE_STATE_FAILED\x10\x06\x12\x1d\n" +
+	"\x19GOAL_NODE_STATE_CANCELLED\x10\a\x12&\n" +
+	"\"GOAL_NODE_STATE_WAITING_FOR_PERSON\x10\b\x12\x1c\n" +
+	"\x18GOAL_NODE_STATE_REJECTED\x10\t2\xc4\x01\n" +
 	"\x11FleetGraphService\x12X\n" +
-	"\rGetFleetGraph\x12\".workbench.v1.GetFleetGraphRequest\x1a#.workbench.v1.GetFleetGraphResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\rGetFleetGraph\x12\".workbench.v1.GetFleetGraphRequest\x1a#.workbench.v1.GetFleetGraphResponse\x12U\n" +
+	"\fGetGoalGraph\x12!.workbench.v1.GetGoalGraphRequest\x1a\".workbench.v1.GetGoalGraphResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_graph_proto_rawDescOnce sync.Once
@@ -616,31 +1383,55 @@ func file_workbench_v1_graph_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_graph_proto_rawDescData
 }
 
-var file_workbench_v1_graph_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_workbench_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_workbench_v1_graph_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_workbench_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_workbench_v1_graph_proto_goTypes = []any{
 	(FleetNodeKind)(0),            // 0: workbench.v1.FleetNodeKind
 	(FleetEdgeKind)(0),            // 1: workbench.v1.FleetEdgeKind
-	(*FleetCounts)(nil),           // 2: workbench.v1.FleetCounts
-	(*FleetNode)(nil),             // 3: workbench.v1.FleetNode
-	(*FleetEdge)(nil),             // 4: workbench.v1.FleetEdge
-	(*GetFleetGraphRequest)(nil),  // 5: workbench.v1.GetFleetGraphRequest
-	(*GetFleetGraphResponse)(nil), // 6: workbench.v1.GetFleetGraphResponse
+	(GoalNodeKind)(0),             // 2: workbench.v1.GoalNodeKind
+	(GoalNodeState)(0),            // 3: workbench.v1.GoalNodeState
+	(*FleetCounts)(nil),           // 4: workbench.v1.FleetCounts
+	(*FleetNode)(nil),             // 5: workbench.v1.FleetNode
+	(*FleetEdge)(nil),             // 6: workbench.v1.FleetEdge
+	(*GetFleetGraphRequest)(nil),  // 7: workbench.v1.GetFleetGraphRequest
+	(*GetFleetGraphResponse)(nil), // 8: workbench.v1.GetFleetGraphResponse
+	(*GoalNode)(nil),              // 9: workbench.v1.GoalNode
+	(*GoalEdge)(nil),              // 10: workbench.v1.GoalEdge
+	(*GoalMaintainerRun)(nil),     // 11: workbench.v1.GoalMaintainerRun
+	(*GoalMaintainer)(nil),        // 12: workbench.v1.GoalMaintainer
+	(*GetGoalGraphRequest)(nil),   // 13: workbench.v1.GetGoalGraphRequest
+	(*GetGoalGraphResponse)(nil),  // 14: workbench.v1.GetGoalGraphResponse
+	(DeliverableKind)(0),          // 15: workbench.v1.DeliverableKind
+	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
+	(*Goal)(nil),                  // 17: workbench.v1.Goal
 }
 var file_workbench_v1_graph_proto_depIdxs = []int32{
-	0, // 0: workbench.v1.FleetNode.kind:type_name -> workbench.v1.FleetNodeKind
-	2, // 1: workbench.v1.FleetNode.counts:type_name -> workbench.v1.FleetCounts
-	1, // 2: workbench.v1.FleetEdge.kind:type_name -> workbench.v1.FleetEdgeKind
-	2, // 3: workbench.v1.FleetEdge.counts:type_name -> workbench.v1.FleetCounts
-	3, // 4: workbench.v1.GetFleetGraphResponse.nodes:type_name -> workbench.v1.FleetNode
-	4, // 5: workbench.v1.GetFleetGraphResponse.edges:type_name -> workbench.v1.FleetEdge
-	5, // 6: workbench.v1.FleetGraphService.GetFleetGraph:input_type -> workbench.v1.GetFleetGraphRequest
-	6, // 7: workbench.v1.FleetGraphService.GetFleetGraph:output_type -> workbench.v1.GetFleetGraphResponse
-	7, // [7:8] is the sub-list for method output_type
-	6, // [6:7] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: workbench.v1.FleetNode.kind:type_name -> workbench.v1.FleetNodeKind
+	4,  // 1: workbench.v1.FleetNode.counts:type_name -> workbench.v1.FleetCounts
+	1,  // 2: workbench.v1.FleetEdge.kind:type_name -> workbench.v1.FleetEdgeKind
+	4,  // 3: workbench.v1.FleetEdge.counts:type_name -> workbench.v1.FleetCounts
+	5,  // 4: workbench.v1.GetFleetGraphResponse.nodes:type_name -> workbench.v1.FleetNode
+	6,  // 5: workbench.v1.GetFleetGraphResponse.edges:type_name -> workbench.v1.FleetEdge
+	2,  // 6: workbench.v1.GoalNode.kind:type_name -> workbench.v1.GoalNodeKind
+	3,  // 7: workbench.v1.GoalNode.state:type_name -> workbench.v1.GoalNodeState
+	15, // 8: workbench.v1.GoalNode.deliverable:type_name -> workbench.v1.DeliverableKind
+	16, // 9: workbench.v1.GoalMaintainerRun.started_at:type_name -> google.protobuf.Timestamp
+	16, // 10: workbench.v1.GoalMaintainerRun.finished_at:type_name -> google.protobuf.Timestamp
+	16, // 11: workbench.v1.GoalMaintainer.next_run:type_name -> google.protobuf.Timestamp
+	11, // 12: workbench.v1.GoalMaintainer.last_run:type_name -> workbench.v1.GoalMaintainerRun
+	17, // 13: workbench.v1.GetGoalGraphResponse.goal:type_name -> workbench.v1.Goal
+	9,  // 14: workbench.v1.GetGoalGraphResponse.nodes:type_name -> workbench.v1.GoalNode
+	10, // 15: workbench.v1.GetGoalGraphResponse.edges:type_name -> workbench.v1.GoalEdge
+	12, // 16: workbench.v1.GetGoalGraphResponse.maintainer:type_name -> workbench.v1.GoalMaintainer
+	7,  // 17: workbench.v1.FleetGraphService.GetFleetGraph:input_type -> workbench.v1.GetFleetGraphRequest
+	13, // 18: workbench.v1.FleetGraphService.GetGoalGraph:input_type -> workbench.v1.GetGoalGraphRequest
+	8,  // 19: workbench.v1.FleetGraphService.GetFleetGraph:output_type -> workbench.v1.GetFleetGraphResponse
+	14, // 20: workbench.v1.FleetGraphService.GetGoalGraph:output_type -> workbench.v1.GetGoalGraphResponse
+	19, // [19:21] is the sub-list for method output_type
+	17, // [17:19] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_graph_proto_init() }
@@ -648,13 +1439,14 @@ func file_workbench_v1_graph_proto_init() {
 	if File_workbench_v1_graph_proto != nil {
 		return
 	}
+	file_workbench_v1_work_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_graph_proto_rawDesc), len(file_workbench_v1_graph_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   5,
+			NumEnums:      4,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
