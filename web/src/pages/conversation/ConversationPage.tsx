@@ -118,7 +118,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const turn = activeTurn(state);
   const awaiting = state.awaiting;
   const turnEnds = useMemo(() => completedTurnEnds(state), [state]);
-  const cardApprovals = store.approvalIds();
+  const cardApprovals = store.approvalIds(state.entries.flatMap((e) => (e.kind === "surface" ? [e.surfaceId] : [])));
   const tools = useMemo(() => Object.values(state.tools), [state.tools]);
   const groups = useMemo(() => groupEntries(state.entries), [state.entries]);
 

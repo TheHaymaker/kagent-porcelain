@@ -226,7 +226,10 @@ func (t *Tools) show(ctx context.Context, _ *mcp.CallToolRequest, in ShowInput) 
 }
 
 // checkApprovalCards refuses an ApprovalCard for an approval outside this
-// conversation, so an agent cannot point a requester at someone else's.
+// conversation, so an agent cannot point a requester at someone else's, nor
+// use a card for another conversation's approval to stand in for (and so hide)
+// the panel the server draws for it. The card's title and summary are only
+// ever shown as the agent's note, under the server's own heading (H11).
 func (t *Tools) checkApprovalCards(ctx context.Context, c identity.Caller, raw any) error {
 	list, _ := raw.([]any)
 	for _, item := range list {
@@ -236,7 +239,7 @@ func (t *Tools) checkApprovalCards(ctx context.Context, c identity.Caller, raw a
 		}
 		id, _ := comp["approvalId"].(string)
 		a, err := t.Store.GetApproval(ctx, id)
-		if err != nil || a.RequesterID != c.CreatorID {
+		if err != nil || a.RequesterID != c.CreatorID || (a.SessionID != "" && a.SessionID != c.RuntimeSessionID) {
 			return fmt.Errorf("ApprovalCard names approval %q, which is not one of this conversation's", id)
 		}
 	}

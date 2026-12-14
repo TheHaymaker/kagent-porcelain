@@ -25,7 +25,7 @@ import { PreviewCardView } from "./PreviewCard";
 import { ReportCardView } from "./ReportCard";
 import { TryItCardView } from "./TryItCard";
 import { getAt } from "./pointer";
-import type { SurfaceStore } from "./store";
+import { MAX_CHILDREN, MAX_DEPTH, type SurfaceStore } from "./store";
 import type { A2uiComponent, SurfaceState } from "./types";
 
 export const CATALOG_COMPONENTS = [
@@ -74,8 +74,6 @@ interface Ctx extends RenderOptions {
 }
 
 const SurfaceContext = createContext<Ctx | undefined>(undefined);
-
-const MAX_DEPTH = 24;
 
 export async function defaultSendAction(event: ActionEvent): Promise<void> {
   await api.components.sendAction({
@@ -157,7 +155,7 @@ function Children({ ids, depth, trail }: { ids: unknown; depth: number; trail: s
     <>
       {ids
         .filter((c): c is string => typeof c === "string")
-        .slice(0, 50)
+        .slice(0, MAX_CHILDREN)
         .map((child) => (
           <ComponentNode key={child} id={child} depth={depth + 1} trail={trail} />
         ))}
@@ -388,11 +386,13 @@ function TryItNode({ component }: { component: A2uiComponent }) {
 
 function ApprovalCardView({ approvalId, title, summary }: { approvalId: string; title: string; summary: string }) {
   const { onApprovalSettled } = useSurface();
+  // The heading always comes from the ApprovalService; the agent's title and
+  // summary are shown only as its note (H11).
+  const agentNote = [title, summary].map((t) => t.trim()).filter(Boolean).join(" · ");
   return (
     <ApprovalPanel
       approvalId={approvalId}
-      title={title || undefined}
-      summary={summary || undefined}
+      agentNote={agentNote || undefined}
       onSettled={onApprovalSettled ? () => onApprovalSettled(approvalId) : undefined}
     />
   );

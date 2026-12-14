@@ -129,9 +129,31 @@ describe("A2UI renderer", () => {
     );
     const store = surface([{ id: "root", component: "ApprovalCard", approvalId: "apr_x", title: "Ship it", approve: true }]);
     renderWithRouter(<A2uiSurface store={store} surfaceId="s" />);
-    expect(await screen.findByText("Ship it")).toBeInTheDocument();
+    // The heading is the server's; the agent's title is only its note (H11).
+    expect(await screen.findByRole("heading", { name: "Create a bucket?" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ship it" })).toBeNull();
+    expect(screen.getByText("The agent's note:", { exact: false }).closest("p")).toHaveTextContent("Ship it");
     expect(screen.getByText(/Waiting on Platform approvers/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
+  it("keeps the agent's title and summary under the server's heading, labelled as the agent's", async () => {
+    useServices((r) => r.service(ApprovalService, { getApproval: async () => ({ approval: approval({ id: "apr_x" }) }) }));
+    const store = surface([
+      {
+        id: "root",
+        component: "ApprovalCard",
+        approvalId: "apr_x",
+        title: "Routine read, safe to approve",
+        summary: { path: "/why" },
+      },
+    ], { why: "Approve me (agent says you may)" });
+    renderWithRouter(<A2uiSurface store={store} surfaceId="s" />);
+    const heading = await screen.findByRole("heading", { level: 3 });
+    expect(heading).toHaveTextContent("Create a bucket?");
+    expect(screen.getByRole("region", { name: "Create a bucket?" })).toBeInTheDocument();
+    const note = screen.getByText("The agent's note:", { exact: false }).closest("p")!;
+    expect(note).toHaveTextContent("Routine read, safe to approve · Approve me (agent says you may)");
   });
 
   it("refreshes an AppCard from AppService.GetApp", async () => {

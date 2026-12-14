@@ -89,6 +89,66 @@ describe("SurfaceStore", () => {
     expect([...store.approvalIds()]).toEqual(["apr_9"]);
   });
 
+  it("counts only ApprovalCards the renderer would draw (L14)", () => {
+    const store = new SurfaceStore();
+    store.apply([
+      // Drawn: under root, through a Column and a Card.
+      create("drawn"),
+      components("drawn", [
+        { id: "root", component: "Column", children: ["c"] },
+        { id: "c", component: "Card", child: "a" },
+        { id: "a", component: "ApprovalCard", approvalId: "apr_drawn" },
+      ]),
+      // Not drawn: the card hangs off nothing.
+      create("orphan"),
+      components("orphan", [
+        { id: "root", component: "Text", text: "hi" },
+        { id: "a", component: "ApprovalCard", approvalId: "apr_orphan" },
+      ]),
+      // Not drawn: no root at all.
+      create("rootless"),
+      components("rootless", [{ id: "a", component: "ApprovalCard", approvalId: "apr_rootless" }]),
+      // Not drawn: a Text's "children" are not drawn.
+      create("text"),
+      components("text", [
+        { id: "root", component: "Text", text: "x", children: ["a"] },
+        { id: "a", component: "ApprovalCard", approvalId: "apr_text" },
+      ]),
+      // Not drawn: past the 50 children a Column draws.
+      create("wide"),
+      components("wide", [
+        { id: "root", component: "Column", children: [...Array.from({ length: 50 }, (_, i) => `t${i}`), "a"] },
+        { id: "a", component: "ApprovalCard", approvalId: "apr_wide" },
+      ]),
+      // Not drawn: a cycle back to root.
+      create("cycle"),
+      components("cycle", [{ id: "root", component: "Card", child: "root" }]),
+    ]);
+    expect([...store.approvalIds()]).toEqual(["apr_drawn"]);
+  });
+
+  it("does not count a card nested deeper than the renderer draws", () => {
+    const store = new SurfaceStore();
+    const chain = Array.from({ length: 25 }, (_, i) => ({ id: i === 0 ? "root" : `n${i}`, component: "Card", child: `n${i + 1}` }));
+    store.apply([create("deep"), components("deep", [...chain, { id: "n25", component: "ApprovalCard", approvalId: "apr_deep" }])]);
+    expect(store.approvalIds().size).toBe(0);
+    const shallow = new SurfaceStore();
+    shallow.apply([create("ok"), components("ok", [...chain.slice(0, 24), { id: "n24", component: "ApprovalCard", approvalId: "apr_ok" }])]);
+    expect([...shallow.approvalIds()]).toEqual(["apr_ok"]);
+  });
+
+  it("counts only the surfaces the page draws when told which", () => {
+    const store = new SurfaceStore();
+    store.apply([
+      create("s1"),
+      components("s1", [{ id: "root", component: "ApprovalCard", approvalId: "apr_1" }]),
+      create("s2"),
+      components("s2", [{ id: "root", component: "ApprovalCard", approvalId: "apr_2" }]),
+    ]);
+    expect([...store.approvalIds(["s2", "missing"])]).toEqual(["apr_2"]);
+    expect(store.approvalIds([]).size).toBe(0);
+  });
+
   it("stableKey ignores key order and the version field", () => {
     expect(stableKey({ a: 1, b: { c: 2, d: 3 }, version: "v0.9.1" })).toBe(stableKey({ b: { d: 3, c: 2 }, a: 1 }));
   });
