@@ -31,6 +31,8 @@ import { useRpc } from "@/api/useRpc";
 import type { SurfaceStore } from "@/a2ui/store";
 import { AppBoardCard } from "@/work/Board";
 import { useBoard } from "@/work/useBoard";
+import { conversationGoalId } from "@/conversation/goal";
+import { GoalBoard, GoalCrumbs, GoalHeaderStatus, useChatGoal } from "./GoalInChat";
 
 function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
@@ -141,8 +143,14 @@ function Conversation({ sessionId }: { sessionId: string }) {
   // The same app's test version, for the preview panel.
   const previewApp = app.data ?? undefined;
   const hasPreview = !!previewEnvironment(previewApp);
-  const appBoard = useBoard({ appId }, !!appId);
-  const boardCard = appBoard.board?.goals.length ? <AppBoardCard appId={appId} appName={app.data?.name ?? ""} state={appBoard} /> : undefined;
+  // The goal this conversation follows (P2.15): the one its latest Goal or
+  // Board card names. Its board sits above the chat, so the app's own board
+  // card is not drawn a second time below.
+  const goalId = conversationGoalId(store, state.entries) ?? "";
+  const chatGoal = useChatGoal(goalId);
+  const appBoard = useBoard({ appId }, !!appId && !goalId);
+  const boardCard =
+    !goalId && appBoard.board?.goals.length ? <AppBoardCard appId={appId} appName={app.data?.name ?? ""} state={appBoard} /> : undefined;
   const boardSurface = boardCard ? firstProgressSurface(store, state.entries) : undefined;
   const pendingApproval =
     awaiting?.kind === "tool_approval"
@@ -191,7 +199,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
     }
   };
 
-  const title = convo.session?.name || "New conversation";
+  const title = chatGoal?.goal?.title || convo.session?.name || "New conversation";
   const showPreview = !isNarrow && previewOpen && !!previewApp;
   const showPanel = !isNarrow && activityOpen && !showPreview;
   const runningCount = tools.filter((t) => t.status === "running").length;
@@ -202,12 +210,17 @@ function Conversation({ sessionId }: { sessionId: string }) {
       style={showPreview ? ({ "--preview-w": `${previewWidth}px` } as CSSProperties) : undefined}
     >
       <div className="convo-main">
-        <header className="convo-header">
-          <nav aria-label="Breadcrumb" className="crumbs">
-            <Link to="/">Home</Link>
-            <ChevronRight size={14} aria-hidden />
-          </nav>
+        <header className={`convo-header ${chatGoal ? "has-goal" : ""}`}>
+          {chatGoal ? (
+            <GoalCrumbs goal={chatGoal} />
+          ) : (
+            <nav aria-label="Breadcrumb" className="crumbs">
+              <Link to="/">Home</Link>
+              <ChevronRight size={14} aria-hidden />
+            </nav>
+          )}
           <h1 className="convo-title">{title}</h1>
+          {chatGoal && <GoalHeaderStatus goal={chatGoal} />}
           <div className="convo-actions">
             <Button size="sm" variant="ghost" icon={<Share2 size={16} />} onClick={() => setShareOpen(true)}>
               Share
@@ -259,6 +272,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
           <div className="timeline" aria-live="polite" aria-busy={busy}>
             {convo.loading && <Loading label="Opening conversation" />}
             {convo.loadError && <ErrorBanner message={convo.loadError} />}
+            {chatGoal && <GoalBoard goal={chatGoal} />}
             {handoffs?.previous && (
               <div className="timeline-item">
                 <HandedOverCard handoff={handoffs.previous} workItemId={handoffs.workItemId} />
