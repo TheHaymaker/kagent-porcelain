@@ -18,6 +18,10 @@
         { "type": "object", "properties": { "path": { "type": "string", "pattern": "^/" } }, "required": ["path"], "additionalProperties": false }
       ]
     },
+    "Binding": {
+      "type": "object", "properties": { "path": { "type": "string", "pattern": "^/" } }, "required": ["path"], "additionalProperties": false
+    },
+    "NumberFormat": { "enum": ["number", "cents", "percent"] },
     "ComponentId": { "type": "string", "minLength": 1, "maxLength": 128 },
     "Action": {
       "type": "object",
@@ -137,6 +141,43 @@
       },
       "required": ["appId"]
     },
+    "PreviewCard": {
+      "description": "A small live thumbnail of an app's preview (or production) site, with a link to open it. The address, version and when it last changed come from the AppService by appId, never from the agent, so an agent cannot point the thumbnail at another site.",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1 },
+        "environment": { "$ref": "#/$defs/Environment" },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["appId"]
+    },
+    "TryItCard": {
+      "description": "A phase ready to try: the phase's \"You can try\" steps, an Open the preview button, an Ask for a change button, and how many of the phase's checks passed. The preview address comes from the AppService by appId and the checks from the WorkService by goalId and taskId, never from the agent. Ask for a change sends the action ask_for_change back to the conversation.",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1 },
+        "goalId": { "type": "string", "minLength": 1 },
+        "taskId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "steps": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 200 } }
+      },
+      "required": ["appId", "steps"]
+    },
+    "GoalCard": {
+      "description": "Points at a goal on the work board. Its steps, status, whether its crew is ready, and the Start button come from the WorkService and ReadinessService, never from the agent. Start is the person's confirmation: one click starts the goal's ready tasks.",
+      "properties": {
+        "goalId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "summary": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["goalId"]
+    },
+    "BoardCard": {
+      "description": "A goal's board inline in the conversation: its steps in lanes (to do, doing, being checked, done, needs attention) with each step's checks, live from the WorkService. The agent names the goal; the lanes come from the server.",
+      "properties": {
+        "goalId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["goalId"]
+    },
     "CostSummary": {
       "description": "What something cost, against a limit if one applies.",
       "properties": {
@@ -155,6 +196,73 @@
         }
       },
       "required": ["totalCents"]
+    },
+    "Table": {
+      "description": "Rows of figures under named columns, for a short list a person should read rather than a chart. Rows are a literal list or a binding into the data model; each row is an object keyed by the columns' keys, and every cell is shown as text. Long tables show their first rows and a Show all button.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "columns": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "label": { "type": "string" },
+              "format": { "enum": ["text", "number", "cents", "percent", "date"] }
+            },
+            "required": ["key", "label"],
+            "additionalProperties": false
+          }
+        },
+        "rows": {
+          "oneOf": [
+            { "type": "array", "maxItems": 200, "items": { "type": "object" } },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "emptyText": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["columns", "rows"]
+    },
+    "Chart": {
+      "description": "A bar or line chart of one to six series over shared labels (one value per label per series), on one axis that starts at zero. The same figures are always one click away as a table.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "kind": { "enum": ["bar", "line"] },
+        "labels": {
+          "oneOf": [
+            { "type": "array", "maxItems": 120, "items": { "type": "string" } },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "series": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+                  "values": {
+                    "oneOf": [
+                      { "type": "array", "maxItems": 120, "items": { "type": "number" } },
+                      { "$ref": "#/$defs/Binding" }
+                    ]
+                  }
+                },
+                "required": ["name", "values"],
+                "additionalProperties": false
+              }
+            },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "format": { "$ref": "#/$defs/NumberFormat" },
+        "emptyText": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["kind", "labels", "series"]
     }
   }
 }

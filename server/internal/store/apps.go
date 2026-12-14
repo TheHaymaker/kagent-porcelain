@@ -17,6 +17,13 @@ const (
 	AppArchived = "archived"
 )
 
+// App origins. A built app came from a scaffold in a conversation; a linked
+// app is an existing project (ADR 0020 section 5).
+const (
+	AppBuilt  = "built"
+	AppLinked = "linked"
+)
+
 // Environment names.
 const (
 	EnvPreview    = "preview"
@@ -37,7 +44,16 @@ type App struct {
 	Environments  []Environment
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	// Origin is AppBuilt or AppLinked.
+	Origin string
+	// CrewID is the crew that owns a linked app (ADR 0021 decision 9);
+	// OwnerID is then its one named contact. Empty for a built app.
+	CrewID string
 }
+
+// Linked reports whether the app is an existing project rather than one
+// Workbench built. Workbench does not deploy linked apps (decision 10).
+func (a App) Linked() bool { return a.Origin == AppLinked }
 
 // Environment is where an app runs.
 type Environment struct {
@@ -71,11 +87,11 @@ type Deployment struct {
 	CreatedAt   time.Time
 }
 
-const appColumns = `id, name, description, owner_id, status, scaffold, repository_url, session_id, agent, created_at, updated_at`
+const appColumns = `id, name, description, owner_id, status, scaffold, repository_url, session_id, agent, created_at, updated_at, origin, crew_id`
 
 func scanApp(row pgx.Row) (App, error) {
 	var a App
-	err := row.Scan(&a.ID, &a.Name, &a.Description, &a.OwnerID, &a.Status, &a.Scaffold, &a.RepositoryURL, &a.SessionID, &a.Agent, &a.CreatedAt, &a.UpdatedAt)
+	err := row.Scan(&a.ID, &a.Name, &a.Description, &a.OwnerID, &a.Status, &a.Scaffold, &a.RepositoryURL, &a.SessionID, &a.Agent, &a.CreatedAt, &a.UpdatedAt, &a.Origin, &a.CrewID)
 	return a, mapErr(err)
 }
 
@@ -87,10 +103,86 @@ func (s *Store) CreateApp(ctx context.Context, a App) (App, error) {
 	if a.Status == "" {
 		a.Status = AppBuilding
 	}
-	return scanApp(s.pool.QueryRow(ctx, `
-		INSERT INTO app (id, name, description, owner_id, status, scaffold, repository_url, session_id, agent)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING `+appColumns,
-		a.ID, a.Name, a.Description, a.OwnerID, a.Status, a.Scaffold, a.RepositoryURL, a.SessionID, a.Agent))
+	return scanApp(s.pool.QueryRow(ctx, insertApp, a.ID, a.Name, a.Description, a.OwnerID, a.Status, a.Scaffold, a.RepositoryURL, a.SessionID, a.Agent))
+}
+
+const insertApp = `
+	INSERT INTO app (id, name, description, owner_id, status, scaffold, repository_url, session_id, agent)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ` + appColumns
+
+// LinkApp records an existing project as an app owned by a crew, points the
+// integration at it, and gives the items that integration already brought
+// in to the app. It is ErrConflict when the name or repository is taken, or
+// the integration already feeds an app.
+func (s *Store) LinkApp(ctx context.Context, a App, integrationID string) (App, error) {
+	if a.ID == "" {
+		a.ID = NewID("app")
+	}
+	a.Origin, a.Status = AppLinked, AppLive
+	var out App
+	err := s.tx(ctx, func(tx pgx.Tx) error {
+		var err error
+		out, err = scanApp(tx.QueryRow(ctx, `
+			INSERT INTO app (id, name, description, owner_id, status, repository_url, origin, crew_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING `+appColumns,
+			a.ID, a.Name, a.Description, a.OwnerID, a.Status, a.RepositoryURL, a.Origin, a.CrewID))
+		if err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `UPDATE integration SET app_id = $2, updated_at = now() WHERE id = $1 AND app_id = ''`, integrationID, a.ID)
+		if err != nil {
+			return mapErr(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrConflict
+		}
+		_, err = tx.Exec(ctx, `UPDATE work_item SET app_id = $2 WHERE integration_id = $1 AND app_id = ''`, integrationID, a.ID)
+		return mapErr(err)
+	})
+	return out, err
+}
+
+// UnlinkAppIntegrations stops an app's integrations feeding it, for when a
+// linked app is archived. Items already received keep their app.
+func (s *Store) UnlinkAppIntegrations(ctx context.Context, appID string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE integration SET app_id = '', updated_at = now() WHERE app_id = $1`, appID)
+	return mapErr(err)
+}
+
+// AppWorkItemCounts counts the work items of each app.
+func (s *Store) AppWorkItemCounts(ctx context.Context, appIDs []string) (map[string]int, error) {
+	out := map[string]int{}
+	if len(appIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT app_id, count(*) FROM work_item WHERE app_id = ANY($1) GROUP BY app_id`, appIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
+}
+
+// AppForSession returns the ID of the newest app built in a conversation,
+// or "" when none was.
+func (s *Store) AppForSession(ctx context.Context, sessionID string) (string, error) {
+	if sessionID == "" {
+		return "", nil
+	}
+	var id string
+	err := mapErr(s.pool.QueryRow(ctx, `SELECT id FROM app WHERE session_id = $1 ORDER BY created_at DESC LIMIT 1`, sessionID).Scan(&id))
+	if err == ErrNotFound {
+		return "", nil
+	}
+	return id, err
 }
 
 // GetApp returns an app with its environments.
@@ -111,16 +203,23 @@ type AppFilter struct {
 	Query   string
 	// IncludeArchived lists archived apps when Status is empty.
 	IncludeArchived bool
+	// OwnerCrewIDs widens OwnerID to the linked apps of these crews: a
+	// crew's apps are its members' too.
+	OwnerCrewIDs []string
 }
 
 // ListApps lists apps, most recently updated first.
 func (s *Store) ListApps(ctx context.Context, f AppFilter, page Page) ([]App, error) {
+	crews := f.OwnerCrewIDs
+	if crews == nil {
+		crews = []string{}
+	}
 	rows, err := s.pool.Query(ctx, `SELECT `+appColumns+` FROM app
-		WHERE ($1 = '' OR owner_id = $1)
+		WHERE ($1 = '' OR owner_id = $1 OR (crew_id <> '' AND crew_id = ANY($7)))
 		  AND (($2 = '' AND ($3 OR status <> 'archived')) OR status = $2)
 		  AND ($4 = '' OR name ILIKE '%' || $4 || '%' OR description ILIKE '%' || $4 || '%')
 		ORDER BY updated_at DESC LIMIT $5 OFFSET $6`,
-		f.OwnerID, f.Status, f.IncludeArchived, f.Query, page.limit(), page.Offset)
+		f.OwnerID, f.Status, f.IncludeArchived, f.Query, page.limit(), page.Offset, crews)
 	if err != nil {
 		return nil, err
 	}

@@ -63,3 +63,12 @@ export function Tabs<K extends string>({
     </div>
   );
 }
+
+/** The panel for `Tabs` with the same `idPrefix`: labelled by the selected tab. */
+export function TabPanel({ idPrefix, value, children }: { idPrefix: string; value: string; children: ReactNode }) {
+  return (
+    <div id={`${idPrefix}-panel`} role="tabpanel" aria-labelledby={`${idPrefix}-tab-${value}`} tabIndex={0}>
+      {children}
+    </div>
+  );
+}

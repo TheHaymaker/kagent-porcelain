@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/usage.proto.
  */
 export const file_workbench_v1_usage: GenFile = /*@__PURE__*/
-  fileDesc("Chh3b3JrYmVuY2gvdjEvdXNhZ2UucHJvdG8SDHdvcmtiZW5jaC52MSJZCglVc2FnZUxpbmUSCwoDa2V5GAEgASgJEhQKDGlucHV0X3Rva2VucxgCIAEoAxIVCg1vdXRwdXRfdG9rZW5zGAMgASgDEhIKCmNvc3RfY2VudHMYBCABKAMiqgEKFkdldFVzYWdlU3VtbWFyeVJlcXVlc3QSKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghncm91cF9ieRgDIAEoDjIaLndvcmtiZW5jaC52MS5Vc2FnZUdyb3VwQnkSDAoEbWluZRgEIAEoCCJbChdHZXRVc2FnZVN1bW1hcnlSZXNwb25zZRImCgVsaW5lcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Vc2FnZUxpbmUSGAoQdG90YWxfY29zdF9jZW50cxgCIAEoAyJ4CgVMaW1pdBIrCgdzdWJqZWN0GAEgASgOMhoud29ya2JlbmNoLnYxLkxpbWl0U3ViamVjdBISCgpzdWJqZWN0X2lkGAIgASgJEhUKDW1vbnRobHlfY2VudHMYAyABKAMSFwoPc3BlbnRfY2VudHNfbXRkGAQgASgDIhMKEUxpc3RMaW1pdHNSZXF1ZXN0IjkKEkxpc3RMaW1pdHNSZXNwb25zZRIjCgZsaW1pdHMYASADKAsyEy53b3JrYmVuY2gudjEuTGltaXQiNQoPU2V0TGltaXRSZXF1ZXN0EiIKBWxpbWl0GAEgASgLMhMud29ya2JlbmNoLnYxLkxpbWl0IjYKEFNldExpbWl0UmVzcG9uc2USIgoFbGltaXQYASABKAsyEy53b3JrYmVuY2gudjEuTGltaXQqXwoMTGltaXRTdWJqZWN0Eh0KGUxJTUlUX1NVQkpFQ1RfVU5TUEVDSUZJRUQQABIYChRMSU1JVF9TVUJKRUNUX1BFUlNPThABEhYKEkxJTUlUX1NVQkpFQ1RfVEVBTRACKpMBCgxVc2FnZUdyb3VwQnkSHgoaVVNBR0VfR1JPVVBfQllfVU5TUEVDSUZJRUQQABIZChVVU0FHRV9HUk9VUF9CWV9QRVJTT04QARIWChJVU0FHRV9HUk9VUF9CWV9BUFAQAhIYChRVU0FHRV9HUk9VUF9CWV9NT0RFTBADEhYKElVTQUdFX0dST1VQX0JZX0RBWRAEMooCCgxVc2FnZVNlcnZpY2USXgoPR2V0VXNhZ2VTdW1tYXJ5EiQud29ya2JlbmNoLnYxLkdldFVzYWdlU3VtbWFyeVJlcXVlc3QaJS53b3JrYmVuY2gudjEuR2V0VXNhZ2VTdW1tYXJ5UmVzcG9uc2USTwoKTGlzdExpbWl0cxIfLndvcmtiZW5jaC52MS5MaXN0TGltaXRzUmVxdWVzdBogLndvcmtiZW5jaC52MS5MaXN0TGltaXRzUmVzcG9uc2USSQoIU2V0TGltaXQSHS53b3JrYmVuY2gudjEuU2V0TGltaXRSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLlNldExpbWl0UmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chh3b3JrYmVuY2gvdjEvdXNhZ2UucHJvdG8SDHdvcmtiZW5jaC52MSJZCglVc2FnZUxpbmUSCwoDa2V5GAEgASgJEhQKDGlucHV0X3Rva2VucxgCIAEoAxIVCg1vdXRwdXRfdG9rZW5zGAMgASgDEhIKCmNvc3RfY2VudHMYBCABKAMiqgEKFkdldFVzYWdlU3VtbWFyeVJlcXVlc3QSKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghncm91cF9ieRgDIAEoDjIaLndvcmtiZW5jaC52MS5Vc2FnZUdyb3VwQnkSDAoEbWluZRgEIAEoCCJbChdHZXRVc2FnZVN1bW1hcnlSZXNwb25zZRImCgVsaW5lcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Vc2FnZUxpbmUSGAoQdG90YWxfY29zdF9jZW50cxgCIAEoAyKOAQoFTGltaXQSKwoHc3ViamVjdBgBIAEoDjIaLndvcmtiZW5jaC52MS5MaW1pdFN1YmplY3QSEgoKc3ViamVjdF9pZBgCIAEoCRIVCg1tb250aGx5X2NlbnRzGAMgASgDEhcKD3NwZW50X2NlbnRzX210ZBgEIAEoAxIUCgxzdWJqZWN0X25hbWUYBSABKAkiEwoRTGlzdExpbWl0c1JlcXVlc3QiOQoSTGlzdExpbWl0c1Jlc3BvbnNlEiMKBmxpbWl0cxgBIAMoCzITLndvcmtiZW5jaC52MS5MaW1pdCI1Cg9TZXRMaW1pdFJlcXVlc3QSIgoFbGltaXQYASABKAsyEy53b3JrYmVuY2gudjEuTGltaXQiNgoQU2V0TGltaXRSZXNwb25zZRIiCgVsaW1pdBgBIAEoCzITLndvcmtiZW5jaC52MS5MaW1pdCImChNMaXN0Qm90U3BlbmRSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkieAoIQm90U3BlbmQSDgoGYm90X2lkGAEgASgJEhAKCGJvdF9uYW1lGAIgASgJEhcKD3NwZW50X2NlbnRzX210ZBgDIAEoAxIRCgljYXBfY2VudHMYBCABKAMSDgoGYXRfY2FwGAUgASgIEg4KBnBhdXNlZBgGIAEoCCI8ChRMaXN0Qm90U3BlbmRSZXNwb25zZRIkCgRib3RzGAEgAygLMhYud29ya2JlbmNoLnYxLkJvdFNwZW5kIicKFEdldENyZXdCdWRnZXRSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkiawoLV2FpdGluZ1dvcmsSDAoEa2luZBgBIAEoCRIKCgJpZBgCIAEoCRINCgV0aXRsZRgDIAEoCRIOCgZyZWFzb24YBCABKAkSDwoHZ29hbF9pZBgFIAEoCRISCgpnb2FsX3RpdGxlGAYgASgJItMCCgpDcmV3QnVkZ2V0Eg8KB2NyZXdfaWQYASABKAkSEQoJY3Jld19uYW1lGAIgASgJEhUKDW1vbnRobHlfY2VudHMYAyABKAMSFwoPc3BlbnRfY2VudHNfbXRkGAQgASgDEi0KCXJlc2V0c19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHdXNlZF91cBgGIAEoCBISCgpjYW5fY2hhbmdlGAcgASgIEhMKC21haW50YWluZXJzGAggAygJEiQKBGJvdHMYCSADKAsyFi53b3JrYmVuY2gudjEuQm90U3BlbmQSKgoHd2FpdGluZxgKIAMoCzIZLndvcmtiZW5jaC52MS5XYWl0aW5nV29yaxIaChJtYWtlcl9idWRnZXRfY2VudHMYCyABKAMSGgoSbXlfc3BlbnRfY2VudHNfbXRkGAwgASgDIkEKFUdldENyZXdCdWRnZXRSZXNwb25zZRIoCgZidWRnZXQYASABKAsyGC53b3JrYmVuY2gudjEuQ3Jld0J1ZGdldCJRChdDaGFuZ2VDcmV3QnVkZ2V0UmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEhUKDW1vbnRobHlfY2VudHMYAiABKAMSDgoGcmVhc29uGAMgASgJImgKGENoYW5nZUNyZXdCdWRnZXRSZXNwb25zZRIoCgZidWRnZXQYASABKAsyGC53b3JrYmVuY2gudjEuQ3Jld0J1ZGdldBIRCgljaGFuZ2VfaWQYAiABKAMSDwoHcmVzdW1lZBgDIAEoBSJBChtVbmRvQ3Jld0J1ZGdldENoYW5nZVJlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRIRCgljaGFuZ2VfaWQYAiABKAMiSAocVW5kb0NyZXdCdWRnZXRDaGFuZ2VSZXNwb25zZRIoCgZidWRnZXQYASABKAsyGC53b3JrYmVuY2gudjEuQ3Jld0J1ZGdldCIrChhMaXN0VXNhZ2VTZXNzaW9uc1JlcXVlc3QSDwoHY3Jld19pZBgBIAEoCSK+AQoMVXNhZ2VTZXNzaW9uEhIKCnNlc3Npb25faWQYASABKAkSEgoKYWN0b3Jfa2luZBgCIAEoCRIQCghhY3Rvcl9pZBgDIAEoCRISCgphY3Rvcl9uYW1lGAQgASgJEg8KB3N1cmZhY2UYBSABKAkSDgoGYXBwX2lkGAYgASgJEhIKCmNvc3RfY2VudHMYByABKAMSKwoHbGFzdF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiSQoZTGlzdFVzYWdlU2Vzc2lvbnNSZXNwb25zZRIsCghzZXNzaW9ucxgBIAMoCzIaLndvcmtiZW5jaC52MS5Vc2FnZVNlc3Npb24qpwEKDExpbWl0U3ViamVjdBIdChlMSU1JVF9TVUJKRUNUX1VOU1BFQ0lGSUVEEAASGAoUTElNSVRfU1VCSkVDVF9QRVJTT04QARIWChJMSU1JVF9TVUJKRUNUX1RFQU0QAhIWChJMSU1JVF9TVUJKRUNUX0NSRVcQAxIVChFMSU1JVF9TVUJKRUNUX0JPVBAEEhcKE0xJTUlUX1NVQkpFQ1RfTUFLRVIQBSqTAQoMVXNhZ2VHcm91cEJ5Eh4KGlVTQUdFX0dST1VQX0JZX1VOU1BFQ0lGSUVEEAASGQoVVVNBR0VfR1JPVVBfQllfUEVSU09OEAESFgoSVVNBR0VfR1JPVVBfQllfQVBQEAISGAoUVVNBR0VfR1JPVVBfQllfTU9ERUwQAxIWChJVU0FHRV9HUk9VUF9CWV9EQVkQBDLzBQoMVXNhZ2VTZXJ2aWNlEl4KD0dldFVzYWdlU3VtbWFyeRIkLndvcmtiZW5jaC52MS5HZXRVc2FnZVN1bW1hcnlSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkdldFVzYWdlU3VtbWFyeVJlc3BvbnNlEk8KCkxpc3RMaW1pdHMSHy53b3JrYmVuY2gudjEuTGlzdExpbWl0c1JlcXVlc3QaIC53b3JrYmVuY2gudjEuTGlzdExpbWl0c1Jlc3BvbnNlEkkKCFNldExpbWl0Eh0ud29ya2JlbmNoLnYxLlNldExpbWl0UmVxdWVzdBoeLndvcmtiZW5jaC52MS5TZXRMaW1pdFJlc3BvbnNlElUKDExpc3RCb3RTcGVuZBIhLndvcmtiZW5jaC52MS5MaXN0Qm90U3BlbmRSZXF1ZXN0GiIud29ya2JlbmNoLnYxLkxpc3RCb3RTcGVuZFJlc3BvbnNlElgKDUdldENyZXdCdWRnZXQSIi53b3JrYmVuY2gudjEuR2V0Q3Jld0J1ZGdldFJlcXVlc3QaIy53b3JrYmVuY2gudjEuR2V0Q3Jld0J1ZGdldFJlc3BvbnNlEmEKEENoYW5nZUNyZXdCdWRnZXQSJS53b3JrYmVuY2gudjEuQ2hhbmdlQ3Jld0J1ZGdldFJlcXVlc3QaJi53b3JrYmVuY2gudjEuQ2hhbmdlQ3Jld0J1ZGdldFJlc3BvbnNlEm0KFFVuZG9DcmV3QnVkZ2V0Q2hhbmdlEikud29ya2JlbmNoLnYxLlVuZG9DcmV3QnVkZ2V0Q2hhbmdlUmVxdWVzdBoqLndvcmtiZW5jaC52MS5VbmRvQ3Jld0J1ZGdldENoYW5nZVJlc3BvbnNlEmQKEUxpc3RVc2FnZVNlc3Npb25zEiYud29ya2JlbmNoLnYxLkxpc3RVc2FnZVNlc3Npb25zUmVxdWVzdBonLndvcmtiZW5jaC52MS5MaXN0VXNhZ2VTZXNzaW9uc1Jlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message workbench.v1.UsageLine
@@ -114,7 +114,7 @@ export type Limit = Message<"workbench.v1.Limit"> & {
   subject: LimitSubject;
 
   /**
-   * Principal ID or group name.
+   * Principal ID, group name, crew ID or bot ID.
    *
    * @generated from field: string subject_id = 2;
    */
@@ -129,6 +129,15 @@ export type Limit = Message<"workbench.v1.Limit"> & {
    * @generated from field: int64 spent_cents_mtd = 4;
    */
   spentCentsMtd: bigint;
+
+  /**
+   * What people call the subject, for display: the crew's or bot's name
+   * (a maker budget's crew), a person's display name or a group's name.
+   * Set on ListLimits; empty when it is not known.
+   *
+   * @generated from field: string subject_name = 5;
+   */
+  subjectName: string;
 };
 
 /**
@@ -203,6 +212,462 @@ export const SetLimitResponseSchema: GenMessage<SetLimitResponse> = /*@__PURE__*
   messageDesc(file_workbench_v1_usage, 7);
 
 /**
+ * @generated from message workbench.v1.ListBotSpendRequest
+ */
+export type ListBotSpendRequest = Message<"workbench.v1.ListBotSpendRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+};
+
+/**
+ * Describes the message workbench.v1.ListBotSpendRequest.
+ * Use `create(ListBotSpendRequestSchema)` to create a new message.
+ */
+export const ListBotSpendRequestSchema: GenMessage<ListBotSpendRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 8);
+
+/**
+ * BotSpend is one bot's spend this month, from the usage the model gateway
+ * attributed to it.
+ *
+ * @generated from message workbench.v1.BotSpend
+ */
+export type BotSpend = Message<"workbench.v1.BotSpend"> & {
+  /**
+   * @generated from field: string bot_id = 1;
+   */
+  botId: string;
+
+  /**
+   * @generated from field: string bot_name = 2;
+   */
+  botName: string;
+
+  /**
+   * @generated from field: int64 spent_cents_mtd = 3;
+   */
+  spentCentsMtd: bigint;
+
+  /**
+   * The bot's own monthly cap (P0.13); 0 when it has none.
+   *
+   * @generated from field: int64 cap_cents = 4;
+   */
+  capCents: bigint;
+
+  /**
+   * At or over its cap: it starts nothing more this month.
+   *
+   * @generated from field: bool at_cap = 5;
+   */
+  atCap: boolean;
+
+  /**
+   * Starts nothing now: at its cap, or its crew's budget is used up.
+   *
+   * @generated from field: bool paused = 6;
+   */
+  paused: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.BotSpend.
+ * Use `create(BotSpendSchema)` to create a new message.
+ */
+export const BotSpendSchema: GenMessage<BotSpend> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 9);
+
+/**
+ * @generated from message workbench.v1.ListBotSpendResponse
+ */
+export type ListBotSpendResponse = Message<"workbench.v1.ListBotSpendResponse"> & {
+  /**
+   * Highest spend first. Retired bots are left out unless they spent this
+   * month.
+   *
+   * @generated from field: repeated workbench.v1.BotSpend bots = 1;
+   */
+  bots: BotSpend[];
+};
+
+/**
+ * Describes the message workbench.v1.ListBotSpendResponse.
+ * Use `create(ListBotSpendResponseSchema)` to create a new message.
+ */
+export const ListBotSpendResponseSchema: GenMessage<ListBotSpendResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 10);
+
+/**
+ * @generated from message workbench.v1.GetCrewBudgetRequest
+ */
+export type GetCrewBudgetRequest = Message<"workbench.v1.GetCrewBudgetRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetCrewBudgetRequest.
+ * Use `create(GetCrewBudgetRequestSchema)` to create a new message.
+ */
+export const GetCrewBudgetRequestSchema: GenMessage<GetCrewBudgetRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 11);
+
+/**
+ * WaitingWork is work a spent budget or a bot's cap holds.
+ *
+ * @generated from message workbench.v1.WaitingWork
+ */
+export type WaitingWork = Message<"workbench.v1.WaitingWork"> & {
+  /**
+   * "work_item" or "task".
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * Why it waits, e.g. "crew budget spent: ...".
+   *
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * A task's goal.
+   *
+   * @generated from field: string goal_id = 5;
+   */
+  goalId: string;
+
+  /**
+   * @generated from field: string goal_title = 6;
+   */
+  goalTitle: string;
+};
+
+/**
+ * Describes the message workbench.v1.WaitingWork.
+ * Use `create(WaitingWorkSchema)` to create a new message.
+ */
+export const WaitingWorkSchema: GenMessage<WaitingWork> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 12);
+
+/**
+ * @generated from message workbench.v1.CrewBudget
+ */
+export type CrewBudget = Message<"workbench.v1.CrewBudget"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: string crew_name = 2;
+   */
+  crewName: string;
+
+  /**
+   * 0 when the crew has no budget.
+   *
+   * @generated from field: int64 monthly_cents = 3;
+   */
+  monthlyCents: bigint;
+
+  /**
+   * @generated from field: int64 spent_cents_mtd = 4;
+   */
+  spentCentsMtd: bigint;
+
+  /**
+   * When the month's spend starts again from nothing.
+   *
+   * @generated from field: google.protobuf.Timestamp resets_at = 5;
+   */
+  resetsAt?: Timestamp | undefined;
+
+  /**
+   * Spent at least its budget: the crew's bots and goals start nothing.
+   *
+   * @generated from field: bool used_up = 6;
+   */
+  usedUp: boolean;
+
+  /**
+   * The caller may raise or lower it (a crew maintainer or a platform engineer).
+   *
+   * @generated from field: bool can_change = 7;
+   */
+  canChange: boolean;
+
+  /**
+   * Who to ask: the crew's maintainers, as person IDs or "group:<name>".
+   *
+   * @generated from field: repeated string maintainers = 8;
+   */
+  maintainers: string[];
+
+  /**
+   * Its bots, highest spend first.
+   *
+   * @generated from field: repeated workbench.v1.BotSpend bots = 9;
+   */
+  bots: BotSpend[];
+
+  /**
+   * @generated from field: repeated workbench.v1.WaitingWork waiting = 10;
+   */
+  waiting: WaitingWork[];
+
+  /**
+   * The crew's per-maker monthly amount (0: none set), and what the caller
+   * spent on their own this month.
+   *
+   * @generated from field: int64 maker_budget_cents = 11;
+   */
+  makerBudgetCents: bigint;
+
+  /**
+   * @generated from field: int64 my_spent_cents_mtd = 12;
+   */
+  mySpentCentsMtd: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.CrewBudget.
+ * Use `create(CrewBudgetSchema)` to create a new message.
+ */
+export const CrewBudgetSchema: GenMessage<CrewBudget> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 13);
+
+/**
+ * @generated from message workbench.v1.GetCrewBudgetResponse
+ */
+export type GetCrewBudgetResponse = Message<"workbench.v1.GetCrewBudgetResponse"> & {
+  /**
+   * @generated from field: workbench.v1.CrewBudget budget = 1;
+   */
+  budget?: CrewBudget | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.GetCrewBudgetResponse.
+ * Use `create(GetCrewBudgetResponseSchema)` to create a new message.
+ */
+export const GetCrewBudgetResponseSchema: GenMessage<GetCrewBudgetResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 14);
+
+/**
+ * @generated from message workbench.v1.ChangeCrewBudgetRequest
+ */
+export type ChangeCrewBudgetRequest = Message<"workbench.v1.ChangeCrewBudgetRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+
+  /**
+   * The new monthly budget: above 0 and not the one now.
+   *
+   * @generated from field: int64 monthly_cents = 2;
+   */
+  monthlyCents: bigint;
+
+  /**
+   * Why: saved to Activity with the changer's name. Required.
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message workbench.v1.ChangeCrewBudgetRequest.
+ * Use `create(ChangeCrewBudgetRequestSchema)` to create a new message.
+ */
+export const ChangeCrewBudgetRequestSchema: GenMessage<ChangeCrewBudgetRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 15);
+
+/**
+ * @generated from message workbench.v1.ChangeCrewBudgetResponse
+ */
+export type ChangeCrewBudgetResponse = Message<"workbench.v1.ChangeCrewBudgetResponse"> & {
+  /**
+   * @generated from field: workbench.v1.CrewBudget budget = 1;
+   */
+  budget?: CrewBudget | undefined;
+
+  /**
+   * The change, for UndoCrewBudgetChange.
+   *
+   * @generated from field: int64 change_id = 2;
+   */
+  changeId: bigint;
+
+  /**
+   * Work items and tasks started again.
+   *
+   * @generated from field: int32 resumed = 3;
+   */
+  resumed: number;
+};
+
+/**
+ * Describes the message workbench.v1.ChangeCrewBudgetResponse.
+ * Use `create(ChangeCrewBudgetResponseSchema)` to create a new message.
+ */
+export const ChangeCrewBudgetResponseSchema: GenMessage<ChangeCrewBudgetResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 16);
+
+/**
+ * @generated from message workbench.v1.UndoCrewBudgetChangeRequest
+ */
+export type UndoCrewBudgetChangeRequest = Message<"workbench.v1.UndoCrewBudgetChangeRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: int64 change_id = 2;
+   */
+  changeId: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.UndoCrewBudgetChangeRequest.
+ * Use `create(UndoCrewBudgetChangeRequestSchema)` to create a new message.
+ */
+export const UndoCrewBudgetChangeRequestSchema: GenMessage<UndoCrewBudgetChangeRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 17);
+
+/**
+ * @generated from message workbench.v1.UndoCrewBudgetChangeResponse
+ */
+export type UndoCrewBudgetChangeResponse = Message<"workbench.v1.UndoCrewBudgetChangeResponse"> & {
+  /**
+   * @generated from field: workbench.v1.CrewBudget budget = 1;
+   */
+  budget?: CrewBudget | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.UndoCrewBudgetChangeResponse.
+ * Use `create(UndoCrewBudgetChangeResponseSchema)` to create a new message.
+ */
+export const UndoCrewBudgetChangeResponseSchema: GenMessage<UndoCrewBudgetChangeResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 18);
+
+/**
+ * @generated from message workbench.v1.ListUsageSessionsRequest
+ */
+export type ListUsageSessionsRequest = Message<"workbench.v1.ListUsageSessionsRequest"> & {
+  /**
+   * A crew's sessions; empty for the caller's own.
+   *
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+};
+
+/**
+ * Describes the message workbench.v1.ListUsageSessionsRequest.
+ * Use `create(ListUsageSessionsRequestSchema)` to create a new message.
+ */
+export const ListUsageSessionsRequestSchema: GenMessage<ListUsageSessionsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 19);
+
+/**
+ * @generated from message workbench.v1.UsageSession
+ */
+export type UsageSession = Message<"workbench.v1.UsageSession"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+
+  /**
+   * "bot" or "person".
+   *
+   * @generated from field: string actor_kind = 2;
+   */
+  actorKind: string;
+
+  /**
+   * @generated from field: string actor_id = 3;
+   */
+  actorId: string;
+
+  /**
+   * A bot's name, or the person's ID.
+   *
+   * @generated from field: string actor_name = 4;
+   */
+  actorName: string;
+
+  /**
+   * web, chat, mcp, wb, bot, webhook; "" when the gateway did not say.
+   *
+   * @generated from field: string surface = 5;
+   */
+  surface: string;
+
+  /**
+   * @generated from field: string app_id = 6;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: int64 cost_cents = 7;
+   */
+  costCents: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp last_at = 8;
+   */
+  lastAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.UsageSession.
+ * Use `create(UsageSessionSchema)` to create a new message.
+ */
+export const UsageSessionSchema: GenMessage<UsageSession> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 20);
+
+/**
+ * @generated from message workbench.v1.ListUsageSessionsResponse
+ */
+export type ListUsageSessionsResponse = Message<"workbench.v1.ListUsageSessionsResponse"> & {
+  /**
+   * Most recent first.
+   *
+   * @generated from field: repeated workbench.v1.UsageSession sessions = 1;
+   */
+  sessions: UsageSession[];
+};
+
+/**
+ * Describes the message workbench.v1.ListUsageSessionsResponse.
+ * Use `create(ListUsageSessionsResponseSchema)` to create a new message.
+ */
+export const ListUsageSessionsResponseSchema: GenMessage<ListUsageSessionsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_usage, 21);
+
+/**
  * @generated from enum workbench.v1.LimitSubject
  */
 export enum LimitSubject {
@@ -220,6 +685,32 @@ export enum LimitSubject {
    * @generated from enum value: LIMIT_SUBJECT_TEAM = 2;
    */
   TEAM = 2,
+
+  /**
+   * A crew is its own budget holder: its bots' spend, through the crew's
+   * model gateway key, counts against it (ADR 0007).
+   *
+   * @generated from enum value: LIMIT_SUBJECT_CREW = 3;
+   */
+  CREW = 3,
+
+  /**
+   * A bot's own monthly cap (P0.13), counted from the spend attributed to
+   * it. At its cap the bot starts nothing more; the rest of its crew still
+   * runs. Its crew's maintainers set it.
+   *
+   * @generated from enum value: LIMIT_SUBJECT_BOT = 4;
+   */
+  BOT = 4,
+
+  /**
+   * A crew's maker budget: the per-person monthly amount for its makers,
+   * keyed by the crew's ID (P0.12). The crew sets it; the screens only show
+   * it.
+   *
+   * @generated from enum value: LIMIT_SUBJECT_MAKER = 5;
+   */
+  MAKER = 5,
 }
 
 /**
@@ -265,7 +756,7 @@ export const UsageGroupBySchema: GenEnum<UsageGroupBy> = /*@__PURE__*/
   enumDesc(file_workbench_v1_usage, 1);
 
 /**
- * UsageService reports spend and holds per-person and per-team limits. Usage
+ * UsageService reports spend and holds per-person, per-team and per-crew limits. Usage
  * is metered at the model gateway, which sees every call whatever the runtime.
  *
  * @generated from service workbench.v1.UsageService
@@ -294,6 +785,63 @@ export const UsageService: GenService<{
     methodKind: "unary";
     input: typeof SetLimitRequestSchema;
     output: typeof SetLimitResponseSchema;
+  },
+  /**
+   * Each of a crew's bots with what it spent this month and its cap (P0.7).
+   * Members of the crew and platform engineers may read it.
+   *
+   * @generated from rpc workbench.v1.UsageService.ListBotSpend
+   */
+  listBotSpend: {
+    methodKind: "unary";
+    input: typeof ListBotSpendRequestSchema;
+    output: typeof ListBotSpendResponseSchema;
+  },
+  /**
+   * A crew's budget as the Usage screen shows it (P0.12): spend, its bots
+   * with their caps, what a spent budget holds, and the caller's maker
+   * budget in the crew. Members and platform engineers may read it.
+   *
+   * @generated from rpc workbench.v1.UsageService.GetCrewBudget
+   */
+  getCrewBudget: {
+    methodKind: "unary";
+    input: typeof GetCrewBudgetRequestSchema;
+    output: typeof GetCrewBudgetResponseSchema;
+  },
+  /**
+   * A crew maintainer raises or lowers the crew's budget, with a reason.
+   * A raise starts again the work the spent budget held; a cut below this
+   * month's spend pauses the crew's bots and new work at once.
+   *
+   * @generated from rpc workbench.v1.UsageService.ChangeCrewBudget
+   */
+  changeCrewBudget: {
+    methodKind: "unary";
+    input: typeof ChangeCrewBudgetRequestSchema;
+    output: typeof ChangeCrewBudgetResponseSchema;
+  },
+  /**
+   * Puts back the budget a change replaced, for the person who made it,
+   * shortly after, while nobody has changed the budget since.
+   *
+   * @generated from rpc workbench.v1.UsageService.UndoCrewBudgetChange
+   */
+  undoCrewBudgetChange: {
+    methodKind: "unary";
+    input: typeof UndoCrewBudgetChangeRequestSchema;
+    output: typeof UndoCrewBudgetChangeResponseSchema;
+  },
+  /**
+   * Gateway sessions that spent this month, with their surface: a crew's,
+   * or the caller's own when no crew is named.
+   *
+   * @generated from rpc workbench.v1.UsageService.ListUsageSessions
+   */
+  listUsageSessions: {
+    methodKind: "unary";
+    input: typeof ListUsageSessionsRequestSchema;
+    output: typeof ListUsageSessionsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_usage, 0);

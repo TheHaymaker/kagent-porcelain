@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
+import { Renamed } from "./layout/Renamed";
 import { AuthProvider, useAuth } from "./auth/AuthContext";
+import { StartingBanner } from "./layout/StartingBanner";
 import { AuthCallback, SignIn } from "./auth/SignIn";
 import { AppShell } from "./layout/AppShell";
 import { ToastProvider } from "./ui/Toast";
@@ -14,6 +16,20 @@ import { AuditPage } from "./pages/AuditPage";
 import { UsagePage } from "./pages/UsagePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { CrewsPage } from "./pages/crews/CrewsPage";
+import { CrewDetailPage } from "./pages/crews/CrewDetailPage";
+import { CrewSecretsPage } from "./pages/crews/CrewSecretsPage";
+import { FactorySetupPage } from "./pages/crews/FactorySetupPage";
+import { LessonsPage } from "./pages/LessonsPage";
+import { LibraryPage } from "./pages/library/LibraryPage";
+import { LibraryEntryPage } from "./pages/library/LibraryEntryPage";
+import { WorkPage } from "./pages/WorkPage";
+import { BotsPage } from "./pages/BotsPage";
+import { BotDetailPage } from "./pages/BotDetailPage";
+import { WorkItemsPage } from "./pages/WorkItemsPage";
+import { WorkItemDetailPage } from "./pages/WorkItemDetailPage";
+import { IntegrationsPage } from "./pages/integrations/IntegrationsPage";
+import { IntegrationDetailPage } from "./pages/integrations/IntegrationDetailPage";
 
 function Protected() {
   const { status } = useAuth();
@@ -27,13 +43,31 @@ function Protected() {
         <Route path="/c/:sessionId" element={<ConversationPage />} />
         <Route path="/approvals" element={<ApprovalsPage />} />
         <Route path="/approvals/:approvalId" element={<ApprovalsPage />} />
-        <Route path="/apps" element={<AppsPage />} />
-        <Route path="/apps/:appId" element={<AppDetailPage />} />
+        <Route path="/made" element={<AppsPage />} />
+        <Route path="/made/:appId" element={<AppDetailPage />} />
+        <Route path="/board" element={<WorkPage />} />
+        <Route path="/bots" element={<BotsPage />} />
+        <Route path="/bots/:botId" element={<BotDetailPage />} />
+        <Route path="/inbox" element={<WorkItemsPage />} />
+        <Route path="/inbox/:itemId" element={<WorkItemDetailPage />} />
+        <Route path="/integrations" element={<IntegrationsPage />} />
+        <Route path="/integrations/:integrationId" element={<IntegrationDetailPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/crews" element={<CrewsPage />} />
+        <Route path="/crews/:crewId" element={<CrewDetailPage />} />
+        <Route path="/crews/:crewId/secrets" element={<CrewSecretsPage />} />
+        <Route path="/crews/:crewId/factory" element={<FactorySetupPage />} />
+        <Route path="/lessons" element={<LessonsPage />} />
+        <Route path="/library" element={<LibraryPage />} />
+        <Route path="/library/:entryId" element={<LibraryEntryPage />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
+        {/* Renamed in P2.13 (decisions 6, 18): old links keep working. */}
+        <Route path="/apps/*" element={<Renamed from="/apps" to="/made" />} />
+        <Route path="/work/*" element={<Renamed from="/work" to="/board" />} />
+        <Route path="/work-items/*" element={<Renamed from="/work-items" to="/inbox" />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </AppShell>
@@ -44,6 +78,7 @@ export function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <StartingBanner />
         <AuthProvider>
           <Routes>
             <Route path="/auth/callback" element={<AuthCallback />} />

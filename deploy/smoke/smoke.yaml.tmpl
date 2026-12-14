@@ -49,6 +49,10 @@ kind: ModelConfig
 metadata:
   name: workbench-smoke
   namespace: ${NAMESPACE}
+  labels:
+    # A scripted model in the cluster: no provider, nothing to meter
+    # (up.sh features-check reads this label).
+    workbench.dev/metering: scripted
 spec:
   provider: OpenAI
   model: workbench-smoke

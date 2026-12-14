@@ -1,0 +1,123 @@
+{{- if .Values.ingest.enabled }}
+{{- $nodeSelector := .Values.ingest.nodeSelector | default .Values.web.nodeSelector }}
+{{- $tolerations := .Values.ingest.tolerations | default .Values.web.tolerations }}
+# Work-ingestion webhook receivers (ADR 0009), apart from the server so they
+# can run on the always-on node pool: a delivery made while the workload
+# pool is paused is authenticated, published to Pub/Sub and answered 202,
+# and the waker starts the pool for the server's consumer. This process
+# serves only /hooks/ingest/* and /healthz; the hooks listener's other
+# paths (push, usage) stay cluster-internal.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: workbench-ingest
+  {{- with .Values.ingest.serviceAccountAnnotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: workbench-ingest
+  labels:
+    app.kubernetes.io/name: workbench-ingest
+spec:
+  replicas: {{ .Values.ingest.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: workbench-ingest
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: workbench-ingest
+      annotations:
+        checksum/config: {{ toJson .Values.config.ingest | sha256sum }}
+    spec:
+      serviceAccountName: workbench-ingest
+      {{- with $nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: ingest
+          image: {{ required "ingest.image is required with ingest.enabled" .Values.ingest.image }}
+          args: ["--workbench-config=/etc/workbench/workbench.yaml", "--listen=:{{ .Values.ingest.port }}"]
+          {{- if .Values.web.waker.enabled }}
+          env:
+            # The waker's Service (web.yaml): start the paused pool after
+            # each publish, so the server comes up to consume it.
+            - name: WAKER_URL
+              value: http://workbench-waker.{{ .Release.Namespace }}.svc:{{ .Values.web.waker.port }}/activity
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.ingest.port }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 64Mi }
+          volumeMounts:
+            - name: config
+              mountPath: /etc/workbench
+              readOnly: true
+            # Only the receivers' secrets; never the server's.
+            - name: secrets
+              mountPath: /var/run/secrets/workbench-ingest
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: workbench-config
+        - name: secrets
+          secret:
+            secretName: {{ .Values.ingest.secretName }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: workbench-ingest
+  labels:
+    app.kubernetes.io/name: workbench-ingest
+  {{- if .Values.web.gke }}
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "workbench-ingest"}'
+  {{- end }}
+spec:
+  selector:
+    app.kubernetes.io/name: workbench-ingest
+  ports:
+    - name: http
+      port: {{ .Values.ingest.port }}
+      targetPort: http
+{{- if .Values.web.gke }}
+---
+# Health checks on /healthz, and the receivers' own Cloud Armor policy: the
+# sources' egress ranges, not the people's allowlist that guards the web app
+# (ADR 0005, ADR 0009).
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata:
+  name: workbench-ingest
+spec:
+  healthCheck:
+    type: HTTP
+    requestPath: /healthz
+    port: {{ .Values.ingest.port }}
+  {{- with .Values.ingest.gke.securityPolicy }}
+  securityPolicy:
+    name: {{ . }}
+  {{- end }}
+{{- end }}
+{{- end }}

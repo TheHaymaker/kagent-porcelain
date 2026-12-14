@@ -183,7 +183,8 @@ func assertPreviewOnly(t *testing.T, f *fakeGCP) {
 			}
 			continue
 		}
-		if !strings.HasPrefix(r.Path, "/v2/"+parent+"/") {
+		iapParent := "/v1/projects/" + previewProject + "/iap_web/cloud_run-" + region + "/services/"
+		if !strings.HasPrefix(r.Path, "/v2/"+parent+"/") && !strings.HasPrefix(r.Path, iapParent) {
 			t.Errorf("request outside preview project: %s %s", r.Method, r.Path)
 		}
 		if strings.Contains(r.Path+r.Query, prodProject) {
@@ -202,6 +203,7 @@ func TestToolsAndAnnotations(t *testing.T) {
 		"cloudrun_read_logs":              {ReadOnly: true, Destructive: false, Idempotent: true, OpenWorld: false},
 		"cloudrun_delete_preview_service": {ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false},
 		"cloudrun_set_iam_invoker":        {ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false},
+		"cloudrun_share_preview":          {ReadOnly: false, Destructive: true, Idempotent: true, OpenWorld: false},
 	}
 	if len(tools) != len(want) {
 		t.Fatalf("got %d tools, want %d", len(tools), len(want))
@@ -372,12 +374,17 @@ func TestReadLogs(t *testing.T) {
 		{"timestamp": "t1", "severity": "ERROR", "textPayload": strings.Repeat("x", 5000), "resource": map[string]any{"labels": map[string]any{"revision_name": "wb-preview-my-app-00001-aaa"}}},
 		{"timestamp": "t2", "severity": "INFO", "jsonPayload": map[string]any{"message": "hello"}},
 		{"timestamp": "t3", "httpRequest": map[string]any{"requestMethod": "GET", "requestUrl": "/", "status": 500, "latency": "0.1s"}},
+		{"timestamp": "t4", "severity": "ERROR", "jsonPayload": map[string]any{"message": "unhandled error",
+			"stack_trace": strings.Repeat("  frame\n", 400) + "google.api_core.exceptions.PermissionDenied: 403 Missing or insufficient permissions."}},
 	}
 	var out ReadLogsOut
 	mcpxtest.MustOK(t, cs, "cloudrun_read_logs", map[string]any{
-		"service": "my-app", "since_minutes": 30, "min_severity": "warning", "contains": `x" OR resource.labels.service_name="other`, "limit": 3,
+		"service": "my-app", "since_minutes": 30, "min_severity": "warning", "contains": `x" OR resource.labels.service_name="other`, "limit": 4,
 	}, &out)
-	if len(out.Entries) != 3 || !out.Truncated || len(out.Entries[0].Message) > MaxLogEntryBytes+20 || out.Entries[1].Message != "hello" || !strings.Contains(out.Entries[2].Message, "-> 500") {
+	if len(out.Entries) != 4 || !strings.HasPrefix(out.Entries[3].Message, "unhandled error\n…") || !strings.HasSuffix(out.Entries[3].Message, "insufficient permissions.") {
+		t.Fatalf("the traceback's end should follow the message: %+v", out.Entries)
+	}
+	if !out.Truncated || len(out.Entries[0].Message) > MaxLogEntryBytes+20 || out.Entries[1].Message != "hello" || !strings.Contains(out.Entries[2].Message, "-> 500") {
 		t.Fatalf("unexpected %+v", out)
 	}
 	r, _ := f.find(http.MethodPost, "/v2/entries:list")
@@ -388,7 +395,7 @@ func TestReadLogs(t *testing.T) {
 			t.Errorf("filter lacks %s: %s", want, filter)
 		}
 	}
-	if r.Body["pageSize"] != float64(3) {
+	if r.Body["pageSize"] != float64(4) {
 		t.Errorf("pageSize %v", r.Body["pageSize"])
 	}
 	mcpxtest.MustErr(t, cs, "cloudrun_read_logs", map[string]any{"service": "my-app", "min_severity": "LOUD"}, "min_severity")
@@ -465,4 +472,73 @@ func TestPublicInvokerWhenAllowed(t *testing.T) {
 	if !out.Changed {
 		t.Fatal("expected change")
 	}
+}
+
+func iapOn(c *Config) { c.IAP = true; c.IAPBaseURL = c.RunBaseURL }
+
+func TestDeployWithIAPGivesViewersAccess(t *testing.T) {
+	f, cs := setup(t, iapOn)
+	var out DeployOut
+	mcpxtest.MustOK(t, cs, "cloudrun_deploy_preview", map[string]any{
+		"service": "my-app", "image": imagePrefix + "my-app@sha256:" + strings.Repeat("a", 64),
+		"viewers": []string{"user:alice@example.com"},
+	}, &out)
+	if len(out.Viewers) != 1 {
+		t.Fatalf("viewers not granted: %+v", out)
+	}
+	patch, _ := f.find(http.MethodPatch, "/v2/projects/"+previewProject+"/locations/"+region+"/services/wb-preview-my-app")
+	if patch.Body["iapEnabled"] != true {
+		t.Fatalf("IAP not enabled on deploy: %+v", patch.Body)
+	}
+	set, _ := f.find(http.MethodPost, "/v1/projects/"+previewProject+"/iap_web/cloud_run-"+region+"/services/wb-preview-my-app:setIamPolicy")
+	b, _ := json.Marshal(set.Body)
+	if !strings.Contains(string(b), "roles/iap.httpsResourceAccessor") || !strings.Contains(string(b), "user:alice@example.com") {
+		t.Fatalf("IAP policy %s", b)
+	}
+}
+
+func TestDeployLetsTheVerifierThroughIAP(t *testing.T) {
+	verifier := "wb-verifier@wb-platform.iam.gserviceaccount.com"
+	f, cs := setup(t, iapOn, func(c *Config) { c.VerifierServiceAccount = verifier })
+	var out DeployOut
+	mcpxtest.MustOK(t, cs, "cloudrun_deploy_preview", map[string]any{
+		"service": "my-app", "image": imagePrefix + "my-app@sha256:" + strings.Repeat("a", 64),
+	}, &out)
+	if len(out.Viewers) != 1 || out.Viewers[0] != "serviceAccount:"+verifier {
+		t.Fatalf("verifier not granted: %+v", out)
+	}
+	set, _ := f.find(http.MethodPost, "/v1/projects/"+previewProject+"/iap_web/cloud_run-"+region+"/services/wb-preview-my-app:setIamPolicy")
+	if b, _ := json.Marshal(set.Body); !strings.Contains(string(b), "serviceAccount:"+verifier) {
+		t.Fatalf("IAP policy %s", b)
+	}
+	// Its access can be removed and given back, but no other service account's.
+	mcpxtest.MustOK(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "serviceAccount:" + verifier, "action": "remove"}, nil)
+	mcpxtest.MustErr(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "serviceAccount:other@wb-platform.iam.gserviceaccount.com"}, "member")
+}
+
+func TestVerifierServiceAccountValidated(t *testing.T) {
+	c := Config{PreviewProject: previewProject, Region: region, ImagePrefix: imagePrefix, VerifierServiceAccount: "user:alice@example.com"}
+	if c.Validate() == nil {
+		t.Fatal("expected an error for a non-service-account verifier")
+	}
+}
+
+func TestSharePreview(t *testing.T) {
+	_, cs := setup(t, iapOn)
+	var out ShareOut
+	mcpxtest.MustOK(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "group:team@example.com"}, &out)
+	if !out.Changed || len(out.Members) != 1 {
+		t.Fatalf("%+v", out)
+	}
+	for _, m := range []string{"allUsers", "allAuthenticatedUsers", "serviceAccount:x@" + previewProject + ".iam.gserviceaccount.com", "user:mallory@evil.test"} {
+		mcpxtest.MustErr(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": m}, "member")
+	}
+}
+
+func TestViewersNeedIAP(t *testing.T) {
+	_, cs := setup(t)
+	mcpxtest.MustErr(t, cs, "cloudrun_deploy_preview", map[string]any{
+		"service": "my-app", "image": imagePrefix + "my-app@sha256:" + strings.Repeat("a", 64), "viewers": []string{"user:alice@example.com"},
+	}, "IAP")
+	mcpxtest.MustErr(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "user:alice@example.com"}, "IAP")
 }

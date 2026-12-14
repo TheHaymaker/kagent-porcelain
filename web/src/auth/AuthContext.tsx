@@ -149,6 +149,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+/** A fixed signed-in person, for tests of screens that read roles. */
+export function StaticAuthProvider({ me, children }: { me: GetMeResponse; children: ReactNode }) {
+  const value = useMemo<AuthValue>(
+    () => ({ status: "signed-in", me, signIn: async () => {}, signOut: async () => {}, completeSignIn: async () => "/" }),
+    [me],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
 export function useAuth(): AuthValue {
   const value = useContext(AuthContext);
   if (!value) throw new Error("useAuth outside AuthProvider");

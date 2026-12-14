@@ -7,14 +7,15 @@ Creates, if missing, a private top-level group with two private subgroups:
 
     <group>/apps        the builder creates one project per app here
     <group>/templates   one project per scaffold in ../../scaffolds
+    <group>/crews-gitops  crews' GitOps paths, where Library installs land
 
 and publishes every git-tracked file of each scaffold to its template project
 in a single commit on main. A template that already has commits is left alone
 unless --republish is given, in which case its files are replaced in one new
 commit. Idempotent. The token is read from the environment and never printed.
 
-Prints the three paths the GitLab tool server needs, as shell assignments, on
-the last lines of output.
+Prints the paths the GitLab tool server and the Library need, as shell
+assignments, on the last lines of output.
 """
 
 import argparse
@@ -93,15 +94,18 @@ def tracked_files(scaffold):
     return [p.decode()[len(prefix):] for p in out.split(b"\0") if p]
 
 
-def publish(gl, templates, scaffold, republish):
-    path = f"{templates['full_path']}/{scaffold}"
+def publish(gl, templates, scaffold, republish, name=None, description=None):
+    """Publishes a scaffold's files to <group>/<name> (name defaults to the
+    scaffold's), creating the project if missing. Returns the project."""
+    name = name or scaffold
+    path = f"{templates['full_path']}/{name}"
     code, proj = gl.get(f"/projects/{enc(path)}")
     if code != 200:
         code, proj = gl.call("POST", "/projects", {
-            "name": scaffold, "path": scaffold, "namespace_id": templates["id"],
+            "name": name, "path": name, "namespace_id": templates["id"],
             "visibility": "private", "initialize_with_readme": False,
             "default_branch": "main",
-            "description": f"Workbench scaffold template ({scaffold}); published from kagent-porcelain/scaffolds",
+            "description": description or f"Workbench scaffold template ({scaffold}); published from kagent-porcelain/scaffolds",
         })
         if code not in (200, 201):
             die(f"cannot create project {path}: HTTP {code} {proj}")
@@ -110,7 +114,7 @@ def publish(gl, templates, scaffold, republish):
     has_commits = code == 200 and bool(branches)
     if has_commits and not republish:
         print(f"  {path} already has commits; left alone (use --republish to replace)")
-        return
+        return proj
 
     files = tracked_files(scaffold)
     actions = []
@@ -134,6 +138,27 @@ def publish(gl, templates, scaffold, republish):
     if code not in (200, 201):
         die(f"cannot commit to {path}: HTTP {code} {commit}")
     print(f"  published {len(files)} files to {path} ({commit['short_id']})")
+    return proj
+
+
+def ensure_gitops(gl, top):
+    """The crews' GitOps project (ADR 0012): installing a Library entry opens
+    a merge request that adds it under crews/<crew>/ here. It starts with a
+    README so merge requests have a main branch to target."""
+    path = f"{top['full_path']}/crews-gitops"
+    code, proj = gl.get(f"/projects/{enc(path)}")
+    if code == 200:
+        print(f"  project {path} exists")
+        return proj
+    code, proj = gl.call("POST", "/projects", {
+        "name": "crews-gitops", "path": "crews-gitops", "namespace_id": top["id"],
+        "visibility": "private", "initialize_with_readme": True, "default_branch": "main",
+        "description": "Workbench crews' GitOps paths (crews/<crew>/): Library installs arrive as merge requests",
+    })
+    if code not in (200, 201):
+        die(f"cannot create project {path}: HTTP {code} {proj}")
+    print(f"  created project {path}")
+    return proj
 
 
 def main():
@@ -157,8 +182,11 @@ def main():
     for s in scaffolds:
         publish(gl, templates, s, args.republish)
 
+    gitops = ensure_gitops(gl, top)
+
     print(f"GITLAB_ALLOWED_GROUP={apps['full_path']}")
     print(f"GITLAB_TEMPLATE_GROUP={templates['full_path']}")
+    print(f"GITLAB_GITOPS_PROJECT={gitops['path_with_namespace']}")
 
 
 if __name__ == "__main__":

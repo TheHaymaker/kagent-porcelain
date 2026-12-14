@@ -3,10 +3,13 @@ import { createRoot } from "react-dom/client";
 import { loadConfig } from "./config";
 import { setApiBaseUrl, setApiTransport } from "./api/transport";
 import { App } from "./App";
+import { applyTheme, readTheme } from "./lib/theme";
+import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 
 async function boot() {
+  applyTheme(readTheme());
   const root = createRoot(document.getElementById("root")!);
   try {
     const cfg = await loadConfig();
@@ -15,6 +18,9 @@ async function boot() {
       // Fixtures are served under the real transport chain, so mock and live
       // share every code path above the wire.
       const { createMockTransport } = await import("./mock/transport");
+      const { mockWorld } = await import("./mock/world");
+      const { applyPersona, readPersona } = await import("./mock/persona");
+      applyPersona(mockWorld(), readPersona(window.location.search, window.sessionStorage));
       setApiTransport(createMockTransport());
     }
     root.render(

@@ -1,0 +1,72 @@
+/* The fleet graph canvas (P5.11). Kept beside the component, on the design tokens. */
+.fleet-canvas {
+  height: 420px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-low);
+  overflow: hidden;
+}
+
+.fleet-node {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 200px;
+  height: 64px;
+  box-sizing: border-box;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-left-width: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+.fleet-node-link { cursor: pointer; }
+.fleet-node-link:hover { border-color: var(--accent); }
+.fleet-node-kind {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fleet-node-label {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fleet-node-sub {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  color: var(--text-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fleet-node-source { border-left-color: var(--info); }
+.fleet-node-rule { border-left-color: var(--warning); }
+.fleet-node-bot { border-left-color: var(--accent); }
+.fleet-node-tool { border-left-color: var(--text-subtle); }
+.fleet-node-output { border-left-color: var(--success); }
+.fleet-node-crew { border-left-color: var(--text-muted); }
+
+.fleet-node-highlighted {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.fleet-edge-tool_grant .react-flow__edge-path,
+.fleet-edge-depends_on .react-flow__edge-path { stroke-dasharray: 4 4; }
+.fleet-edge-highlighted .react-flow__edge-path { stroke: var(--accent); stroke-width: 2.5; }
+.fleet-canvas .react-flow__edge-text { font-size: var(--text-2xs); fill: var(--text-muted); }
+.fleet-canvas .react-flow__handle { opacity: 0; }

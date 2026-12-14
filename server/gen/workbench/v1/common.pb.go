@@ -179,6 +179,108 @@ func (x *PageResponse) GetNextPageToken() string {
 	return ""
 }
 
+// CreateOffer is a crew or bot that a routing rule, a handoff or an
+// integration names but Workbench does not have, which pressing Create
+// (CrewService.CreateMissing) makes from the standard templates (P1.24).
+// Nothing is created until someone presses it.
+type CreateOffer struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The crew: its slug when it is missing (new_crew), else its ID.
+	Crew string `protobuf:"bytes,1,opt,name=crew,proto3" json:"crew,omitempty"`
+	// The bot the rule names.
+	Bot string `protobuf:"bytes,2,opt,name=bot,proto3" json:"bot,omitempty"`
+	// What names them, such as "rule failed-pipelines".
+	Rule string `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
+	// True when Create makes the crew too.
+	NewCrew bool `protobuf:"varint,4,opt,name=new_crew,json=newCrew,proto3" json:"new_crew,omitempty"`
+	// The bots Create would make, in order.
+	Bots []string `protobuf:"bytes,5,rep,name=bots,proto3" json:"bots,omitempty"`
+	// Whether the caller may press Create; why_not says why not.
+	CanCreate     bool   `protobuf:"varint,6,opt,name=can_create,json=canCreate,proto3" json:"can_create,omitempty"`
+	WhyNot        string `protobuf:"bytes,7,opt,name=why_not,json=whyNot,proto3" json:"why_not,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateOffer) Reset() {
+	*x = CreateOffer{}
+	mi := &file_workbench_v1_common_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateOffer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateOffer) ProtoMessage() {}
+
+func (x *CreateOffer) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_common_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateOffer.ProtoReflect.Descriptor instead.
+func (*CreateOffer) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_common_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *CreateOffer) GetCrew() string {
+	if x != nil {
+		return x.Crew
+	}
+	return ""
+}
+
+func (x *CreateOffer) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+func (x *CreateOffer) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *CreateOffer) GetNewCrew() bool {
+	if x != nil {
+		return x.NewCrew
+	}
+	return false
+}
+
+func (x *CreateOffer) GetBots() []string {
+	if x != nil {
+		return x.Bots
+	}
+	return nil
+}
+
+func (x *CreateOffer) GetCanCreate() bool {
+	if x != nil {
+		return x.CanCreate
+	}
+	return false
+}
+
+func (x *CreateOffer) GetWhyNot() string {
+	if x != nil {
+		return x.WhyNot
+	}
+	return ""
+}
+
 var File_workbench_v1_common_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_common_proto_rawDesc = "" +
@@ -193,7 +295,16 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tR\tpageToken\"6\n" +
 	"\fPageResponse\x12&\n" +
-	"\x0fnext_page_token\x18\x01 \x01(\tR\rnextPageTokenBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x0fnext_page_token\x18\x01 \x01(\tR\rnextPageToken\"\xae\x01\n" +
+	"\vCreateOffer\x12\x12\n" +
+	"\x04crew\x18\x01 \x01(\tR\x04crew\x12\x10\n" +
+	"\x03bot\x18\x02 \x01(\tR\x03bot\x12\x12\n" +
+	"\x04rule\x18\x03 \x01(\tR\x04rule\x12\x19\n" +
+	"\bnew_crew\x18\x04 \x01(\bR\anewCrew\x12\x12\n" +
+	"\x04bots\x18\x05 \x03(\tR\x04bots\x12\x1d\n" +
+	"\n" +
+	"can_create\x18\x06 \x01(\bR\tcanCreate\x12\x17\n" +
+	"\awhy_not\x18\a \x01(\tR\x06whyNotBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_common_proto_rawDescOnce sync.Once
@@ -207,11 +318,12 @@ func file_workbench_v1_common_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_common_proto_rawDescData
 }
 
-var file_workbench_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_workbench_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_workbench_v1_common_proto_goTypes = []any{
 	(*Person)(nil),       // 0: workbench.v1.Person
 	(*PageRequest)(nil),  // 1: workbench.v1.PageRequest
 	(*PageResponse)(nil), // 2: workbench.v1.PageResponse
+	(*CreateOffer)(nil),  // 3: workbench.v1.CreateOffer
 }
 var file_workbench_v1_common_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -232,7 +344,7 @@ func file_workbench_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_common_proto_rawDesc), len(file_workbench_v1_common_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1,0 +1,63 @@
+# The Workbench Designer (P2.16, ADR 0021) on Gemini, for the GKE test
+# cluster. Rendered by deploy/gcp/up.sh (apply_designer): ${NAMESPACE}.
+#
+# Reviews an app's screens and comments on them: it walks the test version
+# in browser-mcp and reads the app's styles and templates in GitLab. It
+# makes no images and no Figma files, and changes nothing (Brett, 13 Dec
+# 2026). The Concierge hands "how does my app look?" to it as a Shared
+# subagent, so its review appears in the person's chat; it is also its own
+# Agent, for a goal's review task. Default harness, workbench-gemini
+# through the gateway. Its prompt ends with the designing-screens and
+# explaining-in-plain-words skills, appended by up.sh until default-harness
+# agents can bind the skills plugin (P2.26).
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-designer
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Reviews an app's screens (words, forms, flow, and its styles in the
+    code) and says what would make them clearer. Changes nothing.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-designer-prompt
+    key: designer.md
+  tools:
+    # The browser, without browser_take_screenshot: the default harness
+    # passes a tool's images to the model as a placeholder line, so a
+    # screenshot would only cost tokens. Test versions only, as wb-verifier.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: browser-mcp}
+        tools:
+          - browser_open_page
+          - browser_read_text
+          - browser_click_element
+          - browser_fill_field
+          - browser_wait_for
+          - browser_close_session
+    # Read only: PLAN.md, the stylesheet and templates. The default harness
+    # enforces this list, so the Designer cannot commit.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - workbench_get_app
+          - work_report
+          - memory_recall
+          - lesson_propose
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-designer
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-designer}
+  harnessRef: {name: kagent-default}

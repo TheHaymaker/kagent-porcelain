@@ -25,9 +25,11 @@ func (r *Redactor) AddSource(f func() []string) {
 }
 
 var tokenPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`glpat-[A-Za-z0-9_\-]{10,}`),                      // GitLab PAT
-	regexp.MustCompile(`gl(?:dt|oas|rt|cbt|ptt|ft)-[A-Za-z0-9_\-]{10,}`), // other GitLab tokens
-	regexp.MustCompile(`ya29\.[A-Za-z0-9_\-\.]{10,}`),                    // Google OAuth access token
+	regexp.MustCompile(`glpat-[A-Za-z0-9_\-]{10,}`),                                        // GitLab PAT
+	regexp.MustCompile(`gl(?:dt|oas|rt|cbt|ptt|ft)-[A-Za-z0-9_\-]{10,}`),                   // other GitLab tokens
+	regexp.MustCompile(`ya29\.[A-Za-z0-9_\-\.]{10,}`),                                      // Google OAuth access token
+	regexp.MustCompile(`ATATT[A-Za-z0-9_\-=]{20,}`),                                        // Atlassian API token
+	regexp.MustCompile(`eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}`), // JWT, e.g. a Google ID token
 	regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9_\-\.=+/]{8,}`),
 	regexp.MustCompile(`(?i)(private-token[:=]\s*)[^\s"',]+`),
 }

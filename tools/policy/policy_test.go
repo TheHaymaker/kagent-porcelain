@@ -9,9 +9,11 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/artifactregistry"
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/bigquery"
+	"github.com/thehaymaker/kagent-porcelain/tools/internal/browser"
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/build"
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/cloudrun"
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/gitlab"
+	"github.com/thehaymaker/kagent-porcelain/tools/internal/jira"
 	"github.com/thehaymaker/kagent-porcelain/tools/internal/mcpx"
 	"github.com/thehaymaker/kagent-porcelain/tools/policy"
 )
@@ -48,6 +50,18 @@ func servers(t *testing.T) map[string]*mcpx.Server {
 	_ = bqc.Validate()
 	bigquery.Register(s, bigquery.NewClient(bqc, nil))
 	out["bigquery-mcp"] = s
+	s = mk("jira-mcp")
+	jc := jira.Config{BaseURL: "https://jira.example.com", AllowedProjects: []string{"OPS"}, TokenFile: "t", User: "bot@example.com"}
+	if err := jc.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	jira.Register(s, jira.NewClient(jc, nil, nil))
+	out["jira-mcp"] = s
+	s = mk("browser-mcp")
+	bm := browser.NewManager(browser.Config{})
+	t.Cleanup(bm.Close)
+	browser.Register(s, bm)
+	out["browser-mcp"] = s
 	return out
 }
 
@@ -86,12 +100,19 @@ func TestClassify(t *testing.T) {
 		{"bigquery_delete_table", nil, []policy.Class{policy.DataDeletion}},
 		{"cloudrun_delete_preview_service", nil, []policy.Class{policy.DataDeletion}},
 		{"cloudrun_set_iam_invoker", nil, []policy.Class{policy.IAMChange}},
+		{"cloudrun_share_preview", nil, []policy.Class{policy.IAMChange}},
 		{"bigquery_create_dataset", nil, []policy.Class{policy.NewSpend}},
 		{"cloudrun_deploy_preview", map[string]any{"allow_create": true}, []policy.Class{policy.NewSpend}},
 		{"cloudrun_deploy_preview", map[string]any{"image": "x"}, nil},
 		{"cloudrun_deploy_preview", nil, []policy.Class{policy.NewSpend}},
 		{"bigquery_run_query", nil, nil},
 		{"gitlab_commit_files", nil, nil},
+		{"jira_transition_issue", nil, []policy.Class{policy.WorkflowChange}},
+		{"jira_update_fields", nil, []policy.Class{policy.WorkflowChange}},
+		{"jira_update_fields", map[string]any{"assignee": "acc-1"}, []policy.Class{policy.WorkflowChange}},
+		{"jira_update_fields", map[string]any{"add_labels": []any{"x"}}, nil},
+		{"jira_add_comment", nil, nil},
+		{"browser_open_page", nil, nil},
 	}
 	for _, c := range cases {
 		if got := policy.Classify(c.tool, c.args); !slices.Equal(got, c.want) {

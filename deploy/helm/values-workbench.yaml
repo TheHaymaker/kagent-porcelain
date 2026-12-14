@@ -29,6 +29,13 @@ controller:
     - name: workbench-secrets
       secret:
         secretName: workbench-secrets
+    # The work-ingestion receivers' secrets (ADR 0009). The server reads the
+    # same ingest configuration as the always-on receivers, so it mounts
+    # them at the same path.
+    - name: workbench-ingest
+      secret:
+        secretName: workbench-ingest
+        optional: true
   volumeMounts:
     - name: workbench-config
       mountPath: /etc/workbench
@@ -36,12 +43,22 @@ controller:
     - name: workbench-secrets
       mountPath: /var/run/secrets/workbench
       readOnly: true
+    - name: workbench-ingest
+      mountPath: /var/run/secrets/workbench-ingest
+      readOnly: true
   envFrom:
     - secretRef:
         name: workbench-smtp
         optional: true
 
 config:
+  # kagent deletes a conversation a week after its last turn by default.
+  # Workbench links to conversations for good (an app's "Open the
+  # conversation", work items, approvals, the audit log), so it keeps them:
+  # 0s turns idle expiry off. Set a duration to expire them anyway; links to
+  # expired conversations then say so instead of opening.
+  sessions:
+    idleTtl: 0s
   server:
     auth:
       # Ignored: Workbench supplies its own authenticator through the library

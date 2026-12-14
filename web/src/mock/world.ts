@@ -2,7 +2,7 @@
  * The fixture world mock mode serves: people, conversations, apps, approvals,
  * audit, notifications, usage. Mutable, so actions in the app have effects.
  */
-import { create, type JsonObject } from "@bufbuild/protobuf";
+import { create, type JsonObject, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Role, TaskState, MessageSchema } from "@/gen/a2a_pb";
 import { RuntimeState } from "@/gen/kagent/api/v1/runtime_pb";
@@ -10,7 +10,7 @@ import { CheckpointState, type Checkpoint } from "@/gen/kagent/api/v1/checkpoint
 import type { Session, SessionShare } from "@/gen/kagent/api/v1/sessions_pb";
 import type { ScheduledRun } from "@/gen/kagent/api/v1/scheduled_runs_pb";
 import { ActionKind, ApprovalState, RememberScope, type Approval, type RememberedAnswer } from "@/gen/workbench/v1/approvals_pb";
-import { AppStatus, EnvironmentName, type App, type Deployment } from "@/gen/workbench/v1/apps_pb";
+import { AppOrigin, AppRoutingSchema, AppStatus, EnvironmentName, type App, type Deployment } from "@/gen/workbench/v1/apps_pb";
 import type { AuditEvent } from "@/gen/workbench/v1/audit_pb";
 import type { Person } from "@/gen/workbench/v1/common_pb";
 import { Channel, NotificationKind, type Notification, type Preference } from "@/gen/workbench/v1/notifications_pb";
@@ -20,6 +20,7 @@ import type { Limit } from "@/gen/workbench/v1/usage_pb";
 import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { a2uiPart, agentMessage, MockTask, nextPosition, textPart, uuid } from "./runtime";
+import { OpsWorld } from "./ops";
 
 export const AGENT = "workbench/builder";
 
@@ -30,7 +31,7 @@ export const ME = person("u-ava", "Ava Chen", "ava.chen@example.com");
 export const SAM = person("u-sam", "Sam Ortiz", "sam.ortiz@example.com");
 export const DANA = person("u-dana", "Dana Lee", "dana.lee@example.com");
 
-const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
+export const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
 export const now = (): Timestamp => timestampFromDate(new Date());
 
 export interface StoredSurface {
@@ -47,6 +48,8 @@ export class World {
   pace = 1;
   me = ME;
   groups = ["finance-team", "finance-leads"];
+  /** What GetMe answers; the mock persona (?as=platform) widens it. */
+  roles: WbRole[] = [...ROLES_ME];
   sessions = new Map<string, Session>();
   tasks = new Map<string, MockTask>();
   /** Task ids per session, in order. */
@@ -58,15 +61,20 @@ export class World {
   approvals = new Map<string, Approval>();
   remembered: RememberedAnswer[] = [];
   apps = new Map<string, App>();
+  /** A linked app's routing file as last read (P5.16), by app id. */
+  appRouting = new Map<string, MessageInitShape<typeof AppRoutingSchema>>();
   deployments: Deployment[] = [];
   audit: AuditEvent[] = [];
   notifications: Notification[] = [];
   preferences: Preference[] = [];
   identities: LinkedIdentity[] = [];
   limits: Limit[] = [];
+  /** Crews, bots, work items and the work ledger. */
+  ops: OpsWorld;
 
   constructor() {
     seed(this);
+    this.ops = new OpsWorld(this);
   }
 
   addSession(name: string, minutesAgo = 0, creator = ME.id): Session {
@@ -136,6 +144,8 @@ export class World {
       approvalId: "",
       summary,
       surface: "web",
+      prevHash: "",
+      hash: "",
       ...extra,
     });
   }
@@ -187,6 +197,7 @@ export function makeApproval(init: Partial<Approval> & { id: string }): Approval
     requesterMayDecide: true,
     reason: "",
     callerMayDecide: false,
+    callerMayReverse: false,
     appId: "",
     createdAt: now(),
     ...init,
@@ -212,12 +223,18 @@ export function makeApp(init: Partial<App> & { id: string; name: string }): App 
     createdAt: ago(60 * 24 * 10),
     updatedAt: ago(60),
     pendingApprovalId: "",
+    origin: AppOrigin.BUILT,
+    crewId: "",
+    crewName: "",
+    workItemCount: 0,
+    canManage: true,
+    latestHandoff: undefined,
     ...init,
   };
 }
 
 /** A finished turn: the user's words, the agent's reply, and optionally a surface. */
-function seedTurn(world: World, sessionId: string, user: string, reply: string, a2ui?: JsonObject[]): MockTask {
+export function seedTurn(world: World, sessionId: string, user: string, reply: string, a2ui?: JsonObject[]): MockTask {
   const task = world.newTask(sessionId);
   task.addHistory(
     create(MessageSchema, {
@@ -438,6 +455,8 @@ function seed(world: World): void {
     approvalId: "",
     summary,
     surface: "web",
+    prevHash: "",
+    hash: "",
     ...extra,
   });
   world.audit.push(
@@ -498,8 +517,8 @@ function seed(world: World): void {
   });
 
   world.limits.push(
-    { $typeName: "workbench.v1.Limit", subject: LimitSubject.PERSON, subjectId: ME.id, monthlyCents: 5000n, spentCentsMtd: 2312n },
-    { $typeName: "workbench.v1.Limit", subject: LimitSubject.TEAM, subjectId: "finance-team", monthlyCents: 50000n, spentCentsMtd: 18744n },
+    { $typeName: "workbench.v1.Limit", subject: LimitSubject.PERSON, subjectId: ME.id, monthlyCents: 5000n, spentCentsMtd: 2312n, subjectName: ME.displayName },
+    { $typeName: "workbench.v1.Limit", subject: LimitSubject.TEAM, subjectId: "finance-team", monthlyCents: 50000n, spentCentsMtd: 18744n, subjectName: "finance-team" },
   );
 
   world.schedules.push({

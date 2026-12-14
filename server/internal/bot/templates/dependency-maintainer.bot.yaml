@@ -1,0 +1,42 @@
+# Workbench bot record for the dependency maintainer (ADR 0006's Maintainer).
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: dependency-maintainer
+  displayName: Dependency maintainer
+spec:
+  goal: >-
+    Keep live apps and the golden-path templates on supported, patched
+    dependencies: weekly, report each app's outdated and vulnerable
+    packages and the upgrades you suggest. On apps makers own you report
+    only: no branch, no merge request. Never merge or deploy.
+  agent: crew-pilot/dependency-maintainer
+  schedules:
+    - name: weekly
+      cron: "17 6 * * 1"
+      timeZone: Europe/London
+      prompt: >-
+        Weekly dependency run. Scope: every live app in the catalogue and the
+        templates in the templates group. Report per app; open no branch and
+        no merge request.
+  milestones:
+    - {id: weekly-run, title: Weekly run completed}
+    - {id: no-critical, title: No live app with a known critical advisory}
+  memoryScope: crew
+  # Report-only on makers' apps (P1.22): the lowest dial and GitLab read
+  # tools only, so it cannot open a branch or a merge request. A factory
+  # crew's own maintainer is a second bot at draft, for the crew's linked
+  # repositories (the factory preset in agents/crews/defaults.yaml).
+  autonomy: suggest
+  toolGrants:
+    - server: workbench-api
+      tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show, workbench_reply_to_work_item]
+    - server: gitlab-mcp
+      tools:
+        - gitlab_get_project
+        - gitlab_list_files
+        - gitlab_get_file
+        - gitlab_list_branches
+        - gitlab_list_merge_requests
+    - server: build-mcp
+      tools: [build_run_checks, build_get_status]

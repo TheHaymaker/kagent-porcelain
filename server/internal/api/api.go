@@ -19,11 +19,23 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/botlib"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 )
@@ -33,15 +45,36 @@ type LinkVerifier interface {
 	VerifyLinkToken(ctx context.Context, raw string) (issuer, subject, hint string, err error)
 }
 
+// BotModels lists the chat models the model gateway serves. crew.LiteLLM
+// implements it.
+type BotModels interface {
+	ChatModels(ctx context.Context) ([]string, error)
+}
+
 // Server implements every Workbench service.
 type Server struct {
 	wb.UnimplementedIdentityServiceServer
 	wb.UnimplementedApprovalServiceServer
+	wb.UnimplementedSettingsServiceServer
 	wb.UnimplementedAppServiceServer
 	wb.UnimplementedAuditServiceServer
 	wb.UnimplementedNotificationServiceServer
 	wb.UnimplementedUsageServiceServer
 	wb.UnimplementedComponentServiceServer
+	wb.UnimplementedCrewServiceServer
+	wb.UnimplementedWorkServiceServer
+	wb.UnimplementedWorkItemServiceServer
+	wb.UnimplementedLibraryServiceServer
+	wb.UnimplementedLessonServiceServer
+	wb.UnimplementedBotServiceServer
+	wb.UnimplementedIntegrationServiceServer
+	wb.UnimplementedScheduleServiceServer
+	wb.UnimplementedReadinessServiceServer
+	wb.UnimplementedPreferenceServiceServer
+	wb.UnimplementedSearchServiceServer
+	wb.UnimplementedFleetGraphServiceServer
+	wb.UnimplementedEvidenceServiceServer
+	wb.UnimplementedCrewSecretServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -53,6 +86,53 @@ type Server struct {
 	Kagent     kagent.Client
 	Audit      audit.Recorder
 	Policy     policy.Policy
+	// Crews is nil when crews are not wired; CrewService then answers Unimplemented.
+	Crews *crew.Service
+	// Work is the conductor behind WorkService (ADR 0008).
+	Work *ledger.Conductor
+	// Ingest replays work items; nil when ingestion is off.
+	Ingest *ingest.Consumer
+	// WorkCrews widens work item visibility to crew members; optional.
+	WorkCrews CrewMemberships
+	// Library is the definitions registry (ADR 0012); nil leaves
+	// LibraryService unimplemented.
+	Library *library.Service
+	// Lessons is the learning loop (requirement 37).
+	Lessons *lesson.Service
+	Bots    *bot.Service
+	// Models lists the model gateway's chat models for a bot's model
+	// field; nil when no gateway is configured.
+	Models BotModels
+	// DefaultBotModel is the model a bot with no model of its own runs on
+	// (crews.liteLLM.agentModel).
+	DefaultBotModel string
+	// BotModelList is the organisation's model list (crews.liteLLM.models,
+	// plan P0.10): when set, ListBotModels offers only these and the
+	// default, of those the gateway serves.
+	BotModelList []string
+	// HiddenBotModels are gateway aliases ListBotModels leaves out.
+	HiddenBotModels []string
+	// Integrations connects sources from inside the app (ADR 0017); nil
+	// leaves IntegrationService unimplemented.
+	Integrations *integration.Service
+	// Secrets encrypts crew secrets (P4.4); nil refuses storing one.
+	Secrets *integration.Sealer
+	// Schedules changes kagent scheduled runs and audits each change; nil
+	// leaves ScheduleService unimplemented.
+	Schedules *schedule.Service
+	// Readiness checks integrations, crews and bots (ADR 0020 section 3);
+	// nil leaves ReadinessService unimplemented.
+	Readiness *readiness.Service
+	// Evidence reads the screenshots checks cite (P2.9); nil answers
+	// GetEvidence with Unavailable.
+	Evidence evidence.Store
+	// Missing creates the crews and bots routing names but Workbench does
+	// not have, when someone presses Create (P1.24); nil leaves
+	// CreateMissing unimplemented and offers no Create.
+	Missing *autocreate.Service
+	// BotLibrary shares bots between crews through the Library (P1.26);
+	// nil leaves its methods unimplemented.
+	BotLibrary *botlib.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -66,6 +146,21 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterNotificationServiceServer(r, s)
 	wb.RegisterUsageServiceServer(r, s)
 	wb.RegisterComponentServiceServer(r, s)
+	wb.RegisterCrewServiceServer(r, s)
+	wb.RegisterWorkServiceServer(r, s)
+	wb.RegisterWorkItemServiceServer(r, s)
+	wb.RegisterLibraryServiceServer(r, s)
+	wb.RegisterLessonServiceServer(r, s)
+	wb.RegisterBotServiceServer(r, s)
+	wb.RegisterIntegrationServiceServer(r, s)
+	wb.RegisterScheduleServiceServer(r, s)
+	wb.RegisterReadinessServiceServer(r, s)
+	wb.RegisterPreferenceServiceServer(r, s)
+	wb.RegisterSearchServiceServer(r, s)
+	wb.RegisterFleetGraphServiceServer(r, s)
+	wb.RegisterCrewSecretServiceServer(r, s)
+	wb.RegisterSettingsServiceServer(r, s)
+	wb.RegisterEvidenceServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -75,9 +170,15 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 func MethodPolicies() map[string]auth.AccessMode {
 	out := map[string]auth.AccessMode{}
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
-		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc} {
+		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
+		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
+		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc, wb.CrewSecretService_ServiceDesc,
+		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
+		}
+		for _, st := range sd.Streams {
+			out["/"+sd.ServiceName+"/"+st.StreamName] = accessFor(st.StreamName)
 		}
 	}
 	return out
@@ -87,7 +188,7 @@ func accessFor(method string) auth.AccessMode {
 	for _, p := range []struct {
 		prefix string
 		mode   auth.AccessMode
-	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}} {
+	}{{"Get", auth.AccessRead}, {"List", auth.AccessRead}, {"Verify", auth.AccessRead}, {"Watch", auth.AccessRead}, {"Unlink", auth.AccessDelete}, {"Forget", auth.AccessDelete}, {"Archive", auth.AccessDelete}, {"Create", auth.AccessCreate}, {"Request", auth.AccessCreate}, {"Register", auth.AccessCreate}, {"Link", auth.AccessCreate}, {"Export", auth.AccessRead}, {"Import", auth.AccessCreate}, {"Parse", auth.AccessRead}, {"Delete", auth.AccessDelete}} {
 		if len(method) >= len(p.prefix) && method[:len(p.prefix)] == p.prefix {
 			return p.mode
 		}

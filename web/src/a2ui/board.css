@@ -1,0 +1,22 @@
+/* The Board card (P2.6). Kept beside the renderer; the other A2UI styles are
+   in styles/app.css. Lane counts reuse the Board page's .board-count. */
+.a2-board {
+  display: grid; gap: var(--space-3); min-width: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm);
+}
+.a2-board-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.a2-board-name { font-weight: 700; font-size: var(--text-md); text-decoration: none; color: var(--text); overflow-wrap: anywhere; }
+.a2-board-name:hover { color: var(--accent-text); text-decoration: underline; }
+.a2-board-open { margin-left: auto; font-size: var(--text-sm); }
+.a2-board-progress { display: flex; align-items: center; gap: var(--space-3); }
+.a2-board-progress .meter { flex: 1; }
+.a2-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); }
+.a2-lane { display: grid; gap: var(--space-2); align-content: start; background: var(--surface-2); border-radius: var(--radius); padding: var(--space-2); min-width: 0; }
+.a2-lane-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--text-xs); font-weight: 650; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.a2-lane-steps { list-style: none; display: grid; gap: 6px; }
+.a2-lane-steps:empty { display: none; }
+.a2-step { display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: var(--space-2); font-size: var(--text-sm); }
+.a2-step-title { font-weight: 600; overflow-wrap: anywhere; }
+.a2-step-checks { display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); }
+.a2-step-checks.all-passed { color: var(--success); }
+.a2-lane-attention .a2-step { border-color: var(--danger); }

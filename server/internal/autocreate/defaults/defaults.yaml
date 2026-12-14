@@ -1,0 +1,101 @@
+# Default crews and bots per kind of user (P1.25). Workbench seeds them when
+# it starts: a crew or bot listed here that does not exist is created from
+# the bot templates (agents/bots/seeds); one that exists is left as it is,
+# edits and all. A bot someone retired stays retired. Nothing here sets a
+# budget: a seeded crew gets the server's created-crew budget
+# (crews.createdCrewBudgetCents), which a platform engineer raises.
+#
+# The server keeps an embedded copy in server/internal/autocreate/defaults;
+# its tests fail when the two differ. Bump version with every change.
+version: 5
+
+# The engineers' shared Platform crew, owned by the platform engineers'
+# directory groups (authorization.platformGroups).
+platform:
+  slug: platform
+  name: Platform
+  description: The platform team's shared crew. Its bots triage, fix, review and watch the platform's projects.
+  bots:
+    # The bot an integration of the crew names as its default.
+    - name: triage
+    - name: implementer
+      autonomy: draft
+    - name: mr-reviewer
+    # Its template allows two fix attempts per merge request.
+    - name: ci-watcher
+    # Workbench makes it report-only wherever it creates it: the lowest
+    # autonomy and GitLab read tools only.
+    - name: dependency-maintainer
+      autonomy: suggest
+    - name: docs-writer
+      autonomy: suggest
+    - name: oncall-investigator
+
+# A maker's personal "My work" crew: one per person, made the first time
+# they sign in, with them as its only maintainer and the owner of its bots,
+# which run on the crew's own budget (the server's created-crew budget,
+# crews.createdCrewBudgetCents). Its slug is my-work- and a hash of the
+# person's ID. A bot added here later reaches existing "My work" crews at
+# their owner's next sign-in, paused for them to turn on; bots they have,
+# edited or retired are left as they are. Sharing a bot between makers is
+# the bot library's job (P1.26). Its bots are the Maker workspace preset's
+# (templates, below), so a platform engineer can also apply that preset to
+# a crew that exists.
+myWork:
+  name: My work
+  description: Your own crew. Its Concierge turns what you want into a goal you start; its Analyst answers questions from data.
+  preset: maker
+
+# Crew templates (and presets) a platform engineer starts a team's crew
+# from, in one step on the New crew form, or applies to a crew that exists.
+# The crew is made like any other; then each bot it does not have is made
+# from its template, at most at the crew's autonomy ceiling, with the tools
+# it needs granted. Bots it has are left as they are, so applying a
+# template twice changes nothing. defaultBot becomes the default bot of the
+# crew's GitLab and Jira integrations that have none. A bot with
+# ifAlertSource is made only when the crew has an alert integration (Cloud
+# Monitoring or Grafana).
+templates:
+  - name: team
+    title: Team crew
+    description: A team's own crew. Triage sorts the team's issues; the Implementer drafts fixes; the MR reviewer and CI watcher look after its merge requests; the Docs writer suggests docs.
+    bots:
+      - name: triage
+      - name: implementer
+        autonomy: draft
+      - name: mr-reviewer
+      - name: ci-watcher
+      - name: docs-writer
+        autonomy: suggest
+  # The software factory preset (P5.6, ADR 0021): the dial defaults are
+  # draft for the bots that change code and suggest for the Docs writer.
+  - name: factory
+    title: Software factory
+    description: Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer drafts dependency updates on the linked project.
+    defaultBot: triage
+    bots:
+      - name: triage
+      - name: implementer
+        autonomy: draft
+      - name: docs-writer
+        autonomy: suggest
+      - name: mr-reviewer
+      - name: ci-watcher
+        autonomy: draft
+      # The crew's own maintainer (P1.22): draft, on the repositories
+      # linked to the crew. Everywhere else the maintainer is report-only.
+      - name: dependency-maintainer
+        autonomy: draft
+        linkedRepos: true
+      - name: oncall-investigator
+        ifAlertSource: true
+  # The Maker workspace preset (P5.6): what every signed-in person's "My
+  # work" crew gets (myWork, above). Both bots suggest and change no code.
+  # The Designer and the App builder join when they exist as bot templates
+  # (P2.16).
+  - name: maker
+    title: Maker workspace
+    description: A maker's own workspace. The Concierge turns what you want into a goal you start; the Analyst answers questions from data with read-only queries.
+    bots:
+      - name: concierge
+      - name: analyst

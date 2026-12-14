@@ -15,12 +15,18 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
 // Tool names. The approval policy matches production deploys on
@@ -41,6 +47,19 @@ type Tools struct {
 	Approvals  *approval.Service
 	Components *components.Validator
 	Audit      audit.Recorder
+	// Work is the work ledger's conductor; nil leaves its tools out.
+	Work *ledger.Conductor
+	// Library, when set, adds library_search.
+	Library *library.Service
+	// Lessons, when set, adds lesson_propose and memory_recall.
+	Lessons *lesson.Service
+	// Bots, if set, adds the bot tools (bots.go).
+	Bots *bot.Service
+	// WriteBack, with Bots, adds workbench_reply_to_work_item (workitems.go).
+	WriteBack *writeback.Writer
+	// Ingest, with Bots, adds work_item_handoff and work_item_ignore
+	// (handoff.go).
+	Ingest *ingest.Consumer
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -71,6 +90,13 @@ func (t *Tools) Register(s *mcp.Server) error {
 	mcp.AddTool(s, &mcp.Tool{Name: ToolGetRequester, Title: "Who asked",
 		Description: "The name and email address of the person this conversation is for, e.g. to give them access to their app's test version.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.getRequester)
+	t.registerWork(s)
+	t.registerLibrary(s)
+	t.registerLessons(s)
+	t.registerBots(s)
+	t.registerReview(s)
+	t.registerWorkItems(s)
+	t.registerHandoff(s)
 	return nil
 }
 
@@ -84,15 +110,55 @@ func (t *Tools) runtime(ctx context.Context) (identity.Caller, error) {
 	return c, nil
 }
 
+// ownedApp returns an app the requester may use as their own: one they
+// own, or a linked app of a crew they belong to (ADR 0021 decision 9).
 func (t *Tools) ownedApp(ctx context.Context, c identity.Caller, appID string) (store.App, error) {
 	app, err := t.Store.GetApp(ctx, appID)
 	if err != nil {
 		return app, fmt.Errorf("no app %s", appID)
 	}
+	if app.Linked() {
+		if !t.inCrew(ctx, c.CreatorID, app.CrewID) {
+			return app, fmt.Errorf("app %s belongs to a crew the requester is not in", appID)
+		}
+		return app, nil
+	}
 	if app.OwnerID != c.CreatorID {
 		return app, fmt.Errorf("app %s belongs to someone else", appID)
 	}
 	return app, nil
+}
+
+// builtApp is ownedApp for the tools that deploy: Workbench does not deploy
+// linked apps (decision 10).
+func (t *Tools) builtApp(ctx context.Context, c identity.Caller, appID string) (store.App, error) {
+	app, err := t.ownedApp(ctx, c, appID)
+	if err == nil && app.Linked() {
+		return app, fmt.Errorf("%s is a linked project: Workbench does not deploy linked apps, its own pipeline does", app.Name)
+	}
+	return app, err
+}
+
+// inCrew reports whether a person belongs to a crew, by their own
+// membership or one of their groups'. Errors count as no.
+func (t *Tools) inCrew(ctx context.Context, personID, crewID string) bool {
+	if personID == "" || crewID == "" {
+		return false
+	}
+	p, err := t.Store.GetPerson(ctx, personID)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return false
+	}
+	rows, err := t.Store.MembershipsFor(ctx, personID, p.Groups)
+	if err != nil {
+		return false
+	}
+	for _, m := range rows {
+		if m.CrewID == crewID {
+			return true
+		}
+	}
+	return false
 }
 
 // ShowInput is workbench_show's input.
@@ -229,7 +295,7 @@ func (t *Tools) recordDeployment(ctx context.Context, _ *mcp.CallToolRequest, in
 	if in.Environment != store.EnvPreview {
 		return nil, DeploymentOutput{}, errors.New("agents record preview deployments only; use workbench_request_promotion for production")
 	}
-	if _, err := t.ownedApp(ctx, c, in.AppID); err != nil {
+	if _, err := t.builtApp(ctx, c, in.AppID); err != nil {
 		return nil, DeploymentOutput{}, err
 	}
 	d, err := t.Registry.RecordPreview(ctx, in.AppID, in.URL, in.Revision, in.Image, c.ID, c.RuntimeSessionID)
@@ -260,7 +326,7 @@ func (t *Tools) requestPromotion(ctx context.Context, _ *mcp.CallToolRequest, in
 	if err != nil {
 		return nil, PromotionOutput{}, err
 	}
-	app, err := t.ownedApp(ctx, c, in.AppID)
+	app, err := t.builtApp(ctx, c, in.AppID)
 	if err != nil {
 		return nil, PromotionOutput{}, err
 	}

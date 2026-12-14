@@ -6,23 +6,41 @@
  */
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError, createRouterTransport, type Transport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from "@connectrpc/connect";
 import { A2AService, MessageSchema, Role, StreamResponseSchema, TaskState } from "@/gen/a2a_pb";
 import { SessionService } from "@/gen/kagent/api/v1/sessions_pb";
 import { CheckpointService, CheckpointState } from "@/gen/kagent/api/v1/checkpoints_pb";
 import { ScheduledRunService, ScheduledRunExecutionState } from "@/gen/kagent/api/v1/scheduled_runs_pb";
-import { IdentityService } from "@/gen/workbench/v1/identity_pb";
+import { IdentityService, Role as WbRole } from "@/gen/workbench/v1/identity_pb";
 import { ApprovalService, ApprovalState, InboxView, RememberScope, ActionKind } from "@/gen/workbench/v1/approvals_pb";
-import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { AppHandoffSchema, AppOrigin, AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { WorkItemSchema } from "@/gen/workbench/v1/ingest_pb";
+import { IntegrationKind } from "@/gen/workbench/v1/integrations_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
-import { UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { BotSpendSchema, LimitSchema, LimitSubject, UsageGroupBy, UsageService, type Limit } from "@/gen/workbench/v1/usage_pb";
+import { BotStatus } from "@/gen/workbench/v1/bots_pb";
+import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { ComponentService } from "@/gen/workbench/v1/components_pb";
+import { ScheduleService } from "@/gen/workbench/v1/schedules_pb";
 import { HITL_EXTENSION_URI, readAskUserResponse } from "@/api/chat/hitl";
 import { A2A_METADATA } from "@/api/chat/a2aMetadata";
 import { MockTask, nextPosition, uuid } from "./runtime";
 import { buildScript, followUpScript, ScriptCtx, supersedeFor } from "./script";
-import { makeApproval, ME, mockWorld, now, ROLES_ME, type World } from "./world";
+import { makeApp, makeApproval, ME, mockWorld, now, type World } from "./world";
+import { crewState, roleIn, serveCrews } from "./crews";
+import { budgetHandlers } from "./budget";
+import { serveLessons } from "./lessons";
+import { serveLibrary } from "./library";
+import { servePreferences } from "./preferences";
+import { serveSecrets } from "./secrets";
+import { serveSearch } from "./search";
+import { serveFleetGraph } from "./graph";
+import { serveSettings } from "./settings";
+import { attachPreviewVerifier } from "./work";
+import { opsServices } from "./opsTransport";
+import { serveReadiness } from "./readiness";
+import { serveIntegrations } from "./integrations";
 import catalog from "../../../catalogue/catalog.json";
 
 function notFound(what: string): ConnectError {
@@ -35,8 +53,10 @@ function textOf(message: { parts: { content: { case?: string; value?: unknown } 
     .join("");
 }
 
-export function createMockTransport(world: World = mockWorld()): Transport {
-  return createRouterTransport(({ service }) => {
+export function createMockTransport(world: World = mockWorld(), options: { interceptors?: Interceptor[] } = {}): Transport {
+  // SearchService asks the other services, through this same transport.
+  const self: Transport = createRouterTransport((router) => {
+    const { service } = router;
     service(A2AService, {
       async *sendStreamingMessage(request, context) {
         const message = request.message;
@@ -236,7 +256,6 @@ export function createMockTransport(world: World = mockWorld()): Transport {
           nextExecutionTime: timestampFromDate(new Date(Date.now() + 86400_000)),
         };
         world.schedules.unshift(run);
-        world.recordAudit("schedule.created", `Scheduled “${request.config.name}”`);
         return { scheduledRun: run };
       },
       async updateScheduledRun(request) {
@@ -279,9 +298,71 @@ export function createMockTransport(world: World = mockWorld()): Transport {
       },
     });
 
+    // Workbench's ScheduleService: the same schedules, changed through
+    // Workbench so each change is audited (the server refuses a bot's).
+    const scheduleOut = (run: (typeof world.schedules)[number]) => ({
+      id: run.id,
+      agent: run.agent ? `${run.agent.namespace}/${run.agent.name}` : "",
+      config: { name: run.config?.name ?? "", cron: run.config?.schedule ?? "", timeZone: run.config?.timeZone ?? "", prompt: run.config?.prompt ?? "", paused: run.config?.paused ?? false },
+    });
+    const botOwning = (id: string) => world.ops.bots.find((b) => b.spec?.schedules.some((s) => s.scheduledRunId === id));
+    const editable = (id: string) => {
+      const run = world.schedules.find((s) => s.id === id && !s.deletedAt);
+      if (!run) throw notFound("schedule");
+      const bot = botOwning(id);
+      if (bot) throw new ConnectError(`schedule “${run.config?.name}” belongs to bot ${bot.name}; pause, change or retire it on the bot's page`, Code.FailedPrecondition);
+      return run;
+    };
+    service(ScheduleService, {
+      async createSchedule(request) {
+        const c = request.config;
+        if (!c?.prompt.trim()) throw new ConnectError("say what the schedule should do each time (prompt)", Code.InvalidArgument);
+        const [namespace = "", name = ""] = request.agent.split("/");
+        const run = {
+          $typeName: "kagent.api.v1.ScheduledRun" as const,
+          id: uuid(),
+          creator: ME.id,
+          agent: { $typeName: "kagent.api.v1.ResourceReference" as const, namespace, name },
+          config: { $typeName: "kagent.api.v1.ScheduledRunConfig" as const, name: c.name, schedule: c.cron, timeZone: c.timeZone, prompt: c.prompt, paused: c.paused },
+          etag: uuid(),
+          createdAt: now(),
+          updatedAt: now(),
+          nextExecutionTime: timestampFromDate(new Date(Date.now() + 86400_000)),
+        };
+        world.schedules.unshift(run);
+        world.recordAudit("schedule.created", `Created schedule “${c.name}” for ${request.agent} (${c.cron}, ${c.paused ? "paused" : "active"})`);
+        return { schedule: scheduleOut(run) };
+      },
+      async updateSchedule(request) {
+        const run = editable(request.scheduleId);
+        const c = { ...run.config! };
+        const mask = request.updateMask;
+        if (mask.length === 0) throw new ConnectError("say which fields to change (update_mask)", Code.InvalidArgument);
+        const was = c.paused;
+        if (mask.includes("name")) c.name = request.config?.name ?? "";
+        if (mask.includes("cron")) c.schedule = request.config?.cron ?? "";
+        if (mask.includes("time_zone")) c.timeZone = request.config?.timeZone ?? "";
+        if (mask.includes("prompt")) c.prompt = request.config?.prompt ?? "";
+        if (mask.includes("paused")) c.paused = request.config?.paused ?? false;
+        run.config = c;
+        run.etag = uuid();
+        run.updatedAt = now();
+        if (mask.length === 1 && mask[0] === "paused") {
+          if (was !== c.paused) world.recordAudit(c.paused ? "schedule.paused" : "schedule.resumed", `${c.paused ? "Paused" : "Resumed"} schedule “${c.name}”`);
+        } else world.recordAudit("schedule.updated", `Changed schedule “${c.name}”: ${mask.join(", ")}`);
+        return { schedule: scheduleOut(run) };
+      },
+      async deleteSchedule(request) {
+        const run = editable(request.scheduleId);
+        run.deletedAt = now();
+        world.recordAudit("schedule.deleted", `Deleted schedule “${run.config?.name}”`);
+        return {};
+      },
+    });
+
     service(IdentityService, {
       async getMe() {
-        return { person: world.me, groups: world.groups, roles: ROLES_ME, surface: "web" };
+        return { person: world.me, groups: world.groups, roles: world.roles, surface: "web" };
       },
       async listLinkedIdentities() {
         return { identities: world.identities };
@@ -402,10 +483,13 @@ export function createMockTransport(world: World = mockWorld()): Transport {
       },
     });
 
+    // Work items Ask an engineer made, by app: they come through no integration.
+    const handoffItems = new Map<string, Set<string>>();
     service(AppService, {
       async listApps(request) {
         let apps = [...world.apps.values()];
-        if (request.mine) apps = apps.filter((a) => a.owner?.id === ME.id);
+        // "Mine" holds a member's crew apps as well as the apps they own.
+        if (request.mine) apps = apps.filter((a) => a.owner?.id === ME.id || (!!a.crewId && roleIn(world, a.crewId) !== CrewRole.UNSPECIFIED));
         if (request.status) apps = apps.filter((a) => a.status === request.status);
         if (request.query) {
           const q = request.query.toLowerCase();
@@ -430,7 +514,129 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         const app = world.apps.get(request.id);
         if (!app) throw notFound("app");
         app.status = AppStatus.ARCHIVED;
+        for (const i of world.ops.integrationsOf(app.crewId)) {
+          const source = world.ops.integrationSource(i.id);
+          if (source?.appId === app.id) source.appId = "";
+        }
         return { app };
+      },
+      // LinkApp (P5.1): the checks the server makes, in the same order.
+      async linkApp(request) {
+        const i = world.ops.integrationSource(request.integrationId);
+        const role = i ? roleIn(world, i.crewId) : CrewRole.UNSPECIFIED;
+        if (!i || !i.crewId || role === CrewRole.UNSPECIFIED) throw notFound("integration");
+        if (role !== CrewRole.MAINTAINER) throw new ConnectError("only the crew's maintainers and platform engineers link its projects as apps", Code.PermissionDenied);
+        if (i.kind !== IntegrationKind.GITLAB) throw new ConnectError("only a GitLab project can be linked as an app", Code.InvalidArgument);
+        if (i.appId) throw new ConnectError(`the integration ${i.name} is already linked to an app`, Code.FailedPrecondition);
+        const target = i.target ?? "";
+        const name = (request.name || (target.split("/").pop() ?? "")).toLowerCase().trim();
+        if (!/^[a-z][a-z0-9-]{1,38}[a-z0-9]$/.test(name))
+          throw new ConnectError(`app name "${name}" must be 3-40 lowercase letters, digits and dashes, starting with a letter`, Code.InvalidArgument);
+        if ([...world.apps.values()].some((a) => a.name === name && a.status !== AppStatus.ARCHIVED))
+          throw new ConnectError(`an app called "${name}" exists`, Code.FailedPrecondition);
+        const app = makeApp({
+          id: `app_${uuid().slice(0, 8)}`,
+          name,
+          description: request.description,
+          status: AppStatus.LIVE,
+          origin: AppOrigin.LINKED,
+          scaffold: "",
+          agent: "",
+          repositoryUrl: `${(i.baseUrl ?? "").replace(/\/$/, "")}/${target}`,
+          crewId: i.crewId,
+          crewName: crewState(world).crews.get(i.crewId)?.name ?? "",
+          workItemCount: world.ops.items.filter((w) => w.integrationId === i.id).length,
+          createdAt: now(),
+          updatedAt: now(),
+        });
+        world.apps.set(app.id, app);
+        i.appId = app.id;
+        return { app };
+      },
+      // GetAppRouting and SyncAppRouting (P5.16): a linked project's own
+      // routing file, as world.appRouting holds it.
+      async getAppRouting(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin !== AppOrigin.LINKED) throw new ConnectError("only a linked project has routing rules in its repository", Code.FailedPrecondition);
+        return { routing: world.appRouting.get(app.id) ?? { appId: app.id, file: ".workbench/routing.yaml" } };
+      },
+      async syncAppRouting(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin !== AppOrigin.LINKED) throw new ConnectError("only a linked project has routing rules in its repository", Code.FailedPrecondition);
+        const routing = { ...(world.appRouting.get(app.id) ?? { appId: app.id, file: ".workbench/routing.yaml" }), checked: true, checkedAt: now() };
+        world.appRouting.set(app.id, routing);
+        return { routing };
+      },
+      // ListAppWorkItems (P5.2): an app's Inbox, scoped like ListWorkItems.
+      async listAppWorkItems(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        const mine = world.ops.isAuditor() ? undefined : world.ops.myCrews();
+        const from = new Set(
+          world.ops
+            .integrationsOf(app.crewId)
+            .filter((i) => world.ops.integrationSource(i.id)?.appId === app.id)
+            .map((i) => i.id),
+        );
+        const asked = handoffItems.get(app.id);
+        const items = world.ops.items.filter(
+          (w) => (from.has(w.integrationId) || asked?.has(w.id)) && (!mine || mine.includes(w.crewId)) && (!request.status || w.status === request.status),
+        );
+        return { items };
+      },
+      // ListEngineerCrews and RequestEngineerHelp (P5.4): Ask an engineer
+      // puts the app in a crew's Inbox as one item, waiting for a person.
+      async listEngineerCrews() {
+        const crews = [...crewState(world).crews.values()].filter((c) => !c.archived && !c.slug.startsWith("my-work-"));
+        return { crews: crews.map((c) => ({ id: c.id, name: c.name, description: c.description })) };
+      },
+      async requestEngineerHelp(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        if (app.origin === AppOrigin.LINKED) throw new ConnectError(`${app.name} is a linked project, so it is a crew's already`, Code.InvalidArgument);
+        if (app.owner?.id !== world.me.id) throw new ConnectError("only the app's owner asks an engineer about it", Code.PermissionDenied);
+        const crew = crewState(world).crews.get(request.crewId);
+        if (!crew || crew.archived || crew.slug.startsWith("my-work-")) throw new ConnectError("which crew?", Code.InvalidArgument);
+        const earlier = app.latestHandoff;
+        const earlierItem = world.ops.items.find((w) => w.id === earlier?.workItemId);
+        if (earlier?.crewId === crew.id && earlierItem && ["received", "routed", "unrouted"].includes(earlierItem.status))
+          throw new ConnectError(`${crew.name} already has this in its Inbox, waiting for someone to pick it up`, Code.FailedPrecondition);
+        const id = `wi_ask_${uuid().slice(0, 8)}`;
+        const note = request.note.trim();
+        world.ops.items.unshift(
+          create(WorkItemSchema, {
+            id,
+            source: "workbench",
+            kind: "handoff",
+            title: `Help with ${app.name}`,
+            body: `${world.me.displayName} asked for an engineer's help with the app **${app.name}**.${note ? `\n\n> ${note}` : ""}\n\nRepository: ${app.repositoryUrl}`,
+            reporter: world.me.displayName,
+            project: app.name,
+            labels: ["ask-an-engineer"],
+            crewId: crew.id,
+            status: "unrouted",
+            attempts: 0,
+            receivedAt: now(),
+            updatedAt: now(),
+          }),
+        );
+        handoffItems.set(app.id, (handoffItems.get(app.id) ?? new Set()).add(id));
+        const handoff = create(AppHandoffSchema, {
+          id: `ho_${uuid().slice(0, 8)}`,
+          appId: app.id,
+          crewId: crew.id,
+          crewName: crew.name,
+          askedBy: world.me,
+          note,
+          workItemId: id,
+          workItemStatus: "unrouted",
+          waiting: true,
+          askedAt: now(),
+        });
+        world.apps.set(app.id, { ...app, latestHandoff: handoff });
+        return { handoff };
       },
       async listDeployments(request) {
         return { deployments: world.deployments.filter((d) => d.appId === request.appId) };
@@ -480,6 +686,12 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         });
         return { events };
       },
+      async verifyChain() {
+        if (!world.roles.includes(WbRole.AUDITOR) && !world.roles.includes(WbRole.PLATFORM_ENGINEER)) {
+          throw new ConnectError("only auditors and platform engineers verify the audit trail", Code.PermissionDenied);
+        }
+        return world.ops.verifyChain();
+      },
     });
 
     service(NotificationService, {
@@ -527,10 +739,50 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         return { lines, totalCostCents: lines.reduce((s, l) => s + l.costCents, 0n) };
       },
       async listLimits() {
-        return { limits: world.limits };
+        // Names as the server gives them: a crew's or bot's name, not its ID.
+        const crews = crewState(world).crews;
+        const name = (l: Limit) =>
+          l.subject === LimitSubject.CREW || l.subject === LimitSubject.MAKER
+            ? (crews.get(l.subjectId)?.name ?? "")
+            : l.subject === LimitSubject.BOT
+              ? (world.ops.bots.find((b) => b.id === l.subjectId)?.name ?? "")
+              : l.subjectName;
+        return { limits: world.limits.map((l) => ({ ...l, subjectName: name(l) })) };
       },
-      async setLimit() {
+      async setLimit(request) {
+        const l = request.limit;
+        // A bot's crew maintainers set its cap (P0.13); zero removes it.
+        if (l?.subject === LimitSubject.BOT) {
+          const bot = world.ops.bots.find((b) => b.id === l.subjectId);
+          if (!bot) throw new ConnectError("bot not found", Code.NotFound);
+          if (!world.ops.isPlatform() && roleIn(world, bot.crewId) !== CrewRole.MAINTAINER) {
+            throw new ConnectError("only the bot's crew maintainers set its cap", Code.PermissionDenied);
+          }
+          const prior = world.limits.find((x) => x.subject === LimitSubject.BOT && x.subjectId === bot.id);
+          world.limits = world.limits.filter((x) => x !== prior);
+          if (l.monthlyCents > 0n) world.limits.push(create(LimitSchema, { ...l, spentCentsMtd: prior?.spentCentsMtd ?? 0n }));
+          return { limit: l };
+        }
         throw new ConnectError("Only platform engineers can change limits.", Code.PermissionDenied);
+      },
+      ...budgetHandlers(world),
+      async listBotSpend(request) {
+        // A bot's spend this month is its runs' cost, as the gateway would attribute it.
+        if (!world.ops.isPlatform() && roleIn(world, request.crewId) === CrewRole.UNSPECIFIED) throw new ConnectError("crew not found", Code.NotFound);
+        const from = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+        const bots = world.ops.bots
+          .filter((b) => b.crewId === request.crewId)
+          .map((b) => {
+            const spent = world.ops.runs
+              .filter((r) => r.botId === b.id && r.startedAt && timestampDate(r.startedAt).getTime() >= from)
+              .reduce((sum, r) => sum + r.costCents, 0n);
+            const cap = world.limits.find((l) => l.subject === LimitSubject.BOT && l.subjectId === b.id)?.monthlyCents ?? 0n;
+            const row = create(BotSpendSchema, { botId: b.id, botName: b.name, spentCentsMtd: spent, capCents: cap, atCap: cap > 0n && spent >= cap });
+            return b.status === BotStatus.RETIRED && spent === 0n ? undefined : row;
+          })
+          .filter((b) => b !== undefined);
+        bots.sort((a, b) => (a.spentCentsMtd === b.spentCentsMtd ? 0 : a.spentCentsMtd > b.spentCentsMtd ? -1 : 1));
+        return { bots };
       },
     });
 
@@ -556,5 +808,19 @@ export function createMockTransport(world: World = mockWorld()): Transport {
         return {};
       },
     });
-  });
+
+    serveCrews(router, world);
+    servePreferences(router, world);
+    serveSecrets(router, world);
+    serveLessons(router, world);
+    serveLibrary(router, world);
+    attachPreviewVerifier(world);
+    opsServices(router, world);
+    serveIntegrations(router, world);
+    serveReadiness(router, world);
+    serveSearch(router, () => self);
+    serveFleetGraph(router, () => self);
+    serveSettings(router, world);
+  }, { transport: { interceptors: options.interceptors ?? [] } });
+  return self;
 }

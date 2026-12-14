@@ -1,0 +1,401 @@
+{
+  "attachments": [
+    {
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "body": [
+          {
+            "items": [
+              {
+                "size": "Large",
+                "text": "Support tickets this week",
+                "type": "TextBlock",
+                "weight": "Bolder",
+                "wrap": true
+              },
+              {
+                "items": [
+                  {
+                    "text": "Tickets opened and closed",
+                    "type": "TextBlock",
+                    "weight": "Bolder",
+                    "wrap": true
+                  },
+                  {
+                    "columns": [
+                      {
+                        "width": 1
+                      },
+                      {
+                        "width": 1
+                      },
+                      {
+                        "width": 1
+                      }
+                    ],
+                    "firstRowAsHeader": true,
+                    "rows": [
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "Opened",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "Closed",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      },
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "Mon",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "12",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "8",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      },
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "Tue",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "9",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "11",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      },
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "Wed",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "15",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "13",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      },
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "Thu",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "7",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "9",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      },
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "Fri",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "10",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "12",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      }
+                    ],
+                    "type": "Table"
+                  }
+                ],
+                "type": "Container"
+              },
+              {
+                "items": [
+                  {
+                    "text": "Oldest open tickets",
+                    "type": "TextBlock",
+                    "weight": "Bolder",
+                    "wrap": true
+                  },
+                  {
+                    "columns": [
+                      {
+                        "width": 1
+                      },
+                      {
+                        "width": 1
+                      },
+                      {
+                        "width": 1
+                      }
+                    ],
+                    "firstRowAsHeader": true,
+                    "rows": [
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "Ticket",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "Subject",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "Days open",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      },
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "SUP-118",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "Invoice export is blank",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "9",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      },
+                      {
+                        "cells": [
+                          {
+                            "items": [
+                              {
+                                "text": "SUP-131",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "Can't add a second approver",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          },
+                          {
+                            "items": [
+                              {
+                                "text": "6",
+                                "type": "TextBlock",
+                                "wrap": true
+                              }
+                            ],
+                            "type": "TableCell"
+                          }
+                        ],
+                        "type": "TableRow"
+                      }
+                    ],
+                    "type": "Table"
+                  }
+                ],
+                "type": "Container"
+              }
+            ],
+            "type": "Container"
+          }
+        ],
+        "msteams": {
+          "width": "Full"
+        },
+        "type": "AdaptiveCard",
+        "version": "1.5"
+      },
+      "contentType": "application/vnd.microsoft.card.adaptive"
+    }
+  ],
+  "type": "message"
+}

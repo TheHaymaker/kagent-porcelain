@@ -8,13 +8,15 @@ import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { PageRequest, PageResponse, Person } from "./common_pb";
 import { file_workbench_v1_common } from "./common_pb";
+import type { WorkItem } from "./ingest_pb";
+import { file_workbench_v1_ingest } from "./ingest_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file workbench/v1/apps.proto.
  */
 export const file_workbench_v1_apps: GenFile = /*@__PURE__*/
-  fileDesc("Chd3b3JrYmVuY2gvdjEvYXBwcy5wcm90bxIMd29ya2JlbmNoLnYxIpgBCgtFbnZpcm9ubWVudBIrCgRuYW1lGAEgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRILCgN1cmwYAiABKAkSEAoIcmV2aXNpb24YAyABKAkSDQoFaW1hZ2UYBCABKAkSLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAilQMKA0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiMKBW93bmVyGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhInCgZzdGF0dXMYBSABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEhAKCHNjYWZmb2xkGAYgASgJEhYKDnJlcG9zaXRvcnlfdXJsGAcgASgJEhIKCnNlc3Npb25faWQYCCABKAkSDQoFYWdlbnQYCSABKAkSLwoMZW52aXJvbm1lbnRzGAogAygLMhkud29ya2JlbmNoLnYxLkVudmlyb25tZW50EhYKDmNvc3RfY2VudHNfbXRkGAsgASgDEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE3BlbmRpbmdfYXBwcm92YWxfaWQYDiABKAkigAEKD0xpc3RBcHBzUmVxdWVzdBIMCgRtaW5lGAEgASgIEicKBnN0YXR1cxgCIAEoDjIXLndvcmtiZW5jaC52MS5BcHBTdGF0dXMSDQoFcXVlcnkYAyABKAkSJwoEcGFnZRgEIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJdChBMaXN0QXBwc1Jlc3BvbnNlEh8KBGFwcHMYASADKAsyES53b3JrYmVuY2gudjEuQXBwEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIhsKDUdldEFwcFJlcXVlc3QSCgoCaWQYASABKAkiMAoOR2V0QXBwUmVzcG9uc2USHgoDYXBwGAEgASgLMhEud29ya2JlbmNoLnYxLkFwcCJBChBVcGRhdGVBcHBSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkiMwoRVXBkYXRlQXBwUmVzcG9uc2USHgoDYXBwGAEgASgLMhEud29ya2JlbmNoLnYxLkFwcCIfChFBcmNoaXZlQXBwUmVxdWVzdBIKCgJpZBgBIAEoCSI0ChJBcmNoaXZlQXBwUmVzcG9uc2USHgoDYXBwGAEgASgLMhEud29ya2JlbmNoLnYxLkFwcCL6AQoKRGVwbG95bWVudBIKCgJpZBgBIAEoCRIOCgZhcHBfaWQYAiABKAkSMgoLZW52aXJvbm1lbnQYAyABKA4yHS53b3JrYmVuY2gudjEuRW52aXJvbm1lbnROYW1lEhAKCHJldmlzaW9uGAQgASgJEg0KBWltYWdlGAUgASgJEgsKA3VybBgGIAEoCRIpCgtkZXBsb3llZF9ieRgHIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SEwoLYXBwcm92YWxfaWQYCCABKAkSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiKAoWTGlzdERlcGxveW1lbnRzUmVxdWVzdBIOCgZhcHBfaWQYASABKAkiSAoXTGlzdERlcGxveW1lbnRzUmVzcG9uc2USLQoLZGVwbG95bWVudHMYASADKAsyGC53b3JrYmVuY2gudjEuRGVwbG95bWVudCJJChdSZXF1ZXN0UHJvbW90aW9uUmVxdWVzdBIOCgZhcHBfaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAkSDAoEbm90ZRgDIAEoCSIvChhSZXF1ZXN0UHJvbW90aW9uUmVzcG9uc2USEwoLYXBwcm92YWxfaWQYASABKAkqnQEKCUFwcFN0YXR1cxIaChZBUFBfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTQVBQX1NUQVRVU19CVUlMRElORxABEhYKEkFQUF9TVEFUVVNfUFJFVklFVxACEhMKD0FQUF9TVEFUVVNfTElWRRADEhUKEUFQUF9TVEFUVVNfRkFJTEVEEAQSFwoTQVBQX1NUQVRVU19BUkNISVZFRBAFKnIKD0Vudmlyb25tZW50TmFtZRIgChxFTlZJUk9OTUVOVF9OQU1FX1VOU1BFQ0lGSUVEEAASHAoYRU5WSVJPTk1FTlRfTkFNRV9QUkVWSUVXEAESHwobRU5WSVJPTk1FTlRfTkFNRV9QUk9EVUNUSU9OEAIy/gMKCkFwcFNlcnZpY2USSQoITGlzdEFwcHMSHS53b3JrYmVuY2gudjEuTGlzdEFwcHNSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLkxpc3RBcHBzUmVzcG9uc2USQwoGR2V0QXBwEhsud29ya2JlbmNoLnYxLkdldEFwcFJlcXVlc3QaHC53b3JrYmVuY2gudjEuR2V0QXBwUmVzcG9uc2USTAoJVXBkYXRlQXBwEh4ud29ya2JlbmNoLnYxLlVwZGF0ZUFwcFJlcXVlc3QaHy53b3JrYmVuY2gudjEuVXBkYXRlQXBwUmVzcG9uc2USTwoKQXJjaGl2ZUFwcBIfLndvcmtiZW5jaC52MS5BcmNoaXZlQXBwUmVxdWVzdBogLndvcmtiZW5jaC52MS5BcmNoaXZlQXBwUmVzcG9uc2USXgoPTGlzdERlcGxveW1lbnRzEiQud29ya2JlbmNoLnYxLkxpc3REZXBsb3ltZW50c1JlcXVlc3QaJS53b3JrYmVuY2gudjEuTGlzdERlcGxveW1lbnRzUmVzcG9uc2USYQoQUmVxdWVzdFByb21vdGlvbhIlLndvcmtiZW5jaC52MS5SZXF1ZXN0UHJvbW90aW9uUmVxdWVzdBomLndvcmtiZW5jaC52MS5SZXF1ZXN0UHJvbW90aW9uUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chd3b3JrYmVuY2gvdjEvYXBwcy5wcm90bxIMd29ya2JlbmNoLnYxIpgBCgtFbnZpcm9ubWVudBIrCgRuYW1lGAEgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRILCgN1cmwYAiABKAkSEAoIcmV2aXNpb24YAyABKAkSDQoFaW1hZ2UYBCABKAkSLgoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiwQQKA0FwcBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEiMKBW93bmVyGAQgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhInCgZzdGF0dXMYBSABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEhAKCHNjYWZmb2xkGAYgASgJEhYKDnJlcG9zaXRvcnlfdXJsGAcgASgJEhIKCnNlc3Npb25faWQYCCABKAkSDQoFYWdlbnQYCSABKAkSLwoMZW52aXJvbm1lbnRzGAogAygLMhkud29ya2JlbmNoLnYxLkVudmlyb25tZW50EhYKDmNvc3RfY2VudHNfbXRkGAsgASgDEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhsKE3BlbmRpbmdfYXBwcm92YWxfaWQYDiABKAkSJwoGb3JpZ2luGA8gASgOMhcud29ya2JlbmNoLnYxLkFwcE9yaWdpbhIPCgdjcmV3X2lkGBAgASgJEhEKCWNyZXdfbmFtZRgRIAEoCRIXCg93b3JrX2l0ZW1fY291bnQYEiABKAUSEgoKY2FuX21hbmFnZRgTIAEoCBIwCg5sYXRlc3RfaGFuZG9mZhgUIAEoCzIYLndvcmtiZW5jaC52MS5BcHBIYW5kb2ZmIoABCg9MaXN0QXBwc1JlcXVlc3QSDAoEbWluZRgBIAEoCBInCgZzdGF0dXMYAiABKA4yFy53b3JrYmVuY2gudjEuQXBwU3RhdHVzEg0KBXF1ZXJ5GAMgASgJEicKBHBhZ2UYBCABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiXQoQTGlzdEFwcHNSZXNwb25zZRIfCgRhcHBzGAEgAygLMhEud29ya2JlbmNoLnYxLkFwcBIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIbCg1HZXRBcHBSZXF1ZXN0EgoKAmlkGAEgASgJIjAKDkdldEFwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAiQQoQVXBkYXRlQXBwUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIjMKEVVwZGF0ZUFwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAiHwoRQXJjaGl2ZUFwcFJlcXVlc3QSCgoCaWQYASABKAkiNAoSQXJjaGl2ZUFwcFJlc3BvbnNlEh4KA2FwcBgBIAEoCzIRLndvcmtiZW5jaC52MS5BcHAi+gEKCkRlcGxveW1lbnQSCgoCaWQYASABKAkSDgoGYXBwX2lkGAIgASgJEjIKC2Vudmlyb25tZW50GAMgASgOMh0ud29ya2JlbmNoLnYxLkVudmlyb25tZW50TmFtZRIQCghyZXZpc2lvbhgEIAEoCRINCgVpbWFnZRgFIAEoCRILCgN1cmwYBiABKAkSKQoLZGVwbG95ZWRfYnkYByABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEhMKC2FwcHJvdmFsX2lkGAggASgJEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIigKFkxpc3REZXBsb3ltZW50c1JlcXVlc3QSDgoGYXBwX2lkGAEgASgJIkgKF0xpc3REZXBsb3ltZW50c1Jlc3BvbnNlEi0KC2RlcGxveW1lbnRzGAEgAygLMhgud29ya2JlbmNoLnYxLkRlcGxveW1lbnQiSQoXUmVxdWVzdFByb21vdGlvblJlcXVlc3QSDgoGYXBwX2lkGAEgASgJEhAKCHJldmlzaW9uGAIgASgJEgwKBG5vdGUYAyABKAkiLwoYUmVxdWVzdFByb21vdGlvblJlc3BvbnNlEhMKC2FwcHJvdmFsX2lkGAEgASgJIl8KDkxpbmtBcHBSZXF1ZXN0EhYKDmludGVncmF0aW9uX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEgoKY29udGFjdF9pZBgEIAEoCSIxCg9MaW5rQXBwUmVzcG9uc2USHgoDYXBwGAEgASgLMhEud29ya2JlbmNoLnYxLkFwcCJKCg5BcHBSb3V0aW5nUnVsZRIMCgRuYW1lGAEgASgJEg0KBW1hdGNoGAIgASgJEg4KBmFjdGlvbhgDIAEoCRILCgNib3QYBCABKAkirQIKCkFwcFJvdXRpbmcSDgoGYXBwX2lkGAEgASgJEgwKBGZpbGUYAiABKAkSEAoIaW5fZm9yY2UYAyABKAgSEgoKcnVsZXNfeWFtbBgEIAEoCRIPCgd2ZXJzaW9uGAUgASgJEg4KBmNvbW1pdBgGIAEoCRISCgpjb21taXRfdXJsGAcgASgJEisKBXJ1bGVzGAggAygLMhwud29ya2JlbmNoLnYxLkFwcFJvdXRpbmdSdWxlEg8KB2RlZmF1bHQYCSABKAkSDwoHcHJvYmxlbRgKIAEoCRIWCg5wcm9ibGVtX2NvbW1pdBgLIAEoCRIuCgpjaGVja2VkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdjaGVja2VkGA0gASgIIiYKFEdldEFwcFJvdXRpbmdSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCSJCChVHZXRBcHBSb3V0aW5nUmVzcG9uc2USKQoHcm91dGluZxgBIAEoCzIYLndvcmtiZW5jaC52MS5BcHBSb3V0aW5nIicKFVN5bmNBcHBSb3V0aW5nUmVxdWVzdBIOCgZhcHBfaWQYASABKAkiQwoWU3luY0FwcFJvdXRpbmdSZXNwb25zZRIpCgdyb3V0aW5nGAEgASgLMhgud29ya2JlbmNoLnYxLkFwcFJvdXRpbmciYgoXTGlzdEFwcFdvcmtJdGVtc1JlcXVlc3QSDgoGYXBwX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRInCgRwYWdlGAMgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0ImsKGExpc3RBcHBXb3JrSXRlbXNSZXNwb25zZRIlCgVpdGVtcxgBIAMoCzIWLndvcmtiZW5jaC52MS5Xb3JrSXRlbRIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLxAQoKQXBwSGFuZG9mZhIKCgJpZBgBIAEoCRIOCgZhcHBfaWQYAiABKAkSDwoHY3Jld19pZBgDIAEoCRIRCgljcmV3X25hbWUYBCABKAkSJgoIYXNrZWRfYnkYBSABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEgwKBG5vdGUYBiABKAkSFAoMd29ya19pdGVtX2lkGAcgASgJEhgKEHdvcmtfaXRlbV9zdGF0dXMYCCABKAkSDwoHd2FpdGluZxgJIAEoCBIsCghhc2tlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiGgoYTGlzdEVuZ2luZWVyQ3Jld3NSZXF1ZXN0Ij0KDEVuZ2luZWVyQ3JldxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIkYKGUxpc3RFbmdpbmVlckNyZXdzUmVzcG9uc2USKQoFY3Jld3MYASADKAsyGi53b3JrYmVuY2gudjEuRW5naW5lZXJDcmV3IksKGlJlcXVlc3RFbmdpbmVlckhlbHBSZXF1ZXN0Eg4KBmFwcF9pZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEgwKBG5vdGUYAyABKAkiSAobUmVxdWVzdEVuZ2luZWVySGVscFJlc3BvbnNlEikKB2hhbmRvZmYYASABKAsyGC53b3JrYmVuY2gudjEuQXBwSGFuZG9mZipUCglBcHBPcmlnaW4SGgoWQVBQX09SSUdJTl9VTlNQRUNJRklFRBAAEhQKEEFQUF9PUklHSU5fQlVJTFQQARIVChFBUFBfT1JJR0lOX0xJTktFRBACKp0BCglBcHBTdGF0dXMSGgoWQVBQX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE0FQUF9TVEFUVVNfQlVJTERJTkcQARIWChJBUFBfU1RBVFVTX1BSRVZJRVcQAhITCg9BUFBfU1RBVFVTX0xJVkUQAxIVChFBUFBfU1RBVFVTX0ZBSUxFRBAEEhcKE0FQUF9TVEFUVVNfQVJDSElWRUQQBSpyCg9FbnZpcm9ubWVudE5hbWUSIAocRU5WSVJPTk1FTlRfTkFNRV9VTlNQRUNJRklFRBAAEhwKGEVOVklST05NRU5UX05BTUVfUFJFVklFVxABEh8KG0VOVklST05NRU5UX05BTUVfUFJPRFVDVElPThACMrIICgpBcHBTZXJ2aWNlEkkKCExpc3RBcHBzEh0ud29ya2JlbmNoLnYxLkxpc3RBcHBzUmVxdWVzdBoeLndvcmtiZW5jaC52MS5MaXN0QXBwc1Jlc3BvbnNlEkMKBkdldEFwcBIbLndvcmtiZW5jaC52MS5HZXRBcHBSZXF1ZXN0Ghwud29ya2JlbmNoLnYxLkdldEFwcFJlc3BvbnNlEkwKCVVwZGF0ZUFwcBIeLndvcmtiZW5jaC52MS5VcGRhdGVBcHBSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLlVwZGF0ZUFwcFJlc3BvbnNlEk8KCkFyY2hpdmVBcHASHy53b3JrYmVuY2gudjEuQXJjaGl2ZUFwcFJlcXVlc3QaIC53b3JrYmVuY2gudjEuQXJjaGl2ZUFwcFJlc3BvbnNlEl4KD0xpc3REZXBsb3ltZW50cxIkLndvcmtiZW5jaC52MS5MaXN0RGVwbG95bWVudHNSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkxpc3REZXBsb3ltZW50c1Jlc3BvbnNlEmEKEFJlcXVlc3RQcm9tb3Rpb24SJS53b3JrYmVuY2gudjEuUmVxdWVzdFByb21vdGlvblJlcXVlc3QaJi53b3JrYmVuY2gudjEuUmVxdWVzdFByb21vdGlvblJlc3BvbnNlEkYKB0xpbmtBcHASHC53b3JrYmVuY2gudjEuTGlua0FwcFJlcXVlc3QaHS53b3JrYmVuY2gudjEuTGlua0FwcFJlc3BvbnNlElgKDUdldEFwcFJvdXRpbmcSIi53b3JrYmVuY2gudjEuR2V0QXBwUm91dGluZ1JlcXVlc3QaIy53b3JrYmVuY2gudjEuR2V0QXBwUm91dGluZ1Jlc3BvbnNlElsKDlN5bmNBcHBSb3V0aW5nEiMud29ya2JlbmNoLnYxLlN5bmNBcHBSb3V0aW5nUmVxdWVzdBokLndvcmtiZW5jaC52MS5TeW5jQXBwUm91dGluZ1Jlc3BvbnNlEmEKEExpc3RBcHBXb3JrSXRlbXMSJS53b3JrYmVuY2gudjEuTGlzdEFwcFdvcmtJdGVtc1JlcXVlc3QaJi53b3JrYmVuY2gudjEuTGlzdEFwcFdvcmtJdGVtc1Jlc3BvbnNlEmQKEUxpc3RFbmdpbmVlckNyZXdzEiYud29ya2JlbmNoLnYxLkxpc3RFbmdpbmVlckNyZXdzUmVxdWVzdBonLndvcmtiZW5jaC52MS5MaXN0RW5naW5lZXJDcmV3c1Jlc3BvbnNlEmoKE1JlcXVlc3RFbmdpbmVlckhlbHASKC53b3JrYmVuY2gudjEuUmVxdWVzdEVuZ2luZWVySGVscFJlcXVlc3QaKS53b3JrYmVuY2gudjEuUmVxdWVzdEVuZ2luZWVySGVscFJlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common, file_workbench_v1_ingest]);
 
 /**
  * @generated from message workbench.v1.Environment
@@ -134,6 +136,46 @@ export type App = Message<"workbench.v1.App"> & {
    * @generated from field: string pending_approval_id = 14;
    */
   pendingApprovalId: string;
+
+  /**
+   * @generated from field: workbench.v1.AppOrigin origin = 15;
+   */
+  origin: AppOrigin;
+
+  /**
+   * For a linked app: the crew that owns it. Its owner is then the crew's
+   * one named contact for the app.
+   *
+   * @generated from field: string crew_id = 16;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: string crew_name = 17;
+   */
+  crewName: string;
+
+  /**
+   * How many work items are about this app.
+   *
+   * @generated from field: int32 work_item_count = 18;
+   */
+  workItemCount: number;
+
+  /**
+   * Whether the caller may change or archive the app.
+   *
+   * @generated from field: bool can_manage = 19;
+   */
+  canManage: boolean;
+
+  /**
+   * The latest time the owner asked an engineering crew for help with the
+   * app, if they ever did.
+   *
+   * @generated from field: workbench.v1.AppHandoff latest_handoff = 20;
+   */
+  latestHandoff?: AppHandoff | undefined;
 };
 
 /**
@@ -148,7 +190,7 @@ export const AppSchema: GenMessage<App> = /*@__PURE__*/
  */
 export type ListAppsRequest = Message<"workbench.v1.ListAppsRequest"> & {
   /**
-   * Only apps owned by the caller.
+   * Only apps owned by the caller, and the linked apps of their crews.
    *
    * @generated from field: bool mine = 1;
    */
@@ -451,6 +493,528 @@ export const RequestPromotionResponseSchema: GenMessage<RequestPromotionResponse
   messageDesc(file_workbench_v1_apps, 14);
 
 /**
+ * @generated from message workbench.v1.LinkAppRequest
+ */
+export type LinkAppRequest = Message<"workbench.v1.LinkAppRequest"> & {
+  /**
+   * The GitLab integration of the project. It must have a crew and feed no
+   * other app.
+   *
+   * @generated from field: string integration_id = 1;
+   */
+  integrationId: string;
+
+  /**
+   * The app's name; empty takes it from the project's path.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * The crew member to name as the app's contact; empty means the caller.
+   *
+   * @generated from field: string contact_id = 4;
+   */
+  contactId: string;
+};
+
+/**
+ * Describes the message workbench.v1.LinkAppRequest.
+ * Use `create(LinkAppRequestSchema)` to create a new message.
+ */
+export const LinkAppRequestSchema: GenMessage<LinkAppRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 15);
+
+/**
+ * @generated from message workbench.v1.LinkAppResponse
+ */
+export type LinkAppResponse = Message<"workbench.v1.LinkAppResponse"> & {
+  /**
+   * @generated from field: workbench.v1.App app = 1;
+   */
+  app?: App | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.LinkAppResponse.
+ * Use `create(LinkAppResponseSchema)` to create a new message.
+ */
+export const LinkAppResponseSchema: GenMessage<LinkAppResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 16);
+
+/**
+ * One rule of a routing file, for reading.
+ *
+ * @generated from message workbench.v1.AppRoutingRule
+ */
+export type AppRoutingRule = Message<"workbench.v1.AppRoutingRule"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * What the rule matches, in words: "kind issue; label bug or urgent".
+   *
+   * @generated from field: string match = 2;
+   */
+  match: string;
+
+  /**
+   * route or ignore.
+   *
+   * @generated from field: string action = 3;
+   */
+  action: string;
+
+  /**
+   * The bot of the app's crew that takes the work, when the rule routes.
+   *
+   * @generated from field: string bot = 4;
+   */
+  bot: string;
+};
+
+/**
+ * Describes the message workbench.v1.AppRoutingRule.
+ * Use `create(AppRoutingRuleSchema)` to create a new message.
+ */
+export const AppRoutingRuleSchema: GenMessage<AppRoutingRule> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 17);
+
+/**
+ * The routing rules of a linked app's repository, as Workbench last read
+ * them.
+ *
+ * @generated from message workbench.v1.AppRouting
+ */
+export type AppRouting = Message<"workbench.v1.AppRouting"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * The file's path in the repository.
+   *
+   * @generated from field: string file = 2;
+   */
+  file: string;
+
+  /**
+   * Whether rules from the repository are in force. When false the
+   * repository has no (valid) file yet and the central rules route its
+   * items.
+   *
+   * @generated from field: bool in_force = 3;
+   */
+  inForce: boolean;
+
+  /**
+   * The file in force, as text.
+   *
+   * @generated from field: string rules_yaml = 4;
+   */
+  rulesYaml: string;
+
+  /**
+   * The hash routing decisions record for these rules.
+   *
+   * @generated from field: string version = 5;
+   */
+  version: string;
+
+  /**
+   * The commit that last changed the file in force, and a link to it.
+   *
+   * @generated from field: string commit = 6;
+   */
+  commit: string;
+
+  /**
+   * @generated from field: string commit_url = 7;
+   */
+  commitUrl: string;
+
+  /**
+   * @generated from field: repeated workbench.v1.AppRoutingRule rules = 8;
+   */
+  rules: AppRoutingRule[];
+
+  /**
+   * What happens to items no rule matches: "unrouted", "ignore", or
+   * "route to <bot>".
+   *
+   * @generated from field: string default = 9;
+   */
+  default: string;
+
+  /**
+   * Why the newest file was not taken (it is invalid or could not be
+   * read), and its commit; the rules above stay in force. Empty when the
+   * newest file is the one in force.
+   *
+   * @generated from field: string problem = 10;
+   */
+  problem: string;
+
+  /**
+   * @generated from field: string problem_commit = 11;
+   */
+  problemCommit: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp checked_at = 12;
+   */
+  checkedAt?: Timestamp | undefined;
+
+  /**
+   * False until the repository has been read once.
+   *
+   * @generated from field: bool checked = 13;
+   */
+  checked: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.AppRouting.
+ * Use `create(AppRoutingSchema)` to create a new message.
+ */
+export const AppRoutingSchema: GenMessage<AppRouting> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 18);
+
+/**
+ * @generated from message workbench.v1.GetAppRoutingRequest
+ */
+export type GetAppRoutingRequest = Message<"workbench.v1.GetAppRoutingRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetAppRoutingRequest.
+ * Use `create(GetAppRoutingRequestSchema)` to create a new message.
+ */
+export const GetAppRoutingRequestSchema: GenMessage<GetAppRoutingRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 19);
+
+/**
+ * @generated from message workbench.v1.GetAppRoutingResponse
+ */
+export type GetAppRoutingResponse = Message<"workbench.v1.GetAppRoutingResponse"> & {
+  /**
+   * @generated from field: workbench.v1.AppRouting routing = 1;
+   */
+  routing?: AppRouting | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.GetAppRoutingResponse.
+ * Use `create(GetAppRoutingResponseSchema)` to create a new message.
+ */
+export const GetAppRoutingResponseSchema: GenMessage<GetAppRoutingResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 20);
+
+/**
+ * @generated from message workbench.v1.SyncAppRoutingRequest
+ */
+export type SyncAppRoutingRequest = Message<"workbench.v1.SyncAppRoutingRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+};
+
+/**
+ * Describes the message workbench.v1.SyncAppRoutingRequest.
+ * Use `create(SyncAppRoutingRequestSchema)` to create a new message.
+ */
+export const SyncAppRoutingRequestSchema: GenMessage<SyncAppRoutingRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 21);
+
+/**
+ * @generated from message workbench.v1.SyncAppRoutingResponse
+ */
+export type SyncAppRoutingResponse = Message<"workbench.v1.SyncAppRoutingResponse"> & {
+  /**
+   * @generated from field: workbench.v1.AppRouting routing = 1;
+   */
+  routing?: AppRouting | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SyncAppRoutingResponse.
+ * Use `create(SyncAppRoutingResponseSchema)` to create a new message.
+ */
+export const SyncAppRoutingResponseSchema: GenMessage<SyncAppRoutingResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 22);
+
+/**
+ * @generated from message workbench.v1.ListAppWorkItemsRequest
+ */
+export type ListAppWorkItemsRequest = Message<"workbench.v1.ListAppWorkItemsRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * A work item status to keep, such as "waiting"; empty keeps all.
+   *
+   * @generated from field: string status = 2;
+   */
+  status: string;
+
+  /**
+   * @generated from field: workbench.v1.PageRequest page = 3;
+   */
+  page?: PageRequest | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ListAppWorkItemsRequest.
+ * Use `create(ListAppWorkItemsRequestSchema)` to create a new message.
+ */
+export const ListAppWorkItemsRequestSchema: GenMessage<ListAppWorkItemsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 23);
+
+/**
+ * @generated from message workbench.v1.ListAppWorkItemsResponse
+ */
+export type ListAppWorkItemsResponse = Message<"workbench.v1.ListAppWorkItemsResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.WorkItem items = 1;
+   */
+  items: WorkItem[];
+
+  /**
+   * @generated from field: workbench.v1.PageResponse page = 2;
+   */
+  page?: PageResponse | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ListAppWorkItemsResponse.
+ * Use `create(ListAppWorkItemsResponseSchema)` to create a new message.
+ */
+export const ListAppWorkItemsResponseSchema: GenMessage<ListAppWorkItemsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 24);
+
+/**
+ * AppHandoff is one "Ask an engineer": an app handed to a crew's Inbox.
+ *
+ * @generated from message workbench.v1.AppHandoff
+ */
+export type AppHandoff = Message<"workbench.v1.AppHandoff"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string app_id = 2;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: string crew_id = 3;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: string crew_name = 4;
+   */
+  crewName: string;
+
+  /**
+   * @generated from field: workbench.v1.Person asked_by = 5;
+   */
+  askedBy?: Person | undefined;
+
+  /**
+   * @generated from field: string note = 6;
+   */
+  note: string;
+
+  /**
+   * The item in the crew's Inbox, and its status now ("unrouted" until
+   * someone takes it up).
+   *
+   * @generated from field: string work_item_id = 7;
+   */
+  workItemId: string;
+
+  /**
+   * @generated from field: string work_item_status = 8;
+   */
+  workItemStatus: string;
+
+  /**
+   * True while nobody in the crew has taken it up.
+   *
+   * @generated from field: bool waiting = 9;
+   */
+  waiting: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp asked_at = 10;
+   */
+  askedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.AppHandoff.
+ * Use `create(AppHandoffSchema)` to create a new message.
+ */
+export const AppHandoffSchema: GenMessage<AppHandoff> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 25);
+
+/**
+ * @generated from message workbench.v1.ListEngineerCrewsRequest
+ */
+export type ListEngineerCrewsRequest = Message<"workbench.v1.ListEngineerCrewsRequest"> & {
+};
+
+/**
+ * Describes the message workbench.v1.ListEngineerCrewsRequest.
+ * Use `create(ListEngineerCrewsRequestSchema)` to create a new message.
+ */
+export const ListEngineerCrewsRequestSchema: GenMessage<ListEngineerCrewsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 26);
+
+/**
+ * EngineerCrew is a crew as a maker sees it when asking for help.
+ *
+ * @generated from message workbench.v1.EngineerCrew
+ */
+export type EngineerCrew = Message<"workbench.v1.EngineerCrew"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+};
+
+/**
+ * Describes the message workbench.v1.EngineerCrew.
+ * Use `create(EngineerCrewSchema)` to create a new message.
+ */
+export const EngineerCrewSchema: GenMessage<EngineerCrew> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 27);
+
+/**
+ * @generated from message workbench.v1.ListEngineerCrewsResponse
+ */
+export type ListEngineerCrewsResponse = Message<"workbench.v1.ListEngineerCrewsResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.EngineerCrew crews = 1;
+   */
+  crews: EngineerCrew[];
+};
+
+/**
+ * Describes the message workbench.v1.ListEngineerCrewsResponse.
+ * Use `create(ListEngineerCrewsResponseSchema)` to create a new message.
+ */
+export const ListEngineerCrewsResponseSchema: GenMessage<ListEngineerCrewsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 28);
+
+/**
+ * @generated from message workbench.v1.RequestEngineerHelpRequest
+ */
+export type RequestEngineerHelpRequest = Message<"workbench.v1.RequestEngineerHelpRequest"> & {
+  /**
+   * @generated from field: string app_id = 1;
+   */
+  appId: string;
+
+  /**
+   * @generated from field: string crew_id = 2;
+   */
+  crewId: string;
+
+  /**
+   * What the maker wants help with, in their own words. Optional.
+   *
+   * @generated from field: string note = 3;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message workbench.v1.RequestEngineerHelpRequest.
+ * Use `create(RequestEngineerHelpRequestSchema)` to create a new message.
+ */
+export const RequestEngineerHelpRequestSchema: GenMessage<RequestEngineerHelpRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 29);
+
+/**
+ * @generated from message workbench.v1.RequestEngineerHelpResponse
+ */
+export type RequestEngineerHelpResponse = Message<"workbench.v1.RequestEngineerHelpResponse"> & {
+  /**
+   * @generated from field: workbench.v1.AppHandoff handoff = 1;
+   */
+  handoff?: AppHandoff | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.RequestEngineerHelpResponse.
+ * Use `create(RequestEngineerHelpResponseSchema)` to create a new message.
+ */
+export const RequestEngineerHelpResponseSchema: GenMessage<RequestEngineerHelpResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_apps, 30);
+
+/**
+ * Where an app came from.
+ *
+ * @generated from enum workbench.v1.AppOrigin
+ */
+export enum AppOrigin {
+  /**
+   * @generated from enum value: APP_ORIGIN_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Built by Workbench from a scaffold, in a conversation.
+   *
+   * @generated from enum value: APP_ORIGIN_BUILT = 1;
+   */
+  BUILT = 1,
+
+  /**
+   * An existing project, linked through an integration.
+   *
+   * @generated from enum value: APP_ORIGIN_LINKED = 2;
+   */
+  LINKED = 2,
+}
+
+/**
+ * Describes the enum workbench.v1.AppOrigin.
+ */
+export const AppOriginSchema: GenEnum<AppOrigin> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_apps, 0);
+
+/**
  * @generated from enum workbench.v1.AppStatus
  */
 export enum AppStatus {
@@ -489,7 +1053,7 @@ export enum AppStatus {
  * Describes the enum workbench.v1.AppStatus.
  */
 export const AppStatusSchema: GenEnum<AppStatus> = /*@__PURE__*/
-  enumDesc(file_workbench_v1_apps, 0);
+  enumDesc(file_workbench_v1_apps, 1);
 
 /**
  * @generated from enum workbench.v1.EnvironmentName
@@ -515,7 +1079,7 @@ export enum EnvironmentName {
  * Describes the enum workbench.v1.EnvironmentName.
  */
 export const EnvironmentNameSchema: GenEnum<EnvironmentName> = /*@__PURE__*/
-  enumDesc(file_workbench_v1_apps, 1);
+  enumDesc(file_workbench_v1_apps, 2);
 
 /**
  * AppService is the registry of every app Workbench has built, with its
@@ -575,6 +1139,83 @@ export const AppService: GenService<{
     methodKind: "unary";
     input: typeof RequestPromotionRequestSchema;
     output: typeof RequestPromotionResponseSchema;
+  },
+  /**
+   * LinkApp makes an existing project an app (ADR 0020 section 5): the
+   * GitLab project behind an integration, owned by that integration's crew
+   * with one named contact. Workbench gives a linked app an inbox and a
+   * board and never deploys it. Only the crew's maintainers and platform
+   * engineers may link.
+   *
+   * @generated from rpc workbench.v1.AppService.LinkApp
+   */
+  linkApp: {
+    methodKind: "unary";
+    input: typeof LinkAppRequestSchema;
+    output: typeof LinkAppResponseSchema;
+  },
+  /**
+   * GetAppRouting returns the routing rules a linked app's repository
+   * holds in .workbench/routing.yaml on its default branch (P5.16), as
+   * Workbench last read them: read-only here, changed by merge request in
+   * the repository. For the app's crew, auditors and platform engineers.
+   *
+   * @generated from rpc workbench.v1.AppService.GetAppRouting
+   */
+  getAppRouting: {
+    methodKind: "unary";
+    input: typeof GetAppRoutingRequestSchema;
+    output: typeof GetAppRoutingResponseSchema;
+  },
+  /**
+   * SyncAppRouting reads the repository's file again now, instead of
+   * waiting for the next periodic read. For the app's crew and platform
+   * engineers.
+   *
+   * @generated from rpc workbench.v1.AppService.SyncAppRouting
+   */
+  syncAppRouting: {
+    methodKind: "unary";
+    input: typeof SyncAppRoutingRequestSchema;
+    output: typeof SyncAppRoutingResponseSchema;
+  },
+  /**
+   * ListAppWorkItems is an app's Inbox: the work items its integrations
+   * brought in, newest first. Scoped like ListWorkItems, so a person sees
+   * only the items of crews they belong to.
+   *
+   * @generated from rpc workbench.v1.AppService.ListAppWorkItems
+   */
+  listAppWorkItems: {
+    methodKind: "unary";
+    input: typeof ListAppWorkItemsRequestSchema;
+    output: typeof ListAppWorkItemsResponseSchema;
+  },
+  /**
+   * ListEngineerCrews lists the crews a maker can ask for help: every
+   * crew that is not archived and not one person's own. Open to everyone
+   * who may use Workbench.
+   *
+   * @generated from rpc workbench.v1.AppService.ListEngineerCrews
+   */
+  listEngineerCrews: {
+    methodKind: "unary";
+    input: typeof ListEngineerCrewsRequestSchema;
+    output: typeof ListEngineerCrewsResponseSchema;
+  },
+  /**
+   * RequestEngineerHelp is "Ask an engineer" (requirement 35): it puts
+   * the app, its repository and its goal history in a crew's Inbox as one
+   * work item, waiting for a person. Only the owner of an app Workbench
+   * built may ask; the maker keeps the app. Asking the same crew again
+   * fails while the first ask is still waiting.
+   *
+   * @generated from rpc workbench.v1.AppService.RequestEngineerHelp
+   */
+  requestEngineerHelp: {
+    methodKind: "unary";
+    input: typeof RequestEngineerHelpRequestSchema;
+    output: typeof RequestEngineerHelpResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_apps, 0);

@@ -19,11 +19,46 @@ const (
 	IAMChange        Kind = "iam_change"
 	DataDeletion     Kind = "data_deletion"
 	NewSpend         Kind = "new_spend"
+	// LibraryPublish is publishing a Library entry version (ADR 0012). It is
+	// never matched against tool calls: the Library opens it directly, so a
+	// policy may name its approver groups but gives it no rules.
+	LibraryPublish Kind = "library_publish"
+	// BotChange is a bot asking to change its own goal, tools, model or
+	// schedule (ADR 0010). A bot never widens what it may do on its own say.
+	BotChange Kind = "bot_change"
+	// WorkflowChange is moving or reassigning work people track outside
+	// Workbench (a Jira transition, an assignee change): other people see
+	// and act on it at once. It mirrors tools/policy's workflow_change class.
+	WorkflowChange Kind = "workflow_change"
+	// DataSharing is sharing a report or its data beyond the person who
+	// made it (P3.4, P3.8). Opened by Workbench, reviewed by the crew's
+	// approval reviewer first (P3.10).
+	DataSharing Kind = "data_sharing"
+	// ConnectorDeploy is registering and deploying an MCP server into a
+	// crew's namespace (P4.6). Opened by Workbench, reviewed first.
+	ConnectorDeploy Kind = "connector_deploy"
+	// WorkflowPublish is publishing a maker's workflow so that it runs
+	// (P6.2). Opened by Workbench, reviewed first.
+	WorkflowPublish Kind = "workflow_publish"
 )
 
 // severity orders kinds from least to most restrictive. An approval covering
 // several calls takes its most restrictive call's kind.
-var severity = map[Kind]int{Ordinary: 0, NewSpend: 1, DataDeletion: 2, IAMChange: 3, ProductionDeploy: 4}
+var severity = map[Kind]int{Ordinary: 0, LibraryPublish: 1, NewSpend: 1, WorkflowChange: 1, DataSharing: 1, ConnectorDeploy: 1,
+	WorkflowPublish: 1, DataDeletion: 2, BotChange: 3, IAMChange: 4, ProductionDeploy: 5}
+
+// Direct reports whether the kind is opened by Workbench itself rather than
+// classified from a paused tool call.
+func (k Kind) Direct() bool { return k == LibraryPublish || k.Reviewable() }
+
+// reviewable are the kinds the crew's approval reviewer bot may decide
+// (P3.10). It is a closed list: every other kind, production deploys, IAM
+// changes, data deletion, bot changes and merges among them, stays with
+// people, whatever a policy file or a bot says.
+var reviewable = []Kind{DataSharing, ConnectorDeploy, WorkflowPublish}
+
+// Reviewable reports whether the approval reviewer bot may decide the kind.
+func (k Kind) Reviewable() bool { return slices.Contains(reviewable, k) }
 
 // AlwaysAsk reports whether answers for this kind may never be remembered.
 func (k Kind) AlwaysAsk() bool { return k != Ordinary }
@@ -31,10 +66,15 @@ func (k Kind) AlwaysAsk() bool { return k != Ordinary }
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool { _, ok := severity[k]; return ok }
 
-// Condition narrows a rule to calls whose argument has a given value.
+// Condition narrows a rule to calls whose argument has a given value, or,
+// with NotEmpty, any value at all.
 type Condition struct {
 	Arg    string   `json:"arg" yaml:"arg"`
 	Equals []string `json:"equals" yaml:"equals"`
+	// NotEmpty matches when the argument is given and not empty; Equals,
+	// if also set, must hold too. jira_update_fields reassigns only when
+	// given an assignee.
+	NotEmpty bool `json:"notEmpty,omitempty" yaml:"notEmpty,omitempty"`
 }
 
 // Rule maps tool names to a kind.
@@ -61,9 +101,9 @@ type Policy struct {
 	Kinds []KindPolicy `json:"kinds" yaml:"kinds"`
 }
 
-// Default is the strict, narrow starting policy: four always-ask kinds and
-// one approver group. Production deploys and IAM changes need someone other
-// than the requester.
+// Default is the strict, narrow starting policy: nine always-ask kinds and
+// one approver group. Production deploys, IAM changes and bot changes need
+// someone other than the requester.
 func Default(approverGroup string) Policy {
 	return Policy{Kinds: []KindPolicy{
 		{
@@ -100,6 +140,35 @@ func Default(approverGroup string) Policy {
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: true,
 		},
+		{
+			// A bot runs as the person it works for, so that person is the
+			// requester here; someone else decides, as for an IAM change.
+			Kind:               BotChange,
+			Description:        "A bot changing its own goal, tools, model or schedule",
+			Rules:              []Rule{{Tools: []string{"bot_request_change"}}},
+			ApproverGroups:     []string{approverGroup},
+			RequesterMayDecide: false,
+		},
+		{
+			// The patterns are tools/policy's workflow_change class.
+			Kind:        WorkflowChange,
+			Description: "Moving or reassigning work other people track (a Jira transition or assignee)",
+			Rules: []Rule{
+				{Tools: []string{"*_transition_*"}},
+				{Tools: []string{"jira_update_fields"}, When: []Condition{{Arg: "assignee", NotEmpty: true}}},
+			},
+			ApproverGroups:     []string{approverGroup},
+			RequesterMayDecide: true,
+		},
+		// The three kinds the approval reviewer reviews first (P3.10). The
+		// approver group is the fallback when a crew has no maintainer
+		// besides the requester; the requester never decides.
+		{Kind: DataSharing, Description: "Sharing a report or its data beyond the person who made it",
+			ApproverGroups: []string{approverGroup}},
+		{Kind: ConnectorDeploy, Description: "Deploying a connector (an MCP server) into a crew",
+			ApproverGroups: []string{approverGroup}},
+		{Kind: WorkflowPublish, Description: "Publishing a maker's workflow so that it runs",
+			ApproverGroups: []string{approverGroup}},
 	}}
 }
 
@@ -114,6 +183,18 @@ func (p Policy) Validate() error {
 			return fmt.Errorf("policy: kind %s listed twice", k.Kind)
 		}
 		seen[k.Kind] = true
+		if k.Kind.Direct() {
+			if len(k.Rules) > 0 {
+				return fmt.Errorf("policy: kind %s is opened by Workbench, not matched against tool calls; give it no rules", k.Kind)
+			}
+			if k.RequesterMayDecide {
+				return fmt.Errorf("policy: kind %s may never be decided by its requester", k.Kind)
+			}
+			if k.Kind.Reviewable() && len(k.ApproverGroups) == 0 {
+				return fmt.Errorf("policy: kind %s names no approver group for a crew with no other maintainer", k.Kind)
+			}
+			continue
+		}
 		if len(k.Rules) == 0 {
 			return fmt.Errorf("policy: kind %s has no rules", k.Kind)
 		}
@@ -181,7 +262,10 @@ func (r Rule) matches(name string, args map[string]any) bool {
 			return false
 		}
 		s := strings.ToLower(fmt.Sprint(v))
-		if !slices.ContainsFunc(c.Equals, func(e string) bool { return strings.ToLower(e) == s }) {
+		if c.NotEmpty && (v == nil || s == "") {
+			return false
+		}
+		if (!c.NotEmpty || len(c.Equals) > 0) && !slices.ContainsFunc(c.Equals, func(e string) bool { return strings.ToLower(e) == s }) {
 			return false
 		}
 	}

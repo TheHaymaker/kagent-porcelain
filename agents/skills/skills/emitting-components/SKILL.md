@@ -1,17 +1,18 @@
 ---
 name: emitting-components
-description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, AppCard, CostSummary and ApprovalCard, and how to update a surface. Use at every step boundary of a build and whenever a link, approval or cost should be shown.
+description: How to show the requester structured UI in Workbench with the workbench_show tool - A2UI v0.9.1 messages against the Workbench catalogue, with exact examples for Progress, DeployPreview, PreviewCard, TryItCard, AppCard, CostSummary, ApprovalCard, GoalCard, BoardCard, Table and Chart, and how to update a surface. Use at every step boundary of a build and whenever a link, approval, cost or a set of figures should be shown.
 ---
 
 # Emitting components with `workbench_show`
 
 Workbench renders the same components on web, Teams and mobile. You describe
 UI as A2UI **v0.9.1** messages; you never write HTML or Markdown tables for
-build status. Only components in the Workbench catalogue
+build status or figures. Only components in the Workbench catalogue
 (`https://workbench.dev/catalogs/workbench/v1/catalog.json`) render:
 
 `Text`, `Column`, `Row`, `Card`, `Divider`, `Link`, `Button` (layout) and
-`Progress`, `DeployPreview`, `AppCard`, `CostSummary`, `ApprovalCard` (domain).
+`Progress`, `DeployPreview`, `PreviewCard`, `TryItCard`, `AppCard`, `CostSummary`, `ApprovalCard`, `GoalCard`, `BoardCard` (domain),
+`Table` and `Chart` (data).
 
 ## The tool
 
@@ -32,7 +33,7 @@ workbench_show({ "messages": [A2UI message, ...] })   // 1-n messages, ONE surfa
   `{"path": "/json/pointer"}` into the surface's data model, updated with
   `updateDataModel`. Use bindings for values that change often (percent).
 - Surface ids: `build-<appName>`, `deploy-<appName>-<n>`, `approval-<approvalId>`,
-  `done-<appName>`.
+  `goal-<goalId>`, `board-<goalId>`, `done-<appName>`, `report-<name>`.
 - Workbench validates every message against the catalogue and rejects the call
   if anything is off; fix and resend rather than falling back to text. It also
   refuses an ApprovalCard whose `approvalId` is not one of this conversation's.
@@ -101,6 +102,45 @@ everything you deploy; `production` only appears when describing an app that
 Workbench already promoted. On failure use `"status": "failed"` and, if you have
 it, `logsUrl`.
 
+## PreviewCard: a look at the test version
+
+Once a deploy is ready, a `PreviewCard` shows a small live picture of the
+app's preview with a button to open it. Workbench takes the address, version
+and when it changed from the app itself; you give only `appId`, an optional
+`title` and `environment` (`preview` unless you are showing what is live).
+There is no `url` property: the card can only show the app's own site.
+
+```json
+{"messages": [
+  {"version": "v0.9.1", "createSurface": {"surfaceId": "preview-app_01", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+  {"version": "v0.9.1", "updateComponents": {"surfaceId": "preview-app_01", "components": [
+    {"id": "root", "component": "PreviewCard", "appId": "app_01", "title": "Supplier issues tracker"}
+  ]}}
+]}
+```
+
+## TryItCard: a phase ready to try
+
+After a phase's preview deploy, show what to try. `steps` is the phase's
+"You can try" from PLAN.md split into at most 8 short actions a person would
+take. Give `goalId` and `taskId` when you work on a goal's task, and
+Workbench shows how many of the phase's checks passed. The Open button uses
+the app's own preview address; there is no `url`.
+
+```json
+{"messages": [
+  {"version": "v0.9.1", "createSurface": {"surfaceId": "try-app_01-phase-1", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+  {"version": "v0.9.1", "updateComponents": {"surfaceId": "try-app_01-phase-1", "components": [
+    {"id": "root", "component": "TryItCard", "appId": "app_01", "goalId": "g_01", "taskId": "t_01",
+     "title": "Phase 1: log and see supplier issues",
+     "steps": ["Add an issue for Acme: \"Late delivery\"", "See it at the top of the open issues"]}
+  ]}}
+]}
+```
+
+"Ask for a change" comes back to you as the action `ask_for_change` (with
+`appId` and `taskId` in its context): ask what they would like changed.
+
 ## ApprovalCard: after `workbench_request_promotion`
 
 ```json
@@ -120,6 +160,32 @@ The card's buttons, state and who may decide come from Workbench's
 ApprovalService, not from you. Use only an `approvalId` that
 `workbench_request_promotion` returned with `status: "pending"`. Never draw approve/reject `Button`s
 yourself.
+
+## GoalCard: after `work_plan` creates a goal
+
+When `work_plan` creates a goal without `autoStart`, show it so the person
+can check it and start it:
+
+```json
+{
+  "messages": [
+    {"version": "v0.9.1", "createSurface": {"surfaceId": "goal-g_01", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+    {"version": "v0.9.1", "updateComponents": {"surfaceId": "goal-g_01", "components": [
+      {"id": "root", "component": "GoalCard", "goalId": "g_01", "title": "Supplier issues tracker",
+       "summary": "A page where the team logs supplier issues and sees the open ones."}
+    ]}}
+  ]
+}
+```
+
+Use the `goalId` that `work_plan` returned. Workbench draws the goal's
+description, its steps in order, anything that stops its crew (budget used
+up, no gateway key, and so on, with the link to fix each), and a **Start**
+button, all from the server. Pressing Start is the person's confirmation: do
+not ask "shall I start?" as well, and never draw your own Start `Button`.
+`title` and `summary` are only shown until Workbench loads the goal (and in
+Teams, which links to the goal instead). Once the goal runs, the board
+replaces this card's steps; don't resend it to report progress.
 
 ## AppCard + CostSummary: finishing
 
@@ -144,6 +210,80 @@ id, name and description. Only show a CostSummary with figures Workbench gave
 you; never estimate costs yourself. If no tool returned cost figures, leave the
 CostSummary out (Workbench shows usage itself). Add `limitCents` only when
 Workbench reports a limit.
+
+## BoardCard: a goal's board in chat
+
+When the person asks how a goal is going, show its board rather than
+describing it:
+
+```json
+{
+  "messages": [
+    {"version": "v0.9.1", "createSurface": {"surfaceId": "board-g_01", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+    {"version": "v0.9.1", "updateComponents": {"surfaceId": "board-g_01", "components": [
+      {"id": "root", "component": "BoardCard", "goalId": "g_01", "title": "Supplier issues tracker"}
+    ]}}
+  ]
+}
+```
+
+Workbench draws the goal's steps in lanes (Needs attention, To do, Doing,
+Being checked, Done) with each step's check counts, and keeps them live, so
+send the card once per goal and never resend it to report progress. You give
+only `goalId` (from `work_plan` or `work_board`) and a `title` shown while
+it loads. Add a sentence of your own only for what the board can't say,
+such as what you will do about a failed step.
+
+## Table and Chart: figures
+
+Use a `Table` for a short list a person should read (the oldest open tickets,
+a bot's last runs) and a `Chart` for how one to six numbers change across the
+same labels (days, weeks, apps). Never draw a Markdown table or an ASCII chart.
+
+```json
+{
+  "messages": [
+    {"version": "v0.9.1", "createSurface": {"surfaceId": "report-tickets", "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json"}},
+    {"version": "v0.9.1", "updateComponents": {"surfaceId": "report-tickets", "components": [
+      {"id": "root", "component": "Column", "children": ["chart", "table"]},
+      {"id": "chart", "component": "Chart", "title": "Tickets opened and closed", "kind": "bar",
+       "labels": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+       "series": [{"name": "Opened", "values": [12, 9, 15, 7, 10]},
+                  {"name": "Closed", "values": [8, 11, 13, 9, 12]}]},
+      {"id": "table", "component": "Table", "title": "Oldest open tickets",
+       "columns": [{"key": "id", "label": "Ticket"}, {"key": "subject", "label": "Subject"},
+                   {"key": "age", "label": "Days open", "format": "number"}],
+       "rows": {"path": "/oldest"}, "emptyText": "No open tickets."}
+    ]}},
+    {"version": "v0.9.1", "updateDataModel": {"surfaceId": "report-tickets", "path": "/oldest", "value": [
+      {"id": "SUP-118", "subject": "Invoice export is blank", "age": 9},
+      {"id": "SUP-131", "subject": "Can't add a second approver", "age": 6}
+    ]}}
+  ]
+}
+```
+
+Table:
+- `columns` (at most 12): `key` (the row field), `label`, and an optional
+  `format`: `text` (default), `number`, `cents`, `percent`, `date` (an ISO date).
+- `rows` (at most 200): a list of objects keyed by the columns' keys, or a
+  binding. Cells are shown as text; nested objects are not shown. Long tables
+  show their first 10 rows and a Show all button, so send the rows in the
+  order a person should read them.
+- `emptyText` says what an empty table means ("No open tickets.").
+
+Chart:
+- `kind`: `bar` (amounts per label) or `line` (change over time).
+- `labels` (at most 120) and `series` (1-6, each a `name` and one number per
+  label in `values`); either may be a binding. Use `null` in a bound `values`
+  list for a missing figure: the line breaks there instead of dropping to zero.
+- One axis that starts at zero, so only chart figures of the same unit
+  together; two units are two charts. `format` is `number` (default), `cents`
+  or `percent` and applies to the whole chart.
+- More than six series won't validate: keep the top five and add an "Other".
+- Every chart has a "Show as table" button, and Teams shows charts as a table,
+  so give each series a name a person understands.
+- Only chart figures a tool returned; never estimate or invent them.
 
 ## Layout helpers
 

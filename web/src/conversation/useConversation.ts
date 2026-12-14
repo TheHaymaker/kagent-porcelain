@@ -31,6 +31,7 @@ import { ApprovalState, type Approval } from "@/gen/workbench/v1/approvals_pb";
 import type { Session } from "@/gen/kagent/api/v1/sessions_pb";
 import { newRequestId } from "@/lib/format";
 import { activeTurn, conversationReducer, initialConversation } from "./state";
+import { decidedPauseTask } from "./follow";
 
 export function useConversation(sessionId: string, fallbackAgent: string) {
   const [state, dispatch] = useReducer(
@@ -46,6 +47,13 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
   const [approvals, setApprovals] = useState<Record<string, Approval>>({});
   const streamRef = useRef<AbortController | undefined>(undefined);
   const followingRef = useRef(new Set<string>());
+  // refreshApprovals runs before follow exists (follow -> run -> refreshApprovals),
+  // so it reaches follow and the latest state through refs.
+  const followRef = useRef<(taskId: string) => void>(() => {});
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   const mounted = useRef(true);
 
   const agent = session?.agent?.ref
@@ -88,6 +96,15 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
             : undefined,
         })),
       });
+      // A tool approval can be decided without this page: a remembered
+      // answer, an approver elsewhere, the Approvals page. When the decided
+      // approval is for the very calls the turn is paused on, follow the
+      // task so the conversation sees it resume (if the decision has not
+      // reached it yet, the next poll tries again). Only then: a turn paused
+      // on a question, or on calls whose approval is still open, is left
+      // alone, or the page would re-follow it every poll.
+      const taskId = decidedPauseTask(stateRef.current, response.approvals);
+      if (taskId) followRef.current(taskId);
     } catch (err) {
       if (!isAbort(err)) setError(friendlyError(err));
     }
@@ -141,6 +158,10 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     },
     [run],
   );
+
+  useEffect(() => {
+    followRef.current = (taskId) => void follow(taskId);
+  }, [follow]);
 
   // Load everything the server already knows about this conversation.
   useEffect(() => {

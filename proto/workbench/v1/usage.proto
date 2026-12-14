@@ -6,18 +6,46 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
 
-// UsageService reports spend and holds per-person and per-team limits. Usage
+// UsageService reports spend and holds per-person, per-team and per-crew limits. Usage
 // is metered at the model gateway, which sees every call whatever the runtime.
 service UsageService {
   rpc GetUsageSummary(GetUsageSummaryRequest) returns (GetUsageSummaryResponse);
   rpc ListLimits(ListLimitsRequest) returns (ListLimitsResponse);
   rpc SetLimit(SetLimitRequest) returns (SetLimitResponse);
+  // Each of a crew's bots with what it spent this month and its cap (P0.7).
+  // Members of the crew and platform engineers may read it.
+  rpc ListBotSpend(ListBotSpendRequest) returns (ListBotSpendResponse);
+  // A crew's budget as the Usage screen shows it (P0.12): spend, its bots
+  // with their caps, what a spent budget holds, and the caller's maker
+  // budget in the crew. Members and platform engineers may read it.
+  rpc GetCrewBudget(GetCrewBudgetRequest) returns (GetCrewBudgetResponse);
+  // A crew maintainer raises or lowers the crew's budget, with a reason.
+  // A raise starts again the work the spent budget held; a cut below this
+  // month's spend pauses the crew's bots and new work at once.
+  rpc ChangeCrewBudget(ChangeCrewBudgetRequest) returns (ChangeCrewBudgetResponse);
+  // Puts back the budget a change replaced, for the person who made it,
+  // shortly after, while nobody has changed the budget since.
+  rpc UndoCrewBudgetChange(UndoCrewBudgetChangeRequest) returns (UndoCrewBudgetChangeResponse);
+  // Gateway sessions that spent this month, with their surface: a crew's,
+  // or the caller's own when no crew is named.
+  rpc ListUsageSessions(ListUsageSessionsRequest) returns (ListUsageSessionsResponse);
 }
 
 enum LimitSubject {
   LIMIT_SUBJECT_UNSPECIFIED = 0;
   LIMIT_SUBJECT_PERSON = 1;
   LIMIT_SUBJECT_TEAM = 2;
+  // A crew is its own budget holder: its bots' spend, through the crew's
+  // model gateway key, counts against it (ADR 0007).
+  LIMIT_SUBJECT_CREW = 3;
+  // A bot's own monthly cap (P0.13), counted from the spend attributed to
+  // it. At its cap the bot starts nothing more; the rest of its crew still
+  // runs. Its crew's maintainers set it.
+  LIMIT_SUBJECT_BOT = 4;
+  // A crew's maker budget: the per-person monthly amount for its makers,
+  // keyed by the crew's ID (P0.12). The crew sets it; the screens only show
+  // it.
+  LIMIT_SUBJECT_MAKER = 5;
 }
 
 message UsageLine {
@@ -51,10 +79,14 @@ message GetUsageSummaryResponse {
 
 message Limit {
   LimitSubject subject = 1;
-  // Principal ID or group name.
+  // Principal ID, group name, crew ID or bot ID.
   string subject_id = 2;
   int64 monthly_cents = 3;
   int64 spent_cents_mtd = 4;
+  // What people call the subject, for display: the crew's or bot's name
+  // (a maker budget's crew), a person's display name or a group's name.
+  // Set on ListLimits; empty when it is not known.
+  string subject_name = 5;
 }
 
 message ListLimitsRequest {}
@@ -69,4 +101,121 @@ message SetLimitRequest {
 
 message SetLimitResponse {
   Limit limit = 1;
+}
+
+message ListBotSpendRequest {
+  string crew_id = 1;
+}
+
+// BotSpend is one bot's spend this month, from the usage the model gateway
+// attributed to it.
+message BotSpend {
+  string bot_id = 1;
+  string bot_name = 2;
+  int64 spent_cents_mtd = 3;
+  // The bot's own monthly cap (P0.13); 0 when it has none.
+  int64 cap_cents = 4;
+  // At or over its cap: it starts nothing more this month.
+  bool at_cap = 5;
+  // Starts nothing now: at its cap, or its crew's budget is used up.
+  bool paused = 6;
+}
+
+message ListBotSpendResponse {
+  // Highest spend first. Retired bots are left out unless they spent this
+  // month.
+  repeated BotSpend bots = 1;
+}
+
+message GetCrewBudgetRequest {
+  string crew_id = 1;
+}
+
+// WaitingWork is work a spent budget or a bot's cap holds.
+message WaitingWork {
+  // "work_item" or "task".
+  string kind = 1;
+  string id = 2;
+  string title = 3;
+  // Why it waits, e.g. "crew budget spent: ...".
+  string reason = 4;
+  // A task's goal.
+  string goal_id = 5;
+  string goal_title = 6;
+}
+
+message CrewBudget {
+  string crew_id = 1;
+  string crew_name = 2;
+  // 0 when the crew has no budget.
+  int64 monthly_cents = 3;
+  int64 spent_cents_mtd = 4;
+  // When the month's spend starts again from nothing.
+  google.protobuf.Timestamp resets_at = 5;
+  // Spent at least its budget: the crew's bots and goals start nothing.
+  bool used_up = 6;
+  // The caller may raise or lower it (a crew maintainer or a platform engineer).
+  bool can_change = 7;
+  // Who to ask: the crew's maintainers, as person IDs or "group:<name>".
+  repeated string maintainers = 8;
+  // Its bots, highest spend first.
+  repeated BotSpend bots = 9;
+  repeated WaitingWork waiting = 10;
+  // The crew's per-maker monthly amount (0: none set), and what the caller
+  // spent on their own this month.
+  int64 maker_budget_cents = 11;
+  int64 my_spent_cents_mtd = 12;
+}
+
+message GetCrewBudgetResponse {
+  CrewBudget budget = 1;
+}
+
+message ChangeCrewBudgetRequest {
+  string crew_id = 1;
+  // The new monthly budget: above 0 and not the one now.
+  int64 monthly_cents = 2;
+  // Why: saved to Activity with the changer's name. Required.
+  string reason = 3;
+}
+
+message ChangeCrewBudgetResponse {
+  CrewBudget budget = 1;
+  // The change, for UndoCrewBudgetChange.
+  int64 change_id = 2;
+  // Work items and tasks started again.
+  int32 resumed = 3;
+}
+
+message UndoCrewBudgetChangeRequest {
+  string crew_id = 1;
+  int64 change_id = 2;
+}
+
+message UndoCrewBudgetChangeResponse {
+  CrewBudget budget = 1;
+}
+
+message ListUsageSessionsRequest {
+  // A crew's sessions; empty for the caller's own.
+  string crew_id = 1;
+}
+
+message UsageSession {
+  string session_id = 1;
+  // "bot" or "person".
+  string actor_kind = 2;
+  string actor_id = 3;
+  // A bot's name, or the person's ID.
+  string actor_name = 4;
+  // web, chat, mcp, wb, bot, webhook; "" when the gateway did not say.
+  string surface = 5;
+  string app_id = 6;
+  int64 cost_cents = 7;
+  google.protobuf.Timestamp last_at = 8;
+}
+
+message ListUsageSessionsResponse {
+  // Most recent first.
+  repeated UsageSession sessions = 1;
 }

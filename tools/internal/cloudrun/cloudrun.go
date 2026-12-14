@@ -46,9 +46,20 @@ type Config struct {
 	// InvokerDomains, if set, restricts invoker members to these email domains
 	// (the preview project's service-account domain is always allowed).
 	InvokerDomains []string
-	// RunBaseURL and LoggingBaseURL default to the Google endpoints.
+	// IAP turns on Identity-Aware Proxy for preview services, so a person
+	// opens the URL in a browser after a Google sign-in and access is granted
+	// per person or group (cloudrun_share_preview).
+	IAP bool
+	// VerifierServiceAccount, with IAP on, is the email of the Verifier's
+	// Google service account (the identity browser-mcp runs as). Every deploy
+	// lets it through IAP to the preview, so the Verifier can use the app as
+	// the requester would. It is the only service account browser access is
+	// ever given to.
+	VerifierServiceAccount string
+	// RunBaseURL, LoggingBaseURL and IAPBaseURL default to the Google endpoints.
 	RunBaseURL     string
 	LoggingBaseURL string
+	IAPBaseURL     string
 	// DeployWait bounds how long deploy waits for the rollout.
 	DeployWait time.Duration
 	// PollInterval between operation polls.
@@ -58,6 +69,7 @@ type Config struct {
 var (
 	projectRe = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
 	regionRe  = regexp.MustCompile(`^[a-z]+-[a-z]+[0-9]+$`)
+	saEmailRe = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$`)
 )
 
 // Validate checks the configuration and fills defaults.
@@ -74,6 +86,9 @@ func (c *Config) Validate() error {
 	if c.ImagePrefix == "" || !strings.HasSuffix(c.ImagePrefix, "/") || !strings.Contains(c.ImagePrefix, ".") {
 		return fmt.Errorf("cloudrun: image prefix must be a registry repository path ending in '/', got %q", c.ImagePrefix)
 	}
+	if c.VerifierServiceAccount != "" && !saEmailRe.MatchString(c.VerifierServiceAccount) {
+		return fmt.Errorf("cloudrun: verifier service account must be a service account email, got %q", c.VerifierServiceAccount)
+	}
 	if c.MaxInstances <= 0 {
 		c.MaxInstances = 2
 	}
@@ -89,6 +104,10 @@ func (c *Config) Validate() error {
 	if c.PollInterval <= 0 {
 		c.PollInterval = 2 * time.Second
 	}
+	if c.IAPBaseURL == "" {
+		c.IAPBaseURL = "https://iap.googleapis.com"
+	}
+	c.IAPBaseURL = strings.TrimRight(c.IAPBaseURL, "/")
 	c.RunBaseURL = strings.TrimRight(c.RunBaseURL, "/")
 	c.LoggingBaseURL = strings.TrimRight(c.LoggingBaseURL, "/")
 	return nil
@@ -135,6 +154,14 @@ func (c *Client) run(ctx context.Context, method, path string, q url.Values, bod
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
+	_, err := httpx.Do(ctx, c.http, httpx.Request{Method: method, URL: u, Body: body}, out)
+	return err
+}
+
+// iap calls the IAP API on a preview service's IAP resource.
+func (c *Client) iap(ctx context.Context, method, name, verb string, body, out any) error {
+	u := c.cfg.IAPBaseURL + "/v1/projects/" + c.cfg.PreviewProject + "/iap_web/cloud_run-" + c.cfg.Region +
+		"/services/" + name + ":" + verb
 	_, err := httpx.Do(ctx, c.http, httpx.Request{Method: method, URL: u, Body: body}, out)
 	return err
 }

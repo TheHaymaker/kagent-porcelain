@@ -26,6 +26,14 @@ export interface WorkbenchConfig {
   mock?: boolean;
   /** Optional OIDC scope override. */
   oidcScope?: string;
+  /**
+   * Where the preview proxy serves apps' test versions, on an origin of its
+   * own (never Workbench's). `{app}` is replaced by the app's name, e.g.
+   * `https://{app}.preview.workbench.example.com`; without it the app's name
+   * is appended as a path. Unset: the conversation's preview panel offers the
+   * test version in a new tab instead of framing it.
+   */
+  previewOrigin?: string;
 }
 
 let current: WorkbenchConfig | undefined;
@@ -57,6 +65,7 @@ export function normaliseConfig(
     defaultAgent: raw.defaultAgent ?? "",
     mock: raw.mock === true,
     oidcScope: raw.oidcScope,
+    previewOrigin: typeof raw.previewOrigin === "string" && raw.previewOrigin.trim() ? raw.previewOrigin.trim() : undefined,
   };
 }
 

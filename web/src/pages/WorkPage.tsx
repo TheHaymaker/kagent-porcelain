@@ -1,0 +1,141 @@
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { api } from "@/api/clients";
+import { useRpc } from "@/api/useRpc";
+import { useAuth } from "@/auth/AuthContext";
+import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
+import { Button } from "@/ui/Button";
+import { Field, Select } from "@/ui/Field";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { PageHeader } from "@/ui/PageHeader";
+import { ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
+import { useToast } from "@/ui/Toast";
+import { WorkBoard } from "@/work/Board";
+import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
+import { NewGoalDialog } from "@/work/NewGoal";
+import type { BoardScope } from "@/work/useBoard";
+
+type ScopeKind = "app" | "crew" | "goal";
+const KINDS: { value: ScopeKind; label: string }[] = [
+  { value: "app", label: "An app" },
+  { value: "crew", label: "A crew" },
+  { value: "goal", label: "One goal" },
+];
+
+/**
+ * The Board, one per goal, app or crew, chosen in the address (?app=, ?crew=,
+ * ?goal=). With one goal chosen it is "This goal's board", under a
+ * Board › goal trail (P2.25).
+ */
+export function WorkPage() {
+  const [search, setSearch] = useSearchParams();
+  const { me } = useAuth();
+  const kind: ScopeKind = search.get("crew") ? "crew" : search.get("goal") ? "goal" : "app";
+  const id = search.get(kind) ?? "";
+  const toast = useToast();
+  const [creating, setCreating] = useState(false);
+
+  const goals = useRpc(async (signal) => (await api.work.listGoals({ page: { pageSize: 200 } }, { signal })).goals, []);
+  const apps = useRpc(async (signal) => (await api.apps.listApps({}, { signal })).apps, []);
+  const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
+
+  // With nothing chosen, open the board of the app with the newest open goal.
+  useEffect(() => {
+    if (id || !goals.data) return;
+    const open = goals.data.find((g) => g.status === GoalStatus.OPEN && g.appId) ?? goals.data.find((g) => g.appId);
+    const crewGoal = goals.data.find((g) => g.crewId);
+    if (open) setSearch({ app: open.appId }, { replace: true });
+    else if (crewGoal) setSearch({ crew: crewGoal.crewId }, { replace: true });
+  }, [id, goals.data, setSearch]);
+
+  const appChoices = boardApps(apps.data ?? [], goals.data ?? [], me?.person?.id);
+  const choices =
+    kind === "app"
+      ? appChoices.map((a) => ({ value: a.id, label: a.name }))
+      : kind === "crew"
+        ? (crews.data ?? []).map((c) => ({ value: c.id, label: c.name }))
+        : (goals.data ?? []).map((g) => ({ value: g.id, label: `${g.title} (${GOAL_STATUS_LABEL[g.status].toLowerCase()})` }));
+  if (id && !choices.some((c) => c.value === id)) choices.unshift({ value: id, label: id });
+
+  const goal = kind === "goal" && id ? goals.data?.find((g) => g.id === id) : undefined;
+
+  const scope: BoardScope = kind === "app" ? { appId: id } : kind === "crew" ? { crewId: id } : { goalId: id };
+  // A goal opened on its own board still belongs to an app or a crew.
+  const formScope: BoardScope = goal ? { appId: goal.appId, crewId: goal.crewId } : scope;
+
+  // Show the board the new goal is on: its app's, its crew's, or its own.
+  const created = (g: Goal) => {
+    setCreating(false);
+    toast(`Goal “${g.title}” created`, "success");
+    goals.reload();
+    setSearch(g.appId ? { app: g.appId } : g.crewId ? { crew: g.crewId } : { goal: g.id });
+  };
+
+  return (
+    <div className="page page-wide">
+      {goal && <Breadcrumbs items={[{ label: "Board", to: "/board" }, { label: goal.title }]} />}
+      <PageHeader
+        title={goal ? "This goal's board" : "Board"}
+        description="Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+        actions={
+          <>
+            {/* The same crew's Inbox, or the app's own (P5.3). */}
+            <Link className="btn btn-secondary" to={kind === "crew" && id ? `/inbox?crew=${id}` : kind === "app" && id ? `/made/${id}?tab=inbox` : "/inbox"}>
+              Inbox
+            </Link>
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              New goal
+            </Button>
+          </>
+        }
+      />
+      <NewGoalDialog open={creating} onClose={() => setCreating(false)} onCreated={created} scope={formScope} apps={apps.data ?? []} crews={crews.data ?? []} />
+      <div className="filters" role="search" aria-label="Choose a board">
+        <Field label="Board for">
+          {(fid) => (
+            <Select
+              id={fid}
+              value={kind}
+              onChange={(e) => {
+                const k = e.target.value as ScopeKind;
+                const first = k === "app" ? appChoices[0]?.id : k === "crew" ? crews.data?.[0]?.id : goals.data?.[0]?.id;
+                setSearch(first ? { [k]: first } : { [k]: "" });
+              }}
+            >
+              {KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+        <Field label={kind === "app" ? "App" : kind === "crew" ? "Crew" : "Goal"}>
+          {(fid) => (
+            <Select id={fid} value={id} onChange={(e) => setSearch({ [kind]: e.target.value })}>
+              {!id && <option value="">Choose…</option>}
+              {choices.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      </div>
+      {/* With a board chosen it loads on its own; the goals only fill the pickers. */}
+      {goals.error && (id ? <ErrorBanner message={goals.error} onRetry={goals.reload} /> : <ErrorState title="Goals didn't load" message={goals.error} onRetry={goals.reload} />)}
+      {!id && !goals.data && !goals.error && <Skeleton shape="cards" count={3} label="Loading the board" />}
+      {id ? (
+        <WorkBoard key={`${kind}:${id}`} scope={scope} />
+      ) : (
+        goals.data && (
+          <WorkBoard
+            scope={{}}
+            emptyHint="When you ask for an app, or a bot picks up a ticket, the plan's tasks show up here."
+          />
+        )
+      )}
+    </div>
+  );
+}

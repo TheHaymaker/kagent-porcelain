@@ -3,6 +3,7 @@ package audit
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -26,6 +27,11 @@ type BigQueryConfig struct {
 // API, in sequence order, recording its progress in export_cursor so a restart
 // resumes where it stopped. insertId is the event ID, so a batch re-sent after
 // a crash is deduplicated by BigQuery.
+//
+// Each row carries its link in the hash chain (ADR 0013), so BigQuery holds a
+// copy of every hash outside the database. That copy is the chain's anchor: a
+// rewrite of the whole table, with fresh self-consistent hashes, no longer
+// matches it. The exporter also logs the head it anchored, a second copy.
 //
 // The HTTP client must carry Google credentials (Workload Identity).
 type BigQueryExporter struct {
@@ -88,6 +94,7 @@ func (x *BigQueryExporter) ExportOnce(ctx context.Context) (int, error) {
 			"id": e.ID, "seq": e.Seq, "time": e.Time.UTC().Format(time.RFC3339Nano), "type": e.Type,
 			"actor_id": e.ActorID, "on_behalf_of_id": e.OnBehalfOfID, "session_id": e.SessionID, "task_id": e.TaskID,
 			"app_id": e.AppID, "approval_id": e.ApprovalID, "summary": e.Summary, "detail": string(detail), "surface": e.Surface,
+			"prev_hash": hex.EncodeToString(e.PrevHash), "hash": hex.EncodeToString(e.Hash),
 		}}
 	}
 	body, _ := json.Marshal(map[string]any{"kind": "bigquery#tableDataInsertAllRequest", "rows": rows})
@@ -118,7 +125,12 @@ func (x *BigQueryExporter) ExportOnce(ctx context.Context) (int, error) {
 		// the whole batch, and insertId keeps the good rows from duplicating.
 		return 0, fmt.Errorf("bigquery insertAll refused %d rows: %s", len(result.InsertErrors), result.InsertErrors[0])
 	}
-	return len(events), x.Store.SetExportCursor(ctx, cursorName, events[len(events)-1].Seq)
+	head := events[len(events)-1]
+	if err := x.Store.SetExportCursor(ctx, cursorName, head.Seq); err != nil {
+		return 0, err
+	}
+	x.log().InfoContext(ctx, "audit chain anchored", "seq", head.Seq, "hash", hex.EncodeToString(head.Hash))
+	return len(events), nil
 }
 
 func (x *BigQueryExporter) log() *slog.Logger {
@@ -142,5 +154,7 @@ const TableSchema = `[
   {"name":"approval_id","type":"STRING"},
   {"name":"summary","type":"STRING"},
   {"name":"detail","type":"JSON"},
-  {"name":"surface","type":"STRING"}
+  {"name":"surface","type":"STRING"},
+  {"name":"prev_hash","type":"STRING"},
+  {"name":"hash","type":"STRING"}
 ]`

@@ -21,6 +21,10 @@ type AuditEvent struct {
 	Summary      string
 	Detail       map[string]any
 	Surface      string
+	// PrevHash and Hash link the event into the tamper-evident chain
+	// (ADR 0013). The database sets them on insert; writers leave them empty.
+	PrevHash []byte
+	Hash     []byte
 }
 
 // AppendAudit adds an event.
@@ -37,9 +41,9 @@ func (s *Store) AppendAudit(ctx context.Context, e AuditEvent) (AuditEvent, erro
 	}
 	err = s.pool.QueryRow(ctx, `
 		INSERT INTO audit_event (id, type, actor_id, on_behalf_of_id, session_id, task_id, app_id, approval_id, summary, detail, surface)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING seq, time`,
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING seq, time, prev_hash, hash`,
 		e.ID, e.Type, e.ActorID, e.OnBehalfOfID, e.SessionID, e.TaskID, e.AppID, e.ApprovalID, e.Summary, detail, e.Surface).
-		Scan(&e.Seq, &e.Time)
+		Scan(&e.Seq, &e.Time, &e.PrevHash, &e.Hash)
 	return e, mapErr(err)
 }
 
@@ -59,7 +63,7 @@ type AuditFilter struct {
 	Ascending bool
 }
 
-const auditColumns = `seq, id, time, type, actor_id, on_behalf_of_id, session_id, task_id, app_id, approval_id, summary, detail, surface`
+const auditColumns = `seq, id, time, type, actor_id, on_behalf_of_id, session_id, task_id, app_id, approval_id, summary, detail, surface, prev_hash, hash`
 
 // ListAudit lists events newest first, or oldest first with Ascending.
 func (s *Store) ListAudit(ctx context.Context, f AuditFilter, page Page) ([]AuditEvent, error) {
@@ -88,7 +92,7 @@ func (s *Store) ListAudit(ctx context.Context, f AuditFilter, page Page) ([]Audi
 	for rows.Next() {
 		var e AuditEvent
 		var detail []byte
-		if err := rows.Scan(&e.Seq, &e.ID, &e.Time, &e.Type, &e.ActorID, &e.OnBehalfOfID, &e.SessionID, &e.TaskID, &e.AppID, &e.ApprovalID, &e.Summary, &detail, &e.Surface); err != nil {
+		if err := rows.Scan(&e.Seq, &e.ID, &e.Time, &e.Type, &e.ActorID, &e.OnBehalfOfID, &e.SessionID, &e.TaskID, &e.AppID, &e.ApprovalID, &e.Summary, &detail, &e.Surface, &e.PrevHash, &e.Hash); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(detail, &e.Detail); err != nil {

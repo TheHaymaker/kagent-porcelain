@@ -1,57 +1,197 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import { AppWindow, CalendarClock, CheckSquare, Gauge, History, Menu, Plus, Settings, X } from "lucide-react";
+import { LogOut, Menu, Moon, Plus, Sun, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
+import { abilities } from "@/auth/roles";
 import { InboxView } from "@/gen/workbench/v1/approvals_pb";
 import { personName } from "@/lib/format";
+import { readTheme, setTheme, type Theme } from "@/lib/theme";
 import { IconButton } from "@/ui/Button";
+import { CommandBar } from "./CommandBar";
 import { NotificationsBell } from "./NotificationsBell";
+import { useWorkspace, WorkspaceProvider, type Mode } from "./Workspace";
 
-const NAV = [
-  { to: "/approvals", label: "Approvals", icon: CheckSquare, badge: true },
-  { to: "/apps", label: "Apps", icon: AppWindow },
-  { to: "/schedules", label: "Schedules", icon: CalendarClock },
-  { to: "/audit", label: "Activity", icon: History },
-  { to: "/usage", label: "Usage", icon: Gauge },
-  { to: "/settings", label: "Settings", icon: Settings },
+/**
+ * Who sees an entry: everyone, or crew members, platform engineers and
+ * auditors (crews, the Library, the Inbox). Everyone sees the lessons that
+ * apply to them. Hiding is for clarity only: the server enforces access.
+ */
+type Audience = "all" | "crews";
+
+export interface NavItem {
+  to: string;
+  label: string;
+  badge?: boolean;
+  audience?: Audience;
+  /** Left out of the rail in Maker mode (the design's engineer pages). Still reachable by link. */
+  engineer?: boolean;
+}
+
+/**
+ * The rail, in the design set's three groups (P2.13). No nav icons, and no
+ * Flows item: workflows live under Crews › crew › Routing.
+ */
+export const NAV_GROUPS: NavItem[][] = [
+  [
+    { to: "/approvals", label: "Approvals", badge: true },
+    { to: "/made", label: "Made" },
+    { to: "/board", label: "Board" },
+    { to: "/inbox", label: "Inbox", audience: "crews", engineer: true },
+  ],
+  [
+    { to: "/bots", label: "Bots", engineer: true },
+    { to: "/integrations", label: "Integrations", audience: "crews", engineer: true },
+    { to: "/crews", label: "Crews", audience: "crews", engineer: true },
+    { to: "/library", label: "Library", audience: "crews", engineer: true },
+    { to: "/lessons", label: "Lessons", engineer: true },
+    { to: "/schedules", label: "Schedules", engineer: true },
+  ],
+  [
+    { to: "/audit", label: "Activity" },
+    { to: "/usage", label: "Usage", engineer: true },
+    { to: "/settings", label: "Settings" },
+  ],
 ];
 
+const PHONE = "(max-width: 760px)";
+
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== "function") return () => {};
+      const mq = window.matchMedia(query);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => typeof window.matchMedia === "function" && window.matchMedia(query).matches,
+    () => false,
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
+  return (
+    <WorkspaceProvider>
+      <Shell>{children}</Shell>
+    </WorkspaceProvider>
+  );
+}
+
+/** The crew switcher and Maker/Engineer mode, under the wordmark (P2.22). */
+function WorkspaceControls() {
+  const { crewId, crews, mode, setCrew, setMode } = useWorkspace();
+  return (
+    <div className="rail-workspace">
+      {crews.length > 0 && (
+        <>
+          <label className="sr-only" htmlFor="crew-switcher">
+            Crew you're working in
+          </label>
+          <select id="crew-switcher" className="input select rail-crew" value={crewId} onChange={(e) => setCrew(e.target.value)}>
+            {crews.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <div className="mode-toggle" role="group" aria-label="Mode">
+        {(["maker", "engineer"] as Mode[]).map((m) => (
+          <button key={m} type="button" className="mode-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
+            {m === "maker" ? "Maker" : "Engineer"}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+  const phone = useMedia(PHONE);
   const { me, signOut } = useAuth();
+  // Light by default; dark is a setting kept in this browser (design v2.1).
+  const [theme, setThemeState] = useState<Theme>(() => readTheme());
+  const toggleTheme = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    setThemeState(next);
+  };
   const toDecide = useRpc(
     async (signal) => (await api.approvals.listInbox({ view: InboxView.TO_DECIDE }, { signal })).approvals.length,
     [location.pathname],
     { pollMs: 30000 },
   );
+  const { auditor } = abilities(me);
+  const { mode } = useWorkspace();
+  // Crew members see their crews' Inbox; the server enforces it either way.
+  const inCrew = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews.length > 0, [], { enabled: !!me && !auditor });
+  const groups = NAV_GROUPS.map((group) =>
+    group.filter((item) => (item.audience !== "crews" || auditor || inCrew.data) && (mode === "engineer" || !item.engineer)),
+  ).filter((g) => g.length > 0);
+  const pages: NavItem[] = [{ to: "/", label: "New goal" }, ...groups.flat()];
+  const waiting = toDecide.data ?? 0;
+  const name = me?.person ? personName(me.person) : "";
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
+
+  const brand = (
+    <NavLink to="/" className="brand" aria-label="Workbench home">
+      <span className="brand-mark" aria-hidden>
+        W
+      </span>
+      <span className="brand-name">Workbench</span>
+    </NavLink>
+  );
 
   const nav = (
     <nav aria-label="Main" className="nav">
       <NavLink to="/" end className="nav-new">
         <Plus size={18} aria-hidden />
-        <span>New request</span>
+        <span>New goal</span>
       </NavLink>
-      <ul>
-        {NAV.map((item) => (
-          <li key={item.to}>
-            <NavLink to={item.to} className="nav-link">
-              <item.icon size={18} aria-hidden />
-              <span>{item.label}</span>
-              {item.badge && (toDecide.data ?? 0) > 0 && (
-                <span className="nav-badge" aria-label={`${toDecide.data} waiting for you`}>
-                  {toDecide.data}
-                </span>
-              )}
-            </NavLink>
-          </li>
-        ))}
-      </ul>
+      {groups.map((group, i) => (
+        <Fragment key={i}>
+          {i > 0 && <hr className="nav-divider" />}
+          <ul>
+            {group.map((item) => (
+              <li key={item.to}>
+                <NavLink to={item.to} className="nav-link">
+                  <span>{item.label}</span>
+                  {item.badge && waiting > 0 && (
+                    <span className="nav-badge" aria-label={`${waiting} waiting for you`}>
+                      {waiting}
+                    </span>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
     </nav>
+  );
+
+  const account = (
+    <div className="rail-account">
+      <div className="me" title={me?.person?.email}>
+        <span className="avatar" aria-hidden>
+          {initials(name)}
+        </span>
+        <span className="me-name">{name}</span>
+      </div>
+      <span className="rail-account-actions">
+        <IconButton label="Dark theme" aria-pressed={theme === "dark"} onClick={toggleTheme}>
+          {theme === "dark" ? <Sun size={18} aria-hidden /> : <Moon size={18} aria-hidden />}
+        </IconButton>
+        <IconButton label="Sign out" onClick={() => void signOut()}>
+          <LogOut size={18} aria-hidden />
+        </IconButton>
+      </span>
+    </div>
   );
 
   return (
@@ -59,28 +199,30 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <header className="topbar">
-        <IconButton label="Open menu" className="menu-btn" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
-          <Menu size={20} />
-        </IconButton>
-        <NavLink to="/" className="brand" aria-label="Workbench home">
-          <span className="brand-mark" aria-hidden>
-            W
-          </span>
-          <span className="brand-name">Workbench</span>
-        </NavLink>
-        <div className="topbar-right">
-          <NotificationsBell />
-          <div className="me" title={me?.person?.email}>
-            <span className="avatar" aria-hidden>
-              {initials(personName(me?.person))}
-            </span>
-            <span className="me-name">{me?.person ? personName(me.person) : ""}</span>
+      {phone ? (
+        <header className="topbar">
+          <IconButton label="Open menu" className="menu-btn" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}>
+            <Menu size={20} />
+          </IconButton>
+          {brand}
+          <div className="topbar-right">
+            <CommandBar pages={pages} compact />
+            <NotificationsBell />
           </div>
-        </div>
-      </header>
-      <aside className="sidebar">{nav}</aside>
-      {menuOpen && (
+        </header>
+      ) : (
+        <aside className="sidebar">
+          <div className="rail-brand">{brand}</div>
+          <WorkspaceControls />
+          <CommandBar pages={pages} />
+          {nav}
+          <div className="rail-foot">
+            <NotificationsBell />
+            {account}
+          </div>
+        </aside>
+      )}
+      {phone && menuOpen && (
         <div className="mobile-nav" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="mobile-nav-backdrop" onClick={() => setMenuOpen(false)} />
           <div className="mobile-nav-panel">
@@ -90,10 +232,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <X size={20} />
               </IconButton>
             </div>
+            <WorkspaceControls />
             {nav}
-            <button type="button" className="nav-link signout" onClick={() => void signOut()}>
-              Sign out
-            </button>
+            <div className="rail-foot">{account}</div>
           </div>
         </div>
       )}

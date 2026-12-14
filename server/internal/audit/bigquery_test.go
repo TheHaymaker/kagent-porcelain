@@ -48,4 +48,10 @@ func TestExportAdvancesOnlyOnSuccess(t *testing.T) {
 	if n != 0 || len(got) != 2 || len(got[1]) != 3 {
 		t.Fatalf("second pass must ship nothing new: %d %d", n, len(got))
 	}
+	// Every exported row anchors its link in the hash chain.
+	first := got[1][0].(map[string]any)["json"].(map[string]any)
+	second := got[1][1].(map[string]any)["json"].(map[string]any)
+	if len(first["hash"].(string)) != 64 || second["prev_hash"] != first["hash"] {
+		t.Fatalf("rows must carry their chain link: %v %v", first, second)
+	}
 }

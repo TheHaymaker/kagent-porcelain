@@ -1,0 +1,114 @@
+{{- if .Values.crews.rbac }}
+{{- $sa := .Values.crews.serviceAccount | default (printf "%s-controller" .Values.kagent.fullname) }}
+# Crew provisioning (ADR 0007): the server, running as kagent's controller,
+# creates crew-<slug> namespaces and, in each, the "crew" service account,
+# its model-gateway key Secret and the ModelConfig that calls the gateway
+# with that key (ADR 0019, phase 0). With crews.botPrerequisites it also copies
+# what the bot pack needs from kagent's namespace into each crew's: the
+# Harness, the Substrate WorkerPool it runs on, and the RemoteMCPServers
+# (P1.18). It also applies each bot's kagent Agent and AgentTemplate, and
+# the bot pack's prompts ConfigMap, in its crew's namespace (P1.29). Its
+# client reads directly (no informer), so get, create and update are
+# enough; the one delete is of a retired bot's Agent and AgentTemplate, and
+# the server deletes only those carrying its own labels for that bot
+# (workbench.dev/managed-by=workbench-server, workbench.dev/bot-id). Kubernetes RBAC cannot name a namespace
+# prefix, so service accounts and Secrets are granted cluster-wide; kagent's
+# controller already manages both for agents. Namespace creation, which is
+# new, is limited to crew-* names by the admission policy below.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: workbench-crews
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, create, update]
+  - apiGroups: [""]
+    resources: [serviceaccounts, secrets]
+    verbs: [get, create, update]
+  - apiGroups: [api.kagent.dev]
+    resources: [modelconfigs, harnesses, remotemcpservers]
+    verbs: [get, create, update]
+  - apiGroups: [ate.dev]
+    resources: [workerpools]
+    verbs: [get, create, update]
+  - apiGroups: [api.kagent.dev]
+    resources: [agents, agenttemplates]
+    verbs: [get, create, update, delete]
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, create, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: workbench-crews
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: workbench-crews}
+subjects:
+  - {kind: ServiceAccount, name: {{ $sa }}, namespace: {{ .Release.Namespace }}}
+{{- with .Values.crews.credentialProvider }}
+{{- if .rbac }}
+---
+# Substrate's credential provider hands a crew's agents their namespace's
+# Secrets (the gateway key) only when its policy lists the namespace. The
+# server adds each crew's namespace when it provisions the crew, and
+# restarts the provider (which reads the policy at start) only when the
+# policy changed (P1.24; deploy/gcp/up.sh crew_credential_policy does the
+# same at deploy). It may read and patch that one ConfigMap and patch that
+# one Deployment, nothing else in {{ .namespace }}.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workbench-crew-credentials
+  namespace: {{ .namespace }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [{{ .configMap }}]
+    verbs: [get, patch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [{{ .deployment }}]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workbench-crew-credentials
+  namespace: {{ .namespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: workbench-crew-credentials}
+subjects:
+  - {kind: ServiceAccount, name: {{ $sa }}, namespace: {{ $.Release.Namespace }}}
+{{- end }}
+{{- end }}
+{{- if .Values.crews.restrictNamespaces }}
+---
+# The server may create or relabel only crew namespaces.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: workbench-crew-namespaces
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+  matchConditions:
+    - name: workbench-server
+      expression: "request.userInfo.username == 'system:serviceaccount:{{ .Release.Namespace }}:{{ $sa }}'"
+  validations:
+    - expression: "object.metadata.name.startsWith('crew-')"
+      message: "Workbench may create or change only crew-* namespaces"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: workbench-crew-namespaces
+spec:
+  policyName: workbench-crew-namespaces
+  validationActions: [Deny]
+{{- end }}
+{{- end }}

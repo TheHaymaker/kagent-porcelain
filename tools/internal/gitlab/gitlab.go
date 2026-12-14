@@ -144,12 +144,14 @@ func (c *Client) inGroup(path string) bool {
 type apiProject struct {
 	ID                int    `json:"id"`
 	Name              string `json:"name"`
+	Description       string `json:"description"`
 	PathWithNamespace string `json:"path_with_namespace"`
 	WebURL            string `json:"web_url"`
 	DefaultBranch     string `json:"default_branch"`
 	Visibility        string `json:"visibility"`
 	ImportStatus      string `json:"import_status"`
 	LastActivityAt    string `json:"last_activity_at"`
+	EmptyRepo         bool   `json:"empty_repo"`
 	ForkedFromProject *struct {
 		PathWithNamespace string `json:"path_with_namespace"`
 	} `json:"forked_from_project"`

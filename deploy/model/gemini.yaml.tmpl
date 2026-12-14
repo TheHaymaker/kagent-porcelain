@@ -1,27 +1,35 @@
-# A real model for Workbench's agents: Gemini on Vertex AI, and a minimal
-# agent that uses it for the real-model check (workbench-smoke chat).
+# A real model for Workbench's agents: Gemini on Vertex AI through the model
+# gateway (LiteLLM, up.sh gateway), and a minimal agent that uses it for the
+# real-model check (workbench-smoke chat).
 # Rendered by deploy/gcp/up.sh (Python string.Template): ${NAMESPACE}
-# ${GEMINI_MODEL} ${GEMINI_BASE_URL}.
+# ${GEMINI_MODEL} ${GATEWAY_AGENT_URL} ${AGENTS_KEY_SECRET}.
 #
-# kagent's Gemini provider is pointed at Vertex AI with an API key bound to
-# the workbench-vertex service account (Vertex AI User only), in the
-# workbench-gemini Secret that up.sh creates (never committed). Substrate
-# adds the key to the agent's requests at its egress proxy, so it never
-# enters the agent's microVM. kagent's GeminiVertexAI provider is not used:
-# its credentials are a mounted key file or the GKE metadata server, and
-# Substrate actors have neither.
+# ADR 0019, phase 0: every agent's model calls go through the gateway with a
+# key Workbench can attribute, so they are metered (the Usage page) and stop
+# at the key's budget. kagent's OpenAI provider is pointed at the gateway's
+# OpenAI-compatible API; GEMINI_MODEL is a gateway alias
+# (agents/model-gateway/litellm-config.yaml), not a provider model.
+# The key is the platform agents' gateway key (alias workbench-agents,
+# attributed to Workbench itself), in the Secret ${AGENTS_KEY_SECRET} that
+# up.sh writes (never committed). Substrate's egress proxy adds it to the
+# agent's requests as "Authorization: Bearer", so it never enters the
+# agent's microVM. Vertex AI is reached only by the gateway, with its own
+# Workload Identity; no provider key reaches an agent.
 apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:
   name: workbench-gemini
   namespace: ${NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: workbench
+    workbench.dev/metering: gateway
 spec:
-  provider: Gemini
+  provider: OpenAI
   model: ${GEMINI_MODEL}
-  apiKeySecret: workbench-gemini
-  apiKeySecretKey: GOOGLE_API_KEY
-  gemini:
-    baseUrl: ${GEMINI_BASE_URL}
+  apiKeySecret: ${AGENTS_KEY_SECRET}
+  apiKeySecretKey: api-key
+  openAI:
+    baseUrl: ${GATEWAY_AGENT_URL}
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate

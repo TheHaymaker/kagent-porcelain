@@ -31,14 +31,18 @@ type AuditEvent struct {
 	Type  string  `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
 	Actor *Person `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
 	// When the actor acted for someone else (a delegated decision).
-	OnBehalfOf    *Person          `protobuf:"bytes,5,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
-	SessionId     string           `protobuf:"bytes,6,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	TaskId        string           `protobuf:"bytes,7,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	AppId         string           `protobuf:"bytes,8,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	ApprovalId    string           `protobuf:"bytes,9,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
-	Summary       string           `protobuf:"bytes,10,opt,name=summary,proto3" json:"summary,omitempty"`
-	Detail        *structpb.Struct `protobuf:"bytes,11,opt,name=detail,proto3" json:"detail,omitempty"`
-	Surface       string           `protobuf:"bytes,12,opt,name=surface,proto3" json:"surface,omitempty"`
+	OnBehalfOf *Person          `protobuf:"bytes,5,opt,name=on_behalf_of,json=onBehalfOf,proto3" json:"on_behalf_of,omitempty"`
+	SessionId  string           `protobuf:"bytes,6,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	TaskId     string           `protobuf:"bytes,7,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	AppId      string           `protobuf:"bytes,8,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	ApprovalId string           `protobuf:"bytes,9,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	Summary    string           `protobuf:"bytes,10,opt,name=summary,proto3" json:"summary,omitempty"`
+	Detail     *structpb.Struct `protobuf:"bytes,11,opt,name=detail,proto3" json:"detail,omitempty"`
+	Surface    string           `protobuf:"bytes,12,opt,name=surface,proto3" json:"surface,omitempty"`
+	// This event's link in the tamper-evident chain, hex-encoded SHA-256:
+	// the hash of the event before it, and this event's own hash.
+	PrevHash      string `protobuf:"bytes,13,opt,name=prev_hash,json=prevHash,proto3" json:"prev_hash,omitempty"`
+	Hash          string `protobuf:"bytes,14,opt,name=hash,proto3" json:"hash,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -157,6 +161,218 @@ func (x *AuditEvent) GetSurface() string {
 	return ""
 }
 
+func (x *AuditEvent) GetPrevHash() string {
+	if x != nil {
+		return x.PrevHash
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
+}
+
+// A link whose hash was kept outside Workbench's database, such as the hash
+// column of the BigQuery export.
+type ChainAnchor struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Seq   int64                  `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Hex-encoded SHA-256.
+	Hash          string `protobuf:"bytes,2,opt,name=hash,proto3" json:"hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChainAnchor) Reset() {
+	*x = ChainAnchor{}
+	mi := &file_workbench_v1_audit_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChainAnchor) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChainAnchor) ProtoMessage() {}
+
+func (x *ChainAnchor) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_audit_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChainAnchor.ProtoReflect.Descriptor instead.
+func (*ChainAnchor) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_audit_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ChainAnchor) GetSeq() int64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *ChainAnchor) GetHash() string {
+	if x != nil {
+		return x.Hash
+	}
+	return ""
+}
+
+type VerifyChainRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional. Hashes recorded elsewhere to compare against; without them the
+	// check proves the chain is self-consistent, not that it was never rewritten
+	// as a whole.
+	Anchors       []*ChainAnchor `protobuf:"bytes,1,rep,name=anchors,proto3" json:"anchors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyChainRequest) Reset() {
+	*x = VerifyChainRequest{}
+	mi := &file_workbench_v1_audit_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyChainRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyChainRequest) ProtoMessage() {}
+
+func (x *VerifyChainRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_audit_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyChainRequest.ProtoReflect.Descriptor instead.
+func (*VerifyChainRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_audit_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *VerifyChainRequest) GetAnchors() []*ChainAnchor {
+	if x != nil {
+		return x.Anchors
+	}
+	return nil
+}
+
+type VerifyChainResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when every link, the recorded head and every anchor checked out.
+	Ok      bool  `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	Checked int64 `protobuf:"varint,2,opt,name=checked,proto3" json:"checked,omitempty"`
+	// The last event walked.
+	HeadSeq  int64  `protobuf:"varint,3,opt,name=head_seq,json=headSeq,proto3" json:"head_seq,omitempty"`
+	HeadHash string `protobuf:"bytes,4,opt,name=head_hash,json=headHash,proto3" json:"head_hash,omitempty"`
+	// The first event that failed, when the break is at an event.
+	BrokenAtSeq   int64  `protobuf:"varint,5,opt,name=broken_at_seq,json=brokenAtSeq,proto3" json:"broken_at_seq,omitempty"`
+	BrokenEventId string `protobuf:"bytes,6,opt,name=broken_event_id,json=brokenEventId,proto3" json:"broken_event_id,omitempty"`
+	// What failed, in words.
+	Reason        string `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerifyChainResponse) Reset() {
+	*x = VerifyChainResponse{}
+	mi := &file_workbench_v1_audit_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerifyChainResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerifyChainResponse) ProtoMessage() {}
+
+func (x *VerifyChainResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_audit_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerifyChainResponse.ProtoReflect.Descriptor instead.
+func (*VerifyChainResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_audit_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *VerifyChainResponse) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+func (x *VerifyChainResponse) GetChecked() int64 {
+	if x != nil {
+		return x.Checked
+	}
+	return 0
+}
+
+func (x *VerifyChainResponse) GetHeadSeq() int64 {
+	if x != nil {
+		return x.HeadSeq
+	}
+	return 0
+}
+
+func (x *VerifyChainResponse) GetHeadHash() string {
+	if x != nil {
+		return x.HeadHash
+	}
+	return ""
+}
+
+func (x *VerifyChainResponse) GetBrokenAtSeq() int64 {
+	if x != nil {
+		return x.BrokenAtSeq
+	}
+	return 0
+}
+
+func (x *VerifyChainResponse) GetBrokenEventId() string {
+	if x != nil {
+		return x.BrokenEventId
+	}
+	return ""
+}
+
+func (x *VerifyChainResponse) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type ListAuditEventsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -172,7 +388,7 @@ type ListAuditEventsRequest struct {
 
 func (x *ListAuditEventsRequest) Reset() {
 	*x = ListAuditEventsRequest{}
-	mi := &file_workbench_v1_audit_proto_msgTypes[1]
+	mi := &file_workbench_v1_audit_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -184,7 +400,7 @@ func (x *ListAuditEventsRequest) String() string {
 func (*ListAuditEventsRequest) ProtoMessage() {}
 
 func (x *ListAuditEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_audit_proto_msgTypes[1]
+	mi := &file_workbench_v1_audit_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -197,7 +413,7 @@ func (x *ListAuditEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditEventsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_audit_proto_rawDescGZIP(), []int{1}
+	return file_workbench_v1_audit_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListAuditEventsRequest) GetSessionId() string {
@@ -259,7 +475,7 @@ type ListAuditEventsResponse struct {
 
 func (x *ListAuditEventsResponse) Reset() {
 	*x = ListAuditEventsResponse{}
-	mi := &file_workbench_v1_audit_proto_msgTypes[2]
+	mi := &file_workbench_v1_audit_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -271,7 +487,7 @@ func (x *ListAuditEventsResponse) String() string {
 func (*ListAuditEventsResponse) ProtoMessage() {}
 
 func (x *ListAuditEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_audit_proto_msgTypes[2]
+	mi := &file_workbench_v1_audit_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -284,7 +500,7 @@ func (x *ListAuditEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListAuditEventsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_audit_proto_rawDescGZIP(), []int{2}
+	return file_workbench_v1_audit_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListAuditEventsResponse) GetEvents() []*AuditEvent {
@@ -305,7 +521,7 @@ var File_workbench_v1_audit_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_audit_proto_rawDesc = "" +
 	"\n" +
-	"\x18workbench/v1/audit.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\x99\x03\n" +
+	"\x18workbench/v1/audit.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xca\x03\n" +
 	"\n" +
 	"AuditEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12.\n" +
@@ -323,7 +539,22 @@ const file_workbench_v1_audit_proto_rawDesc = "" +
 	"\asummary\x18\n" +
 	" \x01(\tR\asummary\x12/\n" +
 	"\x06detail\x18\v \x01(\v2\x17.google.protobuf.StructR\x06detail\x12\x18\n" +
-	"\asurface\x18\f \x01(\tR\asurface\"\x9d\x02\n" +
+	"\asurface\x18\f \x01(\tR\asurface\x12\x1b\n" +
+	"\tprev_hash\x18\r \x01(\tR\bprevHash\x12\x12\n" +
+	"\x04hash\x18\x0e \x01(\tR\x04hash\"3\n" +
+	"\vChainAnchor\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x03R\x03seq\x12\x12\n" +
+	"\x04hash\x18\x02 \x01(\tR\x04hash\"I\n" +
+	"\x12VerifyChainRequest\x123\n" +
+	"\aanchors\x18\x01 \x03(\v2\x19.workbench.v1.ChainAnchorR\aanchors\"\xdb\x01\n" +
+	"\x13VerifyChainResponse\x12\x0e\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\x12\x18\n" +
+	"\achecked\x18\x02 \x01(\x03R\achecked\x12\x19\n" +
+	"\bhead_seq\x18\x03 \x01(\x03R\aheadSeq\x12\x1b\n" +
+	"\thead_hash\x18\x04 \x01(\tR\bheadHash\x12\"\n" +
+	"\rbroken_at_seq\x18\x05 \x01(\x03R\vbrokenAtSeq\x12&\n" +
+	"\x0fbroken_event_id\x18\x06 \x01(\tR\rbrokenEventId\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\"\x9d\x02\n" +
 	"\x16ListAuditEventsRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x15\n" +
@@ -336,9 +567,10 @@ const file_workbench_v1_audit_proto_rawDesc = "" +
 	"\x04page\x18\a \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"{\n" +
 	"\x17ListAuditEventsResponse\x120\n" +
 	"\x06events\x18\x01 \x03(\v2\x18.workbench.v1.AuditEventR\x06events\x12.\n" +
-	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page2n\n" +
+	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page2\xc2\x01\n" +
 	"\fAuditService\x12^\n" +
-	"\x0fListAuditEvents\x12$.workbench.v1.ListAuditEventsRequest\x1a%.workbench.v1.ListAuditEventsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x0fListAuditEvents\x12$.workbench.v1.ListAuditEventsRequest\x1a%.workbench.v1.ListAuditEventsResponse\x12R\n" +
+	"\vVerifyChain\x12 .workbench.v1.VerifyChainRequest\x1a!.workbench.v1.VerifyChainResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_audit_proto_rawDescOnce sync.Once
@@ -352,34 +584,40 @@ func file_workbench_v1_audit_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_audit_proto_rawDescData
 }
 
-var file_workbench_v1_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_workbench_v1_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_workbench_v1_audit_proto_goTypes = []any{
 	(*AuditEvent)(nil),              // 0: workbench.v1.AuditEvent
-	(*ListAuditEventsRequest)(nil),  // 1: workbench.v1.ListAuditEventsRequest
-	(*ListAuditEventsResponse)(nil), // 2: workbench.v1.ListAuditEventsResponse
-	(*timestamppb.Timestamp)(nil),   // 3: google.protobuf.Timestamp
-	(*Person)(nil),                  // 4: workbench.v1.Person
-	(*structpb.Struct)(nil),         // 5: google.protobuf.Struct
-	(*PageRequest)(nil),             // 6: workbench.v1.PageRequest
-	(*PageResponse)(nil),            // 7: workbench.v1.PageResponse
+	(*ChainAnchor)(nil),             // 1: workbench.v1.ChainAnchor
+	(*VerifyChainRequest)(nil),      // 2: workbench.v1.VerifyChainRequest
+	(*VerifyChainResponse)(nil),     // 3: workbench.v1.VerifyChainResponse
+	(*ListAuditEventsRequest)(nil),  // 4: workbench.v1.ListAuditEventsRequest
+	(*ListAuditEventsResponse)(nil), // 5: workbench.v1.ListAuditEventsResponse
+	(*timestamppb.Timestamp)(nil),   // 6: google.protobuf.Timestamp
+	(*Person)(nil),                  // 7: workbench.v1.Person
+	(*structpb.Struct)(nil),         // 8: google.protobuf.Struct
+	(*PageRequest)(nil),             // 9: workbench.v1.PageRequest
+	(*PageResponse)(nil),            // 10: workbench.v1.PageResponse
 }
 var file_workbench_v1_audit_proto_depIdxs = []int32{
-	3,  // 0: workbench.v1.AuditEvent.time:type_name -> google.protobuf.Timestamp
-	4,  // 1: workbench.v1.AuditEvent.actor:type_name -> workbench.v1.Person
-	4,  // 2: workbench.v1.AuditEvent.on_behalf_of:type_name -> workbench.v1.Person
-	5,  // 3: workbench.v1.AuditEvent.detail:type_name -> google.protobuf.Struct
-	3,  // 4: workbench.v1.ListAuditEventsRequest.since:type_name -> google.protobuf.Timestamp
-	3,  // 5: workbench.v1.ListAuditEventsRequest.until:type_name -> google.protobuf.Timestamp
-	6,  // 6: workbench.v1.ListAuditEventsRequest.page:type_name -> workbench.v1.PageRequest
-	0,  // 7: workbench.v1.ListAuditEventsResponse.events:type_name -> workbench.v1.AuditEvent
-	7,  // 8: workbench.v1.ListAuditEventsResponse.page:type_name -> workbench.v1.PageResponse
-	1,  // 9: workbench.v1.AuditService.ListAuditEvents:input_type -> workbench.v1.ListAuditEventsRequest
-	2,  // 10: workbench.v1.AuditService.ListAuditEvents:output_type -> workbench.v1.ListAuditEventsResponse
-	10, // [10:11] is the sub-list for method output_type
-	9,  // [9:10] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	6,  // 0: workbench.v1.AuditEvent.time:type_name -> google.protobuf.Timestamp
+	7,  // 1: workbench.v1.AuditEvent.actor:type_name -> workbench.v1.Person
+	7,  // 2: workbench.v1.AuditEvent.on_behalf_of:type_name -> workbench.v1.Person
+	8,  // 3: workbench.v1.AuditEvent.detail:type_name -> google.protobuf.Struct
+	1,  // 4: workbench.v1.VerifyChainRequest.anchors:type_name -> workbench.v1.ChainAnchor
+	6,  // 5: workbench.v1.ListAuditEventsRequest.since:type_name -> google.protobuf.Timestamp
+	6,  // 6: workbench.v1.ListAuditEventsRequest.until:type_name -> google.protobuf.Timestamp
+	9,  // 7: workbench.v1.ListAuditEventsRequest.page:type_name -> workbench.v1.PageRequest
+	0,  // 8: workbench.v1.ListAuditEventsResponse.events:type_name -> workbench.v1.AuditEvent
+	10, // 9: workbench.v1.ListAuditEventsResponse.page:type_name -> workbench.v1.PageResponse
+	4,  // 10: workbench.v1.AuditService.ListAuditEvents:input_type -> workbench.v1.ListAuditEventsRequest
+	2,  // 11: workbench.v1.AuditService.VerifyChain:input_type -> workbench.v1.VerifyChainRequest
+	5,  // 12: workbench.v1.AuditService.ListAuditEvents:output_type -> workbench.v1.ListAuditEventsResponse
+	3,  // 13: workbench.v1.AuditService.VerifyChain:output_type -> workbench.v1.VerifyChainResponse
+	12, // [12:14] is the sub-list for method output_type
+	10, // [10:12] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_audit_proto_init() }
@@ -394,7 +632,7 @@ func file_workbench_v1_audit_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_audit_proto_rawDesc), len(file_workbench_v1_audit_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

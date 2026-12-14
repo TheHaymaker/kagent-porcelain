@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// SettingsService is the crew part of the Settings screen (P5.13): the
+// crew's autonomy ceiling, who may start its bots, the rules nobody can
+// change, and whether the model gateway meters and caps the crew's bots.
+//
+// The crew's whole policy ceiling stays on CrewService; the setters here
+// change one part of it and keep the rest, so a form that only knows that
+// part cannot reset the others.
+service SettingsService {
+  rpc GetCrewSettings(GetCrewSettingsRequest) returns (GetCrewSettingsResponse);
+  // SetCrewStartPolicy changes who may start the crew's bots. A crew may
+  // only tighten the defaults; anything looser is refused with
+  // INVALID_ARGUMENT. Maintainers and platform engineers may.
+  rpc SetCrewStartPolicy(SetCrewStartPolicyRequest) returns (SetCrewStartPolicyResponse);
+  // SetCrewAutonomyCeiling changes the highest autonomy any of the crew's
+  // bots may be set to. Bots above it keep their setting and cannot run
+  // until someone lowers them.
+  rpc SetCrewAutonomyCeiling(SetCrewAutonomyCeilingRequest) returns (SetCrewAutonomyCeilingResponse);
+  // SetCrewAllowedModels narrows the models the crew's bots may run on to
+  // some of the organisation's model list (ADR 0019). A model the list
+  // lacks is refused with INVALID_ARGUMENT. Bots on a model no longer
+  // allowed keep their setting and cannot run until someone changes it.
+  // Maintainers and platform engineers may.
+  rpc SetCrewAllowedModels(SetCrewAllowedModelsRequest) returns (SetCrewAllowedModelsResponse);
+}
+
+// StartRole is who may start a crew's bots on work items.
+enum StartRole {
+  START_ROLE_UNSPECIFIED = 0;
+  // Any member of the crew.
+  START_ROLE_MEMBERS = 1;
+  // The crew's maintainers.
+  START_ROLE_MAINTAINERS = 2;
+  // Platform engineers only.
+  START_ROLE_PLATFORM = 3;
+}
+
+message StartPolicy {
+  // Starting or assigning a bot on one item. Default: members.
+  StartRole single_item = 1;
+  // Starting bots on many items at once. Default: maintainers; never
+  // members.
+  StartRole bulk = 2;
+}
+
+// AutonomyTile is one autonomy level on the Settings screen.
+message AutonomyTile {
+  // suggest, draft or ready.
+  string level = 1;
+  string title = 2;
+  string description = 3;
+  // Whether the crew's ceiling allows it.
+  bool allowed = 4;
+  // How many of the crew's bots (not retired) are set to this level.
+  int32 bots = 5;
+}
+
+// LockedRule is a rule no setting and no role can change.
+message LockedRule {
+  string id = 1;
+  string title = 2;
+  string description = 3;
+}
+
+// GatewayStatus says whether the crew's bots call models through the
+// gateway with the crew's own key, so their calls are metered and stop at
+// the crew's budget.
+message GatewayStatus {
+  bool enforced = 1;
+  // One sentence for the screen.
+  string summary = 2;
+  // The crew's monthly budget; 0 when none is set.
+  int64 monthly_budget_cents = 3;
+}
+
+// ModelChoice is one model of the organisation's model list on the
+// Settings screen.
+message ModelChoice {
+  // The gateway's model alias, as a bot's spec.model takes it.
+  string name = 1;
+  // The model family, from the name: gemini, claude, gpt-oss or other.
+  string family = 2;
+  // Whether the crew's bots may run on it.
+  bool allowed = 3;
+  // The model a bot that names none runs on. It is always allowed.
+  bool is_default = 4;
+  // How many of the crew's bots (not retired) run on it; for the default,
+  // that counts the bots that name no model.
+  int32 bots = 5;
+}
+
+message CrewSettings {
+  string crew_id = 1;
+  // suggest, draft or ready.
+  string max_autonomy = 2;
+  repeated AutonomyTile autonomy = 3;
+  StartPolicy start_policy = 4;
+  repeated LockedRule locked_rules = 5;
+  GatewayStatus gateway = 6;
+  // Whether the caller may change the start policy and the ceiling.
+  bool caller_may_edit = 7;
+  Person updated_by = 8;
+  google.protobuf.Timestamp updated_at = 9;
+  // The organisation's model list, sorted by name, with what this crew
+  // allows. Empty when the server has no list: then any model the gateway
+  // serves may be picked and there is nothing to narrow.
+  repeated ModelChoice models = 10;
+}
+
+message GetCrewSettingsRequest {
+  string crew_id = 1;
+}
+
+message GetCrewSettingsResponse {
+  CrewSettings settings = 1;
+}
+
+message SetCrewStartPolicyRequest {
+  string crew_id = 1;
+  StartPolicy start_policy = 2;
+}
+
+message SetCrewStartPolicyResponse {
+  CrewSettings settings = 1;
+}
+
+message SetCrewAutonomyCeilingRequest {
+  string crew_id = 1;
+  // suggest, draft or ready.
+  string max_autonomy = 2;
+}
+
+message SetCrewAutonomyCeilingResponse {
+  CrewSettings settings = 1;
+}
+
+message SetCrewAllowedModelsRequest {
+  string crew_id = 1;
+  // Gateway model aliases from the organisation's list. Empty allows the
+  // whole list again. The default model is always allowed.
+  repeated string models = 2;
+}
+
+message SetCrewAllowedModelsResponse {
+  CrewSettings settings = 1;
+}

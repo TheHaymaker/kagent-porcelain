@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { CalendarClock, Pause, Play, Plus, Trash2, Zap } from "lucide-react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { agentRef, config } from "@/config";
 import type { ScheduledRun } from "@/gen/kagent/api/v1/scheduled_runs_pb";
+import type { Bot } from "@/gen/workbench/v1/bots_pb";
 import { fullTime, newRequestId } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 
 const FREQUENCIES = [
@@ -55,6 +56,9 @@ export function describeCron(cron: string): string {
 
 export function SchedulesPage() {
   const runs = useRpc(async (signal) => (await api.schedules.listScheduledRuns({}, { signal })).scheduledRuns, []);
+  // A bot's schedules are mirrored here (ADR 0010) and changed on the bot.
+  const bots = useRpc(async (signal) => (await api.bots.listBots({ page: { pageSize: 200 } }, { signal })).bots, []);
+  const ownerOf = (runId: string) => bots.data?.find((b) => b.spec?.schedules.some((s) => s.scheduledRunId === runId));
   const [open, setOpen] = useState(false);
   return (
     <div className="page">
@@ -67,26 +71,33 @@ export function SchedulesPage() {
           </Button>
         }
       />
-      {runs.error && <ErrorBanner message={runs.error} onRetry={runs.reload} />}
-      {runs.loading && !runs.data && <Skeleton lines={4} />}
-      {runs.data && runs.data.length === 0 && (
-        <EmptyState icon={<CalendarClock size={22} />} title="No schedules yet">
-          Create one to have the builder run a request for you on a regular rhythm.
-        </EmptyState>
-      )}
-      <ul className="stack">
-        {runs.data?.map((run) => (
-          <li key={run.id}>
-            <ScheduleRow run={run} onChange={runs.reload} />
-          </li>
-        ))}
-      </ul>
+      <States
+        rpc={runs}
+        loading={<Skeleton shape="cards" count={3} label="Loading schedules" />}
+        errorTitle="Schedules didn't load"
+        isEmpty={(items) => items.length === 0}
+        empty={
+          <EmptyState icon={<CalendarClock size={22} />} title="No schedules yet">
+            Create one to have the builder run a request for you on a regular rhythm.
+          </EmptyState>
+        }
+      >
+        {(items) => (
+          <ul className="stack">
+            {items.map((run) => (
+              <li key={run.id}>
+                <ScheduleRow run={run} bot={ownerOf(run.id)} onChange={runs.reload} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </States>
       <CreateSchedule open={open} onClose={() => setOpen(false)} onCreated={runs.reload} />
     </div>
   );
 }
 
-function ScheduleRow({ run, onChange }: { run: ScheduledRun; onChange: () => void }) {
+function ScheduleRow({ run, bot, onChange }: { run: ScheduledRun; bot?: Bot; onChange: () => void }) {
   const [busy, setBusy] = useState<string>();
   const toast = useToast();
   const navigate = useNavigate();
@@ -110,6 +121,11 @@ function ScheduleRow({ run, onChange }: { run: ScheduledRun; onChange: () => voi
           <Badge tone={paused ? "neutral" : "success"}>{paused ? "Paused" : "Active"}</Badge>
         </div>
         <p className="schedule-prompt">{run.config?.prompt}</p>
+        {bot && (
+          <p className="small">
+            Belongs to bot <Link to={`/bots/${bot.id}`}>{bot.name}</Link>: pause, change or retire it there.
+          </p>
+        )}
         <p className="muted small">
           {describeCron(run.config?.schedule ?? "")}
           {run.config?.timeZone && ` (${run.config.timeZone})`}
@@ -117,22 +133,18 @@ function ScheduleRow({ run, onChange }: { run: ScheduledRun; onChange: () => voi
         </p>
       </div>
       <div className="schedule-actions">
-        <Button
-          size="sm"
-          icon={paused ? <Play size={16} /> : <Pause size={16} />}
-          busy={busy === "pause"}
-          onClick={() =>
-            void act("pause", () =>
-              api.schedules.updateScheduledRun({
-                scheduledRunId: run.id,
-                etag: run.etag,
-                config: { ...run.config!, paused: !paused },
-              }),
-            )
-          }
-        >
-          {paused ? "Resume" : "Pause"}
-        </Button>
+        {!bot && (
+          <Button
+            size="sm"
+            icon={paused ? <Play size={16} /> : <Pause size={16} />}
+            busy={busy === "pause"}
+            onClick={() =>
+              void act("pause", () => api.scheduleChanges.updateSchedule({ scheduleId: run.id, updateMask: ["paused"], config: { paused: !paused } }))
+            }
+          >
+            {paused ? "Resume" : "Pause"}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"
@@ -148,18 +160,20 @@ function ScheduleRow({ run, onChange }: { run: ScheduledRun; onChange: () => voi
         >
           Run now
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Trash2 size={16} />}
-          busy={busy === "delete"}
-          aria-label={`Delete ${run.config?.name ?? "schedule"}`}
-          onClick={() => {
-            if (window.confirm(`Delete “${run.config?.name}”? It won't run again.`)) void act("delete", () => api.schedules.deleteScheduledRun({ scheduledRunId: run.id }));
-          }}
-        >
-          Delete
-        </Button>
+        {!bot && (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon={<Trash2 size={16} />}
+            busy={busy === "delete"}
+            aria-label={`Delete ${run.config?.name ?? "schedule"}`}
+            onClick={() => {
+              if (window.confirm(`Delete “${run.config?.name}”? It won't run again.`)) void act("delete", () => api.scheduleChanges.deleteSchedule({ scheduleId: run.id }));
+            }}
+          >
+            Delete
+          </Button>
+        )}
       </div>
     </article>
   );
@@ -183,10 +197,10 @@ function CreateSchedule({ open, onClose, onCreated }: { open: boolean; onClose: 
     setBusy(true);
     setError(undefined);
     try {
-      await api.schedules.createScheduledRun({
-        agent: agentRef(config().defaultAgent),
-        requestId: newRequestId(),
-        config: { name: name.trim() || prompt.trim().slice(0, 60), schedule: toCron(frequency, time, weekday), timeZone, prompt: prompt.trim(), paused: false },
+      const agent = agentRef(config().defaultAgent);
+      await api.scheduleChanges.createSchedule({
+        agent: `${agent.namespace}/${agent.name}`,
+        config: { name: name.trim() || prompt.trim().slice(0, 60), cron: toCron(frequency, time, weekday), timeZone, prompt: prompt.trim(), paused: false },
       });
       onCreated();
       onClose();
