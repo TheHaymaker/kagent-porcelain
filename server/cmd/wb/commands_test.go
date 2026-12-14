@@ -381,6 +381,10 @@ func TestAppsAuditUsage(t *testing.T) {
 		if env.api.audit.GetTypePrefix() != "approval." || time.Since(since) < 167*time.Hour || time.Since(since) > 169*time.Hour {
 			t.Fatalf("audit request %v", env.api.audit)
 		}
+		env.mustRun("audit", "list", "--surface", "wb, mcp")
+		if got := env.api.audit.GetSurfaces(); len(got) != 2 || got[0] != "wb" || got[1] != "mcp" {
+			t.Fatalf("audit surfaces %v", got)
+		}
 		if out := env.mustRun("usage", "summary", "--by", "model"); !strings.Contains(out, "gemini-2.5-pro") || !strings.Contains(out, "TOTAL") || !strings.Contains(out, "$1.50") {
 			t.Fatalf("usage:\n%s", out)
 		}

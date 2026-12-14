@@ -57,6 +57,7 @@ wb approvals refuse apr_123 --reason "not on a Friday"
 wb apps list --mine
 wb apps show app_123
 wb audit list --type approval. --since 7d
+wb audit list --surface wb,mcp --since 24h        # what was done from wb or an MCP client
 wb usage summary --by model --since 30d
 wb chat "why is the shop pipeline red?"           # new conversation with the default agent
 wb chat --session <id> "try again with the fix"   # continue one
@@ -92,6 +93,12 @@ Each is allowed exactly as for you in the web app: your crews only, the
 crew's own rule for who may start bots, and for a CI key its one crew.
 `start` and `create` need a token with the `run` scope. `--crew` defaults to
 the crew from `wb auth login --crew`; a token says its own crews.
+
+Every event in `wb audit list` and on the Activity screen has a surface. A
+person's act shows where they were: `web`, `mobile`, `teams`, `mcp` (their
+own MCP client) or `wb`. A bot's or Workbench's own act shows what set it
+off: `webhook`, `schedule` or `handoff`, or `system` when nothing outside
+Workbench did.
 
 Add `--json` to any command for the raw response. `wb chat` opens the
 conversation the web app shows too; when the agent stops for an approval or
