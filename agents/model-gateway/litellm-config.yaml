@@ -111,6 +111,14 @@ model_list:
       model: vertex_ai/openai/gpt-oss-120b-maas
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_LOCATION
+    model_info:
+      # gpt-oss-120b on Vertex AI (Model as a Service), online: $0.09 per 1M
+      # input tokens and $0.36 per 1M output tokens, as LiteLLM's price map
+      # gives it from Google's Vertex AI pricing page (read 14 Dec 2026).
+      # Pinned so the Review panel's calls count against budgets whatever
+      # price map the gateway's image bundles.
+      input_cost_per_token: 9.0e-08
+      output_cost_per_token: 3.6e-07
 
 litellm_settings:
   # Long agent turns stream for minutes.
