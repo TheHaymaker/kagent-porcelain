@@ -46,6 +46,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
@@ -263,6 +264,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, WorkCrews: crews, Work: conductor, Lessons: lessons, Bots: bots}
+	if b := cfg.Work.EvidenceBucket; b != "" {
+		server.Evidence = &evidence.GCS{Bucket: b, HTTP: googleClient()}
+	}
 	if gateway != nil {
 		// The bot form offers the models the gateway serves.
 		server.Models = gateway
