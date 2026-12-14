@@ -203,9 +203,10 @@ messaging:
 # its own, never publicUrl's (Helm: preview.enabled and preview.host). With
 # {app} each app has its own host, which needs wildcard DNS and certificate;
 # without it every app shares one host. It fetches only an app's own test
-# version (the Cloud Run service <servicePrefix><app name>), with a Google
-# ID token for the server's service account, which cloudrun-mcp lets
-# through IAP on each test version it deploys
+# version (the Cloud Run service <servicePrefix><app name>), with a JWT
+# signed as the server's service account for that one service. The account
+# needs roles/iam.serviceAccountTokenCreator on itself to sign, and
+# cloudrun-mcp lets it through IAP on each test version it deploys
 # (CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT). With it on, no other address
 # can be recorded as an app's preview. Omit to open test versions in a new
 # tab.
@@ -213,8 +214,10 @@ messaging:
 #   bindAddress: ":8092"
 #   origin: https://{app}.preview.workbench.example.com
 #   servicePrefix: wb-preview-
-#   # If IAP refuses the token, the audience it expects (default: the test
-#   # version's own origin).
+#   # jwt (the default), or metadata to send a Google ID token instead, which
+#   # IAP accepts only with audience set to its OAuth client ID. Prefer jwt:
+#   # the ID token is good for every test version behind that client.
+#   idToken: jwt
 #   audience: ""
 #   sessionTtl: 8h
 

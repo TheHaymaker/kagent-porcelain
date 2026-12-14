@@ -287,8 +287,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		reg.PreviewAddress = server.Previews.CheckAddress
 		previewProxy = &preview.Proxy{Signer: signer, Origin: origin, Apps: api.PreviewApps{Store: db}, FrameAncestors: p.FrameAncestors,
 			ServicePrefix: p.ServicePrefix, Audience: p.Audience, SessionTTL: p.SessionTTL.D(), Log: log}
-		if p.IDToken != "none" {
+		switch {
+		case p.IDToken == "none":
+		case p.IDToken == "metadata" || p.IDToken == "" && p.Audience != "":
 			previewProxy.IDToken = preview.MetadataIDToken(nil)
+		default:
+			// IAP on a Cloud Run service refuses an ID token for the service's
+			// own address; a JWT signed as the server's account passes.
+			previewProxy.IDToken, previewProxy.Audience = (&preview.SignedJWT{}).Token, ""
 		}
 	}
 	if b := cfg.Work.EvidenceBucket; b != "" {

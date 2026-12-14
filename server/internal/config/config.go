@@ -292,12 +292,18 @@ type Preview struct {
 	// names them. The proxy fetches only that service's address, and with
 	// the proxy on no other address can be recorded as an app's preview.
 	ServicePrefix string `json:"servicePrefix,omitempty"`
-	// IDToken is how the proxy passes the test versions' sign-in (IAP):
-	// "metadata" (the default) sends a Google ID token for the server's own
-	// service account, from the metadata server; "none" sends nothing.
+	// IDToken is how the proxy passes the test versions' sign-in (IAP), as
+	// the server's own service account. "jwt" sends a JWT signed as that
+	// account for the one test version (the account needs
+	// roles/iam.serviceAccountTokenCreator on itself); it is the default
+	// unless audience is set. "metadata" sends a Google ID token from the
+	// metadata server, which IAP accepts only with audience set to its
+	// OAuth client ID. "none" sends nothing.
 	IDToken string `json:"idToken,omitempty"`
-	// Audience is the audience of the ID token that passes IAP; default the
-	// test version's own origin.
+	// Audience is the audience of the "metadata" ID token: the OAuth client
+	// ID IAP is set up with. Setting it selects "metadata". An app reads the
+	// header this token arrives in and the token is good for every test
+	// version that client fronts, so prefer "jwt".
 	Audience string `json:"audience,omitempty"`
 	// SessionTTL is how long an opened preview keeps working; default 8h.
 	SessionTTL duration.Duration `json:"sessionTtl,omitempty"`
@@ -314,8 +320,18 @@ func (c *Config) validatePreview(add func(string, ...any)) {
 	if p.BindAddress == c.Hooks.BindAddress || c.Messaging.Teams != nil && p.BindAddress == c.Messaging.BindAddress {
 		add("preview.bindAddress must be a listener of its own")
 	}
-	if p.IDToken != "" && p.IDToken != "metadata" && p.IDToken != "none" {
-		add("preview.idToken must be metadata or none")
+	switch p.IDToken {
+	case "", "none":
+	case "jwt":
+		if p.Audience != "" {
+			add("preview.audience goes with preview.idToken metadata, not jwt")
+		}
+	case "metadata":
+		if p.Audience == "" {
+			add("preview.idToken metadata needs preview.audience (the OAuth client ID IAP is set up with)")
+		}
+	default:
+		add("preview.idToken must be jwt, metadata or none")
 	}
 	o, err := preview.ParseOrigin(p.Origin)
 	if err != nil {

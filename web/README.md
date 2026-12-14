@@ -221,7 +221,7 @@ preview panel and the chat preview card frame that.
 * **Upstream**: the proxy fetches only the app's own test version: the Cloud Run service `wb-preview-<app name>`
   (`preview.servicePrefix`), over HTTPS, at either of the two addresses Cloud Run gives it. It checks on every request,
   and with the proxy on `workbench_record_deployment` refuses any other address, so a builder cannot record another
-  service as an app's preview. It sends a Google ID token for the server's service account, which holds
+  service as an app's preview. It sends a JWT signed as the server's service account for that one test version; the account holds
   `roles/iap.httpsResourceAccessor` on each test version and no project-wide IAP role: cloudrun-mcp grants it on every
   deploy (`CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT`). So inside the frame the app sees the server's account as the signed-in user, not
   the person; "Open in a new tab" goes to the test version itself, as the person.

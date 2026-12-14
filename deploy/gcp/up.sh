@@ -420,6 +420,14 @@ phase_workbench() {
       fi
     done
     echo "  live preview: https://$(preview_host) ($SERVER_GSA is let into $pcount existing test versions; run tools so new ones are too)"
+    # What passes IAP on a Cloud Run service is a JWT signed as that identity
+    # for the one service (IAP refuses an ID token for the service's own
+    # address). Signing as itself needs this one grant, on the account
+    # itself, not on the project.
+    gc services enable iamcredentials.googleapis.com >/dev/null 2>&1 || true
+    gc iam service-accounts add-iam-policy-binding "$SERVER_GSA" --member "serviceAccount:$SERVER_GSA" \
+      --role roles/iam.serviceAccountTokenCreator --format none >/dev/null 2>&1 ||
+      echo "  warning: could not let $SERVER_GSA sign as itself (roles/iam.serviceAccountTokenCreator on the account); the preview pane will be refused" >&2
   else
     echo "  live preview: off (it needs expose and platform); test versions open in a new tab"
   fi
