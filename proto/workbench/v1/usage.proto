@@ -83,6 +83,10 @@ message Limit {
   string subject_id = 2;
   int64 monthly_cents = 3;
   int64 spent_cents_mtd = 4;
+  // What people call the subject, for display: the crew's or bot's name
+  // (a maker budget's crew), a person's display name or a group's name.
+  // Set on ListLimits; empty when it is not known.
+  string subject_name = 5;
 }
 
 message ListLimitsRequest {}

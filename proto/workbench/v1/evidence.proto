@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// EvidenceService serves the screenshots a check attached to a goal's task
+// (P2.9): the Verifier cites each one by its sha256 ref, browser-mcp keeps
+// the PNG in the evidence bucket, and the board loads it here. Only the
+// goal's people (who may see the goal) get it, and only refs that one of the
+// goal's checks cites.
+service EvidenceService {
+  rpc GetEvidence(GetEvidenceRequest) returns (GetEvidenceResponse);
+}
+
+message GetEvidenceRequest {
+  // The goal whose check cites the evidence.
+  string goal_id = 1;
+  // The ref as the check cites it: "sha256:" and 64 lowercase hex digits.
+  string ref = 2;
+}
+
+message GetEvidenceResponse {
+  string ref = 1;
+  // image/png for a screenshot.
+  string content_type = 2;
+  // The image itself, checked against ref before it is sent.
+  bytes data = 3;
+}

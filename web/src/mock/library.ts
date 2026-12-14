@@ -16,16 +16,21 @@ import {
   LibraryEntrySchema,
   LibraryInstallSchema,
   LibraryInstallStatus,
+  LibraryConnectorSecretSchema,
   LibraryScope,
   LibraryService,
+  LibraryToolCheckOutcome,
+  LibraryToolCheckSchema,
   LibraryVersionSchema,
   LibraryVersionStatus,
+  type LibraryConnectorSecret,
   type LibraryEntry,
   type LibraryInstall,
   type LibraryVersion,
 } from "@/gen/workbench/v1/library_pb";
 import { canTransition, SEMVER } from "@/library/logic";
 import { crewState, isPlatform, LEO, myCrewIds, PRIYA } from "./crews";
+import { crewSecretsOf } from "./secrets";
 import { makeApproval, ME, now, type World } from "./world";
 
 const ago = (minutes: number): Timestamp => timestampFromDate(new Date(Date.now() - minutes * 60_000));
@@ -68,6 +73,7 @@ const KIND_PATH: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "mcp-server",
   [LibraryEntryKind.WORKFLOW]: "workflow",
   [LibraryEntryKind.APP_VIEW]: "app-view",
+  [LibraryEntryKind.BOT]: "bot",
 };
 
 function pin(entry: LibraryEntry, version: LibraryVersion): void {
@@ -134,6 +140,29 @@ function seed(state: LibraryState): void {
           verification: { kind: "checks" },
           writeBack: { target: "merge_request_note" },
         },
+      },
+    ],
+  );
+  // A bot a crew published (P1.26): Finance's docs writer uses it.
+  const docsBot = (goal: string, gitlab: string[]) => ({
+    apiVersion: "workbench.dev/v1",
+    kind: "Bot",
+    metadata: { name: "docs-writer", displayName: "Docs writer" },
+    spec: { goal, agent: "docs-writer", memoryScope: "crew", autonomy: "draft", toolGrants: [{ server: "gitlab-mcp", tools: gitlab }] },
+  });
+  entry(
+    { id: "lib_docs_bot", kind: LibraryEntryKind.BOT, name: "docs-writer", description: "Keeps a crew's documentation true to its code, from Payments.", scope: LibraryScope.ORGANISATION, author: LEO },
+    day * 20,
+    [
+      {
+        semver: "1.1.0",
+        status: LibraryVersionStatus.PUBLISHED,
+        manifest: docsBot("Keep the crew's documentation true to the code: say exactly what to add, fix or remove, and where.", ["gitlab_get_file", "gitlab_list_files", "gitlab_list_branches"]),
+      },
+      {
+        semver: "1.0.0",
+        status: LibraryVersionStatus.PUBLISHED,
+        manifest: docsBot("Keep the crew's documentation true to the code.", ["gitlab_get_file", "gitlab_list_files"]),
       },
     ],
   );
@@ -236,6 +265,35 @@ function seed(state: LibraryState): void {
     [{ semver: "1.0.0", status: LibraryVersionStatus.PUBLISHED, manifest: { description: "Payment alert runbook." }, files: { "SKILL.md": "---\nname: payments-alert-runbook\ndescription: Use when a payment alert fires.\n---\n" } }],
   );
 
+  // A connector the mock person made for a crew (P4.7): tested tool by tool,
+  // with its secret in the crew's store. The CRM has refused the secret since
+  // it was stored, so the listing asks for a reconnect.
+  entry(
+    { id: "lib_crm_lookup", kind: LibraryEntryKind.MCP_SERVER, name: "crm-lookup", description: "Look up customer records in the CRM and add a note to one.", scope: LibraryScope.CREW, scopeId: "crew_data", author: ME },
+    day * 3,
+    [
+      {
+        semver: "0.1.0",
+        status: LibraryVersionStatus.DRAFT,
+        manifest: {
+          description: "CRM lookup for the crew's bots.",
+          url: "http://crm-lookup.crew-data-platform.svc.cluster.local:8080/mcp",
+          egress: [{ origin: "https://crm.example.com", secretRef: { name: "crm-lookup-upstream", key: "token", header: "Authorization", prefix: "Bearer " } }],
+          tools: [
+            { name: "records_search", description: "Find records by name or email.", policyClass: "ordinary" },
+            { name: "records_get", description: "Read one record.", policyClass: "ordinary" },
+            { name: "records_add_note", description: "Add a note to a record.", policyClass: "ordinary" },
+          ],
+        },
+        toolChecks: [
+          { tool: "records_add_note", outcome: LibraryToolCheckOutcome.SECRET_REJECTED, summary: "The CRM answered 401: the key was not accepted.", latencyMs: 96, checkedBy: ME, checkedAt: ago(60 * 5) },
+          { tool: "records_get", outcome: LibraryToolCheckOutcome.PASSED, summary: "Returned 1 record with 14 fields.", latencyMs: 212, checkedBy: ME, checkedAt: ago(day * 2) },
+          { tool: "records_search", outcome: LibraryToolCheckOutcome.PASSED, summary: "Returned 3 records for a test name.", latencyMs: 340, checkedBy: ME, checkedAt: ago(day * 2) },
+        ],
+      },
+    ],
+  );
+
   const install = (id: string, entryId: string, versionId: string, crewId: string, status: LibraryInstallStatus, mr: number, minutesAgo: number, target = ""): LibraryInstall =>
     create(LibraryInstallSchema, {
       id,
@@ -293,6 +351,51 @@ function mayView(world: World, e: LibraryEntry): boolean {
   return myCrewIds(world).includes(e.scopeId);
 }
 
+function mayEdit(world: World, e: LibraryEntry): boolean {
+  return e.owner?.id === world.me.id || isPlatform(world);
+}
+
+/** As library.ScopeMayChange: only while no version has been sent for review. */
+function scopeMayChange(e: LibraryEntry): boolean {
+  return e.versions.every((v) => !v.submittedAt && (v.status === LibraryVersionStatus.DRAFT || v.status === LibraryVersionStatus.RETIRED));
+}
+
+/** The secrets a connector version needs and whether its crew has stored them (library/connectors.go). */
+function connectorSecrets(world: World, e: LibraryEntry, v: LibraryVersion): LibraryConnectorSecret[] {
+  const crewId = e.scope === LibraryScope.CREW ? e.scopeId : "";
+  const stored = crewId ? crewSecretsOf(world, crewId) : [];
+  const refused = Math.max(0, ...v.toolChecks.filter((c) => c.outcome === LibraryToolCheckOutcome.SECRET_REJECTED).map((c) => Number(c.checkedAt?.seconds ?? 0n)));
+  const seen = new Set<string>();
+  const out: LibraryConnectorSecret[] = [];
+  for (const eg of arr(v.manifest?.egress)) {
+    const ref = obj(obj(eg).secretRef);
+    const name = str(ref.name);
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const have = stored.find((s) => s.name === name);
+    out.push(
+      create(LibraryConnectorSecretSchema, {
+        name,
+        origin: str(obj(eg).origin),
+        crewId,
+        stored: !!have,
+        setAt: have?.setAt,
+        setBy: have?.setBy,
+        needsReconnect: !!have && refused > Number(have.setAt?.seconds ?? 0n),
+      }),
+    );
+  }
+  return out;
+}
+
+/** An entry as GetLibraryEntry returns it: with what depends on the caller and on the crew's secret store. */
+function detail(world: World, e: LibraryEntry): LibraryEntry {
+  const versions = e.versions.map((v) =>
+    e.kind === LibraryEntryKind.MCP_SERVER ? create(LibraryVersionSchema, { ...v, secrets: connectorSecrets(world, e, v) }) : v,
+  );
+  return create(LibraryEntrySchema, { ...e, versions, callerMayEdit: mayEdit(world, e), scopeMayChange: scopeMayChange(e) });
+}
+
 function findVersion(world: World, versionId: string): { entry: LibraryEntry; version: LibraryVersion } {
   for (const entry of libraryState(world).entries.values()) {
     const version = entry.versions.find((v) => v.id === versionId);
@@ -313,6 +416,7 @@ const ALLOWED_KEYS: Record<LibraryEntryKind, string[]> = {
   [LibraryEntryKind.MCP_SERVER]: ["description", "url", "protocol", "actorJwtAudiences", "egress", "tools"],
   [LibraryEntryKind.WORKFLOW]: ["description", "bot", "agent", "trigger", "steps", "verification", "writeBack", "heartbeat", "routing"],
   [LibraryEntryKind.APP_VIEW]: ["title", "description", "dataSources", "requiredRoles", "renderer"],
+  [LibraryEntryKind.BOT]: ["apiVersion", "kind", "metadata", "spec"],
 };
 const POLICY_CLASSES = ["ordinary", "library_publish", "new_spend", "data_deletion", "bot_change", "iam_change", "production_deploy", "workflow_change"];
 
@@ -426,12 +530,52 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
       });
       state().entries.set(entry.id, entry);
       world.recordAudit("library.entry_created", `Created Library entry ${name}`);
-      return { entry: create(LibraryEntrySchema, { ...entry, versions: [] }) };
+      return { entry: create(LibraryEntrySchema, { ...entry, versions: [], callerMayEdit: true, scopeMayChange: true }) };
     },
     async getLibraryEntry(request) {
       const entry = state().entries.get(request.id);
       if (!entry || !mayView(world, entry)) throw new ConnectError("entry not found", Code.NotFound);
-      return { entry };
+      return { entry: detail(world, entry) };
+    },
+    async changeLibraryEntryScope(request) {
+      const entry = state().entries.get(request.id);
+      if (!entry || !mayView(world, entry)) throw new ConnectError("entry not found", Code.NotFound);
+      if (!mayEdit(world, entry)) throw new ConnectError("only the entry's owner can change who may use it", Code.PermissionDenied);
+      if (!scopeMayChange(entry)) throw new ConnectError("a version has been sent for review; to share it differently, add a new entry", Code.FailedPrecondition);
+      let scopeId = request.scopeId;
+      if (request.scope === LibraryScope.PERSONAL) scopeId = entry.owner?.id ?? world.me.id;
+      else if (request.scope === LibraryScope.ORGANISATION) scopeId = "";
+      else if (request.scope === LibraryScope.CREW) {
+        if (!crewState(world).crews.has(scopeId)) throw invalid("name the crew");
+        if (!isPlatform(world) && !myCrewIds(world).includes(scopeId)) throw new ConnectError("only the crew's members can add to its library", Code.PermissionDenied);
+      } else throw invalid("scope must be personal, crew or organisation");
+      if ([...state().entries.values()].some((e) => e !== entry && e.kind === entry.kind && e.name === entry.name && e.scope === request.scope && e.scopeId === scopeId)) {
+        throw new ConnectError("An entry with that name already exists there.", Code.AlreadyExists);
+      }
+      entry.scope = request.scope;
+      entry.scopeId = scopeId;
+      entry.updatedAt = now();
+      world.recordAudit("library.entry_scope_changed", `Changed who may use ${entry.name}`);
+      return { entry: detail(world, entry) };
+    },
+    async recordLibraryToolChecks(request) {
+      const { entry, version } = findVersion(world, request.versionId);
+      if (!mayEdit(world, entry) && version.author?.id !== world.me.id) throw new ConnectError("only the entry's owner can record tool checks", Code.PermissionDenied);
+      if (entry.kind !== LibraryEntryKind.MCP_SERVER) throw invalid("only an MCP server has tools to check");
+      if (request.checks.length === 0) throw invalid("send at least one check");
+      const listed = new Set(arr(version.manifest?.tools).map((t) => str(obj(t).name)));
+      for (const c of request.checks) {
+        if (!listed.has(c.tool)) throw invalid(`${entry.name} ${version.semver} has no tool called "${c.tool}"`);
+        if (!c.outcome) throw invalid(`tool ${c.tool}: outcome must be passed, failed or secret_rejected`);
+        if (c.summary.length > 300 || /[\r\n]/.test(c.summary)) throw invalid("a check's summary is one line of at most 300 characters");
+      }
+      const named = new Set(request.checks.map((c) => c.tool));
+      version.toolChecks = [
+        ...version.toolChecks.filter((c) => !named.has(c.tool)),
+        ...request.checks.map((c) => create(LibraryToolCheckSchema, { tool: c.tool, outcome: c.outcome, summary: c.summary.trim(), latencyMs: c.latencyMs, checkedBy: world.me, checkedAt: now() })),
+      ].sort((a, b) => a.tool.localeCompare(b.tool));
+      world.recordAudit("library.tools_checked", `Tested ${request.checks.length} tool(s) of ${entry.name} ${version.semver}`);
+      return { checks: version.toolChecks };
     },
     async listLibraryEntries(request) {
       const q = request.query.trim().toLowerCase();
@@ -443,7 +587,7 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
         .filter((e) => !request.publishedOnly || !!e.latestPublished)
         .filter((e) => !q || e.name.includes(q) || e.description.toLowerCase().includes(q))
         .sort((a, b) => Number(b.updatedAt?.seconds ?? 0n) - Number(a.updatedAt?.seconds ?? 0n))
-        .map((e) => create(LibraryEntrySchema, { ...e, versions: [] }));
+        .map((e) => create(LibraryEntrySchema, { ...e, versions: [], callerMayEdit: mayEdit(world, e) }));
       return { entries };
     },
     async createLibraryVersion(request) {
@@ -476,7 +620,7 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
       pin(entry, version);
       const id = `apr_lib_${Math.random().toString(36).slice(2, 8)}`;
       const scope = entry.scope === LibraryScope.ORGANISATION ? "organisation" : entry.scope === LibraryScope.CREW ? "crew" : "personal";
-      const kind = { 1: "agent", 2: "skill", 3: "mcp_server", 4: "workflow", 5: "app_view" }[entry.kind as 1 | 2 | 3 | 4 | 5] ?? "entry";
+      const kind = { 1: "agent", 2: "skill", 3: "mcp_server", 4: "workflow", 5: "app_view", 6: "bot" }[entry.kind as 1 | 2 | 3 | 4 | 5 | 6] ?? "entry";
       const approval = makeApproval({
         id,
         agent: "library",

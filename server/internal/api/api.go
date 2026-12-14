@@ -21,8 +21,10 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/botlib"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
@@ -71,6 +73,8 @@ type Server struct {
 	wb.UnimplementedPreferenceServiceServer
 	wb.UnimplementedSearchServiceServer
 	wb.UnimplementedFleetGraphServiceServer
+	wb.UnimplementedEvidenceServiceServer
+	wb.UnimplementedCrewSecretServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -111,16 +115,24 @@ type Server struct {
 	// Integrations connects sources from inside the app (ADR 0017); nil
 	// leaves IntegrationService unimplemented.
 	Integrations *integration.Service
+	// Secrets encrypts crew secrets (P4.4); nil refuses storing one.
+	Secrets *integration.Sealer
 	// Schedules changes kagent scheduled runs and audits each change; nil
 	// leaves ScheduleService unimplemented.
 	Schedules *schedule.Service
 	// Readiness checks integrations, crews and bots (ADR 0020 section 3);
 	// nil leaves ReadinessService unimplemented.
 	Readiness *readiness.Service
+	// Evidence reads the screenshots checks cite (P2.9); nil answers
+	// GetEvidence with Unavailable.
+	Evidence evidence.Store
 	// Missing creates the crews and bots routing names but Workbench does
 	// not have, when someone presses Create (P1.24); nil leaves
 	// CreateMissing unimplemented and offers no Create.
 	Missing *autocreate.Service
+	// BotLibrary shares bots between crews through the Library (P1.26);
+	// nil leaves its methods unimplemented.
+	BotLibrary *botlib.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -146,7 +158,9 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterPreferenceServiceServer(r, s)
 	wb.RegisterSearchServiceServer(r, s)
 	wb.RegisterFleetGraphServiceServer(r, s)
+	wb.RegisterCrewSecretServiceServer(r, s)
 	wb.RegisterSettingsServiceServer(r, s)
+	wb.RegisterEvidenceServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -158,8 +172,8 @@ func MethodPolicies() map[string]auth.AccessMode {
 	for _, sd := range []grpc.ServiceDesc{wb.IdentityService_ServiceDesc, wb.ApprovalService_ServiceDesc, wb.AppService_ServiceDesc,
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
-		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc,
-		wb.SettingsService_ServiceDesc} {
+		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc, wb.CrewSecretService_ServiceDesc,
+		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}

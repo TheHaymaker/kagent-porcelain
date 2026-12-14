@@ -83,7 +83,11 @@ type Consumer struct {
 	// from its repository (P5.16); they route that app's items in place of
 	// the central rules. Nil leaves the central rules to route everything.
 	RepoRules RepoRuleSource
-	Log       *slog.Logger
+	// Panel, when set, runs the Review panel a crew member asks for with a
+	// /review-panel comment (P1.19); Members says who is in a crew.
+	Panel   ReviewPanel
+	Members Members
+	Log     *slog.Logger
 
 	rules      atomic.Pointer[Rules]
 	kickOnce   sync.Once
@@ -447,6 +451,11 @@ func (c *Consumer) commentRoute(ctx context.Context, rec store.WorkItem, d Decis
 	if d.Outcome == store.RouteIgnored {
 		return d, nil
 	}
+	// A /review-panel comment asks for the Review panel (P1.19), on any
+	// merge request; only a crew member's request starts it.
+	if rec.ReplyTo[ReplyCommand] == CommandReviewPanel {
+		return c.panelRoute(ctx, rec, d)
+	}
 	bot, iid := botBranchOf(rec)
 	pid, err := strconv.ParseInt(rec.ReplyTo["project"], 10, 64)
 	if bot == "" || iid <= 0 || err != nil || pid <= 0 {
@@ -738,6 +747,9 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 	}
 	if d.Outcome != store.RouteRouted {
 		return rec, nil
+	}
+	if d.Code == CodePanelRequest {
+		return c.askPanel(ctx, rec)
 	}
 	if queue {
 		return c.enqueue(ctx, rec, "")

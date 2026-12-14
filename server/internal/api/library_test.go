@@ -96,3 +96,83 @@ func TestLibraryOverAPI(t *testing.T) {
 		t.Fatalf("bob retired alice's version: %v", err)
 	}
 }
+
+func TestConnectorListingOverAPI(t *testing.T) {
+	p := MethodPolicies()
+	for _, m := range []string{"ChangeLibraryEntryScope", "RecordLibraryToolChecks"} {
+		if got := p["/workbench.v1.LibraryService/"+m]; got != auth.AccessUpdate {
+			t.Errorf("%s: %v", m, got)
+		}
+	}
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	srv.Library = &library.Service{Store: s, Approvals: srv.Approvals, Pusher: &library.MemoryPusher{}, GitOps: &library.MemoryGitOps{}, Audit: srv.Audit,
+		Repository: "registry.example.com/library", Crews: library.StaticCrews{}, PlatformGroups: []string{"platform"},
+		ReviewerGroups: []string{"approvers"}, IsPlatform: func(g []string) bool { return srv.Authz.Has(g, "platform") }}
+
+	e, err := srv.CreateLibraryEntry(ctx, &wb.CreateLibraryEntryRequest{Kind: wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_MCP_SERVER, Name: "crm-lookup",
+		Description: "CRM lookup", Scope: wb.LibraryScope_LIBRARY_SCOPE_PERSONAL})
+	if err != nil || !e.Entry.CallerMayEdit || !e.Entry.ScopeMayChange {
+		t.Fatalf("create: %v %v", err, e)
+	}
+	manifest, _ := structpb.NewStruct(map[string]any{"description": "Looks up CRM records", "url": "https://crm-lookup.example.com/mcp",
+		"egress": []any{map[string]any{"origin": "https://crm.example.com",
+			"secretRef": map[string]any{"name": "crm-lookup-upstream", "key": "token", "header": "Authorization"}}},
+		"tools": []any{map[string]any{"name": "records_search"}, map[string]any{"name": "records_get"}}})
+	v, err := srv.CreateLibraryVersion(ctx, &wb.CreateLibraryVersionRequest{EntryId: e.Entry.Id, Semver: "0.1.0", Manifest: manifest})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.RecordLibraryToolChecks(ctx, &wb.RecordLibraryToolChecksRequest{VersionId: v.Version.Id,
+		Checks: []*wb.LibraryToolCheckInput{{Tool: "records_search"}}}); code(err) != codes.InvalidArgument {
+		t.Fatalf("a check with no outcome: %v", err)
+	}
+	rec, err := srv.RecordLibraryToolChecks(ctx, &wb.RecordLibraryToolChecksRequest{VersionId: v.Version.Id, Checks: []*wb.LibraryToolCheckInput{
+		{Tool: "records_search", Outcome: wb.LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_PASSED, Summary: "3 records", LatencyMs: 80},
+		{Tool: "records_get", Outcome: wb.LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED, Summary: "The CRM answered 401"}}})
+	if err != nil || len(rec.Checks) != 2 || rec.Checks[0].CheckedBy.GetId() != "alice" {
+		t.Fatalf("record: %v %v", err, rec)
+	}
+
+	// Who may use it: from the maker's chats to the crew's bots.
+	changed, err := srv.ChangeLibraryEntryScope(ctx, &wb.ChangeLibraryEntryScopeRequest{Id: e.Entry.Id, Scope: wb.LibraryScope_LIBRARY_SCOPE_CREW, ScopeId: "payments"})
+	if err != nil || changed.Entry.Scope != wb.LibraryScope_LIBRARY_SCOPE_CREW || changed.Entry.ScopeId != "payments" {
+		t.Fatalf("change scope: %v %v", err, changed)
+	}
+
+	got, err := srv.GetLibraryEntry(ctx, &wb.GetLibraryEntryRequest{Id: e.Entry.Id})
+	if err != nil || len(got.Entry.Versions) != 1 {
+		t.Fatalf("get: %v %v", err, got)
+	}
+	gv := got.Entry.Versions[0]
+	if len(gv.ToolChecks) != 2 || gv.ToolChecks[1].Tool != "records_search" || gv.ToolChecks[1].Summary != "3 records" || gv.ToolChecks[1].LatencyMs != 80 ||
+		gv.ToolChecks[0].Outcome != wb.LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED {
+		t.Fatalf("tool checks: %v", gv.ToolChecks)
+	}
+	if len(gv.Secrets) != 1 || gv.Secrets[0].Name != "crm-lookup-upstream" || gv.Secrets[0].CrewId != "payments" || gv.Secrets[0].Stored || gv.Secrets[0].SetBy != nil {
+		t.Fatalf("secrets: %v", gv.Secrets)
+	}
+
+	// Another member of the crew sees it and can't edit it; the list carries no checks.
+	*as = identity.Caller{ID: "bob", Groups: []string{"requesters"}}
+	list, err := srv.ListLibraryEntries(ctx, &wb.ListLibraryEntriesRequest{Kind: wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_MCP_SERVER})
+	if err != nil || len(list.Entries) != 1 || list.Entries[0].CallerMayEdit || len(list.Entries[0].Versions) != 0 {
+		t.Fatalf("bob's list: %v %v", err, list)
+	}
+	if _, err := srv.ChangeLibraryEntryScope(ctx, &wb.ChangeLibraryEntryScopeRequest{Id: e.Entry.Id, Scope: wb.LibraryScope_LIBRARY_SCOPE_ORGANISATION}); code(err) != codes.PermissionDenied {
+		t.Fatalf("bob changed who may use it: %v", err)
+	}
+
+	// Once it is sent for review the audience is fixed.
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	if _, err := srv.SubmitLibraryVersion(ctx, &wb.SubmitLibraryVersionRequest{VersionId: v.Version.Id}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.ChangeLibraryEntryScope(ctx, &wb.ChangeLibraryEntryScopeRequest{Id: e.Entry.Id, Scope: wb.LibraryScope_LIBRARY_SCOPE_ORGANISATION}); code(err) != codes.FailedPrecondition {
+		t.Fatalf("changed after review began: %v", err)
+	}
+	if got, _ := srv.GetLibraryEntry(ctx, &wb.GetLibraryEntryRequest{Id: e.Entry.Id}); got.Entry.ScopeMayChange {
+		t.Fatal("scope_may_change after review began")
+	}
+}

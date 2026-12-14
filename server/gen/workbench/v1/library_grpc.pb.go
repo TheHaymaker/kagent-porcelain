@@ -28,6 +28,8 @@ const (
 	LibraryService_RetireLibraryVersion_FullMethodName    = "/workbench.v1.LibraryService/RetireLibraryVersion"
 	LibraryService_InstallLibraryVersion_FullMethodName   = "/workbench.v1.LibraryService/InstallLibraryVersion"
 	LibraryService_ListLibraryInstalls_FullMethodName     = "/workbench.v1.LibraryService/ListLibraryInstalls"
+	LibraryService_ChangeLibraryEntryScope_FullMethodName = "/workbench.v1.LibraryService/ChangeLibraryEntryScope"
+	LibraryService_RecordLibraryToolChecks_FullMethodName = "/workbench.v1.LibraryService/RecordLibraryToolChecks"
 )
 
 // LibraryServiceClient is the client API for LibraryService service.
@@ -54,6 +56,12 @@ type LibraryServiceClient interface {
 	// InstallLibraryVersion opens a merge request into a crew's GitOps path.
 	InstallLibraryVersion(ctx context.Context, in *InstallLibraryVersionRequest, opts ...grpc.CallOption) (*InstallLibraryVersionResponse, error)
 	ListLibraryInstalls(ctx context.Context, in *ListLibraryInstallsRequest, opts ...grpc.CallOption) (*ListLibraryInstallsResponse, error)
+	// ChangeLibraryEntryScope changes who may use an entry. Only while no
+	// version has been sent for review: a review is for one audience.
+	ChangeLibraryEntryScope(ctx context.Context, in *ChangeLibraryEntryScopeRequest, opts ...grpc.CallOption) (*ChangeLibraryEntryScopeResponse, error)
+	// RecordLibraryToolChecks stores what a test call to each of a connector's
+	// tools returned (P4.7). The latest result per tool is kept.
+	RecordLibraryToolChecks(ctx context.Context, in *RecordLibraryToolChecksRequest, opts ...grpc.CallOption) (*RecordLibraryToolChecksResponse, error)
 }
 
 type libraryServiceClient struct {
@@ -154,6 +162,26 @@ func (c *libraryServiceClient) ListLibraryInstalls(ctx context.Context, in *List
 	return out, nil
 }
 
+func (c *libraryServiceClient) ChangeLibraryEntryScope(ctx context.Context, in *ChangeLibraryEntryScopeRequest, opts ...grpc.CallOption) (*ChangeLibraryEntryScopeResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChangeLibraryEntryScopeResponse)
+	err := c.cc.Invoke(ctx, LibraryService_ChangeLibraryEntryScope_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *libraryServiceClient) RecordLibraryToolChecks(ctx context.Context, in *RecordLibraryToolChecksRequest, opts ...grpc.CallOption) (*RecordLibraryToolChecksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordLibraryToolChecksResponse)
+	err := c.cc.Invoke(ctx, LibraryService_RecordLibraryToolChecks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LibraryServiceServer is the server API for LibraryService service.
 // All implementations must embed UnimplementedLibraryServiceServer
 // for forward compatibility.
@@ -178,6 +206,12 @@ type LibraryServiceServer interface {
 	// InstallLibraryVersion opens a merge request into a crew's GitOps path.
 	InstallLibraryVersion(context.Context, *InstallLibraryVersionRequest) (*InstallLibraryVersionResponse, error)
 	ListLibraryInstalls(context.Context, *ListLibraryInstallsRequest) (*ListLibraryInstallsResponse, error)
+	// ChangeLibraryEntryScope changes who may use an entry. Only while no
+	// version has been sent for review: a review is for one audience.
+	ChangeLibraryEntryScope(context.Context, *ChangeLibraryEntryScopeRequest) (*ChangeLibraryEntryScopeResponse, error)
+	// RecordLibraryToolChecks stores what a test call to each of a connector's
+	// tools returned (P4.7). The latest result per tool is kept.
+	RecordLibraryToolChecks(context.Context, *RecordLibraryToolChecksRequest) (*RecordLibraryToolChecksResponse, error)
 	mustEmbedUnimplementedLibraryServiceServer()
 }
 
@@ -214,6 +248,12 @@ func (UnimplementedLibraryServiceServer) InstallLibraryVersion(context.Context, 
 }
 func (UnimplementedLibraryServiceServer) ListLibraryInstalls(context.Context, *ListLibraryInstallsRequest) (*ListLibraryInstallsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListLibraryInstalls not implemented")
+}
+func (UnimplementedLibraryServiceServer) ChangeLibraryEntryScope(context.Context, *ChangeLibraryEntryScopeRequest) (*ChangeLibraryEntryScopeResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ChangeLibraryEntryScope not implemented")
+}
+func (UnimplementedLibraryServiceServer) RecordLibraryToolChecks(context.Context, *RecordLibraryToolChecksRequest) (*RecordLibraryToolChecksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordLibraryToolChecks not implemented")
 }
 func (UnimplementedLibraryServiceServer) mustEmbedUnimplementedLibraryServiceServer() {}
 func (UnimplementedLibraryServiceServer) testEmbeddedByValue()                        {}
@@ -398,6 +438,42 @@ func _LibraryService_ListLibraryInstalls_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LibraryService_ChangeLibraryEntryScope_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ChangeLibraryEntryScopeRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).ChangeLibraryEntryScope(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_ChangeLibraryEntryScope_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).ChangeLibraryEntryScope(ctx, req.(*ChangeLibraryEntryScopeRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _LibraryService_RecordLibraryToolChecks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordLibraryToolChecksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).RecordLibraryToolChecks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_RecordLibraryToolChecks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).RecordLibraryToolChecks(ctx, req.(*RecordLibraryToolChecksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LibraryService_ServiceDesc is the grpc.ServiceDesc for LibraryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -440,6 +516,14 @@ var LibraryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListLibraryInstalls",
 			Handler:    _LibraryService_ListLibraryInstalls_Handler,
+		},
+		{
+			MethodName: "ChangeLibraryEntryScope",
+			Handler:    _LibraryService_ChangeLibraryEntryScope_Handler,
+		},
+		{
+			MethodName: "RecordLibraryToolChecks",
+			Handler:    _LibraryService_RecordLibraryToolChecks_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

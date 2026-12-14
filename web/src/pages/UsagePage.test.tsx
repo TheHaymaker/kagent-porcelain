@@ -41,6 +41,9 @@ describe("usage page", () => {
     expect(screen.getByText(/A platform engineer can set a monthly limit/)).toBeInTheDocument();
     expect(await screen.findByText(/Nothing recorded for you yet/)).toBeInTheDocument();
     expect(screen.queryByText(/features-check/)).toBeNull();
+    // The charts are the caller's own spend, and say that crew spend is not in them.
+    expect(screen.getByRole("heading", { name: "Your spend per day, last 14 days" })).toBeInTheDocument();
+    expect(screen.getByText(/count only spend tied to you\. Crew spend that isn't tied to a person/)).toBeInTheDocument();
   });
 
   it("tells platform engineers how to set limits and where to look when nothing is metered", async () => {

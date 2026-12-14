@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
@@ -78,9 +78,15 @@ export function WorkPage() {
         title={goal ? "This goal's board" : "Board"}
         description="Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
         actions={
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            New goal
-          </Button>
+          <>
+            {/* The same crew's Inbox, or the app's own (P5.3). */}
+            <Link className="btn btn-secondary" to={kind === "crew" && id ? `/inbox?crew=${id}` : kind === "app" && id ? `/made/${id}?tab=inbox` : "/inbox"}>
+              Inbox
+            </Link>
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              New goal
+            </Button>
+          </>
         }
       />
       <NewGoalDialog open={creating} onClose={() => setCreating(false)} onCreated={created} scope={formScope} apps={apps.data ?? []} crews={crews.data ?? []} />

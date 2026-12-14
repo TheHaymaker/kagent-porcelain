@@ -17,7 +17,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { RadioTiles, type Tile } from "@/ui/RadioTiles";
 import { ErrorBanner } from "@/ui/States";
-import { assignableBots, crewOf, defaultGoalFor, goalForChoices, goalProblem, goalRequest, type GoalPlan } from "./newGoal";
+import { assignableBots, defaultGoalFor, goalForChoices, goalProblem, goalRequest, type GoalPlan } from "./newGoal";
 import type { BoardScope } from "./useBoard";
 
 export function NewGoalDialog({
@@ -27,6 +27,7 @@ export function NewGoalDialog({
   scope,
   apps,
   crews,
+  from,
 }: {
   open: boolean;
   onClose: () => void;
@@ -35,6 +36,8 @@ export function NewGoalDialog({
   scope: BoardScope;
   apps: App[];
   crews: Crew[];
+  /** The work item the goal is planned from (P5.3): its title and text are prefilled, and the goal links back to it. */
+  from?: { workItemId: string; title: string; description: string };
 }) {
   const { me } = useAuth();
   const choices = useMemo(() => goalForChoices(apps, crews, me?.person?.id, abilities(me).platform), [apps, crews, me]);
@@ -48,21 +51,23 @@ export function NewGoalDialog({
   const [error, setError] = useState<string>();
   const [tried, setTried] = useState(false);
 
-  // Each opening starts a fresh form, for the board it was opened from.
+  const fromTitle = from?.title ?? "";
+  const fromDescription = from?.description ?? "";
+  // Each opening starts a fresh form, for the board or work item it was opened from.
   const prefill = defaultGoalFor(scope, choices);
   useEffect(() => {
     if (!open) return;
-    setTitle("");
-    setDescription("");
+    setTitle(fromTitle);
+    setDescription(fromDescription);
     setGoalFor(prefill);
     setPlan("builder");
     setBot("");
     setAutoStart(false);
     setError(undefined);
     setTried(false);
-  }, [open, prefill]);
+  }, [open, prefill, fromTitle, fromDescription]);
 
-  const crewId = crewOf(goalFor);
+  const crewId = choices.find((c) => c.value === goalFor)?.crewId ?? "";
   const bots = useRpc(async (signal) => (await api.bots.listBots({ crewId, page: { pageSize: 200 } }, { signal })).bots, [crewId], { enabled: open && !!crewId });
   const crewBots = useMemo(() => assignableBots(bots.data ?? [], crewId), [bots.data, crewId]);
   const noBots = !crewId ? "Choose one of your crews first" : !bots.loading && bots.data && crewBots.length === 0 ? "This crew has no active bots" : undefined;
@@ -80,7 +85,7 @@ export function NewGoalDialog({
     { id: "empty", title: "Start empty", description: "Only the goal, with no tasks yet. Tasks are added to it later, from chat or by a bot." },
   ];
 
-  const draft = { title, description, goalFor, plan, bot, autoStart };
+  const draft = { title, description, goalFor, crewId, plan, bot, autoStart, sourceWorkItemId: from?.workItemId };
   const problem = goalProblem(draft);
 
   async function submit(e: FormEvent) {
@@ -103,7 +108,7 @@ export function NewGoalDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="New goal"
+      title={from ? "Plan as a goal" : "New goal"}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -121,6 +126,7 @@ export function NewGoalDialog({
         <Field label="What should be done" hint="What you want, who it is for and how you will know it is done.">
           {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />}
         </Field>
+        {from && <p className="small muted">The goal links back to the work item, and the item shows the goal's progress.</p>}
         <Field label="For" hint="Your own apps and the crews you belong to. A crew's bots take its goal's tasks.">
           {(id, hintId) => (
             <Select id={id} aria-describedby={hintId} value={goalFor} onChange={(e) => setGoalFor(e.target.value)}>

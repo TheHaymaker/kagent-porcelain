@@ -67,11 +67,11 @@ func TestDefaultMyWorkCrew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.MyWork == nil || d.MyWork.Name != "My work" {
+	if d.MyWork == nil || d.MyWork.Name != "My work" || d.MyWork.Preset != "maker" {
 		t.Fatalf("%+v", d.MyWork)
 	}
 	var names []string
-	for _, b := range d.MyWork.Bots {
+	for _, b := range d.MyWorkBots() {
 		names = append(names, b.Name)
 	}
 	if !slices.Equal(names, []string{"concierge", "analyst"}) {
@@ -81,6 +81,9 @@ func TestDefaultMyWorkCrew(t *testing.T) {
 		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: '', bots: [{name: concierge}]}\n",
 		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: Mine, bots: [{name: no-such-bot}]}\n",
 		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: Mine, bots: [{name: analyst, ifAlertSource: true}]}\n",
+		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: Mine, preset: nope}\n",
+		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: Mine, preset: m, bots: [{name: analyst}]}\ntemplates: [{name: m, title: M, bots: [{name: analyst}]}]\n",
+		"version: 1\nplatform: {slug: platform, name: P, bots: [{name: triage}]}\nmyWork: {name: Mine, preset: m}\ntemplates: [{name: m, title: M, bots: [{name: oncall-investigator, ifAlertSource: true}]}]\n",
 	} {
 		if _, err := ParseDefaults([]byte(bad)); err == nil || !strings.Contains(err.Error(), "myWork") {
 			t.Errorf("%q: %v", bad, err)

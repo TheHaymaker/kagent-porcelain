@@ -49,11 +49,26 @@ func (d Defaults) Template(name string) (CrewTemplate, bool) {
 }
 
 // PersonalCrew is a crew each person gets for themselves, such as "My
-// work": its slug comes from the person (MyWorkSlug).
+// work": its slug comes from the person (MyWorkSlug). Its bots are a
+// preset's (one of Templates, such as the Maker workspace), or its own.
 type PersonalCrew struct {
 	Name        string       `json:"name"`
 	Description string       `json:"description,omitempty"`
-	Bots        []DefaultBot `json:"bots"`
+	Preset      string       `json:"preset,omitempty"`
+	Bots        []DefaultBot `json:"bots,omitempty"`
+}
+
+// MyWorkBots are the bots of a person's "My work" crew: its preset's, or
+// its own; none without a myWork.
+func (d Defaults) MyWorkBots() []DefaultBot {
+	if d.MyWork == nil {
+		return nil
+	}
+	if d.MyWork.Preset != "" {
+		t, _ := d.Template(d.MyWork.Preset)
+		return t.Bots
+	}
+	return d.MyWork.Bots
 }
 
 // DefaultCrew is a crew Workbench seeds.
@@ -72,6 +87,10 @@ type DefaultBot struct {
 	// IfAlertSource, in a crew template, makes the bot only for a crew with
 	// an alert integration (Cloud Monitoring or Grafana).
 	IfAlertSource bool `json:"ifAlertSource,omitempty"`
+	// LinkedRepos, in a crew template, makes the Dependency maintainer the
+	// crew's own: at draft, on the repositories linked to the crew (P1.22).
+	// Without it the maintainer is report-only.
+	LinkedRepos bool `json:"linkedRepos,omitempty"`
 }
 
 // ParseDefaults reads and checks a defaults file: every bot has a template
@@ -90,13 +109,28 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 		problems = append(problems, fmt.Sprintf("platform: slug %q and a name are required", c.Slug))
 	}
 	problems = append(problems, botProblems("platform", c.Bots)...)
+	if slices.ContainsFunc(c.Bots, func(b DefaultBot) bool { return b.LinkedRepos }) {
+		problems = append(problems, "platform: linkedRepos is for crew templates")
+	}
 	if m := d.MyWork; m != nil {
 		if strings.TrimSpace(m.Name) == "" {
 			problems = append(problems, "myWork: a name is required")
 		}
-		problems = append(problems, botProblems("myWork", m.Bots)...)
-		if slices.ContainsFunc(m.Bots, func(b DefaultBot) bool { return b.IfAlertSource }) {
-			problems = append(problems, "myWork: ifAlertSource is for crew templates")
+		switch {
+		case m.Preset != "" && len(m.Bots) > 0:
+			problems = append(problems, "myWork: give a preset or bots, not both")
+		case m.Preset != "":
+			if _, ok := d.Template(m.Preset); !ok {
+				problems = append(problems, fmt.Sprintf("myWork: there is no preset called %q in templates", m.Preset))
+			}
+		default:
+			problems = append(problems, botProblems("myWork", m.Bots)...)
+		}
+		if slices.ContainsFunc(d.MyWorkBots(), func(b DefaultBot) bool { return b.IfAlertSource }) {
+			problems = append(problems, "myWork: a personal crew has no alert integration, so none of its bots may be ifAlertSource")
+		}
+		if slices.ContainsFunc(m.Bots, func(b DefaultBot) bool { return b.LinkedRepos }) {
+			problems = append(problems, "myWork: linkedRepos is for crew templates")
 		}
 	}
 	names := map[string]bool{}
@@ -110,6 +144,11 @@ func ParseDefaults(raw []byte) (Defaults, error) {
 		}
 		names[t.Name] = true
 		problems = append(problems, botProblems(where, t.Bots)...)
+		for _, b := range t.Bots {
+			if b.LinkedRepos && !slices.Contains(ReportOnlyBots, b.Name) {
+				problems = append(problems, fmt.Sprintf("%s: linkedRepos is for the Dependency maintainer, not %s", where, b.Name))
+			}
+		}
 		if t.DefaultBot != "" && !slices.ContainsFunc(t.Bots, func(b DefaultBot) bool { return b.Name == t.DefaultBot && !b.IfAlertSource }) {
 			problems = append(problems, fmt.Sprintf("%s: default bot %s is not one of its bots", where, t.DefaultBot))
 		}

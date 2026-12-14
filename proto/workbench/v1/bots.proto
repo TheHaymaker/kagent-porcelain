@@ -7,6 +7,7 @@ import "google/protobuf/field_mask.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 import "workbench/v1/common.proto";
+import "workbench/v1/library.proto";
 
 option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
 
@@ -46,6 +47,30 @@ service BotService {
   // names a bot's spec.model may take, and the model a bot with no model
   // of its own runs on.
   rpc ListBotModels(ListBotModelsRequest) returns (ListBotModelsResponse);
+
+  // The bot library (P1.26): crews share bots through the Library without
+  // export and import, which stay for moving bots between installs.
+  //
+  // PublishBot submits a version of one of a crew's bots to the Library for
+  // review, as an entry of kind bot: its definition without its lessons or
+  // its crew's namespace. Someone other than the submitter publishes it.
+  // The crew's maintainers or a platform engineer may.
+  rpc PublishBot(PublishBotRequest) returns (PublishBotResponse);
+  // UseLibraryBot makes a draft bot in a crew from a published library
+  // bot. A used bot follows new versions (or keeps to the version given)
+  // with the crew's own autonomy, run cap and tool grants; a copy is the
+  // crew's own and follows nothing. Its autonomy is at most the crew's
+  // ceiling, and tools the crew may not use are left out and listed.
+  rpc UseLibraryBot(UseLibraryBotRequest) returns (UseLibraryBotResponse);
+  // PinLibraryBot keeps a used bot to one version, or with no version
+  // follows new versions again from the latest.
+  rpc PinLibraryBot(PinLibraryBotRequest) returns (PinLibraryBotResponse);
+  // GetBotLibraryOrigin says where a bot came from in the library, if it
+  // did.
+  rpc GetBotLibraryOrigin(GetBotLibraryOriginRequest) returns (GetBotLibraryOriginResponse);
+  // ListLibraryBotVersions lists a library bot's published versions,
+  // newest first, each with what changed from the one before.
+  rpc ListLibraryBotVersions(ListLibraryBotVersionsRequest) returns (ListLibraryBotVersionsResponse);
 }
 
 enum BotStatus {
@@ -329,4 +354,102 @@ message ListBotModelsResponse {
   // Set when the gateway's models could not be read (no gateway is
   // configured, or it did not answer); models is then empty.
   string unavailable_reason = 3;
+}
+
+message PublishBotRequest {
+  string bot_id = 1;
+  string semver = 2;
+  // LIBRARY_SCOPE_ORGANISATION shares it with every crew (reviewed by the
+  // platform group); LIBRARY_SCOPE_CREW keeps it in the bot's crew.
+  LibraryScope scope = 3;
+  // The entry's description, when the entry is new.
+  string description = 4;
+  // For the reviewer.
+  string note = 5;
+}
+
+message PublishBotResponse {
+  string entry_id = 1;
+  string version_id = 2;
+  string semver = 3;
+  LibraryVersionStatus status = 4;
+  string approval_id = 5;
+}
+
+enum BotLibraryMode {
+  BOT_LIBRARY_MODE_UNSPECIFIED = 0;
+  // Follows new versions, unless pinned.
+  BOT_LIBRARY_MODE_USE = 1;
+  // A crew-owned copy that no longer follows.
+  BOT_LIBRARY_MODE_COPY = 2;
+}
+
+// BotLibraryOrigin is where a bot came from in the library.
+message BotLibraryOrigin {
+  string entry_id = 1;
+  string entry_name = 2;
+  BotLibraryMode mode = 3;
+  // The version the bot has now.
+  string version_id = 4;
+  string semver = 5;
+  // A used bot kept to its version.
+  bool pinned = 6;
+  // The library bot's latest published version.
+  string latest_version_id = 7;
+  string latest_semver = 8;
+  LibraryScope scope = 9;
+}
+
+message UseLibraryBotRequest {
+  string crew_id = 1;
+  string entry_id = 2;
+  // Empty takes the latest published version; set, a used bot is pinned
+  // to it.
+  string version_id = 3;
+  bool copy = 4;
+}
+
+message UseLibraryBotResponse {
+  Bot bot = 1;
+  BotLibraryOrigin origin = 2;
+  // Tools left out: the crew may not use them, or they are above its
+  // autonomy ceiling.
+  repeated string dropped = 3;
+}
+
+message PinLibraryBotRequest {
+  string bot_id = 1;
+  // Empty follows new versions again.
+  string version_id = 2;
+}
+
+message PinLibraryBotResponse {
+  Bot bot = 1;
+  BotLibraryOrigin origin = 2;
+}
+
+message GetBotLibraryOriginRequest {
+  string bot_id = 1;
+}
+
+message GetBotLibraryOriginResponse {
+  // Unset for a bot that did not come from the library.
+  BotLibraryOrigin origin = 1;
+}
+
+message ListLibraryBotVersionsRequest {
+  string entry_id = 1;
+}
+
+message LibraryBotVersion {
+  string version_id = 1;
+  string semver = 2;
+  LibraryVersionStatus status = 3;
+  google.protobuf.Timestamp published_at = 4;
+  // What changed from the version before, in short lines.
+  repeated string changes = 5;
+}
+
+message ListLibraryBotVersionsResponse {
+  repeated LibraryBotVersion versions = 1;
 }

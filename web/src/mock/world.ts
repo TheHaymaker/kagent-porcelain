@@ -517,8 +517,8 @@ function seed(world: World): void {
   });
 
   world.limits.push(
-    { $typeName: "workbench.v1.Limit", subject: LimitSubject.PERSON, subjectId: ME.id, monthlyCents: 5000n, spentCentsMtd: 2312n },
-    { $typeName: "workbench.v1.Limit", subject: LimitSubject.TEAM, subjectId: "finance-team", monthlyCents: 50000n, spentCentsMtd: 18744n },
+    { $typeName: "workbench.v1.Limit", subject: LimitSubject.PERSON, subjectId: ME.id, monthlyCents: 5000n, spentCentsMtd: 2312n, subjectName: ME.displayName },
+    { $typeName: "workbench.v1.Limit", subject: LimitSubject.TEAM, subjectId: "finance-team", monthlyCents: 50000n, spentCentsMtd: 18744n, subjectName: "finance-team" },
   );
 
   world.schedules.push({

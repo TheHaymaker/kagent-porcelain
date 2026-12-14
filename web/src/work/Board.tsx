@@ -35,6 +35,7 @@ import {
   taskActions,
   type TaskActor,
 } from "./logic";
+import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
@@ -97,9 +98,12 @@ export function BoardView({
 }) {
   const goals = useMemo(() => new Map(board.goals.map((g) => [g.id, g])), [board.goals]);
   const titles = useMemo(() => new Map(board.columns.flatMap((c) => c.tasks.map((t) => [t.id, t.title] as const))), [board.columns]);
-  const columns = COLUMNS.map((status) => ({ status, tasks: board.columns.find((c) => c.status === status)?.tasks ?? [] }));
-  const total = columns.reduce((n, c) => n + c.tasks.length, 0);
-  const done = columns.find((c) => c.status === TaskStatus.DONE)?.tasks.length ?? 0;
+  // Each column arrives in board order, and the lanes keep it.
+  const all = useMemo(() => COLUMNS.flatMap((status) => board.columns.find((c) => c.status === status)?.tasks ?? []), [board.columns]);
+  // One lane per deliverable (P2.3); none when no task is a deliverable.
+  const lanes = useMemo(() => (compact ? [] : deliverableLanes(all)), [all, compact]);
+  const total = all.length;
+  const done = all.filter((t) => t.status === TaskStatus.DONE).length;
   return (
     <div className={`board ${compact ? "board-compact" : ""}`}>
       {stale && <p className="small muted" role="status">Live updates paused: {stale}</p>}
@@ -118,37 +122,84 @@ export function BoardView({
             <TaskRow key={t.id} task={t} goal={goals.get(t.goalId)} actor={actor} botId={botIds.get(t.assignee)} onTask={onTask} />
           ))}
         </ul>
-      ) : (
-      <div className="board-columns" role="list" aria-label="Tasks by status">
-        {columns.map((col) => (
-          <section key={col.status} className="board-column" role="listitem" aria-labelledby={`col-${col.status}`}>
-            <h3 id={`col-${col.status}`} className="board-column-head">
-              <span>{TASK_STATUS_LABEL[col.status]}</span>
-              <span className="board-count">{col.tasks.length}</span>
+      ) : lanes.length > 0 ? (
+        lanes.map((lane) => (
+          <section key={lane.id} className="board-lane" aria-labelledby={`lane-${lane.id}`}>
+            <h3 id={`lane-${lane.id}`} className="board-lane-head">
+              {lane.deliverable ? (
+                <>
+                  <Badge tone="info">{DELIVERABLE_LABEL[lane.deliverable.deliverable]}</Badge>
+                  <span>{lane.deliverable.title}</span>
+                  {board.goals.length > 1 && <span className="muted small">{goals.get(lane.deliverable.goalId)?.title}</span>}
+                </>
+              ) : (
+                <span>Other tasks</span>
+              )}
+              <span className="muted small">
+                {lane.done} of {lane.tasks.length} done
+              </span>
             </h3>
-            {col.tasks.length === 0 ? (
-              <p className="board-empty small muted">Nothing here</p>
-            ) : (
-              <ul className="board-tasks">
-                {col.tasks.map((t) => (
-                  <li key={t.id}>
-                    <TaskCard
-                      task={t}
-                      goal={goals.get(t.goalId)}
-                      showGoal={board.goals.length > 1}
-                      verifiesTitle={t.verifiesTaskId ? titles.get(t.verifiesTaskId) : undefined}
-                      actor={actor}
-                      botId={botIds.get(t.assignee)}
-                      onTask={onTask}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <BoardColumns id={lane.id} tasks={lane.tasks} board={board} goals={goals} titles={titles} actor={actor} botIds={botIds} onTask={onTask} />
           </section>
-        ))}
-      </div>
+        ))
+      ) : (
+        <BoardColumns id="all" tasks={all} board={board} goals={goals} titles={titles} actor={actor} botIds={botIds} onTask={onTask} />
       )}
+    </div>
+  );
+}
+
+/** The status columns for a set of tasks: the whole board, or one deliverable's lane. */
+function BoardColumns({
+  id,
+  tasks,
+  board,
+  goals,
+  titles,
+  actor,
+  botIds,
+  onTask,
+}: {
+  /** Makes the column headings' IDs unique when the board has several lanes. */
+  id: string;
+  tasks: WorkTask[];
+  board: Board;
+  goals: Map<string, Goal>;
+  titles: Map<string, string>;
+  actor: TaskActor;
+  botIds: Map<string, string>;
+  onTask: (task: WorkTask) => void;
+}) {
+  const columns = COLUMNS.map((status) => ({ status, tasks: tasks.filter((t) => t.status === status) }));
+  return (
+    <div className="board-columns" role="list" aria-label="Tasks by status">
+      {columns.map((col) => (
+        <section key={col.status} className="board-column" role="listitem" aria-labelledby={`col-${id}-${col.status}`}>
+          <h3 id={`col-${id}-${col.status}`} className="board-column-head">
+            <span>{TASK_STATUS_LABEL[col.status]}</span>
+            <span className="board-count">{col.tasks.length}</span>
+          </h3>
+          {col.tasks.length === 0 ? (
+            <p className="board-empty small muted">Nothing here</p>
+          ) : (
+            <ul className="board-tasks">
+              {col.tasks.map((t) => (
+                <li key={t.id}>
+                  <TaskCard
+                    task={t}
+                    goal={goals.get(t.goalId)}
+                    showGoal={board.goals.length > 1}
+                    verifiesTitle={t.verifiesTaskId ? titles.get(t.verifiesTaskId) : undefined}
+                    actor={actor}
+                    botId={botIds.get(t.assignee)}
+                    onTask={onTask}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
     </div>
   );
 }
@@ -163,7 +214,7 @@ function GoalRow({ goal }: { goal: Goal }) {
         {goal.createdBy && goal.createdBy !== goal.requester?.id && ` · planned by ${actorLabel(goal.createdBy)}`}
       </span>
       {goal.sourceWorkItemId && (
-        <Link to={`/work-items/${goal.sourceWorkItemId}`} className="small">
+        <Link to={`/inbox/${goal.sourceWorkItemId}`} className="small">
           Where it came from
         </Link>
       )}

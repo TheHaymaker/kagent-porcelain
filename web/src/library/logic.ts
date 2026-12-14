@@ -9,8 +9,11 @@ import {
   LibraryEntryKind,
   LibraryInstallStatus,
   LibraryScope,
+  LibraryToolCheckOutcome,
   LibraryVersionStatus,
+  type LibraryConnectorSecret,
   type LibraryEntry,
+  type LibraryToolCheck,
   type LibraryVersion,
 } from "@/gen/workbench/v1/library_pb";
 import type { Tone } from "@/lib/format";
@@ -23,6 +26,7 @@ export const KIND_SECTION: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "Connectors",
   [LibraryEntryKind.WORKFLOW]: "Workflows",
   [LibraryEntryKind.APP_VIEW]: "App views",
+  [LibraryEntryKind.BOT]: "Bots",
 };
 
 export const KIND_LABEL: Record<LibraryEntryKind, string> = {
@@ -32,6 +36,7 @@ export const KIND_LABEL: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "MCP server",
   [LibraryEntryKind.WORKFLOW]: "Workflow",
   [LibraryEntryKind.APP_VIEW]: "App view",
+  [LibraryEntryKind.BOT]: "Bot",
 };
 
 /** What installing an entry of each kind produces, in plain words. */
@@ -42,6 +47,7 @@ export const INSTALLS_AS: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "A tool server and its policy entries",
   [LibraryEntryKind.WORKFLOW]: "A bot and its routing rules",
   [LibraryEntryKind.APP_VIEW]: "A tab in the web app",
+  [LibraryEntryKind.BOT]: "A bot a crew uses or copies in, from the bot's page",
 };
 
 export const LIB_SCOPE_LABEL: Record<LibraryScope, string> = {
@@ -112,11 +118,15 @@ export function versionActions(entry: LibraryEntry, version: LibraryVersion, v: 
     submit: (owner || author) && canTransition(version.status, LibraryVersionStatus.IN_REVIEW),
     deprecate: (owner || v.platform) && canTransition(version.status, LibraryVersionStatus.DEPRECATED),
     retire: (owner || v.platform) && canTransition(version.status, LibraryVersionStatus.RETIRED),
-    install: version.status === LibraryVersionStatus.PUBLISHED && (v.platform || v.crewIds.length > 0) && memberOfTarget,
+    install: entry.kind !== LibraryEntryKind.BOT && version.status === LibraryVersionStatus.PUBLISHED && (v.platform || v.crewIds.length > 0) && memberOfTarget,
+    // A library bot is used or copied into a crew, not installed (P1.26).
+    use: entry.kind === LibraryEntryKind.BOT && version.status === LibraryVersionStatus.PUBLISHED && (v.platform || v.crewIds.length > 0) && memberOfTarget,
   };
 }
 
 export function mayAddVersion(entry: LibraryEntry, v: LibraryViewer): boolean {
+  // A library bot's versions are published from the bot's own page.
+  if (entry.kind === LibraryEntryKind.BOT) return false;
   return entry.owner?.id === v.personId || v.platform;
 }
 
@@ -174,4 +184,96 @@ export function nextSemver(versions: LibraryVersion[]): string {
     .sort((a, b) => b[0] - a[0] || b[1] - a[1]);
   const highest = parsed[0];
   return highest ? `${highest[0]}.${highest[1] + 1}.0` : "0.1.0";
+}
+
+/* Connector listings (P4.7). A connector is an MCP server entry; its scope is who may use it. */
+
+export const TOOL_CHECK_LABEL: Record<LibraryToolCheckOutcome, string> = {
+  [LibraryToolCheckOutcome.UNSPECIFIED]: "Not tested",
+  [LibraryToolCheckOutcome.PASSED]: "Passed",
+  [LibraryToolCheckOutcome.FAILED]: "Failed",
+  [LibraryToolCheckOutcome.SECRET_REJECTED]: "Secret refused",
+};
+
+export const TOOL_CHECK_TONE: Record<LibraryToolCheckOutcome, Tone> = {
+  [LibraryToolCheckOutcome.UNSPECIFIED]: "neutral",
+  [LibraryToolCheckOutcome.PASSED]: "success",
+  [LibraryToolCheckOutcome.FAILED]: "danger",
+  [LibraryToolCheckOutcome.SECRET_REJECTED]: "warning",
+};
+
+/** Who may use a connector in each scope, in the words the listing uses. */
+export function whoMayUse(scope: LibraryScope, crewName?: string): { label: string; detail: string } {
+  switch (scope) {
+    case LibraryScope.PERSONAL:
+      return { label: "Only my chats", detail: "Just the person who made it, in their own conversations." };
+    case LibraryScope.CREW:
+      return {
+        label: crewName ? `${crewName}'s bots and people` : "A crew's bots and people",
+        detail: "Everyone in the crew and the bots the crew runs. The crew stores the secret once.",
+      };
+    case LibraryScope.ORGANISATION:
+      return { label: "Everyone, after platform review", detail: "Any crew can install it once the platform team has reviewed it. Each crew stores its own secret." };
+    default:
+      return { label: "Not chosen", detail: "" };
+  }
+}
+
+/** The version a connector's listing describes: the latest published one, else the newest that isn't retired. */
+export function listedVersion(entry: LibraryEntry): LibraryVersion | undefined {
+  const published = entry.latestPublished && entry.versions.find((v) => v.id === entry.latestPublished?.id);
+  return published ?? entry.versions.find((v) => v.status !== LibraryVersionStatus.RETIRED) ?? entry.versions[0];
+}
+
+export interface ToolRow {
+  name: string;
+  description: string;
+  /** The approval class a call needs, when it isn't an ordinary one. */
+  policyClass: string;
+  check?: LibraryToolCheck;
+}
+
+/** A version's tools from its manifest, each with its latest test call if there is one. */
+export function toolRows(version: LibraryVersion): ToolRow[] {
+  const tools = version.manifest?.tools;
+  if (!Array.isArray(tools)) return [];
+  const rows: ToolRow[] = [];
+  for (const t of tools) {
+    if (!t || typeof t !== "object" || Array.isArray(t)) continue;
+    const name = typeof t.name === "string" ? t.name : "";
+    if (!name) continue;
+    const policy = typeof t.policyClass === "string" ? t.policyClass : "";
+    rows.push({
+      name,
+      description: typeof t.description === "string" ? t.description : "",
+      policyClass: policy === "ordinary" ? "" : policy,
+      check: version.toolChecks.find((c) => c.tool === name),
+    });
+  }
+  return rows;
+}
+
+/** "2 of 3 tools passed their last test", for the section's heading line. */
+export function toolSummary(rows: ToolRow[]): string {
+  if (rows.length === 0) return "This version lists no tools.";
+  const tested = rows.filter((r) => r.check).length;
+  if (tested === 0) return `None of the ${rows.length === 1 ? "tool has" : `${rows.length} tools have`} been tested yet.`;
+  const passed = rows.filter((r) => r.check?.outcome === LibraryToolCheckOutcome.PASSED).length;
+  const untested = rows.length - tested;
+  return `${passed} of ${rows.length} ${rows.length === 1 ? "tool" : "tools"} passed ${rows.length === 1 ? "its" : "their"} last test${untested ? `; ${untested} not tested yet` : ""}.`;
+}
+
+/** Where the listing sends someone to store, update or reconnect a connector's secret: the crew's secret store (P4.4). */
+export function secretLink(secret: LibraryConnectorSecret, connectorName: string): string | undefined {
+  if (!secret.crewId) return undefined;
+  return `/crews/${encodeURIComponent(secret.crewId)}/secrets?name=${encodeURIComponent(secret.name)}&for=${encodeURIComponent(connectorName)}`;
+}
+
+/** The host of an origin, for "sent to crm.example.com". */
+export function originHost(origin: string): string {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return origin;
+  }
 }

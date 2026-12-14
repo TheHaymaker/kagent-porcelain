@@ -304,6 +304,67 @@ func (VerificationOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_work_proto_rawDescGZIP(), []int{4}
 }
 
+// DeliverableKind is what a goal hands the person it is for (ADR 0021).
+type DeliverableKind int32
+
+const (
+	// Not a deliverable: a planning task, a check, or a step towards one.
+	DeliverableKind_DELIVERABLE_KIND_UNSPECIFIED DeliverableKind = 0
+	// Something people open and use.
+	DeliverableKind_DELIVERABLE_KIND_APP DeliverableKind = 1
+	// An answer from the company's data, once or on a schedule.
+	DeliverableKind_DELIVERABLE_KIND_REPORT DeliverableKind = 2
+	// A way for agents to reach another system (an MCP server).
+	DeliverableKind_DELIVERABLE_KIND_CONNECTOR DeliverableKind = 3
+	// A merge request on a repository engineers already own.
+	DeliverableKind_DELIVERABLE_KIND_CHANGE DeliverableKind = 4
+)
+
+// Enum value maps for DeliverableKind.
+var (
+	DeliverableKind_name = map[int32]string{
+		0: "DELIVERABLE_KIND_UNSPECIFIED",
+		1: "DELIVERABLE_KIND_APP",
+		2: "DELIVERABLE_KIND_REPORT",
+		3: "DELIVERABLE_KIND_CONNECTOR",
+		4: "DELIVERABLE_KIND_CHANGE",
+	}
+	DeliverableKind_value = map[string]int32{
+		"DELIVERABLE_KIND_UNSPECIFIED": 0,
+		"DELIVERABLE_KIND_APP":         1,
+		"DELIVERABLE_KIND_REPORT":      2,
+		"DELIVERABLE_KIND_CONNECTOR":   3,
+		"DELIVERABLE_KIND_CHANGE":      4,
+	}
+)
+
+func (x DeliverableKind) Enum() *DeliverableKind {
+	p := new(DeliverableKind)
+	*p = x
+	return p
+}
+
+func (x DeliverableKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeliverableKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_work_proto_enumTypes[5].Descriptor()
+}
+
+func (DeliverableKind) Type() protoreflect.EnumType {
+	return &file_workbench_v1_work_proto_enumTypes[5]
+}
+
+func (x DeliverableKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeliverableKind.Descriptor instead.
+func (DeliverableKind) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_work_proto_rawDescGZIP(), []int{5}
+}
+
 type Goal struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -628,8 +689,11 @@ type WorkTask struct {
 	UpdatedAt        *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	StartedAt        *timestamppb.Timestamp `protobuf:"bytes,23,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	FinishedAt       *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Set when this task is one of the goal's deliverables. The board draws
+	// one lane per deliverable: the task and the checks on it.
+	Deliverable   DeliverableKind `protobuf:"varint,25,opt,name=deliverable,proto3,enum=workbench.v1.DeliverableKind" json:"deliverable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WorkTask) Reset() {
@@ -830,6 +894,13 @@ func (x *WorkTask) GetFinishedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *WorkTask) GetDeliverable() DeliverableKind {
+	if x != nil {
+		return x.Deliverable
+	}
+	return DeliverableKind_DELIVERABLE_KIND_UNSPECIFIED
+}
+
 // TaskSpec proposes a task. key names it within one request so depends_on
 // and verifies can refer to it; they may also name existing task IDs.
 type TaskSpec struct {
@@ -843,8 +914,10 @@ type TaskSpec struct {
 	DependsOn        []string               `protobuf:"bytes,7,rep,name=depends_on,json=dependsOn,proto3" json:"depends_on,omitempty"`
 	VerificationKind VerificationKind       `protobuf:"varint,8,opt,name=verification_kind,json=verificationKind,proto3,enum=workbench.v1.VerificationKind" json:"verification_kind,omitempty"`
 	// Makes this a check task for the named task.
-	Verifies      string `protobuf:"bytes,9,opt,name=verifies,proto3" json:"verifies,omitempty"`
-	MaxAttempts   int32  `protobuf:"varint,10,opt,name=max_attempts,json=maxAttempts,proto3" json:"max_attempts,omitempty"`
+	Verifies    string `protobuf:"bytes,9,opt,name=verifies,proto3" json:"verifies,omitempty"`
+	MaxAttempts int32  `protobuf:"varint,10,opt,name=max_attempts,json=maxAttempts,proto3" json:"max_attempts,omitempty"`
+	// Makes this task one of the goal's deliverables. Not for check tasks.
+	Deliverable   DeliverableKind `protobuf:"varint,11,opt,name=deliverable,proto3,enum=workbench.v1.DeliverableKind" json:"deliverable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -947,6 +1020,13 @@ func (x *TaskSpec) GetMaxAttempts() int32 {
 		return x.MaxAttempts
 	}
 	return 0
+}
+
+func (x *TaskSpec) GetDeliverable() DeliverableKind {
+	if x != nil {
+		return x.Deliverable
+	}
+	return DeliverableKind_DELIVERABLE_KIND_UNSPECIFIED
 }
 
 type CreateGoalRequest struct {
@@ -1200,13 +1280,17 @@ func (x *GetGoalResponse) GetTasks() []*WorkTask {
 }
 
 type ListGoalsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	CrewId        string                 `protobuf:"bytes,2,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
-	Status        GoalStatus             `protobuf:"varint,3,opt,name=status,proto3,enum=workbench.v1.GoalStatus" json:"status,omitempty"`
-	Page          *PageRequest           `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	AppId  string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	CrewId string                 `protobuf:"bytes,2,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	Status GoalStatus             `protobuf:"varint,3,opt,name=status,proto3,enum=workbench.v1.GoalStatus" json:"status,omitempty"`
+	Page   *PageRequest           `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
+	// Only goals planned from this work item (CreateGoal's
+	// source_work_item_id). The caller must be able to see the item; its
+	// crew's goals are then listed for every member of that crew.
+	SourceWorkItemId string `protobuf:"bytes,5,opt,name=source_work_item_id,json=sourceWorkItemId,proto3" json:"source_work_item_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListGoalsRequest) Reset() {
@@ -1265,6 +1349,13 @@ func (x *ListGoalsRequest) GetPage() *PageRequest {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ListGoalsRequest) GetSourceWorkItemId() string {
+	if x != nil {
+		return x.SourceWorkItemId
+	}
+	return ""
 }
 
 type ListGoalsResponse struct {
@@ -2068,7 +2159,7 @@ const file_workbench_v1_work_proto_rawDesc = "" +
 	"\fVerification\x12\x18\n" +
 	"\aattempt\x18\x01 \x01(\x05R\aattempt\x12+\n" +
 	"\x06checks\x18\x02 \x03(\v2\x13.workbench.v1.CheckR\x06checks\x12;\n" +
-	"\aoutcome\x18\x03 \x01(\x0e2!.workbench.v1.VerificationOutcomeR\aoutcome\"\xdd\a\n" +
+	"\aoutcome\x18\x03 \x01(\x0e2!.workbench.v1.VerificationOutcomeR\aoutcome\"\x9e\b\n" +
 	"\bWorkTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\agoal_id\x18\x02 \x01(\tR\x06goalId\x12\x1b\n" +
@@ -2101,7 +2192,8 @@ const file_workbench_v1_work_proto_rawDesc = "" +
 	"\n" +
 	"started_at\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n" +
 	"\vfinished_at\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"finishedAt\"\xf4\x02\n" +
+	"finishedAt\x12?\n" +
+	"\vdeliverable\x18\x19 \x01(\x0e2\x1d.workbench.v1.DeliverableKindR\vdeliverable\"\xb5\x03\n" +
 	"\bTaskSpec\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\"\n" +
@@ -2114,7 +2206,8 @@ const file_workbench_v1_work_proto_rawDesc = "" +
 	"\x11verification_kind\x18\b \x01(\x0e2\x1e.workbench.v1.VerificationKindR\x10verificationKind\x12\x1a\n" +
 	"\bverifies\x18\t \x01(\tR\bverifies\x12!\n" +
 	"\fmax_attempts\x18\n" +
-	" \x01(\x05R\vmaxAttempts\"\x9e\x02\n" +
+	" \x01(\x05R\vmaxAttempts\x12?\n" +
+	"\vdeliverable\x18\v \x01(\x0e2\x1d.workbench.v1.DeliverableKindR\vdeliverable\"\x9e\x02\n" +
 	"\x11CreateGoalRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x17\n" +
@@ -2132,12 +2225,13 @@ const file_workbench_v1_work_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"g\n" +
 	"\x0fGetGoalResponse\x12&\n" +
 	"\x04goal\x18\x01 \x01(\v2\x12.workbench.v1.GoalR\x04goal\x12,\n" +
-	"\x05tasks\x18\x02 \x03(\v2\x16.workbench.v1.WorkTaskR\x05tasks\"\xa3\x01\n" +
+	"\x05tasks\x18\x02 \x03(\v2\x16.workbench.v1.WorkTaskR\x05tasks\"\xd2\x01\n" +
 	"\x10ListGoalsRequest\x12\x15\n" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x17\n" +
 	"\acrew_id\x18\x02 \x01(\tR\x06crewId\x120\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x18.workbench.v1.GoalStatusR\x06status\x12-\n" +
-	"\x04page\x18\x04 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"m\n" +
+	"\x04page\x18\x04 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\x12-\n" +
+	"\x13source_work_item_id\x18\x05 \x01(\tR\x10sourceWorkItemId\"m\n" +
 	"\x11ListGoalsResponse\x12(\n" +
 	"\x05goals\x18\x01 \x03(\v2\x12.workbench.v1.GoalR\x05goals\x12.\n" +
 	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page\"m\n" +
@@ -2211,7 +2305,13 @@ const file_workbench_v1_work_proto_rawDesc = "" +
 	"\x13VerificationOutcome\x12$\n" +
 	" VERIFICATION_OUTCOME_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bVERIFICATION_OUTCOME_PASSED\x10\x01\x12\x1f\n" +
-	"\x1bVERIFICATION_OUTCOME_FAILED\x10\x022\xe8\x05\n" +
+	"\x1bVERIFICATION_OUTCOME_FAILED\x10\x02*\xa7\x01\n" +
+	"\x0fDeliverableKind\x12 \n" +
+	"\x1cDELIVERABLE_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14DELIVERABLE_KIND_APP\x10\x01\x12\x1b\n" +
+	"\x17DELIVERABLE_KIND_REPORT\x10\x02\x12\x1e\n" +
+	"\x1aDELIVERABLE_KIND_CONNECTOR\x10\x03\x12\x1b\n" +
+	"\x17DELIVERABLE_KIND_CHANGE\x10\x042\xe8\x05\n" +
 	"\vWorkService\x12O\n" +
 	"\n" +
 	"CreateGoal\x12\x1f.workbench.v1.CreateGoalRequest\x1a .workbench.v1.CreateGoalResponse\x12F\n" +
@@ -2238,7 +2338,7 @@ func file_workbench_v1_work_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_work_proto_rawDescData
 }
 
-var file_workbench_v1_work_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_workbench_v1_work_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_workbench_v1_work_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_workbench_v1_work_proto_goTypes = []any{
 	(GoalStatus)(0),                    // 0: workbench.v1.GoalStatus
@@ -2246,103 +2346,106 @@ var file_workbench_v1_work_proto_goTypes = []any{
 	(AssigneeKind)(0),                  // 2: workbench.v1.AssigneeKind
 	(VerificationKind)(0),              // 3: workbench.v1.VerificationKind
 	(VerificationOutcome)(0),           // 4: workbench.v1.VerificationOutcome
-	(*Goal)(nil),                       // 5: workbench.v1.Goal
-	(*Check)(nil),                      // 6: workbench.v1.Check
-	(*Verification)(nil),               // 7: workbench.v1.Verification
-	(*WorkTask)(nil),                   // 8: workbench.v1.WorkTask
-	(*TaskSpec)(nil),                   // 9: workbench.v1.TaskSpec
-	(*CreateGoalRequest)(nil),          // 10: workbench.v1.CreateGoalRequest
-	(*CreateGoalResponse)(nil),         // 11: workbench.v1.CreateGoalResponse
-	(*GetGoalRequest)(nil),             // 12: workbench.v1.GetGoalRequest
-	(*GetGoalResponse)(nil),            // 13: workbench.v1.GetGoalResponse
-	(*ListGoalsRequest)(nil),           // 14: workbench.v1.ListGoalsRequest
-	(*ListGoalsResponse)(nil),          // 15: workbench.v1.ListGoalsResponse
-	(*BoardColumn)(nil),                // 16: workbench.v1.BoardColumn
-	(*Board)(nil),                      // 17: workbench.v1.Board
-	(*GetBoardRequest)(nil),            // 18: workbench.v1.GetBoardRequest
-	(*GetBoardResponse)(nil),           // 19: workbench.v1.GetBoardResponse
-	(*StartTaskRequest)(nil),           // 20: workbench.v1.StartTaskRequest
-	(*StartTaskResponse)(nil),          // 21: workbench.v1.StartTaskResponse
-	(*CancelTaskRequest)(nil),          // 22: workbench.v1.CancelTaskRequest
-	(*CancelTaskResponse)(nil),         // 23: workbench.v1.CancelTaskResponse
-	(*RecordVerificationRequest)(nil),  // 24: workbench.v1.RecordVerificationRequest
-	(*RecordVerificationResponse)(nil), // 25: workbench.v1.RecordVerificationResponse
-	(*RetryTaskRequest)(nil),           // 26: workbench.v1.RetryTaskRequest
-	(*RetryTaskResponse)(nil),          // 27: workbench.v1.RetryTaskResponse
-	(*WatchBoardRequest)(nil),          // 28: workbench.v1.WatchBoardRequest
-	(*WatchBoardResponse)(nil),         // 29: workbench.v1.WatchBoardResponse
-	(*Person)(nil),                     // 30: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),      // 31: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),            // 32: google.protobuf.Struct
-	(*PageRequest)(nil),                // 33: workbench.v1.PageRequest
-	(*PageResponse)(nil),               // 34: workbench.v1.PageResponse
+	(DeliverableKind)(0),               // 5: workbench.v1.DeliverableKind
+	(*Goal)(nil),                       // 6: workbench.v1.Goal
+	(*Check)(nil),                      // 7: workbench.v1.Check
+	(*Verification)(nil),               // 8: workbench.v1.Verification
+	(*WorkTask)(nil),                   // 9: workbench.v1.WorkTask
+	(*TaskSpec)(nil),                   // 10: workbench.v1.TaskSpec
+	(*CreateGoalRequest)(nil),          // 11: workbench.v1.CreateGoalRequest
+	(*CreateGoalResponse)(nil),         // 12: workbench.v1.CreateGoalResponse
+	(*GetGoalRequest)(nil),             // 13: workbench.v1.GetGoalRequest
+	(*GetGoalResponse)(nil),            // 14: workbench.v1.GetGoalResponse
+	(*ListGoalsRequest)(nil),           // 15: workbench.v1.ListGoalsRequest
+	(*ListGoalsResponse)(nil),          // 16: workbench.v1.ListGoalsResponse
+	(*BoardColumn)(nil),                // 17: workbench.v1.BoardColumn
+	(*Board)(nil),                      // 18: workbench.v1.Board
+	(*GetBoardRequest)(nil),            // 19: workbench.v1.GetBoardRequest
+	(*GetBoardResponse)(nil),           // 20: workbench.v1.GetBoardResponse
+	(*StartTaskRequest)(nil),           // 21: workbench.v1.StartTaskRequest
+	(*StartTaskResponse)(nil),          // 22: workbench.v1.StartTaskResponse
+	(*CancelTaskRequest)(nil),          // 23: workbench.v1.CancelTaskRequest
+	(*CancelTaskResponse)(nil),         // 24: workbench.v1.CancelTaskResponse
+	(*RecordVerificationRequest)(nil),  // 25: workbench.v1.RecordVerificationRequest
+	(*RecordVerificationResponse)(nil), // 26: workbench.v1.RecordVerificationResponse
+	(*RetryTaskRequest)(nil),           // 27: workbench.v1.RetryTaskRequest
+	(*RetryTaskResponse)(nil),          // 28: workbench.v1.RetryTaskResponse
+	(*WatchBoardRequest)(nil),          // 29: workbench.v1.WatchBoardRequest
+	(*WatchBoardResponse)(nil),         // 30: workbench.v1.WatchBoardResponse
+	(*Person)(nil),                     // 31: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),      // 32: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),            // 33: google.protobuf.Struct
+	(*PageRequest)(nil),                // 34: workbench.v1.PageRequest
+	(*PageResponse)(nil),               // 35: workbench.v1.PageResponse
 }
 var file_workbench_v1_work_proto_depIdxs = []int32{
-	30, // 0: workbench.v1.Goal.requester:type_name -> workbench.v1.Person
+	31, // 0: workbench.v1.Goal.requester:type_name -> workbench.v1.Person
 	0,  // 1: workbench.v1.Goal.status:type_name -> workbench.v1.GoalStatus
-	31, // 2: workbench.v1.Goal.created_at:type_name -> google.protobuf.Timestamp
-	31, // 3: workbench.v1.Goal.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 2: workbench.v1.Goal.created_at:type_name -> google.protobuf.Timestamp
+	32, // 3: workbench.v1.Goal.updated_at:type_name -> google.protobuf.Timestamp
 	3,  // 4: workbench.v1.Check.kind:type_name -> workbench.v1.VerificationKind
-	32, // 5: workbench.v1.Check.evidence:type_name -> google.protobuf.Struct
-	31, // 6: workbench.v1.Check.at:type_name -> google.protobuf.Timestamp
-	6,  // 7: workbench.v1.Verification.checks:type_name -> workbench.v1.Check
+	33, // 5: workbench.v1.Check.evidence:type_name -> google.protobuf.Struct
+	32, // 6: workbench.v1.Check.at:type_name -> google.protobuf.Timestamp
+	7,  // 7: workbench.v1.Verification.checks:type_name -> workbench.v1.Check
 	4,  // 8: workbench.v1.Verification.outcome:type_name -> workbench.v1.VerificationOutcome
 	2,  // 9: workbench.v1.WorkTask.assignee_kind:type_name -> workbench.v1.AssigneeKind
 	1,  // 10: workbench.v1.WorkTask.status:type_name -> workbench.v1.TaskStatus
-	32, // 11: workbench.v1.WorkTask.report:type_name -> google.protobuf.Struct
+	33, // 11: workbench.v1.WorkTask.report:type_name -> google.protobuf.Struct
 	3,  // 12: workbench.v1.WorkTask.verification_kind:type_name -> workbench.v1.VerificationKind
-	7,  // 13: workbench.v1.WorkTask.verification:type_name -> workbench.v1.Verification
-	31, // 14: workbench.v1.WorkTask.created_at:type_name -> google.protobuf.Timestamp
-	31, // 15: workbench.v1.WorkTask.updated_at:type_name -> google.protobuf.Timestamp
-	31, // 16: workbench.v1.WorkTask.started_at:type_name -> google.protobuf.Timestamp
-	31, // 17: workbench.v1.WorkTask.finished_at:type_name -> google.protobuf.Timestamp
-	2,  // 18: workbench.v1.TaskSpec.assignee_kind:type_name -> workbench.v1.AssigneeKind
-	3,  // 19: workbench.v1.TaskSpec.verification_kind:type_name -> workbench.v1.VerificationKind
-	9,  // 20: workbench.v1.CreateGoalRequest.tasks:type_name -> workbench.v1.TaskSpec
-	5,  // 21: workbench.v1.CreateGoalResponse.goal:type_name -> workbench.v1.Goal
-	8,  // 22: workbench.v1.CreateGoalResponse.tasks:type_name -> workbench.v1.WorkTask
-	5,  // 23: workbench.v1.GetGoalResponse.goal:type_name -> workbench.v1.Goal
-	8,  // 24: workbench.v1.GetGoalResponse.tasks:type_name -> workbench.v1.WorkTask
-	0,  // 25: workbench.v1.ListGoalsRequest.status:type_name -> workbench.v1.GoalStatus
-	33, // 26: workbench.v1.ListGoalsRequest.page:type_name -> workbench.v1.PageRequest
-	5,  // 27: workbench.v1.ListGoalsResponse.goals:type_name -> workbench.v1.Goal
-	34, // 28: workbench.v1.ListGoalsResponse.page:type_name -> workbench.v1.PageResponse
-	1,  // 29: workbench.v1.BoardColumn.status:type_name -> workbench.v1.TaskStatus
-	8,  // 30: workbench.v1.BoardColumn.tasks:type_name -> workbench.v1.WorkTask
-	5,  // 31: workbench.v1.Board.goals:type_name -> workbench.v1.Goal
-	16, // 32: workbench.v1.Board.columns:type_name -> workbench.v1.BoardColumn
-	31, // 33: workbench.v1.Board.version:type_name -> google.protobuf.Timestamp
-	17, // 34: workbench.v1.GetBoardResponse.board:type_name -> workbench.v1.Board
-	8,  // 35: workbench.v1.StartTaskResponse.task:type_name -> workbench.v1.WorkTask
-	8,  // 36: workbench.v1.CancelTaskResponse.task:type_name -> workbench.v1.WorkTask
-	3,  // 37: workbench.v1.RecordVerificationRequest.kind:type_name -> workbench.v1.VerificationKind
-	32, // 38: workbench.v1.RecordVerificationRequest.evidence:type_name -> google.protobuf.Struct
-	8,  // 39: workbench.v1.RecordVerificationResponse.task:type_name -> workbench.v1.WorkTask
-	8,  // 40: workbench.v1.RetryTaskResponse.task:type_name -> workbench.v1.WorkTask
-	17, // 41: workbench.v1.WatchBoardResponse.board:type_name -> workbench.v1.Board
-	10, // 42: workbench.v1.WorkService.CreateGoal:input_type -> workbench.v1.CreateGoalRequest
-	12, // 43: workbench.v1.WorkService.GetGoal:input_type -> workbench.v1.GetGoalRequest
-	14, // 44: workbench.v1.WorkService.ListGoals:input_type -> workbench.v1.ListGoalsRequest
-	18, // 45: workbench.v1.WorkService.GetBoard:input_type -> workbench.v1.GetBoardRequest
-	20, // 46: workbench.v1.WorkService.StartTask:input_type -> workbench.v1.StartTaskRequest
-	22, // 47: workbench.v1.WorkService.CancelTask:input_type -> workbench.v1.CancelTaskRequest
-	24, // 48: workbench.v1.WorkService.RecordVerification:input_type -> workbench.v1.RecordVerificationRequest
-	26, // 49: workbench.v1.WorkService.RetryTask:input_type -> workbench.v1.RetryTaskRequest
-	28, // 50: workbench.v1.WorkService.WatchBoard:input_type -> workbench.v1.WatchBoardRequest
-	11, // 51: workbench.v1.WorkService.CreateGoal:output_type -> workbench.v1.CreateGoalResponse
-	13, // 52: workbench.v1.WorkService.GetGoal:output_type -> workbench.v1.GetGoalResponse
-	15, // 53: workbench.v1.WorkService.ListGoals:output_type -> workbench.v1.ListGoalsResponse
-	19, // 54: workbench.v1.WorkService.GetBoard:output_type -> workbench.v1.GetBoardResponse
-	21, // 55: workbench.v1.WorkService.StartTask:output_type -> workbench.v1.StartTaskResponse
-	23, // 56: workbench.v1.WorkService.CancelTask:output_type -> workbench.v1.CancelTaskResponse
-	25, // 57: workbench.v1.WorkService.RecordVerification:output_type -> workbench.v1.RecordVerificationResponse
-	27, // 58: workbench.v1.WorkService.RetryTask:output_type -> workbench.v1.RetryTaskResponse
-	29, // 59: workbench.v1.WorkService.WatchBoard:output_type -> workbench.v1.WatchBoardResponse
-	51, // [51:60] is the sub-list for method output_type
-	42, // [42:51] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	8,  // 13: workbench.v1.WorkTask.verification:type_name -> workbench.v1.Verification
+	32, // 14: workbench.v1.WorkTask.created_at:type_name -> google.protobuf.Timestamp
+	32, // 15: workbench.v1.WorkTask.updated_at:type_name -> google.protobuf.Timestamp
+	32, // 16: workbench.v1.WorkTask.started_at:type_name -> google.protobuf.Timestamp
+	32, // 17: workbench.v1.WorkTask.finished_at:type_name -> google.protobuf.Timestamp
+	5,  // 18: workbench.v1.WorkTask.deliverable:type_name -> workbench.v1.DeliverableKind
+	2,  // 19: workbench.v1.TaskSpec.assignee_kind:type_name -> workbench.v1.AssigneeKind
+	3,  // 20: workbench.v1.TaskSpec.verification_kind:type_name -> workbench.v1.VerificationKind
+	5,  // 21: workbench.v1.TaskSpec.deliverable:type_name -> workbench.v1.DeliverableKind
+	10, // 22: workbench.v1.CreateGoalRequest.tasks:type_name -> workbench.v1.TaskSpec
+	6,  // 23: workbench.v1.CreateGoalResponse.goal:type_name -> workbench.v1.Goal
+	9,  // 24: workbench.v1.CreateGoalResponse.tasks:type_name -> workbench.v1.WorkTask
+	6,  // 25: workbench.v1.GetGoalResponse.goal:type_name -> workbench.v1.Goal
+	9,  // 26: workbench.v1.GetGoalResponse.tasks:type_name -> workbench.v1.WorkTask
+	0,  // 27: workbench.v1.ListGoalsRequest.status:type_name -> workbench.v1.GoalStatus
+	34, // 28: workbench.v1.ListGoalsRequest.page:type_name -> workbench.v1.PageRequest
+	6,  // 29: workbench.v1.ListGoalsResponse.goals:type_name -> workbench.v1.Goal
+	35, // 30: workbench.v1.ListGoalsResponse.page:type_name -> workbench.v1.PageResponse
+	1,  // 31: workbench.v1.BoardColumn.status:type_name -> workbench.v1.TaskStatus
+	9,  // 32: workbench.v1.BoardColumn.tasks:type_name -> workbench.v1.WorkTask
+	6,  // 33: workbench.v1.Board.goals:type_name -> workbench.v1.Goal
+	17, // 34: workbench.v1.Board.columns:type_name -> workbench.v1.BoardColumn
+	32, // 35: workbench.v1.Board.version:type_name -> google.protobuf.Timestamp
+	18, // 36: workbench.v1.GetBoardResponse.board:type_name -> workbench.v1.Board
+	9,  // 37: workbench.v1.StartTaskResponse.task:type_name -> workbench.v1.WorkTask
+	9,  // 38: workbench.v1.CancelTaskResponse.task:type_name -> workbench.v1.WorkTask
+	3,  // 39: workbench.v1.RecordVerificationRequest.kind:type_name -> workbench.v1.VerificationKind
+	33, // 40: workbench.v1.RecordVerificationRequest.evidence:type_name -> google.protobuf.Struct
+	9,  // 41: workbench.v1.RecordVerificationResponse.task:type_name -> workbench.v1.WorkTask
+	9,  // 42: workbench.v1.RetryTaskResponse.task:type_name -> workbench.v1.WorkTask
+	18, // 43: workbench.v1.WatchBoardResponse.board:type_name -> workbench.v1.Board
+	11, // 44: workbench.v1.WorkService.CreateGoal:input_type -> workbench.v1.CreateGoalRequest
+	13, // 45: workbench.v1.WorkService.GetGoal:input_type -> workbench.v1.GetGoalRequest
+	15, // 46: workbench.v1.WorkService.ListGoals:input_type -> workbench.v1.ListGoalsRequest
+	19, // 47: workbench.v1.WorkService.GetBoard:input_type -> workbench.v1.GetBoardRequest
+	21, // 48: workbench.v1.WorkService.StartTask:input_type -> workbench.v1.StartTaskRequest
+	23, // 49: workbench.v1.WorkService.CancelTask:input_type -> workbench.v1.CancelTaskRequest
+	25, // 50: workbench.v1.WorkService.RecordVerification:input_type -> workbench.v1.RecordVerificationRequest
+	27, // 51: workbench.v1.WorkService.RetryTask:input_type -> workbench.v1.RetryTaskRequest
+	29, // 52: workbench.v1.WorkService.WatchBoard:input_type -> workbench.v1.WatchBoardRequest
+	12, // 53: workbench.v1.WorkService.CreateGoal:output_type -> workbench.v1.CreateGoalResponse
+	14, // 54: workbench.v1.WorkService.GetGoal:output_type -> workbench.v1.GetGoalResponse
+	16, // 55: workbench.v1.WorkService.ListGoals:output_type -> workbench.v1.ListGoalsResponse
+	20, // 56: workbench.v1.WorkService.GetBoard:output_type -> workbench.v1.GetBoardResponse
+	22, // 57: workbench.v1.WorkService.StartTask:output_type -> workbench.v1.StartTaskResponse
+	24, // 58: workbench.v1.WorkService.CancelTask:output_type -> workbench.v1.CancelTaskResponse
+	26, // 59: workbench.v1.WorkService.RecordVerification:output_type -> workbench.v1.RecordVerificationResponse
+	28, // 60: workbench.v1.WorkService.RetryTask:output_type -> workbench.v1.RetryTaskResponse
+	30, // 61: workbench.v1.WorkService.WatchBoard:output_type -> workbench.v1.WatchBoardResponse
+	53, // [53:62] is the sub-list for method output_type
+	44, // [44:53] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_work_proto_init() }
@@ -2356,7 +2459,7 @@ func file_workbench_v1_work_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_work_proto_rawDesc), len(file_workbench_v1_work_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,

@@ -16,7 +16,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/library.proto.
  */
 export const file_workbench_v1_library: GenFile = /*@__PURE__*/
-  fileDesc("Chp3b3JrYmVuY2gvdjEvbGlicmFyeS5wcm90bxIMd29ya2JlbmNoLnYxItwDCgxMaWJyYXJ5RW50cnkSCgoCaWQYASABKAkSLAoEa2luZBgCIAEoDjIeLndvcmtiZW5jaC52MS5MaWJyYXJ5RW50cnlLaW5kEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSKQoFc2NvcGUYBSABKA4yGi53b3JrYmVuY2gudjEuTGlicmFyeVNjb3BlEhAKCHNjb3BlX2lkGAYgASgJEiMKBW93bmVyGAcgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIkCgZhdXRob3IYCCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEh8KF3Byb21vdGVkX2Zyb21fbGVzc29uX2lkGAkgASgJEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEGxhdGVzdF9wdWJsaXNoZWQYDCABKAsyHC53b3JrYmVuY2gudjEuTGlicmFyeVZlcnNpb24SLgoIdmVyc2lvbnMYDSADKAsyHC53b3JrYmVuY2gudjEuTGlicmFyeVZlcnNpb24iwwUKDkxpYnJhcnlWZXJzaW9uEgoKAmlkGAEgASgJEhAKCGVudHJ5X2lkGAIgASgJEg4KBnNlbXZlchgDIAEoCRIPCgdvY2lfcmVmGAQgASgJEg4KBmRpZ2VzdBgFIAEoCRIpCghtYW5pZmVzdBgGIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSNgoFZmlsZXMYByADKAsyJy53b3JrYmVuY2gudjEuTGlicmFyeVZlcnNpb24uRmlsZXNFbnRyeRIyCgZzdGF0dXMYCCABKA4yIi53b3JrYmVuY2gudjEuTGlicmFyeVZlcnNpb25TdGF0dXMSEwoLYXBwcm92YWxfaWQYCSABKAkSJAoGYXV0aG9yGAogASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIqCgxzdWJtaXR0ZWRfYnkYCyABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEioKDHB1Ymxpc2hlZF9ieRgMIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SEwoLcmV2aWV3X25vdGUYDSABKAkSLgoKY3JlYXRlZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMc3VibWl0dGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxwdWJsaXNoZWRfYXQYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDWRlcHJlY2F0ZWRfYXQYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldGlyZWRfYXQYEiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wGiwKCkZpbGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLAAgoOTGlicmFyeUluc3RhbGwSCgoCaWQYASABKAkSEgoKdmVyc2lvbl9pZBgCIAEoCRIQCghlbnRyeV9pZBgDIAEoCRIPCgdjcmV3X2lkGAQgASgJEhEKCW5hbWVzcGFjZRgFIAEoCRIOCgZ0YXJnZXQYBiABKAkSKgoMcmVxdWVzdGVkX2J5GAcgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIOCgZicmFuY2gYCCABKAkSGQoRbWVyZ2VfcmVxdWVzdF91cmwYCSABKAkSMgoGc3RhdHVzGAogASgOMiIud29ya2JlbmNoLnYxLkxpYnJhcnlJbnN0YWxsU3RhdHVzEg0KBWVycm9yGAsgASgJEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIqkBChlDcmVhdGVMaWJyYXJ5RW50cnlSZXF1ZXN0EiwKBGtpbmQYASABKA4yHi53b3JrYmVuY2gudjEuTGlicmFyeUVudHJ5S2luZBIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEikKBXNjb3BlGAQgASgOMhoud29ya2JlbmNoLnYxLkxpYnJhcnlTY29wZRIQCghzY29wZV9pZBgFIAEoCSJHChpDcmVhdGVMaWJyYXJ5RW50cnlSZXNwb25zZRIpCgVlbnRyeRgBIAEoCzIaLndvcmtiZW5jaC52MS5MaWJyYXJ5RW50cnkiJAoWR2V0TGlicmFyeUVudHJ5UmVxdWVzdBIKCgJpZBgBIAEoCSJEChdHZXRMaWJyYXJ5RW50cnlSZXNwb25zZRIpCgVlbnRyeRgBIAEoCzIaLndvcmtiZW5jaC52MS5MaWJyYXJ5RW50cnki1gEKGUxpc3RMaWJyYXJ5RW50cmllc1JlcXVlc3QSLAoEa2luZBgBIAEoDjIeLndvcmtiZW5jaC52MS5MaWJyYXJ5RW50cnlLaW5kEikKBXNjb3BlGAIgASgOMhoud29ya2JlbmNoLnYxLkxpYnJhcnlTY29wZRIQCghzY29wZV9pZBgDIAEoCRINCgVxdWVyeRgEIAEoCRIWCg5wdWJsaXNoZWRfb25seRgFIAEoCBInCgRwYWdlGAYgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0InMKGkxpc3RMaWJyYXJ5RW50cmllc1Jlc3BvbnNlEisKB2VudHJpZXMYASADKAsyGi53b3JrYmVuY2gudjEuTGlicmFyeUVudHJ5EigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlIt0BChtDcmVhdGVMaWJyYXJ5VmVyc2lvblJlcXVlc3QSEAoIZW50cnlfaWQYASABKAkSDgoGc2VtdmVyGAIgASgJEikKCG1hbmlmZXN0GAMgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBJDCgVmaWxlcxgEIAMoCzI0LndvcmtiZW5jaC52MS5DcmVhdGVMaWJyYXJ5VmVyc2lvblJlcXVlc3QuRmlsZXNFbnRyeRosCgpGaWxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiTQocQ3JlYXRlTGlicmFyeVZlcnNpb25SZXNwb25zZRItCgd2ZXJzaW9uGAEgASgLMhwud29ya2JlbmNoLnYxLkxpYnJhcnlWZXJzaW9uIj8KG1N1Ym1pdExpYnJhcnlWZXJzaW9uUmVxdWVzdBISCgp2ZXJzaW9uX2lkGAEgASgJEgwKBG5vdGUYAiABKAkidwocU3VibWl0TGlicmFyeVZlcnNpb25SZXNwb25zZRItCgd2ZXJzaW9uGAEgASgLMhwud29ya2JlbmNoLnYxLkxpYnJhcnlWZXJzaW9uEigKCGFwcHJvdmFsGAIgASgLMhYud29ya2JlbmNoLnYxLkFwcHJvdmFsIkIKHkRlcHJlY2F0ZUxpYnJhcnlWZXJzaW9uUmVxdWVzdBISCgp2ZXJzaW9uX2lkGAEgASgJEgwKBG5vdGUYAiABKAkiUAofRGVwcmVjYXRlTGlicmFyeVZlcnNpb25SZXNwb25zZRItCgd2ZXJzaW9uGAEgASgLMhwud29ya2JlbmNoLnYxLkxpYnJhcnlWZXJzaW9uIj8KG1JldGlyZUxpYnJhcnlWZXJzaW9uUmVxdWVzdBISCgp2ZXJzaW9uX2lkGAEgASgJEgwKBG5vdGUYAiABKAkiTQocUmV0aXJlTGlicmFyeVZlcnNpb25SZXNwb25zZRItCgd2ZXJzaW9uGAEgASgLMhwud29ya2JlbmNoLnYxLkxpYnJhcnlWZXJzaW9uIlMKHEluc3RhbGxMaWJyYXJ5VmVyc2lvblJlcXVlc3QSEgoKdmVyc2lvbl9pZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEg4KBnRhcmdldBgDIAEoCSJOCh1JbnN0YWxsTGlicmFyeVZlcnNpb25SZXNwb25zZRItCgdpbnN0YWxsGAEgASgLMhwud29ya2JlbmNoLnYxLkxpYnJhcnlJbnN0YWxsImgKGkxpc3RMaWJyYXJ5SW5zdGFsbHNSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSEAoIZW50cnlfaWQYAiABKAkSJwoEcGFnZRgDIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJ3ChtMaXN0TGlicmFyeUluc3RhbGxzUmVzcG9uc2USLgoIaW5zdGFsbHMYASADKAsyHC53b3JrYmVuY2gudjEuTGlicmFyeUluc3RhbGwSKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2Uq1wEKEExpYnJhcnlFbnRyeUtpbmQSIgoeTElCUkFSWV9FTlRSWV9LSU5EX1VOU1BFQ0lGSUVEEAASHAoYTElCUkFSWV9FTlRSWV9LSU5EX0FHRU5UEAESHAoYTElCUkFSWV9FTlRSWV9LSU5EX1NLSUxMEAISIQodTElCUkFSWV9FTlRSWV9LSU5EX01DUF9TRVJWRVIQAxIfChtMSUJSQVJZX0VOVFJZX0tJTkRfV09SS0ZMT1cQBBIfChtMSUJSQVJZX0VOVFJZX0tJTkRfQVBQX1ZJRVcQBSqBAQoMTGlicmFyeVNjb3BlEh0KGUxJQlJBUllfU0NPUEVfVU5TUEVDSUZJRUQQABIaChZMSUJSQVJZX1NDT1BFX1BFUlNPTkFMEAESFgoSTElCUkFSWV9TQ09QRV9DUkVXEAISHgoaTElCUkFSWV9TQ09QRV9PUkdBTklTQVRJT04QAyr3AQoUTGlicmFyeVZlcnNpb25TdGF0dXMSJgoiTElCUkFSWV9WRVJTSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEiAKHExJQlJBUllfVkVSU0lPTl9TVEFUVVNfRFJBRlQQARIkCiBMSUJSQVJZX1ZFUlNJT05fU1RBVFVTX0lOX1JFVklFVxACEiQKIExJQlJBUllfVkVSU0lPTl9TVEFUVVNfUFVCTElTSEVEEAMSJQohTElCUkFSWV9WRVJTSU9OX1NUQVRVU19ERVBSRUNBVEVEEAQSIgoeTElCUkFSWV9WRVJTSU9OX1NUQVRVU19SRVRJUkVEEAUqygEKFExpYnJhcnlJbnN0YWxsU3RhdHVzEiYKIkxJQlJBUllfSU5TVEFMTF9TVEFUVVNfVU5TUEVDSUZJRUQQABIhCh1MSUJSQVJZX0lOU1RBTExfU1RBVFVTX09QRU5FRBABEiEKHUxJQlJBUllfSU5TVEFMTF9TVEFUVVNfTUVSR0VEEAISIQodTElCUkFSWV9JTlNUQUxMX1NUQVRVU19DTE9TRUQQAxIhCh1MSUJSQVJZX0lOU1RBTExfU1RBVFVTX0ZBSUxFRBAEMuUHCg5MaWJyYXJ5U2VydmljZRJnChJDcmVhdGVMaWJyYXJ5RW50cnkSJy53b3JrYmVuY2gudjEuQ3JlYXRlTGlicmFyeUVudHJ5UmVxdWVzdBooLndvcmtiZW5jaC52MS5DcmVhdGVMaWJyYXJ5RW50cnlSZXNwb25zZRJeCg9HZXRMaWJyYXJ5RW50cnkSJC53b3JrYmVuY2gudjEuR2V0TGlicmFyeUVudHJ5UmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRMaWJyYXJ5RW50cnlSZXNwb25zZRJnChJMaXN0TGlicmFyeUVudHJpZXMSJy53b3JrYmVuY2gudjEuTGlzdExpYnJhcnlFbnRyaWVzUmVxdWVzdBooLndvcmtiZW5jaC52MS5MaXN0TGlicmFyeUVudHJpZXNSZXNwb25zZRJtChRDcmVhdGVMaWJyYXJ5VmVyc2lvbhIpLndvcmtiZW5jaC52MS5DcmVhdGVMaWJyYXJ5VmVyc2lvblJlcXVlc3QaKi53b3JrYmVuY2gudjEuQ3JlYXRlTGlicmFyeVZlcnNpb25SZXNwb25zZRJtChRTdWJtaXRMaWJyYXJ5VmVyc2lvbhIpLndvcmtiZW5jaC52MS5TdWJtaXRMaWJyYXJ5VmVyc2lvblJlcXVlc3QaKi53b3JrYmVuY2gudjEuU3VibWl0TGlicmFyeVZlcnNpb25SZXNwb25zZRJ2ChdEZXByZWNhdGVMaWJyYXJ5VmVyc2lvbhIsLndvcmtiZW5jaC52MS5EZXByZWNhdGVMaWJyYXJ5VmVyc2lvblJlcXVlc3QaLS53b3JrYmVuY2gudjEuRGVwcmVjYXRlTGlicmFyeVZlcnNpb25SZXNwb25zZRJtChRSZXRpcmVMaWJyYXJ5VmVyc2lvbhIpLndvcmtiZW5jaC52MS5SZXRpcmVMaWJyYXJ5VmVyc2lvblJlcXVlc3QaKi53b3JrYmVuY2gudjEuUmV0aXJlTGlicmFyeVZlcnNpb25SZXNwb25zZRJwChVJbnN0YWxsTGlicmFyeVZlcnNpb24SKi53b3JrYmVuY2gudjEuSW5zdGFsbExpYnJhcnlWZXJzaW9uUmVxdWVzdBorLndvcmtiZW5jaC52MS5JbnN0YWxsTGlicmFyeVZlcnNpb25SZXNwb25zZRJqChNMaXN0TGlicmFyeUluc3RhbGxzEigud29ya2JlbmNoLnYxLkxpc3RMaWJyYXJ5SW5zdGFsbHNSZXF1ZXN0Gikud29ya2JlbmNoLnYxLkxpc3RMaWJyYXJ5SW5zdGFsbHNSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_approvals, file_workbench_v1_common]);
+  fileDesc("Chp3b3JrYmVuY2gvdjEvbGlicmFyeS5wcm90bxIMd29ya2JlbmNoLnYxIo8ECgxMaWJyYXJ5RW50cnkSCgoCaWQYASABKAkSLAoEa2luZBgCIAEoDjIeLndvcmtiZW5jaC52MS5MaWJyYXJ5RW50cnlLaW5kEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSKQoFc2NvcGUYBSABKA4yGi53b3JrYmVuY2gudjEuTGlicmFyeVNjb3BlEhAKCHNjb3BlX2lkGAYgASgJEiMKBW93bmVyGAcgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIkCgZhdXRob3IYCCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEh8KF3Byb21vdGVkX2Zyb21fbGVzc29uX2lkGAkgASgJEi4KCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjYKEGxhdGVzdF9wdWJsaXNoZWQYDCABKAsyHC53b3JrYmVuY2gudjEuTGlicmFyeVZlcnNpb24SLgoIdmVyc2lvbnMYDSADKAsyHC53b3JrYmVuY2gudjEuTGlicmFyeVZlcnNpb24SFwoPY2FsbGVyX21heV9lZGl0GA4gASgIEhgKEHNjb3BlX21heV9jaGFuZ2UYDyABKAgi1wEKEExpYnJhcnlUb29sQ2hlY2sSDAoEdG9vbBgBIAEoCRI2CgdvdXRjb21lGAIgASgOMiUud29ya2JlbmNoLnYxLkxpYnJhcnlUb29sQ2hlY2tPdXRjb21lEg8KB3N1bW1hcnkYAyABKAkSEgoKbGF0ZW5jeV9tcxgEIAEoBRIoCgpjaGVja2VkX2J5GAUgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIuCgpjaGVja2VkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLCAQoWTGlicmFyeUNvbm5lY3RvclNlY3JldBIMCgRuYW1lGAEgASgJEg4KBm9yaWdpbhgCIAEoCRIPCgdjcmV3X2lkGAMgASgJEg4KBnN0b3JlZBgEIAEoCBIqCgZzZXRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiQKBnNldF9ieRgGIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SFwoPbmVlZHNfcmVjb25uZWN0GAcgASgIIq8GCg5MaWJyYXJ5VmVyc2lvbhIKCgJpZBgBIAEoCRIQCghlbnRyeV9pZBgCIAEoCRIOCgZzZW12ZXIYAyABKAkSDwoHb2NpX3JlZhgEIAEoCRIOCgZkaWdlc3QYBSABKAkSKQoIbWFuaWZlc3QYBiABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EjYKBWZpbGVzGAcgAygLMicud29ya2JlbmNoLnYxLkxpYnJhcnlWZXJzaW9uLkZpbGVzRW50cnkSMgoGc3RhdHVzGAggASgOMiIud29ya2JlbmNoLnYxLkxpYnJhcnlWZXJzaW9uU3RhdHVzEhMKC2FwcHJvdmFsX2lkGAkgASgJEiQKBmF1dGhvchgKIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SKgoMc3VibWl0dGVkX2J5GAsgASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIqCgxwdWJsaXNoZWRfYnkYDCABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEhMKC3Jldmlld19ub3RlGA0gASgJEi4KCmNyZWF0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHN1Ym1pdHRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMcHVibGlzaGVkX2F0GBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1kZXByZWNhdGVkX2F0GBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpyZXRpcmVkX2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIzCgt0b29sX2NoZWNrcxgTIAMoCzIeLndvcmtiZW5jaC52MS5MaWJyYXJ5VG9vbENoZWNrEjUKB3NlY3JldHMYFCADKAsyJC53b3JrYmVuY2gudjEuTGlicmFyeUNvbm5lY3RvclNlY3JldBosCgpGaWxlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiwAIKDkxpYnJhcnlJbnN0YWxsEgoKAmlkGAEgASgJEhIKCnZlcnNpb25faWQYAiABKAkSEAoIZW50cnlfaWQYAyABKAkSDwoHY3Jld19pZBgEIAEoCRIRCgluYW1lc3BhY2UYBSABKAkSDgoGdGFyZ2V0GAYgASgJEioKDHJlcXVlc3RlZF9ieRgHIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SDgoGYnJhbmNoGAggASgJEhkKEW1lcmdlX3JlcXVlc3RfdXJsGAkgASgJEjIKBnN0YXR1cxgKIAEoDjIiLndvcmtiZW5jaC52MS5MaWJyYXJ5SW5zdGFsbFN0YXR1cxINCgVlcnJvchgLIAEoCRIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKpAQoZQ3JlYXRlTGlicmFyeUVudHJ5UmVxdWVzdBIsCgRraW5kGAEgASgOMh4ud29ya2JlbmNoLnYxLkxpYnJhcnlFbnRyeUtpbmQSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIpCgVzY29wZRgEIAEoDjIaLndvcmtiZW5jaC52MS5MaWJyYXJ5U2NvcGUSEAoIc2NvcGVfaWQYBSABKAkiRwoaQ3JlYXRlTGlicmFyeUVudHJ5UmVzcG9uc2USKQoFZW50cnkYASABKAsyGi53b3JrYmVuY2gudjEuTGlicmFyeUVudHJ5IiQKFkdldExpYnJhcnlFbnRyeVJlcXVlc3QSCgoCaWQYASABKAkiRAoXR2V0TGlicmFyeUVudHJ5UmVzcG9uc2USKQoFZW50cnkYASABKAsyGi53b3JrYmVuY2gudjEuTGlicmFyeUVudHJ5ItYBChlMaXN0TGlicmFyeUVudHJpZXNSZXF1ZXN0EiwKBGtpbmQYASABKA4yHi53b3JrYmVuY2gudjEuTGlicmFyeUVudHJ5S2luZBIpCgVzY29wZRgCIAEoDjIaLndvcmtiZW5jaC52MS5MaWJyYXJ5U2NvcGUSEAoIc2NvcGVfaWQYAyABKAkSDQoFcXVlcnkYBCABKAkSFgoOcHVibGlzaGVkX29ubHkYBSABKAgSJwoEcGFnZRgGIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCJzChpMaXN0TGlicmFyeUVudHJpZXNSZXNwb25zZRIrCgdlbnRyaWVzGAEgAygLMhoud29ya2JlbmNoLnYxLkxpYnJhcnlFbnRyeRIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLdAQobQ3JlYXRlTGlicmFyeVZlcnNpb25SZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEg4KBnNlbXZlchgCIAEoCRIpCghtYW5pZmVzdBgDIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSQwoFZmlsZXMYBCADKAsyNC53b3JrYmVuY2gudjEuQ3JlYXRlTGlicmFyeVZlcnNpb25SZXF1ZXN0LkZpbGVzRW50cnkaLAoKRmlsZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIk0KHENyZWF0ZUxpYnJhcnlWZXJzaW9uUmVzcG9uc2USLQoHdmVyc2lvbhgBIAEoCzIcLndvcmtiZW5jaC52MS5MaWJyYXJ5VmVyc2lvbiI/ChtTdWJtaXRMaWJyYXJ5VmVyc2lvblJlcXVlc3QSEgoKdmVyc2lvbl9pZBgBIAEoCRIMCgRub3RlGAIgASgJIncKHFN1Ym1pdExpYnJhcnlWZXJzaW9uUmVzcG9uc2USLQoHdmVyc2lvbhgBIAEoCzIcLndvcmtiZW5jaC52MS5MaWJyYXJ5VmVyc2lvbhIoCghhcHByb3ZhbBgCIAEoCzIWLndvcmtiZW5jaC52MS5BcHByb3ZhbCJCCh5EZXByZWNhdGVMaWJyYXJ5VmVyc2lvblJlcXVlc3QSEgoKdmVyc2lvbl9pZBgBIAEoCRIMCgRub3RlGAIgASgJIlAKH0RlcHJlY2F0ZUxpYnJhcnlWZXJzaW9uUmVzcG9uc2USLQoHdmVyc2lvbhgBIAEoCzIcLndvcmtiZW5jaC52MS5MaWJyYXJ5VmVyc2lvbiI/ChtSZXRpcmVMaWJyYXJ5VmVyc2lvblJlcXVlc3QSEgoKdmVyc2lvbl9pZBgBIAEoCRIMCgRub3RlGAIgASgJIk0KHFJldGlyZUxpYnJhcnlWZXJzaW9uUmVzcG9uc2USLQoHdmVyc2lvbhgBIAEoCzIcLndvcmtiZW5jaC52MS5MaWJyYXJ5VmVyc2lvbiJTChxJbnN0YWxsTGlicmFyeVZlcnNpb25SZXF1ZXN0EhIKCnZlcnNpb25faWQYASABKAkSDwoHY3Jld19pZBgCIAEoCRIOCgZ0YXJnZXQYAyABKAkiTgodSW5zdGFsbExpYnJhcnlWZXJzaW9uUmVzcG9uc2USLQoHaW5zdGFsbBgBIAEoCzIcLndvcmtiZW5jaC52MS5MaWJyYXJ5SW5zdGFsbCJoChpMaXN0TGlicmFyeUluc3RhbGxzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEhAKCGVudHJ5X2lkGAIgASgJEicKBHBhZ2UYAyABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QidwobTGlzdExpYnJhcnlJbnN0YWxsc1Jlc3BvbnNlEi4KCGluc3RhbGxzGAEgAygLMhwud29ya2JlbmNoLnYxLkxpYnJhcnlJbnN0YWxsEigKBHBhZ2UYAiABKAsyGi53b3JrYmVuY2gudjEuUGFnZVJlc3BvbnNlImkKHkNoYW5nZUxpYnJhcnlFbnRyeVNjb3BlUmVxdWVzdBIKCgJpZBgBIAEoCRIpCgVzY29wZRgCIAEoDjIaLndvcmtiZW5jaC52MS5MaWJyYXJ5U2NvcGUSEAoIc2NvcGVfaWQYAyABKAkiTAofQ2hhbmdlTGlicmFyeUVudHJ5U2NvcGVSZXNwb25zZRIpCgVlbnRyeRgBIAEoCzIaLndvcmtiZW5jaC52MS5MaWJyYXJ5RW50cnkiggEKFUxpYnJhcnlUb29sQ2hlY2tJbnB1dBIMCgR0b29sGAEgASgJEjYKB291dGNvbWUYAiABKA4yJS53b3JrYmVuY2gudjEuTGlicmFyeVRvb2xDaGVja091dGNvbWUSDwoHc3VtbWFyeRgDIAEoCRISCgpsYXRlbmN5X21zGAQgASgFImkKHlJlY29yZExpYnJhcnlUb29sQ2hlY2tzUmVxdWVzdBISCgp2ZXJzaW9uX2lkGAEgASgJEjMKBmNoZWNrcxgCIAMoCzIjLndvcmtiZW5jaC52MS5MaWJyYXJ5VG9vbENoZWNrSW5wdXQiUQofUmVjb3JkTGlicmFyeVRvb2xDaGVja3NSZXNwb25zZRIuCgZjaGVja3MYASADKAsyHi53b3JrYmVuY2gudjEuTGlicmFyeVRvb2xDaGVjayrzAQoQTGlicmFyeUVudHJ5S2luZBIiCh5MSUJSQVJZX0VOVFJZX0tJTkRfVU5TUEVDSUZJRUQQABIcChhMSUJSQVJZX0VOVFJZX0tJTkRfQUdFTlQQARIcChhMSUJSQVJZX0VOVFJZX0tJTkRfU0tJTEwQAhIhCh1MSUJSQVJZX0VOVFJZX0tJTkRfTUNQX1NFUlZFUhADEh8KG0xJQlJBUllfRU5UUllfS0lORF9XT1JLRkxPVxAEEh8KG0xJQlJBUllfRU5UUllfS0lORF9BUFBfVklFVxAFEhoKFkxJQlJBUllfRU5UUllfS0lORF9CT1QQBiqBAQoMTGlicmFyeVNjb3BlEh0KGUxJQlJBUllfU0NPUEVfVU5TUEVDSUZJRUQQABIaChZMSUJSQVJZX1NDT1BFX1BFUlNPTkFMEAESFgoSTElCUkFSWV9TQ09QRV9DUkVXEAISHgoaTElCUkFSWV9TQ09QRV9PUkdBTklTQVRJT04QAyr3AQoUTGlicmFyeVZlcnNpb25TdGF0dXMSJgoiTElCUkFSWV9WRVJTSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEiAKHExJQlJBUllfVkVSU0lPTl9TVEFUVVNfRFJBRlQQARIkCiBMSUJSQVJZX1ZFUlNJT05fU1RBVFVTX0lOX1JFVklFVxACEiQKIExJQlJBUllfVkVSU0lPTl9TVEFUVVNfUFVCTElTSEVEEAMSJQohTElCUkFSWV9WRVJTSU9OX1NUQVRVU19ERVBSRUNBVEVEEAQSIgoeTElCUkFSWV9WRVJTSU9OX1NUQVRVU19SRVRJUkVEEAUqygEKFExpYnJhcnlJbnN0YWxsU3RhdHVzEiYKIkxJQlJBUllfSU5TVEFMTF9TVEFUVVNfVU5TUEVDSUZJRUQQABIhCh1MSUJSQVJZX0lOU1RBTExfU1RBVFVTX09QRU5FRBABEiEKHUxJQlJBUllfSU5TVEFMTF9TVEFUVVNfTUVSR0VEEAISIQodTElCUkFSWV9JTlNUQUxMX1NUQVRVU19DTE9TRUQQAxIhCh1MSUJSQVJZX0lOU1RBTExfU1RBVFVTX0ZBSUxFRBAEKsMBChdMaWJyYXJ5VG9vbENoZWNrT3V0Y29tZRIqCiZMSUJSQVJZX1RPT0xfQ0hFQ0tfT1VUQ09NRV9VTlNQRUNJRklFRBAAEiUKIUxJQlJBUllfVE9PTF9DSEVDS19PVVRDT01FX1BBU1NFRBABEiUKIUxJQlJBUllfVE9PTF9DSEVDS19PVVRDT01FX0ZBSUxFRBACEi4KKkxJQlJBUllfVE9PTF9DSEVDS19PVVRDT01FX1NFQ1JFVF9SRUpFQ1RFRBADMtUJCg5MaWJyYXJ5U2VydmljZRJnChJDcmVhdGVMaWJyYXJ5RW50cnkSJy53b3JrYmVuY2gudjEuQ3JlYXRlTGlicmFyeUVudHJ5UmVxdWVzdBooLndvcmtiZW5jaC52MS5DcmVhdGVMaWJyYXJ5RW50cnlSZXNwb25zZRJeCg9HZXRMaWJyYXJ5RW50cnkSJC53b3JrYmVuY2gudjEuR2V0TGlicmFyeUVudHJ5UmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRMaWJyYXJ5RW50cnlSZXNwb25zZRJnChJMaXN0TGlicmFyeUVudHJpZXMSJy53b3JrYmVuY2gudjEuTGlzdExpYnJhcnlFbnRyaWVzUmVxdWVzdBooLndvcmtiZW5jaC52MS5MaXN0TGlicmFyeUVudHJpZXNSZXNwb25zZRJtChRDcmVhdGVMaWJyYXJ5VmVyc2lvbhIpLndvcmtiZW5jaC52MS5DcmVhdGVMaWJyYXJ5VmVyc2lvblJlcXVlc3QaKi53b3JrYmVuY2gudjEuQ3JlYXRlTGlicmFyeVZlcnNpb25SZXNwb25zZRJtChRTdWJtaXRMaWJyYXJ5VmVyc2lvbhIpLndvcmtiZW5jaC52MS5TdWJtaXRMaWJyYXJ5VmVyc2lvblJlcXVlc3QaKi53b3JrYmVuY2gudjEuU3VibWl0TGlicmFyeVZlcnNpb25SZXNwb25zZRJ2ChdEZXByZWNhdGVMaWJyYXJ5VmVyc2lvbhIsLndvcmtiZW5jaC52MS5EZXByZWNhdGVMaWJyYXJ5VmVyc2lvblJlcXVlc3QaLS53b3JrYmVuY2gudjEuRGVwcmVjYXRlTGlicmFyeVZlcnNpb25SZXNwb25zZRJtChRSZXRpcmVMaWJyYXJ5VmVyc2lvbhIpLndvcmtiZW5jaC52MS5SZXRpcmVMaWJyYXJ5VmVyc2lvblJlcXVlc3QaKi53b3JrYmVuY2gudjEuUmV0aXJlTGlicmFyeVZlcnNpb25SZXNwb25zZRJwChVJbnN0YWxsTGlicmFyeVZlcnNpb24SKi53b3JrYmVuY2gudjEuSW5zdGFsbExpYnJhcnlWZXJzaW9uUmVxdWVzdBorLndvcmtiZW5jaC52MS5JbnN0YWxsTGlicmFyeVZlcnNpb25SZXNwb25zZRJqChNMaXN0TGlicmFyeUluc3RhbGxzEigud29ya2JlbmNoLnYxLkxpc3RMaWJyYXJ5SW5zdGFsbHNSZXF1ZXN0Gikud29ya2JlbmNoLnYxLkxpc3RMaWJyYXJ5SW5zdGFsbHNSZXNwb25zZRJ2ChdDaGFuZ2VMaWJyYXJ5RW50cnlTY29wZRIsLndvcmtiZW5jaC52MS5DaGFuZ2VMaWJyYXJ5RW50cnlTY29wZVJlcXVlc3QaLS53b3JrYmVuY2gudjEuQ2hhbmdlTGlicmFyeUVudHJ5U2NvcGVSZXNwb25zZRJ2ChdSZWNvcmRMaWJyYXJ5VG9vbENoZWNrcxIsLndvcmtiZW5jaC52MS5SZWNvcmRMaWJyYXJ5VG9vbENoZWNrc1JlcXVlc3QaLS53b3JrYmVuY2gudjEuUmVjb3JkTGlicmFyeVRvb2xDaGVja3NSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_approvals, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.LibraryEntry
@@ -94,6 +94,21 @@ export type LibraryEntry = Message<"workbench.v1.LibraryEntry"> & {
    * @generated from field: repeated workbench.v1.LibraryVersion versions = 13;
    */
   versions: LibraryVersion[];
+
+  /**
+   * Whether the caller may add versions, record tool checks and (while no
+   * version has been sent for review) change the scope.
+   *
+   * @generated from field: bool caller_may_edit = 14;
+   */
+  callerMayEdit: boolean;
+
+  /**
+   * Whether the scope can still be changed; only in GetLibraryEntry.
+   *
+   * @generated from field: bool scope_may_change = 15;
+   */
+  scopeMayChange: boolean;
 };
 
 /**
@@ -102,6 +117,112 @@ export type LibraryEntry = Message<"workbench.v1.LibraryEntry"> & {
  */
 export const LibraryEntrySchema: GenMessage<LibraryEntry> = /*@__PURE__*/
   messageDesc(file_workbench_v1_library, 0);
+
+/**
+ * LibraryToolCheck is the latest test call to one tool of an MCP server
+ * version.
+ *
+ * @generated from message workbench.v1.LibraryToolCheck
+ */
+export type LibraryToolCheck = Message<"workbench.v1.LibraryToolCheck"> & {
+  /**
+   * @generated from field: string tool = 1;
+   */
+  tool: string;
+
+  /**
+   * @generated from field: workbench.v1.LibraryToolCheckOutcome outcome = 2;
+   */
+  outcome: LibraryToolCheckOutcome;
+
+  /**
+   * One line saying what came back. Never the secret or personal data.
+   *
+   * @generated from field: string summary = 3;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: int32 latency_ms = 4;
+   */
+  latencyMs: number;
+
+  /**
+   * @generated from field: workbench.v1.Person checked_by = 5;
+   */
+  checkedBy?: Person | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp checked_at = 6;
+   */
+  checkedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.LibraryToolCheck.
+ * Use `create(LibraryToolCheckSchema)` to create a new message.
+ */
+export const LibraryToolCheckSchema: GenMessage<LibraryToolCheck> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_library, 1);
+
+/**
+ * LibraryConnectorSecret is a secret an MCP server version needs, and
+ * whether the crew that owns the entry has stored it. Never the value.
+ *
+ * @generated from message workbench.v1.LibraryConnectorSecret
+ */
+export type LibraryConnectorSecret = Message<"workbench.v1.LibraryConnectorSecret"> & {
+  /**
+   * The crew secret's name (the manifest's egress secretRef).
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * The origin it is sent to.
+   *
+   * @generated from field: string origin = 2;
+   */
+  origin: string;
+
+  /**
+   * The crew whose secret store holds it; empty unless the entry is a
+   * crew's, when each installing crew stores its own.
+   *
+   * @generated from field: string crew_id = 3;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: bool stored = 4;
+   */
+  stored: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp set_at = 5;
+   */
+  setAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: workbench.v1.Person set_by = 6;
+   */
+  setBy?: Person | undefined;
+
+  /**
+   * A tool check was refused with this secret since it was last stored.
+   *
+   * @generated from field: bool needs_reconnect = 7;
+   */
+  needsReconnect: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.LibraryConnectorSecret.
+ * Use `create(LibraryConnectorSecretSchema)` to create a new message.
+ */
+export const LibraryConnectorSecretSchema: GenMessage<LibraryConnectorSecret> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_library, 2);
 
 /**
  * @generated from message workbench.v1.LibraryVersion
@@ -206,6 +327,19 @@ export type LibraryVersion = Message<"workbench.v1.LibraryVersion"> & {
    * @generated from field: google.protobuf.Timestamp retired_at = 18;
    */
   retiredAt?: Timestamp | undefined;
+
+  /**
+   * MCP servers only, and only in GetLibraryEntry: the latest test call per
+   * tool, and the secrets the version needs.
+   *
+   * @generated from field: repeated workbench.v1.LibraryToolCheck tool_checks = 19;
+   */
+  toolChecks: LibraryToolCheck[];
+
+  /**
+   * @generated from field: repeated workbench.v1.LibraryConnectorSecret secrets = 20;
+   */
+  secrets: LibraryConnectorSecret[];
 };
 
 /**
@@ -213,7 +347,7 @@ export type LibraryVersion = Message<"workbench.v1.LibraryVersion"> & {
  * Use `create(LibraryVersionSchema)` to create a new message.
  */
 export const LibraryVersionSchema: GenMessage<LibraryVersion> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 1);
+  messageDesc(file_workbench_v1_library, 3);
 
 /**
  * @generated from message workbench.v1.LibraryInstall
@@ -285,7 +419,7 @@ export type LibraryInstall = Message<"workbench.v1.LibraryInstall"> & {
  * Use `create(LibraryInstallSchema)` to create a new message.
  */
 export const LibraryInstallSchema: GenMessage<LibraryInstall> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 2);
+  messageDesc(file_workbench_v1_library, 4);
 
 /**
  * @generated from message workbench.v1.CreateLibraryEntryRequest
@@ -324,7 +458,7 @@ export type CreateLibraryEntryRequest = Message<"workbench.v1.CreateLibraryEntry
  * Use `create(CreateLibraryEntryRequestSchema)` to create a new message.
  */
 export const CreateLibraryEntryRequestSchema: GenMessage<CreateLibraryEntryRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 3);
+  messageDesc(file_workbench_v1_library, 5);
 
 /**
  * @generated from message workbench.v1.CreateLibraryEntryResponse
@@ -341,7 +475,7 @@ export type CreateLibraryEntryResponse = Message<"workbench.v1.CreateLibraryEntr
  * Use `create(CreateLibraryEntryResponseSchema)` to create a new message.
  */
 export const CreateLibraryEntryResponseSchema: GenMessage<CreateLibraryEntryResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 4);
+  messageDesc(file_workbench_v1_library, 6);
 
 /**
  * @generated from message workbench.v1.GetLibraryEntryRequest
@@ -358,7 +492,7 @@ export type GetLibraryEntryRequest = Message<"workbench.v1.GetLibraryEntryReques
  * Use `create(GetLibraryEntryRequestSchema)` to create a new message.
  */
 export const GetLibraryEntryRequestSchema: GenMessage<GetLibraryEntryRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 5);
+  messageDesc(file_workbench_v1_library, 7);
 
 /**
  * @generated from message workbench.v1.GetLibraryEntryResponse
@@ -375,7 +509,7 @@ export type GetLibraryEntryResponse = Message<"workbench.v1.GetLibraryEntryRespo
  * Use `create(GetLibraryEntryResponseSchema)` to create a new message.
  */
 export const GetLibraryEntryResponseSchema: GenMessage<GetLibraryEntryResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 6);
+  messageDesc(file_workbench_v1_library, 8);
 
 /**
  * @generated from message workbench.v1.ListLibraryEntriesRequest
@@ -421,7 +555,7 @@ export type ListLibraryEntriesRequest = Message<"workbench.v1.ListLibraryEntries
  * Use `create(ListLibraryEntriesRequestSchema)` to create a new message.
  */
 export const ListLibraryEntriesRequestSchema: GenMessage<ListLibraryEntriesRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 7);
+  messageDesc(file_workbench_v1_library, 9);
 
 /**
  * @generated from message workbench.v1.ListLibraryEntriesResponse
@@ -443,7 +577,7 @@ export type ListLibraryEntriesResponse = Message<"workbench.v1.ListLibraryEntrie
  * Use `create(ListLibraryEntriesResponseSchema)` to create a new message.
  */
 export const ListLibraryEntriesResponseSchema: GenMessage<ListLibraryEntriesResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 8);
+  messageDesc(file_workbench_v1_library, 10);
 
 /**
  * @generated from message workbench.v1.CreateLibraryVersionRequest
@@ -475,7 +609,7 @@ export type CreateLibraryVersionRequest = Message<"workbench.v1.CreateLibraryVer
  * Use `create(CreateLibraryVersionRequestSchema)` to create a new message.
  */
 export const CreateLibraryVersionRequestSchema: GenMessage<CreateLibraryVersionRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 9);
+  messageDesc(file_workbench_v1_library, 11);
 
 /**
  * @generated from message workbench.v1.CreateLibraryVersionResponse
@@ -492,7 +626,7 @@ export type CreateLibraryVersionResponse = Message<"workbench.v1.CreateLibraryVe
  * Use `create(CreateLibraryVersionResponseSchema)` to create a new message.
  */
 export const CreateLibraryVersionResponseSchema: GenMessage<CreateLibraryVersionResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 10);
+  messageDesc(file_workbench_v1_library, 12);
 
 /**
  * @generated from message workbench.v1.SubmitLibraryVersionRequest
@@ -516,7 +650,7 @@ export type SubmitLibraryVersionRequest = Message<"workbench.v1.SubmitLibraryVer
  * Use `create(SubmitLibraryVersionRequestSchema)` to create a new message.
  */
 export const SubmitLibraryVersionRequestSchema: GenMessage<SubmitLibraryVersionRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 11);
+  messageDesc(file_workbench_v1_library, 13);
 
 /**
  * @generated from message workbench.v1.SubmitLibraryVersionResponse
@@ -540,7 +674,7 @@ export type SubmitLibraryVersionResponse = Message<"workbench.v1.SubmitLibraryVe
  * Use `create(SubmitLibraryVersionResponseSchema)` to create a new message.
  */
 export const SubmitLibraryVersionResponseSchema: GenMessage<SubmitLibraryVersionResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 12);
+  messageDesc(file_workbench_v1_library, 14);
 
 /**
  * @generated from message workbench.v1.DeprecateLibraryVersionRequest
@@ -562,7 +696,7 @@ export type DeprecateLibraryVersionRequest = Message<"workbench.v1.DeprecateLibr
  * Use `create(DeprecateLibraryVersionRequestSchema)` to create a new message.
  */
 export const DeprecateLibraryVersionRequestSchema: GenMessage<DeprecateLibraryVersionRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 13);
+  messageDesc(file_workbench_v1_library, 15);
 
 /**
  * @generated from message workbench.v1.DeprecateLibraryVersionResponse
@@ -579,7 +713,7 @@ export type DeprecateLibraryVersionResponse = Message<"workbench.v1.DeprecateLib
  * Use `create(DeprecateLibraryVersionResponseSchema)` to create a new message.
  */
 export const DeprecateLibraryVersionResponseSchema: GenMessage<DeprecateLibraryVersionResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 14);
+  messageDesc(file_workbench_v1_library, 16);
 
 /**
  * @generated from message workbench.v1.RetireLibraryVersionRequest
@@ -601,7 +735,7 @@ export type RetireLibraryVersionRequest = Message<"workbench.v1.RetireLibraryVer
  * Use `create(RetireLibraryVersionRequestSchema)` to create a new message.
  */
 export const RetireLibraryVersionRequestSchema: GenMessage<RetireLibraryVersionRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 15);
+  messageDesc(file_workbench_v1_library, 17);
 
 /**
  * @generated from message workbench.v1.RetireLibraryVersionResponse
@@ -618,7 +752,7 @@ export type RetireLibraryVersionResponse = Message<"workbench.v1.RetireLibraryVe
  * Use `create(RetireLibraryVersionResponseSchema)` to create a new message.
  */
 export const RetireLibraryVersionResponseSchema: GenMessage<RetireLibraryVersionResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 16);
+  messageDesc(file_workbench_v1_library, 18);
 
 /**
  * @generated from message workbench.v1.InstallLibraryVersionRequest
@@ -647,7 +781,7 @@ export type InstallLibraryVersionRequest = Message<"workbench.v1.InstallLibraryV
  * Use `create(InstallLibraryVersionRequestSchema)` to create a new message.
  */
 export const InstallLibraryVersionRequestSchema: GenMessage<InstallLibraryVersionRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 17);
+  messageDesc(file_workbench_v1_library, 19);
 
 /**
  * @generated from message workbench.v1.InstallLibraryVersionResponse
@@ -664,7 +798,7 @@ export type InstallLibraryVersionResponse = Message<"workbench.v1.InstallLibrary
  * Use `create(InstallLibraryVersionResponseSchema)` to create a new message.
  */
 export const InstallLibraryVersionResponseSchema: GenMessage<InstallLibraryVersionResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 18);
+  messageDesc(file_workbench_v1_library, 20);
 
 /**
  * @generated from message workbench.v1.ListLibraryInstallsRequest
@@ -691,7 +825,7 @@ export type ListLibraryInstallsRequest = Message<"workbench.v1.ListLibraryInstal
  * Use `create(ListLibraryInstallsRequestSchema)` to create a new message.
  */
 export const ListLibraryInstallsRequestSchema: GenMessage<ListLibraryInstallsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 19);
+  messageDesc(file_workbench_v1_library, 21);
 
 /**
  * @generated from message workbench.v1.ListLibraryInstallsResponse
@@ -713,7 +847,126 @@ export type ListLibraryInstallsResponse = Message<"workbench.v1.ListLibraryInsta
  * Use `create(ListLibraryInstallsResponseSchema)` to create a new message.
  */
 export const ListLibraryInstallsResponseSchema: GenMessage<ListLibraryInstallsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_library, 20);
+  messageDesc(file_workbench_v1_library, 22);
+
+/**
+ * @generated from message workbench.v1.ChangeLibraryEntryScopeRequest
+ */
+export type ChangeLibraryEntryScopeRequest = Message<"workbench.v1.ChangeLibraryEntryScopeRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: workbench.v1.LibraryScope scope = 2;
+   */
+  scope: LibraryScope;
+
+  /**
+   * The crew, for crew scope.
+   *
+   * @generated from field: string scope_id = 3;
+   */
+  scopeId: string;
+};
+
+/**
+ * Describes the message workbench.v1.ChangeLibraryEntryScopeRequest.
+ * Use `create(ChangeLibraryEntryScopeRequestSchema)` to create a new message.
+ */
+export const ChangeLibraryEntryScopeRequestSchema: GenMessage<ChangeLibraryEntryScopeRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_library, 23);
+
+/**
+ * @generated from message workbench.v1.ChangeLibraryEntryScopeResponse
+ */
+export type ChangeLibraryEntryScopeResponse = Message<"workbench.v1.ChangeLibraryEntryScopeResponse"> & {
+  /**
+   * @generated from field: workbench.v1.LibraryEntry entry = 1;
+   */
+  entry?: LibraryEntry | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ChangeLibraryEntryScopeResponse.
+ * Use `create(ChangeLibraryEntryScopeResponseSchema)` to create a new message.
+ */
+export const ChangeLibraryEntryScopeResponseSchema: GenMessage<ChangeLibraryEntryScopeResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_library, 24);
+
+/**
+ * @generated from message workbench.v1.LibraryToolCheckInput
+ */
+export type LibraryToolCheckInput = Message<"workbench.v1.LibraryToolCheckInput"> & {
+  /**
+   * @generated from field: string tool = 1;
+   */
+  tool: string;
+
+  /**
+   * @generated from field: workbench.v1.LibraryToolCheckOutcome outcome = 2;
+   */
+  outcome: LibraryToolCheckOutcome;
+
+  /**
+   * @generated from field: string summary = 3;
+   */
+  summary: string;
+
+  /**
+   * @generated from field: int32 latency_ms = 4;
+   */
+  latencyMs: number;
+};
+
+/**
+ * Describes the message workbench.v1.LibraryToolCheckInput.
+ * Use `create(LibraryToolCheckInputSchema)` to create a new message.
+ */
+export const LibraryToolCheckInputSchema: GenMessage<LibraryToolCheckInput> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_library, 25);
+
+/**
+ * @generated from message workbench.v1.RecordLibraryToolChecksRequest
+ */
+export type RecordLibraryToolChecksRequest = Message<"workbench.v1.RecordLibraryToolChecksRequest"> & {
+  /**
+   * @generated from field: string version_id = 1;
+   */
+  versionId: string;
+
+  /**
+   * @generated from field: repeated workbench.v1.LibraryToolCheckInput checks = 2;
+   */
+  checks: LibraryToolCheckInput[];
+};
+
+/**
+ * Describes the message workbench.v1.RecordLibraryToolChecksRequest.
+ * Use `create(RecordLibraryToolChecksRequestSchema)` to create a new message.
+ */
+export const RecordLibraryToolChecksRequestSchema: GenMessage<RecordLibraryToolChecksRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_library, 26);
+
+/**
+ * @generated from message workbench.v1.RecordLibraryToolChecksResponse
+ */
+export type RecordLibraryToolChecksResponse = Message<"workbench.v1.RecordLibraryToolChecksResponse"> & {
+  /**
+   * Every stored check for the version, by tool name.
+   *
+   * @generated from field: repeated workbench.v1.LibraryToolCheck checks = 1;
+   */
+  checks: LibraryToolCheck[];
+};
+
+/**
+ * Describes the message workbench.v1.RecordLibraryToolChecksResponse.
+ * Use `create(RecordLibraryToolChecksResponseSchema)` to create a new message.
+ */
+export const RecordLibraryToolChecksResponseSchema: GenMessage<RecordLibraryToolChecksResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_library, 27);
 
 /**
  * @generated from enum workbench.v1.LibraryEntryKind
@@ -748,6 +1001,14 @@ export enum LibraryEntryKind {
    * @generated from enum value: LIBRARY_ENTRY_KIND_APP_VIEW = 5;
    */
   APP_VIEW = 5,
+
+  /**
+   * A Workbench bot that crews use or copy (P1.26, BotService.PublishBot).
+   * It is never installed; BotService.UseLibraryBot makes it in a crew.
+   *
+   * @generated from enum value: LIBRARY_ENTRY_KIND_BOT = 6;
+   */
+  BOT = 6,
 }
 
 /**
@@ -867,6 +1128,42 @@ export const LibraryInstallStatusSchema: GenEnum<LibraryInstallStatus> = /*@__PU
   enumDesc(file_workbench_v1_library, 3);
 
 /**
+ * How a test call to one tool went.
+ *
+ * @generated from enum workbench.v1.LibraryToolCheckOutcome
+ */
+export enum LibraryToolCheckOutcome {
+  /**
+   * @generated from enum value: LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: LIBRARY_TOOL_CHECK_OUTCOME_PASSED = 1;
+   */
+  PASSED = 1,
+
+  /**
+   * @generated from enum value: LIBRARY_TOOL_CHECK_OUTCOME_FAILED = 2;
+   */
+  FAILED = 2,
+
+  /**
+   * The other system refused the connector's secret: it expired, was
+   * revoked or was never right. The listing offers Reconnect.
+   *
+   * @generated from enum value: LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED = 3;
+   */
+  SECRET_REJECTED = 3,
+}
+
+/**
+ * Describes the enum workbench.v1.LibraryToolCheckOutcome.
+ */
+export const LibraryToolCheckOutcomeSchema: GenEnum<LibraryToolCheckOutcome> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_library, 4);
+
+/**
  * LibraryService is the Library (ADR 0012): one registry of agents, skills,
  * MCP servers, workflows and app views, with one lifecycle (draft, in review,
  * published, deprecated, retired) and one review gate. Publishing opens a
@@ -956,6 +1253,28 @@ export const LibraryService: GenService<{
     methodKind: "unary";
     input: typeof ListLibraryInstallsRequestSchema;
     output: typeof ListLibraryInstallsResponseSchema;
+  },
+  /**
+   * ChangeLibraryEntryScope changes who may use an entry. Only while no
+   * version has been sent for review: a review is for one audience.
+   *
+   * @generated from rpc workbench.v1.LibraryService.ChangeLibraryEntryScope
+   */
+  changeLibraryEntryScope: {
+    methodKind: "unary";
+    input: typeof ChangeLibraryEntryScopeRequestSchema;
+    output: typeof ChangeLibraryEntryScopeResponseSchema;
+  },
+  /**
+   * RecordLibraryToolChecks stores what a test call to each of a connector's
+   * tools returned (P4.7). The latest result per tool is kept.
+   *
+   * @generated from rpc workbench.v1.LibraryService.RecordLibraryToolChecks
+   */
+  recordLibraryToolChecks: {
+    methodKind: "unary";
+    input: typeof RecordLibraryToolChecksRequestSchema;
+    output: typeof RecordLibraryToolChecksResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_library, 0);

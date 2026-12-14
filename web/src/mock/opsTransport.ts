@@ -9,11 +9,24 @@ import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
 import { BotSchema, BotService, BotStatus, BotWorkSourceSchema, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
 import { BOT_MODELS, BOT_TEMPLATES, DEFAULT_BOT_MODEL, TOOL_AUTONOMY } from "./botTemplates";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
-import { RoutingDecisionSchema, RoutingRuleSchema, RoutingTargetSchema, WorkItemAction, WorkItemService, type WorkItem } from "@/gen/workbench/v1/ingest_pb";
+import {
+  ReviewPanelOfferSchema,
+  ReviewPanelRunSchema,
+  ReviewPanelSeatSchema,
+  RoutingDecisionSchema,
+  RoutingRuleSchema,
+  RoutingTargetSchema,
+  WorkItemAction,
+  WorkItemService,
+  type ReviewPanelRun,
+  type WorkItem,
+} from "@/gen/workbench/v1/ingest_pb";
+import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { check, failCheck, makeGoal, makeTask, mayActOnGoal, passCheck } from "./ops";
 import { crewModels } from "./settings";
 import { ME, now, type World } from "./world";
+import { botLibraryHandlers } from "./botLibrary";
 import { uuid } from "./runtime";
 
 const notFound = (what: string) => new ConnectError(`${what} not found`, Code.NotFound);
@@ -70,6 +83,7 @@ export function opsServices(router: ConnectRouter, world: World): void {
           (!req.appId || g.appId === req.appId) &&
           (!req.crewId || g.crewId === req.crewId) &&
           (!req.status || g.status === req.status) &&
+          (!req.sourceWorkItemId || g.sourceWorkItemId === req.sourceWorkItemId) &&
           (ops.isAuditor() || g.requester?.id === ME.id || ops.myCrews().includes(g.crewId)),
       );
       return { goals };
@@ -176,6 +190,7 @@ export function opsServices(router: ConnectRouter, world: World): void {
   };
 
   router.service(BotService, {
+    ...botLibraryHandlers(world, botFor),
     async listBots(req) {
       const bots = ops.bots.filter(
         (b) => (!req.crewId || b.crewId === req.crewId) && (!req.status || b.status === req.status) && (!req.mine || b.owner?.id === ME.id),
@@ -428,6 +443,24 @@ export function opsServices(router: ConnectRouter, world: World): void {
   };
   const BULK_ACTIONS = { [WorkItemAction.START]: "start", [WorkItemAction.ASSIGN]: "assign", [WorkItemAction.IGNORE]: "ignore" } as const;
 
+  // The Review panel (P1.19): any merge request in a crew the caller is
+  // in, on the pack's two reviewers.
+  const panels = new Map<string, ReviewPanelRun[]>();
+  const panelThread = (w: WorkItem) => w.externalId.split("#")[0] ?? w.externalId;
+  const panelOffer = (w: WorkItem) => {
+    const applies = w.source === "gitlab" && (w.kind === "merge_request" || w.kind === "comment");
+    const member = ops.myCrews().includes(w.crewId);
+    return create(ReviewPanelOfferSchema, {
+      applies,
+      canAsk: applies && member,
+      unavailable: applies && !member ? "only members of the merge request's crew can ask the Review panel" : "",
+      seats: [
+        create(ReviewPanelSeatSchema, { bot: "review-panel", displayName: "Review panel (Gemini)", model: "gemini-4-neon" }),
+        create(ReviewPanelSeatSchema, { bot: "review-panel-oss", displayName: "Review panel (gpt-oss)", model: "gpt-oss-120b" }),
+      ],
+      estimateMicros: 300_000n,
+    });
+  };
   router.service(WorkItemService, {
     async startWorkItem(req) {
       const item = visibleItem(req.id);
@@ -484,6 +517,34 @@ export function opsServices(router: ConnectRouter, world: World): void {
       if (!item) throw notFound("work item");
       if (!ops.isAuditor() && !ops.myCrews().includes(item.crewId)) throw notFound("work item");
       return { item, decisions: ops.decisions.filter((d) => d.workItemId === item.id), rawPayload: ops.isPlatform() ? (ops.rawPayloads.get(item.id) ?? "") : "" };
+    },
+    async getReviewPanel(req) {
+      const item = ops.items.find((w) => w.id === req.workItemId);
+      if (!item) throw notFound("work item");
+      if (!ops.isAuditor() && !ops.myCrews().includes(item.crewId)) throw notFound("work item");
+      return { offer: panelOffer(item), runs: panels.get(panelThread(item)) ?? [] };
+    },
+    async askReviewPanel(req) {
+      const item = ops.items.find((w) => w.id === req.workItemId);
+      if (!item) throw notFound("work item");
+      const offer = panelOffer(item);
+      if (!offer.canAsk) throw new ConnectError(offer.unavailable, Code.FailedPrecondition);
+      if ((panels.get(panelThread(item)) ?? []).some((r) => r.status === "running")) {
+        throw new ConnectError("a Review panel is already reviewing this merge request", Code.FailedPrecondition);
+      }
+      const run = create(ReviewPanelRunSchema, {
+        id: uuid(),
+        goalId: uuid(),
+        status: "running",
+        via: "workbench",
+        requestedBy: ME.id,
+        requestedByName: ME.displayName,
+        createdAt: timestampNow(),
+        estimateMicros: offer.estimateMicros,
+        reviewers: offer.seats.map((s) => s.bot),
+      });
+      panels.set(panelThread(item), [run, ...(panels.get(panelThread(item)) ?? [])]);
+      return { run };
     },
     async getSessionHandoffs() {
       // The mock's bot sessions hand nothing on.

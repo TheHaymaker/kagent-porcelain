@@ -214,7 +214,8 @@ export function WorkItemsPage() {
         description={`${ig ? `Issues from ${ig.name}. ` : ""}Every item says who has it, or why it's waiting.`}
         actions={
           <>
-            <Link className="btn btn-secondary" to="/work">
+            {/* The same crew's board when the Inbox is filtered to one (P5.3). */}
+            <Link className="btn btn-secondary" to={crew ? `/board?crew=${crew}` : "/work"}>
               Board
             </Link>
             {/* The New goal page comes in phase 2; until then a goal starts in a new chat. */}

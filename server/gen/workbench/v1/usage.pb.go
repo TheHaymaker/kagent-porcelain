@@ -340,6 +340,10 @@ type Limit struct {
 	SubjectId     string `protobuf:"bytes,2,opt,name=subject_id,json=subjectId,proto3" json:"subject_id,omitempty"`
 	MonthlyCents  int64  `protobuf:"varint,3,opt,name=monthly_cents,json=monthlyCents,proto3" json:"monthly_cents,omitempty"`
 	SpentCentsMtd int64  `protobuf:"varint,4,opt,name=spent_cents_mtd,json=spentCentsMtd,proto3" json:"spent_cents_mtd,omitempty"`
+	// What people call the subject, for display: the crew's or bot's name
+	// (a maker budget's crew), a person's display name or a group's name.
+	// Set on ListLimits; empty when it is not known.
+	SubjectName   string `protobuf:"bytes,5,opt,name=subject_name,json=subjectName,proto3" json:"subject_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -400,6 +404,13 @@ func (x *Limit) GetSpentCentsMtd() int64 {
 		return x.SpentCentsMtd
 	}
 	return 0
+}
+
+func (x *Limit) GetSubjectName() string {
+	if x != nil {
+		return x.SubjectName
+	}
+	return ""
 }
 
 type ListLimitsRequest struct {
@@ -1496,13 +1507,14 @@ const file_workbench_v1_usage_proto_rawDesc = "" +
 	"\x04mine\x18\x04 \x01(\bR\x04mine\"r\n" +
 	"\x17GetUsageSummaryResponse\x12-\n" +
 	"\x05lines\x18\x01 \x03(\v2\x17.workbench.v1.UsageLineR\x05lines\x12(\n" +
-	"\x10total_cost_cents\x18\x02 \x01(\x03R\x0etotalCostCents\"\xa9\x01\n" +
+	"\x10total_cost_cents\x18\x02 \x01(\x03R\x0etotalCostCents\"\xcc\x01\n" +
 	"\x05Limit\x124\n" +
 	"\asubject\x18\x01 \x01(\x0e2\x1a.workbench.v1.LimitSubjectR\asubject\x12\x1d\n" +
 	"\n" +
 	"subject_id\x18\x02 \x01(\tR\tsubjectId\x12#\n" +
 	"\rmonthly_cents\x18\x03 \x01(\x03R\fmonthlyCents\x12&\n" +
-	"\x0fspent_cents_mtd\x18\x04 \x01(\x03R\rspentCentsMtd\"\x13\n" +
+	"\x0fspent_cents_mtd\x18\x04 \x01(\x03R\rspentCentsMtd\x12!\n" +
+	"\fsubject_name\x18\x05 \x01(\tR\vsubjectName\"\x13\n" +
 	"\x11ListLimitsRequest\"A\n" +
 	"\x12ListLimitsResponse\x12+\n" +
 	"\x06limits\x18\x01 \x03(\v2\x13.workbench.v1.LimitR\x06limits\"<\n" +

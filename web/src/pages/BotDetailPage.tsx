@@ -13,6 +13,7 @@ import { CrewRole, type Crew } from "@/gen/workbench/v1/crews_pb";
 import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
+import { BotLibraryCard } from "@/library/BotLibrary";
 import { DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
 import { ToolPicker } from "@/bots/ToolPicker";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
@@ -280,6 +281,7 @@ export function BotDetailPage() {
             model={spec?.model || agentDefaultLabel(models.data?.defaultModel)}
             canSetCap={abilities(me).platform || crew?.callerRole === CrewRole.MAINTAINER}
           />
+          <BotLibraryCard bot={b} canManage={abilities(me).platform || crew?.callerRole === CrewRole.MAINTAINER} onBot={setBot} />
           <SkillsCard lessons={spec?.lessons ?? []} />
           <section aria-labelledby="tools-title" className="card bot-card">
             <h2 id="tools-title">Tools granted</h2>

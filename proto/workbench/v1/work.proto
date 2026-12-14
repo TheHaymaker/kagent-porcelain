@@ -81,6 +81,20 @@ enum VerificationOutcome {
   VERIFICATION_OUTCOME_FAILED = 2;
 }
 
+// DeliverableKind is what a goal hands the person it is for (ADR 0021).
+enum DeliverableKind {
+  // Not a deliverable: a planning task, a check, or a step towards one.
+  DELIVERABLE_KIND_UNSPECIFIED = 0;
+  // Something people open and use.
+  DELIVERABLE_KIND_APP = 1;
+  // An answer from the company's data, once or on a schedule.
+  DELIVERABLE_KIND_REPORT = 2;
+  // A way for agents to reach another system (an MCP server).
+  DELIVERABLE_KIND_CONNECTOR = 3;
+  // A merge request on a repository engineers already own.
+  DELIVERABLE_KIND_CHANGE = 4;
+}
+
 message Goal {
   string id = 1;
   string title = 2;
@@ -151,6 +165,9 @@ message WorkTask {
   google.protobuf.Timestamp updated_at = 22;
   google.protobuf.Timestamp started_at = 23;
   google.protobuf.Timestamp finished_at = 24;
+  // Set when this task is one of the goal's deliverables. The board draws
+  // one lane per deliverable: the task and the checks on it.
+  DeliverableKind deliverable = 25;
 }
 
 // TaskSpec proposes a task. key names it within one request so depends_on
@@ -167,6 +184,8 @@ message TaskSpec {
   // Makes this a check task for the named task.
   string verifies = 9;
   int32 max_attempts = 10;
+  // Makes this task one of the goal's deliverables. Not for check tasks.
+  DeliverableKind deliverable = 11;
 }
 
 message CreateGoalRequest {
@@ -201,6 +220,10 @@ message ListGoalsRequest {
   string crew_id = 2;
   GoalStatus status = 3;
   PageRequest page = 4;
+  // Only goals planned from this work item (CreateGoal's
+  // source_work_item_id). The caller must be able to see the item; its
+  // crew's goals are then listed for every member of that crew.
+  string source_work_item_id = 5;
 }
 
 message ListGoalsResponse {

@@ -59,6 +59,19 @@ func TestCrewGoalsAndWork(t *testing.T) {
 	if task := created.Tasks[0]; task.Status != wb.TaskStatus_TASK_STATUS_RUNNING || task.SessionId == "" {
 		t.Fatalf("the crew's bot takes its task: %+v", task)
 	}
+	// A task can be one of the goal's deliverables (P2.3); the API carries it both ways.
+	withChange, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "Add a field", Tasks: []*wb.TaskSpec{
+		{Key: "mr", Title: "Open the merge request", Assignee: "crew-payments/fixer", Deliverable: wb.DeliverableKind_DELIVERABLE_KIND_CHANGE},
+		{Key: "notes", Title: "Write it up", Assignee: "crew-payments/fixer"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := withChange.Tasks; got[0].Deliverable != wb.DeliverableKind_DELIVERABLE_KIND_CHANGE || got[1].Deliverable != wb.DeliverableKind_DELIVERABLE_KIND_UNSPECIFIED {
+		t.Fatalf("deliverables: %v %v", got[0].Deliverable, got[1].Deliverable)
+	}
+	if read, err := srv.GetGoal(ctx, &wb.GetGoalRequest{Id: withChange.Goal.Id}); err != nil || read.Tasks[0].Deliverable != wb.DeliverableKind_DELIVERABLE_KIND_CHANGE {
+		t.Fatalf("read back: %v %v", read, err)
+	}
 	if _, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "x", CrewId: cr.ID, AutoStart: true, Tasks: []*wb.TaskSpec{
 		{Key: "a", Title: "a", AssigneeKind: wb.AssigneeKind_ASSIGNEE_KIND_BOT, Assignee: "nobody"}}}); err != nil {
 		t.Fatal(err)
@@ -101,5 +114,44 @@ func TestCrewGoalsAndWork(t *testing.T) {
 	*as = identity.Caller{ID: "dave", Groups: []string{"payments-team"}}
 	if got, err := srv.ListWorkItems(ctx, &wb.ListWorkItemsRequest{}); err != nil || len(got.Items) != 1 {
 		t.Fatalf("members see their crew's work: %v %+v", err, got)
+	}
+
+	// Plan as a goal (P5.3): a goal planned from an item names it, and the
+	// item's goals are listed for whoever can see the item.
+	*as = identity.Caller{ID: "bob", Groups: []string{"requesters"}}
+	if _, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "Sneaky", SourceWorkItemId: item.ID}); code(err) != codes.NotFound {
+		t.Fatalf("an outsider planned a goal from an item they cannot see: %v", err)
+	}
+	if _, err := srv.ListGoals(ctx, &wb.ListGoalsRequest{SourceWorkItemId: item.ID}); code(err) != codes.NotFound {
+		t.Fatalf("an outsider listed an item's goals: %v", err)
+	}
+	*as = identity.Caller{ID: "dave", Groups: []string{"payments-team"}}
+	if _, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "x", SourceWorkItemId: "wi_missing"}); code(err) != codes.NotFound {
+		t.Fatalf("a goal from an item that does not exist: %v", err)
+	}
+	planned, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "Fix main for good", CrewId: cr.ID, SourceWorkItemId: item.ID})
+	if err != nil || planned.Goal.SourceWorkItemId != item.ID {
+		t.Fatalf("plan as a goal: %v %+v", err, planned)
+	}
+	// alice did not plan it, but it is her crew's and she can see the item.
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	mine, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "My own follow-up", SourceWorkItemId: item.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, err := srv.ListGoals(ctx, &wb.ListGoalsRequest{SourceWorkItemId: item.ID})
+	if err != nil || len(from.Goals) != 2 {
+		t.Fatalf("the item's goals: %v %+v", err, from)
+	}
+	// dave sees the crew's goal, but not alice's personal one.
+	*as = identity.Caller{ID: "dave", Groups: []string{"payments-team"}}
+	from, err = srv.ListGoals(ctx, &wb.ListGoalsRequest{SourceWorkItemId: item.ID})
+	if err != nil || len(from.Goals) != 1 || from.Goals[0].Id != planned.Goal.Id {
+		t.Fatalf("a member sees the crew's goals from the item, not a colleague's own (%s): %v %+v", mine.Goal.Id, err, from)
+	}
+	// Without the filter, listing is as it was: only his own.
+	all, err := srv.ListGoals(ctx, &wb.ListGoalsRequest{})
+	if err != nil || len(all.Goals) != 1 {
+		t.Fatalf("unfiltered listing changed: %v %+v", err, all)
 	}
 }

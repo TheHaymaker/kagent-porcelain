@@ -3,14 +3,19 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
-import { humanGroup } from "@/approvals/logic";
-import { LimitSubject, UsageGroupBy, type UsageLine } from "@/gen/workbench/v1/usage_pb";
+import { UsageGroupBy, type UsageLine } from "@/gen/workbench/v1/usage_pb";
 import { money } from "@/lib/format";
 import { PageHeader } from "@/ui/PageHeader";
 import { Meter } from "@/ui/Meter";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useWorkspace } from "@/layout/Workspace";
 import { CrewBudgetSection } from "@/usage/CrewBudget";
+import { limitLabel } from "@/usage/logic";
+
+// The charts ask for the caller's own spend (mine: true): calls tied to
+// them. A crew's spend tied to no person, such as its bots' runs, counts
+// toward the crew's budget but is not in these charts.
+const SCOPE = "These charts count only spend tied to you. Crew spend that isn't tied to a person, such as its bots' runs, counts toward the crew's budget but not here.";
 
 function since(days: number) {
   return timestampFromDate(new Date(Date.now() - days * 86400_000));
@@ -53,7 +58,7 @@ export function UsagePage() {
               {items.map((l) => {
                 const spent = Number(l.spentCentsMtd);
                 const cap = Number(l.monthlyCents);
-                const label = l.subject === LimitSubject.PERSON ? (l.subjectId === me?.person?.id ? "Your monthly limit" : "Personal limit") : `${humanGroup(l.subjectId)} limit`;
+                const label = limitLabel(l, me?.person?.id);
                 return (
                   <div key={`${l.subject}-${l.subjectId}`} className="card stat">
                     <p className="stat-label">{label}</p>
@@ -71,7 +76,8 @@ export function UsagePage() {
       </section>
 
       <section className="section" aria-labelledby="daily-title">
-        <h2 id="daily-title">Spend per day, last 14 days</h2>
+        <h2 id="daily-title">Your spend per day, last 14 days</h2>
+        <p className="muted small">{SCOPE}{crewId ? " The active crew's budget, with all its spend, is above." : ""}</p>
         <States
           rpc={daily}
           loading={<Skeleton shape="cards" count={1} label="Loading daily spend" />}
@@ -79,7 +85,7 @@ export function UsagePage() {
           isEmpty={(d) => d.lines.length === 0}
           empty={
             <p className="muted small">
-              Nothing recorded for you yet. Spend is counted for model calls made through Workbench's model gateway.
+              Nothing recorded for you yet. Your spend is counted for model calls made for you through Workbench's model gateway.
               {platform &&
                 " If agents ran but nothing shows, their ModelConfig may call the provider directly: up.sh features-check fails and names each one that does." +
                   " Run up.sh model to point the platform agents' at the gateway; a crew's is pointed there by the server once crews.liteLLM.agentModel is set."}
@@ -92,13 +98,13 @@ export function UsagePage() {
 
       <div className="detail-grid">
         <section className="section" aria-labelledby="byapp-title">
-          <h2 id="byapp-title">By app, this month</h2>
+          <h2 id="byapp-title">Your spend by app, this month</h2>
           <States rpc={byApp} loading={<Skeleton lines={3} label="Loading spend by app" />} errorTitle="Spend by app didn't load">
             {(d) => <Breakdown lines={d.lines} blank="Not tied to an app" />}
           </States>
         </section>
         <section className="section" aria-labelledby="bymodel-title">
-          <h2 id="bymodel-title">By what was used</h2>
+          <h2 id="bymodel-title">Your spend by what was used, this month</h2>
           <States rpc={byModel} loading={<Skeleton lines={3} label="Loading spend by model" />} errorTitle="Spend by model didn't load">
             {(d) => <Breakdown lines={d.lines} />}
           </States>

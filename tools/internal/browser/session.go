@@ -50,6 +50,9 @@ type Config struct {
 	// ArtifactDir, if set, keeps a copy of every screenshot as
 	// <dir>/<sha256>.png so evidence outlives the session.
 	ArtifactDir string
+	// Evidence, if set, stores every screenshot in a bucket so a check
+	// can cite it and the requester can see it on the board.
+	Evidence *Evidence
 }
 
 // Limits.
@@ -629,6 +632,8 @@ type Screenshot struct {
 	PageState
 	Ref       string `json:"ref" jsonschema:"evidence reference: sha256 of the PNG"`
 	Path      string `json:"path,omitempty" jsonschema:"where the server kept a copy, if it keeps artifacts"`
+	Stored    bool   `json:"stored,omitempty" jsonschema:"true when the screenshot is kept as evidence: cite its ref in the check's evidence"`
+	NotStored string `json:"not_stored,omitempty" jsonschema:"why the screenshot could not be kept as evidence; describe what it shows in words instead"`
 	Bytes     int    `json:"bytes"`
 	PNGBase64 string `json:"png_base64"`
 	png       []byte
@@ -655,6 +660,15 @@ func (s *Session) Shot(fullPage bool) (Screenshot, error) {
 			return Screenshot{}, fmt.Errorf("keeping the screenshot: %w", err)
 		}
 		out.Path = p
+	}
+	if e := s.m.cfg.Evidence; e != nil {
+		// A screenshot that could not be kept is still returned: the check
+		// can go on, it just cannot cite it for the board.
+		if err := e.Put(context.Background(), sum[:], png); err != nil {
+			out.NotStored = err.Error()
+		} else {
+			out.Stored = true
+		}
 	}
 	return out, nil
 }

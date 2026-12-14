@@ -139,7 +139,8 @@ describe("Inbox", () => {
     open();
     expect(await screen.findByRole("heading", { name: "Inbox" })).toBeInTheDocument();
     expect(screen.getByText("Every item says who has it, or why it's waiting.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute("href", "/work");
+    // The Inbox shows one crew's items here, so Board opens that crew's board (P5.3).
+    expect(screen.getByRole("link", { name: "Board" })).toHaveAttribute("href", "/board?crew=crew_finance");
     expect(screen.getByRole("link", { name: "New goal" })).toHaveAttribute("href", "/");
     const counts = screen.getByRole("region", { name: "Counts" });
     await waitFor(() => expect(within(counts).getByText("With a bot").nextSibling).toHaveTextContent("4"));

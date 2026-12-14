@@ -33,6 +33,10 @@ var (
 		store.VerifyChecks: wb.VerificationKind_VERIFICATION_KIND_CHECKS, store.VerifyReviewer: wb.VerificationKind_VERIFICATION_KIND_REVIEWER,
 		store.VerifyVerifier: wb.VerificationKind_VERIFICATION_KIND_VERIFIER, store.VerifyNone: wb.VerificationKind_VERIFICATION_KIND_NONE,
 	}
+	deliverableToProto = map[string]wb.DeliverableKind{
+		store.DeliverableApp: wb.DeliverableKind_DELIVERABLE_KIND_APP, store.DeliverableReport: wb.DeliverableKind_DELIVERABLE_KIND_REPORT,
+		store.DeliverableConnector: wb.DeliverableKind_DELIVERABLE_KIND_CONNECTOR, store.DeliverableChange: wb.DeliverableKind_DELIVERABLE_KIND_CHANGE,
+	}
 )
 
 func reverse[K comparable, V comparable](m map[K]V) map[V]K {
@@ -47,6 +51,7 @@ var (
 	goalStatusNames = reverse(goalStatusToProto)
 	assigneeNames   = reverse(assigneeToProto)
 	verifyNames     = reverse(verifyToProto)
+	deliverableName = reverse(deliverableToProto)
 )
 
 // boardPoll is how often WatchBoard looks for changes.
@@ -120,7 +125,8 @@ func specsFromProto(in []*wb.TaskSpec) []ledger.TaskSpec {
 	for _, t := range in {
 		out = append(out, ledger.TaskSpec{Key: t.GetKey(), Title: t.GetTitle(), Instructions: t.GetInstructions(), Phase: t.GetPhase(),
 			AssigneeKind: assigneeNames[t.GetAssigneeKind()], Assignee: t.GetAssignee(), DependsOn: t.GetDependsOn(),
-			VerificationKind: verifyNames[t.GetVerificationKind()], Verifies: t.GetVerifies(), MaxAttempts: int(t.GetMaxAttempts())})
+			VerificationKind: verifyNames[t.GetVerificationKind()], Verifies: t.GetVerifies(), MaxAttempts: int(t.GetMaxAttempts()),
+			Deliverable: deliverableName[t.GetDeliverable()]})
 	}
 	return out
 }
@@ -173,6 +179,12 @@ func (s *Server) CreateGoal(ctx context.Context, req *wb.CreateGoalRequest) (*wb
 			return nil, status.Error(codes.PermissionDenied, "only the crew's members set its goals")
 		}
 	}
+	if id := req.GetSourceWorkItemId(); id != "" {
+		// A goal is planned only from an item the caller can see (P5.3).
+		if _, err := s.visibleWorkItem(ctx, c, id); err != nil {
+			return nil, err
+		}
+	}
 	g, tasks, err := w.CreateGoal(ctx, s.workActor(c), ledger.GoalSpec{Title: req.GetTitle(), Description: req.GetDescription(),
 		CrewID: crewID, AppID: req.GetAppId(), RequesterID: c.ID, SourceWorkItemID: req.GetSourceWorkItemId(),
 		AutoStart: req.GetAutoStart(), BuilderPhases: req.GetBuilderPhases(), Tasks: specsFromProto(req.GetTasks())})
@@ -215,6 +227,19 @@ func (s *Server) ListGoals(ctx context.Context, req *wb.ListGoalsRequest) (*wb.L
 		if f.AppID != "" {
 			if a, err := s.Store.GetApp(ctx, f.AppID); err == nil && a.Linked() && s.usesApp(ctx, c, a) {
 				f.VisibleTo = ""
+			}
+		}
+	}
+	if id := req.GetSourceWorkItemId(); id != "" {
+		// The goals planned from a work item (P5.3), for whoever can see the
+		// item: their own, and those of the crews they belong to.
+		if _, err := s.visibleWorkItem(ctx, c, id); err != nil {
+			return nil, err
+		}
+		f.SourceWorkItemID = id
+		if f.VisibleTo != "" {
+			for crewID := range s.crewRoles(ctx, c) {
+				f.VisibleCrews = append(f.VisibleCrews, crewID)
 			}
 		}
 	}
@@ -449,7 +474,7 @@ func taskOut(t store.WorkTask) *wb.WorkTask {
 		Instructions: t.Instructions, AssigneeKind: assigneeToProto[t.AssigneeKind], Assignee: t.Assignee, SessionId: t.SessionID,
 		A2ATaskId: t.A2ATaskID, Status: taskStatusToProto[t.Status], Report: toStruct(t.Report), VerificationKind: verifyToProto[t.VerificationKind],
 		Verification: v, VerifiesTaskId: t.VerifiesTaskID, DependsOn: t.DependsOn, Attempts: int32(t.Attempts), MaxAttempts: int32(t.MaxAttempts),
-		LastError: t.LastError, CreatedAt: tsp(t.CreatedAt), UpdatedAt: tsp(t.UpdatedAt)}
+		LastError: t.LastError, CreatedAt: tsp(t.CreatedAt), UpdatedAt: tsp(t.UpdatedAt), Deliverable: deliverableToProto[t.Deliverable]}
 	if t.StartedAt != nil {
 		out.StartedAt = tsp(*t.StartedAt)
 	}

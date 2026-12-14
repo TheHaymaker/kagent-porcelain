@@ -46,6 +46,17 @@ const (
 	VerifyNone     = "none"
 )
 
+// Deliverable kinds: what a goal hands the requester (ADR 0021 principle 3).
+const (
+	DeliverableApp       = "app"
+	DeliverableReport    = "report"
+	DeliverableConnector = "connector"
+	DeliverableChange    = "change"
+)
+
+// Deliverables lists every deliverable kind.
+var Deliverables = []string{DeliverableApp, DeliverableReport, DeliverableConnector, DeliverableChange}
+
 // WorkGoal is something a crew or a requester wants done, split into tasks.
 type WorkGoal struct {
 	ID               string
@@ -80,14 +91,17 @@ type WorkTask struct {
 	VerificationKind string
 	Verification     Verification
 	VerifiesTaskID   string
-	Attempts         int
-	MaxAttempts      int
-	LastError        string
-	DependsOn        []string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
-	StartedAt        *time.Time
-	FinishedAt       *time.Time
+	// Deliverable is what this task hands the requester, if it is one of the
+	// goal's deliverables: app, report, connector or change. Empty otherwise.
+	Deliverable string
+	Attempts    int
+	MaxAttempts int
+	LastError   string
+	DependsOn   []string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	StartedAt   *time.Time
+	FinishedAt  *time.Time
 }
 
 // Verification is what independent checks found for a task's current attempt.
@@ -123,14 +137,14 @@ func scanGoal(row pgx.Row) (WorkGoal, error) {
 
 const taskColumns = `id, goal_id, parent_id, position, phase, title, instructions, assignee_kind, assignee, session_id, a2a_task_id,
 	status, report, verification_kind, verification, verifies_task_id, attempts, max_attempts, last_error, created_at, updated_at,
-	started_at, finished_at`
+	started_at, finished_at, deliverable`
 
 func scanTask(row pgx.Row) (WorkTask, error) {
 	var t WorkTask
 	var report, verification []byte
 	err := row.Scan(&t.ID, &t.GoalID, &t.ParentID, &t.Position, &t.Phase, &t.Title, &t.Instructions, &t.AssigneeKind, &t.Assignee,
 		&t.SessionID, &t.A2ATaskID, &t.Status, &report, &t.VerificationKind, &verification, &t.VerifiesTaskID, &t.Attempts,
-		&t.MaxAttempts, &t.LastError, &t.CreatedAt, &t.UpdatedAt, &t.StartedAt, &t.FinishedAt)
+		&t.MaxAttempts, &t.LastError, &t.CreatedAt, &t.UpdatedAt, &t.StartedAt, &t.FinishedAt, &t.Deliverable)
 	if err != nil {
 		return t, mapErr(err)
 	}
@@ -198,10 +212,10 @@ func insertTasks(ctx context.Context, tx pgx.Tx, goalID string, tasks []WorkTask
 		report, _ := json.Marshal(nonNil(t.Report))
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO work_task (id, goal_id, parent_id, position, phase, title, instructions, assignee_kind, assignee, status,
-			  report, verification_kind, verifies_task_id, max_attempts)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+			  report, verification_kind, verifies_task_id, max_attempts, deliverable)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
 			t.ID, goalID, t.ParentID, next+i, t.Phase, t.Title, t.Instructions, t.AssigneeKind, t.Assignee, t.Status,
-			report, t.VerificationKind, t.VerifiesTaskID, t.MaxAttempts); err != nil {
+			report, t.VerificationKind, t.VerifiesTaskID, t.MaxAttempts, t.Deliverable); err != nil {
 			return mapErr(err)
 		}
 	}
@@ -244,14 +258,25 @@ type GoalFilter struct {
 	CrewID    string
 	Status    string
 	VisibleTo string
+	// SourceWorkItemID limits results to goals planned from one work item.
+	SourceWorkItemID string
+	// VisibleCrews widens VisibleTo to the goals of these crews.
+	VisibleCrews []string
 }
 
 // ListGoals lists goals, most recently updated first.
 func (s *Store) ListGoals(ctx context.Context, f GoalFilter, page Page) ([]WorkGoal, error) {
+	crews := f.VisibleCrews
+	if crews == nil {
+		crews = []string{}
+	}
 	rows, err := s.pool.Query(ctx, `SELECT `+goalColumns+` FROM work_goal
 		WHERE ($1 = '' OR app_id = $1) AND ($2 = '' OR crew_id = $2) AND ($3 = '' OR status = $3)
-		  AND ($4 = '' OR requester_id = $4 OR created_by = $4 OR app_id IN (SELECT id FROM app WHERE owner_id = $4))
-		ORDER BY updated_at DESC, id LIMIT $5 OFFSET $6`, f.AppID, f.CrewID, f.Status, f.VisibleTo, page.limit(), page.Offset)
+		  AND ($4 = '' OR requester_id = $4 OR created_by = $4 OR app_id IN (SELECT id FROM app WHERE owner_id = $4)
+		       OR (crew_id <> '' AND crew_id = ANY($8)))
+		  AND ($7 = '' OR source_work_item_id = $7)
+		ORDER BY updated_at DESC, id LIMIT $5 OFFSET $6`, f.AppID, f.CrewID, f.Status, f.VisibleTo, page.limit(), page.Offset,
+		f.SourceWorkItemID, crews)
 	if err != nil {
 		return nil, err
 	}

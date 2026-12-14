@@ -7,7 +7,7 @@
 #
 # The server keeps an embedded copy in server/internal/autocreate/defaults;
 # its tests fail when the two differ. Bump version with every change.
-version: 4
+version: 5
 
 # The engineers' shared Platform crew, owned by the platform engineers'
 # directory groups (authorization.platformGroups).
@@ -38,14 +38,13 @@ platform:
 # person's ID. A bot added here later reaches existing "My work" crews at
 # their owner's next sign-in, paused for them to turn on; bots they have,
 # edited or retired are left as they are. Sharing a bot between makers is
-# the bot library's job (P1.26). The Designer and the App builder join when
-# they exist as bot templates (P2.16).
+# the bot library's job (P1.26). Its bots are the Maker workspace preset's
+# (templates, below), so a platform engineer can also apply that preset to
+# a crew that exists.
 myWork:
   name: My work
   description: Your own crew. Its Concierge turns what you want into a goal you start; its Analyst answers questions from data.
-  bots:
-    - name: concierge
-    - name: analyst
+  preset: maker
 
 # Crew templates (and presets) a platform engineer starts a team's crew
 # from, in one step on the New crew form, or applies to a crew that exists.
@@ -72,7 +71,7 @@ templates:
   # draft for the bots that change code and suggest for the Docs writer.
   - name: factory
     title: Software factory
-    description: Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer reports.
+    description: Issues to merge requests. Triage takes the linked project's issues and hands them on; the Implementer drafts the change; the MR reviewer and CI watcher look after the merge request; the Docs writer suggests docs; the Dependency maintainer drafts dependency updates on the linked project.
     defaultBot: triage
     bots:
       - name: triage
@@ -83,8 +82,20 @@ templates:
       - name: mr-reviewer
       - name: ci-watcher
         autonomy: draft
-      # Made report-only, as everywhere Workbench creates it.
+      # The crew's own maintainer (P1.22): draft, on the repositories
+      # linked to the crew. Everywhere else the maintainer is report-only.
       - name: dependency-maintainer
-        autonomy: suggest
+        autonomy: draft
+        linkedRepos: true
       - name: oncall-investigator
         ifAlertSource: true
+  # The Maker workspace preset (P5.6): what every signed-in person's "My
+  # work" crew gets (myWork, above). Both bots suggest and change no code.
+  # The Designer and the App builder join when they exist as bot templates
+  # (P2.16).
+  - name: maker
+    title: Maker workspace
+    description: A maker's own workspace. The Concierge turns what you want into a goal you start; the Analyst answers questions from data with read-only queries.
+    bots:
+      - name: concierge
+      - name: analyst
