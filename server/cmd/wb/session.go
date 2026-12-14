@@ -197,6 +197,7 @@ func (a *app) login(ctx context.Context, args []string) error {
 	clientSecret := fs.String("client-secret", "", "client secret, only for issuers that demand one of installed apps (Google)")
 	scopes := fs.String("scopes", "", `space-separated scopes (default "openid email profile"; Entra also needs offline_access)`)
 	agent := fs.String("agent", "", "default agent for wb chat, namespace/name")
+	crew := fs.String("crew", "", "the crew to work in by default, by its handle (one of yours)")
 	useAccess := fs.Bool("use-access-token", false, "send the access token instead of the ID token")
 	if _, err := parse(fs, args); err != nil {
 		return err
@@ -267,7 +268,41 @@ func (a *app) login(ctx context.Context, args []string) error {
 		return fmt.Errorf("signed in with %s, but Workbench refused the token: %s", s.Issuer, describe(err))
 	}
 	fmt.Fprintf(a.stdout, "Signed in to %s as %s.\n", s.Server, personLabel(me.GetPerson()))
+	if *crew == "" {
+		return nil
+	}
+	// The crew is checked against the person's own, so a typo is caught
+	// here and not by the first command that needs it.
+	found, err := a.myCrew(ctx, c, *crew)
+	if err != nil {
+		return fmt.Errorf("signed in, but the default crew was not set: %w", err)
+	}
+	s.Crew = found.GetSlug()
+	if err := writeJSON(a.dir, settingsFile, s); err != nil {
+		return err
+	}
+	fmt.Fprintf(a.stdout, "Working in crew %s (%s) by default.\n", found.GetSlug(), found.GetName())
 	return nil
+}
+
+// myCrew finds one of the caller's crews by its handle or ID.
+func (a *app) myCrew(ctx context.Context, c *conn, ref string) (*workbenchv1.Crew, error) {
+	resp, err := workbenchv1.NewCrewServiceClient(c).ListCrews(ctx, &workbenchv1.ListCrewsRequest{Mine: true,
+		Page: &workbenchv1.PageRequest{PageSize: 200}})
+	if err != nil {
+		return nil, errors.New(describe(err))
+	}
+	var mine []string
+	for _, cr := range resp.GetCrews() {
+		if strings.EqualFold(cr.GetSlug(), ref) || cr.GetId() == ref {
+			return cr, nil
+		}
+		mine = append(mine, cr.GetSlug())
+	}
+	if len(mine) == 0 {
+		return nil, fmt.Errorf("you are in no crew called %q, and in no crews yet", ref)
+	}
+	return nil, fmt.Errorf("you are in no crew called %q; your crews: %s", ref, strings.Join(sorted(mine), ", "))
 }
 
 func (a *app) logout(_ context.Context, args []string) error {
