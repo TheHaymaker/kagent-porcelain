@@ -54,6 +54,8 @@ const (
 	AuditDeleted     = "workflow.deleted"
 	AuditRunStarted  = "workflow.run_started"
 	AuditSignedOff   = "workflow.step_signed_off"
+	AuditStepStopped = "workflow.step_stopped"
+	AuditStepRetried = "workflow.step_retried"
 )
 
 // ToolPublish is the call an approval of a workflow shows.
@@ -85,6 +87,8 @@ type Routing interface {
 type Goals interface {
 	CreateGoal(ctx context.Context, a ledger.Actor, spec ledger.GoalSpec) (store.WorkGoal, []store.WorkTask, error)
 	RecordVerification(ctx context.Context, a ledger.Actor, taskID string, check store.Check) (store.WorkTask, error)
+	CancelTask(ctx context.Context, a ledger.Actor, taskID, reason string) (store.WorkTask, error)
+	RetryTask(ctx context.Context, a ledger.Actor, taskID string) (store.WorkTask, error)
 }
 
 // Service is the workflow component.

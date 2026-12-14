@@ -405,7 +405,7 @@ export function WorkflowEditorPage() {
       {dryRun && <DryRunPanel crewId={saved.crewId} graph={graph} onTrace={setHighlight} />}
 
       <p className="muted small">
-        <Link to={`/crews/${crewId}/workflows`}>All of the crew's workflows</Link>
+        <Link to={`/crews/${crewId}/workflows`}>All of the crew's workflows</Link> · <Link to={`/crews/${crewId}/workflows/${saved.id}/runs`}>Runs of this workflow</Link>
       </p>
 
       <ConfirmDialog

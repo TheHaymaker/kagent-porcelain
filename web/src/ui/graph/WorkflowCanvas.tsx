@@ -38,6 +38,8 @@ export interface CanvasNodeState {
   /** A few words: "Running", "Waiting for Dana". */
   label: string;
   tone: "neutral" | "info" | "success" | "warning" | "danger";
+  /** A second fact beside the label, such as what the step has spent. */
+  detail?: string;
 }
 
 export interface WorkflowCanvasProps {
@@ -136,7 +138,12 @@ const WorkflowNodeView = memo(function WorkflowNodeView({ data }: NodeProps<Canv
           {data.problems.length}
         </span>
       )}
-      {data.state && <span className={`wf-node-state badge badge-${data.state.tone}`}>{data.state.label}</span>}
+      {data.state && (
+        <span className={`wf-node-state badge badge-${data.state.tone}`}>
+          {data.state.label}
+          {data.state.detail ? ` · ${data.state.detail}` : ""}
+        </span>
+      )}
       {sendsOut && (
         <Handle
           type="source"
@@ -201,7 +208,7 @@ export function WorkflowCanvas({
       graph.nodes.map((n) => {
         const problems = placed.nodes.get(n.id) ?? [];
         const state = nodeStates?.get(n.id);
-        const said = [kindLabel(n.kind), nodeName(n), state?.label, problems.length ? `${problems.length} ${problems.length === 1 ? "problem" : "problems"}` : ""];
+        const said = [kindLabel(n.kind), nodeName(n), state?.label, state?.detail, problems.length ? `${problems.length} ${problems.length === 1 ? "problem" : "problems"}` : ""];
         return {
           id: n.id,
           type: "workflow",
@@ -319,7 +326,8 @@ export function WorkflowCanvas({
           onInit={(instance) => {
             flow.current = instance;
             // A long workflow opens readable rather than whole, and then on where it starts.
-            void instance.fitView(FIT).then(() => {
+            // A run is looked at, not drawn on, so it shows the whole graph.
+            void instance.fitView(readOnly ? { maxZoom: 1, minZoom: 0.6, padding: 0.05 } : FIT).then(() => {
               const nodes = instance.getNodes();
               if (nodes.length === 0) return;
               const { x, y, zoom } = instance.getViewport();

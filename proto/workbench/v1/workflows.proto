@@ -41,6 +41,13 @@ service WorkflowService {
   // SignOffWorkflowStep answers a person approval in a run: approve lets
   // the run go on, refusing sends the step back to its bot with the note.
   rpc SignOffWorkflowStep(SignOffWorkflowStepRequest) returns (SignOffWorkflowStepResponse);
+  // StopWorkflowStep cancels a step of a run that has not finished (the
+  // ledger's cancel): its session stops and the steps after it do not
+  // start. For the person the run is for and the crew's maintainers.
+  rpc StopWorkflowStep(StopWorkflowStepRequest) returns (StopWorkflowStepResponse);
+  // RetryWorkflowStep starts a failed or stopped step again (the ledger's
+  // retry). For the same people.
+  rpc RetryWorkflowStep(RetryWorkflowStepRequest) returns (RetryWorkflowStepResponse);
 }
 
 enum WorkflowStatus {
@@ -116,6 +123,12 @@ message WorkflowRunNode {
   bool awaiting_person = 5;
   // The node is only run on request and is not part of this run.
   bool on_request = 6;
+  // What the node's step has spent so far over all its attempts, in
+  // millionths of a dollar. Set on the bot node whose task it is.
+  int64 spend_micros = 7;
+  // The reader may stop this step now, or retry it now.
+  bool can_stop = 8;
+  bool can_retry = 9;
 }
 
 message WorkflowRun {
@@ -130,6 +143,20 @@ message WorkflowRun {
   // The manifest the run was made from.
   google.protobuf.Struct manifest = 8;
   google.protobuf.Timestamp created_at = 9;
+  // What the whole run has spent so far, in millionths of a dollar.
+  int64 spend_micros = 10;
+  // The incoming work the run is for; unset for a scheduled or manual run.
+  WorkflowRunItem item = 11;
+}
+
+// WorkflowRunItem is the issue, merge request, ticket or alert a run is
+// working on.
+message WorkflowRunItem {
+  string id = 1;
+  string source = 2;
+  string title = 3;
+  // Its page at the source, when it has one.
+  string url = 4;
 }
 
 message ListWorkflowsRequest {
@@ -222,5 +249,26 @@ message SignOffWorkflowStepRequest {
 }
 
 message SignOffWorkflowStepResponse {
+  WorkflowRun run = 1;
+}
+
+message StopWorkflowStepRequest {
+  string goal_id = 1;
+  // A bot node of the run.
+  string node_id = 2;
+  string reason = 3;
+}
+
+message StopWorkflowStepResponse {
+  WorkflowRun run = 1;
+}
+
+message RetryWorkflowStepRequest {
+  string goal_id = 1;
+  // A bot node of the run.
+  string node_id = 2;
+}
+
+message RetryWorkflowStepResponse {
   WorkflowRun run = 1;
 }

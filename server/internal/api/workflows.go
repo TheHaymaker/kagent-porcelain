@@ -107,7 +107,26 @@ func (s *Server) workflowRun(ctx context.Context, r workflow.Run) *wb.WorkflowRu
 			node.TaskId, node.CarrierNodeId = r.Nodes.Tasks[botNode], botNode
 			node.AwaitingPerson = status[node.TaskId] == store.TaskAwaitingVerification
 		}
+		// Spend and the actions belong to the bot node whose task it is.
+		if node.TaskId != "" && node.CarrierNodeId == "" {
+			node.SpendMicros = r.Spend[node.TaskId]
+			switch status[node.TaskId] {
+			case store.TaskPending, store.TaskReady, store.TaskRunning, store.TaskAwaitingVerification:
+				node.CanStop = r.MayControl
+			case store.TaskFailed, store.TaskCancelled:
+				node.CanRetry = r.MayControl
+			}
+		}
 		out.Nodes = append(out.Nodes, node)
+	}
+	for _, micros := range r.Spend {
+		out.SpendMicros += micros
+	}
+	if r.Item != nil {
+		out.Item = &wb.WorkflowRunItem{Id: r.Item.ID, Source: r.Item.Source, Title: r.Item.Title}
+		if len(r.Item.Links) > 0 {
+			out.Item.Url = r.Item.Links[0]
+		}
 	}
 	return out
 }
@@ -291,4 +310,38 @@ func (s *Server) SignOffWorkflowStep(ctx context.Context, req *wb.SignOffWorkflo
 		return nil, workflowStatus(err)
 	}
 	return &wb.SignOffWorkflowStepResponse{Run: s.workflowRun(ctx, r)}, nil
+}
+
+// StopWorkflowStep implements WorkflowService.
+func (s *Server) StopWorkflowStep(ctx context.Context, req *wb.StopWorkflowStepRequest) (*wb.StopWorkflowStepResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	svc, err := s.workflows()
+	if err != nil {
+		return nil, err
+	}
+	r, err := svc.Stop(ctx, c, req.GetGoalId(), req.GetNodeId(), req.GetReason())
+	if err != nil {
+		return nil, workflowStatus(err)
+	}
+	return &wb.StopWorkflowStepResponse{Run: s.workflowRun(ctx, r)}, nil
+}
+
+// RetryWorkflowStep implements WorkflowService.
+func (s *Server) RetryWorkflowStep(ctx context.Context, req *wb.RetryWorkflowStepRequest) (*wb.RetryWorkflowStepResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	svc, err := s.workflows()
+	if err != nil {
+		return nil, err
+	}
+	r, err := svc.Retry(ctx, c, req.GetGoalId(), req.GetNodeId())
+	if err != nil {
+		return nil, workflowStatus(err)
+	}
+	return &wb.RetryWorkflowStepResponse{Run: s.workflowRun(ctx, r)}, nil
 }
