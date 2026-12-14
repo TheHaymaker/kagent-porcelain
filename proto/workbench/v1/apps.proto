@@ -51,6 +51,14 @@ service AppService {
   // built may ask; the maker keeps the app. Asking the same crew again
   // fails while the first ask is still waiting.
   rpc RequestEngineerHelp(RequestEngineerHelpRequest) returns (RequestEngineerHelpResponse);
+
+  // GetPreviewLink returns a short-lived address that shows the app's test
+  // version inside Workbench (requirement 32): the preview proxy's own
+  // origin, with a ticket only the caller's browser should use, once, in the
+  // next minute. For whoever may use the app: its owner, a linked app's
+  // crew, and platform engineers. Fails with FAILED_PRECONDITION when this
+  // Workbench has no preview proxy or the app has no test version.
+  rpc GetPreviewLink(GetPreviewLinkRequest) returns (GetPreviewLinkResponse);
 }
 
 // Where an app came from.
@@ -313,4 +321,16 @@ message RequestEngineerHelpRequest {
 
 message RequestEngineerHelpResponse {
   AppHandoff handoff = 1;
+}
+
+message GetPreviewLinkRequest {
+  string app_id = 1;
+}
+
+message GetPreviewLinkResponse {
+  // The address to frame. It is on the preview proxy's origin, never
+  // Workbench's.
+  string url = 1;
+  // When the ticket in the address stops working.
+  google.protobuf.Timestamp expires_at = 2;
 }

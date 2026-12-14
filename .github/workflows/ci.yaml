@@ -218,7 +218,10 @@ jobs:
                                "backendConfig": {"securityPolicy": "workbench-allowlist"}},
                        "waker": {"enabled": True, "image": "waker:ci"}},
                "ingest": {"enabled": True, "image": "workbench-ingest:ci", "gke": {"securityPolicy": "workbench-ingest"}},
-               "crews": {"rbac": True}, "messaging": {"enabled": True}}
+               "crews": {"rbac": True}, "messaging": {"enabled": True},
+               "preview": {"enabled": True, "host": "preview.workbench.example.com"}}
+          v["web"]["host"] = "workbench.example.com"
+          v["config"]["preview"] = {"origin": "https://preview.workbench.example.com"}
           yaml.safe_dump(v, open("/tmp/all.yaml", "w"))
           PY
           helm lint deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml
@@ -228,8 +231,19 @@ jobs:
           import yaml
           docs = [d for d in yaml.safe_load_all(open("/tmp/all-out.yaml")) if d]
           ing = [d for d in docs if d["kind"] == "Ingress"][0]
-          paths = {p["path"]: p["backend"]["service"]["name"] for r in ing["spec"]["rules"] for p in r["http"]["paths"]}
+          main = [r for r in ing["spec"]["rules"] if r["host"] == "workbench.example.com"]
+          paths = {p["path"]: p["backend"]["service"]["name"] for r in main for p in r["http"]["paths"]}
           assert paths == {"/hooks/ingest/": "workbench-ingest", "/": "workbench-web"}, paths
+          # The preview host (requirement 32) reaches only the web app's
+          # nginx, has a certificate of its own, and the web app frames it.
+          preview = [r for r in ing["spec"]["rules"] if r["host"] == "preview.workbench.example.com"]
+          assert [p["backend"]["service"]["name"] for r in preview for p in r["http"]["paths"]] == ["workbench-web"], preview
+          assert ing["metadata"]["annotations"]["networking.gke.io/managed-certificates"] == "workbench-web,workbench-preview"
+          certs = {d["metadata"]["name"]: d["spec"]["domains"] for d in docs if d["kind"] == "ManagedCertificate"}
+          assert certs == {"workbench-web": ["workbench.example.com"], "workbench-preview": ["preview.workbench.example.com"]}, certs
+          import json
+          cfg = [d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "workbench-web-config"][0]
+          assert json.loads(cfg["data"]["config.json"])["previewOrigin"] == "https://preview.workbench.example.com"
           PY
       - name: Kustomizations render
         run: |

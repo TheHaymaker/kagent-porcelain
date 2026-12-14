@@ -56,6 +56,12 @@ type Config struct {
 	// the requester would. It is the only service account browser access is
 	// ever given to.
 	VerifierServiceAccount string
+	// PreviewProxyServiceAccount, with IAP on, is the email of the Google
+	// service account Workbench's preview proxy fetches test versions as
+	// (the Workbench server's). Every deploy lets it through IAP to that
+	// one test version, so the app can be shown inside Workbench. It holds
+	// no project-wide IAP role: test versions are all it is let into.
+	PreviewProxyServiceAccount string
 	// RunBaseURL, LoggingBaseURL and IAPBaseURL default to the Google endpoints.
 	RunBaseURL     string
 	LoggingBaseURL string
@@ -88,6 +94,9 @@ func (c *Config) Validate() error {
 	}
 	if c.VerifierServiceAccount != "" && !saEmailRe.MatchString(c.VerifierServiceAccount) {
 		return fmt.Errorf("cloudrun: verifier service account must be a service account email, got %q", c.VerifierServiceAccount)
+	}
+	if c.PreviewProxyServiceAccount != "" && !saEmailRe.MatchString(c.PreviewProxyServiceAccount) {
+		return fmt.Errorf("cloudrun: preview proxy service account must be a service account email, got %q", c.PreviewProxyServiceAccount)
 	}
 	if c.MaxInstances <= 0 {
 		c.MaxInstances = 2

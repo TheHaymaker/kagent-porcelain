@@ -1,0 +1,41 @@
+{{- if .Values.preview.enabled }}
+# The preview proxy's listener (requirement 32): apps' test versions, served
+# on an origin of their own so Workbench can frame them. Only the web app's
+# nginx reaches it, for requests to the preview host; there is no Ingress
+# backend of its own.
+apiVersion: v1
+kind: Service
+metadata:
+  name: workbench-preview
+  labels:
+    app.kubernetes.io/name: workbench-preview
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kagent
+    app.kubernetes.io/instance: {{ .Values.kagent.release }}
+    app.kubernetes.io/component: controller
+  ports:
+    - name: preview
+      port: {{ .Values.preview.port }}
+      targetPort: {{ .Values.preview.port }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workbench-preview
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kagent
+      app.kubernetes.io/instance: {{ .Values.kagent.release }}
+      app.kubernetes.io/component: controller
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: workbench-web
+      ports:
+        - port: {{ .Values.preview.port }}
+{{- end }}
