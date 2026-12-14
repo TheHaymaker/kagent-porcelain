@@ -263,6 +263,47 @@
         "emptyText": { "type": "string", "maxLength": 200 }
       },
       "required": ["kind", "labels", "series"]
+    },
+    "ReportCard": {
+      "description": "A report the Analyst ran: a bar or line chart of one to six series over shared labels, with the place the figures were read from and two buttons the client draws, Send every Monday (action send_every_monday) and Make it a dashboard (action make_dashboard). The same figures are one click away as a table. Only the Analyst's read-only reports use it.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "source": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "question": { "type": "string", "maxLength": 500 },
+        "kind": { "enum": ["bar", "line"] },
+        "labels": {
+          "oneOf": [
+            { "type": "array", "maxItems": 120, "items": { "type": "string" } },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "series": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+                  "values": {
+                    "oneOf": [
+                      { "type": "array", "maxItems": 120, "items": { "type": "number" } },
+                      { "$ref": "#/$defs/Binding" }
+                    ]
+                  }
+                },
+                "required": ["name", "values"],
+                "additionalProperties": false
+              }
+            },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "format": { "$ref": "#/$defs/NumberFormat" },
+        "emptyText": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["title", "source", "kind", "labels", "series"]
     }
   }
 }

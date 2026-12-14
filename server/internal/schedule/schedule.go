@@ -60,6 +60,11 @@ type Service struct {
 	Kagent Client
 	Bots   BotFinder
 	Audit  audit.Recorder
+	// Reports, when set, turns on scheduled reports (reports.go).
+	Reports ReportStore
+	// ReportAgent (namespace/name) runs scheduled reports; empty takes the
+	// agent each report names.
+	ReportAgent string
 }
 
 func invalid(f string, a ...any) error { return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(f, a...)) }
@@ -131,6 +136,18 @@ func (s *Service) load(ctx context.Context, p Person, id string) (kagent.Schedul
 	return sch, nil
 }
 
+// reportFor says whether a scheduled run sends a report, and which.
+func (s *Service) reportFor(ctx context.Context, id string) (store.ReportSchedule, bool, error) {
+	if s.Reports == nil {
+		return store.ReportSchedule{}, false, nil
+	}
+	r, err := s.Reports.ReportForSchedule(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return r, false, nil
+	}
+	return r, err == nil, err
+}
+
 // Update is a change to a schedule; only the fields in the mask change.
 type Update struct {
 	Name     string
@@ -151,9 +168,16 @@ func (s *Service) Update(ctx context.Context, p Person, id string, mask []string
 	if err != nil {
 		return sch, err
 	}
+	report, isReport, err := s.reportFor(ctx, id)
+	if err != nil {
+		return sch, err
+	}
 	before := sch.Config
 	c := sch.Config
 	for _, f := range mask {
+		if f == "prompt" && isReport {
+			return sch, invalid("%q is a scheduled report: its query is saved with it, so ask for the report again to change what it shows", report.Title)
+		}
 		switch f {
 		case "name":
 			c.Name = strings.TrimSpace(u.Name)
@@ -193,6 +217,11 @@ func (s *Service) Update(ctx context.Context, p Person, id string, mask []string
 		updated = sch
 		updated.Config = c
 	}
+	if isReport {
+		if err := s.Reports.SetReportScheduleTiming(ctx, id, c.Name, c.Cron, c.TimeZone); err != nil {
+			return updated, err
+		}
+	}
 	typ, summary := EventUpdated, fmt.Sprintf("Changed schedule %q: %s", c.Name, strings.Join(changed, ", "))
 	if len(changed) == 1 && changed[0] == "paused" {
 		typ, summary = EventResumed, fmt.Sprintf("Resumed schedule %q", c.Name)
@@ -214,6 +243,11 @@ func (s *Service) Delete(ctx context.Context, p Person, id string) error {
 	}
 	if err := s.Kagent.DeleteSchedule(ctx, p.ID, id); err != nil {
 		return err
+	}
+	if s.Reports != nil {
+		if err := s.Reports.DeleteReportForSchedule(ctx, id); err != nil {
+			return err
+		}
 	}
 	s.record(ctx, p, EventDeleted, fmt.Sprintf("Deleted schedule %q", sch.Config.Name), sch, nil)
 	return nil

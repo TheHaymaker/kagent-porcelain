@@ -7,11 +7,15 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
-import { LessonSchema, LessonScope, LessonService, LessonStatus, type Lesson } from "@/gen/workbench/v1/lessons_pb";
+import { ConventionSchema, LessonSchema, LessonScope, LessonService, LessonStatus, type Lesson } from "@/gen/workbench/v1/lessons_pb";
 import { Role as WbRole } from "@/gen/workbench/v1/identity_pb";
 import { normaliseRepository, whyNotEditable, type LessonViewer } from "@/lessons/logic";
 import { crewState, isPlatform, myCrewIds, PRIYA } from "./crews";
 import { DANA, ME, now, SAM, type World } from "./world";
+
+/** Sample "applied in N merge requests" counts and source merge requests for crew conventions. */
+const APPLIED: Record<string, number> = { les_checks: 11 };
+const SOURCE_MR: Record<string, string> = { les_checks: "finance/ledger!17", les_sort: "finance/ledger!20" };
 
 /** Sessions a lesson must recur in to be a promotion candidate. */
 export const PROMOTE_THRESHOLD = 3;
@@ -95,6 +99,16 @@ function seed(world: World, state: Map<string, Lesson>): void {
     "les_schema",
     { text: "Never change the billing export's schema; open a Jira ticket for Data Platform instead.", scope: LessonScope.CREW, scopeId: "crew_finance", correctedBy: PRIYA.id, recurrenceCount: 5, promotionRef: "lib_billing_guard" },
     day * 14,
+  );
+  add(
+    "les_checks",
+    { text: "Run build_run_checks before marking any draft merge request ready.", scope: LessonScope.CREW, scopeId: "crew_finance", authorId: "agent:crew-finance/verifier", correctedBy: "", activatedBy: DANA.id, conventionAt: ago(day * 8), conventionBy: DANA.id },
+    day * 10,
+  );
+  add(
+    "les_sort",
+    { text: "Keep sort order case-insensitive and preserve tie-breakers in tests.", scope: LessonScope.CREW, scopeId: "crew_finance", status: LessonStatus.PROPOSED, authorId: "agent:crew-finance/mr-reviewer", correctedBy: "" },
+    60 * 3,
   );
   add("les_page", { text: "Page the payments on-call through incident.io for P1 alerts, not a Teams message.", scope: LessonScope.CREW, scopeId: "crew_payments", correctedBy: DANA.id, recurrenceCount: 2 }, day * 6);
   add(
@@ -228,6 +242,39 @@ export function serveLessons(router: ConnectRouter, world: World): void {
       state().set(copy.id, copy);
       world.recordAudit("lesson.exported", `Shared a lesson with a crew: ${src.text.slice(0, 60)}`);
       return { lesson: copy };
+    },
+    async listCrewConventions(request) {
+      if (!isPlatform(world) && !myCrewIds(world).includes(request.crewId)) throw new ConnectError("Only the crew's members see its conventions.", Code.PermissionDenied);
+      const crew = crewState(world).crews.get(request.crewId);
+      const live = [...state().values()].filter((l) => l.scope === LessonScope.CREW && l.scopeId === request.crewId && l.status !== LessonStatus.RETIRED);
+      const convention = (l: Lesson) =>
+        create(ConventionSchema, {
+          lesson: l,
+          appliedMergeRequestCount: APPLIED[l.id] ?? 0,
+          sourceMergeRequest: SOURCE_MR[l.id] ?? "",
+          sourceMergeRequestUrl: SOURCE_MR[l.id] ? `https://gitlab.example.com/${SOURCE_MR[l.id]!.replace("!", "/-/merge_requests/")}` : "",
+        });
+      const active = live.filter((l) => l.conventionAt && l.status === LessonStatus.ACTIVE);
+      return {
+        skillName: `${crew?.slug ?? "crew"}-conventions`,
+        libraryEntryId: "",
+        active: active.sort((a, b) => Number(b.conventionAt!.seconds - a.conventionAt!.seconds)).map(convention),
+        suggested: live.filter((l) => !l.conventionAt && !l.mergedIntoId).map(convention),
+      };
+    },
+    async promoteLessonToConventions(request) {
+      const l = get(world, request.id);
+      if (l.scope !== LessonScope.CREW) throw new ConnectError("Only a crew's lessons become its conventions; share this one with a crew first.", Code.InvalidArgument);
+      denyUnlessEditable(world, l);
+      if (l.status === LessonStatus.RETIRED) throw new ConnectError("This lesson is retired; put it back into use first.", Code.FailedPrecondition);
+      if (l.conventionAt) return { lesson: l, promoted: false };
+      l.status = LessonStatus.ACTIVE;
+      l.activatedBy ||= world.me.id;
+      l.conventionAt = now();
+      l.conventionBy = world.me.id;
+      l.updatedAt = now();
+      world.recordAudit("lesson.convention_promoted", `Promoted to crew conventions: ${l.text.slice(0, 60)}`);
+      return { lesson: l, promoted: true };
     },
     async listPromotionCandidates() {
       const lessons = [...state().values()].filter(

@@ -254,6 +254,8 @@ func (d *drawer) component(id string, depth int) []any {
 		return d.table(c)
 	case "Chart":
 		return d.chart(c)
+	case "ReportCard":
+		return d.reportCard(c)
 	}
 	return d.fallback(c, depth)
 }
@@ -595,6 +597,16 @@ func (d *drawer) table(c obj) []any {
 	}
 	empty, _ := c["emptyText"].(string)
 	return grid(d.s.String(c["title"]), header, rows, empty)
+}
+
+// reportCard draws a ReportCard as its figures and where they were read
+// from. Sending it weekly or making it a dashboard is asked for in words.
+func (d *drawer) reportCard(c obj) []any {
+	items := d.chart(c)
+	if src, _ := c["source"].(string); src != "" {
+		items = append(items, textBlock("Read-only query of "+src, "isSubtle", true, "size", "Small"))
+	}
+	return items
 }
 
 // chart draws a Chart's figures as a table (one row per label, one column

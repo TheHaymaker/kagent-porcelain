@@ -95,6 +95,9 @@ describe("the Made screen (P2.12)", () => {
   it("filters by type with counts on the pills", async () => {
     const world = useMockWorld();
     world.apps.set(LINKED.id, LINKED);
+    // This test is about apps and the empty Reports pill; the seeded scheduled
+    // report (P3.9) would add one to All and Reports.
+    world.reportSchedules = [];
     renderMockPage(<AppsPage />, "/made", "/made");
     await screen.findByRole("table", { name: "Made" });
 

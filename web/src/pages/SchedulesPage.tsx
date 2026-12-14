@@ -1,19 +1,23 @@
 import { useState } from "react";
-import { CalendarClock, Pause, Play, Plus, Trash2, Zap } from "lucide-react";
+import { CalendarClock, Pause, Play, Plus, Search, Trash2, Zap } from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
-import { useRpc } from "@/api/useRpc";
+import { useRpc, type RpcState } from "@/api/useRpc";
+import { useMyId } from "@/auth/AuthContext";
 import { agentRef, config } from "@/config";
-import type { ScheduledRun } from "@/gen/kagent/api/v1/scheduled_runs_pb";
 import type { Bot } from "@/gen/workbench/v1/bots_pb";
-import { fullTime, newRequestId } from "@/lib/format";
+import { fullTime, newRequestId, relativeTime } from "@/lib/format";
+import { executionOutcome, filterJobs, handovers, JOB_FILTERS, JOB_KIND_LABEL, jobCounts, jobName, jobRunner, jobState, toJobs, writesHandovers, type Job, type JobFilter } from "@/schedules/logic";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
+import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { Dialog } from "@/ui/Dialog";
+import { Expandable } from "@/ui/Expandable";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
+import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
+import { EmptyState, ErrorBanner, ErrorState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 
 const FREQUENCIES = [
@@ -58,50 +62,110 @@ export function SchedulesPage() {
   const runs = useRpc(async (signal) => (await api.schedules.listScheduledRuns({}, { signal })).scheduledRuns, []);
   // A bot's schedules are mirrored here (ADR 0010) and changed on the bot.
   const bots = useRpc(async (signal) => (await api.bots.listBots({ page: { pageSize: 200 } }, { signal })).bots, []);
-  const ownerOf = (runId: string) => bots.data?.find((b) => b.spec?.schedules.some((s) => s.scheduledRunId === runId));
+  // Scheduled reports (P3.2) are saved queries behind some of the runs.
+  const reports = useRpc(async (signal) => (await api.scheduleChanges.listReportSchedules({}, { signal })).reportSchedules, []);
   const [open, setOpen] = useState(false);
+  const [filter, setFilter] = useState<JobFilter>("all");
+  const [query, setQuery] = useState("");
+  const reload = () => {
+    runs.reload();
+    reports.reload();
+  };
   return (
     <div className="page">
       <PageHeader
-        title="Schedules"
-        description="Ask the builder to do something regularly — a weekly report, a monthly clean-up."
+        title="Schedules & on-call"
+        description="Reports and bot runs that happen on a rhythm, and the On-call investigator's shift handovers."
         actions={
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>
             New schedule
           </Button>
         }
       />
-      <States
-        rpc={runs}
-        loading={<Skeleton shape="cards" count={3} label="Loading schedules" />}
-        errorTitle="Schedules didn't load"
-        isEmpty={(items) => items.length === 0}
-        empty={
-          <EmptyState icon={<CalendarClock size={22} />} title="No schedules yet">
-            Create one to have the builder run a request for you on a regular rhythm.
-          </EmptyState>
-        }
-      >
-        {(items) => (
-          <ul className="stack">
-            {items.map((run) => (
-              <li key={run.id}>
-                <ScheduleRow run={run} bot={ownerOf(run.id)} onChange={runs.reload} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </States>
-      <CreateSchedule open={open} onClose={() => setOpen(false)} onCreated={runs.reload} />
+      <section aria-labelledby="recurring-jobs">
+        <h2 id="recurring-jobs">Recurring jobs</h2>
+        <States
+          rpc={runs}
+          loading={<Skeleton shape="cards" count={3} label="Loading schedules" />}
+          errorTitle="Schedules didn't load"
+          isEmpty={(items) => items.length === 0}
+          empty={
+            <EmptyState icon={<CalendarClock size={22} />} title="No schedules yet">
+              Ask the Concierge for a report “every Monday”, or set a bot to run weekly from its page. Recurring jobs show here with their next run.
+            </EmptyState>
+          }
+        >
+          {(items) => {
+            const jobs = toJobs(items, reports.data ?? [], bots.data ?? []);
+            const counts = jobCounts(jobs);
+            const shown = filterJobs(jobs, filter, query);
+            return (
+              <>
+                <div className="toolbar">
+                  <FilterPills label="Kind of job" options={JOB_FILTERS.map((f) => ({ ...f, count: counts[f.id] }))} value={filter} onChange={setFilter} />
+                  <div className="search">
+                    <Search size={16} aria-hidden />
+                    <label htmlFor="job-search" className="sr-only">
+                      Search recurring jobs
+                    </label>
+                    <input id="job-search" className="input" type="search" placeholder="Search recurring jobs" value={query} onChange={(e) => setQuery(e.target.value)} />
+                  </div>
+                </div>
+                {shown.length === 0 ? (
+                  <EmptyState
+                    title="No jobs match"
+                    action={
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setFilter("all");
+                          setQuery("");
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    }
+                  >
+                    Try another word or filter.
+                  </EmptyState>
+                ) : (
+                  <ul className="stack schedule-list">
+                    {shown.map((job) => (
+                      <li key={job.run.id}>
+                        <JobRow job={job} onChange={reload} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            );
+          }}
+        </States>
+      </section>
+      <Handovers bots={bots} />
+      <CreateSchedule open={open} onClose={() => setOpen(false)} onCreated={reload} />
     </div>
   );
 }
 
-function ScheduleRow({ run, bot, onChange }: { run: ScheduledRun; bot?: Bot; onChange: () => void }) {
+function JobRow({ job, onChange }: { job: Job; onChange: () => void }) {
+  const { run, bot, report } = job;
   const [busy, setBusy] = useState<string>();
+  const [expanded, setExpanded] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const toast = useToast();
   const navigate = useNavigate();
+  const myId = useMyId();
+  const name = jobName(job);
   const paused = run.config?.paused ?? false;
+  const state = jobState(job);
+  const runner = jobRunner(job);
+  // The last run is read only once someone opens the row.
+  const last = useRpc(
+    async (signal) => (await api.schedules.listScheduledRunExecutions({ scheduledRunId: run.id, page: { limit: 1 } }, { signal })).executions[0] ?? null,
+    [run.id],
+    { enabled: expanded },
+  );
   const act = async (what: string, fn: () => Promise<unknown>) => {
     setBusy(what);
     try {
@@ -114,68 +178,172 @@ function ScheduleRow({ run, bot, onChange }: { run: ScheduledRun; bot?: Bot; onC
     }
   };
   return (
-    <article className="card schedule">
+    <article className="card schedule" aria-label={name}>
       <div className="schedule-main">
         <div className="schedule-head">
-          <h2>{run.config?.name || "Untitled schedule"}</h2>
-          <Badge tone={paused ? "neutral" : "success"}>{paused ? "Paused" : "Active"}</Badge>
+          <h3>{name}</h3>
+          <Badge tone="neutral">{JOB_KIND_LABEL[job.kind]}</Badge>
+          <Badge tone={state.tone}>{state.label}</Badge>
         </div>
-        <p className="schedule-prompt">{run.config?.prompt}</p>
-        {bot && (
-          <p className="small">
-            Belongs to bot <Link to={`/bots/${bot.id}`}>{bot.name}</Link>: pause, change or retire it there.
-          </p>
-        )}
         <p className="muted small">
           {describeCron(run.config?.schedule ?? "")}
           {run.config?.timeZone && ` (${run.config.timeZone})`}
-          {!paused && run.nextExecutionTime && ` · next run ${fullTime(run.nextExecutionTime)}`}
+          {runner && ` · ${runner}`}
         </p>
+        {state.reason && <p className="small">{state.reason}</p>}
+        <Expandable summary="Details" open={expanded} onToggle={setExpanded}>
+          <dl className="schedule-details">
+            <dt>Does</dt>
+            <dd>{report ? report.question || `Sends the report “${report.title}”` : run.config?.prompt}</dd>
+            {report?.source && (
+              <>
+                <dt>Reads</dt>
+                <dd>
+                  <code>{report.source}</code>, read-only
+                </dd>
+              </>
+            )}
+            <dt>Next run</dt>
+            <dd>{paused ? "Paused" : run.nextExecutionTime ? fullTime(run.nextExecutionTime) : "Not scheduled yet"}</dd>
+            <dt>Last run</dt>
+            <dd>
+              {last.error ? (
+                <>
+                  Couldn't read the last run.{" "}
+                  <Button variant="ghost" size="sm" onClick={last.reload}>
+                    Try again
+                  </Button>
+                </>
+              ) : last.data === undefined ? (
+                "Checking…"
+              ) : last.data === null ? (
+                "Hasn't run yet"
+              ) : (
+                <>
+                  {fullTime(last.data.createdAt)} · {executionOutcome(last.data)}
+                  {last.data.sessionId && (
+                    <>
+                      {" · "}
+                      <Link to={`/c/${last.data.sessionId}`}>Open what it sent</Link>
+                    </>
+                  )}
+                </>
+              )}
+            </dd>
+            <dt>Owner</dt>
+            <dd>
+              {bot ? (
+                <>
+                  Bot <Link to={`/bots/${bot.id}`}>{bot.name}</Link>: pause, change or retire it there.
+                </>
+              ) : run.creator === myId ? (
+                "You"
+              ) : (
+                run.creator
+              )}
+            </dd>
+          </dl>
+          <div className="schedule-actions">
+            {!bot && (
+              <Button
+                size="sm"
+                icon={paused ? <Play size={16} /> : <Pause size={16} />}
+                busy={busy === "pause"}
+                onClick={() =>
+                  void act("pause", () => api.scheduleChanges.updateSchedule({ scheduleId: run.id, updateMask: ["paused"], config: { paused: !paused } }))
+                }
+              >
+                {paused ? "Resume schedule" : "Pause schedule"}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Zap size={16} />}
+              busy={busy === "run"}
+              onClick={() =>
+                void act("run", async () => {
+                  const r = await api.schedules.triggerScheduledRun({ scheduledRunId: run.id, requestId: newRequestId() });
+                  toast("Started a run now.", "success");
+                  if (r.execution?.sessionId) navigate(`/c/${r.execution.sessionId}`);
+                })
+              }
+            >
+              Run now
+            </Button>
+            {!bot && (
+              <Button size="sm" variant="ghost" icon={<Trash2 size={16} />} busy={busy === "delete"} onClick={() => setDeleting(true)}>
+                Delete schedule
+              </Button>
+            )}
+          </div>
+        </Expandable>
       </div>
-      <div className="schedule-actions">
-        {!bot && (
-          <Button
-            size="sm"
-            icon={paused ? <Play size={16} /> : <Pause size={16} />}
-            busy={busy === "pause"}
-            onClick={() =>
-              void act("pause", () => api.scheduleChanges.updateSchedule({ scheduleId: run.id, updateMask: ["paused"], config: { paused: !paused } }))
-            }
-          >
-            {paused ? "Resume" : "Pause"}
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={<Zap size={16} />}
-          busy={busy === "run"}
-          onClick={() =>
-            void act("run", async () => {
-              const r = await api.schedules.triggerScheduledRun({ scheduledRunId: run.id, requestId: newRequestId() });
-              toast("Started a run now.", "success");
-              if (r.execution?.sessionId) navigate(`/c/${r.execution.sessionId}`);
-            })
-          }
+      {deleting && (
+        <ConfirmDialog
+          open
+          title={`Delete “${name}”?`}
+          confirmLabel="Delete schedule"
+          tone="danger"
+          onCancel={() => setDeleting(false)}
+          onConfirm={async () => {
+            setDeleting(false);
+            await act("delete", () => api.scheduleChanges.deleteSchedule({ scheduleId: run.id }));
+          }}
         >
-          Run now
-        </Button>
-        {!bot && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<Trash2 size={16} />}
-            busy={busy === "delete"}
-            aria-label={`Delete ${run.config?.name ?? "schedule"}`}
-            onClick={() => {
-              if (window.confirm(`Delete “${run.config?.name}”? It won't run again.`)) void act("delete", () => api.scheduleChanges.deleteSchedule({ scheduleId: run.id }));
-            }}
-          >
-            Delete
-          </Button>
-        )}
-      </div>
+          It won't run again{report ? ", and the saved report goes with it" : ""}. What it already sent stays.
+        </ConfirmDialog>
+      )}
     </article>
+  );
+}
+
+/** The latest shift handovers from each bot that writes them (the On-call investigator's milestones titled "Handover ..."). */
+function Handovers({ bots }: { bots: RpcState<Bot[]> }) {
+  const writers = (bots.data ?? []).filter(writesHandovers);
+  if (bots.error) {
+    return (
+      <section aria-labelledby="handovers" className="handovers">
+        <h2 id="handovers">On-call handovers</h2>
+        <ErrorState title="Couldn't load the latest handover" message="The On-call investigator's summary didn't arrive. Alerts still reach the on-call person directly." onRetry={bots.reload} />
+      </section>
+    );
+  }
+  if (writers.length === 0) return null;
+  return (
+    <section aria-labelledby="handovers" className="handovers">
+      <h2 id="handovers">On-call handovers</h2>
+      <ul className="stack">
+        {writers.map((bot) => {
+          const notes = handovers(bot);
+          const times = bot.spec?.schedules.filter((s) => /handover/i.test(s.name)).map((s) => describeCron(s.cron)) ?? [];
+          return (
+            <li key={bot.id}>
+              <article className="card handover" aria-label={`${bot.spec?.displayName || bot.name} handovers`}>
+                <div className="schedule-head">
+                  <h3>
+                    <Link to={`/bots/${bot.id}`}>{bot.spec?.displayName || bot.name}</Link> · Latest handover
+                  </h3>
+                </div>
+                <p className="muted small">Read-only investigation · {times.join(" · ") || "shift summaries"}</p>
+                {notes.length === 0 ? (
+                  <p className="small">No handover written yet. The next one appears here after its shift.</p>
+                ) : (
+                  <ol className="handover-notes">
+                    {notes.map((m) => (
+                      <li key={m.id}>
+                        <strong>{m.title}</strong> <span className="muted small">{relativeTime(m.updatedAt)}</span>
+                        <p>{m.note || "No notes were written for this shift."}</p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </article>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

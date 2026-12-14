@@ -110,12 +110,12 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(v.Components()); n != 18 {
+	if n := len(v.Components()); n != 19 {
 		t.Fatalf("the catalogue has %d components; update the Teams mapping and this test", n)
 	}
 	s := messaging.NewSurface("s")
 	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
-		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "preview", "tryit", "goal", "board", "cost", "table", "chart"}},
+		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "preview", "tryit", "goal", "board", "cost", "table", "chart", "report"}},
 		map[string]any{"id": "text", "component": "Text", "text": "hi"},
 		map[string]any{"id": "row", "component": "Row", "children": []any{"text"}},
 		map[string]any{"id": "card", "component": "Card", "child": "text"},
@@ -133,6 +133,7 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 		map[string]any{"id": "cost", "component": "CostSummary", "totalCents": 5.0},
 		map[string]any{"id": "table", "component": "Table", "columns": []any{map[string]any{"key": "k", "label": "K"}}, "rows": []any{map[string]any{"k": "v"}}},
 		map[string]any{"id": "chart", "component": "Chart", "kind": "bar", "labels": []any{"a"}, "series": []any{map[string]any{"name": "n", "values": []any{1.0}}}},
+		map[string]any{"id": "report", "component": "ReportCard", "title": "r", "source": "d.t", "kind": "bar", "labels": []any{"a"}, "series": []any{map[string]any{"name": "n", "values": []any{1.0}}}},
 	}}})
 	out, _ := Renderer{}.Render(messaging.OutboundUpdate{Kind: messaging.UpdateSurface, Surface: s})
 	if strings.Contains(string(out), "is shown in Workbench") {
@@ -205,5 +206,19 @@ func TestTableAndChartCards(t *testing.T) {
 	}
 	if strings.Contains(got, "$20.00") {
 		t.Fatalf("rows past the limit were drawn: %s", got)
+	}
+}
+
+func TestReportCard(t *testing.T) {
+	s := messaging.NewSurface("s")
+	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
+		map[string]any{"id": "root", "component": "ReportCard", "title": "Overdue invoices", "source": "finance.invoices", "kind": "bar", "format": "cents",
+			"labels": []any{"Acme"}, "series": []any{map[string]any{"name": "Overdue", "values": []any{1200.0}}}},
+	}}})
+	out, _ := Renderer{}.Render(messaging.OutboundUpdate{Kind: messaging.UpdateSurface, Surface: s})
+	for _, want := range []string{"Overdue invoices", "Acme", "$12.00", "Read-only query of finance.invoices"} {
+		if !strings.Contains(string(out), want) {
+			t.Fatalf("missing %q in %s", want, out)
+		}
 	}
 }
