@@ -333,7 +333,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder, Reports: db, ReportAgent: cfg.Work.ReportAgent}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
-		Reports: server.Schedules}
+		Reports:    server.Schedules,
+		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err
