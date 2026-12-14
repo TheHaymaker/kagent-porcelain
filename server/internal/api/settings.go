@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
@@ -83,6 +84,18 @@ func (s *Server) crewSettings(ctx context.Context, a crew.Actor, crewID string) 
 		g.Summary = "The crew's bots call models through the gateway with the crew's key: every call is metered and stops at the crew's budget."
 	}
 	out.Gateway = g
+	// The organisation's model list with what this crew allows (P0.11).
+	allowed := s.Crews.ModelsFor(c.Ceiling)
+	for _, name := range s.Crews.OrgModels() {
+		m := &wb.ModelChoice{Name: name, Family: crew.ModelFamily(name), Allowed: slices.Contains(allowed, name),
+			IsDefault: name == s.Crews.DefaultModel}
+		for _, b := range bots {
+			if b.Status != store.BotRetired && (b.Model == name || (b.Model == "" && m.IsDefault)) {
+				m.Bots++
+			}
+		}
+		out.Models = append(out.Models, m)
+	}
 	return out, nil
 }
 
@@ -131,4 +144,20 @@ func (s *Server) SetCrewAutonomyCeiling(ctx context.Context, req *wb.SetCrewAuto
 		return nil, err
 	}
 	return &wb.SetCrewAutonomyCeilingResponse{Settings: out}, nil
+}
+
+// SetCrewAllowedModels implements SettingsService.
+func (s *Server) SetCrewAllowedModels(ctx context.Context, req *wb.SetCrewAllowedModelsRequest) (*wb.SetCrewAllowedModelsResponse, error) {
+	a, err := s.crewActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.Crews.SetAllowedModels(ctx, a, req.GetCrewId(), req.GetModels()); err != nil {
+		return nil, crewStatus(err)
+	}
+	out, err := s.crewSettings(ctx, a, req.GetCrewId())
+	if err != nil {
+		return nil, err
+	}
+	return &wb.SetCrewAllowedModelsResponse{Settings: out}, nil
 }

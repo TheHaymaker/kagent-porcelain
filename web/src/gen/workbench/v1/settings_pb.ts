@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/settings.proto.
  */
 export const file_workbench_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("Cht3b3JrYmVuY2gvdjEvc2V0dGluZ3MucHJvdG8SDHdvcmtiZW5jaC52MSJiCgtTdGFydFBvbGljeRIsCgtzaW5nbGVfaXRlbRgBIAEoDjIXLndvcmtiZW5jaC52MS5TdGFydFJvbGUSJQoEYnVsaxgCIAEoDjIXLndvcmtiZW5jaC52MS5TdGFydFJvbGUiYAoMQXV0b25vbXlUaWxlEg0KBWxldmVsGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg8KB2FsbG93ZWQYBCABKAgSDAoEYm90cxgFIAEoBSI8CgpMb2NrZWRSdWxlEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIlAKDUdhdGV3YXlTdGF0dXMSEAoIZW5mb3JjZWQYASABKAgSDwoHc3VtbWFyeRgCIAEoCRIcChRtb250aGx5X2J1ZGdldF9jZW50cxgDIAEoAyLlAgoMQ3Jld1NldHRpbmdzEg8KB2NyZXdfaWQYASABKAkSFAoMbWF4X2F1dG9ub215GAIgASgJEiwKCGF1dG9ub215GAMgAygLMhoud29ya2JlbmNoLnYxLkF1dG9ub215VGlsZRIvCgxzdGFydF9wb2xpY3kYBCABKAsyGS53b3JrYmVuY2gudjEuU3RhcnRQb2xpY3kSLgoMbG9ja2VkX3J1bGVzGAUgAygLMhgud29ya2JlbmNoLnYxLkxvY2tlZFJ1bGUSLAoHZ2F0ZXdheRgGIAEoCzIbLndvcmtiZW5jaC52MS5HYXRld2F5U3RhdHVzEhcKD2NhbGxlcl9tYXlfZWRpdBgHIAEoCBIoCgp1cGRhdGVkX2J5GAggASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIuCgp1cGRhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIpChZHZXRDcmV3U2V0dGluZ3NSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkiRwoXR2V0Q3Jld1NldHRpbmdzUmVzcG9uc2USLAoIc2V0dGluZ3MYASABKAsyGi53b3JrYmVuY2gudjEuQ3Jld1NldHRpbmdzIl0KGVNldENyZXdTdGFydFBvbGljeVJlcXVlc3QSDwoHY3Jld19pZBgBIAEoCRIvCgxzdGFydF9wb2xpY3kYAiABKAsyGS53b3JrYmVuY2gudjEuU3RhcnRQb2xpY3kiSgoaU2V0Q3Jld1N0YXJ0UG9saWN5UmVzcG9uc2USLAoIc2V0dGluZ3MYASABKAsyGi53b3JrYmVuY2gudjEuQ3Jld1NldHRpbmdzIkYKHVNldENyZXdBdXRvbm9teUNlaWxpbmdSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSFAoMbWF4X2F1dG9ub215GAIgASgJIk4KHlNldENyZXdBdXRvbm9teUNlaWxpbmdSZXNwb25zZRIsCghzZXR0aW5ncxgBIAEoCzIaLndvcmtiZW5jaC52MS5DcmV3U2V0dGluZ3MqdAoJU3RhcnRSb2xlEhoKFlNUQVJUX1JPTEVfVU5TUEVDSUZJRUQQABIWChJTVEFSVF9ST0xFX01FTUJFUlMQARIaChZTVEFSVF9ST0xFX01BSU5UQUlORVJTEAISFwoTU1RBUlRfUk9MRV9QTEFURk9STRADMs8CCg9TZXR0aW5nc1NlcnZpY2USXgoPR2V0Q3Jld1NldHRpbmdzEiQud29ya2JlbmNoLnYxLkdldENyZXdTZXR0aW5nc1JlcXVlc3QaJS53b3JrYmVuY2gudjEuR2V0Q3Jld1NldHRpbmdzUmVzcG9uc2USZwoSU2V0Q3Jld1N0YXJ0UG9saWN5Eicud29ya2JlbmNoLnYxLlNldENyZXdTdGFydFBvbGljeVJlcXVlc3QaKC53b3JrYmVuY2gudjEuU2V0Q3Jld1N0YXJ0UG9saWN5UmVzcG9uc2UScwoWU2V0Q3Jld0F1dG9ub215Q2VpbGluZxIrLndvcmtiZW5jaC52MS5TZXRDcmV3QXV0b25vbXlDZWlsaW5nUmVxdWVzdBosLndvcmtiZW5jaC52MS5TZXRDcmV3QXV0b25vbXlDZWlsaW5nUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Cht3b3JrYmVuY2gvdjEvc2V0dGluZ3MucHJvdG8SDHdvcmtiZW5jaC52MSJiCgtTdGFydFBvbGljeRIsCgtzaW5nbGVfaXRlbRgBIAEoDjIXLndvcmtiZW5jaC52MS5TdGFydFJvbGUSJQoEYnVsaxgCIAEoDjIXLndvcmtiZW5jaC52MS5TdGFydFJvbGUiYAoMQXV0b25vbXlUaWxlEg0KBWxldmVsGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg8KB2FsbG93ZWQYBCABKAgSDAoEYm90cxgFIAEoBSI8CgpMb2NrZWRSdWxlEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIlAKDUdhdGV3YXlTdGF0dXMSEAoIZW5mb3JjZWQYASABKAgSDwoHc3VtbWFyeRgCIAEoCRIcChRtb250aGx5X2J1ZGdldF9jZW50cxgDIAEoAyJeCgtNb2RlbENob2ljZRIMCgRuYW1lGAEgASgJEg4KBmZhbWlseRgCIAEoCRIPCgdhbGxvd2VkGAMgASgIEhIKCmlzX2RlZmF1bHQYBCABKAgSDAoEYm90cxgFIAEoBSKQAwoMQ3Jld1NldHRpbmdzEg8KB2NyZXdfaWQYASABKAkSFAoMbWF4X2F1dG9ub215GAIgASgJEiwKCGF1dG9ub215GAMgAygLMhoud29ya2JlbmNoLnYxLkF1dG9ub215VGlsZRIvCgxzdGFydF9wb2xpY3kYBCABKAsyGS53b3JrYmVuY2gudjEuU3RhcnRQb2xpY3kSLgoMbG9ja2VkX3J1bGVzGAUgAygLMhgud29ya2JlbmNoLnYxLkxvY2tlZFJ1bGUSLAoHZ2F0ZXdheRgGIAEoCzIbLndvcmtiZW5jaC52MS5HYXRld2F5U3RhdHVzEhcKD2NhbGxlcl9tYXlfZWRpdBgHIAEoCBIoCgp1cGRhdGVkX2J5GAggASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIuCgp1cGRhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIpCgZtb2RlbHMYCiADKAsyGS53b3JrYmVuY2gudjEuTW9kZWxDaG9pY2UiKQoWR2V0Q3Jld1NldHRpbmdzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJIkcKF0dldENyZXdTZXR0aW5nc1Jlc3BvbnNlEiwKCHNldHRpbmdzGAEgASgLMhoud29ya2JlbmNoLnYxLkNyZXdTZXR0aW5ncyJdChlTZXRDcmV3U3RhcnRQb2xpY3lSZXF1ZXN0Eg8KB2NyZXdfaWQYASABKAkSLwoMc3RhcnRfcG9saWN5GAIgASgLMhkud29ya2JlbmNoLnYxLlN0YXJ0UG9saWN5IkoKGlNldENyZXdTdGFydFBvbGljeVJlc3BvbnNlEiwKCHNldHRpbmdzGAEgASgLMhoud29ya2JlbmNoLnYxLkNyZXdTZXR0aW5ncyJGCh1TZXRDcmV3QXV0b25vbXlDZWlsaW5nUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEhQKDG1heF9hdXRvbm9teRgCIAEoCSJOCh5TZXRDcmV3QXV0b25vbXlDZWlsaW5nUmVzcG9uc2USLAoIc2V0dGluZ3MYASABKAsyGi53b3JrYmVuY2gudjEuQ3Jld1NldHRpbmdzIj4KG1NldENyZXdBbGxvd2VkTW9kZWxzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEg4KBm1vZGVscxgCIAMoCSJMChxTZXRDcmV3QWxsb3dlZE1vZGVsc1Jlc3BvbnNlEiwKCHNldHRpbmdzGAEgASgLMhoud29ya2JlbmNoLnYxLkNyZXdTZXR0aW5ncyp0CglTdGFydFJvbGUSGgoWU1RBUlRfUk9MRV9VTlNQRUNJRklFRBAAEhYKElNUQVJUX1JPTEVfTUVNQkVSUxABEhoKFlNUQVJUX1JPTEVfTUFJTlRBSU5FUlMQAhIXChNTVEFSVF9ST0xFX1BMQVRGT1JNEAMyvgMKD1NldHRpbmdzU2VydmljZRJeCg9HZXRDcmV3U2V0dGluZ3MSJC53b3JrYmVuY2gudjEuR2V0Q3Jld1NldHRpbmdzUmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRDcmV3U2V0dGluZ3NSZXNwb25zZRJnChJTZXRDcmV3U3RhcnRQb2xpY3kSJy53b3JrYmVuY2gudjEuU2V0Q3Jld1N0YXJ0UG9saWN5UmVxdWVzdBooLndvcmtiZW5jaC52MS5TZXRDcmV3U3RhcnRQb2xpY3lSZXNwb25zZRJzChZTZXRDcmV3QXV0b25vbXlDZWlsaW5nEisud29ya2JlbmNoLnYxLlNldENyZXdBdXRvbm9teUNlaWxpbmdSZXF1ZXN0Giwud29ya2JlbmNoLnYxLlNldENyZXdBdXRvbm9teUNlaWxpbmdSZXNwb25zZRJtChRTZXRDcmV3QWxsb3dlZE1vZGVscxIpLndvcmtiZW5jaC52MS5TZXRDcmV3QWxsb3dlZE1vZGVsc1JlcXVlc3QaKi53b3JrYmVuY2gudjEuU2V0Q3Jld0FsbG93ZWRNb2RlbHNSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.StartPolicy
@@ -153,6 +153,57 @@ export const GatewayStatusSchema: GenMessage<GatewayStatus> = /*@__PURE__*/
   messageDesc(file_workbench_v1_settings, 3);
 
 /**
+ * ModelChoice is one model of the organisation's model list on the
+ * Settings screen.
+ *
+ * @generated from message workbench.v1.ModelChoice
+ */
+export type ModelChoice = Message<"workbench.v1.ModelChoice"> & {
+  /**
+   * The gateway's model alias, as a bot's spec.model takes it.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * The model family, from the name: gemini, claude, gpt-oss or other.
+   *
+   * @generated from field: string family = 2;
+   */
+  family: string;
+
+  /**
+   * Whether the crew's bots may run on it.
+   *
+   * @generated from field: bool allowed = 3;
+   */
+  allowed: boolean;
+
+  /**
+   * The model a bot that names none runs on. It is always allowed.
+   *
+   * @generated from field: bool is_default = 4;
+   */
+  isDefault: boolean;
+
+  /**
+   * How many of the crew's bots (not retired) run on it; for the default,
+   * that counts the bots that name no model.
+   *
+   * @generated from field: int32 bots = 5;
+   */
+  bots: number;
+};
+
+/**
+ * Describes the message workbench.v1.ModelChoice.
+ * Use `create(ModelChoiceSchema)` to create a new message.
+ */
+export const ModelChoiceSchema: GenMessage<ModelChoice> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_settings, 4);
+
+/**
  * @generated from message workbench.v1.CrewSettings
  */
 export type CrewSettings = Message<"workbench.v1.CrewSettings"> & {
@@ -204,6 +255,15 @@ export type CrewSettings = Message<"workbench.v1.CrewSettings"> & {
    * @generated from field: google.protobuf.Timestamp updated_at = 9;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * The organisation's model list, sorted by name, with what this crew
+   * allows. Empty when the server has no list: then any model the gateway
+   * serves may be picked and there is nothing to narrow.
+   *
+   * @generated from field: repeated workbench.v1.ModelChoice models = 10;
+   */
+  models: ModelChoice[];
 };
 
 /**
@@ -211,7 +271,7 @@ export type CrewSettings = Message<"workbench.v1.CrewSettings"> & {
  * Use `create(CrewSettingsSchema)` to create a new message.
  */
 export const CrewSettingsSchema: GenMessage<CrewSettings> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_settings, 4);
+  messageDesc(file_workbench_v1_settings, 5);
 
 /**
  * @generated from message workbench.v1.GetCrewSettingsRequest
@@ -228,7 +288,7 @@ export type GetCrewSettingsRequest = Message<"workbench.v1.GetCrewSettingsReques
  * Use `create(GetCrewSettingsRequestSchema)` to create a new message.
  */
 export const GetCrewSettingsRequestSchema: GenMessage<GetCrewSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_settings, 5);
+  messageDesc(file_workbench_v1_settings, 6);
 
 /**
  * @generated from message workbench.v1.GetCrewSettingsResponse
@@ -245,7 +305,7 @@ export type GetCrewSettingsResponse = Message<"workbench.v1.GetCrewSettingsRespo
  * Use `create(GetCrewSettingsResponseSchema)` to create a new message.
  */
 export const GetCrewSettingsResponseSchema: GenMessage<GetCrewSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_settings, 6);
+  messageDesc(file_workbench_v1_settings, 7);
 
 /**
  * @generated from message workbench.v1.SetCrewStartPolicyRequest
@@ -267,7 +327,7 @@ export type SetCrewStartPolicyRequest = Message<"workbench.v1.SetCrewStartPolicy
  * Use `create(SetCrewStartPolicyRequestSchema)` to create a new message.
  */
 export const SetCrewStartPolicyRequestSchema: GenMessage<SetCrewStartPolicyRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_settings, 7);
+  messageDesc(file_workbench_v1_settings, 8);
 
 /**
  * @generated from message workbench.v1.SetCrewStartPolicyResponse
@@ -284,7 +344,7 @@ export type SetCrewStartPolicyResponse = Message<"workbench.v1.SetCrewStartPolic
  * Use `create(SetCrewStartPolicyResponseSchema)` to create a new message.
  */
 export const SetCrewStartPolicyResponseSchema: GenMessage<SetCrewStartPolicyResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_settings, 8);
+  messageDesc(file_workbench_v1_settings, 9);
 
 /**
  * @generated from message workbench.v1.SetCrewAutonomyCeilingRequest
@@ -308,7 +368,7 @@ export type SetCrewAutonomyCeilingRequest = Message<"workbench.v1.SetCrewAutonom
  * Use `create(SetCrewAutonomyCeilingRequestSchema)` to create a new message.
  */
 export const SetCrewAutonomyCeilingRequestSchema: GenMessage<SetCrewAutonomyCeilingRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_settings, 9);
+  messageDesc(file_workbench_v1_settings, 10);
 
 /**
  * @generated from message workbench.v1.SetCrewAutonomyCeilingResponse
@@ -325,7 +385,49 @@ export type SetCrewAutonomyCeilingResponse = Message<"workbench.v1.SetCrewAutono
  * Use `create(SetCrewAutonomyCeilingResponseSchema)` to create a new message.
  */
 export const SetCrewAutonomyCeilingResponseSchema: GenMessage<SetCrewAutonomyCeilingResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_settings, 10);
+  messageDesc(file_workbench_v1_settings, 11);
+
+/**
+ * @generated from message workbench.v1.SetCrewAllowedModelsRequest
+ */
+export type SetCrewAllowedModelsRequest = Message<"workbench.v1.SetCrewAllowedModelsRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+
+  /**
+   * Gateway model aliases from the organisation's list. Empty allows the
+   * whole list again. The default model is always allowed.
+   *
+   * @generated from field: repeated string models = 2;
+   */
+  models: string[];
+};
+
+/**
+ * Describes the message workbench.v1.SetCrewAllowedModelsRequest.
+ * Use `create(SetCrewAllowedModelsRequestSchema)` to create a new message.
+ */
+export const SetCrewAllowedModelsRequestSchema: GenMessage<SetCrewAllowedModelsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_settings, 12);
+
+/**
+ * @generated from message workbench.v1.SetCrewAllowedModelsResponse
+ */
+export type SetCrewAllowedModelsResponse = Message<"workbench.v1.SetCrewAllowedModelsResponse"> & {
+  /**
+   * @generated from field: workbench.v1.CrewSettings settings = 1;
+   */
+  settings?: CrewSettings | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SetCrewAllowedModelsResponse.
+ * Use `create(SetCrewAllowedModelsResponseSchema)` to create a new message.
+ */
+export const SetCrewAllowedModelsResponseSchema: GenMessage<SetCrewAllowedModelsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_settings, 13);
 
 /**
  * StartRole is who may start a crew's bots on work items.
@@ -409,6 +511,20 @@ export const SettingsService: GenService<{
     methodKind: "unary";
     input: typeof SetCrewAutonomyCeilingRequestSchema;
     output: typeof SetCrewAutonomyCeilingResponseSchema;
+  },
+  /**
+   * SetCrewAllowedModels narrows the models the crew's bots may run on to
+   * some of the organisation's model list (ADR 0019). A model the list
+   * lacks is refused with INVALID_ARGUMENT. Bots on a model no longer
+   * allowed keep their setting and cannot run until someone changes it.
+   * Maintainers and platform engineers may.
+   *
+   * @generated from rpc workbench.v1.SettingsService.SetCrewAllowedModels
+   */
+  setCrewAllowedModels: {
+    methodKind: "unary";
+    input: typeof SetCrewAllowedModelsRequestSchema;
+    output: typeof SetCrewAllowedModelsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_settings, 0);

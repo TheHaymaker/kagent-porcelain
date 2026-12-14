@@ -19,17 +19,26 @@ var ErrWidens = errors.New("a crew's policy may only narrow the organisation's")
 // own bots. Every field can only make the policy stricter:
 //
 //   - DeniedTools: tools the crew's bots may never call, asked or not.
+//
 //   - ExtraRules: more tools that ask, as an existing always-ask kind.
+//
 //   - Overrides: bar the requester from deciding a kind the organisation
 //     lets them decide, or route a kind to fewer of its approver groups.
+//
 //   - AskEveryCall: ordinary calls ask too, and no answer is remembered.
+//
 //   - StartPolicy: who may start the crew's bots, one item or many. It
 //     may only be tightened from members (one) and maintainers (many).
+//
 //   - MaxAutonomy: the highest autonomy level (suggest, draft or ready) a
 //     bot of the crew may be set to. Empty is draft: Ready stays off until
 //     a crew turns it on (ADR 0021, decision 5). The organisation's policy
 //     has no autonomy, so this narrows nothing of it; merging, approving
 //     and deploying are on no level.
+//
+//   - AllowedModels: the gateway model aliases the crew's bots may run
+//     on, a subset of the organisation's model list (ADR 0019 decision 3;
+//     models.go). Empty is the whole list.
 //
 // It cannot add an approver group, let a requester decide what the
 // organisation bars them from, or remove a rule: those widen.
@@ -42,6 +51,10 @@ type Ceiling struct {
 	// StartPolicy says who may start the crew's bots (P5.13); nil is the
 	// default: any member for one item, maintainers for many.
 	StartPolicy *StartPolicy `json:"startPolicy,omitempty"`
+	// AllowedModels narrows the organisation's model list for the crew's
+	// bots (P0.11); empty allows all of it. Service.SetAllowedModels
+	// checks it against the list, which Validate does not know.
+	AllowedModels []string `json:"allowedModels,omitempty"`
 }
 
 // DefaultMaxAutonomy is a crew's autonomy ceiling until it sets one.

@@ -865,3 +865,46 @@ func TestStartWorkTellsTheBotThePipeline(t *testing.T) {
 		t.Fatalf("prompt:\n%s", p)
 	}
 }
+
+// crewModels allows the listed gateway aliases, like crew.Service.
+type crewModels []string
+
+func (c crewModels) ModelAllowed(_ context.Context, _, alias string) error {
+	if slices.Contains(c, alias) {
+		return nil
+	}
+	return fmt.Errorf("this crew does not allow model %s (it allows %s)", alias, strings.Join(c, ", "))
+}
+
+// A bot may only be set to a model its crew allows, and a crew that
+// narrows its models stops a bot on one it no longer allows (P0.11).
+func TestModelStaysWithinTheCrew(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.svc.CrewModels = crewModels{"gemini-3.8-flash", "gpt-oss-120b"}
+	d := ciWatcher()
+	d.Spec.Model = "claude-opus-5-5"
+	if _, err := e.svc.Create(ctx, alice, "crew_pilot", d); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "does not allow model claude-opus-5-5") {
+		t.Fatalf("a model the crew does not allow: %v", err)
+	}
+	d.Spec.Model = "gpt-oss-120b"
+	b, err := e.svc.Create(ctx, alice, "crew_pilot", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, none := "gemini-4-neon", ""
+	if _, err := e.svc.Update(ctx, alice, b.ID, b.Version, Change{Model: &other}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("changed to a model the crew does not allow: %v", err)
+	}
+	b = activate(t, e, b)
+	// The crew narrows its list: the bot keeps its model and cannot run.
+	e.svc.CrewModels = crewModels{"gemini-3.8-flash"}
+	item := WorkItemRef{ID: "wi_1", Title: "Pipeline failed"}
+	if _, err := e.svc.StartOrResume(ctx, b.Name, "crew_pilot", item); !errors.Is(err, ErrNotActive) || !strings.Contains(err.Error(), "does not allow model") {
+		t.Fatalf("a bot on a model the crew took away ran: %v", err)
+	}
+	// Back on the crew's default (no model of its own) it is fine again.
+	if _, err := e.svc.Update(ctx, alice, b.ID, b.Version, Change{Model: &none}); err != nil {
+		t.Fatalf("back to the crew's default: %v", err)
+	}
+}

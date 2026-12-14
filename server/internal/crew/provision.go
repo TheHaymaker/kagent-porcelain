@@ -68,6 +68,15 @@ type ModelKeys interface {
 	SetBudget(ctx context.Context, key string, budget KeyBudget) error
 }
 
+// ModelLimits is the part of a model gateway that limits a key to some
+// model aliases (ADR 0019 decision 5). A ModelKeys that also implements it
+// has each crew's key held to the crew's allowed models.
+type ModelLimits interface {
+	// SetModels limits an existing key to the given aliases; none means
+	// the key may call any model. It returns ErrUnknownKey like SetBudget.
+	SetModels(ctx context.Context, key string, models []string) error
+}
+
 // ErrUnknownKey is returned by ModelKeys.SetBudget for a key the gateway
 // does not know.
 var ErrUnknownKey = errors.New("the model gateway does not know this key")
@@ -258,8 +267,9 @@ func (p *Provisioner) Plan(c store.Crew) []string {
 	return steps
 }
 
-// Provision runs the plan. budget is the crew's key budget.
-func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBudget) (Result, error) {
+// Provision runs the plan. budget is the crew's key budget; keyModels are
+// the gateway aliases its key may call (none: any).
+func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBudget, keyModels ...string) (Result, error) {
 	var r Result
 	if p == nil || p.Kube == nil {
 		return r, ErrNotConfigured
@@ -284,7 +294,7 @@ func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBud
 		return r, fmt.Errorf("Kubernetes service account: %w", err)
 	}
 	r.Steps = append(r.Steps, "Kubernetes service account "+c.Namespace+"/"+KubeServiceAccount+" is ready")
-	steps, err := p.SyncGateway(ctx, c, budget)
+	steps, err := p.SyncGateway(ctx, c, budget, keyModels...)
 	r.Steps = append(r.Steps, steps...)
 	if err != nil {
 		return r, err
@@ -484,7 +494,7 @@ func workerPoolCopy(spec map[string]any, replicas *int32) map[string]any {
 // the gateway with it. It is idempotent; the reconciler runs it for every
 // crew. An archived crew's key only has its budget set, and nothing is
 // created for it.
-func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyBudget) ([]string, error) {
+func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyBudget, models ...string) ([]string, error) {
 	if p == nil || p.Kube == nil || p.Keys == nil {
 		return nil, nil
 	}
@@ -515,6 +525,15 @@ func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyB
 			return steps, fmt.Errorf("model gateway key secret: %w", err)
 		}
 		steps = append(steps, "Model gateway key issued into "+ref+" with "+budget.String())
+	}
+	if limits, ok := p.Keys.(ModelLimits); ok && key != "" {
+		// An archived crew's key spends nothing; its models do not matter.
+		if err := limits.SetModels(ctx, key, models); err != nil {
+			return steps, fmt.Errorf("model gateway key models: %w", err)
+		}
+		if len(models) > 0 {
+			steps = append(steps, "Model gateway key in "+ref+" may call "+strings.Join(models, ", "))
+		}
 	}
 	if p.Model != nil && !c.Archived {
 		if err := p.Kube.EnsureModelConfig(ctx, c.Namespace, p.Model.Name, p.Model.Spec(), ModelConfigLabels); err != nil {

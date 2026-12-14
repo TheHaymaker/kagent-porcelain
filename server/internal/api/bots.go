@@ -277,10 +277,11 @@ func (s *Server) ListBotTemplates(ctx context.Context, _ *wb.ListBotTemplatesReq
 
 // ListBotModels implements BotService: the gateway's chat models, read by
 // the server with the gateway's master key, narrowed to the organisation's
-// model list (and the default) when there is one. A gateway that is not
+// model list (and the default) when there is one, and to what the crew
+// allows when the request names a crew. A gateway that is not
 // configured or does not answer is reported, not an error, so the web app
 // can fall back to a text field.
-func (s *Server) ListBotModels(ctx context.Context, _ *wb.ListBotModelsRequest) (*wb.ListBotModelsResponse, error) {
+func (s *Server) ListBotModels(ctx context.Context, req *wb.ListBotModelsRequest) (*wb.ListBotModelsResponse, error) {
 	if _, _, err := s.botPerson(ctx); err != nil {
 		return nil, err
 	}
@@ -295,7 +296,19 @@ func (s *Server) ListBotModels(ctx context.Context, _ *wb.ListBotModelsRequest) 
 		out.UnavailableReason = "the model gateway did not answer"
 		return out, nil
 	}
+	// A crew's bots are offered only what the crew allows (P0.11). A crew
+	// the caller cannot see, or that does not exist, narrows nothing: the
+	// names are no secret, and saving the bot is refused anyway.
+	var crewAllows []string
+	if id := req.GetCrewId(); id != "" && s.Crews != nil {
+		if crewAllows, err = s.Crews.AllowedModels(ctx, id); err != nil {
+			crewAllows = nil
+		}
+	}
 	for _, n := range names {
+		if crewAllows != nil && !slices.Contains(crewAllows, n) {
+			continue
+		}
 		if slices.Contains(s.HiddenBotModels, n) {
 			continue
 		}
