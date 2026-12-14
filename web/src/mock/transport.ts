@@ -358,6 +358,10 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         world.recordAudit("schedule.deleted", `Deleted schedule “${run.config?.name}”`);
         return {};
       },
+      // Scheduled reports (P3.2) are made from chat; the mock has none.
+      async listReportSchedules() {
+        return { reportSchedules: [] };
+      },
     });
 
     service(IdentityService, {

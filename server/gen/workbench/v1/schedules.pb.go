@@ -9,6 +9,7 @@ package workbenchv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -20,6 +21,59 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// ReportCardKind is how a scheduled report shows its answer.
+type ReportCardKind int32
+
+const (
+	ReportCardKind_REPORT_CARD_KIND_UNSPECIFIED ReportCardKind = 0
+	ReportCardKind_REPORT_CARD_KIND_TABLE       ReportCardKind = 1
+	ReportCardKind_REPORT_CARD_KIND_BAR         ReportCardKind = 2
+	ReportCardKind_REPORT_CARD_KIND_LINE        ReportCardKind = 3
+)
+
+// Enum value maps for ReportCardKind.
+var (
+	ReportCardKind_name = map[int32]string{
+		0: "REPORT_CARD_KIND_UNSPECIFIED",
+		1: "REPORT_CARD_KIND_TABLE",
+		2: "REPORT_CARD_KIND_BAR",
+		3: "REPORT_CARD_KIND_LINE",
+	}
+	ReportCardKind_value = map[string]int32{
+		"REPORT_CARD_KIND_UNSPECIFIED": 0,
+		"REPORT_CARD_KIND_TABLE":       1,
+		"REPORT_CARD_KIND_BAR":         2,
+		"REPORT_CARD_KIND_LINE":        3,
+	}
+)
+
+func (x ReportCardKind) Enum() *ReportCardKind {
+	p := new(ReportCardKind)
+	*p = x
+	return p
+}
+
+func (x ReportCardKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReportCardKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_schedules_proto_enumTypes[0].Descriptor()
+}
+
+func (ReportCardKind) Type() protoreflect.EnumType {
+	return &file_workbench_v1_schedules_proto_enumTypes[0]
+}
+
+func (x ReportCardKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReportCardKind.Descriptor instead.
+func (ReportCardKind) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_schedules_proto_rawDescGZIP(), []int{0}
+}
 
 // ScheduleConfig is what a schedule does and when.
 type ScheduleConfig struct {
@@ -448,11 +502,259 @@ func (*DeleteScheduleResponse) Descriptor() ([]byte, []int) {
 	return file_workbench_v1_schedules_proto_rawDescGZIP(), []int{7}
 }
 
+// ReportSchedule is a saved read-only query and its card, sent on a kagent
+// scheduled run for its owner.
+type ReportSchedule struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OwnerId string                 `protobuf:"bytes,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	Title   string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// What the report answers, in the person's words.
+	Question string `protobuf:"bytes,4,opt,name=question,proto3" json:"question,omitempty"`
+	// The saved read-only query, run as written each time.
+	Query string `protobuf:"bytes,5,opt,name=query,proto3" json:"query,omitempty"`
+	// The dataset.table the query reads.
+	Source   string         `protobuf:"bytes,6,opt,name=source,proto3" json:"source,omitempty"`
+	CardKind ReportCardKind `protobuf:"varint,7,opt,name=card_kind,json=cardKind,proto3,enum=workbench.v1.ReportCardKind" json:"card_kind,omitempty"`
+	// number, cents or percent.
+	CardFormat string `protobuf:"bytes,8,opt,name=card_format,json=cardFormat,proto3" json:"card_format,omitempty"`
+	// namespace/name of the agent that runs it.
+	Agent string `protobuf:"bytes,9,opt,name=agent,proto3" json:"agent,omitempty"`
+	// kagent's scheduled run ID: pause, change or delete it with
+	// UpdateSchedule and DeleteSchedule; its executions are kagent's.
+	ScheduleId string `protobuf:"bytes,10,opt,name=schedule_id,json=scheduleId,proto3" json:"schedule_id,omitempty"`
+	// Copies of the run's cron expression and time zone.
+	Cron     string `protobuf:"bytes,11,opt,name=cron,proto3" json:"cron,omitempty"`
+	TimeZone string `protobuf:"bytes,12,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// The conversation it was scheduled from.
+	SessionId string `protobuf:"bytes,13,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Set while the report is held back, with why.
+	HoldReason    string                 `protobuf:"bytes,14,opt,name=hold_reason,json=holdReason,proto3" json:"hold_reason,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportSchedule) Reset() {
+	*x = ReportSchedule{}
+	mi := &file_workbench_v1_schedules_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportSchedule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportSchedule) ProtoMessage() {}
+
+func (x *ReportSchedule) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_schedules_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportSchedule.ProtoReflect.Descriptor instead.
+func (*ReportSchedule) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_schedules_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ReportSchedule) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetCardKind() ReportCardKind {
+	if x != nil {
+		return x.CardKind
+	}
+	return ReportCardKind_REPORT_CARD_KIND_UNSPECIFIED
+}
+
+func (x *ReportSchedule) GetCardFormat() string {
+	if x != nil {
+		return x.CardFormat
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetScheduleId() string {
+	if x != nil {
+		return x.ScheduleId
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetCron() string {
+	if x != nil {
+		return x.Cron
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetHoldReason() string {
+	if x != nil {
+		return x.HoldReason
+	}
+	return ""
+}
+
+func (x *ReportSchedule) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+type ListReportSchedulesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListReportSchedulesRequest) Reset() {
+	*x = ListReportSchedulesRequest{}
+	mi := &file_workbench_v1_schedules_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReportSchedulesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReportSchedulesRequest) ProtoMessage() {}
+
+func (x *ListReportSchedulesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_schedules_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReportSchedulesRequest.ProtoReflect.Descriptor instead.
+func (*ListReportSchedulesRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_schedules_proto_rawDescGZIP(), []int{9}
+}
+
+type ListReportSchedulesResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ReportSchedules []*ReportSchedule      `protobuf:"bytes,1,rep,name=report_schedules,json=reportSchedules,proto3" json:"report_schedules,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListReportSchedulesResponse) Reset() {
+	*x = ListReportSchedulesResponse{}
+	mi := &file_workbench_v1_schedules_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListReportSchedulesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListReportSchedulesResponse) ProtoMessage() {}
+
+func (x *ListReportSchedulesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_schedules_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListReportSchedulesResponse.ProtoReflect.Descriptor instead.
+func (*ListReportSchedulesResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_schedules_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListReportSchedulesResponse) GetReportSchedules() []*ReportSchedule {
+	if x != nil {
+		return x.ReportSchedules
+	}
+	return nil
+}
+
 var File_workbench_v1_schedules_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_schedules_proto_rawDesc = "" +
 	"\n" +
-	"\x1cworkbench/v1/schedules.proto\x12\fworkbench.v1\"\x85\x01\n" +
+	"\x1cworkbench/v1/schedules.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x01\n" +
 	"\x0eScheduleConfig\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04cron\x18\x02 \x01(\tR\x04cron\x12\x1b\n" +
@@ -479,11 +781,42 @@ const file_workbench_v1_schedules_proto_rawDesc = "" +
 	"\x15DeleteScheduleRequest\x12\x1f\n" +
 	"\vschedule_id\x18\x01 \x01(\tR\n" +
 	"scheduleId\"\x18\n" +
-	"\x16DeleteScheduleResponse2\xa8\x02\n" +
+	"\x16DeleteScheduleResponse\"\xda\x03\n" +
+	"\x0eReportSchedule\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bowner_id\x18\x02 \x01(\tR\aownerId\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
+	"\bquestion\x18\x04 \x01(\tR\bquestion\x12\x14\n" +
+	"\x05query\x18\x05 \x01(\tR\x05query\x12\x16\n" +
+	"\x06source\x18\x06 \x01(\tR\x06source\x129\n" +
+	"\tcard_kind\x18\a \x01(\x0e2\x1c.workbench.v1.ReportCardKindR\bcardKind\x12\x1f\n" +
+	"\vcard_format\x18\b \x01(\tR\n" +
+	"cardFormat\x12\x14\n" +
+	"\x05agent\x18\t \x01(\tR\x05agent\x12\x1f\n" +
+	"\vschedule_id\x18\n" +
+	" \x01(\tR\n" +
+	"scheduleId\x12\x12\n" +
+	"\x04cron\x18\v \x01(\tR\x04cron\x12\x1b\n" +
+	"\ttime_zone\x18\f \x01(\tR\btimeZone\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\r \x01(\tR\tsessionId\x12\x1f\n" +
+	"\vhold_reason\x18\x0e \x01(\tR\n" +
+	"holdReason\x129\n" +
+	"\n" +
+	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x1c\n" +
+	"\x1aListReportSchedulesRequest\"f\n" +
+	"\x1bListReportSchedulesResponse\x12G\n" +
+	"\x10report_schedules\x18\x01 \x03(\v2\x1c.workbench.v1.ReportScheduleR\x0freportSchedules*\x83\x01\n" +
+	"\x0eReportCardKind\x12 \n" +
+	"\x1cREPORT_CARD_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16REPORT_CARD_KIND_TABLE\x10\x01\x12\x18\n" +
+	"\x14REPORT_CARD_KIND_BAR\x10\x02\x12\x19\n" +
+	"\x15REPORT_CARD_KIND_LINE\x10\x032\x94\x03\n" +
 	"\x0fScheduleService\x12[\n" +
 	"\x0eCreateSchedule\x12#.workbench.v1.CreateScheduleRequest\x1a$.workbench.v1.CreateScheduleResponse\x12[\n" +
 	"\x0eUpdateSchedule\x12#.workbench.v1.UpdateScheduleRequest\x1a$.workbench.v1.UpdateScheduleResponse\x12[\n" +
-	"\x0eDeleteSchedule\x12#.workbench.v1.DeleteScheduleRequest\x1a$.workbench.v1.DeleteScheduleResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x0eDeleteSchedule\x12#.workbench.v1.DeleteScheduleRequest\x1a$.workbench.v1.DeleteScheduleResponse\x12j\n" +
+	"\x13ListReportSchedules\x12(.workbench.v1.ListReportSchedulesRequest\x1a).workbench.v1.ListReportSchedulesResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_schedules_proto_rawDescOnce sync.Once
@@ -497,34 +830,45 @@ func file_workbench_v1_schedules_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_schedules_proto_rawDescData
 }
 
-var file_workbench_v1_schedules_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_workbench_v1_schedules_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_workbench_v1_schedules_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_workbench_v1_schedules_proto_goTypes = []any{
-	(*ScheduleConfig)(nil),         // 0: workbench.v1.ScheduleConfig
-	(*Schedule)(nil),               // 1: workbench.v1.Schedule
-	(*CreateScheduleRequest)(nil),  // 2: workbench.v1.CreateScheduleRequest
-	(*CreateScheduleResponse)(nil), // 3: workbench.v1.CreateScheduleResponse
-	(*UpdateScheduleRequest)(nil),  // 4: workbench.v1.UpdateScheduleRequest
-	(*UpdateScheduleResponse)(nil), // 5: workbench.v1.UpdateScheduleResponse
-	(*DeleteScheduleRequest)(nil),  // 6: workbench.v1.DeleteScheduleRequest
-	(*DeleteScheduleResponse)(nil), // 7: workbench.v1.DeleteScheduleResponse
+	(ReportCardKind)(0),                 // 0: workbench.v1.ReportCardKind
+	(*ScheduleConfig)(nil),              // 1: workbench.v1.ScheduleConfig
+	(*Schedule)(nil),                    // 2: workbench.v1.Schedule
+	(*CreateScheduleRequest)(nil),       // 3: workbench.v1.CreateScheduleRequest
+	(*CreateScheduleResponse)(nil),      // 4: workbench.v1.CreateScheduleResponse
+	(*UpdateScheduleRequest)(nil),       // 5: workbench.v1.UpdateScheduleRequest
+	(*UpdateScheduleResponse)(nil),      // 6: workbench.v1.UpdateScheduleResponse
+	(*DeleteScheduleRequest)(nil),       // 7: workbench.v1.DeleteScheduleRequest
+	(*DeleteScheduleResponse)(nil),      // 8: workbench.v1.DeleteScheduleResponse
+	(*ReportSchedule)(nil),              // 9: workbench.v1.ReportSchedule
+	(*ListReportSchedulesRequest)(nil),  // 10: workbench.v1.ListReportSchedulesRequest
+	(*ListReportSchedulesResponse)(nil), // 11: workbench.v1.ListReportSchedulesResponse
+	(*timestamppb.Timestamp)(nil),       // 12: google.protobuf.Timestamp
 }
 var file_workbench_v1_schedules_proto_depIdxs = []int32{
-	0, // 0: workbench.v1.Schedule.config:type_name -> workbench.v1.ScheduleConfig
-	0, // 1: workbench.v1.CreateScheduleRequest.config:type_name -> workbench.v1.ScheduleConfig
-	1, // 2: workbench.v1.CreateScheduleResponse.schedule:type_name -> workbench.v1.Schedule
-	0, // 3: workbench.v1.UpdateScheduleRequest.config:type_name -> workbench.v1.ScheduleConfig
-	1, // 4: workbench.v1.UpdateScheduleResponse.schedule:type_name -> workbench.v1.Schedule
-	2, // 5: workbench.v1.ScheduleService.CreateSchedule:input_type -> workbench.v1.CreateScheduleRequest
-	4, // 6: workbench.v1.ScheduleService.UpdateSchedule:input_type -> workbench.v1.UpdateScheduleRequest
-	6, // 7: workbench.v1.ScheduleService.DeleteSchedule:input_type -> workbench.v1.DeleteScheduleRequest
-	3, // 8: workbench.v1.ScheduleService.CreateSchedule:output_type -> workbench.v1.CreateScheduleResponse
-	5, // 9: workbench.v1.ScheduleService.UpdateSchedule:output_type -> workbench.v1.UpdateScheduleResponse
-	7, // 10: workbench.v1.ScheduleService.DeleteSchedule:output_type -> workbench.v1.DeleteScheduleResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	1,  // 0: workbench.v1.Schedule.config:type_name -> workbench.v1.ScheduleConfig
+	1,  // 1: workbench.v1.CreateScheduleRequest.config:type_name -> workbench.v1.ScheduleConfig
+	2,  // 2: workbench.v1.CreateScheduleResponse.schedule:type_name -> workbench.v1.Schedule
+	1,  // 3: workbench.v1.UpdateScheduleRequest.config:type_name -> workbench.v1.ScheduleConfig
+	2,  // 4: workbench.v1.UpdateScheduleResponse.schedule:type_name -> workbench.v1.Schedule
+	0,  // 5: workbench.v1.ReportSchedule.card_kind:type_name -> workbench.v1.ReportCardKind
+	12, // 6: workbench.v1.ReportSchedule.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 7: workbench.v1.ListReportSchedulesResponse.report_schedules:type_name -> workbench.v1.ReportSchedule
+	3,  // 8: workbench.v1.ScheduleService.CreateSchedule:input_type -> workbench.v1.CreateScheduleRequest
+	5,  // 9: workbench.v1.ScheduleService.UpdateSchedule:input_type -> workbench.v1.UpdateScheduleRequest
+	7,  // 10: workbench.v1.ScheduleService.DeleteSchedule:input_type -> workbench.v1.DeleteScheduleRequest
+	10, // 11: workbench.v1.ScheduleService.ListReportSchedules:input_type -> workbench.v1.ListReportSchedulesRequest
+	4,  // 12: workbench.v1.ScheduleService.CreateSchedule:output_type -> workbench.v1.CreateScheduleResponse
+	6,  // 13: workbench.v1.ScheduleService.UpdateSchedule:output_type -> workbench.v1.UpdateScheduleResponse
+	8,  // 14: workbench.v1.ScheduleService.DeleteSchedule:output_type -> workbench.v1.DeleteScheduleResponse
+	11, // 15: workbench.v1.ScheduleService.ListReportSchedules:output_type -> workbench.v1.ListReportSchedulesResponse
+	12, // [12:16] is the sub-list for method output_type
+	8,  // [8:12] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_schedules_proto_init() }
@@ -537,13 +881,14 @@ func file_workbench_v1_schedules_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_schedules_proto_rawDesc), len(file_workbench_v1_schedules_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   8,
+			NumEnums:      1,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_workbench_v1_schedules_proto_goTypes,
 		DependencyIndexes: file_workbench_v1_schedules_proto_depIdxs,
+		EnumInfos:         file_workbench_v1_schedules_proto_enumTypes,
 		MessageInfos:      file_workbench_v1_schedules_proto_msgTypes,
 	}.Build()
 	File_workbench_v1_schedules_proto = out.File

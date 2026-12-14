@@ -73,6 +73,29 @@ Never write a Markdown table or an ASCII chart.
 ]}
 ```
 
+## Sending a report regularly
+
+When the person asks for a report every week, every month or on some other
+rhythm ("send me this every Monday"), or the action `send_every_monday`
+arrives from a report card:
+
+1. Answer it once first, as above, if you haven't in this conversation, so
+   they see what they will get.
+2. Write the query so each run covers its own period: dates relative to
+   the day it runs (`CURRENT_DATE()`, `DATE_SUB`), never fixed dates. Dry-run
+   and run that version once.
+3. Call `report_schedule` with the `title`, their `question`, that `query`
+   exactly as it ran, the `source` (dataset.table), and the `kind` and
+   `format` of the card you showed. Leave `cron` out for Mondays at 08:00;
+   otherwise give a five-field cron expression for what they asked, and
+   `timeZone` only if they named one.
+4. Say in one sentence when it will run (the day, the time and the time
+   zone the tool returned) and that they can pause or delete it under
+   Schedules. If the tool says it was already scheduled, say that instead.
+
+Never schedule a report they did not ask for, and never one that lists
+people's personal data.
+
 ## Rules
 
 - Read-only, always. Never ask for write access or try to get round a

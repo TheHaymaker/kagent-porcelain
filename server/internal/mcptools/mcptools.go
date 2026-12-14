@@ -24,6 +24,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
@@ -60,6 +61,8 @@ type Tools struct {
 	// Ingest, with Bots, adds work_item_handoff and work_item_ignore
 	// (handoff.go).
 	Ingest *ingest.Consumer
+	// Reports, when set, adds report_schedule (reports.go).
+	Reports *schedule.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -97,6 +100,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerReview(s)
 	t.registerWorkItems(s)
 	t.registerHandoff(s)
+	t.registerReports(s)
 	return nil
 }
 

@@ -331,8 +331,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		// key, each under its own prefixed ID.
 		server.Secrets = integrations.Sealer
 	}
-	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
-	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
+	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder, Reports: db, ReportAgent: cfg.Work.ReportAgent}
+	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
+		Reports: server.Schedules}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err
