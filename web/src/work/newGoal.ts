@@ -4,7 +4,7 @@
  * so it is tested without rendering.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { AppStatus, type App } from "@/gen/workbench/v1/apps_pb";
+import { AppOrigin, AppStatus, type App } from "@/gen/workbench/v1/apps_pb";
 import { BotStatus, type Bot } from "@/gen/workbench/v1/bots_pb";
 import { CrewRole, type Crew } from "@/gen/workbench/v1/crews_pb";
 import { AssigneeKind, VerificationKind, type CreateGoalRequestSchema } from "@/gen/workbench/v1/work_pb";
@@ -19,18 +19,25 @@ export type GoalFor = string;
 export interface GoalForChoice {
   value: GoalFor;
   label: string;
+  /** The crew whose bots take the goal's tasks: the crew itself, or a linked app's crew. */
+  crewId: string;
 }
 
 /**
  * Who the person may set a goal for, by the rules CreateGoal applies: their
- * own apps, the crews they belong to (any crew for a platform engineer), and
- * themselves.
+ * own apps, the linked apps of their crews (a linked app is its crew's), the
+ * crews they belong to (any crew for a platform engineer), and themselves.
  */
 export function goalForChoices(apps: App[], crews: Crew[], personId: string | undefined, platform: boolean): GoalForChoice[] {
+  const mine = crews.filter((c) => !c.archived && (platform || c.callerRole !== CrewRole.UNSPECIFIED));
+  const inCrew = new Set(mine.map((c) => c.id));
+  const linked = (a: App) => a.origin === AppOrigin.LINKED;
   return [
-    { value: "", label: "Just me" },
-    ...apps.filter((a) => a.status !== AppStatus.ARCHIVED && !!personId && a.owner?.id === personId).map((a) => ({ value: `app:${a.id}`, label: `App: ${a.name}` })),
-    ...crews.filter((c) => !c.archived && (platform || c.callerRole !== CrewRole.UNSPECIFIED)).map((c) => ({ value: `crew:${c.id}`, label: `Crew: ${c.name}` })),
+    { value: "", label: "Just me", crewId: "" },
+    ...apps
+      .filter((a) => a.status !== AppStatus.ARCHIVED && (linked(a) ? inCrew.has(a.crewId) : !!personId && a.owner?.id === personId))
+      .map((a) => ({ value: `app:${a.id}`, label: `App: ${a.name}`, crewId: linked(a) ? a.crewId : "" })),
+    ...mine.map((c) => ({ value: `crew:${c.id}`, label: `Crew: ${c.name}`, crewId: c.id })),
   ];
 }
 
@@ -54,6 +61,8 @@ export interface NewGoal {
   description: string;
   goalFor: GoalFor;
   plan: GoalPlan;
+  /** The crew whose bots can take a task: the goal's crew, or its linked app's. */
+  crewId: string;
   /** The bot's name, for a bot task. */
   bot: string;
   autoStart: boolean;
@@ -64,7 +73,7 @@ export interface NewGoal {
 /** Why the form cannot be sent yet, or undefined when it can. */
 export function goalProblem(g: NewGoal): string | undefined {
   if (!g.title.trim()) return "Give the goal a title.";
-  if (g.plan === "bot" && !crewOf(g.goalFor)) return "A bot task needs a crew: choose one of your crews.";
+  if (g.plan === "bot" && !g.crewId) return "A bot task needs a crew: choose one of your crews.";
   if (g.plan === "bot" && !g.bot) return "Choose the bot that takes the task.";
   return undefined;
 }

@@ -13,6 +13,7 @@ import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { ItemGoals } from "@/work/ItemGoals";
 import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
 import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/handoff";
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
@@ -211,6 +212,8 @@ export function WorkItemDetailPage() {
           )}
         </section>
       </div>
+
+      <ItemGoals item={w} appId={ig?.appId || undefined} crews={crews.data ?? []} />
 
       {got.data.sessions.length > 0 && (
         <section aria-labelledby="wi-sessions" className="section">

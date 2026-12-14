@@ -1280,13 +1280,17 @@ func (x *GetGoalResponse) GetTasks() []*WorkTask {
 }
 
 type ListGoalsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	CrewId        string                 `protobuf:"bytes,2,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
-	Status        GoalStatus             `protobuf:"varint,3,opt,name=status,proto3,enum=workbench.v1.GoalStatus" json:"status,omitempty"`
-	Page          *PageRequest           `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	AppId  string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	CrewId string                 `protobuf:"bytes,2,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	Status GoalStatus             `protobuf:"varint,3,opt,name=status,proto3,enum=workbench.v1.GoalStatus" json:"status,omitempty"`
+	Page   *PageRequest           `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
+	// Only goals planned from this work item (CreateGoal's
+	// source_work_item_id). The caller must be able to see the item; its
+	// crew's goals are then listed for every member of that crew.
+	SourceWorkItemId string `protobuf:"bytes,5,opt,name=source_work_item_id,json=sourceWorkItemId,proto3" json:"source_work_item_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListGoalsRequest) Reset() {
@@ -1345,6 +1349,13 @@ func (x *ListGoalsRequest) GetPage() *PageRequest {
 		return x.Page
 	}
 	return nil
+}
+
+func (x *ListGoalsRequest) GetSourceWorkItemId() string {
+	if x != nil {
+		return x.SourceWorkItemId
+	}
+	return ""
 }
 
 type ListGoalsResponse struct {
@@ -2214,12 +2225,13 @@ const file_workbench_v1_work_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"g\n" +
 	"\x0fGetGoalResponse\x12&\n" +
 	"\x04goal\x18\x01 \x01(\v2\x12.workbench.v1.GoalR\x04goal\x12,\n" +
-	"\x05tasks\x18\x02 \x03(\v2\x16.workbench.v1.WorkTaskR\x05tasks\"\xa3\x01\n" +
+	"\x05tasks\x18\x02 \x03(\v2\x16.workbench.v1.WorkTaskR\x05tasks\"\xd2\x01\n" +
 	"\x10ListGoalsRequest\x12\x15\n" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x17\n" +
 	"\acrew_id\x18\x02 \x01(\tR\x06crewId\x120\n" +
 	"\x06status\x18\x03 \x01(\x0e2\x18.workbench.v1.GoalStatusR\x06status\x12-\n" +
-	"\x04page\x18\x04 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"m\n" +
+	"\x04page\x18\x04 \x01(\v2\x19.workbench.v1.PageRequestR\x04page\x12-\n" +
+	"\x13source_work_item_id\x18\x05 \x01(\tR\x10sourceWorkItemId\"m\n" +
 	"\x11ListGoalsResponse\x12(\n" +
 	"\x05goals\x18\x01 \x03(\v2\x12.workbench.v1.GoalR\x05goals\x12.\n" +
 	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page\"m\n" +

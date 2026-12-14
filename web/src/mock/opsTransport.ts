@@ -81,6 +81,7 @@ export function opsServices(router: ConnectRouter, world: World): void {
           (!req.appId || g.appId === req.appId) &&
           (!req.crewId || g.crewId === req.crewId) &&
           (!req.status || g.status === req.status) &&
+          (!req.sourceWorkItemId || g.sourceWorkItemId === req.sourceWorkItemId) &&
           (ops.isAuditor() || g.requester?.id === ME.id || ops.myCrews().includes(g.crewId)),
       );
       return { goals };

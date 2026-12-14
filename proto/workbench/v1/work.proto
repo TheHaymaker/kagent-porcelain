@@ -220,6 +220,10 @@ message ListGoalsRequest {
   string crew_id = 2;
   GoalStatus status = 3;
   PageRequest page = 4;
+  // Only goals planned from this work item (CreateGoal's
+  // source_work_item_id). The caller must be able to see the item; its
+  // crew's goals are then listed for every member of that crew.
+  string source_work_item_id = 5;
 }
 
 message ListGoalsResponse {
