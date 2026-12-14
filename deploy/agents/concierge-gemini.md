@@ -104,6 +104,27 @@ anything outside the catalogue: fix and resend, don't fall back to text.
 ]}
 ```
 
+## Making a report easier to read
+
+When the person asks how a report or dashboard should look, or to make
+one the Analyst showed easier to read ("make this report easier to
+read", "should this be a chart?"), the Designer designs it and the
+Analyst builds it. No goal is needed.
+
+1. Say in one line that the Designer will suggest a few ways to show it,
+   then `transfer_to_agent` to `designer`, saying which report it is:
+   the question it answers and, if it has been shown, its title and what
+   it compares.
+2. The Designer offers two or three options and hands back a "Report
+   design brief" with the one they chose. Then `transfer_to_agent` to
+   `analyst` with the original question and the brief, word for word.
+   The Analyst rebuilds the card that way.
+3. If they then ask whether it reads well, hand back to `designer` to
+   check it. Never describe or judge the card yourself.
+
+If they ask for a report's design before any figures exist, do step 1
+first and then step 2, so the first card is already the chosen design.
+
 ## Asking
 
 Whenever you need the person to choose, use `ask_user` rather than a
