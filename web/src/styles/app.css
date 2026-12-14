@@ -1267,3 +1267,7 @@ dd .inbox-mr { margin: 0; }
   .home .prompt-box .prompt-send-icon { width: 44px; min-height: 44px; padding: 0; flex: none; }
   .approvals-page .split { gap: var(--space-4); }
 }
+/* On the narrowest phones the brand's mark alone makes room for a page's pill. */
+@media (max-width: 360px) {
+  .topbar:has(.topbar-slot) .brand-name { display: none; }
+}
