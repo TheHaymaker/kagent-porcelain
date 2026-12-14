@@ -1,0 +1,36 @@
+/* A goal followed in chat (P2.15, design goal_in_chat_with_board.html).
+   Kept beside the conversation page. */
+.goal-progress { flex: none; }
+.goal-open { flex: none; text-decoration: none; }
+.convo-header.has-goal { flex-wrap: wrap; row-gap: var(--space-1); }
+.convo-header.has-goal .crumbs { flex-basis: 100%; }
+.convo-header.has-goal .convo-title { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 700; flex: 0 1 auto; }
+.convo-header.has-goal .convo-actions { margin-left: auto; }
+
+.goal-board { display: grid; gap: var(--space-3); min-width: 0; padding-bottom: var(--space-2); }
+.goal-board-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.goal-board-head h2 { font-size: var(--text-lg); line-height: var(--leading-lg); font-weight: 700; }
+.goal-board-all { white-space: nowrap; }
+.goal-lanes { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); margin: 0; padding: 0; }
+.goal-lane {
+  display: grid; gap: var(--space-2); align-content: start; min-width: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4);
+}
+.goal-lane-chips { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.goal-lane h3 { font-size: var(--text-title); line-height: var(--leading-title); font-weight: 600; overflow-wrap: anywhere; }
+.goal-lane-detail { text-wrap: pretty; overflow-wrap: anywhere; }
+.goal-lane-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding-top: var(--space-2); border-top: 1px solid var(--border); font-variant-numeric: tabular-nums;
+}
+.goal-lane-checks { color: var(--text-muted); font-weight: 600; }
+.goal-lane-checks.all-passed { color: var(--success-text); }
+.goal-lane-icon { flex: none; color: var(--text-muted); }
+.goal-lane-done .goal-lane-icon { color: var(--success); }
+.goal-lane-checking .goal-lane-icon, .goal-lane-doing .goal-lane-icon { color: var(--accent); }
+.goal-lane-waiting .goal-lane-icon { color: var(--warning); }
+.goal-lane-attention { border-color: var(--danger); }
+.goal-lane-attention .goal-lane-icon { color: var(--danger); }
+@media (max-width: 760px) {
+  .goal-open { display: none; }
+}

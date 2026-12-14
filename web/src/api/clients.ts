@@ -24,6 +24,7 @@ import { ReadinessService } from "@/gen/workbench/v1/readiness_pb";
 import { SearchService } from "@/gen/workbench/v1/search_pb";
 import { PreferenceService } from "@/gen/workbench/v1/preferences_pb";
 import { FleetGraphService } from "@/gen/workbench/v1/graph_pb";
+import { EstimateService } from "@/gen/workbench/v1/estimates_pb";
 import { SettingsService } from "@/gen/workbench/v1/settings_pb";
 import { CrewSecretService } from "@/gen/workbench/v1/secrets_pb";
 import { WorkflowService } from "@/gen/workbench/v1/workflows_pb";
@@ -60,6 +61,8 @@ export const api = {
   get search() { return serviceClient(SearchService); },
   /** How work flows through the crews the person can see (P5.10). */
   get fleetGraph() { return serviceClient(FleetGraphService); },
+  /** Roughly what a goal will cost, from what goals like it cost (P2.14). */
+  get estimates() { return serviceClient(EstimateService); },
   /** A crew's autonomy ceiling, who may start its bots, and the rules nobody can change (P5.13). */
   get settings() { return serviceClient(SettingsService); },
   /** A crew's secrets: stored through a form, never shown again (P4.4). */
