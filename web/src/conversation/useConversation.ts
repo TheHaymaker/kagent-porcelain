@@ -44,6 +44,8 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
   const [loadError, setLoadError] = useState<string>();
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string>();
+  // The last send got no reply: its stream failed before the turn ended.
+  const [replyFailed, setReplyFailed] = useState(false);
   const [approvals, setApprovals] = useState<Record<string, Approval>>({});
   const streamRef = useRef<AbortController | undefined>(undefined);
   const followingRef = useRef(new Set<string>());
@@ -115,6 +117,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
       streamRef.current = controller;
       setStreaming(true);
       setError(undefined);
+      setReplyFailed(false);
       try {
         for await (const event of events) {
           if (controller.signal.aborted) break;
@@ -125,8 +128,10 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
             void refreshApprovals();
         }
       } catch (err) {
-        if (!isAbort(err) && !controller.signal.aborted)
+        if (!isAbort(err) && !controller.signal.aborted) {
           setError(friendlyError(err));
+          setReplyFailed(true);
+        }
       } finally {
         if (streamRef.current === controller) {
           streamRef.current = undefined;
@@ -227,20 +232,25 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     };
   }, [sessionId, fallbackAgent, store, refreshApprovals, follow]);
 
+  /**
+   * Sends a message. `again` sends one the conversation already shows (a
+   * reply that never came, tried again), so it is not drawn a second time.
+   */
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, options: { again?: boolean } = {}) => {
       const trimmed = text.trim();
       if (!trimmed || streamRef.current) return;
       const messageId = newRequestId();
-      dispatch({
-        type: "local-user",
-        message: {
-          id: messageId,
-          role: "user",
-          parts: [{ kind: "text", text: trimmed }],
-          createdAt: new Date().toISOString(),
-        },
-      });
+      if (!options.again)
+        dispatch({
+          type: "local-user",
+          message: {
+            id: messageId,
+            role: "user",
+            parts: [{ kind: "text", text: trimmed }],
+            createdAt: new Date().toISOString(),
+          },
+        });
       const controller = new AbortController();
       await run(
         chatClient().send({
@@ -334,11 +344,15 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     loadError,
     streaming,
     error,
+    replyFailed,
     approvals,
     send,
     answer,
     stop,
     onApprovalSettled,
-    dismissError: () => setError(undefined),
+    dismissError: () => {
+      setError(undefined);
+      setReplyFailed(false);
+    },
   };
 }

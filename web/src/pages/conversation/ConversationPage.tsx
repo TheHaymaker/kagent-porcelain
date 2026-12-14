@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowUp, ChevronRight, Clock, ListChecks, MonitorPlay, RotateCcw, Share2, Square } from "lucide-react";
+import { ArrowUp, ChevronRight, Clock, ListChecks, MonitorPlay, RotateCcw, Share2 } from "lucide-react";
 import { config } from "@/config";
 import { useAuth } from "@/auth/AuthContext";
 import { PreviewPanel, previewEnvironment, ResizeHandle, usePreviewWidth } from "@/preview/PreviewPanel";
@@ -14,7 +14,7 @@ import { useConversation } from "@/conversation/useConversation";
 import { Markdown } from "@/a2ui/markdown";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { CATEGORY_LABEL, humanToolName, toolCategory } from "@/lib/tools";
-import { Button, IconButton } from "@/ui/Button";
+import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
@@ -22,6 +22,7 @@ import { ActivityPanel, StatusIcon } from "./ActivityPanel";
 import { collapseRuns, newestRuns, targetOf } from "@/conversation/toolRuns";
 import { takeFirstMessage } from "./firstMessage";
 import { QuestionCard } from "./QuestionCard";
+import { agentLabel, lastUserText, ReplyFailed, ReplyWorking, useReplyAnnouncement, type AgentLabel, type ReplyOutcome } from "./Reply";
 import { ShareDialog } from "./ShareDialog";
 import { forkFromTurn } from "./tryAgain";
 import { HandedOverCard, HandedToCard, useSessionHandoffs } from "./HandoffCard";
@@ -78,6 +79,8 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const { me } = useAuth();
   const [forking, setForking] = useState<string>();
   const [draft, setDraft] = useState("");
+  // The person pressed Stop on the reply now ending.
+  const [stopped, setStopped] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
   const lastTop = useRef(0);
@@ -163,12 +166,37 @@ function Conversation({ sessionId }: { sessionId: string }) {
           ? "The agent is waiting for something this app can't show. You can stop the turn and try again."
           : undefined;
 
+  // Who the conversation is with, and how its latest reply ended: said
+  // once to screen readers when the agent stops (P2.14), never per token.
+  const who = useMemo(() => agentLabel(convo.agent), [convo.agent]);
+  const lastTurn = state.turns[state.turnOrder.at(-1) ?? ""];
+  const failed = !busy && !awaiting && (convo.replyFailed || lastTurn === "failed");
+  const outcome: ReplyOutcome = failed
+    ? "failed"
+    : stopped
+      ? "stopped"
+      : awaiting?.kind === "ask_user"
+        ? "question"
+        : awaiting?.kind === "tool_approval"
+          ? "approval"
+          : "replied";
+  const announcement = useReplyAnnouncement(busy, who.name, outcome);
+  const retryText = failed ? lastUserText(state) : undefined;
+  const workingOn = tools.filter((t) => t.status === "running").at(-1);
+
   const submit = () => {
     if (!draft.trim() || busy || blockedReason) return;
     const text = draft;
     setDraft("");
+    setStopped(false);
     atBottom.current = true;
     void convo.send(text);
+  };
+  const retry = () => {
+    if (!retryText || busy) return;
+    setStopped(false);
+    atBottom.current = true;
+    void convo.send(retryText, { again: true });
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -256,7 +284,8 @@ function Conversation({ sessionId }: { sessionId: string }) {
             lastTop.current = el.scrollTop;
           }}
         >
-          <div className="timeline" aria-live="polite" aria-busy={busy}>
+          {/* Not a live region: a reply arrives token by token. The status below speaks once, when it ends. */}
+          <div className="timeline" aria-busy={busy}>
             {convo.loading && <Loading label="Opening conversation" />}
             {convo.loadError && <ErrorBanner message={convo.loadError} />}
             {handoffs?.previous && (
@@ -274,7 +303,9 @@ function Conversation({ sessionId }: { sessionId: string }) {
                     cardApprovals,
                     approvals: convo.approvals,
                     busy: busy || !!convo.streaming,
+                    who,
                     onAnswer: (request, answers) => {
+                      setStopped(false);
                       atBottom.current = true;
                       return convo.answer(request, answers);
                     },
@@ -301,15 +332,16 @@ function Conversation({ sessionId }: { sessionId: string }) {
             {handedTo && handoffGroup < 0 && !convo.loading && <div className="timeline-item">{handedTo}</div>}
             {boardCard && !boardSurface && <div className="timeline-item surface-wrap">{boardCard}</div>}
             {busy && !awaiting && (
-              <div className="thinking" role="status">
-                <span className="dots" aria-hidden>
-                  <span />
-                  <span />
-                  <span />
-                </span>
-                <span>{runningCount > 0 ? `Working — ${humanToolName(tools.filter((t) => t.status === "running").at(-1)!.name).toLowerCase()}` : "Working…"}</span>
-              </div>
+              <ReplyWorking
+                who={who}
+                detail={workingOn ? humanToolName(workingOn.name).toLowerCase() : undefined}
+                onStop={() => {
+                  setStopped(true);
+                  void convo.stop();
+                }}
+              />
             )}
+            {failed && <ReplyFailed who={who} detail={convo.replyFailed ? convo.error : undefined} onRetry={retryText ? retry : undefined} />}
             {awaiting?.kind === "unknown" && (
               <div className="banner banner-info" role="status">
                 <Clock size={18} aria-hidden />
@@ -317,10 +349,13 @@ function Conversation({ sessionId }: { sessionId: string }) {
               </div>
             )}
           </div>
+          <div className="sr-only" role="status" aria-live="polite" data-testid="reply-announcement">
+            {announcement}
+          </div>
         </div>
 
         <div className="composer-wrap">
-          {convo.error && (
+          {convo.error && !convo.replyFailed && (
             <div className="composer-error">
               <ErrorBanner message={convo.error} onRetry={convo.dismissError} />
             </div>
@@ -338,26 +373,26 @@ function Conversation({ sessionId }: { sessionId: string }) {
             }}
           >
             <label htmlFor="composer-input" className="sr-only">
-              Message the builder
+              {who.concierge ? "Message the Concierge" : "Message the builder"}
             </label>
             <textarea
               id="composer-input"
               rows={1}
               className="composer-input"
-              placeholder={blockedReason ? "Type now, send when the builder is ready" : "Ask for a change, or tell the builder more…"}
+              placeholder={
+                blockedReason
+                  ? `Type now, send when the ${who.concierge ? "Concierge" : "builder"} is ready`
+                  : who.concierge
+                    ? "Ask to adjust the goal or answer in your own words…"
+                    : "Ask for a change, or tell the builder more…"
+              }
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKey}
             />
-            {busy ? (
-              <IconButton label="Stop" className="composer-btn stop" onClick={() => void convo.stop()}>
-                <Square size={16} />
-              </IconButton>
-            ) : (
-              <button type="submit" className="composer-btn" aria-label="Send" disabled={!draft.trim() || !!blockedReason}>
-                <ArrowUp size={18} />
-              </button>
-            )}
+            <button type="submit" className="composer-btn" aria-label="Send" disabled={busy || !draft.trim() || !!blockedReason}>
+              <ArrowUp size={18} />
+            </button>
           </form>
         </div>
       </div>
@@ -425,6 +460,8 @@ interface RenderCtx {
   cardApprovals: Set<string>;
   approvals: ReturnType<typeof useConversation>["approvals"];
   busy: boolean;
+  /** Who the conversation is with. */
+  who: AgentLabel;
   onAnswer: ReturnType<typeof useConversation>["answer"];
   onApprovalSettled: ReturnType<typeof useConversation>["onApprovalSettled"];
   openActivity: () => void;
@@ -454,7 +491,7 @@ function renderGroup(group: Group, ctx: RenderCtx) {
   switch (entry.kind) {
     case "message": {
       const message = ctx.state.messages[entry.id];
-      return message ? <MessageBubble message={message} /> : null;
+      return message ? <MessageBubble message={message} who={ctx.who} /> : null;
     }
     case "surface":
       return (
@@ -514,16 +551,16 @@ function ToolSummary({ tools, onOpen }: { tools: ToolActivity[]; onOpen: () => v
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({ message, who }: { message: ChatMessage; who: AgentLabel }) {
   return (
     <div className={`msg msg-${message.role}`}>
       {message.role === "agent" && (
         <span className="msg-avatar" aria-hidden>
-          W
+          {who.initial}
         </span>
       )}
       <div className="msg-body">
-        <span className="sr-only">{message.role === "user" ? "You said:" : "Builder:"}</span>
+        <span className="sr-only">{message.role === "user" ? "You said:" : `${who.name}:`}</span>
         {message.parts.map((part, i) => (
           <PartView key={i} part={part} />
         ))}
