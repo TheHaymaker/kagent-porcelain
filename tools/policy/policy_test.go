@@ -1,8 +1,11 @@
 package policy_test
 
 import (
+	"bytes"
 	"io"
 	"log/slog"
+	"os"
+	"path"
 	"slices"
 	"sort"
 	"testing"
@@ -112,11 +115,67 @@ func TestClassify(t *testing.T) {
 		{"jira_update_fields", map[string]any{"assignee": "acc-1"}, []policy.Class{policy.WorkflowChange}},
 		{"jira_update_fields", map[string]any{"add_labels": []any{"x"}}, nil},
 		{"jira_add_comment", nil, nil},
+		{"jira_link_issues", nil, nil},
 		{"browser_open_page", nil, nil},
+		{"build_start_image", nil, nil},
+		{"cloudrun_deploy_preview", map[string]any{"allow_create": "TRUE"}, []policy.Class{policy.NewSpend}},
+		{"cloudrun_deploy_preview", map[string]any{"allow_create": false}, nil},
+		{"jira_update_fields", map[string]any{"assignee": ""}, nil},
+		{"jira_update_fields", map[string]any{"assignee": nil}, nil},
+		// A tool the table does not list falls back to the naming patterns.
+		{"newserver_delete_thing", nil, []policy.Class{policy.DataDeletion}},
+		{"newserver_share_thing", nil, []policy.Class{policy.IAMChange}},
 	}
 	for _, c := range cases {
 		if got := policy.Classify(c.tool, c.args); !slices.Equal(got, c.want) {
 			t.Errorf("Classify(%s, %v) = %v, want %v", c.tool, c.args, got, c.want)
+		}
+	}
+}
+
+// TestServerCopyIsIdentical: Workbench's approval policy embeds a copy of the
+// table (server/internal/policy/toolservers.json) and builds its rules from
+// it. The copies must be byte-identical, so the tool servers and Workbench
+// never disagree about what always asks (review A7).
+func TestServerCopyIsIdentical(t *testing.T) {
+	b, err := os.ReadFile("../../server/internal/policy/toolservers.json")
+	if err != nil {
+		t.Fatalf("read the server copy: %v", err)
+	}
+	if !bytes.Equal(b, policy.TableJSON()) {
+		t.Fatal("server/internal/policy/toolservers.json differs from tools/policy/table.json; copy the table across")
+	}
+}
+
+// TestNamesAgreeWithTable: a tool whose name follows an always-ask naming
+// convention must carry that class in the table, unconditionally, so a
+// rename or a new tool cannot quietly become ordinary.
+func TestNamesAgreeWithTable(t *testing.T) {
+	for _, e := range policy.Table {
+		for _, p := range policy.Patterns {
+			if ok, _ := path.Match(p.Pattern, e.Tool); ok && (e.Class != p.Class || e.When != nil) {
+				t.Errorf("%s matches %s but the table classes it %s (when %v)", e.Tool, p.Pattern, e.Class, e.When)
+			}
+		}
+	}
+}
+
+// TestEveryToolClassified checks each table entry: always-ask classes ask
+// with no arguments (the conservative answer), and ordinary tools never do.
+func TestEveryToolClassified(t *testing.T) {
+	for _, e := range policy.Table {
+		got := policy.Classify(e.Tool, nil)
+		if e.Class == policy.Ordinary {
+			if len(got) > 0 {
+				t.Errorf("%s is ordinary in the table but classified %v", e.Tool, got)
+			}
+			continue
+		}
+		if !slices.Equal(got, []policy.Class{e.Class}) {
+			t.Errorf("%s: classified %v, table says %s", e.Tool, got, e.Class)
+		}
+		if e.When != nil && policy.AlwaysAsk(e.Tool, map[string]any{}) {
+			t.Errorf("%s asks although its condition on %s does not hold", e.Tool, e.When.Arg)
 		}
 	}
 }
