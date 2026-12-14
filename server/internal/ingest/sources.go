@@ -340,6 +340,7 @@ func parseGitLabNote(body []byte, now time.Time) ([]WorkItem, error) {
 	setBotBranch(w.ReplyTo, mr.SourceBranch)
 	if state == StateComment && IsReviewPanelCommand(a.Note) {
 		w.ReplyTo[ReplyCommand] = CommandReviewPanel
+		w.ReplyTo[ReplyCommandNote] = strconv.FormatInt(a.ID, 10)
 		if e := strings.TrimSpace(n.User.Email); strings.Contains(e, "@") && !strings.Contains(e, "REDACTED") {
 			w.ReplyTo[ReplyAuthorEmail] = e
 		}

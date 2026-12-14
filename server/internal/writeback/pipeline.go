@@ -110,7 +110,7 @@ func (w *Writer) HeadPipeline(ctx context.Context, integrationID string, t Targe
 	if w == nil {
 		return Pipeline{}, false, nil
 	}
-	a, _, err := w.adapter(ctx, Message{Target: t, IntegrationID: integrationID})
+	a, ref, _, err := w.adapter(ctx, Message{Target: t, IntegrationID: integrationID})
 	if errors.Is(err, ErrNoTarget) {
 		return Pipeline{}, false, nil
 	}
@@ -121,7 +121,7 @@ func (w *Writer) HeadPipeline(ctx context.Context, integrationID string, t Targe
 	if !ok {
 		return Pipeline{}, false, nil
 	}
-	return r.HeadPipeline(ctx, t.Ref, text)
+	return r.HeadPipeline(ctx, ref, text)
 }
 
 // mrMention finds a merge request a reply names: "!12" or a

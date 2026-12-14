@@ -111,7 +111,7 @@ func (f directFixture) issues(t *testing.T, n int, imported bool) []store.WorkIt
 	ctx := context.Background()
 	var out []store.WorkItem
 	for i := 1; i <= n; i++ {
-		w := WorkItem{Source: SourceGitLab, Kind: KindIssue, State: "open", ExternalID: fmt.Sprintf("g/sample#%d", i),
+		w := WorkItem{Source: SourceGitLab, Kind: KindIssue, State: "open", Project: "g/sample", ExternalID: fmt.Sprintf("g/sample#%d", i),
 			DedupeKey: fmt.Sprintf("gitlab:issue:7:%d:open:%v", i, imported), ThreadKey: fmt.Sprintf("gitlab:issue:7:%d:%v", i, imported),
 			Title: fmt.Sprintf("Issue %d", i), ReceivedAt: fixed.Add(time.Duration(i) * time.Second), IntegrationID: f.ig.ID,
 			IntegrationGeneration: 1, Imported: imported}
@@ -387,7 +387,7 @@ func TestImportedIssuesStartFiveAtATime(t *testing.T) {
 		}
 	}
 	// A redelivery of a waiting item does not jump the queue.
-	if err := f.c.Handle(ctx, WorkItem{Source: SourceGitLab, Kind: KindIssue, ExternalID: items[6].ExternalID, DedupeKey: items[6].DedupeKey,
+	if err := f.c.Handle(ctx, WorkItem{Project: "g/sample", Source: SourceGitLab, Kind: KindIssue, ExternalID: items[6].ExternalID, DedupeKey: items[6].DedupeKey,
 		IntegrationID: f.ig.ID, IntegrationGeneration: 1, Imported: true}); err != nil || len(f.st.calls) != 0 {
 		t.Fatalf("redelivery %v %v", err, f.st.calls)
 	}

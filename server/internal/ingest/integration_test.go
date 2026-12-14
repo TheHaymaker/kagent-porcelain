@@ -148,7 +148,7 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 		t.Fatal(err)
 	}
 	issue := func(n string, gen int) WorkItem {
-		return WorkItem{Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "OPS-" + n, DedupeKey: "jira:OPS-" + n + ":t",
+		return WorkItem{Project: "OPS", Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "OPS-" + n, DedupeKey: "jira:OPS-" + n + ":t",
 			ThreadKey: "jira:OPS-" + n, Title: "OPS-" + n, ReceivedAt: fixed, IntegrationID: ig.ID, IntegrationGeneration: gen}
 	}
 
@@ -179,7 +179,7 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sample := WorkItem{Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "PLAT-SAMPLE", DedupeKey: "sample:" + fresh.ID + ":1",
+	sample := WorkItem{Project: "PLAT", Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "PLAT-SAMPLE", DedupeKey: "sample:" + fresh.ID + ":1",
 		ThreadKey: "sample:" + fresh.ID + ":1", Title: "[Sample] PLAT", ReceivedAt: fixed, IntegrationID: fresh.ID, IntegrationGeneration: 1, Sample: true}
 	if err := c.Handle(ctx, sample); err != nil {
 		t.Fatal(err)
@@ -202,7 +202,7 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	quiet := WorkItem{Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "DOCS-SAMPLE", DedupeKey: "sample:" + nobot.ID + ":1",
+	quiet := WorkItem{Project: "DOCS", Source: SourceJira, Kind: KindIssue, State: "issue_created", ExternalID: "DOCS-SAMPLE", DedupeKey: "sample:" + nobot.ID + ":1",
 		ThreadKey: "sample:" + nobot.ID + ":1", Title: "[Sample] DOCS", ReceivedAt: fixed, IntegrationID: nobot.ID, IntegrationGeneration: 1, Sample: true}
 	if err := c.Handle(ctx, quiet); err != nil {
 		t.Fatal(err)
@@ -221,17 +221,26 @@ func TestConsumerChecksIntegrations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// A rule still comes first: GitLab work through an integration follows
-	// the ci rule, not the default bot.
+	// A rule still comes first, but it cannot take an integration's work
+	// to another crew: the ci rule names platform's ci-watcher, so the
+	// pipeline stays with ops for a person instead of going to the default
+	// bot or to platform (review H4).
 	gl, _ := s.CreateIntegration(ctx, store.Integration{Kind: store.IntegrationGitLab, Name: "p", BaseURL: "https://gitlab.com", Target: "g/p",
 		CrewID: crew.ID, DefaultBot: "triage", Enabled: true, CreatedBy: "pat"})
 	p := pipeline("90", "failed")
-	p.IntegrationID, p.IntegrationGeneration = gl.ID, 1
+	p.IntegrationID, p.IntegrationGeneration, p.Project = gl.ID, 1, "g/p"
+	starts := len(st.Calls)
 	if err := c.Handle(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	if last := st.Calls[len(st.Calls)-1]; last.Bot != "ci-watcher" || last.Rule != "ci" {
-		t.Fatalf("rule first: %+v", last)
+	glItems, err := s.ListWorkItems(ctx, store.WorkItemFilter{IntegrationID: gl.ID}, store.Page{Size: 1})
+	if err != nil || len(glItems) != 1 {
+		t.Fatalf("%v %v", glItems, err)
+	}
+	if d := lastDecision(t, s, glItems[0].ID); len(st.Calls) != starts || d.Rule != "ci" || d.Code != CodeOtherCrew ||
+		d.Outcome != store.RouteUnrouted || d.CrewID != crew.ID || glItems[0].CrewID != crew.ID ||
+		!strings.Contains(d.Reason, "chose crew platform") {
+		t.Fatalf("rule first, own crew: %+v %+v", glItems[0], d)
 	}
 
 	// An old generation, a disabled or a deleted integration: dropped and recorded.

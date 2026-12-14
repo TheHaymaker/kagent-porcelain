@@ -79,6 +79,9 @@ type GitLab struct {
 	Client  *http.Client
 }
 
+// Base is the GitLab server the adapter posts to.
+func (g GitLab) Base() string { return g.BaseURL }
+
 // Post implements Adapter: a merge request note, an issue note, or a commit
 // comment (a pipeline that ran outside a merge request).
 func (g GitLab) Post(ctx context.Context, ref map[string]string, text string) (string, error) {
@@ -124,6 +127,9 @@ type Jira struct {
 	Token   Secret
 	Client  *http.Client
 }
+
+// Base is the Jira site the adapter posts to.
+func (j Jira) Base() string { return j.BaseURL }
 
 // Post implements Adapter.
 func (j Jira) Post(ctx context.Context, ref map[string]string, text string) (string, error) {
@@ -192,7 +198,13 @@ func (t Teams) Post(ctx context.Context, ref map[string]string, text string) (st
 type Recorder struct {
 	Posts []RecordedPost
 	Err   error
+	// BaseURL, when set, is the server it stands for, so a test can use it
+	// as a server-wide adapter for an integration's replies (see Binding).
+	BaseURL string
 }
+
+// Base implements baseURLer.
+func (r *Recorder) Base() string { return r.BaseURL }
 
 // RecordedPost is one call to Recorder.Post.
 type RecordedPost struct {

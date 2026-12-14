@@ -160,3 +160,98 @@ func TestTeamsAdapterAndConfig(t *testing.T) {
 		t.Fatalf("validate %v", errs)
 	}
 }
+
+type fakeIntegrations struct {
+	bindings map[string]Binding
+	own      map[string]Adapter
+}
+
+func (f fakeIntegrations) WriteBackBinding(_ context.Context, id string) (Binding, error) {
+	return f.bindings[id], nil
+}
+
+func (f fakeIntegrations) WriteBackAdapter(_ context.Context, id, _ string) (Adapter, bool, error) {
+	a, ok := f.own[id]
+	return a, ok, nil
+}
+
+// A reply to an integration's work item goes to that integration's project
+// and server only, whatever the webhook body said (review H5).
+func TestWriteBackIsBoundToTheIntegration(t *testing.T) {
+	ctx := context.Background()
+	own := &Recorder{}
+	server := &Recorder{BaseURL: "https://gitlab.com"}
+	jiraServer := &Recorder{BaseURL: "https://acme.atlassian.net"}
+	ints := fakeIntegrations{
+		bindings: map[string]Binding{
+			"gl-own":   {Found: true, Name: "own", Kind: "gitlab", BaseURL: "https://gitlab.example", Target: "g/own"},
+			"gl-same":  {Found: true, Name: "same", Kind: "gitlab", BaseURL: "https://GitLab.com/", Target: "acme/app"},
+			"gl-other": {Found: true, Name: "other", Kind: "gitlab", BaseURL: "https://gitlab.evil.example", Target: "acme/app"},
+			"jira":     {Found: true, Name: "ops", Kind: "jira", BaseURL: "https://acme.atlassian.net", Target: "OPS"},
+			"alerts":   {Found: true, Name: "alerts", Kind: "cloudmonitoring"},
+		},
+		own: map[string]Adapter{"gl-own": own},
+	}
+	w := &Writer{Adapters: map[string]Adapter{"gitlab": server, "jira": jiraServer}, Integrations: ints, Audit: &audit.Memory{}}
+	item := func(integration, source string, ref map[string]string) store.WorkItem {
+		return store.WorkItem{ID: "wi_" + integration, Source: source, Kind: "issue", Bot: "triage", CrewID: "ops", ReplyTo: ref,
+			IntegrationID: integration}
+	}
+	write := func(it store.WorkItem) error {
+		_, err := w.Write(ctx, ForWorkItem(it, "Looked at it.", ""))
+		return err
+	}
+	// Own credential: the project is the integration's, not the body's.
+	if err := write(item("gl-own", "gitlab", map[string]string{"project": "999", "issue": "4"})); err != nil {
+		t.Fatal(err)
+	}
+	if len(own.Posts) != 1 || own.Posts[0].Ref["project"] != "g/own" || own.Posts[0].Ref["issue"] != "4" {
+		t.Fatalf("own credential: %+v", own.Posts)
+	}
+	// No credential, same server as the server-wide adapter: allowed, still
+	// on the integration's project.
+	if err := write(item("gl-same", "gitlab", map[string]string{"project": "platform/secret", "issue": "4"})); err != nil {
+		t.Fatal(err)
+	}
+	if len(server.Posts) != 1 || server.Posts[0].Ref["project"] != "acme/app" {
+		t.Fatalf("server-wide on the same server: %+v", server.Posts)
+	}
+	// No credential, another server: the server-wide token is not used.
+	for name, it := range map[string]store.WorkItem{
+		"another server":       item("gl-other", "gitlab", map[string]string{"project": "acme/app", "issue": "4"}),
+		"jira outside project": item("jira", "jira", map[string]string{"issue": "PLAT-1"}),
+		"jira no issue":        item("jira", "jira", map[string]string{}),
+		"gone":                 item("deleted", "gitlab", map[string]string{"project": "acme/app", "issue": "4"}),
+		"wrong source":         item("gl-same", "jira", map[string]string{"issue": "OPS-1"}),
+		"alert kind":           item("alerts", "cloudmonitoring", map[string]string{"x": "y"}),
+	} {
+		if err := write(it); !errors.Is(err, ErrNoTarget) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if len(server.Posts) != 1 || len(jiraServer.Posts) != 0 {
+		t.Fatalf("refused replies were posted: %+v %+v", server.Posts, jiraServer.Posts)
+	}
+	// A Jira issue in the project goes through on the same server.
+	if err := write(item("jira", "jira", map[string]string{"issue": "ops-7"})); err != nil || len(jiraServer.Posts) != 1 {
+		t.Fatalf("jira in project: %v %+v", err, jiraServer.Posts)
+	}
+}
+
+func TestSameServer(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"https://gitlab.com", "https://GITLAB.com/", true},
+		{"https://gitlab.com/gl", "https://gitlab.com/gl/", true},
+		{"https://gitlab.com", "http://gitlab.com", false},
+		{"https://gitlab.com", "https://gitlab.com.evil.example", false},
+		{"https://gitlab.com/a", "https://gitlab.com/b", false},
+		{"", "https://gitlab.com", false},
+	} {
+		if got := sameServer(tc.a, tc.b); got != tc.want {
+			t.Errorf("sameServer(%q, %q) = %v", tc.a, tc.b, got)
+		}
+	}
+}

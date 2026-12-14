@@ -118,7 +118,7 @@ func TestRepoRulesOverrideTheFallback(t *testing.T) {
 	// linked repository's file knows no failed pipelines, so its default
 	// takes this one: the repository's rules won, not the central ones.
 	linked := pipeline("51", "failed")
-	linked.IntegrationID, linked.IntegrationGeneration = gl.ID, gl.Generation
+	linked.IntegrationID, linked.IntegrationGeneration, linked.Project = gl.ID, gl.Generation, "acme/sample"
 	if d := decide(linked); d.Bot != "triage" || d.CrewID != "e2e" || d.Rule != "default" || d.RulesVersion != own.Version ||
 		!strings.Contains(d.Reason, ".workbench/routing.yaml@abc12345") {
 		t.Fatalf("a linked repository's item goes by its own file: %+v", d)
@@ -131,11 +131,13 @@ func TestRepoRulesOverrideTheFallback(t *testing.T) {
 	// A repository with no file of its own (nil) goes by the fallback too.
 	c.RepoRules = repoSource{}
 	again := pipeline("53", "failed")
-	again.IntegrationID, again.IntegrationGeneration = gl.ID, gl.Generation
-	if d := decide(again); d.Bot != "ci-watcher" || d.CrewID != "platform" {
+	again.IntegrationID, again.IntegrationGeneration, again.Project = gl.ID, gl.Generation, "acme/sample"
+	// The central rules then choose platform's ci-watcher, but the item came
+	// through e2e's integration, so it stays with e2e for a person (H4).
+	if d := decide(again); d.Bot != "" || d.CrewID != crew.ID || d.Outcome != store.RouteUnrouted || d.Code != CodeOtherCrew {
 		t.Fatalf("no repository file: %+v", d)
 	}
-	if len(st.Calls) != 3 {
+	if len(st.Calls) != 2 {
 		t.Fatalf("starts: %d", len(st.Calls))
 	}
 }

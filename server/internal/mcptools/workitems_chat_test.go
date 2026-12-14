@@ -86,7 +86,7 @@ func newChatFixture(t *testing.T) *chatFixture {
 func (f *chatFixture) issue(t *testing.T) store.WorkItem {
 	t.Helper()
 	f.n++
-	w := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", ExternalID: fmt.Sprintf("g/sample#%d", f.n),
+	w := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", Project: "g/sample", ExternalID: fmt.Sprintf("g/sample#%d", f.n),
 		DedupeKey: fmt.Sprintf("gitlab:issue:1:%d:open", f.n), ThreadKey: fmt.Sprintf("gitlab:issue:1:%d", f.n), Title: fmt.Sprintf("Issue %d", f.n),
 		ReceivedAt: time.Now(), IntegrationID: f.ig.ID, IntegrationGeneration: 1}
 	if err := f.consumer.Handle(context.Background(), w); err != nil {

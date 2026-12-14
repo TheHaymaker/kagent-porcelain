@@ -125,6 +125,9 @@ func setupIntegrations(cfg *config.Config, in *ingestion, db *store.Store, rec a
 	// Linked repositories keep their own routing rules (P5.16): the
 	// consumer routes by them, and the syncer re-reads them.
 	in.consumer.RepoRules = svc
+	// A /review-panel comment through an integration names its asker by
+	// what GitLab says, asked with the integration's own credential (N1).
+	in.consumer.Authors = svc
 	in.workers = append(in.workers, &integration.RepoRoutingSyncer{Service: svc, Log: log})
 	return svc, nil
 }

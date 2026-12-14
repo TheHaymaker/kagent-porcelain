@@ -203,6 +203,35 @@ type GitLabIssue struct {
 	} `json:"author"`
 }
 
+// CommentAuthor asks GitLab who wrote a merge request comment, and the
+// public email that user shows (N1). The merge request and note are read in
+// the integration's own project, so a comment elsewhere is not found.
+func (g GitLab) CommentAuthor(ctx context.Context, project, mergeRequest, note string) (ingest.CommentAuthor, error) {
+	if strings.Trim(mergeRequest, "0123456789") != "" || strings.Trim(note, "0123456789") != "" || mergeRequest == "" || note == "" {
+		return ingest.CommentAuthor{}, fmt.Errorf("not a merge request comment: !%s note %s", mergeRequest, note)
+	}
+	var n struct {
+		Author struct {
+			ID       int64  `json:"id"`
+			Username string `json:"username"`
+		} `json:"author"`
+	}
+	if err := g.do(ctx, http.MethodGet, projectRef(project)+"/merge_requests/"+mergeRequest+"/notes/"+note, nil, &n); err != nil {
+		return ingest.CommentAuthor{}, err
+	}
+	if n.Author.ID == 0 || n.Author.Username == "" {
+		return ingest.CommentAuthor{}, fmt.Errorf("GitLab named no author for note %s", note)
+	}
+	var u struct {
+		Username    string `json:"username"`
+		PublicEmail string `json:"public_email"`
+	}
+	if err := g.do(ctx, http.MethodGet, "/users/"+strconv.FormatInt(n.Author.ID, 10), nil, &u); err != nil {
+		return ingest.CommentAuthor{}, err
+	}
+	return ingest.CommentAuthor{Username: n.Author.Username, PublicEmail: strings.TrimSpace(u.PublicEmail)}, nil
+}
+
 // gitlabPageSize is the most GitLab lists on one page.
 const gitlabPageSize = 100
 
