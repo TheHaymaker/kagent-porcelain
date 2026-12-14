@@ -3,6 +3,8 @@ package approval
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
@@ -102,6 +104,10 @@ func setup(t *testing.T) env {
 		if err := s.UpsertPerson(ctx, p); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// app_1 is alice's: the app the promotion pauses in these tests name.
+	if _, err := s.CreateApp(ctx, store.App{ID: "app_1", Name: "cats", OwnerID: "alice", Status: store.AppPreview}); err != nil {
+		t.Fatal(err)
 	}
 	e := env{k: &fakeKagent{tasks: map[string]kagent.Task{}}, n: &fakeNotify{notices: map[string][]notify.Notice{}}, p: &fakePromoter{}, audit: &audit.Memory{}, s: s}
 	e.svc = &Service{Store: s, Policy: policy.Default("approvers"), Kagent: e.k, Audit: e.audit, Notify: e.n, Promoter: e.p}
@@ -304,12 +310,179 @@ func TestReassign(t *testing.T) {
 	if _, err := e.svc.Reassign(ctx, alice, a.ID, "alice", ""); !errors.Is(err, ErrInvalid) {
 		t.Fatal("cannot assign to the requester")
 	}
-	got, err := e.svc.Reassign(ctx, alice, a.ID, "carol", "you own that dataset")
-	if err != nil || got.ApproverIDs[0] != "carol" {
+	// A data deletion always asks: reassigning it can point to someone who
+	// may already decide, never make a new decider (review C1).
+	if _, err := e.svc.Reassign(ctx, alice, a.ID, "carol", "you own that dataset"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("carol is no approver, so she must not be named on a data deletion: %v", err)
+	}
+	got, err := e.svc.Reassign(ctx, alice, a.ID, "bob", "you own that dataset")
+	if err != nil || got.ApproverIDs[0] != "bob" {
 		t.Fatal(err)
 	}
-	if !ViewFor(carol, got).CallerMayDecide {
-		t.Fatal("named approver must be able to decide")
+	if !ViewFor(bob, got).CallerMayDecide || ViewFor(carol, got).CallerMayDecide {
+		t.Fatal("bob may decide; carol still may not")
+	}
+
+	// An ordinary call is the requester's own: they may hand it to anyone.
+	o := e.observe(t, "t2", pause("t2", hitl.Tool{ID: "o", Name: "gitlab_commit_files"}))
+	got, err = e.svc.Reassign(ctx, alice, o.ID, "carol", "")
+	if err != nil || !ViewFor(carol, got).CallerMayDecide {
+		t.Fatalf("an ordinary call can be handed to a colleague: %v", err)
+	}
+}
+
+// Review C1: the requester names a colleague with no approver role on their
+// own production deploy, and the colleague approves it. Neither step may
+// work, whatever approver_ids holds.
+func TestReassignCannotBypassApprovers(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "c1", Name: "workbench_request_promotion", Args: map[string]any{"appId": "app_1"}}))
+	if _, err := e.svc.Reassign(ctx, alice, a.ID, "carol", "please"); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("the requester must not name a non-approver on a production deploy: %v", err)
+	}
+	// Even if a name got onto the approval some other way (a row from
+	// before the fix), it does not count for an always-ask kind.
+	forced, err := e.s.Reassign(ctx, a.ID, "carol")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ViewFor(carol, forced).CallerMayDecide {
+		t.Fatal("a name on an always-ask approval must not make a decider")
+	}
+	if _, err := e.svc.Decide(ctx, carol, Decision{ApprovalID: a.ID, Approved: true}); !errors.Is(err, ErrPermission) {
+		t.Fatalf("carol must not approve: %v", err)
+	}
+	if len(e.p.promoted) != 0 {
+		t.Fatal("nothing may be promoted")
+	}
+	// Pointing the request at an approver still works, and they decide.
+	if _, err := e.svc.Reassign(ctx, alice, a.ID, "bob", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Decide(ctx, bob, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Review M4: a production deploy pause in carol's session names alice's
+// app. alice is an approver, so without the check she would be the only
+// person to decide her own app's promotion.
+func TestPromotionOfSomeoneElsesAppIsRefused(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if _, err := e.s.CreateApp(ctx, store.App{ID: "app_2", Name: "dogs", OwnerID: "bob", Status: store.AppPreview}); err != nil {
+		t.Fatal(err)
+	}
+	// The session is alice's (fakeKagent); the app is bob's, and bob is an approver.
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "c1", Name: "workbench_request_promotion", Args: map[string]any{"appId": "app_2"}}))
+	if a.State != store.ApprovalRejected || a.DecidedByID != identity.SystemPrincipal || !strings.Contains(a.Reason, "belongs to someone else") {
+		t.Fatalf("a promotion of someone else's app must be refused at once: %+v", a)
+	}
+	if len(e.n.notices["bob"]) != 0 {
+		t.Fatal("nobody may be asked to allow it")
+	}
+	if _, err := e.svc.Decide(ctx, bob, Decision{ApprovalID: a.ID, Approved: true}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("bob must not approve his own app's promotion from alice's session: %v", err)
+	}
+	if len(e.k.sent) != 1 || len(e.p.promoted) != 0 {
+		t.Fatalf("the refusal is delivered and nothing is promoted: %+v %v", e.k.sent, e.p.promoted)
+	}
+	// An app Workbench doesn't know is refused too.
+	b := e.observe(t, "t2", pause("t2", hitl.Tool{ID: "c1", Name: "workbench_request_promotion", Args: map[string]any{"appId": "app_none"}}))
+	if b.State != store.ApprovalRejected {
+		t.Fatalf("%+v", b)
+	}
+}
+
+// Review M5: a platform engineer who is also an approver asks to promote
+// someone else's app, then approves it.
+func TestWhoAskedForAPromotionCannotDecideIt(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	app, _ := e.s.CreateApp(ctx, store.App{Name: "tracker", OwnerID: "carol"})
+	_, _ = e.s.RecordDeployment(ctx, store.Deployment{AppID: app.ID, Environment: store.EnvPreview, Revision: "r1", DeployedBy: "x"})
+	app, _ = e.s.GetApp(ctx, app.ID)
+	a, err := e.svc.RequestPromotion(ctx, bob, app, "", "ship it", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.RequesterID != "carol" || a.RequestedBy != "bob" {
+		t.Fatalf("the owner is the requester and bob who asked is recorded: %+v", a)
+	}
+	if ViewFor(bob, a).CallerMayDecide {
+		t.Fatal("bob asked, so he must not decide")
+	}
+	if _, err := e.svc.Decide(ctx, bob, Decision{ApprovalID: a.ID, Approved: true}); !errors.Is(err, ErrPermission) {
+		t.Fatalf("bob must not approve what he asked for: %v", err)
+	}
+	if _, err := e.svc.Reassign(ctx, carol, a.ID, "bob", ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("nobody may hand it to bob either: %v", err)
+	}
+	// The database holds the rule too.
+	if _, err := e.s.Decide(ctx, a.ID, "bob", true, []hitl.Decision{}, ""); err == nil || !strings.Contains(err.Error(), "approval_asker_does_not_decide") {
+		t.Fatalf("the database must refuse bob's decision: %v", err)
+	}
+	list, _ := e.s.ListPendingForDecider(ctx, "bob", []string{"approvers"}, store.Page{})
+	if len(list) != 0 {
+		t.Fatal("it is not bob's to decide, so it is not on his list")
+	}
+	got, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true})
+	if err != nil || got.DecidedByID != "alice" || len(e.p.promoted) != 1 {
+		t.Fatalf("another approver decides: %v %+v", err, got)
+	}
+	// The owner asking leaves no separate asker.
+	app2, _ := e.s.CreateApp(ctx, store.App{Name: "cats2", OwnerID: "alice"})
+	_, _ = e.s.RecordDeployment(ctx, store.Deployment{AppID: app2.ID, Environment: store.EnvPreview, Revision: "r1", DeployedBy: "x"})
+	app2, _ = e.s.GetApp(ctx, app2.ID)
+	own, err := e.svc.RequestPromotion(ctx, alice, app2, "", "", "")
+	if err != nil || own.RequestedBy != "" {
+		t.Fatalf("%v %+v", err, own)
+	}
+}
+
+// Review M18: bob steers alice's crew session into asking for a deploy, and
+// may not approve what he steered, whether he steered before the pause or
+// while it waited.
+func TestSteererCannotDecide(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if err := e.s.RecordSteer(ctx, "ctx", "bob"); err != nil {
+		t.Fatal(err)
+	}
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "c1", Name: "workbench_request_promotion", Args: map[string]any{"appId": "app_1"}}))
+	if !slices.Equal(a.SteererIDs, []string{"bob"}) {
+		t.Fatalf("the approval must name its session's steerers: %+v", a.SteererIDs)
+	}
+	if ViewFor(bob, a).CallerMayDecide {
+		t.Fatal("a steerer must not decide")
+	}
+	if _, err := e.svc.Decide(ctx, bob, Decision{ApprovalID: a.ID, Approved: true}); !errors.Is(err, ErrPermission) {
+		t.Fatalf("bob steered, so he must not approve: %v", err)
+	}
+	if _, err := e.s.Decide(ctx, a.ID, "bob", true, []hitl.Decision{}, ""); err == nil || !strings.Contains(err.Error(), "approval_steerer_does_not_decide") {
+		t.Fatalf("the database must refuse a steerer's decision: %v", err)
+	}
+
+	// A steer while an approval waits names the steerer on it too. The
+	// requester steering their own session is not a steerer.
+	_ = e.s.UpsertPerson(ctx, store.Person{ID: "dave", Groups: []string{"approvers"}})
+	d := e.observe(t, "t2", pause("t2", hitl.Tool{ID: "c2", Name: "iam_set_policy"}))
+	if slices.Contains(d.SteererIDs, "dave") {
+		t.Fatal("dave has not steered yet")
+	}
+	if err := e.s.RecordSteer(ctx, "ctx", "dave"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.RecordSteer(ctx, "ctx", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	d, _ = e.s.GetApproval(ctx, d.ID)
+	if !slices.Contains(d.SteererIDs, "dave") || slices.Contains(d.SteererIDs, "alice") {
+		t.Fatalf("pending approvals name later steerers, never the requester: %v", d.SteererIDs)
+	}
+	if _, err := e.svc.Decide(ctx, identity.Caller{ID: "dave", Groups: []string{"approvers"}}, Decision{ApprovalID: d.ID, Approved: true}); !errors.Is(err, ErrPermission) {
+		t.Fatalf("dave steered while it waited: %v", err)
 	}
 }
 
