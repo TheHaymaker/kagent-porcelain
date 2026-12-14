@@ -157,7 +157,9 @@ type Server struct {
 }
 
 // Register adds the services to kagent's gRPC server. It is app.Options.GRPCServices.
+// Every method it adds runs authorizeRPC before its handler.
 func (s *Server) Register(r grpc.ServiceRegistrar) {
+	r = guardedRegistrar{next: r, s: s}
 	wb.RegisterIdentityServiceServer(r, s)
 	wb.RegisterApprovalServiceServer(r, s)
 	wb.RegisterAppServiceServer(r, s)
