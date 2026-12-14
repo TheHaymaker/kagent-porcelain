@@ -83,6 +83,11 @@ export function WorkPage() {
             <Link className="btn btn-secondary" to={kind === "crew" && id ? `/inbox?crew=${id}` : kind === "app" && id ? `/made/${id}?tab=inbox` : "/inbox"}>
               Inbox
             </Link>
+            {goal && (
+              <Link className="btn btn-secondary" to={`/board/goals/${goal.id}/dependencies`}>
+                Dependencies
+              </Link>
+            )}
             <Button variant="primary" onClick={() => setCreating(true)}>
               New goal
             </Button>

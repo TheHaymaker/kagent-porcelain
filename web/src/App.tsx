@@ -27,6 +27,7 @@ import { LessonsPage } from "./pages/LessonsPage";
 import { LibraryPage } from "./pages/library/LibraryPage";
 import { LibraryEntryPage } from "./pages/library/LibraryEntryPage";
 import { WorkPage } from "./pages/WorkPage";
+import { GoalDependenciesPage } from "./pages/GoalDependenciesPage";
 import { BotsPage } from "./pages/BotsPage";
 import { BotDetailPage } from "./pages/BotDetailPage";
 import { WorkItemsPage } from "./pages/WorkItemsPage";
@@ -49,6 +50,7 @@ function Protected() {
         <Route path="/made" element={<AppsPage />} />
         <Route path="/made/:appId" element={<AppDetailPage />} />
         <Route path="/board" element={<WorkPage />} />
+        <Route path="/board/goals/:goalId/dependencies" element={<GoalDependenciesPage />} />
         <Route path="/bots" element={<BotsPage />} />
         <Route path="/bots/:botId" element={<BotDetailPage />} />
         <Route path="/inbox" element={<WorkItemsPage />} />

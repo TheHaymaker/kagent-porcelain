@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	FleetGraphService_GetFleetGraph_FullMethodName = "/workbench.v1.FleetGraphService/GetFleetGraph"
+	FleetGraphService_GetGoalGraph_FullMethodName  = "/workbench.v1.FleetGraphService/GetGoalGraph"
 )
 
 // FleetGraphServiceClient is the client API for FleetGraphService service.
@@ -34,6 +35,12 @@ const (
 // see every crew.
 type FleetGraphServiceClient interface {
 	GetFleetGraph(ctx context.Context, in *GetFleetGraphRequest, opts ...grpc.CallOption) (*GetFleetGraphResponse, error)
+	// GetGoalGraph draws what one goal's deliverables depend on (P6.6): the
+	// data sources and Library packages behind them, the connectors their
+	// bots may use, the deliverables themselves and the people who have to
+	// say yes. Like the fleet graph it is computed from records Workbench
+	// already keeps. Whoever may open the goal's board may read it.
+	GetGoalGraph(ctx context.Context, in *GetGoalGraphRequest, opts ...grpc.CallOption) (*GetGoalGraphResponse, error)
 }
 
 type fleetGraphServiceClient struct {
@@ -54,6 +61,16 @@ func (c *fleetGraphServiceClient) GetFleetGraph(ctx context.Context, in *GetFlee
 	return out, nil
 }
 
+func (c *fleetGraphServiceClient) GetGoalGraph(ctx context.Context, in *GetGoalGraphRequest, opts ...grpc.CallOption) (*GetGoalGraphResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetGoalGraphResponse)
+	err := c.cc.Invoke(ctx, FleetGraphService_GetGoalGraph_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // FleetGraphServiceServer is the server API for FleetGraphService service.
 // All implementations must embed UnimplementedFleetGraphServiceServer
 // for forward compatibility.
@@ -66,6 +83,12 @@ func (c *fleetGraphServiceClient) GetFleetGraph(ctx context.Context, in *GetFlee
 // see every crew.
 type FleetGraphServiceServer interface {
 	GetFleetGraph(context.Context, *GetFleetGraphRequest) (*GetFleetGraphResponse, error)
+	// GetGoalGraph draws what one goal's deliverables depend on (P6.6): the
+	// data sources and Library packages behind them, the connectors their
+	// bots may use, the deliverables themselves and the people who have to
+	// say yes. Like the fleet graph it is computed from records Workbench
+	// already keeps. Whoever may open the goal's board may read it.
+	GetGoalGraph(context.Context, *GetGoalGraphRequest) (*GetGoalGraphResponse, error)
 	mustEmbedUnimplementedFleetGraphServiceServer()
 }
 
@@ -78,6 +101,9 @@ type UnimplementedFleetGraphServiceServer struct{}
 
 func (UnimplementedFleetGraphServiceServer) GetFleetGraph(context.Context, *GetFleetGraphRequest) (*GetFleetGraphResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetFleetGraph not implemented")
+}
+func (UnimplementedFleetGraphServiceServer) GetGoalGraph(context.Context, *GetGoalGraphRequest) (*GetGoalGraphResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetGoalGraph not implemented")
 }
 func (UnimplementedFleetGraphServiceServer) mustEmbedUnimplementedFleetGraphServiceServer() {}
 func (UnimplementedFleetGraphServiceServer) testEmbeddedByValue()                           {}
@@ -118,6 +144,24 @@ func _FleetGraphService_GetFleetGraph_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _FleetGraphService_GetGoalGraph_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetGoalGraphRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(FleetGraphServiceServer).GetGoalGraph(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: FleetGraphService_GetGoalGraph_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(FleetGraphServiceServer).GetGoalGraph(ctx, req.(*GetGoalGraphRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // FleetGraphService_ServiceDesc is the grpc.ServiceDesc for FleetGraphService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -128,6 +172,10 @@ var FleetGraphService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetFleetGraph",
 			Handler:    _FleetGraphService_GetFleetGraph_Handler,
+		},
+		{
+			MethodName: "GetGoalGraph",
+			Handler:    _FleetGraphService_GetGoalGraph_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

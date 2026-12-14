@@ -15,9 +15,14 @@ import {
   FleetGraphService,
   FleetNodeKind,
   FleetNodeSchema,
+  GoalEdgeSchema,
+  GoalNodeKind,
+  GoalNodeSchema,
+  GoalNodeState,
   type FleetEdge,
   type FleetNode,
 } from "@/gen/workbench/v1/graph_pb";
+import { DeliverableKind, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { WorkItemService } from "@/gen/workbench/v1/ingest_pb";
 import { IntegrationKind, IntegrationService, IntegrationStatus } from "@/gen/workbench/v1/integrations_pb";
 
@@ -109,5 +114,78 @@ export function serveFleetGraph(router: ConnectRouter, transport: () => Transpor
       }
       return { nodes, edges, windowDays };
     },
+
+    // The goal graph (P6.6) from what the mock keeps: the goal's
+    // deliverables, the ones each waits for, and the sign-offs. The mock
+    // has no approvals by session, Library installs or bot runs to add.
+    async getGoalGraph(request) {
+      const t = transport();
+      const { goal, tasks } = await createClient(WorkService, t).getGoal({ id: request.goalId });
+      const crewName = goal?.crewId ? ((await createClient(CrewService, t).getCrew({ id: goal.crewId })).crew?.name ?? "") : "";
+      const byId = new Map(tasks.map((x) => [x.id, x]));
+      const isDeliverable = (x: WorkTask) => x.deliverable !== DeliverableKind.UNSPECIFIED;
+      // The deliverables a task waits for, through tasks that are none.
+      const needs = (task: WorkTask, seen = new Set<string>()): string[] =>
+        task.dependsOn.flatMap((id) => {
+          const dep = byId.get(id);
+          if (!dep || seen.has(id)) return [];
+          seen.add(id);
+          return isDeliverable(dep) ? [dep.id] : needs(dep, seen);
+        });
+      const requester = goal?.requester?.displayName || "the requester";
+      const nodes = [];
+      const edges = [];
+      for (const d of tasks.filter(isDeliverable)) {
+        const stopped = d.status === TaskStatus.FAILED || d.status === TaskStatus.CANCELLED;
+        const id = `deliverable:${d.id}`;
+        nodes.push(
+          create(GoalNodeSchema, {
+            id,
+            kind: GoalNodeKind.DELIVERABLE,
+            label: d.title,
+            detail: d.assignee,
+            status: MOCK_TASK_STATUS[d.status]?.[1] ?? "",
+            state: MOCK_TASK_STATUS[d.status]?.[0] ?? GoalNodeState.UNSPECIFIED,
+            blocked: stopped,
+            deliverable: d.deliverable,
+            refId: d.id,
+            sessionId: d.sessionId,
+          }),
+        );
+        for (const need of new Set(needs(d))) {
+          edges.push(create(GoalEdgeSchema, { id: `deliverable:${need}->${id}`, from: `deliverable:${need}`, to: id, blocked: stopped && byId.get(need)?.status !== TaskStatus.DONE }));
+        }
+        if (d.verificationKind === VerificationKind.NONE) {
+          const waiting = d.status === TaskStatus.AWAITING_VERIFICATION;
+          const done = d.status === TaskStatus.DONE;
+          const gate = `gate:signoff:${d.id}`;
+          nodes.push(
+            create(GoalNodeSchema, {
+              id: gate,
+              kind: GoalNodeKind.GATE,
+              label: `Sign-off: ${d.title}`,
+              detail: `${requester} signs it off`,
+              status: done ? "Signed off" : waiting ? `Waiting for ${requester}` : "After the work is reported",
+              state: done ? GoalNodeState.DONE : waiting ? GoalNodeState.WAITING_FOR_PERSON : GoalNodeState.WAITING,
+              blocked: waiting,
+              refId: d.id,
+              sessionId: d.sessionId,
+            }),
+          );
+          edges.push(create(GoalEdgeSchema, { id: `${id}->${gate}`, from: id, to: gate, blocked: waiting }));
+        }
+      }
+      return { goal, crewName, nodes, edges };
+    },
   });
 }
+
+const MOCK_TASK_STATUS: Partial<Record<TaskStatus, [GoalNodeState, string]>> = {
+  [TaskStatus.PENDING]: [GoalNodeState.WAITING, "Waiting"],
+  [TaskStatus.READY]: [GoalNodeState.READY, "Ready to start"],
+  [TaskStatus.RUNNING]: [GoalNodeState.RUNNING, "Running"],
+  [TaskStatus.AWAITING_VERIFICATION]: [GoalNodeState.CHECKING, "Checking"],
+  [TaskStatus.DONE]: [GoalNodeState.DONE, "Done"],
+  [TaskStatus.FAILED]: [GoalNodeState.FAILED, "Failed"],
+  [TaskStatus.CANCELLED]: [GoalNodeState.CANCELLED, "Cancelled"],
+};
