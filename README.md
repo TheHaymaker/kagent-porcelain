@@ -10,6 +10,8 @@ is built, what is tested, and what is still missing.
 [docs/architecture.md](docs/architecture.md) describes the whole stack: every
 component, every Google Cloud product, the identities and their permissions,
 and how a request flows from idea to running test version.
+[docs/architecture-review.md](docs/architecture-review.md) is an independent
+review of the design as of mid-December, with ranked risks.
 
 ```
                 ┌─────────── web (React) ── later: Teams bot, iOS/Android
