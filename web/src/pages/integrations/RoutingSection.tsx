@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { History, Plus, X } from "lucide-react";
+import { FlaskConical, History, Plus, X } from "lucide-react";
+import { Link } from "react-router";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -7,7 +8,11 @@ import {
   IntegrationKind,
   type Integration,
 } from "@/gen/workbench/v1/integrations_pb";
-import type { RoutingRule } from "@/gen/workbench/v1/ingest_pb";
+import type {
+  DryRunRoutingResponse,
+  RoutingRule,
+  WorkItem,
+} from "@/gen/workbench/v1/ingest_pb";
 import {
   limitText,
   matchText,
@@ -24,7 +29,7 @@ import { useToast } from "@/ui/Toast";
 /**
  * Routing on an integration's page (P5.5, integrations_routing): the label
  * opt-in, Triage's comment switch, the routing rules read-only from Git,
- * Replay for platform engineers and the wb hint. Rules change by merge
+ * a dry run for one item, Replay for platform engineers and the wb hint. Rules change by merge
  * request in the repo; nothing here edits them.
  */
 export function RoutingSection({
@@ -43,6 +48,7 @@ export function RoutingSection({
       <h2 id="routing-title">Routing</h2>
       {issues && <LabelsAndComments integration={i} onSaved={onSaved} />}
       <RulesTable integration={i} />
+      <DryRun integration={i} />
       {platform && <ReplayItems integration={i} />}
       <div className="routing-cli">
         <h3 className="eyebrow">Drive it from your editor or terminal</h3>
@@ -417,6 +423,193 @@ function ReplayItems({ integration: i }: { integration: Integration }) {
           toward the crew's budget. They start 5 at a time.
         </ConfirmDialog>
       )}
+    </div>
+  );
+}
+
+/** What a work item is, in a line: its title, or its kind and id. */
+function itemName(w: WorkItem): string {
+  return w.title || `${w.kind.replace("_", " ")} ${w.externalId}`;
+}
+
+/** The outcome of a decision in words. */
+function outcomeText(outcome: string, bot: string, crew: string): string {
+  if (outcome === "routed") return `${bot} in ${crew || "its crew"}`;
+  if (outcome === "ignored") return "Ignored, recorded";
+  return "Waits in the Inbox for a person";
+}
+
+/**
+ * A dry run for one item (P5.5, ADR 0020 step 12): which rule, built-in or
+ * default would take it under the rules as they are now, and the sessions
+ * and handoffs that already had it. Records nothing and starts nothing.
+ */
+function DryRun({ integration: i }: { integration: Integration }) {
+  const items = useRpc(
+    async (signal) =>
+      api.workItems.listWorkItems(
+        { integrationId: i.id, page: { pageSize: 20 } },
+        { signal },
+      ),
+    [i.id],
+  );
+  const [picked, setPicked] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [run, setRun] = useState<DryRunRoutingResponse>();
+  const list = items.data?.items ?? [];
+  const id = picked || list[0]?.id || "";
+  const dryRun = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setRun(await api.workItems.dryRunRouting({ workItemId: id }));
+    } catch (err) {
+      setRun(undefined);
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="routing-dry-run">
+      <h3 className="eyebrow">Dry run for one item</h3>
+      <p className="small muted">
+        Which rule would take an item under the rules as they are now. Nothing
+        is routed, recorded or started.
+      </p>
+      {items.error && !items.data ? (
+        <ErrorBanner message={items.error} onRetry={items.reload} />
+      ) : list.length === 0 ? (
+        <p className="small muted">
+          {items.loading
+            ? "Loading items…"
+            : "No items from this integration yet. Send a sample item to try one."}
+        </p>
+      ) : (
+        <div className="row-actions">
+          <label className="small" htmlFor="dry-run-item">
+            Item
+          </label>
+          <select
+            id="dry-run-item"
+            className="input"
+            value={id}
+            onChange={(e) => {
+              setPicked(e.target.value);
+              setRun(undefined);
+            }}
+          >
+            {list.map((w) => (
+              <option key={w.id} value={w.id}>
+                {itemName(w)}
+              </option>
+            ))}
+          </select>
+          <Button
+            size="sm"
+            icon={<FlaskConical size={16} />}
+            busy={busy}
+            disabled={!id}
+            onClick={() => void dryRun()}
+          >
+            Dry run
+          </Button>
+        </div>
+      )}
+      {error && <ErrorBanner message={error} />}
+      {run && <DryRunResult run={run} itemId={id} />}
+    </div>
+  );
+}
+
+function DryRunResult({
+  run,
+  itemId,
+}: {
+  run: DryRunRoutingResponse;
+  itemId: string;
+}) {
+  const d = run.decision;
+  if (!d) return null;
+  const by = run.builtIn
+    ? `Workbench's own rule ${run.builtIn}${run.fileRule ? `, before the file's ${run.fileRule}` : ""}`
+    : d.rule === "default" || !d.rule
+      ? "The default: no rule matches"
+      : `Rule ${d.rule}`;
+  const last = run.last;
+  return (
+    <div className="dry-run-result" role="status" aria-label="Dry run result">
+      <p>
+        <strong>
+          {outcomeText(
+            d.outcome,
+            run.target?.botDisplayName || d.bot,
+            d.crewId,
+          )}
+        </strong>
+        <span className="muted"> · {by}</span>
+      </p>
+      <p className="small">{d.reason}</p>
+      {run.target && limitText(run.target) && (
+        <p className="small muted">{limitText(run.target)}</p>
+      )}
+      <p className="small muted">
+        <code className="mono">{run.rulesFile}</code>
+        {run.rulesVersion && <> · version {run.rulesVersion}</>}
+      </p>
+      {run.ruleChecks.length > 0 && (
+        <ol className="small dry-run-checks" aria-label="The file's rules, in order">
+          {run.ruleChecks.map((c) => (
+            <li key={c.name}>
+              <span className="mono">{c.name}</span>{" "}
+              <span className={c.chosen ? "" : "muted"}>
+                {c.chosen
+                  ? "matches: this one would take it"
+                  : c.matches
+                    ? "matches, but an earlier rule wins"
+                    : "doesn't match"}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="small">
+        {!last
+          ? "Routing hasn't decided on this item before."
+          : run.sameAsLast
+            ? "Same as its last decision."
+            : `Different from its last decision: ${outcomeText(last.outcome, last.bot, last.crewId)}${last.rule ? ` by ${last.rule}` : ""}.`}
+      </p>
+      {run.sessions.length > 0 && (
+        <div className="small">
+          Already had it:
+          <ul>
+            {run.sessions.map((s, n) => (
+              <li key={s.sessionId || n}>
+                {s.botDisplayName || s.bot} · {s.state.replace("_", " ")}
+                {s.handedOver && (
+                  <span className="muted">
+                    {" "}
+                    · handed over by{" "}
+                    {s.handedOver.fromBotDisplayName || s.handedOver.fromBot}
+                  </span>
+                )}
+                {s.next && (
+                  <span className="muted">
+                    {" "}
+                    · handed on to{" "}
+                    {s.next.toBotDisplayName || s.next.toBot || "a person"}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <Link className="small" to={`/work-items/${itemId}`}>
+        Open the item
+      </Link>
     </div>
   );
 }
