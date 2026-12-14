@@ -36,6 +36,11 @@ finishes by asking Workbench who you are. Settings and tokens live in
 `~/.config/workbench` (macOS: `~/Library/Application Support/workbench`,
 or `$WB_CONFIG_DIR`), readable only by you. `wb logout` deletes the tokens.
 
+`wb auth login`, `wb auth logout`, `wb auth status` and `wb auth token` are
+the same commands under one name. `wb auth login --crew platform` also
+remembers the crew you mostly work in, so commands that take `--crew` use it
+when you leave the flag out.
+
 If sign-in succeeds but Workbench refuses the token, the server does not
 trust that client yet: the issuer in `identity.issuers` must list the CLI's
 client ID among its `audiences` (see `deploy/workbench.example.yaml`).
@@ -68,6 +73,37 @@ a question, decide it with `wb approvals` or answer it in the web app.
 `--transport grpc` speaks native gRPC instead of gRPC-Web, for a
 port-forward to the server (`kubectl -n workbench port-forward
 svc/kagent-controller 8083` and `--server http://localhost:8083`).
+
+## Personal tokens and CI keys
+
+Some clients cannot sign in with a browser: a pipeline, or an MCP client
+with no headers helper. Make them a token, in the web app under
+**CLI and /mcp** or here:
+
+```sh
+wb tokens create --name laptop                          # acts as you, read only
+wb tokens create --name "deploy pipeline" --scope run --ci --crew platform --days 30
+wb tokens list
+wb tokens revoke tok_123
+```
+
+`wb tokens create` prints the secret once, alone on standard output, so
+`wb tokens create --name ci --ci > key.txt` keeps it off the screen.
+Workbench stores only a hash and cannot show it again.
+
+- A **personal token** (`wbp_…`) acts as you in all your crews.
+- A **CI key** (`wbk_…`) works in one crew. Only that crew's maintainers
+  make one, and it stops working if its maker stops maintaining the crew.
+- The scope is `read`, or `run` to also use tools that start work and
+  spend budget. A call to a tool outside the scope is refused and recorded.
+- Both last 90 days at most and are checked on every request, so a revoked
+  one is refused at once.
+- Both work on `/mcp` only, and only for the tools that screen lists. The
+  rest of Workbench (the web app's API, `wb approvals`, `wb chat`) needs a
+  sign-in.
+
+Send one as `Authorization: Bearer <secret>`. Every call made with one is
+on the Activity screen, with the token's name.
 
 ## Claude Code and other MCP clients
 

@@ -58,11 +58,16 @@ const usage = `wb: the Workbench command-line client
 
 Usage: wb [--server URL] [--transport grpc-web|grpc] [--json] <command> ...
 
-Sign-in:
-  login [--server URL] [--issuer URL] [--client-id ID] [--client-secret S] [--scopes "openid email profile"] [--agent ns/name]
+Sign-in (each also as "wb auth <command>"; "wb auth status" is whoami):
+  login [--server URL] [--crew HANDLE] [--issuer URL] [--client-id ID] [--client-secret S] [--scopes "openid email profile"] [--agent ns/name]
   logout
   whoami
   token [--header-json]          print a fresh bearer token (for MCP clients)
+
+Tokens for clients that cannot sign in with a browser (they work on /mcp only):
+  tokens list
+  tokens create --name TEXT [--scope read|run] [--days N] [--ci [--crew HANDLE]]
+  tokens revoke ID
 
 Work:
   approvals list [--view to-decide|mine|decided] [--limit N]
@@ -122,6 +127,14 @@ func (a *app) run(ctx context.Context, args []string) error {
 		return a.whoami(ctx, rest)
 	case "token":
 		return a.token(ctx, rest)
+	case "auth":
+		return a.sub(ctx, cmd, rest, map[string]func(context.Context, []string) error{
+			"login": a.login, "logout": a.logout, "status": a.whoami, "token": a.token,
+		})
+	case "tokens":
+		return a.sub(ctx, cmd, rest, map[string]func(context.Context, []string) error{
+			"list": a.tokensList, "create": a.tokensCreate, "revoke": a.tokensRevoke,
+		})
 	case "approvals", "approval":
 		return a.sub(ctx, cmd, rest, map[string]func(context.Context, []string) error{
 			"list": a.approvalsList, "show": a.approvalsShow, "approve": a.approvalsApprove, "refuse": a.approvalsRefuse,

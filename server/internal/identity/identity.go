@@ -110,6 +110,12 @@ const (
 	maxClockSkew    = 60 * time.Second
 	defaultSurface  = "web"
 	tokenTypeHeader = "wbi"
+	// Claims of a caller that presented an access token (P5.14).
+	ClaimToken      = "workbench_token"
+	ClaimTokenKind  = "workbench_token_kind"
+	ClaimTokenScope = "workbench_token_scope"
+	ClaimTokenCrew  = "workbench_token_crew"
+	ClaimTokenName  = "workbench_token_name"
 	// SystemPrincipal is the server itself, for reads no person makes (looking
 	// up the session a push notification is about). It holds SystemGroups.
 	SystemPrincipal = "workbench-system"
@@ -122,6 +128,39 @@ type Links interface {
 	PersonGroups(ctx context.Context, personID string) (email, name string, groups []string, err error)
 	// Seen records a company sign-in.
 	Seen(ctx context.Context, personID, email, name string, groups []string)
+}
+
+// Access token prefixes: a personal token and a crew's CI key (P5.14).
+const (
+	PersonalTokenPrefix = "wbp_"
+	CIKeyPrefix         = "wbk_"
+)
+
+// IsAccessToken reports whether a bearer value is shaped like an access
+// token rather than a sign-in.
+func IsAccessToken(raw string) bool {
+	return strings.HasPrefix(raw, PersonalTokenPrefix) || strings.HasPrefix(raw, CIKeyPrefix)
+}
+
+// Grant is what an access token allows: it acts as a person, within a
+// scope, and a CI key within one crew.
+type Grant struct {
+	TokenID string
+	// Kind is personal or ci.
+	Kind string
+	Name string
+	// Scope is read or run.
+	Scope string
+	// CrewID is the one crew a CI key works in; empty for a personal token.
+	CrewID string
+}
+
+// AccessTokens checks a presented access token on every request, so a
+// revoked one is refused at once.
+type AccessTokens interface {
+	// VerifyAccessToken returns the person the token acts as and what it
+	// allows, or an error for an unknown, revoked or expired token.
+	VerifyAccessToken(ctx context.Context, raw string) (personID string, g Grant, err error)
 }
 
 // KeySet fetches an issuer's verification keys.
@@ -138,8 +177,10 @@ type Authenticator struct {
 	// SystemGroups are the groups SystemPrincipal holds; typically the
 	// platform group, so it may read any session.
 	SystemGroups []string
-	now          func() time.Time
-	log          *slog.Logger
+	// Tokens accepts personal tokens and CI keys; nil refuses them all.
+	Tokens AccessTokens
+	now    func() time.Time
+	log    *slog.Logger
 }
 
 var _ auth.AuthProvider = (*Authenticator)(nil)
@@ -191,6 +232,14 @@ func (a *Authenticator) Authenticate(ctx context.Context, h http.Header, _ url.V
 		}
 		return session{p}, nil
 	}
+	if IsAccessToken(raw) {
+		p, err := a.verifyAccessToken(ctx, raw, h.Get(SurfaceHeader))
+		if err != nil {
+			a.log.WarnContext(ctx, "access token rejected", "error", err)
+			return nil, ErrUnauthenticated
+		}
+		return session{p}, nil
+	}
 	p, err := a.verifyExternal(ctx, raw, h.Get(SurfaceHeader))
 	if err != nil {
 		// The reason names the check that failed and the issuer, never the token.
@@ -206,6 +255,41 @@ func (a *Authenticator) Authenticate(ctx context.Context, h http.Header, _ url.V
 // UpstreamAuth passes the caller's identity, not their token, onwards.
 func (a *Authenticator) UpstreamAuth(r *http.Request, s auth.Session, _ string) error {
 	return auth.ForwardCredential(r, s)
+}
+
+// Surfaces an access token's calls come from: wb, or any other MCP client.
+const (
+	SurfaceMCP = "mcp"
+	SurfaceCLI = "wb"
+)
+
+// verifyAccessToken identifies the person an access token acts as. The
+// principal is that person, with what their last company sign-in reported,
+// and carries the token's grant; Workbench's own services refuse such a
+// caller everywhere but the person-facing tools on /mcp.
+func (a *Authenticator) verifyAccessToken(ctx context.Context, raw, surfaceHeader string) (auth.Principal, error) {
+	if a.Tokens == nil || a.links == nil {
+		return auth.Principal{}, errors.New("access tokens are not accepted here")
+	}
+	personID, g, err := a.Tokens.VerifyAccessToken(ctx, raw)
+	if err != nil {
+		return auth.Principal{}, err
+	}
+	if personID == "" || g.TokenID == "" {
+		return auth.Principal{}, errors.New("access token names no person")
+	}
+	email, name, groups, err := a.links.PersonGroups(ctx, personID)
+	if err != nil {
+		return auth.Principal{}, fmt.Errorf("the token's person: %w", err)
+	}
+	surface := SurfaceMCP
+	if surfaceHeader == SurfaceCLI {
+		surface = SurfaceCLI
+	}
+	return auth.Principal{ID: personID, Claims: map[string]any{
+		"iss": InternalIssuer, ClaimEmail: email, ClaimName: name, ClaimGroups: groups, ClaimSurface: surface,
+		ClaimToken: g.TokenID, ClaimTokenKind: g.Kind, ClaimTokenScope: g.Scope, ClaimTokenCrew: g.CrewID, ClaimTokenName: g.Name,
+	}}, nil
 }
 
 func (a *Authenticator) issuer(iss string) (Issuer, bool) {
@@ -398,6 +482,9 @@ type Caller struct {
 	// runtime binding): the session it runs, and CreatorID the requester.
 	RuntimeSessionID string
 	CreatorID        string
+	// Token is set when the caller presented an access token instead of
+	// signing in: they act as the person, limited to what it grants.
+	Token *Grant
 }
 
 // IsRuntime reports whether an agent runtime made the call.
@@ -415,11 +502,31 @@ func FromPrincipal(p auth.Principal) Caller {
 	c.Groups = stringsClaim(p.Claims, ClaimGroups)
 	c.Surface = stringClaim(p.Claims, ClaimSurface)
 	c.Delegated, _ = p.Claims[ClaimDelegated].(bool)
+	if id := stringClaim(p.Claims, ClaimToken); id != "" {
+		c.Token = &Grant{TokenID: id, Kind: stringClaim(p.Claims, ClaimTokenKind), Name: stringClaim(p.Claims, ClaimTokenName),
+			Scope: stringClaim(p.Claims, ClaimTokenScope), CrewID: stringClaim(p.Claims, ClaimTokenCrew)}
+	}
 	return c
 }
 
-// FromContext returns the caller kagent's interceptors authenticated.
+// HasToken reports whether a principal presented an access token.
+func HasToken(p auth.Principal) bool { return stringClaim(p.Claims, ClaimToken) != "" }
+
+// FromContext returns the caller kagent's interceptors authenticated. A
+// caller holding an access token is not returned: such tokens work only
+// where code asks for them by name, with AnyFromContext, so nothing accepts
+// one by accident.
 func FromContext(ctx context.Context) (Caller, bool) {
+	c, ok := AnyFromContext(ctx)
+	if c.Token != nil {
+		return Caller{}, false
+	}
+	return c, ok
+}
+
+// AnyFromContext is FromContext including callers that hold an access
+// token. Whoever uses it must honour Caller.Token.
+func AnyFromContext(ctx context.Context) (Caller, bool) {
 	s, ok := auth.AuthSessionFrom(ctx)
 	if !ok {
 		return Caller{}, false
