@@ -585,6 +585,15 @@ function seedOps(ops: OpsWorld, world: World): void {
         goal: "When a payments alert fires, gather logs, metrics and recent deploys, and post a first look to the on-call channel.",
         agent: "crew-payments/oncall-investigator",
         triggers: ["alert-payments-latency"],
+        schedules: [
+          { name: "morning-handover", cron: "45 8 * * *", timeZone: "Europe/London", prompt: "Write the morning shift handover." },
+          { name: "evening-handover", cron: "45 20 * * *", timeZone: "Europe/London", prompt: "Write the evening shift handover." },
+        ],
+        milestones: [
+          { title: "Handover 11 Dec evening", status: "done", note: "One BigQuery timeout at 14:22 cleared on retry. Nothing open on invoice-reminders.", minutesAgo: 60 * 5 },
+          { title: "Handover 11 Dec morning", status: "done", note: "Quiet night. No alerts fired and nothing was handed to a person.", minutesAgo: 60 * 17 },
+          { title: "payments-latency 9 Dec", status: "done", note: "Slow queries after the 14:00 deploy; rolled back by Dana.", minutesAgo: 60 * 50 },
+        ],
         memoryScope: "none",
         toolGrants: { "observability-mcp": ["logs_query", "metrics_query"], "gitlab-mcp": ["gitlab_list_deployments"] },
       }),
