@@ -1238,3 +1238,9 @@ dd .inbox-mr { margin: 0; }
 .form-error { margin: var(--space-2) 0 0; color: var(--danger); font-size: var(--text-sm); }
 .access .section + .section { margin-top: var(--space-4); }
 .access-tokens td, .access-calls td, .access-tools td { vertical-align: top; }
+
+/* Routing dry run for one item (P5.5). */
+.routing-dry-run { margin-bottom: var(--space-6); }
+.routing-dry-run select { max-width: 420px; }
+.dry-run-result { margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); }
+.dry-run-checks { margin: var(--space-2) 0; padding-left: var(--space-5); }
