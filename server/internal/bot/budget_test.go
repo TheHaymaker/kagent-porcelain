@@ -102,3 +102,30 @@ func TestBotAtItsCapIsRefusedOthersStillRun(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A task's bot comes only from the goal's own crew (H14, M31): a personal
+// goal gets none, even by the bot's ID, and nor does another crew. The bot's
+// crew pays for its run, so a spent crew budget refuses it too.
+func TestTaskBotsStayInTheGoalsCrew(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	e.svc.Budget = &usage.Meter{Store: e.store}
+	b := activate(t, e, create(t, e))
+	for _, ref := range []string{"ci-watcher", b.ID} {
+		if _, err := e.svc.Agent(ctx, "", ref); !errors.Is(err, ErrPermission) {
+			t.Errorf("a personal goal's bot %s: %v", ref, err)
+		}
+	}
+	if _, err := e.svc.Agent(ctx, "crew_other", b.ID); !errors.Is(err, ErrPermission) {
+		t.Fatalf("another crew's goal naming the bot by ID: %v", err)
+	}
+	if got, err := e.svc.Agent(ctx, "crew_pilot", b.ID); err != nil || got != "crew-pilot/ci-watcher" {
+		t.Fatalf("its own crew by ID: %q, %v", got, err)
+	}
+	_ = e.store.SetLimit(ctx, store.Limit{Subject: "crew", SubjectID: "crew_pilot", MonthlyCents: 100})
+	_ = e.store.RecordUsage(ctx, store.UsageRecord{CrewID: "crew_pilot", BotID: b.ID, Model: "m", CostMicros: 2_000_000})
+	_, err := e.svc.Agent(ctx, "crew_pilot", "ci-watcher")
+	if !errors.Is(err, usage.ErrBudgetSpent) || errors.Is(err, usage.ErrBotCap) || !strings.Contains(err.Error(), "crew budget spent") {
+		t.Fatalf("a bot whose crew spent its budget: %v", err)
+	}
+}

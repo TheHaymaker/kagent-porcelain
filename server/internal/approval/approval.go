@@ -151,11 +151,17 @@ func (s *Service) observePause(ctx context.Context, ws store.WatchedSession, req
 	}
 	kind := policy.Most(kinds...)
 	route := s.route(kind, ws.RequesterID, ceilings)
+	// Whoever steered the session caused this request as much as its
+	// creator did, so they never decide it (review M18).
+	steerers, err := s.Store.SessionSteerers(ctx, ws.SessionID)
+	if err != nil {
+		return fmt.Errorf("steerers of session %s: %w", ws.SessionID, err)
+	}
 	fp := req.Fingerprint()
 	a, created, err := s.Store.CreateApproval(ctx, store.Approval{
 		Fingerprint: fp, SessionID: ws.SessionID, TaskID: req.TaskID, Agent: ws.Agent, RequesterID: ws.RequesterID,
 		Kind: kind, Hint: req.Hint, Calls: calls, ApproverGroups: route.ApproverGroups, RequesterMayDecide: route.RequesterMayDecide,
-		AppID: appID,
+		AppID: appID, SteererIDs: steerers,
 	})
 	if err != nil {
 		return err
@@ -171,6 +177,16 @@ func (s *Service) observePause(ctx context.Context, ws store.WatchedSession, req
 	if len(deniedBy) > 0 {
 		s.refuseDenied(ctx, a, deniedBy)
 		return nil
+	}
+	if kind == policy.ProductionDeploy {
+		why, err := s.notOwnersPromotion(ctx, calls, ws.RequesterID)
+		if err != nil {
+			return err
+		}
+		if why != "" {
+			s.refuseAll(ctx, a, why)
+			return nil
+		}
 	}
 	if kind == policy.Ordinary && !askEveryCall && s.applyRemembered(ctx, a) {
 		return nil
@@ -242,6 +258,51 @@ func (s *Service) refuseDenied(ctx context.Context, a store.Approval, deniedBy m
 	s.Audit.Record(ctx, store.AuditEvent{Type: audit.ApprovalAutoDecided, ActorID: identity.SystemPrincipal, OnBehalfOfID: a.RequesterID,
 		SessionID: a.SessionID, TaskID: a.TaskID, ApprovalID: a.ID,
 		Summary: "Refused by crew policy: " + toolNames(a.Calls), Detail: map[string]any{"crews": slices.Compact(crews), "reason": reason}})
+	s.deliver(ctx, decided)
+}
+
+// notOwnersPromotion says why a paused production deploy may not go ahead
+// when an app it names is not the requester's own (review M4): the approver
+// who owns it could otherwise put their own app into production, and the
+// promotion tool refuses such a call anyway, but only after production has
+// changed. It returns "" when every app named is the requester's.
+func (s *Service) notOwnersPromotion(ctx context.Context, calls []store.Call, requesterID string) (string, error) {
+	for _, c := range calls {
+		if c.Kind != policy.ProductionDeploy {
+			continue
+		}
+		appID, _ := c.Args["appId"].(string)
+		if appID == "" {
+			continue
+		}
+		app, err := s.Store.GetApp(ctx, appID)
+		if errors.Is(err, store.ErrNotFound) {
+			return "Workbench has no app " + appID + " to put into production.", nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("app %s: %w", appID, err)
+		}
+		if app.OwnerID != requesterID {
+			return "The app " + app.Name + " belongs to someone else; only its owner's own conversations can ask to put it into production.", nil
+		}
+	}
+	return "", nil
+}
+
+// refuseAll refuses, at once and for everyone, a pause nobody may allow.
+func (s *Service) refuseAll(ctx context.Context, a store.Approval, reason string) {
+	decisions := make([]hitl.Decision, 0, len(a.Calls))
+	for _, c := range a.Calls {
+		decisions = append(decisions, hitl.Decision{ID: c.ID, Reason: reason})
+	}
+	decided, err := s.Store.Decide(ctx, a.ID, identity.SystemPrincipal, false, decisions, reason)
+	if err != nil {
+		s.log().ErrorContext(ctx, "refuse a pause nobody may allow", "approval", a.ID, "error", err)
+		return
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: audit.ApprovalAutoDecided, ActorID: identity.SystemPrincipal, OnBehalfOfID: a.RequesterID,
+		SessionID: a.SessionID, TaskID: a.TaskID, ApprovalID: a.ID, AppID: a.AppID,
+		Summary: "Refused: " + toolNames(a.Calls), Detail: map[string]any{"reason": reason}})
 	s.deliver(ctx, decided)
 }
 
@@ -461,6 +522,12 @@ func (s *Service) Decide(ctx context.Context, c identity.Caller, d Decision) (st
 	if a.State != store.ApprovalPending {
 		return a, fmt.Errorf("%w: this approval was already %s", ErrConflict, a.State)
 	}
+	if a.Review.Status == store.ReviewReviewing {
+		return a, fmt.Errorf("%w: the crew's approval reviewer looks at this first; a person decides only if it escalates", ErrConflict)
+	}
+	if slices.Contains(a.Excluded(), c.ID) {
+		return a, fmt.Errorf("%w: you asked for or steered this request, so someone else must decide it", ErrPermission)
+	}
 	if !a.Routing().MayDecide(policy.Decider{ID: c.ID, Groups: c.Groups}) {
 		if c.ID == a.RequesterID {
 			return a, fmt.Errorf("%w: you cannot approve your own %s; someone in %s must", ErrPermission,
@@ -633,7 +700,10 @@ func (r Redeliver) Start(ctx context.Context) error {
 func (Redeliver) NeedLeaderElection() bool { return true }
 
 // Reassign names a colleague as an approver. The requester (for their own
-// approvals) and anyone who may already decide can reassign.
+// approvals) and anyone who may already decide can reassign. For an
+// always-ask kind the colleague must already be able to decide it: a
+// reassignment points the request at someone, it never makes a new
+// decider (review C1). An ordinary call's requester may hand it to anyone.
 func (s *Service) Reassign(ctx context.Context, c identity.Caller, approvalID, assignee, note string) (store.Approval, error) {
 	a, err := s.Store.GetApproval(ctx, approvalID)
 	if err != nil {
@@ -642,6 +712,12 @@ func (s *Service) Reassign(ctx context.Context, c identity.Caller, approvalID, a
 	if c.ID != a.RequesterID && !a.Routing().MayDecide(policy.Decider{ID: c.ID, Groups: c.Groups}) {
 		return a, ErrPermission
 	}
+	if a.State != store.ApprovalPending {
+		return a, fmt.Errorf("%w: approval %s is no longer pending", ErrConflict, a.ID)
+	}
+	if a.Review.Status == store.ReviewReviewing {
+		return a, fmt.Errorf("%w: the crew's approval reviewer looks at this first; it can be reassigned once it escalates", ErrConflict)
+	}
 	p, err := s.Store.FindPerson(ctx, assignee)
 	if err != nil {
 		return a, fmt.Errorf("%w: nobody called %q has signed in to Workbench", ErrInvalid, assignee)
@@ -649,12 +725,20 @@ func (s *Service) Reassign(ctx context.Context, c identity.Caller, approvalID, a
 	if p.ID == a.RequesterID {
 		return a, fmt.Errorf("%w: assign it to someone other than the requester", ErrInvalid)
 	}
+	who := firstNonEmpty(p.DisplayName, p.Email, p.ID)
+	if slices.Contains(a.Excluded(), p.ID) {
+		return a, fmt.Errorf("%w: %s asked for or steered this request, so they cannot decide it", ErrInvalid, who)
+	}
+	if a.Kind.AlwaysAsk() && !a.Routing().MayDecide(policy.Decider{ID: p.ID, Groups: p.Groups}) {
+		return a, fmt.Errorf("%w: %s cannot decide a %s; assign it to someone in %s", ErrInvalid, who, kindWords(a.Kind),
+			firstNonEmpty(strings.Join(a.ApproverGroups, ", "), "the crew's maintainers"))
+	}
 	a, err = s.Store.Reassign(ctx, approvalID, p.ID)
 	if err != nil {
 		return a, err
 	}
 	s.Audit.Record(ctx, store.AuditEvent{Type: audit.ApprovalReassigned, ActorID: c.ID, SessionID: a.SessionID, ApprovalID: a.ID,
-		Summary: fmt.Sprintf("Asked %s to decide %s", firstNonEmpty(p.DisplayName, p.Email, p.ID), describe(a)), Detail: map[string]any{"note": note}})
+		Summary: fmt.Sprintf("Asked %s to decide %s", who, describe(a)), Detail: map[string]any{"note": note}})
 	s.Notify.Notify(ctx, []string{p.ID}, notify.Notice{Kind: notify.ApprovalNeeded, Title: "You were asked to decide: " + describe(a),
 		Body: firstNonEmpty(note, a.Hint), Link: "/approvals/" + a.ID, ApprovalID: a.ID, DedupeKey: "assigned:" + a.ID + ":" + p.ID})
 	return a, nil
@@ -687,10 +771,12 @@ func (s *Service) RequestPromotion(ctx context.Context, c identity.Caller, app s
 	route := s.Policy.Route(policy.ProductionDeploy, app.OwnerID)
 	call := store.Call{Tool: hitl.Tool{ID: "promote", Name: "workbench_request_promotion",
 		Args: map[string]any{"appId": app.ID, "revision": revision, "note": note}}, Kind: policy.ProductionDeploy}
+	// The app's owner is the requester. Someone else who asks (a platform
+	// engineer) is recorded too, and never decides it either (review M5).
 	a, _, err := s.Store.CreateApproval(ctx, store.Approval{
 		Fingerprint: "promotion:" + store.NewID("p"), SessionID: sessionID, Agent: app.Agent, RequesterID: app.OwnerID,
 		Kind: policy.ProductionDeploy, Hint: firstNonEmpty(note, "Put "+app.Name+" into production"), Calls: []store.Call{call},
-		ApproverGroups: route.ApproverGroups, RequesterMayDecide: route.RequesterMayDecide, AppID: app.ID,
+		ApproverGroups: route.ApproverGroups, RequesterMayDecide: route.RequesterMayDecide, AppID: app.ID, RequestedBy: c.ID,
 	})
 	if err != nil {
 		return a, err

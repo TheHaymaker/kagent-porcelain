@@ -350,3 +350,9 @@ func (s *Service) estimate(ctx context.Context, g WorkflowGraph, bots map[string
 	}
 	return est, issues, nil
 }
+
+// CheckWorkflowForCrew is CheckWorkflow for Workbench's own use (publishing
+// an approved workflow), with no caller to check.
+func (s *Service) CheckWorkflowForCrew(ctx context.Context, crewID string, raw []byte) (WorkflowCheck, error) {
+	return s.checkWorkflow(ctx, crewID, raw)
+}

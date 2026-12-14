@@ -192,6 +192,10 @@ func setup(t *testing.T) env {
 			t.Fatal(err)
 		}
 	}
+	// app_1 is alice's: the app prodDeployPause asks to put into production.
+	if _, err := s.CreateApp(ctx, store.App{ID: "app_1", Name: "expense-tracker", OwnerID: "alice", Status: store.AppPreview}); err != nil {
+		t.Fatal(err)
+	}
 	w := &world{sessions: map[string]string{}, tasks: map[string]kagent.Task{}}
 	rec := &audit.Memory{}
 	svc := &approval.Service{Store: s, Policy: policy.Default("approvers"), Kagent: w, Audit: &audit.Memory{},

@@ -44,7 +44,7 @@ The Workbench server (or the ingress in front of it) should serve its own `/conf
 | `defaultAgent` | `namespace/name` of the builder agent new conversations and schedules use.    |
 | `mock`         | `true` serves everything from in-process fixtures; no sign-in, no network.    |
 | `oidcScope`    | Optional; defaults to `openid profile email offline_access`.                  |
-| `previewOrigin` | Optional. The preview proxy's own origin, where the preview panel frames an app's test version. `{app}` becomes the app's name (`https://{app}.preview.example.com`); without it the name is appended as a path. Refused if it is Workbench's own origin, not HTTPS (http only on localhost), or carries credentials. Unset: the panel offers "open in a new tab". |
+| `previewOrigin` | Optional. The preview proxy's own origin, where the preview panel frames an app's test version. `{app}` becomes the app's name (`https://{app}.preview.example.com`, one host per app); without it every app shares the one host. Refused if it is Workbench's own origin, not HTTPS (http only on localhost), or carries credentials. Unset: the panel offers "open in a new tab". Helm sets it from `preview.host`. |
 
 The bearer token sent in `authorization` metadata is the OIDC access token (the ID token if the issuer issues no
 access token). Tokens renew silently (`automaticSilentRenew`); session storage only.
@@ -77,9 +77,13 @@ Crews, Lessons and the Library (`src/mock/crews.ts`, `lessons.ts`, `library.ts`)
 change what, that a ceiling may only narrow the organisation's policy, the Library's lifecycle and its manifest
 validation messages. The mock person maintains *Finance Systems* (`crew_finance`), is a member of *Data Platform*
 (through a group) and is not in *Payments*; the work ledger, bots and work items (`src/mock/ops.ts`) read the same crews.
+`src/mock/workflows.ts` keeps a crew's workflow drafts with the server's rules (the name, the version check on save, what
+can be deleted): publishing runs the same check as `CheckLibraryWorkflow` and opens an approval, and the workflow is
+published once that is approved on the Approvals page. *Finance Systems* has one draft, `issue-to-change`, to open in
+the canvas editor at `/crews/crew_finance/workflows`. Runs are not mocked.
 `src/mock/work.ts` adds Verifier runs to the ledger: on *invoice-reminders* one reveals a step (with a screenshot) every
 2.5 s while a board is read, and ends in a failed check. Without `previewOrigin` the preview panel frames a script-less
-stand-in page (`src/mock/previewDemo.ts`).
+stand-in page (`src/mock/previewDemo.ts`); with it, mock mode returns a link nothing serves.
 
 Add `?as=platform` (platform engineer: create crews, budgets, tool grants, organisation lessons, every bot) or
 `?as=auditor` to the address to try the other roles; it lasts for the tab, and `?as=requester` goes back
@@ -201,20 +205,41 @@ or `auditor`. It is kept for the tab in `sessionStorage`.
   [{ref, kind, caption, url, image?}], summary}`. While the task runs, `steps` holds the steps done so far, the last
   with `result: "running"`. Screenshots are shown only from `data:image/…;base64` or `https:` URLs.
 
-## Preview proxy: what the server side still needs
+## Preview proxy
 
-The panel frames `previewOrigin`; nothing serves it yet. Test versions sit behind IAP on Cloud Run, which cannot be
-framed from Workbench (third-party cookies, `X-Frame-Options`). The proxy needs:
+Test versions sit behind IAP on Cloud Run, which cannot be framed from Workbench (sign-in redirects,
+`X-Frame-Options`). The server's preview proxy (`server/internal/preview`) serves them on an origin of its own, and the
+preview panel and the chat preview card frame that.
 
-* **Its own origin**, never Workbench's: the frame runs the app's scripts with `allow-same-origin`, so on Workbench's
-  origin it could read the person's token. Prefer one subdomain per app (`<app>.preview.example.com`, with wildcard DNS
-  and certificate) so apps cannot read each other's cookies or storage.
-* **Per-viewer auth**: sign the person in on the preview origin (its own session, not Workbench's token), check they may
-  see the app (owner, crew member, approver, platform), and call the `wb-preview-*` Cloud Run service with an ID token
-  for its audience (or as the viewer through IAP). Never forward the Workbench bearer token.
-* **Framing headers**: `Content-Security-Policy: frame-ancestors <workbench origin>` (and no `X-Frame-Options`);
-  cookies `SameSite=None; Secure; Partitioned` so they work inside the frame.
-* **Config**: `previewOrigin` in the served `/config.json` (Helm `runtimeConfig`).
+The Made page and an app's own page draw a small live thumbnail the same way (`src/preview/AppThumbnail.tsx`). With one
+shared preview host a browser shows one app at a time, so Made shows one thumbnail at a time (a "Show preview" button on
+each row); with a host per app every row's thumbnail is live.
+
+* **The link**: the web app calls `AppService.GetPreviewLink`, which checks the person may use the app (owner, a linked
+  app's crew, platform engineers) and returns `https://<preview origin>/_workbench/preview/open?t=<ticket>`. The ticket
+  works once, for a minute. The web app frames the link only if it is on `previewOrigin` and at that path
+  (`framableLink`). Workbench's bearer token never goes to the preview origin.
+* **The session**: opening the link sets `__Host-wb-preview` (`HttpOnly; Secure; SameSite=None; Partitioned`, 8 hours)
+  and redirects to `/`. Every later request on the preview origin is served from the app that cookie names. Reload in
+  the toolbar asks for a new link; so does a new deploy.
+* **Upstream**: the proxy fetches only the app's own test version: the Cloud Run service `wb-preview-<app name>`
+  (`preview.servicePrefix`), over HTTPS, at either of the two addresses Cloud Run gives it. It checks on every request,
+  and with the proxy on `workbench_record_deployment` refuses any other address, so a builder cannot record another
+  service as an app's preview. It sends a JWT signed as the server's service account for that one test version; the account holds
+  `roles/iap.httpsResourceAccessor` on each test version and no project-wide IAP role: cloudrun-mcp grants it on every
+  deploy (`CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT`). So inside the frame the app sees the server's account as the signed-in user, not
+  the person; "Open in a new tab" goes to the test version itself, as the person.
+* **Framing**: `X-Frame-Options` and any `frame-ancestors` are replaced by `frame-ancestors <Workbench's origin>`; the
+  app's cookies lose `Domain` and gain `Secure; SameSite=None; Partitioned`.
+* **Origins**: `previewOrigin` must never be Workbench's: the frame runs the app's scripts with `allow-same-origin`, so
+  on Workbench's origin it could read the person's token. With `{app}` (`https://{app}.preview.example.com`, wildcard
+  DNS and certificate) each app has its own host, cookies and storage. Without it every app shares one host: a browser
+  shows one app's preview at a time (opening another switches every open frame on its next request), and apps can read
+  each other's storage on that host.
+* **Deploying it**: server `preview.origin` (and the listener, `:8092`), Helm `preview.enabled` and `preview.host`
+  (which sets `previewOrigin` in `/config.json`, routes the host through the web app's nginx and, on GKE, adds a
+  Google-managed certificate for a single host). `deploy/gcp/up.sh workbench` does all of it for an exposed cluster
+  with the platform phase done, on `preview.<Workbench's sslip.io host>`.
 
 ## Gaps
 

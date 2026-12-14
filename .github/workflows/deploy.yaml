@@ -80,15 +80,45 @@ jobs:
 
       # up.sh keeps generated secrets (internal key, push signing key, the
       # smoke test's signing key) in deploy/gcp/.state. Runners keep nothing,
-      # so the state lives in a private bucket in the test project.
+      # so the state lives in a private bucket in the test project, with
+      # object versioning so an overwritten secret can be got back.
+      # A download that fails stops the run: up.sh would otherwise make new
+      # secrets and the save step would write them over the good ones (H13).
       - name: Restore deploy state
+        id: restore
         if: inputs.phase != 'check'
         run: |
-          gcloud storage buckets describe "$STATE_BUCKET" >/dev/null 2>&1 ||
+          set -euo pipefail
+          mkdir -p deploy/gcp/.state/secrets
+          if versioning=$(gcloud storage buckets describe "$STATE_BUCKET" --format 'value(versioning_enabled)' 2>"$RUNNER_TEMP/state.err"); then
+            existed=1
+          elif grep -qiE 'not ?found|404' "$RUNNER_TEMP/state.err"; then
+            existed=
+            echo "No state bucket yet: creating $STATE_BUCKET (first deploy, nothing to restore)"
             gcloud storage buckets create "$STATE_BUCKET" --project "$PROJECT_ID" --location "$REGION" \
               --uniform-bucket-level-access --public-access-prevention
-          mkdir -p deploy/gcp/.state/secrets
-          gcloud storage rsync -r "$STATE_BUCKET/secrets" deploy/gcp/.state/secrets 2>/dev/null || true
+          else
+            cat "$RUNNER_TEMP/state.err" >&2
+            echo "::error::Cannot read the state bucket $STATE_BUCKET, so not deploying (new secrets would replace the live ones)."
+            exit 1
+          fi
+          if [ "${versioning:-}" != True ]; then
+            echo "Turning on object versioning for $STATE_BUCKET"
+            gcloud storage buckets update "$STATE_BUCKET" --versioning
+          fi
+          if [ -n "$existed" ]; then
+            if gcloud storage ls "$STATE_BUCKET/secrets/**" >/dev/null 2>"$RUNNER_TEMP/state.err"; then
+              gcloud storage rsync -r "$STATE_BUCKET/secrets" deploy/gcp/.state/secrets
+            elif grep -qi 'matched no objects' "$RUNNER_TEMP/state.err"; then
+              echo "The state bucket holds no secrets yet."
+            else
+              cat "$RUNNER_TEMP/state.err" >&2
+              echo "::error::Cannot list $STATE_BUCKET/secrets, so not deploying (new secrets would replace the live ones)."
+              exit 1
+            fi
+          fi
+          rm -f "$RUNNER_TEMP/state.err"
+          echo "Restored $(find deploy/gcp/.state/secrets -type f | wc -l) state files."
 
       - name: up.sh ${{ inputs.phase }}
         env:
@@ -139,8 +169,9 @@ jobs:
           if [ -n "$INPUT_TAG" ]; then export TAG="$INPUT_TAG"; fi
           deploy/gcp/up.sh ${{ inputs.phase }}
 
+      # Only after a good restore: otherwise the local copy is not the state.
       - name: Save deploy state
-        if: always() && inputs.phase != 'check'
+        if: always() && inputs.phase != 'check' && steps.restore.outcome == 'success'
         run: |
           if [ -d deploy/gcp/.state/secrets ]; then
             gcloud storage rsync -r deploy/gcp/.state/secrets "$STATE_BUCKET/secrets"

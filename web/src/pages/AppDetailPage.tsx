@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { ArrowLeft, ExternalLink, GitBranch, MessageSquare, Rocket } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
@@ -11,6 +10,8 @@ import { AppInbox } from "@/apps/AppInbox";
 import { RoutingSection } from "@/apps/RoutingSection";
 import { AppOrigin, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, ENV_LABEL, fullTime, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { useConversationOpens } from "@/apps/useConversationOpens";
+import { AppThumbnail } from "@/preview/AppThumbnail";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -27,21 +28,7 @@ export function AppDetailPage() {
   const deployments = useRpc(async (signal) => (await api.apps.listDeployments({ appId }, { signal })).deployments, [appId]);
   const myId = useMyId();
   const sessionId = app.data?.sessionId ?? "";
-  // Whether the build conversation still opens for this person: it may have
-  // been removed, and someone else's conversation is private to them.
-  const conversation = useRpc(
-    async (signal) => {
-      try {
-        await api.sessions.getSession({ sessionId }, { signal });
-        return true;
-      } catch (err) {
-        if (err instanceof ConnectError && (err.code === Code.NotFound || err.code === Code.PermissionDenied)) return false;
-        throw err;
-      }
-    },
-    [sessionId],
-    { enabled: !!sessionId },
-  );
+  const conversation = { data: useConversationOpens(sessionId) };
   const [askOpen, setAskOpen] = useState(false);
   const [search, setSearch] = useSearchParams();
   const workTab: "board" | "inbox" = search.get("tab") === "inbox" ? "inbox" : "board";
@@ -128,6 +115,7 @@ export function AppDetailPage() {
           <section aria-labelledby="envs-title" className="section">
             <h2 id="envs-title">Where it runs</h2>
             {a.environments.length === 0 && <EmptyState title="Not deployed yet">The builder deploys a preview once the app is ready.</EmptyState>}
+            <AppThumbnail app={a} live size="lg" />
             <ul className="env-list">
               {a.environments.map((env) => {
                 const url = safeHttpsUrl(env.url);

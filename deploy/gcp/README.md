@@ -117,6 +117,25 @@ session opened (`BROWSER_IAP_ID_TOKEN=true`). The audience defaults to that
 origin; if IAP refuses it on your setup, set `BROWSER_IAP_AUDIENCE` to the
 audience IAP expects (the IAP OAuth client ID).
 
+The preview pane in the app passes IAP the same way, as the server's own
+account (`workbench-server`). It holds no project-wide IAP role:
+cloudrun-mcp gives it `roles/iap.httpsResourceAccessor` on each test version
+it deploys (set by `up.sh tools`), and `up.sh workbench` does the same for
+the ones already there. `up.sh workbench` serves test versions
+on `https://preview.<Workbench's host>` (its own Google-managed
+certificate, `workbench-preview`, takes 15-60 minutes the first time). It
+is on once both `expose` and `platform` have run.
+
+What the server sends IAP is a JWT signed as its own account whose audience
+is the one test version's address (IAP on a Cloud Run service refuses a
+Google ID token for that address: "Invalid JWT audience"). To sign it the
+account holds `roles/iam.serviceAccountTokenCreator` on itself, which
+`up.sh workbench` grants. When IAP still refuses, the server logs IAP's
+reason ("preview: the test version's sign-in (IAP) refused the proxy").
+The other way through, `preview.idToken: metadata` with `preview.audience`
+set to IAP's OAuth client ID, sends an ID token that is good for every test
+version behind that client, so it is not the default.
+
 jira-mcp is deployed by `up.sh tools` when `JIRA_BASE_URL`, `JIRA_USER`,
 `JIRA_TOKEN` (an API token of the bot account) and `JIRA_ALLOWED_PROJECTS`
 are set; otherwise it is skipped and says so.

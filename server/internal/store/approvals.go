@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -53,6 +54,13 @@ type Approval struct {
 	Review Review
 	// Reversal is set when a maintainer reversed an approval the bot gave.
 	Reversal *Reversal
+	// RequestedBy is who asked for the approval when that is not its
+	// requester (a platform engineer promoting someone's app). They never
+	// decide it.
+	RequestedBy string
+	// SteererIDs are the crew members who steered the approval's session.
+	// They never decide it.
+	SteererIDs []string
 }
 
 // Review statuses.
@@ -77,6 +85,9 @@ type Review struct {
 	Risks []policy.Risk `json:"risks,omitempty"`
 	// Facts are what the request said about itself.
 	Facts policy.ReviewFacts `json:"facts"`
+	// BotOwnerID is the person the reviewer bot runs as. They are never
+	// the requester (review A9a).
+	BotOwnerID string `json:"botOwnerId,omitempty"`
 	// Reasons are the bot's own words, or Workbench's when no bot looked.
 	Reasons    string     `json:"reasons,omitempty"`
 	ReviewedAt *time.Time `json:"reviewedAt,omitempty"`
@@ -92,7 +103,19 @@ type Reversal struct {
 // Routing returns the approval's routing for permission checks.
 func (a Approval) Routing() policy.Routing {
 	return policy.Routing{Kind: a.Kind, RequesterID: a.RequesterID, ApproverGroups: a.ApproverGroups,
-		ApproverIDs: a.ApproverIDs, RequesterMayDecide: a.RequesterMayDecide}
+		ApproverIDs: a.ApproverIDs, RequesterMayDecide: a.RequesterMayDecide, Excluded: a.Excluded(),
+		Reviewing:     a.State == ApprovalPending && a.Review.Status == ReviewReviewing,
+		NamedByReview: a.Review.Status == ReviewEscalated || a.Review.Status == ReviewApproved}
+}
+
+// Excluded are the people other than the requester who may never decide
+// the approval: who asked for it and who steered its session.
+func (a Approval) Excluded() []string {
+	out := slices.Clone(a.SteererIDs)
+	if a.RequestedBy != "" && a.RequestedBy != a.RequesterID && !slices.Contains(out, a.RequestedBy) {
+		out = append(out, a.RequestedBy)
+	}
+	return out
 }
 
 // Request rebuilds the HITL request the approval answers.
@@ -106,7 +129,7 @@ func (a Approval) Request() hitl.Request {
 
 const approvalColumns = `id, fingerprint, state, session_id, task_id, agent, requester_id, kind, hint, calls,
 	approver_groups, approver_ids, requester_may_decide, app_id, decided_by_id, decisions, reason, delivered,
-	created_at, decided_at, review, reversed_by_id, reversed_at, reverse_reason`
+	created_at, decided_at, review, reversed_by_id, reversed_at, reverse_reason, requested_by, steerer_ids`
 
 func scanApproval(row pgx.Row) (Approval, error) {
 	var a Approval
@@ -115,7 +138,8 @@ func scanApproval(row pgx.Row) (Approval, error) {
 	var reversedAt *time.Time
 	err := row.Scan(&a.ID, &a.Fingerprint, &a.State, &a.SessionID, &a.TaskID, &a.Agent, &a.RequesterID, &a.Kind, &a.Hint,
 		&calls, &a.ApproverGroups, &a.ApproverIDs, &a.RequesterMayDecide, &a.AppID, &a.DecidedByID, &decisions,
-		&a.Reason, &a.Delivered, &a.CreatedAt, &a.DecidedAt, &review, &reversedBy, &reversedAt, &reverseReason)
+		&a.Reason, &a.Delivered, &a.CreatedAt, &a.DecidedAt, &review, &reversedBy, &reversedAt, &reverseReason,
+		&a.RequestedBy, &a.SteererIDs)
 	if err != nil {
 		return a, mapErr(err)
 	}
@@ -166,6 +190,10 @@ func (s *Store) CreateApproval(ctx context.Context, a Approval) (Approval, bool,
 	if a.ApproverIDs == nil {
 		a.ApproverIDs = []string{}
 	}
+	steerers := slices.DeleteFunc(slices.Clone(a.SteererIDs), func(id string) bool { return id == a.RequesterID })
+	if steerers == nil {
+		steerers = []string{}
+	}
 	review := []byte("{}")
 	if a.Review.Status != "" {
 		if review, err = json.Marshal(a.Review); err != nil {
@@ -174,12 +202,12 @@ func (s *Store) CreateApproval(ctx context.Context, a Approval) (Approval, bool,
 	}
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO approval (id, fingerprint, state, session_id, task_id, agent, requester_id, kind, hint, calls,
-			approver_groups, approver_ids, requester_may_decide, app_id, review)
-		VALUES ($1, $2, 'pending', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			approver_groups, approver_ids, requester_may_decide, app_id, review, requested_by, steerer_ids)
+		VALUES ($1, $2, 'pending', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		ON CONFLICT (fingerprint) DO NOTHING
 		RETURNING `+approvalColumns,
 		a.ID, a.Fingerprint, a.SessionID, a.TaskID, a.Agent, a.RequesterID, a.Kind, a.Hint, calls,
-		a.ApproverGroups, a.ApproverIDs, a.RequesterMayDecide, a.AppID, review)
+		a.ApproverGroups, a.ApproverIDs, a.RequesterMayDecide, a.AppID, review, requestedBy(a), steerers)
 	created, err := scanApproval(row)
 	if err == nil {
 		return created, true, nil
@@ -216,6 +244,7 @@ func (s *Store) ListPendingForDecider(ctx context.Context, personID string, grou
 	}
 	return collectApprovals(s.pool.Query(ctx, `SELECT `+approvalColumns+` FROM approval
 		WHERE state = 'pending' AND (approver_groups && $2 OR $1 = ANY(approver_ids) OR (requester_id = $1 AND requester_may_decide))
+			AND requested_by <> $1 AND NOT ($1 = ANY(steerer_ids)) AND review->>'status' IS DISTINCT FROM 'reviewing'
 		ORDER BY created_at LIMIT $3 OFFSET $4`, personID, groups, page.limit(), page.Offset))
 }
 
@@ -293,6 +322,33 @@ func (s *Store) Reassign(ctx context.Context, id, assigneeID string) (Approval, 
 		return Approval{}, fmt.Errorf("%w: approval %s is no longer pending", ErrConflict, id)
 	}
 	return a, err
+}
+
+// RecordSteer records that a person sent a message into a session they did
+// not create, and names them on the session's pending approvals other than
+// their own, in one statement. Approvals the session raises later copy them
+// from SessionSteerers.
+func (s *Store) RecordSteer(ctx context.Context, sessionID, personID string) error {
+	if sessionID == "" || personID == "" {
+		return fmt.Errorf("record a steer: need a session and a person")
+	}
+	_, err := s.pool.Exec(ctx, `
+		WITH steered AS (
+			INSERT INTO session_steerer (session_id, person_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+		)
+		UPDATE approval SET steerer_ids = array_append(array_remove(steerer_ids, $2), $2)
+		WHERE session_id = $1 AND state = 'pending' AND requester_id <> $2`, sessionID, personID)
+	return err
+}
+
+// SessionSteerers returns everyone who steered a session, in the order
+// they first did.
+func (s *Store) SessionSteerers(ctx context.Context, sessionID string) ([]string, error) {
+	rows, err := s.pool.Query(ctx, `SELECT person_id FROM session_steerer WHERE session_id = $1 ORDER BY first_at, person_id`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // SetReview records the reviewer's part in a pending approval. With from
@@ -488,4 +544,13 @@ func (s *Store) Forget(ctx context.Context, personID, id string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// requestedBy is what the approval records as its asker: nobody when the
+// requester asked themselves.
+func requestedBy(a Approval) string {
+	if a.RequestedBy == a.RequesterID {
+		return ""
+	}
+	return a.RequestedBy
 }

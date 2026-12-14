@@ -912,6 +912,15 @@ func (s *Service) Steer(ctx context.Context, a Actor, crewID, sessionID, taskID,
 	if err != nil {
 		return err
 	}
+	// Steering never decides an approval (ADR 0007): whoever steers is
+	// recorded first, so every approval the session raises from here on
+	// (and every one still pending) names them as someone who may not
+	// decide it (review M18).
+	if a.ID != cs.CreatorID {
+		if err := s.Store.RecordSteer(ctx, sessionID, a.ID); err != nil {
+			return fmt.Errorf("record who steered the session: %w", err)
+		}
+	}
 	msg := hitl.Message{MessageID: store.NewID("msg"), ContextID: sessionID, TaskID: taskID, Role: "user",
 		Parts:    []hitl.Part{{Text: text}},
 		Metadata: map[string]any{"workbench.dev/crew": c.ID, "workbench.dev/sent-by": a.ID}}

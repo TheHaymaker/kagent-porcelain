@@ -454,3 +454,39 @@ func (s *Store) BoardVersion(ctx context.Context, f GoalFilter, goalID string) (
 	}
 	return *v, nil
 }
+
+// RecordTaskSession notes that a task's attempt ran in a session, so the
+// task's spend can be added up over every attempt.
+func (s *Store) RecordTaskSession(ctx context.Context, taskID, sessionID string, attempt int) error {
+	if taskID == "" || sessionID == "" {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `INSERT INTO work_task_session (task_id, session_id, attempt) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, taskID, sessionID, attempt)
+	return mapErr(err)
+}
+
+// TaskSpend is what each task of a goal has spent so far, in millionths of
+// a dollar, over the sessions of all its attempts. Tasks that have spent
+// nothing are left out.
+func (s *Store) TaskSpend(ctx context.Context, goalID string) (map[string]int64, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT s.task_id, COALESCE(sum(u.cost_micros), 0)::BIGINT FROM (
+			SELECT ts.task_id, ts.session_id FROM work_task_session ts JOIN work_task t ON t.id = ts.task_id WHERE t.goal_id = $1
+			UNION
+			SELECT id, session_id FROM work_task WHERE goal_id = $1 AND session_id <> ''
+		) s JOIN usage_record u ON u.session_id = s.session_id GROUP BY s.task_id`, goalID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var id string
+		var micros int64
+		if err := rows.Scan(&id, &micros); err != nil {
+			return nil, err
+		}
+		out[id] = micros
+	}
+	return out, rows.Err()
+}

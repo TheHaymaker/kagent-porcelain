@@ -103,7 +103,9 @@ type Policy struct {
 
 // Default is the strict, narrow starting policy: nine always-ask kinds and
 // one approver group. Production deploys, IAM changes and bot changes need
-// someone other than the requester.
+// someone other than the requester. Every tool the tool servers register is
+// classified by the tool-server table (toolservers.json) first; the name
+// patterns after it catch tools from anywhere else.
 func Default(approverGroup string) Policy {
 	return Policy{Kinds: []KindPolicy{
 		{
@@ -119,24 +121,22 @@ func Default(approverGroup string) Policy {
 		{
 			Kind:               IAMChange,
 			Description:        "Changing who or what can access a cloud resource",
-			Rules:              []Rule{{Tools: []string{"*iam*", "*_grant_*", "*_revoke_*", "*set_policy*"}}},
+			Rules:              withToolServers(IAMChange, Rule{Tools: []string{"*iam*", "*_grant_*", "*_revoke_*", "*set_policy*", "*_share_*"}}),
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: false,
 		},
 		{
 			Kind:               DataDeletion,
 			Description:        "Deleting data or a resource that holds it",
-			Rules:              []Rule{{Tools: []string{"*_delete_*", "*_drop_*", "*_truncate_*", "delete_*", "drop_*"}}},
+			Rules:              withToolServers(DataDeletion, Rule{Tools: []string{"*_delete_*", "*_drop_*", "*_truncate_*", "delete_*", "drop_*"}}),
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: true,
 		},
 		{
 			Kind:        NewSpend,
 			Description: "Creating something that costs money every month",
-			Rules: []Rule{
-				{Tools: []string{"*_create_dataset", "*_create_instance", "*_create_cluster", "*_create_bucket"}},
-				{Tools: []string{"cloudrun_deploy_preview"}, When: []Condition{{Arg: "allow_create", Equals: []string{"true"}}}},
-			},
+			Rules: withToolServers(NewSpend,
+				Rule{Tools: []string{"*_create_dataset", "*_create_instance", "*_create_cluster", "*_create_bucket"}}),
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: true,
 		},
@@ -150,13 +150,11 @@ func Default(approverGroup string) Policy {
 			RequesterMayDecide: false,
 		},
 		{
-			// The patterns are tools/policy's workflow_change class.
-			Kind:        WorkflowChange,
-			Description: "Moving or reassigning work other people track (a Jira transition or assignee)",
-			Rules: []Rule{
-				{Tools: []string{"*_transition_*"}},
-				{Tools: []string{"jira_update_fields"}, When: []Condition{{Arg: "assignee", NotEmpty: true}}},
-			},
+			// jira_transition_issue, and jira_update_fields with an
+			// assignee, come from the tool-server table.
+			Kind:               WorkflowChange,
+			Description:        "Moving or reassigning work other people track (a Jira transition or assignee)",
+			Rules:              withToolServers(WorkflowChange, Rule{Tools: []string{"*_transition_*"}}),
 			ApproverGroups:     []string{approverGroup},
 			RequesterMayDecide: true,
 		},
@@ -298,6 +296,16 @@ type Routing struct {
 	ApproverGroups     []string
 	ApproverIDs        []string
 	RequesterMayDecide bool
+	// Excluded may never decide, whatever their groups or names: the person
+	// who asked for it on the requester's behalf and the crew members who
+	// steered its session. They caused the request, so someone else decides.
+	Excluded []string
+	// Reviewing: the crew's approval reviewer bot looks first, and nobody
+	// decides until it approves or escalates (P3.10).
+	Reviewing bool
+	// NamedByReview: ApproverIDs were named by a crew review (its
+	// maintainers), not by a reassignment.
+	NamedByReview bool
 }
 
 // Route builds the routing for an approval of the given kind.
@@ -311,17 +319,20 @@ func (p Policy) Route(kind Kind, requesterID string) Routing {
 	}
 }
 
-// MayDecide is the one place the "who may decide" rule lives. A requester may
-// decide only when the kind allows it; anyone else must be in an approver
-// group or have been named on the approval.
+// MayDecide is the one place the "who may decide" rule lives. Nobody decides
+// while the reviewer bot looks first, and nobody excluded ever does. A
+// requester may decide only when the kind allows it. Anyone else must be in
+// an approver group or have been named on the approval. For an always-ask
+// kind a name counts only when a crew review named it: a reassignment can
+// point to someone who may already decide, never add a decider (review C1).
 func (r Routing) MayDecide(d Decider) bool {
-	if d.ID == "" {
+	if d.ID == "" || r.Reviewing || slices.Contains(r.Excluded, d.ID) {
 		return false
 	}
 	if d.ID == r.RequesterID {
 		return r.RequesterMayDecide
 	}
-	if slices.Contains(r.ApproverIDs, d.ID) {
+	if slices.Contains(r.ApproverIDs, d.ID) && (!r.Kind.AlwaysAsk() || r.NamedByReview) {
 		return true
 	}
 	return slices.ContainsFunc(d.Groups, func(g string) bool { return slices.Contains(r.ApproverGroups, g) })

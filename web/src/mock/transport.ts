@@ -8,6 +8,7 @@ import { canonicalSurface } from "@/audit/surfaces";
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport, type Interceptor, type Transport } from "@connectrpc/connect";
+import { config } from "@/config";
 import { A2AService, MessageSchema, Role, StreamResponseSchema, TaskState } from "@/gen/a2a_pb";
 import { SessionService } from "@/gen/kagent/api/v1/sessions_pb";
 import { CheckpointService, CheckpointState } from "@/gen/kagent/api/v1/checkpoints_pb";
@@ -33,6 +34,7 @@ import { crewState, roleIn, serveCrews } from "./crews";
 import { budgetHandlers } from "./budget";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
+import { serveWorkflows } from "./workflows";
 import { servePreferences } from "./preferences";
 import { serveSecrets } from "./secrets";
 import { serveAccess } from "./access";
@@ -593,6 +595,18 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         );
         return { items };
       },
+      // GetPreviewLink (requirement 32): the address the preview proxy
+      // would open. Nothing serves it in mock mode; it shows what is framed.
+      async getPreviewLink(request) {
+        const app = world.apps.get(request.appId);
+        if (!app) throw notFound("app");
+        const origin = config().previewOrigin;
+        if (!origin) throw new ConnectError("live preview isn't set up on this Workbench", Code.FailedPrecondition);
+        if (!app.environments.some((e) => e.name === EnvironmentName.PREVIEW && e.url)) throw new ConnectError("this app has no test version yet", Code.FailedPrecondition);
+        const url = new URL("/_workbench/preview/open", origin.replaceAll("{app}", app.name));
+        url.searchParams.set("t", `mock-${uuid().slice(0, 8)}`);
+        return { url: url.toString(), expiresAt: timestampFromDate(new Date(Date.now() + 60_000)) };
+      },
       // ListEngineerCrews and RequestEngineerHelp (P5.4): Ask an engineer
       // puts the app in a crew's Inbox as one item, waiting for a person.
       async listEngineerCrews() {
@@ -824,6 +838,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     serveAccess(router, world);
     serveLessons(router, world);
     serveLibrary(router, world);
+    serveWorkflows(router, world);
     attachPreviewVerifier(world);
     opsServices(router, world);
     serveIntegrations(router, world);

@@ -40,19 +40,32 @@ Dockerfile                    distroless, one image per server via --build-arg S
 ## Always-ask classification
 
 Tool names follow `<server>_<verb>_<noun>`; registration panics otherwise. The
-approval classes are defined by name patterns in [`policy/policy.go`](policy/policy.go).
-A test checks that every registered tool is in the catalog and that the
-annotations match the classes.
+approval classes live in one table, [`policy/table.json`](policy/table.json),
+which lists every registered tool with its class. Workbench's approval policy
+(`server/internal/policy`) embeds a byte-identical copy,
+`toolservers.json`, and builds its tool-server rules from it, so the tool
+servers and Workbench can never disagree about what always asks. To add or
+reclassify a tool, edit `policy/table.json` and copy it to
+`server/internal/policy/toolservers.json`. Tests on both sides check:
 
-| Class | Pattern | Tools |
-| --- | --- | --- |
-| Data deletion | `*_delete_*` | `cloudrun_delete_preview_service`, `bigquery_delete_table` |
-| IAM change | `*_iam_*` | `cloudrun_share_preview` | give or remove one person, group or domain browser access to a preview through IAP (`roles/iap.httpsResourceAccessor`); never public | no | yes | yes | no | **IAM change** |
-| `cloudrun_set_iam_invoker` |
-| New spend | `*_create_dataset` | `bigquery_create_dataset` |
-| New spend (conditional) | `cloudrun_deploy_preview` with `allow_create: true` | `cloudrun_deploy_preview` |
-| Workflow change | `*_transition_*` | `jira_transition_issue` |
-| Workflow change (conditional) | `jira_update_fields` with a non-empty `assignee` | `jira_update_fields` |
+- every registered tool is in the table, and every table tool is registered;
+- the two copies are identical;
+- the annotations match the classes (deletions and IAM changes are destructive,
+  read-only tools are never always-ask);
+- a tool whose name matches an always-ask pattern carries that class;
+- Workbench's default policy gives every table tool exactly its class.
+
+The name patterns (`*_delete_*`, `*_iam_*`, `*_share_*`, `*_create_dataset`,
+`*_transition_*`) only classify tools the table does not list.
+
+| Class | Tools |
+| --- | --- |
+| Data deletion | `cloudrun_delete_preview_service`, `bigquery_delete_table` |
+| IAM change | `cloudrun_set_iam_invoker`, `cloudrun_share_preview` |
+| New spend | `bigquery_create_dataset` |
+| New spend (conditional) | `cloudrun_deploy_preview` with `allow_create: true` |
+| Workflow change | `jira_transition_issue` |
+| Workflow change (conditional) | `jira_update_fields` with a non-empty `assignee` |
 
 Workflow change is new with jira-mcp: moving or reassigning a ticket changes
 what other people see and act on at once, outside Workbench. Workbench's

@@ -1,11 +1,24 @@
 {{- if .Values.web.enabled }}
+{{- /* With the preview proxy on, the web app frames test versions from its origin. */}}
+{{- $runtimeConfig := deepCopy .Values.web.runtimeConfig }}
+{{- $previewWildcard := false }}
+{{- if .Values.preview.enabled }}
+{{- if not .Values.preview.host }}{{ fail "preview.host is required when preview.enabled" }}{{ end }}
+{{- if eq .Values.preview.host .Values.web.host }}{{ fail "preview.host must not be web.host: a framed app could read the person's sign-in" }}{{ end }}
+{{- if not (dig "preview" "origin" "" .Values.config) }}{{ fail "config.preview.origin is required when preview.enabled" }}{{ end }}
+{{- $previewWildcard = hasPrefix "*." .Values.preview.host }}
+{{- if and $previewWildcard .Values.web.ingress.enabled (not .Values.preview.tlsSecretName) }}{{ fail "a wildcard preview.host needs preview.tlsSecretName" }}{{ end }}
+{{- if not (hasKey $runtimeConfig "previewOrigin") }}
+{{- $_ := set $runtimeConfig "previewOrigin" (printf "https://%s" (.Values.preview.host | replace "*" "{app}")) }}
+{{- end }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: workbench-web-config
 data:
   config.json: |
-    {{- toJson .Values.web.runtimeConfig | nindent 4 }}
+    {{- toJson $runtimeConfig | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -24,7 +37,7 @@ spec:
       labels:
         app.kubernetes.io/name: workbench-web
       annotations:
-        checksum/config: {{ toJson .Values.web.runtimeConfig | sha256sum }}
+        checksum/config: {{ toJson $runtimeConfig | sha256sum }}
     spec:
       {{- if .Values.web.waker.enabled }}
       serviceAccountName: workbench-web
@@ -95,6 +108,14 @@ spec:
             # The Teams bot endpoint goes to the messaging listener (ADR 0015).
             - name: TEAMS_BOT
               value: "proxy_pass http://workbench-messaging.{{ .Release.Namespace }}.svc:{{ .Values.messaging.port }};"
+            {{- end }}
+            {{- if .Values.preview.enabled }}
+            # The preview proxy's host goes to the server's preview listener
+            # (requirement 32), and nowhere else.
+            - name: PREVIEW_SERVER_NAME
+              value: {{ .Values.preview.host | quote }}
+            - name: PREVIEW_UPSTREAM
+              value: http://workbench-preview.{{ .Release.Namespace }}.svc:{{ .Values.preview.port }}
             {{- end }}
             {{- with .Values.web.authHandlerUpstream }}
             # Identity Platform's sign-in handler, proxied at /__/ (ADR 0005).
@@ -249,6 +270,18 @@ metadata:
   name: workbench-web
 spec:
   domains: [{{ $.Values.web.host }}]
+{{- if and $.Values.preview.enabled (not $previewWildcard) (not $.Values.preview.tlsSecretName) }}
+---
+# A certificate of its own for the preview host: adding the host to the
+# certificate above would replace it, and Workbench would have none while
+# the new one is issued.
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata:
+  name: workbench-preview
+spec:
+  domains: [{{ $.Values.preview.host }}]
+{{- end }}
 {{- end }}
 {{- end }}
 ---
@@ -262,7 +295,9 @@ metadata:
   {{- $_ := set $annotations "kubernetes.io/ingress.class" $.Values.web.ingress.className }}
   {{- if .staticIPName }}{{ $_ := set $annotations "kubernetes.io/ingress.global-static-ip-name" .staticIPName }}{{ end }}
   {{- if .managedCertificate }}
-  {{- $_ := set $annotations "networking.gke.io/managed-certificates" "workbench-web" }}
+  {{- $certs := "workbench-web" }}
+  {{- if and $.Values.preview.enabled (not $previewWildcard) (not $.Values.preview.tlsSecretName) }}{{ $certs = "workbench-web,workbench-preview" }}{{ end }}
+  {{- $_ := set $annotations "networking.gke.io/managed-certificates" $certs }}
   {{- $_ := set $annotations "kubernetes.io/ingress.allow-http" "false" }}
   {{- end }}
   {{- end }}
@@ -273,12 +308,38 @@ spec:
   {{- if not .Values.web.gke }}
   ingressClassName: {{ .Values.web.ingress.className }}
   {{- end }}
-  {{- if not (and .Values.web.gke .Values.web.gke.managedCertificate) }}
+  {{- $managed := and .Values.web.gke .Values.web.gke.managedCertificate }}
+  {{- $previewTLS := "" }}
+  {{- if .Values.preview.enabled }}
+  {{- $previewTLS = .Values.preview.tlsSecretName }}
+  {{- if and (not $previewTLS) (not $managed) }}{{ $previewTLS = .Values.web.ingress.tlsSecretName }}{{ end }}
+  {{- end }}
+  {{- if or (not $managed) $previewTLS }}
   tls:
+    {{- if not $managed }}
     - hosts: [{{ .Values.web.host }}]
       secretName: {{ .Values.web.ingress.tlsSecretName }}
+    {{- end }}
+    {{- if $previewTLS }}
+    - hosts: [{{ .Values.preview.host | quote }}]
+      secretName: {{ $previewTLS }}
+    {{- end }}
   {{- end }}
   rules:
+    {{- if .Values.preview.enabled }}
+    # The preview proxy's host (requirement 32): through the web app's
+    # nginx, so it has the same load balancer settings and Cloud Armor
+    # policy as Workbench itself.
+    - host: {{ .Values.preview.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: workbench-web
+                port: { number: 80 }
+    {{- end }}
     - host: {{ .Values.web.host }}
       http:
         paths:

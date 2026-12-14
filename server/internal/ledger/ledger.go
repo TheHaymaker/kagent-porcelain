@@ -101,8 +101,13 @@ type Conductor struct {
 	// Panel, when set, runs the Review panel (P1.19) on goals made by
 	// RequestReviewPanel.
 	Panel *Panel
-	Log   *slog.Logger
-	now   func() time.Time
+	// Reported, when set, is told of a task that reported done and now
+	// awaits verification; it says whether it moved the task on itself.
+	// The workflow component signs off the steps of a workflow's run that
+	// nobody has to approve (P6.2).
+	Reported func(ctx context.Context, g store.WorkGoal, t store.WorkTask) (bool, error)
+	Log      *slog.Logger
+	now      func() time.Time
 }
 
 func (c *Conductor) log() *slog.Logger {
@@ -187,6 +192,9 @@ func (c *Conductor) CreateGoal(ctx context.Context, a Actor, spec GoalSpec) (sto
 	if err != nil {
 		return store.WorkGoal{}, nil, err
 	}
+	if err := c.mayAssign(ctx, spec.CrewID, tasks); err != nil {
+		return store.WorkGoal{}, nil, err
+	}
 	g, err := c.Store.CreateGoal(ctx, store.WorkGoal{ID: spec.ID, Title: spec.Title, Description: spec.Description, CrewID: spec.CrewID, AppID: spec.AppID,
 		RequesterID: spec.RequesterID, CreatedBy: a.ID, SourceWorkItemID: spec.SourceWorkItemID, AutoStart: spec.AutoStart}, tasks)
 	if err != nil {
@@ -220,6 +228,9 @@ func (c *Conductor) Plan(ctx context.Context, a Actor, goalID string, specs []Ta
 	if err != nil {
 		return nil, err
 	}
+	if err := c.mayAssign(ctx, g.CrewID, tasks); err != nil {
+		return nil, err
+	}
 	if len(tasks) == 0 {
 		return nil, fmt.Errorf("%w: propose at least one task", ErrInvalid)
 	}
@@ -238,6 +249,51 @@ func (c *Conductor) Plan(ctx context.Context, a Actor, goalID string, specs []Ta
 		}
 	}
 	return out, nil
+}
+
+// crewNamespacePrefix begins every crew's namespace, which is "crew-" and
+// the crew's slug (migration 000002).
+const crewNamespacePrefix = "crew-"
+
+// mayAssign refuses tasks a goal's crew may not hand out (H14, M31). Crews
+// are a security boundary: a bot works only for its own crew's goals, so a
+// personal goal (crewID empty) assigns no bots, and an agent in a crew's
+// namespace runs with that crew's grants, so only that crew's goals use it.
+// Agents outside crew namespaces (the builder phases, platform agents) stay
+// open to every goal. Whether a named bot is in the crew is bot.Service's
+// check when the task starts; this one needs no bot directory.
+func (c *Conductor) mayAssign(ctx context.Context, crewID string, tasks []store.WorkTask) error {
+	owners := map[string]string{} // namespace → owning crew ID ("" for none)
+	for _, t := range tasks {
+		switch t.AssigneeKind {
+		case store.AssigneeBot:
+			if crewID == "" {
+				return fmt.Errorf("%w: task %q: only a crew's goal can hand tasks to bots, and this goal has no crew", ErrPermission, t.Title)
+			}
+		case store.AssigneeAgent:
+			ns, _, _ := strings.Cut(t.Assignee, "/")
+			slug, isCrew := strings.CutPrefix(ns, crewNamespacePrefix)
+			if !isCrew {
+				continue
+			}
+			owner, seen := owners[ns]
+			if !seen {
+				cr, err := c.Store.GetCrewBySlug(ctx, slug)
+				switch {
+				case err == nil:
+					owner = cr.ID
+				case errors.Is(err, store.ErrNotFound):
+				default:
+					return fmt.Errorf("find the crew for %s: %w", t.Assignee, err)
+				}
+				owners[ns] = owner
+			}
+			if owner == "" || owner != crewID {
+				return fmt.Errorf("%w: task %q: agent %s runs in a crew's namespace, so only that crew's goals can use it", ErrPermission, t.Title, t.Assignee)
+			}
+		}
+	}
+	return nil
 }
 
 func taskIDs(ts []store.WorkTask) []string {
@@ -423,6 +479,10 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 	if g.Status != store.GoalOpen {
 		return t, fmt.Errorf("%w: the goal is %s", ErrInvalid, g.Status)
 	}
+	// Checked again at start, for tasks planned before the rule (H14, M31).
+	if err := c.mayAssign(ctx, g.CrewID, []store.WorkTask{t}); err != nil {
+		return t, err
+	}
 	if err := c.allowSpend(ctx, a, g, t); err != nil {
 		return t, err
 	}
@@ -473,6 +533,10 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 		// Approvals and usage find the session's requester here.
 		if err := c.Store.WatchSession(ctx, store.WatchedSession{SessionID: t.SessionID, Agent: agent, RequesterID: g.RequesterID}); err != nil {
 			c.log().WarnContext(ctx, "record task session", "task", t.ID, "error", err)
+		}
+		// Each attempt's session, so the task's spend survives a retry.
+		if err := c.Store.RecordTaskSession(ctx, t.ID, t.SessionID, t.Attempts); err != nil {
+			c.log().WarnContext(ctx, "record task attempt", "task", t.ID, "error", err)
 		}
 	}
 	if kt.ID != "" && c.CallbackURL != "" && !hitl.Terminal(kt.State) {
@@ -725,6 +789,11 @@ func (c *Conductor) Report(ctx context.Context, a Actor, r Report) (store.WorkTa
 	}
 	if ok, err := c.panelReported(ctx, g, t); ok || err != nil {
 		return t, err
+	}
+	if c.Reported != nil {
+		if ok, err := c.Reported(ctx, g, t); ok || err != nil {
+			return t, err
+		}
 	}
 	return t, c.advance(ctx, g.ID)
 }

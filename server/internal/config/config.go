@@ -24,6 +24,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/preview"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
@@ -107,6 +108,9 @@ type Config struct {
 	// Messaging carries conversations over chat channels (ADR 0015). Omitted,
 	// no channel is served.
 	Messaging Messaging `json:"messaging,omitempty"`
+	// Preview is the preview proxy (requirement 32), which lets Workbench
+	// frame apps' test versions. Omitted, previews open in a new tab only.
+	Preview *Preview `json:"preview,omitempty"`
 	// Library is the definitions registry (ADR 0012); omitted, it is off.
 	Library *library.Config `json:"library,omitempty"`
 	// Lessons configures the learning loop (ADR 0011). Omitted, lessons
@@ -267,6 +271,87 @@ type CrewsLiteLLM struct {
 	// this project). A bot already set to one keeps it and shows it as not
 	// served. Take an alias off the list to offer it again.
 	HiddenModels []string `json:"hiddenModels,omitempty"`
+}
+
+// Preview configures the preview proxy.
+type Preview struct {
+	// BindAddress is the proxy's own listener; default ":8092". The web
+	// app's nginx sends the preview host's requests to it.
+	BindAddress string `json:"bindAddress,omitempty"`
+	// Origin is where browsers reach the proxy: an origin of its own, never
+	// publicUrl's. With {app} as the host's first label each app gets its
+	// own host (https://{app}.preview.example.com), which keeps apps'
+	// cookies and storage apart; without it every app shares one host and a
+	// browser shows one app's preview at a time.
+	Origin string `json:"origin"`
+	// FrameAncestors are the origins that may frame a preview; default
+	// publicUrl's origin.
+	FrameAncestors []string `json:"frameAncestors,omitempty"`
+	// ServicePrefix is what precedes an app's name in the name of its test
+	// version's Cloud Run service; default "wb-preview-", as cloudrun-mcp
+	// names them. The proxy fetches only that service's address, and with
+	// the proxy on no other address can be recorded as an app's preview.
+	ServicePrefix string `json:"servicePrefix,omitempty"`
+	// IDToken is how the proxy passes the test versions' sign-in (IAP), as
+	// the server's own service account. "jwt" sends a JWT signed as that
+	// account for the one test version (the account needs
+	// roles/iam.serviceAccountTokenCreator on itself); it is the default
+	// unless audience is set. "metadata" sends a Google ID token from the
+	// metadata server, which IAP accepts only with audience set to its
+	// OAuth client ID. "none" sends nothing.
+	IDToken string `json:"idToken,omitempty"`
+	// Audience is the audience of the "metadata" ID token: the OAuth client
+	// ID IAP is set up with. Setting it selects "metadata". An app reads the
+	// header this token arrives in and the token is good for every test
+	// version that client fronts, so prefer "jwt".
+	Audience string `json:"audience,omitempty"`
+	// SessionTTL is how long an opened preview keeps working; default 8h.
+	SessionTTL duration.Duration `json:"sessionTtl,omitempty"`
+}
+
+func (c *Config) validatePreview(add func(string, ...any)) {
+	p := c.Preview
+	if p == nil {
+		return
+	}
+	if p.BindAddress == "" {
+		p.BindAddress = ":8092"
+	}
+	if p.BindAddress == c.Hooks.BindAddress || c.Messaging.Teams != nil && p.BindAddress == c.Messaging.BindAddress {
+		add("preview.bindAddress must be a listener of its own")
+	}
+	switch p.IDToken {
+	case "", "none":
+	case "jwt":
+		if p.Audience != "" {
+			add("preview.audience goes with preview.idToken metadata, not jwt")
+		}
+	case "metadata":
+		if p.Audience == "" {
+			add("preview.idToken metadata needs preview.audience (the OAuth client ID IAP is set up with)")
+		}
+	default:
+		add("preview.idToken must be jwt, metadata or none")
+	}
+	o, err := preview.ParseOrigin(p.Origin)
+	if err != nil {
+		add("preview.origin: %v", err)
+		return
+	}
+	pub, err := url.Parse(c.PublicURL)
+	if err != nil || pub.Host == "" {
+		if len(p.FrameAncestors) == 0 {
+			add("preview needs publicUrl or preview.frameAncestors: the origins that may frame a preview")
+		}
+		return
+	}
+	here := pub.Scheme + "://" + pub.Host
+	if _, same := o.AppFromHost(pub.Host); same || strings.EqualFold(o.For(""), here) {
+		add("preview.origin must not be publicUrl's origin: a framed app could then read the person's sign-in")
+	}
+	if len(p.FrameAncestors) == 0 {
+		p.FrameAncestors = []string{here}
+	}
 }
 
 // Messaging configures the channel-neutral chat layer and its channels.
@@ -569,6 +654,7 @@ func (c *Config) Validate() error {
 	}
 	errs = append(errs, c.WriteBack.Validate()...)
 	c.validateMessaging(add)
+	c.validatePreview(add)
 	if c.Library != nil {
 		errs = append(errs, c.Library.Validate()...)
 	}

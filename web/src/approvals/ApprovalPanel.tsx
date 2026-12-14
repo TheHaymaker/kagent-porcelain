@@ -27,8 +27,11 @@ export interface ApprovalPanelProps {
   approvalId: string;
   /** An approval already in hand (from a list), shown while the live one loads. */
   initial?: Approval;
-  title?: string;
-  summary?: string;
+  /**
+   * What the agent wrote on its ApprovalCard. Agent text never becomes the
+   * heading: it is shown under the server's heading as the agent's own note.
+   */
+  agentNote?: string;
   /** Called once when a pending approval becomes decided or superseded. */
   onSettled?: (approval: Approval) => void;
   /** Show a link to the conversation that asked. */
@@ -40,7 +43,7 @@ export interface ApprovalPanelProps {
  * One approval, drawn entirely from the ApprovalService. Polls while pending so
  * a decision made elsewhere (by an approver, in Teams) shows up here.
  */
-export function ApprovalPanel({ approvalId, initial, title, summary, onSettled, showConversationLink, variant = "inline" }: ApprovalPanelProps) {
+export function ApprovalPanel({ approvalId, initial, agentNote, onSettled, showConversationLink, variant = "inline" }: ApprovalPanelProps) {
   const [pollMs, setPollMs] = useState<number | undefined>(POLL_MS);
   const rpc = useRpc(
     async (signal) => (await api.approvals.getApproval({ id: approvalId }, { signal })).approval,
@@ -70,8 +73,7 @@ export function ApprovalPanel({ approvalId, initial, title, summary, onSettled, 
   return (
     <ApprovalView
       approval={approval}
-      title={title}
-      summary={summary}
+      agentNote={agentNote}
       variant={variant}
       showConversationLink={showConversationLink}
       onDecided={(next) => rpc.setData(next)}
@@ -81,15 +83,13 @@ export function ApprovalPanel({ approvalId, initial, title, summary, onSettled, 
 
 export function ApprovalView({
   approval,
-  title,
-  summary,
+  agentNote,
   variant = "inline",
   showConversationLink,
   onDecided,
 }: {
   approval: Approval;
-  title?: string;
-  summary?: string;
+  agentNote?: string;
   variant?: "inline" | "detail";
   showConversationLink?: boolean;
   onDecided?: (approval: Approval) => void;
@@ -116,9 +116,9 @@ export function ApprovalView({
         {approval.createdAt && <span className="muted small">{relativeTime(approval.createdAt)}</span>}
       </div>
       <h3 id={headingId} className="approval-title">
-        {title || approvalTitle(approval)}
+        {approvalTitle(approval)}
       </h3>
-      {summary && <p className="approval-summary">{summary}</p>}
+      <AgentNote note={agentNote} heading={approvalTitle(approval)} />
       <p className="muted small">
         Requested by {personName(approval.requester)}
         {approval.agent ? ` through ${approval.agent.split("/").pop()}` : ""}
@@ -174,6 +174,25 @@ export function ApprovalView({
 
       {canReverse(approval) && <ReverseForm approval={approval} onReversed={onDecided} />}
     </section>
+  );
+}
+
+/** The longest agent note shown on an approval; the rest is cut. */
+export const AGENT_NOTE_MAX = 280;
+
+/**
+ * The agent's own words about an approval, marked as the agent's and kept
+ * below the server's heading, so they can't pose as what is being approved.
+ */
+function AgentNote({ note, heading }: { note?: string; heading: string }) {
+  const text = (note ?? "").replace(/\s+/g, " ").trim();
+  if (!text || text === heading) return null;
+  const shown = text.length > AGENT_NOTE_MAX ? `${text.slice(0, AGENT_NOTE_MAX - 1).trimEnd()}…` : text;
+  return (
+    <p className="approval-summary approval-agent-note">
+      <span className="muted small">The agent's note: </span>
+      <q>{shown}</q>
+    </p>
   );
 }
 

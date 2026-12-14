@@ -22,7 +22,7 @@ type fakeReviewers struct {
 	fail    error
 }
 
-func (f *fakeReviewers) StartReview(_ context.Context, crewID, approvalID, _, prompt string) (ReviewerBot, error) {
+func (f *fakeReviewers) StartReview(_ context.Context, crewID, approvalID, _, _, prompt string) (ReviewerBot, error) {
 	if f.fail != nil {
 		return ReviewerBot{}, f.fail
 	}
@@ -67,7 +67,7 @@ func setupReview(t *testing.T) reviewEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	bot := ReviewerBot{ID: "bot_rev", Name: ReviewerBotName}
+	bot := ReviewerBot{ID: "bot_rev", Name: ReviewerBotName, OwnerID: "dave"}
 	r := reviewEnv{env: e, crew: c.ID, rev: &fakeReviewers{bot: bot}, effect: &fakeEffect{}, bot: bot}
 	e.svc.Reviewers = r.rev
 	e.svc.Appliers = map[policy.Kind]Applier{policy.WorkflowPublish: r.effect, policy.DataSharing: r.effect}
@@ -359,5 +359,114 @@ func TestReviewNeedsAReverser(t *testing.T) {
 	_, err := r.svc.RequestReview(context.Background(), ReviewRequest{Kind: policy.ConnectorDeploy, CrewID: r.crew, RequesterID: "carol", Agent: "a"})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("a kind nothing can reverse: %v", err)
+	}
+}
+
+// Review C1: while the reviewer bot looks, nobody decides, and nobody can
+// be handed the request to decide past the bot, not even an org approver.
+func TestNobodyDecidesPastTheReviewer(t *testing.T) {
+	r := setupReview(t)
+	ctx := context.Background()
+	a := r.request(t, "carol", routineFacts)
+	if a.Review.Status != store.ReviewReviewing {
+		t.Fatalf("%+v", a.Review)
+	}
+	if _, err := r.svc.Reassign(ctx, carol, a.ID, "alice", ""); !errors.Is(err, ErrConflict) {
+		t.Fatalf("the requester must not reassign past the bot: %v", err)
+	}
+	// Even with a name forced onto the row, nobody decides while it reviews.
+	forced, err := r.s.Reassign(ctx, a.ID, "bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []identity.Caller{alice, {ID: "bob"}, {ID: "dave"}} {
+		if ViewFor(c, forced).CallerMayDecide {
+			t.Fatalf("%s may not decide while the bot reviews", c.ID)
+		}
+		if _, err := r.svc.Decide(ctx, c, Decision{ApprovalID: a.ID, Approved: true}); !errors.Is(err, ErrConflict) {
+			t.Fatalf("%s decided past the bot: %v", c.ID, err)
+		}
+	}
+	list, _ := r.s.ListPendingForDecider(ctx, "bob", nil, store.Page{})
+	if len(list) != 0 {
+		t.Fatal("a request the bot reviews is on nobody's list")
+	}
+	if len(r.effect.applied) != 0 {
+		t.Fatal("nothing may be applied")
+	}
+	// Once the bot escalates, a maintainer decides as before.
+	esc, err := r.svc.BotDecide(ctx, r.bot, BotVerdict{ApprovalID: a.ID, Reasons: "Not sure."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ViewFor(identity.Caller{ID: "dave"}, esc).CallerMayDecide {
+		t.Fatal("a maintainer named by the escalation decides")
+	}
+	if _, err := r.svc.Decide(ctx, identity.Caller{ID: "dave"}, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Review A9a: a reviewer that runs as the requester never reviews their
+// request, whatever the Reviewers implementation checked.
+func TestReviewerRunningAsRequesterEscalates(t *testing.T) {
+	r := setupReview(t)
+	ctx := context.Background()
+	r.rev.bot.OwnerID = "carol"
+	a := r.request(t, "carol", routineFacts)
+	if a.Review.Status != store.ReviewEscalated || a.Review.BotID != "" {
+		t.Fatalf("a reviewer that runs as the requester must not review: %+v", a.Review)
+	}
+	if _, err := r.svc.BotDecide(ctx, r.bot, BotVerdict{ApprovalID: a.ID, Approve: true, Reasons: "fine"}); err == nil {
+		t.Fatal("the bot must not decide an escalated request")
+	}
+	if _, err := r.svc.Decide(ctx, identity.Caller{ID: "dave"}, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Review A9a: a review whose reviewer's owner was never recorded (or is the
+// requester) is never approved by the bot; it goes to a maintainer.
+func TestBotWithUncheckedOwnerCannotApprove(t *testing.T) {
+	r := setupReview(t)
+	ctx := context.Background()
+	r.approveFirstSource(t)
+	r.rev.bot.OwnerID = ""
+	a := r.request(t, "carol", routineFacts)
+	if a.Review.Status != store.ReviewReviewing {
+		t.Fatalf("%+v", a.Review)
+	}
+	got, err := r.svc.BotDecide(ctx, r.bot, BotVerdict{ApprovalID: a.ID, Approve: true, Reasons: "Routine."})
+	if !errors.Is(err, ErrPermission) || got.Review.Status != store.ReviewEscalated || got.State != store.ApprovalPending {
+		t.Fatalf("the bot must not approve; the request must go to a maintainer: %v %+v", err, got.Review)
+	}
+	if slices.Contains(r.effect.applied, a.ID) {
+		t.Fatal("nothing may be applied")
+	}
+}
+
+// Review M18: whoever steered the session never reverses the bot's approval.
+func TestSteererCannotReverse(t *testing.T) {
+	r := setupReview(t)
+	ctx := context.Background()
+	r.approveFirstSource(t)
+	a, err := r.svc.RequestReview(ctx, ReviewRequest{Kind: policy.WorkflowPublish, CrewID: r.crew, RequesterID: "carol",
+		ActorID: "carol", Agent: "workbench/concierge", SessionID: "sess-steered", Hint: "Publish",
+		Call: hitl.Tool{Name: "workflow_publish"}, Facts: routineFacts})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.s.RecordSteer(ctx, "sess-steered", "dave"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := r.svc.BotDecide(ctx, r.bot, BotVerdict{ApprovalID: a.ID, Approve: true, Reasons: "Routine."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.svc.MayReverse(ctx, identity.Caller{ID: "dave"}, got) || !r.svc.MayReverse(ctx, identity.Caller{ID: "bob"}, got) {
+		t.Fatal("dave steered, so only bob may reverse")
+	}
+	if _, err := r.svc.Reverse(ctx, identity.Caller{ID: "dave"}, a.ID, "no"); !errors.Is(err, ErrPermission) {
+		t.Fatalf("a steerer reversed: %v", err)
 	}
 }

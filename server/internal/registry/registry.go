@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
@@ -32,6 +33,11 @@ type Registry struct {
 	Deployer Deployer
 	Audit    audit.Recorder
 	Notify   Notifier
+	// PreviewAddress, if set, refuses a preview address that is not the
+	// app's own test version. It is set when the preview proxy is on: the
+	// proxy opens these addresses with the server's own identity, and the
+	// builder (or whatever steers it) chooses what to record.
+	PreviewAddress func(appName, address string) error
 }
 
 // ErrInvalid marks bad input.
@@ -176,7 +182,8 @@ func (r *Registry) builtApp(ctx context.Context, appID string) (store.App, error
 
 // RecordPreview records a preview deployment the builder made.
 func (r *Registry) RecordPreview(ctx context.Context, appID, url, revision, image, actorID, sessionID string) (store.Deployment, error) {
-	if _, err := r.builtApp(ctx, appID); err != nil {
+	app, err := r.builtApp(ctx, appID)
+	if err != nil {
 		return store.Deployment{}, err
 	}
 	if revision == "" {
@@ -184,6 +191,11 @@ func (r *Registry) RecordPreview(ctx context.Context, appID, url, revision, imag
 	}
 	if url != "" && !strings.HasPrefix(url, "https://") {
 		return store.Deployment{}, fmt.Errorf("%w: preview URL must be https", ErrInvalid)
+	}
+	if url != "" && r.PreviewAddress != nil {
+		if err := r.PreviewAddress(app.Name, url); err != nil {
+			return store.Deployment{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
 	}
 	d, err := r.Store.RecordDeployment(ctx, store.Deployment{AppID: appID, Environment: store.EnvPreview, Revision: revision,
 		Image: image, URL: url, DeployedBy: actorID})
@@ -235,6 +247,16 @@ func (r *Registry) Promote(ctx context.Context, a store.Approval) (store.Deploym
 	}
 	if app.Status == store.AppArchived {
 		return store.Deployment{}, fmt.Errorf("%w: app %s is archived", ErrNotAllowed, app.Name)
+	}
+	// The third place the "who may decide" rule is held (ADR 0002), after
+	// policy.Routing.MayDecide and the database's checks: the request is the
+	// app owner's own, and nobody who caused it decided it (review M4, M5,
+	// M18).
+	if app.OwnerID != a.RequesterID {
+		return store.Deployment{}, fmt.Errorf("%w: approval %s was asked for by someone other than %s's owner", ErrNotAllowed, a.ID, app.Name)
+	}
+	if a.DecidedByID == app.OwnerID || slices.Contains(a.Excluded(), a.DecidedByID) {
+		return store.Deployment{}, fmt.Errorf("%w: approval %s was decided by someone who asked for it", ErrNotAllowed, a.ID)
 	}
 	if revision == "" {
 		env, ok := app.Env(store.EnvPreview)

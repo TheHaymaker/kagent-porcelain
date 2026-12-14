@@ -25,4 +25,4 @@ spec:
   memoryScope: crew
   toolGrants:
     - server: workbench-api
-      tools: [workbench_get_requester, workbench_get_app, workbench_show, work_plan, work_board, library_offers, memory_recall, lesson_propose, bot_request_change, bot_milestone]
+      tools: [workbench_get_requester, workbench_get_app, workbench_show, work_plan, work_board, library_offers, workflow_blocks, workflow_draft, memory_recall, lesson_propose, bot_request_change, bot_milestone]

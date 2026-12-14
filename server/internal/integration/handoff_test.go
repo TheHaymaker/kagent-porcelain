@@ -67,7 +67,9 @@ func TestHandoffCommentsAndLabelFilter(t *testing.T) {
 }
 
 // Write-back posts on a GitLab integration's issues with the integration's
-// own credential; without one, the server-wide adapter is used.
+// own credential; without one, the server-wide adapter is used, but only
+// when it is for the same GitLab, and the reply goes to the integration's
+// own project whatever the work item says (review H5).
 func TestWriteBackUsesTheIntegrationsCredential(t *testing.T) {
 	f := newFixture(t)
 	gl := newFakeGitLab(t, "glpat-secret-token-0001", "platform/api")
@@ -80,7 +82,7 @@ func TestWriteBackUsesTheIntegrationsCredential(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &writeback.Recorder{}
+	server := &writeback.Recorder{BaseURL: gl.URL}
 	rec := &audit.Memory{}
 	w := &writeback.Writer{Adapters: map[string]writeback.Adapter{"gitlab": server}, Integrations: f.svc, Audit: rec}
 	item := store.WorkItem{ID: "wi_1", Source: "gitlab", Kind: "issue", ExternalID: "platform/api#5", Bot: "triage", CrewID: f.crew,
@@ -100,5 +102,20 @@ func TestWriteBackUsesTheIntegrationsCredential(t *testing.T) {
 	}
 	if len(server.Posts) != 1 || rec.Events[1].Detail["credential"] != writeback.ViaServer {
 		t.Fatalf("no credential: the server-wide adapter %v", server.Posts)
+	}
+	if got := server.Posts[0].Ref["project"]; got != "platform/api" {
+		t.Fatalf("server-wide post went to project %q", got)
+	}
+	item.ReplyTo = map[string]string{"project": "other/repo", "issue": "5"}
+	if _, err := w.Write(ctx, writeback.ForWorkItem(item, "Elsewhere?", "")); err != nil {
+		t.Fatal(err)
+	}
+	if got := server.Posts[1].Ref["project"]; got != "platform/api" {
+		t.Fatalf("reply followed the body to %q", got)
+	}
+	other := &writeback.Writer{Adapters: map[string]writeback.Adapter{"gitlab": &writeback.Recorder{BaseURL: "https://gitlab.com"}},
+		Integrations: f.svc, Audit: rec}
+	if _, err := other.Write(ctx, writeback.ForWorkItem(item, "Elsewhere?", "")); !errors.Is(err, writeback.ErrNoTarget) {
+		t.Fatalf("server-wide credential for another GitLab: %v", err)
 	}
 }

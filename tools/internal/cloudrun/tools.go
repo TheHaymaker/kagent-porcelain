@@ -280,6 +280,12 @@ func (c *Client) deployPreview(ctx context.Context, call mcpx.Call, in DeployIn)
 		}
 		out.Viewers = append(out.Viewers, v)
 	}
+	if p := c.previewProxyMember(); p != "" {
+		if _, err := c.editIAPAccess(ctx, name, p, "add"); err != nil {
+			return out, fmt.Errorf("deployed, but could not let Workbench's preview through IAP: %w", err)
+		}
+		out.Viewers = append(out.Viewers, p)
+	}
 	return out, nil
 }
 
@@ -733,11 +739,20 @@ func (c *Client) verifierMember() string {
 	return "serviceAccount:" + c.cfg.VerifierServiceAccount
 }
 
+// previewProxyMember is the IAM member of the preview proxy's service
+// account, or "".
+func (c *Client) previewProxyMember() string {
+	if !c.cfg.IAP || c.cfg.PreviewProxyServiceAccount == "" {
+		return ""
+	}
+	return "serviceAccount:" + c.cfg.PreviewProxyServiceAccount
+}
+
 // checkViewer allows people, groups and domains, and the configured
-// Verifier service account (so access can be removed and given back);
-// never public access or any other service account.
+// Verifier and preview proxy service accounts (so access can be removed and
+// given back); never public access or any other service account.
 func (c *Client) checkViewer(m string) error {
-	if m != "" && m == c.verifierMember() {
+	if m != "" && (m == c.verifierMember() || m == c.previewProxyMember()) {
 		return nil
 	}
 	if m == "allUsers" || m == "allAuthenticatedUsers" || strings.HasPrefix(m, "serviceAccount:") {

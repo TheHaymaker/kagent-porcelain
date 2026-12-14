@@ -8,7 +8,8 @@ import { relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { IconButton } from "@/ui/Button";
 import { EmptyState } from "@/ui/States";
-import { DEVICE_WIDTH, PREVIEW_SANDBOX, previewTarget, type DeviceWidth } from "./previewUrl";
+import { DEVICE_WIDTH, PREVIEW_SANDBOX, type DeviceWidth } from "./previewUrl";
+import { usePreviewLink } from "./usePreviewLink";
 import { latestVerifierRun, type VerifierRun, type VerifierStep } from "./verifier";
 
 /** The conversation's app: the one whose session this is. Polled, because the builder registers it mid-conversation. */
@@ -88,13 +89,14 @@ const DEVICES: { key: DeviceWidth; label: string; icon: typeof Monitor }[] = [
 
 /**
  * The live preview of the conversation's app: its test version framed from the
- * preview proxy's own origin, with the Verifier's run from the work ledger
- * over it — its steps as a timeline, and its screenshots on top of the frame.
+ * preview proxy's own origin (through a link the API signs for this person),
+ * with the Verifier's run from the work ledger over it — its steps as a timeline, and its screenshots on top of the frame.
  */
 export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void }) {
   const env = previewEnvironment(app);
   const cfg = config();
-  const target = previewTarget(app.name, cfg.previewOrigin, window.location.origin);
+  const link = usePreviewLink(app);
+  const target = link.target;
   const [device, setDevice] = useState<DeviceWidth>("desktop");
   const [reloads, setReloads] = useState(0);
   const [demo, setDemo] = useState<string>();
@@ -122,7 +124,8 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
   useEffect(() => {
     if (board.data) setLivePoll(isLive);
   }, [board.data, isLive]);
-  const newTab = target.kind === "framed" ? target.url : safeHttpsUrl(env?.url);
+  // A new tab opens the test version itself, signed in as the person.
+  const newTab = safeHttpsUrl(env?.url);
   const width = DEVICE_WIDTH[device];
 
   // While the Verifier works, follow it: its newest screenshot is on top.
@@ -144,7 +147,7 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
         <span className="preview-address" title={newTab}>
           <Laptop size={14} aria-hidden /> {newTab ? newTab.replace(/^https?:\/\//, "").replace(/\/$/, "") : "No test version yet"}
         </span>
-        <IconButton label="Reload the preview" onClick={() => setReloads((n) => n + 1)} disabled={target.kind !== "framed" && !demo}>
+        <IconButton label="Reload the preview" onClick={() => (target.kind === "framed" ? link.reload() : setReloads((n) => n + 1))} disabled={target.kind !== "framed" && !demo}>
           <RotateCw size={16} />
         </IconButton>
         {newTab && (
@@ -170,16 +173,25 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
             <EmptyState icon={<Eye size={22} />} title="No test version yet">
               The preview appears here once the builder deploys one.
             </EmptyState>
+          ) : target.kind === "framed" && link.url ? (
+            // Keyed by the link: each one opens once, and a new one (Reload, a new deploy) starts the frame again.
+            <iframe key={link.url} className="preview-frame" title={`Test version of ${app.name}`} src={link.url} sandbox={PREVIEW_SANDBOX} referrerPolicy="no-referrer" allow="" />
+          ) : target.kind === "framed" && link.error ? (
+            <EmptyState icon={<Eye size={22} />} title="This preview can't be shown here">
+              {link.error}
+              {newTab && (
+                <>
+                  {" "}
+                  <a href={newTab} target="_blank" rel="noopener noreferrer">
+                    Open it in a new tab
+                  </a>
+                </>
+              )}
+            </EmptyState>
           ) : target.kind === "framed" ? (
-            <iframe
-              key={reloads}
-              className="preview-frame"
-              title={`Test version of ${app.name}`}
-              src={target.url}
-              sandbox={PREVIEW_SANDBOX}
-              referrerPolicy="no-referrer"
-              allow=""
-            />
+            <div className="preview-loading muted small" role="status">
+              <Loader2 size={16} className="spin" aria-hidden /> Opening the test version…
+            </div>
           ) : mockDemo && demo ? (
             <iframe key={reloads} className="preview-frame" title={`Test version of ${app.name}`} srcDoc={demo} sandbox="" referrerPolicy="no-referrer" />
           ) : target.kind === "refused" ? (

@@ -203,6 +203,35 @@ type GitLabIssue struct {
 	} `json:"author"`
 }
 
+// CommentAuthor asks GitLab who wrote a merge request comment, and the
+// public email that user shows (N1). The merge request and note are read in
+// the integration's own project, so a comment elsewhere is not found.
+func (g GitLab) CommentAuthor(ctx context.Context, project, mergeRequest, note string) (ingest.CommentAuthor, error) {
+	if strings.Trim(mergeRequest, "0123456789") != "" || strings.Trim(note, "0123456789") != "" || mergeRequest == "" || note == "" {
+		return ingest.CommentAuthor{}, fmt.Errorf("not a merge request comment: !%s note %s", mergeRequest, note)
+	}
+	var n struct {
+		Author struct {
+			ID       int64  `json:"id"`
+			Username string `json:"username"`
+		} `json:"author"`
+	}
+	if err := g.do(ctx, http.MethodGet, projectRef(project)+"/merge_requests/"+mergeRequest+"/notes/"+note, nil, &n); err != nil {
+		return ingest.CommentAuthor{}, err
+	}
+	if n.Author.ID == 0 || n.Author.Username == "" {
+		return ingest.CommentAuthor{}, fmt.Errorf("GitLab named no author for note %s", note)
+	}
+	var u struct {
+		Username    string `json:"username"`
+		PublicEmail string `json:"public_email"`
+	}
+	if err := g.do(ctx, http.MethodGet, "/users/"+strconv.FormatInt(n.Author.ID, 10), nil, &u); err != nil {
+		return ingest.CommentAuthor{}, err
+	}
+	return ingest.CommentAuthor{Username: n.Author.Username, PublicEmail: strings.TrimSpace(u.PublicEmail)}, nil
+}
+
 // gitlabPageSize is the most GitLab lists on one page.
 const gitlabPageSize = 100
 
@@ -428,3 +457,41 @@ func (j Jira) SearchIssues(ctx context.Context, jql, pageToken string) ([]ingest
 }
 
 var _ ingest.JiraSearcher = Jira{}
+
+// GitLabMergeRequest is a merge request as the API returns it.
+type GitLabMergeRequest struct {
+	IID    int64  `json:"iid"`
+	WebURL string `json:"web_url"`
+}
+
+// OpenMergeRequestFrom returns the open merge request from a branch, if
+// there is one.
+func (g GitLab) OpenMergeRequestFrom(ctx context.Context, project, branch string) (GitLabMergeRequest, bool, error) {
+	var out []GitLabMergeRequest
+	q := url.Values{"state": {"opened"}, "source_branch": {branch}, "per_page": {"1"}}
+	if err := g.do(ctx, http.MethodGet, projectRef(project)+"/merge_requests?"+q.Encode(), nil, &out); err != nil || len(out) == 0 {
+		return GitLabMergeRequest{}, false, err
+	}
+	return out[0], true, nil
+}
+
+// CommitFile writes one file on a branch made from another (the branch is
+// reset to start if it exists). create says the file is new.
+func (g GitLab) CommitFile(ctx context.Context, project, branch, start, filePath, message string, content []byte, create bool) error {
+	action := "update"
+	if create {
+		action = "create"
+	}
+	in := map[string]any{"branch": branch, "start_branch": start, "force": true, "commit_message": message,
+		"actions": []map[string]any{{"action": action, "file_path": filePath, "content": string(content)}}}
+	return g.do(ctx, http.MethodPost, projectRef(project)+"/repository/commits", in, nil)
+}
+
+// OpenMergeRequest opens a merge request; its source branch is removed
+// when it merges.
+func (g GitLab) OpenMergeRequest(ctx context.Context, project, source, target, title, description string) (GitLabMergeRequest, error) {
+	var out GitLabMergeRequest
+	in := map[string]any{"source_branch": source, "target_branch": target, "title": title, "description": description, "remove_source_branch": true}
+	err := g.do(ctx, http.MethodPost, projectRef(project)+"/merge_requests", in, &out)
+	return out, err
+}

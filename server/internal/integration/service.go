@@ -394,6 +394,46 @@ func (s *Service) WriteBackAdapter(ctx context.Context, integrationID, source st
 	return writeback.GitLab{BaseURL: i.BaseURL, Token: func() (string, error) { return token, nil }, Client: s.http()}, true, nil
 }
 
+// WriteBackBinding implements writeback.IntegrationAdapters: what a reply
+// to one of the integration's work items may reach (H5). Found is false
+// when the integration no longer exists.
+func (s *Service) WriteBackBinding(ctx context.Context, integrationID string) (writeback.Binding, error) {
+	i, err := s.Store.GetIntegration(ctx, integrationID)
+	if errors.Is(err, store.ErrNotFound) {
+		return writeback.Binding{}, nil
+	}
+	if err != nil {
+		return writeback.Binding{}, err
+	}
+	return writeback.Binding{Found: true, Name: i.Name, Kind: i.Kind, BaseURL: i.BaseURL, Target: i.Target}, nil
+}
+
+// GitLabCommentAuthor implements ingest.CommentAuthors: it asks GitLab,
+// with a GitLab integration's own credential and in its own project, who
+// wrote a merge request comment. ok is false when the integration has no
+// credential.
+func (s *Service) GitLabCommentAuthor(ctx context.Context, integrationID, mergeRequest, note string) (ingest.CommentAuthor, bool, error) {
+	i, err := s.Store.GetIntegration(ctx, integrationID)
+	if errors.Is(err, store.ErrNotFound) {
+		return ingest.CommentAuthor{}, false, nil
+	}
+	if err != nil {
+		return ingest.CommentAuthor{}, false, err
+	}
+	if i.Kind != KindGitLab || i.Credential == nil {
+		return ingest.CommentAuthor{}, false, nil
+	}
+	c, _, err := s.credential(i)
+	if err != nil {
+		return ingest.CommentAuthor{}, false, err
+	}
+	if err := s.Guard.CheckURL(i.BaseURL); err != nil {
+		return ingest.CommentAuthor{}, false, err
+	}
+	a, err := s.gitlab(i, c).CommentAuthor(ctx, i.Target, mergeRequest, note)
+	return a, err == nil, err
+}
+
 func (s *Service) credential(i store.Integration) (Credential, bool, error) {
 	if i.Credential == nil {
 		return Credential{}, false, nil

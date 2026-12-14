@@ -96,7 +96,8 @@ The other gates:
   server gives groups by verified email (`emailGroups`, ADR 0005). Admins get
   every Workbench group; users get `workbench-requesters`. A token whose
   address isn't listed signs in with no role: it cannot start
-  sessions, see agents or use anything role-gated.
+  sessions or see agents, and every Workbench call refuses it except the
+  one that says who it is (`GetMe`), which shows no roles.
 - **Deployed apps.** Test versions are Cloud Run services behind IAP. Each
   deploy gives its requester access to that one app. The project-level
   binding from `access` lets everyone on the lists into all apps.

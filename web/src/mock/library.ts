@@ -597,6 +597,47 @@ export function validateManifest(kind: LibraryEntryKind, name: string, m: JsonOb
   }
 }
 
+/**
+ * CheckLibraryWorkflow's answer for a manifest in a crew. WorkflowService's
+ * mock (mock/workflows.ts) publishes through the same check.
+ */
+export function checkWorkflowManifest(world: World, crewId: string, m: JsonObject) {
+  if (!crewId) throw invalid("name the crew the workflow is for");
+  if (!isPlatform(world) && !myCrewIds(world).includes(crewId)) throw new ConnectError("crew not found", Code.NotFound);
+  const linear = arr(m.nodes).length === 0 && arr(m.edges).length === 0;
+  const graph = linear ? linearChain(m) : graphOf(m);
+  const issues: GraphIssue[] = [];
+  if (!str(m.description).trim()) issues.push({ severity: "error", code: "bad_node", message: "say what the workflow does: description is required" });
+  if (!linear) issues.push(...graphProblems(graph), ...crewProblems(world, crewId, graph));
+  const steps = linear ? [] : estimateSteps(world, crewId, graph);
+  for (const st of steps) {
+    if (st.runs === 0) {
+      const n = graph.nodes.find((x) => x.id === st.nodeId)!;
+      issues.push({ severity: "warning", code: "no_history", nodeId: n.id, message: `${nodeName(n)}: ${st.bot} has finished no runs in the last 30 days, so the estimate leaves this step out` });
+    }
+  }
+  const known = steps.filter((st) => st.runs > 0);
+  return {
+    valid: !issues.some((i) => i.severity === "error"),
+    linear,
+    issues: issues.map((i) => ({
+      severity: i.severity === "error" ? WorkflowIssueSeverity.ERROR : WorkflowIssueSeverity.WARNING,
+      code: i.code,
+      nodeId: i.nodeId ?? "",
+      edgeFrom: i.from ?? "",
+      edgeTo: i.to ?? "",
+      message: i.message,
+    })),
+    estimate: {
+      typicalMicros: BigInt(known.reduce((sum, st) => sum + st.averageMicros, 0)),
+      maxMicros: BigInt(known.reduce((sum, st) => sum + st.averageMicros * st.attempts, 0)),
+      complete: known.length === steps.length,
+      steps: steps.map((st) => ({ ...st, averageMicros: BigInt(st.averageMicros) })),
+    },
+    graph: JSON.parse(JSON.stringify(graph)) as JsonObject,
+  };
+}
+
 export function serveLibrary(router: ConnectRouter, world: World): void {
   const state = () => libraryState(world);
   seedLibraryApprovals(world);
@@ -681,41 +722,7 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
       return { checks: version.toolChecks };
     },
     async checkLibraryWorkflow(request) {
-      if (!request.crewId) throw invalid("name the crew the workflow is for");
-      if (!isPlatform(world) && !myCrewIds(world).includes(request.crewId)) throw new ConnectError("crew not found", Code.NotFound);
-      const m = request.manifest ?? {};
-      const linear = arr(m.nodes).length === 0 && arr(m.edges).length === 0;
-      const graph = linear ? linearChain(m) : graphOf(m);
-      const issues: GraphIssue[] = [];
-      if (!str(m.description).trim()) issues.push({ severity: "error", code: "bad_node", message: "say what the workflow does: description is required" });
-      if (!linear) issues.push(...graphProblems(graph), ...crewProblems(world, request.crewId, graph));
-      const steps = linear ? [] : estimateSteps(world, request.crewId, graph);
-      for (const st of steps) {
-        if (st.runs === 0) {
-          const n = graph.nodes.find((x) => x.id === st.nodeId)!;
-          issues.push({ severity: "warning", code: "no_history", nodeId: n.id, message: `${nodeName(n)}: ${st.bot} has finished no runs in the last 30 days, so the estimate leaves this step out` });
-        }
-      }
-      const known = steps.filter((st) => st.runs > 0);
-      return {
-        valid: !issues.some((i) => i.severity === "error"),
-        linear,
-        issues: issues.map((i) => ({
-          severity: i.severity === "error" ? WorkflowIssueSeverity.ERROR : WorkflowIssueSeverity.WARNING,
-          code: i.code,
-          nodeId: i.nodeId ?? "",
-          edgeFrom: i.from ?? "",
-          edgeTo: i.to ?? "",
-          message: i.message,
-        })),
-        estimate: {
-          typicalMicros: BigInt(known.reduce((sum, st) => sum + st.averageMicros, 0)),
-          maxMicros: BigInt(known.reduce((sum, st) => sum + st.averageMicros * st.attempts, 0)),
-          complete: known.length === steps.length,
-          steps: steps.map((st) => ({ ...st, averageMicros: BigInt(st.averageMicros) })),
-        },
-        graph: JSON.parse(JSON.stringify(graph)) as JsonObject,
-      };
+      return checkWorkflowManifest(world, request.crewId, request.manifest ?? {});
     },
     async listLibraryEntries(request) {
       const q = request.query.trim().toLowerCase();

@@ -35,11 +35,13 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/preview"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/workflow"
 )
 
 // LinkVerifier checks tokens presented to LinkIdentity.
@@ -77,6 +79,7 @@ type Server struct {
 	wb.UnimplementedFleetGraphServiceServer
 	wb.UnimplementedEvidenceServiceServer
 	wb.UnimplementedCrewSecretServiceServer
+	wb.UnimplementedWorkflowServiceServer
 	wb.UnimplementedEstimateServiceServer
 	wb.UnimplementedAccessServiceServer
 
@@ -137,9 +140,15 @@ type Server struct {
 	// BotLibrary shares bots between crews through the Library (P1.26);
 	// nil leaves its methods unimplemented.
 	BotLibrary *botlib.Service
+	// Workflows keeps, publishes and runs crews' workflow graphs (P6.2);
+	// nil leaves WorkflowService unimplemented.
+	Workflows *workflow.Service
 	// Tokens issues personal tokens and CI keys (P5.14); nil leaves
 	// AccessService unimplemented.
 	Tokens *accesstoken.Service
+	// Previews makes links to apps' test versions on the preview proxy
+	// (requirement 32); nil answers GetPreviewLink with FailedPrecondition.
+	Previews *preview.Linker
 	// PersonTools are the tools on /mcp a person may call, for the CLI and
 	// /mcp screen.
 	PersonTools []mcptools.PersonTool
@@ -148,7 +157,9 @@ type Server struct {
 }
 
 // Register adds the services to kagent's gRPC server. It is app.Options.GRPCServices.
+// Every method it adds runs authorizeRPC before its handler.
 func (s *Server) Register(r grpc.ServiceRegistrar) {
+	r = guardedRegistrar{next: r, s: s}
 	wb.RegisterIdentityServiceServer(r, s)
 	wb.RegisterApprovalServiceServer(r, s)
 	wb.RegisterAppServiceServer(r, s)
@@ -172,6 +183,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterCrewSecretServiceServer(r, s)
 	wb.RegisterSettingsServiceServer(r, s)
 	wb.RegisterEvidenceServiceServer(r, s)
+	wb.RegisterWorkflowServiceServer(r, s)
 	wb.RegisterEstimateServiceServer(r, s)
 }
 
@@ -185,7 +197,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
 		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc, wb.CrewSecretService_ServiceDesc,
-		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc, wb.EstimateService_ServiceDesc, wb.AccessService_ServiceDesc} {
+		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc, wb.WorkflowService_ServiceDesc, wb.EstimateService_ServiceDesc, wb.AccessService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}

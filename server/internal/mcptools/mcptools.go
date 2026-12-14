@@ -27,6 +27,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/workflow"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
@@ -52,6 +53,9 @@ type Tools struct {
 	Work *ledger.Conductor
 	// Library, when set, adds library_search.
 	Library *library.Service
+	// Workflows, with Library, adds workflow_blocks and workflow_draft
+	// (workflows.go): the Concierge drafts a workflow, and never publishes.
+	Workflows *workflow.Service
 	// Lessons, when set, adds lesson_propose and memory_recall.
 	Lessons *lesson.Service
 	// Bots, if set, adds the bot tools (bots.go).
@@ -104,6 +108,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.getRequester)
 	t.registerWork(s)
 	t.registerLibrary(s)
+	t.registerWorkflows(s)
 	t.registerLessons(s)
 	t.registerBots(s)
 	t.registerReview(s)
@@ -221,7 +226,10 @@ func (t *Tools) show(ctx context.Context, _ *mcp.CallToolRequest, in ShowInput) 
 }
 
 // checkApprovalCards refuses an ApprovalCard for an approval outside this
-// conversation, so an agent cannot point a requester at someone else's.
+// conversation, so an agent cannot point a requester at someone else's, nor
+// use a card for another conversation's approval to stand in for (and so hide)
+// the panel the server draws for it. The card's title and summary are only
+// ever shown as the agent's note, under the server's own heading (H11).
 func (t *Tools) checkApprovalCards(ctx context.Context, c identity.Caller, raw any) error {
 	list, _ := raw.([]any)
 	for _, item := range list {
@@ -231,7 +239,7 @@ func (t *Tools) checkApprovalCards(ctx context.Context, c identity.Caller, raw a
 		}
 		id, _ := comp["approvalId"].(string)
 		a, err := t.Store.GetApproval(ctx, id)
-		if err != nil || a.RequesterID != c.CreatorID {
+		if err != nil || a.RequesterID != c.CreatorID || (a.SessionID != "" && a.SessionID != c.RuntimeSessionID) {
 			return fmt.Errorf("ApprovalCard names approval %q, which is not one of this conversation's", id)
 		}
 	}

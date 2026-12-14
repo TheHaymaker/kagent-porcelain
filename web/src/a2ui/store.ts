@@ -14,6 +14,48 @@ import { WORKBENCH_CATALOG_ID } from "./types";
 type Listener = () => void;
 
 const MAX_COMPONENTS = 500;
+/** How deep the renderer draws before it shows a fallback instead. */
+export const MAX_DEPTH = 24;
+/** How many children of a Column or Row the renderer draws. */
+export const MAX_CHILDREN = 50;
+/** A bound on the walk below; past it, no card counts and the server panel shows. */
+const MAX_VISITS = 5000;
+
+/**
+ * The approvalIds of the ApprovalCards the renderer would draw on a surface:
+ * reached from "root" through Column, Row and Card, no deeper than MAX_DEPTH
+ * and without a cycle, with a non-empty approvalId. Keep in step with
+ * Renderer's ComponentNode, Children and Dispatch.
+ */
+export function drawnApprovalIds(surface: SurfaceState): Set<string> {
+  const ids = new Set<string>();
+  let visits = 0;
+  const visit = (id: string, depth: number, trail: readonly string[]): void => {
+    visits += 1;
+    if (visits > MAX_VISITS) return;
+    const component = surface.components[id];
+    if (!component || depth > MAX_DEPTH || trail.includes(id)) return;
+    const next = [...trail, id];
+    switch (component.component) {
+      case "Column":
+      case "Row":
+        if (Array.isArray(component.children)) {
+          for (const child of component.children.filter((c): c is string => typeof c === "string").slice(0, MAX_CHILDREN)) {
+            visit(child, depth + 1, next);
+          }
+        }
+        return;
+      case "Card":
+        if (typeof component.child === "string") visit(component.child, depth + 1, next);
+        return;
+      case "ApprovalCard":
+        if (typeof component.approvalId === "string" && component.approvalId !== "") ids.add(component.approvalId);
+        return;
+    }
+  };
+  visit("root", 0, []);
+  return visits > MAX_VISITS ? new Set() : ids;
+}
 
 export class SurfaceStore {
   private surfaces = new Map<string, SurfaceState>();
@@ -37,14 +79,18 @@ export class SurfaceStore {
     return [...this.surfaces.keys()];
   }
 
-  /** Every approvalId an ApprovalCard on a live surface points at. */
-  approvalIds(): Set<string> {
+  /**
+   * Every approvalId an ApprovalCard actually draws: on a live surface, reached
+   * from its root the way the renderer walks it. When `surfaceIds` is given,
+   * only those surfaces count, so a surface the page never draws can't stand
+   * in for the server's approval panel (L14).
+   */
+  approvalIds(surfaceIds?: Iterable<string>): Set<string> {
     const ids = new Set<string>();
-    for (const surface of this.surfaces.values()) {
-      if (surface.deleted) continue;
-      for (const component of Object.values(surface.components)) {
-        if (component.component === "ApprovalCard" && typeof component.approvalId === "string") ids.add(component.approvalId);
-      }
+    const surfaces = surfaceIds ? [...surfaceIds].map((id) => this.surfaces.get(id)) : [...this.surfaces.values()];
+    for (const surface of surfaces) {
+      if (!surface || surface.deleted) continue;
+      for (const id of drawnApprovalIds(surface)) ids.add(id);
     }
     return ids;
   }

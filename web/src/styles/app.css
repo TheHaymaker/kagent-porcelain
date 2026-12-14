@@ -272,7 +272,6 @@ legend { padding: 0; }
 .rail-foot .icon-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); }
 .rail-account .me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-nav-panel .me-name { display: inline; }
-.rail-foot .popover { right: auto; left: 0; top: auto; bottom: calc(100% + 8px); }
 .nav-new {
   display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 42px;
   border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; font-size: var(--text-sm);
@@ -307,8 +306,10 @@ legend { padding: 0; }
   position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--surface);
 }
+/* Drawn on <body>, over the page, at a place the bell works out (NotificationsBell):
+   inside the rail it was cut to the rail's width, since the rail scrolls. */
 .popover {
-  position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow: auto;
+  position: fixed; width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 60;
 }
 .popover-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
@@ -946,6 +947,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .preview-device.device-phone { border-radius: 22px; border: 6px solid var(--text); }
 .preview-device.device-tablet { border-radius: 14px; border: 6px solid var(--text-muted); }
 .preview-frame { width: 100%; height: 100%; border: 0; background: #fff; }
+.preview-loading { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .shot-overlay { position: absolute; inset: 0; margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-3); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(2px); }
 .shot-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .shot-overlay img { width: 100%; height: 100%; object-fit: contain; object-position: top center; border-radius: var(--radius-sm); border: 1px solid var(--border); background: #fff; min-height: 0; }
@@ -1184,6 +1186,34 @@ dd .inbox-mr { margin: 0; }
 .made-table th[scope="row"] { font-weight: 400; }
 .made-name a { display: block; font-weight: 600; }
 .made-name .small, .made-reason { display: block; margin-top: 2px; }
+/* Preview on Made opens the conversation's preview panel as a drawer: wide enough for an app. */
+.dialog-drawer:has(.preview) { width: min(760px, 100vw); }
+.link-button {
+  border: 0; padding: 0; background: none; font: inherit; font-size: var(--text-sm); color: var(--accent-text);
+  cursor: pointer; text-decoration: underline;
+}
+.link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.made-thumb { width: 176px; }
+.made-thumb-note { margin: 0; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); }
+/* A live thumbnail of a test version: a 1280x800 page scaled down. */
+.app-thumb {
+  position: relative; width: 160px; height: 100px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2, var(--surface));
+}
+.app-thumb iframe {
+  position: absolute; top: 0; left: 0; width: 1280px; height: 800px; border: 0;
+  transform-origin: 0 0; transform: scale(0.125); pointer-events: none;
+}
+.app-thumb-lg { width: 320px; height: 200px; margin-bottom: var(--space-3); }
+.app-thumb-lg iframe { transform: scale(0.25); }
+.app-thumb-note { display: grid; place-items: center; height: 100%; margin: 0; padding: var(--space-2); text-align: center; }
+.app-thumb-show {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 100%; height: 100%; border: 0; background: transparent; color: var(--text-muted, inherit);
+  font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.app-thumb-show:hover { color: var(--accent-text); background: var(--surface); }
+.app-thumb-show:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .made-actions { text-align: right; white-space: nowrap; }
 .made-actions > * + * { margin-left: var(--space-3); }
 .made-actions > a:not(.btn) { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); }

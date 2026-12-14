@@ -27,7 +27,25 @@ const CommandReviewPanel = "review-panel"
 const (
 	ReplyCommand     = "command"
 	ReplyAuthorEmail = "authorEmail"
+	// ReplyCommandNote is the ID of the comment a command came in, so
+	// Workbench can ask GitLab who wrote it (N1).
+	ReplyCommandNote = "commandNote"
 )
+
+// CommentAuthor is who GitLab says wrote a comment.
+type CommentAuthor struct {
+	Username string
+	// PublicEmail is the address the user chose to show, one GitLab has
+	// confirmed is theirs; "" when they show none.
+	PublicEmail string
+}
+
+// CommentAuthors asks GitLab who wrote a merge request comment, with an
+// integration's own credential. ok is false when the integration has none
+// (or is not GitLab's). *integration.Service implements it.
+type CommentAuthors interface {
+	GitLabCommentAuthor(ctx context.Context, integrationID, mergeRequest, note string) (a CommentAuthor, ok bool, err error)
+}
 
 // RulePanel is the built-in decision for a /review-panel comment.
 const RulePanel = "comment:review-panel"
@@ -102,12 +120,24 @@ func (c *Consumer) panelCrew(ctx context.Context, rec store.WorkItem) (string, e
 	return "", nil
 }
 
-// panelAsker is the crew member who asked, or why it is not one.
+// panelAsker is the crew member who asked, or why it is not one. For a
+// comment that came through an integration, who wrote it comes from GitLab
+// itself, asked with the integration's credential: the webhook body is only
+// the sender's word (N1). A comment from the deploy-wide GitLab webhook,
+// whose secret is the platform's, keeps the public email its body carries.
 func (c *Consumer) panelAsker(ctx context.Context, rec store.WorkItem, crew string) (store.Person, string, error) {
 	who := "@" + cmp.Or(rec.Reporter, "someone")
-	p, err := c.Store.PersonForGitLab(ctx, rec.Reporter, rec.ReplyTo[ReplyAuthorEmail])
+	email := rec.ReplyTo[ReplyAuthorEmail]
+	if rec.IntegrationID != "" {
+		var why string
+		email, why = c.commentAuthorEmail(ctx, rec)
+		if why != "" {
+			return store.Person{}, fmt.Sprintf("%s asked for the Review panel, but %s; a crew member can ask from Workbench instead", who, why), nil
+		}
+	}
+	p, err := c.Store.PersonForGitLab(ctx, email)
 	if errors.Is(err, store.ErrNotFound) {
-		return p, fmt.Sprintf("%s asked for the Review panel, but Workbench knows no person for that GitLab user, "+
+		return p, fmt.Sprintf("%s asked for the Review panel, but Workbench knows no person whose email is that GitLab user's public email, "+
 			"so cannot tell they are in the crew; a crew member can ask from Workbench instead", who), nil
 	}
 	if err != nil {
@@ -117,6 +147,30 @@ func (c *Consumer) panelAsker(ctx context.Context, rec store.WorkItem, crew stri
 		return p, fmt.Sprintf("%s asked for the Review panel, but is not in the crew that holds this merge request; only its members can ask", who), nil
 	}
 	return p, "", nil
+}
+
+// commentAuthorEmail is the public email of whoever GitLab says wrote a
+// command comment that came through an integration, or why Workbench cannot
+// tell.
+func (c *Consumer) commentAuthorEmail(ctx context.Context, rec store.WorkItem) (string, string) {
+	if c.Authors == nil {
+		return "", "Workbench cannot ask GitLab who wrote the comment on this server"
+	}
+	note := rec.ReplyTo[ReplyCommandNote]
+	if note == "" || rec.ReplyTo["mergeRequest"] == "" {
+		return "", "the delivery does not say which comment it was, so Workbench cannot ask GitLab who wrote it"
+	}
+	a, ok, err := c.Authors.GitLabCommentAuthor(ctx, rec.IntegrationID, rec.ReplyTo["mergeRequest"], note)
+	switch {
+	case err != nil:
+		c.log().WarnContext(ctx, "asking GitLab who wrote a comment failed", "item", rec.ID, "integration", rec.IntegrationID, "error", err)
+		return "", fmt.Sprintf("Workbench could not ask GitLab who wrote the comment (%v)", err)
+	case !ok:
+		return "", "its integration has no GitLab token, so Workbench cannot ask GitLab who wrote the comment"
+	case !strings.EqualFold(a.Username, rec.Reporter):
+		return "", fmt.Sprintf("GitLab says @%s wrote that comment, not @%s", a.Username, rec.Reporter)
+	}
+	return a.PublicEmail, ""
 }
 
 // panelRoute decides a /review-panel comment: a crew member's request

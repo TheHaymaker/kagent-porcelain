@@ -140,6 +140,25 @@ retry() {
 }
 need() { command -v "$1" >/dev/null || die "$1 is not installed${2:+ ($2)}"; }
 
+# secret_missing FILE NAMESPACE SECRET KEY succeeds when up.sh should make
+# the generated secret FILE: it is not in the state directory and the
+# cluster's Secret NAMESPACE/SECRET does not hold KEY yet. A missing FILE
+# whose KEY is already live means the state was lost (a failed state
+# download): a new value would replace the running one and break what
+# depends on it, so stop. WORKBENCH_NEW_SECRETS=1 makes a new one on
+# purpose. (Marker lines for deploy/gcp/test_secret_missing.sh.)
+# BEGIN secret_missing
+secret_missing() {
+  local file=$1 ns=$2 name=$3 key=$4 live
+  [[ -s $file ]] && return 1
+  live=$(kubectl -n "$ns" get secret "$name" --ignore-not-found \
+    -o go-template="{{with .data}}{{if index . \"$key\"}}live{{end}}{{end}}") ||
+    die "cannot tell whether $ns/$name already holds $key, so not making a new $file"
+  [[ -z $live || ${WORKBENCH_NEW_SECRETS:-} == 1 ]] && return 0
+  die "$file is missing from the deploy state, but $ns/$name already holds $key. Restore deploy/gcp/.state/secrets (the state bucket keeps earlier versions) instead of replacing a live secret, or set WORKBENCH_NEW_SECRETS=1 to make a new one on purpose"
+}
+# END secret_missing
+
 gc() { gcloud --project "$PROJECT_ID" --quiet "$@"; }
 
 phase_check() {
@@ -351,13 +370,21 @@ phase_workbench() {
   deploy_hold
   local secrets="$STATE/secrets"; mkdir -p "$secrets"; chmod 700 "$secrets"
   say "Generating secrets (kept in $secrets, never committed)"
-  [[ -s $secrets/internal-key ]] || openssl rand -base64 48 > "$secrets/internal-key"
-  [[ -s $secrets/usage-secret ]] || openssl rand -hex 32 > "$secrets/usage-secret"
+  if secret_missing "$secrets/internal-key" "$NAMESPACE" workbench-secrets internal-key; then
+    openssl rand -base64 48 > "$secrets/internal-key"
+  fi
+  if secret_missing "$secrets/usage-secret" "$NAMESPACE" workbench-secrets usage-secret; then
+    openssl rand -hex 32 > "$secrets/usage-secret"
+  fi
   # Encrypts the credentials people give integrations (ADR 0017); only the
   # server reads it. Replacing it makes every stored credential unreadable.
-  [[ -s $secrets/integration-credential-key ]] || (umask 077; openssl rand -base64 32 > "$secrets/integration-credential-key")
-  [[ -s $secrets/push-private-key.pem ]] || openssl genpkey -algorithm ED25519 -out "$secrets/push-private-key.pem"
-  if [[ ! -s $secrets/smoke/jwks.json ]]; then
+  if secret_missing "$secrets/integration-credential-key" "$NAMESPACE" workbench-secrets integration-credential-key; then
+    (umask 077; openssl rand -base64 32 > "$secrets/integration-credential-key")
+  fi
+  if secret_missing "$secrets/push-private-key.pem" "$NAMESPACE" workbench-push-signing private-key.pem; then
+    openssl genpkey -algorithm ED25519 -out "$secrets/push-private-key.pem"
+  fi
+  if secret_missing "$secrets/smoke/jwks.json" "$NAMESPACE" workbench-secrets smoke-jwks.json; then
     mkdir -p "$secrets/smoke"
     (cd "$ROOT/server" && go run ./cmd/workbench-smoke keys -dir "$secrets/smoke")
   fi
@@ -377,6 +404,33 @@ phase_workbench() {
 
   say "Workbench configuration"
   load_exposure
+  if [[ -n $(preview_host) ]]; then
+    # The preview proxy fetches test versions as the server's own Google
+    # identity, so that identity must pass IAP in front of them, and of
+    # nothing else: it gets no project-wide role. cloudrun-mcp lets it into
+    # each test version it deploys (CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT,
+    # set by the tools phase); this covers the ones deployed before that.
+    local psvc pcount=0
+    for psvc in $(gc run services list --region "$REGION" --format 'value(metadata.name)' 2>/dev/null | grep '^wb-preview-' || true); do
+      if gc iap web add-iam-policy-binding --resource-type=cloud-run --service="$psvc" --region="$REGION" \
+        --member "serviceAccount:$SERVER_GSA" --role roles/iap.httpsResourceAccessor --format none >/dev/null 2>&1; then
+        pcount=$((pcount + 1))
+      else
+        echo "  warning: could not let the preview into $psvc (is IAP on for it?); it opens in a new tab only" >&2
+      fi
+    done
+    echo "  live preview: https://$(preview_host) ($SERVER_GSA is let into $pcount existing test versions; run tools so new ones are too)"
+    # What passes IAP on a Cloud Run service is a JWT signed as that identity
+    # for the one service (IAP refuses an ID token for the service's own
+    # address). Signing as itself needs this one grant, on the account
+    # itself, not on the project.
+    gc services enable iamcredentials.googleapis.com >/dev/null 2>&1 || true
+    gc iam service-accounts add-iam-policy-binding "$SERVER_GSA" --member "serviceAccount:$SERVER_GSA" \
+      --role roles/iam.serviceAccountTokenCreator --format none >/dev/null 2>&1 ||
+      echo "  warning: could not let $SERVER_GSA sign as itself (roles/iam.serviceAccountTokenCreator on the account); the preview pane will be refused" >&2
+  else
+    echo "  live preview: off (it needs expose and platform); test versions open in a new tab"
+  fi
   # Check the access lists here: a bad entry inside the generated values
   # below would otherwise only be reported, not stop the run.
   access_list "${WORKBENCH_ADMINS:-}" >/dev/null
@@ -1014,14 +1068,31 @@ platform_secrets() {
   local name args=()
   mkdir -p "$secrets/ingest"; chmod 700 "$secrets/ingest"
   for name in "${INGEST_SECRETS[@]}"; do
-    [[ -s $secrets/ingest/$name ]] || (umask 077; printf '%s' "$(openssl rand -hex 32)" > "$secrets/ingest/$name")
+    if secret_missing "$secrets/ingest/$name" "$NAMESPACE" workbench-ingest "$name"; then
+      (umask 077; printf '%s' "$(openssl rand -hex 32)" > "$secrets/ingest/$name")
+    fi
     args+=(--from-file="$name=$secrets/ingest/$name")
   done
   kubectl -n "$NAMESPACE" create secret generic workbench-ingest --dry-run=client -o yaml "${args[@]}" | kubectl apply -f -
 }
 
+# preview_host is the preview proxy's own host (requirement 32), or nothing
+# when it is off. It needs the public host (expose) and the server's Google
+# identity (platform), which passes IAP in front of the test versions.
+# sslip.io answers for any name ending in the address, so "preview." in
+# front of Workbench's host reaches the same load balancer and needs no DNS
+# of its own; it is still a different origin, which is what framing needs.
+# A Google-managed certificate cannot be a wildcard, so every app shares
+# this one host (a browser shows one app's preview at a time); a host per
+# app needs a domain with wildcard DNS and a wildcard certificate.
+preview_host() {
+  [[ -n ${EXPOSED:-} && -n ${PLATFORM:-} && -n ${EXPOSE_HOST:-} ]] || return 0
+  printf 'preview.%s' "$EXPOSE_HOST"
+}
+
 # chart_platform_values are the Workbench chart's values for the newer parts.
 chart_platform_values() {
+  [[ -z $(preview_host) ]] || printf 'preview: {enabled: true, host: %s}\n' "$(preview_host)"
   if [[ -n $PLATFORM ]]; then
     cat <<W
 ingest:
@@ -1050,6 +1121,16 @@ W
 # platform_config is the Workbench configuration for what platform and
 # gateway made, under config.
 platform_config() {
+  if [[ -n $(preview_host) ]]; then
+    cat <<W
+  # The preview proxy (requirement 32): test versions framed in the app,
+  # from an origin and a listener of their own. Workbench (publicUrl) is
+  # the only site that may frame them.
+  preview:
+    bindAddress: ":8092"
+    origin: https://$(preview_host)
+W
+  fi
   if [[ -n $PLATFORM ]]; then
     cat <<W
   # Crews (ADR 0007): crew-<slug> namespaces, service accounts, keys.
@@ -1634,8 +1715,12 @@ phase_gateway() {
   gc services enable aiplatform.googleapis.com >/dev/null
 
   say "Model gateway (LiteLLM) in workbench-system"
-  [[ -s $secrets/litellm-master-key ]] || (umask 077; printf 'sk-%s' "$(openssl rand -hex 24)" > "$secrets/litellm-master-key")
-  [[ -s $secrets/gateway-db-password ]] || (umask 077; printf '%s' "$(openssl rand -hex 24)" > "$secrets/gateway-db-password")
+  if secret_missing "$secrets/litellm-master-key" workbench-system model-gateway master-key; then
+    (umask 077; printf 'sk-%s' "$(openssl rand -hex 24)" > "$secrets/litellm-master-key")
+  fi
+  if secret_missing "$secrets/gateway-db-password" workbench-system model-gateway-db password; then
+    (umask 077; printf '%s' "$(openssl rand -hex 24)" > "$secrets/gateway-db-password")
+  fi
   kubectl create namespace workbench-system --dry-run=client -o yaml | kubectl apply -f - >/dev/null
   kubectl -n workbench-system create secret generic model-gateway-db --dry-run=client -o yaml \
     --from-file=password="$secrets/gateway-db-password" | kubectl apply -f - >/dev/null
@@ -2096,6 +2181,10 @@ print(json.dumps({"authorizedDomains": d}))' "$STATE/idp.json" "$host" "${PROJEC
   echo "  load balancer up at $addr"
   echo "  certificate: $(kubectl -n "$NAMESPACE" get managedcertificate workbench-web -o jsonpath='{.status.certificateStatus}' 2>/dev/null || echo unknown)"
   echo "  (a new Google-managed certificate takes 15-60 minutes to become Active)"
+  if [[ -n $(preview_host) ]]; then
+    echo "  preview certificate: $(kubectl -n "$NAMESPACE" get managedcertificate workbench-preview -o jsonpath='{.status.certificateStatus}' 2>/dev/null || echo unknown)"
+    echo "  (until it is Active, the preview pane shows a certificate error; Workbench itself is unaffected)"
+  fi
   echo
   echo "Workbench: https://$host"
   if [[ -z $google_ready ]]; then
@@ -2416,6 +2505,7 @@ phase_tools() {
   NAMESPACE=$NAMESPACE REGISTRY=$REGISTRY TAG=$TAG PROJECT_ID=$PROJECT_ID REGION=$REGION \
     GITLAB_BASE_URL=$GITLAB_BASE_URL GITLAB_ALLOWED_GROUP=$GITLAB_ALLOWED_GROUP GITLAB_TEMPLATE_GROUP=$GITLAB_TEMPLATE_GROUP \
     BUILD_BUCKET=$bucket BUILD_SA=$build_sa PREVIEW_SA=$preview_sa VERIFIER_SA=$VERIFIER_GSA \
+    PREVIEW_PROXY_SA="$(gc iam service-accounts describe "$SERVER_GSA" --format 'value(email)' 2>/dev/null || true)" \
     python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
     < "$ROOT/deploy/tools/tools.yaml.tmpl" | kubectl apply -f -
   local servers="gitlab-mcp build-mcp cloudrun-mcp artifactregistry-mcp browser-mcp"

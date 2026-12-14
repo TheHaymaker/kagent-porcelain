@@ -142,38 +142,21 @@ func (s *Store) PanelPassCost(ctx context.Context, crewID, bot string) (int64, e
 
 // PersonForGitLab is the Workbench person behind a GitLab user, until
 // people link their GitLab accounts (P1.20): the one whose email is the
-// user's public email, or else the only one whose email's local part is the
-// username. ErrNotFound when none is, or more than one could be.
-func (s *Store) PersonForGitLab(ctx context.Context, username, email string) (Person, error) {
-	if email != "" && strings.Contains(email, "@") {
-		if p, err := s.FindPerson(ctx, email); err == nil || !errors.Is(err, ErrNotFound) {
-			return p, err
-		}
-	}
-	if username == "" {
+// user's public email, which GitLab lets a user set only to an address they
+// have confirmed. A username is never matched to an email's local part
+// (N1): anyone can register a GitLab username that reads like a crew
+// member's address. ErrNotFound when there is no email or no such person.
+func (s *Store) PersonForGitLab(ctx context.Context, email string) (Person, error) {
+	email = strings.TrimSpace(email)
+	if email == "" || !strings.Contains(email, "@") {
 		return Person{}, ErrNotFound
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id, email, display_name, groups, last_seen_at FROM person
-		WHERE lower(split_part(email, '@', 1)) = lower($1) LIMIT 2`, username)
-	if err != nil {
-		return Person{}, err
-	}
-	defer rows.Close()
-	var found []Person
-	for rows.Next() {
-		var p Person
-		if err := rows.Scan(&p.ID, &p.Email, &p.DisplayName, &p.Groups, &p.LastSeenAt); err != nil {
-			return Person{}, err
-		}
-		found = append(found, p)
-	}
-	if err := rows.Err(); err != nil {
-		return Person{}, err
-	}
-	if len(found) != 1 {
-		return Person{}, ErrNotFound
-	}
-	return found[0], nil
+	var p Person
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, email, display_name, groups, last_seen_at FROM person
+		WHERE lower(email) = lower($1) ORDER BY last_seen_at DESC LIMIT 1`, email).
+		Scan(&p.ID, &p.Email, &p.DisplayName, &p.Groups, &p.LastSeenAt)
+	return p, mapErr(err)
 }
 
 // LatestThreadItem is a thread's newest work item of a kind: a merge

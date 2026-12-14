@@ -60,11 +60,13 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/messaging/teams"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/notify"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/preview"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/workflow"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 	wbmigrations "github.com/thehaymaker/kagent-porcelain/server/migrations"
 
@@ -268,6 +270,33 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, WorkCrews: crews, Work: conductor, Lessons: lessons, Bots: bots}
+	// The preview proxy (requirement 32): test versions framed in Workbench,
+	// from an origin and a listener of their own.
+	var previewProxy *preview.Proxy
+	if p := cfg.Preview; p != nil {
+		signer, err := preview.NewSigner(internalKey)
+		if err != nil {
+			return err
+		}
+		origin, err := preview.ParseOrigin(p.Origin)
+		if err != nil {
+			return fmt.Errorf("preview.origin: %w", err)
+		}
+		server.Previews = &preview.Linker{Signer: signer, Origin: origin, ServicePrefix: p.ServicePrefix}
+		// With the proxy on, a preview is only ever the app's own service.
+		reg.PreviewAddress = server.Previews.CheckAddress
+		previewProxy = &preview.Proxy{Signer: signer, Origin: origin, Apps: api.PreviewApps{Store: db}, FrameAncestors: p.FrameAncestors,
+			ServicePrefix: p.ServicePrefix, Audience: p.Audience, SessionTTL: p.SessionTTL.D(), Log: log}
+		switch {
+		case p.IDToken == "none":
+		case p.IDToken == "metadata" || p.IDToken == "" && p.Audience != "":
+			previewProxy.IDToken = preview.MetadataIDToken(nil)
+		default:
+			// IAP on a Cloud Run service refuses an ID token for the service's
+			// own address; a JWT signed as the server's account passes.
+			previewProxy.IDToken, previewProxy.Audience = (&preview.SignedJWT{}).Token, ""
+		}
+	}
 	if b := cfg.Work.EvidenceBucket; b != "" {
 		server.Evidence = &evidence.GCS{Bucket: b, HTTP: googleClient()}
 	}
@@ -357,6 +386,30 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.BotLibrary = &botlib.Service{Store: db, Bots: bots, Library: lib, Crews: crews, Audit: recorder,
 			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 		lib.Published = append(lib.Published, server.BotLibrary.Follow)
+	}
+	// Crew workflows (P6.2): a published workflow is a routing rule, tool
+	// grants and a goal template, and each of its runs is a goal.
+	var flows *workflow.Service
+	if lib != nil {
+		flows = &workflow.Service{Store: db, Checker: lib, Approvals: approvals, Bots: bots, Goals: conductor, Audit: recorder, Log: log,
+			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) },
+			Role: func(ctx context.Context, personID string, groups []string, crewID string) (string, error) {
+				r, err := crews.RoleOf(ctx, personID, groups, crewID)
+				return string(r), err
+			}}
+		if integrations != nil {
+			// The routing rule is proposed in the crew's linked repository.
+			flows.Routing = integrations
+		}
+		approvals.Appliers[policy.WorkflowPublish] = flows
+		conductor.Reported = flows.Reported
+		server.Workflows, tools.Workflows = flows, flows
+		if ingestion != nil && botRunners != nil {
+			// Work a rule sends to a published workflow starts a run of it;
+			// everything else still starts the bot.
+			flows.Next = ingestion.consumer.Starter
+			ingestion.consumer.Starter = flows
+		}
 	}
 
 	var hookExtras []route
@@ -490,6 +543,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 					}
 				}
 			}
+			if flows != nil {
+				if err := m.Add(&workflow.Scheduler{Service: flows, Log: log}); err != nil {
+					return err
+				}
+			}
 			if lib != nil {
 				if err := m.Add(library.Reconciler{Service: lib, Interval: cfg.Library.ReconcileInterval.D()}); err != nil {
 					return err
@@ -519,6 +577,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	group.Go(func() error { return serveHooks(ctx, cfg.Hooks.BindAddress, hookMux) })
 	if messagingMux != nil {
 		group.Go(func() error { return serveMessaging(ctx, cfg.Messaging.BindAddress, messagingMux) })
+	}
+	if previewProxy != nil {
+		group.Go(func() error { return servePreview(ctx, cfg.Preview.BindAddress, previewProxy) })
 	}
 	return group.Wait()
 }
@@ -758,6 +819,22 @@ func serveMessaging(ctx context.Context, addr string, h http.Handler) error {
 	}()
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("messaging listener: %w", err)
+	}
+	return nil
+}
+
+// servePreview runs the preview proxy's listener. Responses stream and
+// WebSockets stay open, so only reading the request head is timed.
+func servePreview(ctx context.Context, addr string, h http.Handler) error {
+	srv := &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return fmt.Errorf("preview listener: %w", err)
 	}
 	return nil
 }
