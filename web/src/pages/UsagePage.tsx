@@ -3,14 +3,14 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
-import { humanGroup } from "@/approvals/logic";
-import { LimitSubject, UsageGroupBy, type UsageLine } from "@/gen/workbench/v1/usage_pb";
+import { UsageGroupBy, type UsageLine } from "@/gen/workbench/v1/usage_pb";
 import { money } from "@/lib/format";
 import { PageHeader } from "@/ui/PageHeader";
 import { Meter } from "@/ui/Meter";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useWorkspace } from "@/layout/Workspace";
 import { CrewBudgetSection } from "@/usage/CrewBudget";
+import { limitLabel } from "@/usage/logic";
 
 function since(days: number) {
   return timestampFromDate(new Date(Date.now() - days * 86400_000));
@@ -53,7 +53,7 @@ export function UsagePage() {
               {items.map((l) => {
                 const spent = Number(l.spentCentsMtd);
                 const cap = Number(l.monthlyCents);
-                const label = l.subject === LimitSubject.PERSON ? (l.subjectId === me?.person?.id ? "Your monthly limit" : "Personal limit") : `${humanGroup(l.subjectId)} limit`;
+                const label = limitLabel(l, me?.person?.id);
                 return (
                   <div key={`${l.subject}-${l.subjectId}`} className="card stat">
                     <p className="stat-label">{label}</p>

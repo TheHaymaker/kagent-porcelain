@@ -95,9 +95,34 @@ func (s *Server) ListLimits(ctx context.Context, _ *wb.ListLimitsRequest) (*wb.L
 			spent, _ = s.Store.SpentMicros(ctx, []string{l.SubjectID}, since)
 		}
 		subject := limitSubjectToProto[l.Subject]
-		out.Limits = append(out.Limits, &wb.Limit{Subject: subject, SubjectId: l.SubjectID, MonthlyCents: l.MonthlyCents, SpentCentsMtd: spent / 10_000})
+		out.Limits = append(out.Limits, &wb.Limit{Subject: subject, SubjectId: l.SubjectID, MonthlyCents: l.MonthlyCents, SpentCentsMtd: spent / 10_000,
+			SubjectName: s.limitSubjectName(ctx, l)})
 	}
 	return out, nil
+}
+
+// limitSubjectName is what people call a limit's subject: a crew's or a
+// bot's name rather than its ID (a maker budget is keyed by its crew), a
+// person's display name, a group's name. Empty when the lookup fails, so
+// the screen falls back to what it has.
+func (s *Server) limitSubjectName(ctx context.Context, l store.Limit) string {
+	switch l.Subject {
+	case "crew", "maker":
+		if cr, err := s.Store.GetCrew(ctx, l.SubjectID); err == nil {
+			return cr.Name
+		}
+	case "bot":
+		if b, err := s.Store.GetBot(ctx, l.SubjectID); err == nil {
+			return b.Name
+		}
+	case "person":
+		if p, err := s.Store.GetPerson(ctx, l.SubjectID); err == nil {
+			return p.DisplayName
+		}
+	case "team":
+		return l.SubjectID
+	}
+	return ""
 }
 
 // SetLimit implements UsageService. Only platform engineers set limits.
@@ -136,7 +161,8 @@ func (s *Server) SetLimit(ctx context.Context, req *wb.SetLimitRequest) (*wb.Set
 }
 
 var limitSubjectToProto = map[string]wb.LimitSubject{"person": wb.LimitSubject_LIMIT_SUBJECT_PERSON,
-	"team": wb.LimitSubject_LIMIT_SUBJECT_TEAM, "crew": wb.LimitSubject_LIMIT_SUBJECT_CREW, "bot": wb.LimitSubject_LIMIT_SUBJECT_BOT}
+	"team": wb.LimitSubject_LIMIT_SUBJECT_TEAM, "crew": wb.LimitSubject_LIMIT_SUBJECT_CREW, "bot": wb.LimitSubject_LIMIT_SUBJECT_BOT,
+	"maker": wb.LimitSubject_LIMIT_SUBJECT_MAKER}
 
 // setBotCap sets or (with zero) removes a bot's monthly cap (P0.13). The
 // bot's crew maintainers set it, as do platform engineers.
