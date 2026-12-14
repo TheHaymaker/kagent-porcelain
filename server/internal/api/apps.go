@@ -13,6 +13,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/preview"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
@@ -479,4 +480,55 @@ func (s *Server) RequestEngineerHelp(ctx context.Context, req *wb.RequestEnginee
 		return nil, crewStatus(err)
 	}
 	return &wb.RequestEngineerHelpResponse{Handoff: s.people(ctx, h.AskedBy).handoff(h.AppHandoff, h.Crew.Name)}, nil
+}
+
+// GetPreviewLink implements AppService: the address that shows an app's
+// test version inside Workbench, through the preview proxy.
+func (s *Server) GetPreviewLink(ctx context.Context, req *wb.GetPreviewLinkRequest) (*wb.GetPreviewLinkResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := s.Store.GetApp(ctx, req.GetAppId())
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	if !s.usesApp(ctx, c, a) {
+		return nil, status.Error(codes.PermissionDenied, "only the app's owner, its crew and platform engineers can preview it here")
+	}
+	if s.Previews == nil {
+		return nil, status.Error(codes.FailedPrecondition, "live preview isn't set up on this Workbench")
+	}
+	var address string
+	for _, e := range a.Environments {
+		if e.Name == store.EnvPreview {
+			address = e.URL
+		}
+	}
+	if address == "" || a.Status == store.AppArchived {
+		return nil, status.Error(codes.FailedPrecondition, "this app has no test version yet")
+	}
+	link, exp, err := s.Previews.Link(ctx, a.ID, a.Name, address, c.ID)
+	if err != nil {
+		return nil, status.Error(codes.FailedPrecondition, err.Error())
+	}
+	return &wb.GetPreviewLinkResponse{Url: link, ExpiresAt: tsp(exp)}, nil
+}
+
+// PreviewApps reads apps for the preview proxy.
+type PreviewApps struct{ Store *store.Store }
+
+// PreviewApp implements preview.Apps.
+func (p PreviewApps) PreviewApp(ctx context.Context, id string) (preview.App, error) {
+	a, err := p.Store.GetApp(ctx, id)
+	if err != nil {
+		return preview.App{}, err
+	}
+	out := preview.App{Name: a.Name, Archived: a.Status == store.AppArchived}
+	for _, e := range a.Environments {
+		if e.Name == store.EnvPreview {
+			out.PreviewURL = e.URL
+		}
+	}
+	return out, nil
 }

@@ -3,10 +3,12 @@ import { create } from "@bufbuild/protobuf";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { setApiTransport } from "@/api/transport";
 import { api } from "@/api/clients";
-import { TaskStatus, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
-import { renderWithRouter, useMockWorld } from "@/test/render";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { AppSchema, AppService, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { TaskStatus, WorkService, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
+import { renderWithRouter, useMockWorld, useServices } from "@/test/render";
 import { PreviewPanel } from "./PreviewPanel";
-import { PREVIEW_SANDBOX, previewTarget } from "./previewUrl";
+import { framableLink, PREVIEW_SANDBOX, previewTarget } from "./previewUrl";
 import { latestVerifierRun, readRun, safeImageSrc } from "./verifier";
 
 afterEach(() => setApiTransport(undefined));
@@ -14,13 +16,11 @@ afterEach(() => setApiTransport(undefined));
 const HERE = "https://workbench.example.com/c/s1";
 
 describe("previewTarget", () => {
-  it("puts the app's name into a {app} template, or appends it as a path", () => {
-    expect(previewTarget("invoice-reminders", "https://{app}.preview.example.com", HERE)).toEqual({
-      kind: "framed",
-      url: "https://invoice-reminders.preview.example.com/",
-      origin: "https://invoice-reminders.preview.example.com",
-    });
-    expect(previewTarget("lunch-poll", "https://preview.example.com/", HERE)).toMatchObject({ kind: "framed", url: "https://preview.example.com/lunch-poll/" });
+  it("gives each app its own origin from a {app} template, or one origin for all", () => {
+    expect(previewTarget("invoice-reminders", "https://{app}.preview.example.com", HERE)).toEqual({ kind: "framed", origin: "https://invoice-reminders.preview.example.com" });
+    expect(previewTarget("lunch-poll", "https://preview.example.com/", HERE)).toEqual({ kind: "framed", origin: "https://preview.example.com" });
+    // One shared origin has no app name in it, so any name will do.
+    expect(previewTarget("Lunch Poll", "https://preview.example.com", HERE)).toMatchObject({ kind: "framed" });
   });
 
   it("is unconfigured without a preview origin", () => {
@@ -33,7 +33,19 @@ describe("previewTarget", () => {
     expect(previewTarget("lunch-poll", "https://u:p@{app}.preview.example.com", HERE)).toMatchObject({ kind: "refused" });
     expect(previewTarget("../evil", "https://{app}.preview.example.com", HERE)).toMatchObject({ kind: "refused" });
     // Local development may use http on localhost.
-    expect(previewTarget("lunch-poll", "http://localhost:9090/{app}/", HERE)).toMatchObject({ kind: "framed", url: "http://localhost:9090/lunch-poll/" });
+    expect(previewTarget("lunch-poll", "http://localhost:9090", HERE)).toMatchObject({ kind: "framed", origin: "http://localhost:9090" });
+  });
+});
+
+describe("framableLink", () => {
+  const origin = "https://preview.example.com";
+  it("frames only the proxy's open path on the configured preview origin", () => {
+    expect(framableLink("https://preview.example.com/_workbench/preview/open?t=abc", origin)).toBe("https://preview.example.com/_workbench/preview/open?t=abc");
+    expect(framableLink("https://evil.example.com/_workbench/preview/open?t=abc", origin)).toBeUndefined();
+    expect(framableLink("https://preview.example.com/elsewhere?t=abc", origin)).toBeUndefined();
+    expect(framableLink("https://u:p@preview.example.com/_workbench/preview/open?t=abc", origin)).toBeUndefined();
+    expect(framableLink("javascript:alert(1)", origin)).toBeUndefined();
+    expect(framableLink(undefined, origin)).toBeUndefined();
   });
 });
 
@@ -87,16 +99,23 @@ describe("Verifier report", () => {
 });
 
 describe("PreviewPanel", () => {
-  it("frames the test version from the preview origin in a sandbox, and switches device widths", async () => {
+  it("frames the test version through the preview proxy in a sandbox, and switches device widths", async () => {
     const world = useMockWorld({ previewOrigin: "https://{app}.preview.example.com" });
-    renderWithRouter(<PreviewPanel app={world.apps.get("app_invoice")!} onClose={() => undefined} />);
-    const frame = screen.getByTitle("Test version of invoice-reminders");
-    expect(frame).toHaveAttribute("src", "https://invoice-reminders.preview.example.com/");
+    const app = world.apps.get("app_invoice")!;
+    renderWithRouter(<PreviewPanel app={app} onClose={() => undefined} />);
+    const frame = await screen.findByTitle("Test version of invoice-reminders");
+    const first = frame.getAttribute("src")!;
+    expect(first).toMatch(/^https:\/\/invoice-reminders\.preview\.example\.com\/_workbench\/preview\/open\?t=mock-/);
     expect(frame).toHaveAttribute("sandbox", PREVIEW_SANDBOX);
     expect(frame.getAttribute("sandbox")).not.toMatch(/top-navigation/);
-    expect(screen.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("href", "https://invoice-reminders.preview.example.com/");
+    // A new tab opens the test version itself, not a one-use link.
+    expect(screen.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("href", new URL(app.environments.find((e) => e.name === EnvironmentName.PREVIEW)!.url).toString());
 
-    const device = frame.closest(".preview-device") as HTMLElement;
+    // Reload asks for a new link: each one opens once.
+    fireEvent.click(screen.getByRole("button", { name: "Reload the preview" }));
+    await waitFor(() => expect(screen.getByTitle("Test version of invoice-reminders").getAttribute("src")).not.toBe(first));
+
+    const device = screen.getByTitle("Test version of invoice-reminders").closest(".preview-device") as HTMLElement;
     fireEvent.click(within(screen.getByRole("group", { name: "Device width" })).getByRole("button", { name: /Phone/ }));
     expect(device.style.width).toBe("390px");
     expect(device).toHaveClass("device-phone");
@@ -113,6 +132,35 @@ describe("PreviewPanel", () => {
     renderWithRouter(<PreviewPanel app={world.apps.get("app_invoice")!} />);
     expect(screen.queryByTitle("Test version of invoice-reminders")).toBeNull();
     expect(screen.getByText("This preview can't be shown here")).toBeInTheDocument();
+  });
+
+  it("says why, and offers a new tab, when the API won't give a link", async () => {
+    useMockWorld({ previewOrigin: "https://preview.example.com" });
+    useServices((r) => {
+      r.service(AppService, {
+        getPreviewLink: async () => {
+          throw new ConnectError("only the app's owner, its crew and platform engineers can preview it here", Code.PermissionDenied);
+        },
+      });
+      r.service(WorkService, { getBoard: async () => ({}) });
+    });
+    const app = create(AppSchema, { id: "app_1", name: "tracker", environments: [{ name: EnvironmentName.PREVIEW, url: "https://wb-preview-tracker-abc.a.run.app/" }] });
+    renderWithRouter(<PreviewPanel app={app} />);
+    expect(await screen.findByText("This preview can't be shown here")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open it in a new tab" })).toHaveAttribute("href", "https://wb-preview-tracker-abc.a.run.app/");
+    expect(screen.queryByTitle("Test version of tracker")).toBeNull();
+  });
+
+  it("never frames a link that is not on the preview origin", async () => {
+    useMockWorld({ previewOrigin: "https://preview.example.com" });
+    useServices((r) => {
+      r.service(AppService, { getPreviewLink: async () => ({ url: "https://evil.example.com/_workbench/preview/open?t=x" }) });
+      r.service(WorkService, { getBoard: async () => ({}) });
+    });
+    const app = create(AppSchema, { id: "app_1", name: "tracker", environments: [{ name: EnvironmentName.PREVIEW, url: "https://wb-preview-tracker-abc.a.run.app/" }] });
+    renderWithRouter(<PreviewPanel app={app} />);
+    expect(await screen.findByText("This preview can't be shown here")).toBeInTheDocument();
+    expect(document.querySelector("iframe")).toBeNull();
   });
 
   it("frames a script-less stand-in in mock mode when no preview origin is set", async () => {

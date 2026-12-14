@@ -137,7 +137,7 @@ reviewed by the platform group; the directory stays a configured OIDC issuer.
 | 29 | Library: agents, skills, MCP servers, workflows, app views | `internal/library`, `LibraryService`, `library_search`, `library_publish` approvals, install by merge request, `cmd/library-seed`, migration 000007, ADR 0012; web `/library` | Built, tested against fakes (OCI push, GitLab) |
 | 30 | App views SDK | `library/manifest.go` (`AppViewManifest`) | Manifest and validation only; renderers and the postMessage bridge not started |
 | 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `agents/verifier.yaml`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Deployed on the test cluster (7 tools) |
-| 32 | Live preview panel | web preview panel with the Verifier's live view | Web built; the preview proxy on its own origin is not built (see below) |
+| 32 | Live preview panel | web preview panel with the Verifier's live view; `server/internal/preview` (the preview proxy), `AppService.GetPreviewLink` | Built and tested, including a real browser framing it cross-site; not yet deployed. One shared preview host on the test cluster (see `web/README.md`) |
 | 33 | Builder phases through the ledger | `ledger.BuilderPlan`: planner, builder, tester, reviewer, Verifier as separate task sessions | Built, tested; ADR 0006 helpers not yet redeployed as standalone agents |
 | 34 | Builder lessons across apps | lessons (37) plus builder prompts | Built; organisation lessons wait for platform activation |
 | 35 | Hand an app to an engineering crew | crews' session sharing and steering | Not built as a flow ("Ask an engineer"); the pieces exist |
@@ -191,10 +191,10 @@ Known gaps in the addendum's work, most important first:
    access (`deploy/gcp/README.md`); with none of them, ingestion, Teams and
    Library installs are deployed but idle. `jira-mcp` is not deployed until
    the `JIRA_*` settings are given.
-2. **The preview proxy** (32): an origin of its own (ideally a subdomain per
-   app), per-viewer sign-in with an ID token to `wb-preview-*`, never
-   forwarding Workbench's token, `frame-ancestors` CSP, partitioned cookies,
-   and `previewOrigin` in `/config.json`.
+2. **The preview proxy** (32) is built but shares one host between apps on
+   the test cluster (Google-managed certificates cannot be wildcards): a
+   host per app needs a domain with wildcard DNS and certificate. Inside
+   the frame an app sees the server's account, not the person.
 3. **Hand-off to a crew** (35) as a single "Ask an engineer" action.
 4. **Verifier evidence storage**: screenshots are referenced by `sha256:`
    but not stored anywhere a browser can load them.
@@ -212,7 +212,7 @@ Known gaps in the addendum's work, most important first:
 1. **The rest of the agent roster** (ADR 0006): the Verifier is now
    specified and built (31, above); a Concierge can now be the root
    conversation starting task sessions over A2A (27), not yet built.
-2. **Preview proxy** on its own origin (the panel is built; see 32 above).
+2. **Preview proxy**: built (32 above); a host per app needs a real domain.
 3. **Progress cards**: replaced by the work board (27).
 4. **The A2UI DataPart spike.** Does kagent pass an agent's DataParts through
    intact? The tool-result carrier works either way.

@@ -198,6 +198,26 @@ messaging:
     # Microsoft issuer above.
     tenants: ["00000000-0000-0000-0000-000000000000"]
 
+# The preview proxy (requirement 32): apps' test versions framed inside
+# Workbench. It listens on its own port and must be reached on an origin of
+# its own, never publicUrl's (Helm: preview.enabled and preview.host). With
+# {app} each app has its own host, which needs wildcard DNS and certificate;
+# without it every app shares one host. It fetches only an app's own test
+# version (the Cloud Run service <servicePrefix><app name>), with a Google
+# ID token for the server's service account, which cloudrun-mcp lets
+# through IAP on each test version it deploys
+# (CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT). With it on, no other address
+# can be recorded as an app's preview. Omit to open test versions in a new
+# tab.
+# preview:
+#   bindAddress: ":8092"
+#   origin: https://{app}.preview.workbench.example.com
+#   servicePrefix: wb-preview-
+#   # If IAP refuses the token, the audience it expects (default: the test
+#   # version's own origin).
+#   audience: ""
+#   sessionTtl: 8h
+
 # The Library (ADR 0012): agents, skills, MCP servers, workflows and app
 # views, versioned as digest-pinned OCI artifacts. Publishing is a
 # library_publish approval (organisation scope: the platform groups);

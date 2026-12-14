@@ -31,6 +31,7 @@ const (
 	AppService_ListAppWorkItems_FullMethodName    = "/workbench.v1.AppService/ListAppWorkItems"
 	AppService_ListEngineerCrews_FullMethodName   = "/workbench.v1.AppService/ListEngineerCrews"
 	AppService_RequestEngineerHelp_FullMethodName = "/workbench.v1.AppService/RequestEngineerHelp"
+	AppService_GetPreviewLink_FullMethodName      = "/workbench.v1.AppService/GetPreviewLink"
 )
 
 // AppServiceClient is the client API for AppService service.
@@ -78,6 +79,13 @@ type AppServiceClient interface {
 	// built may ask; the maker keeps the app. Asking the same crew again
 	// fails while the first ask is still waiting.
 	RequestEngineerHelp(ctx context.Context, in *RequestEngineerHelpRequest, opts ...grpc.CallOption) (*RequestEngineerHelpResponse, error)
+	// GetPreviewLink returns a short-lived address that shows the app's test
+	// version inside Workbench (requirement 32): the preview proxy's own
+	// origin, with a ticket only the caller's browser should use, once, in the
+	// next minute. For whoever may use the app: its owner, a linked app's
+	// crew, and platform engineers. Fails with FAILED_PRECONDITION when this
+	// Workbench has no preview proxy or the app has no test version.
+	GetPreviewLink(ctx context.Context, in *GetPreviewLinkRequest, opts ...grpc.CallOption) (*GetPreviewLinkResponse, error)
 }
 
 type appServiceClient struct {
@@ -208,6 +216,16 @@ func (c *appServiceClient) RequestEngineerHelp(ctx context.Context, in *RequestE
 	return out, nil
 }
 
+func (c *appServiceClient) GetPreviewLink(ctx context.Context, in *GetPreviewLinkRequest, opts ...grpc.CallOption) (*GetPreviewLinkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPreviewLinkResponse)
+	err := c.cc.Invoke(ctx, AppService_GetPreviewLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AppServiceServer is the server API for AppService service.
 // All implementations must embed UnimplementedAppServiceServer
 // for forward compatibility.
@@ -253,6 +271,13 @@ type AppServiceServer interface {
 	// built may ask; the maker keeps the app. Asking the same crew again
 	// fails while the first ask is still waiting.
 	RequestEngineerHelp(context.Context, *RequestEngineerHelpRequest) (*RequestEngineerHelpResponse, error)
+	// GetPreviewLink returns a short-lived address that shows the app's test
+	// version inside Workbench (requirement 32): the preview proxy's own
+	// origin, with a ticket only the caller's browser should use, once, in the
+	// next minute. For whoever may use the app: its owner, a linked app's
+	// crew, and platform engineers. Fails with FAILED_PRECONDITION when this
+	// Workbench has no preview proxy or the app has no test version.
+	GetPreviewLink(context.Context, *GetPreviewLinkRequest) (*GetPreviewLinkResponse, error)
 	mustEmbedUnimplementedAppServiceServer()
 }
 
@@ -298,6 +323,9 @@ func (UnimplementedAppServiceServer) ListEngineerCrews(context.Context, *ListEng
 }
 func (UnimplementedAppServiceServer) RequestEngineerHelp(context.Context, *RequestEngineerHelpRequest) (*RequestEngineerHelpResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RequestEngineerHelp not implemented")
+}
+func (UnimplementedAppServiceServer) GetPreviewLink(context.Context, *GetPreviewLinkRequest) (*GetPreviewLinkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPreviewLink not implemented")
 }
 func (UnimplementedAppServiceServer) mustEmbedUnimplementedAppServiceServer() {}
 func (UnimplementedAppServiceServer) testEmbeddedByValue()                    {}
@@ -536,6 +564,24 @@ func _AppService_RequestEngineerHelp_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AppService_GetPreviewLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPreviewLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AppServiceServer).GetPreviewLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AppService_GetPreviewLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AppServiceServer).GetPreviewLink(ctx, req.(*GetPreviewLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AppService_ServiceDesc is the grpc.ServiceDesc for AppService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -590,6 +636,10 @@ var AppService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RequestEngineerHelp",
 			Handler:    _AppService_RequestEngineerHelp_Handler,
+		},
+		{
+			MethodName: "GetPreviewLink",
+			Handler:    _AppService_GetPreviewLink_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

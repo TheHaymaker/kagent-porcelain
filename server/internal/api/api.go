@@ -35,6 +35,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/preview"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
@@ -145,6 +146,9 @@ type Server struct {
 	// Tokens issues personal tokens and CI keys (P5.14); nil leaves
 	// AccessService unimplemented.
 	Tokens *accesstoken.Service
+	// Previews makes links to apps' test versions on the preview proxy
+	// (requirement 32); nil answers GetPreviewLink with FailedPrecondition.
+	Previews *preview.Linker
 	// PersonTools are the tools on /mcp a person may call, for the CLI and
 	// /mcp screen.
 	PersonTools []mcptools.PersonTool

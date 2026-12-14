@@ -272,7 +272,6 @@ legend { padding: 0; }
 .rail-foot .icon-btn { width: 32px; height: 32px; border-radius: var(--radius-sm); }
 .rail-account .me-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-nav-panel .me-name { display: inline; }
-.rail-foot .popover { right: auto; left: 0; top: auto; bottom: calc(100% + 8px); }
 .nav-new {
   display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 42px;
   border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; font-size: var(--text-sm);
@@ -307,8 +306,10 @@ legend { padding: 0; }
   position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
   background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--surface);
 }
+/* Drawn on <body>, over the page, at a place the bell works out (NotificationsBell):
+   inside the rail it was cut to the rail's width, since the rail scrolls. */
 .popover {
-  position: absolute; right: 0; top: calc(100% + 8px); width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow: auto;
+  position: fixed; width: min(380px, calc(100vw - 24px)); max-height: 70vh; overflow: auto;
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); z-index: 60;
 }
 .popover-head { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
@@ -946,6 +947,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .preview-device.device-phone { border-radius: 22px; border: 6px solid var(--text); }
 .preview-device.device-tablet { border-radius: 14px; border: 6px solid var(--text-muted); }
 .preview-frame { width: 100%; height: 100%; border: 0; background: #fff; }
+.preview-loading { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .shot-overlay { position: absolute; inset: 0; margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--space-2); padding: var(--space-3); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(2px); }
 .shot-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .shot-overlay img { width: 100%; height: 100%; object-fit: contain; object-position: top center; border-radius: var(--radius-sm); border: 1px solid var(--border); background: #fff; min-height: 0; }
