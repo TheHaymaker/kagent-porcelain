@@ -44,9 +44,10 @@ func (f *fakeSchedules) DeleteSchedule(_ context.Context, _, id string) error {
 func TestScheduleMethodPolicies(t *testing.T) {
 	p := MethodPolicies()
 	for m, want := range map[string]auth.AccessMode{
-		"/workbench.v1.ScheduleService/CreateSchedule": auth.AccessCreate,
-		"/workbench.v1.ScheduleService/UpdateSchedule": auth.AccessUpdate,
-		"/workbench.v1.ScheduleService/DeleteSchedule": auth.AccessDelete,
+		"/workbench.v1.ScheduleService/CreateSchedule":      auth.AccessCreate,
+		"/workbench.v1.ScheduleService/UpdateSchedule":      auth.AccessUpdate,
+		"/workbench.v1.ScheduleService/DeleteSchedule":      auth.AccessDelete,
+		"/workbench.v1.ScheduleService/ListReportSchedules": auth.AccessRead,
 	} {
 		if p[m] != want {
 			t.Errorf("%s: %v, want %v", m, p[m], want)
@@ -116,5 +117,41 @@ func TestScheduleChangesShowInActivity(t *testing.T) {
 	k.runs["sr-3"] = kagent.Schedule{ID: "sr-3", Creator: "alice", Config: kagent.ScheduleConfig{Name: "nightly", Cron: "0 2 * * *", Prompt: "check"}}
 	if _, err := srv.UpdateSchedule(ctx, &wb.UpdateScheduleRequest{ScheduleId: "sr-3", UpdateMask: []string{"paused"}, Config: &wb.ScheduleConfig{Paused: true}}); code(err) != codes.FailedPrecondition {
 		t.Fatalf("bot's schedule: %v", err)
+	}
+}
+
+// A scheduled report is listed to its owner only, and goes when its run is
+// deleted through ScheduleService.
+func TestListReportSchedules(t *testing.T) {
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	k := &fakeSchedules{runs: map[string]kagent.Schedule{}}
+	srv.Schedules = &schedule.Service{Kagent: k, Bots: s, Audit: audit.StoreRecorder{Store: s}, Reports: s, ReportAgent: "workbench/workbench-analyst"}
+	r, _, err := srv.Schedules.ScheduleReport(ctx, schedule.Person{ID: "alice", Surface: "agent"}, schedule.ReportSpec{Title: "No-shows by office",
+		Query: "SELECT office, COUNT(*) FROM bookings.visits GROUP BY office", Source: "bookings.visits", CardKind: "bar", TimeZone: "Europe/London"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}, Surface: "web"}
+	got, err := srv.ListReportSchedules(ctx, &wb.ListReportSchedulesRequest{})
+	if err != nil || len(got.ReportSchedules) != 1 {
+		t.Fatalf("%v %v", got, err)
+	}
+	rs := got.ReportSchedules[0]
+	if rs.Id != r.ID || rs.ScheduleId != "sr-1" || rs.CardKind != wb.ReportCardKind_REPORT_CARD_KIND_BAR || rs.Cron != schedule.DefaultReportCron ||
+		rs.TimeZone != "Europe/London" || rs.Agent != "workbench/workbench-analyst" || rs.OwnerId != "alice" || rs.CreatedAt == nil {
+		t.Fatalf("%v", rs)
+	}
+	*as = identity.Caller{ID: "bob", Groups: []string{"requesters"}}
+	if got, err := srv.ListReportSchedules(ctx, &wb.ListReportSchedulesRequest{}); err != nil || len(got.ReportSchedules) != 0 {
+		t.Fatalf("bob sees alice's report: %v %v", got, err)
+	}
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}, Surface: "web"}
+	if _, err := srv.DeleteSchedule(ctx, &wb.DeleteScheduleRequest{ScheduleId: rs.ScheduleId}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := srv.ListReportSchedules(ctx, &wb.ListReportSchedulesRequest{}); err != nil || len(got.ReportSchedules) != 0 {
+		t.Fatalf("report kept after its schedule was deleted: %v %v", got, err)
 	}
 }

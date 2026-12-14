@@ -32,6 +32,9 @@ func lessonOut(l store.Lesson) *wb.Lesson {
 		SourceSessionId: l.SourceSessionID, SourceEventId: l.SourceEventID, CorrectedBy: l.CorrectedBy, AuthorId: l.AuthorID,
 		ActivatedBy: l.ActivatedBy, RetiredReason: l.RetiredReason, MergedIntoId: l.MergedInto, ExportedFromId: l.ExportedFrom,
 		RecurrenceCount: int32(l.RecurrenceCount), PromotionRef: l.PromotionRef, CreatedAt: tsp(l.CreatedAt), UpdatedAt: tsp(l.UpdatedAt)}
+	if l.Convention() && l.Status == store.LessonActive {
+		out.ConventionAt, out.ConventionBy = tsp(l.ConventionAt), l.ConventionBy
+	}
 	for _, c := range l.Conflicts {
 		out.Conflicts = append(out.Conflicts, &wb.LessonConflict{LessonId: c.LessonID, Reason: c.Reason})
 	}
@@ -196,4 +199,48 @@ func (s *Server) ListPromotionCandidates(ctx context.Context, req *wb.ListPromot
 		return nil, lessonStatus(err)
 	}
 	return &wb.ListPromotionCandidatesResponse{Lessons: lessonsOut(list), Threshold: int32(s.Lessons.PromoteThreshold()), Page: nextPage(pg, len(list))}, nil
+}
+
+func conventionOut(c lesson.Convention) *wb.Convention {
+	out := &wb.Convention{Lesson: lessonOut(c.Lesson), AppliedMergeRequestCount: int32(c.AppliedMergeRequests)}
+	if c.Source != nil {
+		out.SourceWorkItemId, out.SourceTitle = c.Source.ID, c.Source.Title
+	}
+	if mr := c.SourceMergeRequest; mr != nil {
+		out.SourceMergeRequest, out.SourceMergeRequestUrl = mr.Reference, mr.URL
+	}
+	return out
+}
+
+// ListCrewConventions implements LessonService.
+func (s *Server) ListCrewConventions(ctx context.Context, req *wb.ListCrewConventionsRequest) (*wb.ListCrewConventionsResponse, error) {
+	a, err := s.lessonActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cc, err := s.Lessons.CrewConventions(ctx, a, req.GetCrewId())
+	if err != nil {
+		return nil, lessonStatus(err)
+	}
+	out := &wb.ListCrewConventionsResponse{SkillName: cc.Skill.Name, LibraryEntryId: cc.Skill.EntryID}
+	for _, c := range cc.Active {
+		out.Active = append(out.Active, conventionOut(c))
+	}
+	for _, c := range cc.Suggested {
+		out.Suggested = append(out.Suggested, conventionOut(c))
+	}
+	return out, nil
+}
+
+// PromoteLessonToConventions implements LessonService.
+func (s *Server) PromoteLessonToConventions(ctx context.Context, req *wb.PromoteLessonToConventionsRequest) (*wb.PromoteLessonToConventionsResponse, error) {
+	a, err := s.lessonActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	l, promoted, err := s.Lessons.PromoteToConventions(ctx, a, req.GetId())
+	if err != nil {
+		return nil, lessonStatus(err)
+	}
+	return &wb.PromoteLessonToConventionsResponse{Lesson: lessonOut(l), Promoted: promoted}, nil
 }

@@ -335,12 +335,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		// key, each under its own prefixed ID.
 		server.Secrets = integrations.Sealer
 	}
-	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
+	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder, Reports: db, ReportAgent: cfg.Work.ReportAgent}
 	// Personal tokens and CI keys (P5.14): checked on every request, and
 	// accepted on /mcp only.
 	tokens := &accesstoken.Service{Store: db, Audit: recorder, IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 	authn.Tokens, server.Tokens = tokens, tokens
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
+		Reports:    server.Schedules,
 		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
@@ -350,6 +351,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.Library, tools.Library = lib, lib
 		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
 		consolidator.Library = library.LessonSkills{Library: lib}
+		// Crew conventions (P5.15) are drafted into the Library as a skill.
+		lessons.Conventions = library.LessonSkills{Library: lib}
 		// The bot library (P1.26): crews share bots through the Library,
 		// and a newly published version reaches the bots that follow it.
 		server.BotLibrary = &botlib.Service{Store: db, Bots: bots, Library: lib, Crews: crews, Audit: recorder,

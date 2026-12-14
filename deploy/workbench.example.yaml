@@ -125,6 +125,10 @@ work:
     builder: workbench/builder
     tester: workbench/tester
     reviewer: workbench/reviewer
+  # The agent that runs scheduled reports ("Send every Monday"). Left out,
+  # it is workbench-analyst in the namespace of the agent a report was
+  # scheduled from.
+  # reportAgent: workbench/workbench-analyst
   maxAttempts: 3
   sweepInterval: 30s
 # Work ingestion (ADR 0009): tickets, CI events, alerts and Teams mentions
