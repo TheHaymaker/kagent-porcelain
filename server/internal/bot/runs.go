@@ -215,17 +215,17 @@ func (s *Service) StartWork(ctx context.Context, r ingest.StartRequest) (ingest.
 }
 
 // Agent implements ledger.Bots: the agent a bot runs as, for a task
-// assigned to it. A goal for a crew names the crew's bot by name; a bot may
-// also be named by ID. Only an active bot takes tasks.
+// assigned to it. Only a crew's goal uses bots, and only its own crew's
+// (H14, M31): crews are a security boundary. The goal names the bot by name
+// or ID. Only an active bot takes tasks.
 func (s *Service) Agent(ctx context.Context, crewID, ref string) (string, error) {
-	var b store.Bot
-	var err error
-	if crewID != "" {
-		b, err = s.Store.FindBot(ctx, crewID, ref)
+	if crewID == "" {
+		return "", fmt.Errorf("%w: only a crew's goal can use bots, and this goal has no crew", ErrPermission)
 	}
-	if crewID == "" || errors.Is(err, store.ErrNotFound) {
+	b, err := s.Store.FindBot(ctx, crewID, ref)
+	if errors.Is(err, store.ErrNotFound) {
 		b, err = s.Store.GetBot(ctx, ref)
-		if err == nil && crewID != "" && b.CrewID != crewID {
+		if err == nil && b.CrewID != crewID {
 			err = fmt.Errorf("%w: bot %s is not in crew %s", ErrPermission, ref, crewID)
 		}
 	}
@@ -235,16 +235,14 @@ func (s *Service) Agent(ctx context.Context, crewID, ref string) (string, error)
 	if b.Status != store.BotActive {
 		return "", fmt.Errorf("%w: %s is %s", ErrNotActive, b.Name, b.Status)
 	}
-	// A bot at its own cap takes no more tasks (P0.13); the conductor
-	// leaves the task ready with the reason. The crew's budget is the
-	// conductor's own check.
-	if s.Budget != nil {
-		if err := s.Budget.AllowBot(ctx, b.ID); err != nil {
-			if errors.Is(err, usage.ErrBudgetSpent) {
-				return "", fmt.Errorf("%s: %w", b.Name, err)
-			}
-			return "", fmt.Errorf("check %s's cap: %w", b.Name, err)
+	// The bot's crew pays for its run, so its budget is checked here as
+	// well as the goal's, then the bot's own cap (P0.6, P0.13). A refusal
+	// leaves the task ready with the reason.
+	if err := s.budgetFor(ctx, b); err != nil {
+		if errors.Is(err, usage.ErrBudgetSpent) {
+			return "", fmt.Errorf("%s: %w", b.Name, err)
 		}
+		return "", fmt.Errorf("check %s's budget: %w", b.Name, err)
 	}
 	return b.AgentRef, nil
 }

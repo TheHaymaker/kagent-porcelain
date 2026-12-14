@@ -59,10 +59,17 @@ func TestCrewGoalsAndWork(t *testing.T) {
 	if task := created.Tasks[0]; task.Status != wb.TaskStatus_TASK_STATUS_RUNNING || task.SessionId == "" {
 		t.Fatalf("the crew's bot takes its task: %+v", task)
 	}
+	// A personal goal cannot use the crew's bot or its agent (H14, M31).
+	for _, task := range []*wb.TaskSpec{{Title: "Fix", AssigneeKind: wb.AssigneeKind_ASSIGNEE_KIND_BOT, Assignee: b.ID},
+		{Title: "Fix", Assignee: "crew-payments/fixer"}} {
+		if _, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "Mine", Tasks: []*wb.TaskSpec{task}}); code(err) != codes.PermissionDenied {
+			t.Fatalf("a personal goal assigning %s: %v", task.GetAssignee(), err)
+		}
+	}
 	// A task can be one of the goal's deliverables (P2.3); the API carries it both ways.
 	withChange, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "Add a field", Tasks: []*wb.TaskSpec{
-		{Key: "mr", Title: "Open the merge request", Assignee: "crew-payments/fixer", Deliverable: wb.DeliverableKind_DELIVERABLE_KIND_CHANGE},
-		{Key: "notes", Title: "Write it up", Assignee: "crew-payments/fixer"}}})
+		{Key: "mr", Title: "Open the merge request", Assignee: "workbench/builder", Deliverable: wb.DeliverableKind_DELIVERABLE_KIND_CHANGE},
+		{Key: "notes", Title: "Write it up", Assignee: "workbench/builder"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
