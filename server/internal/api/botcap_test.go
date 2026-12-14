@@ -50,7 +50,8 @@ func TestBotCapIsSetByCrewMaintainers(t *testing.T) {
 
 	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
 	l, err := srv.ListLimits(ctx, &wb.ListLimitsRequest{})
-	if err != nil || len(l.Limits) != 1 || l.Limits[0].Subject != wb.LimitSubject_LIMIT_SUBJECT_BOT || l.Limits[0].MonthlyCents != 50 || l.Limits[0].SpentCentsMtd != 30 {
+	if err != nil || len(l.Limits) != 1 || l.Limits[0].Subject != wb.LimitSubject_LIMIT_SUBJECT_BOT || l.Limits[0].MonthlyCents != 50 || l.Limits[0].SpentCentsMtd != 30 ||
+		l.Limits[0].SubjectName != "implementer" {
 		t.Fatalf("a member sees the bot's cap and spend: %v %+v", err, l.GetLimits())
 	}
 	*as = identity.Caller{ID: "mallory", Groups: []string{"requesters"}}

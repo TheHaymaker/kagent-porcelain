@@ -70,7 +70,7 @@ func TestCrewOverAPI(t *testing.T) {
 		t.Fatalf("%v %+v", err, got)
 	}
 	limits, _ := srv.ListLimits(ctx, &wb.ListLimitsRequest{})
-	if len(limits.GetLimits()) != 1 || limits.Limits[0].Subject != wb.LimitSubject_LIMIT_SUBJECT_CREW {
+	if len(limits.GetLimits()) != 1 || limits.Limits[0].Subject != wb.LimitSubject_LIMIT_SUBJECT_CREW || limits.Limits[0].SubjectName != "Payments" {
 		t.Fatalf("members see their crew's budget: %+v", limits)
 	}
 

@@ -18,7 +18,7 @@ import { WorkItemSchema } from "@/gen/workbench/v1/ingest_pb";
 import { IntegrationKind } from "@/gen/workbench/v1/integrations_pb";
 import { AuditService } from "@/gen/workbench/v1/audit_pb";
 import { NotificationService, NotificationKind } from "@/gen/workbench/v1/notifications_pb";
-import { BotSpendSchema, LimitSchema, LimitSubject, UsageGroupBy, UsageService } from "@/gen/workbench/v1/usage_pb";
+import { BotSpendSchema, LimitSchema, LimitSubject, UsageGroupBy, UsageService, type Limit } from "@/gen/workbench/v1/usage_pb";
 import { BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { ComponentService } from "@/gen/workbench/v1/components_pb";
@@ -739,7 +739,15 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         return { lines, totalCostCents: lines.reduce((s, l) => s + l.costCents, 0n) };
       },
       async listLimits() {
-        return { limits: world.limits };
+        // Names as the server gives them: a crew's or bot's name, not its ID.
+        const crews = crewState(world).crews;
+        const name = (l: Limit) =>
+          l.subject === LimitSubject.CREW || l.subject === LimitSubject.MAKER
+            ? (crews.get(l.subjectId)?.name ?? "")
+            : l.subject === LimitSubject.BOT
+              ? (world.ops.bots.find((b) => b.id === l.subjectId)?.name ?? "")
+              : l.subjectName;
+        return { limits: world.limits.map((l) => ({ ...l, subjectName: name(l) })) };
       },
       async setLimit(request) {
         const l = request.limit;
