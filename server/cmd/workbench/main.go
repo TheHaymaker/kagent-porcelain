@@ -397,7 +397,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		}
 		approvals.Appliers[policy.WorkflowPublish] = flows
 		conductor.Reported = flows.Reported
-		server.Workflows = flows
+		server.Workflows, tools.Workflows = flows, flows
 		if ingestion != nil && botRunners != nil {
 			// Work a rule sends to a published workflow starts a run of it;
 			// everything else still starts the bot.
