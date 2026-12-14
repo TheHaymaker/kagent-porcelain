@@ -64,6 +64,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/workflow"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 	wbmigrations "github.com/thehaymaker/kagent-porcelain/server/migrations"
 )
@@ -347,6 +348,30 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 		lib.Published = append(lib.Published, server.BotLibrary.Follow)
 	}
+	// Crew workflows (P6.2): a published workflow is a routing rule, tool
+	// grants and a goal template, and each of its runs is a goal.
+	var flows *workflow.Service
+	if lib != nil {
+		flows = &workflow.Service{Store: db, Checker: lib, Approvals: approvals, Bots: bots, Goals: conductor, Audit: recorder, Log: log,
+			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) },
+			Role: func(ctx context.Context, personID string, groups []string, crewID string) (string, error) {
+				r, err := crews.RoleOf(ctx, personID, groups, crewID)
+				return string(r), err
+			}}
+		if integrations != nil {
+			// The routing rule is proposed in the crew's linked repository.
+			flows.Routing = integrations
+		}
+		approvals.Appliers[policy.WorkflowPublish] = flows
+		conductor.Reported = flows.Reported
+		server.Workflows = flows
+		if ingestion != nil && botRunners != nil {
+			// Work a rule sends to a published workflow starts a run of it;
+			// everything else still starts the bot.
+			flows.Next = ingestion.consumer.Starter
+			ingestion.consumer.Starter = flows
+		}
+	}
 
 	var hookExtras []route
 	hookHandler := &hooks.Handler{Approvals: approvals, Meter: meter, Work: conductor, PushIssuer: cfg.Hooks.PushIssuer, PushURL: cfg.Hooks.CallbackURL,
@@ -469,6 +494,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 					if err := m.Add(w); err != nil {
 						return err
 					}
+				}
+			}
+			if flows != nil {
+				if err := m.Add(&workflow.Scheduler{Service: flows, Log: log}); err != nil {
+					return err
 				}
 			}
 			if lib != nil {
