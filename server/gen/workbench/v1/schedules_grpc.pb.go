@@ -19,9 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ScheduleService_CreateSchedule_FullMethodName = "/workbench.v1.ScheduleService/CreateSchedule"
-	ScheduleService_UpdateSchedule_FullMethodName = "/workbench.v1.ScheduleService/UpdateSchedule"
-	ScheduleService_DeleteSchedule_FullMethodName = "/workbench.v1.ScheduleService/DeleteSchedule"
+	ScheduleService_CreateSchedule_FullMethodName      = "/workbench.v1.ScheduleService/CreateSchedule"
+	ScheduleService_UpdateSchedule_FullMethodName      = "/workbench.v1.ScheduleService/UpdateSchedule"
+	ScheduleService_DeleteSchedule_FullMethodName      = "/workbench.v1.ScheduleService/DeleteSchedule"
+	ScheduleService_ListReportSchedules_FullMethodName = "/workbench.v1.ScheduleService/ListReportSchedules"
 )
 
 // ScheduleServiceClient is the client API for ScheduleService service.
@@ -40,6 +41,11 @@ type ScheduleServiceClient interface {
 	// are updates of "paused".
 	UpdateSchedule(ctx context.Context, in *UpdateScheduleRequest, opts ...grpc.CallOption) (*UpdateScheduleResponse, error)
 	DeleteSchedule(ctx context.Context, in *DeleteScheduleRequest, opts ...grpc.CallOption) (*DeleteScheduleResponse, error)
+	// ListReportSchedules lists the caller's scheduled reports (P3.2): saved
+	// read-only queries sent on a schedule. A report is put on a schedule
+	// from chat (the Analyst's report_schedule tool); its run is an ordinary
+	// schedule, paused, changed and deleted with the calls above.
+	ListReportSchedules(ctx context.Context, in *ListReportSchedulesRequest, opts ...grpc.CallOption) (*ListReportSchedulesResponse, error)
 }
 
 type scheduleServiceClient struct {
@@ -80,6 +86,16 @@ func (c *scheduleServiceClient) DeleteSchedule(ctx context.Context, in *DeleteSc
 	return out, nil
 }
 
+func (c *scheduleServiceClient) ListReportSchedules(ctx context.Context, in *ListReportSchedulesRequest, opts ...grpc.CallOption) (*ListReportSchedulesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReportSchedulesResponse)
+	err := c.cc.Invoke(ctx, ScheduleService_ListReportSchedules_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ScheduleServiceServer is the server API for ScheduleService service.
 // All implementations must embed UnimplementedScheduleServiceServer
 // for forward compatibility.
@@ -96,6 +112,11 @@ type ScheduleServiceServer interface {
 	// are updates of "paused".
 	UpdateSchedule(context.Context, *UpdateScheduleRequest) (*UpdateScheduleResponse, error)
 	DeleteSchedule(context.Context, *DeleteScheduleRequest) (*DeleteScheduleResponse, error)
+	// ListReportSchedules lists the caller's scheduled reports (P3.2): saved
+	// read-only queries sent on a schedule. A report is put on a schedule
+	// from chat (the Analyst's report_schedule tool); its run is an ordinary
+	// schedule, paused, changed and deleted with the calls above.
+	ListReportSchedules(context.Context, *ListReportSchedulesRequest) (*ListReportSchedulesResponse, error)
 	mustEmbedUnimplementedScheduleServiceServer()
 }
 
@@ -114,6 +135,9 @@ func (UnimplementedScheduleServiceServer) UpdateSchedule(context.Context, *Updat
 }
 func (UnimplementedScheduleServiceServer) DeleteSchedule(context.Context, *DeleteScheduleRequest) (*DeleteScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSchedule not implemented")
+}
+func (UnimplementedScheduleServiceServer) ListReportSchedules(context.Context, *ListReportSchedulesRequest) (*ListReportSchedulesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListReportSchedules not implemented")
 }
 func (UnimplementedScheduleServiceServer) mustEmbedUnimplementedScheduleServiceServer() {}
 func (UnimplementedScheduleServiceServer) testEmbeddedByValue()                         {}
@@ -190,6 +214,24 @@ func _ScheduleService_DeleteSchedule_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ScheduleService_ListReportSchedules_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReportSchedulesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ScheduleServiceServer).ListReportSchedules(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ScheduleService_ListReportSchedules_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ScheduleServiceServer).ListReportSchedules(ctx, req.(*ListReportSchedulesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // ScheduleService_ServiceDesc is the grpc.ServiceDesc for ScheduleService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -208,6 +250,10 @@ var ScheduleService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteSchedule",
 			Handler:    _ScheduleService_DeleteSchedule_Handler,
+		},
+		{
+			MethodName: "ListReportSchedules",
+			Handler:    _ScheduleService_ListReportSchedules_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

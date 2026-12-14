@@ -334,12 +334,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		// key, each under its own prefixed ID.
 		server.Secrets = integrations.Sealer
 	}
-	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
+	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder, Reports: db, ReportAgent: cfg.Work.ReportAgent}
 	// Personal tokens and CI keys (P5.14): checked on every request, and
 	// accepted on /mcp only.
 	tokens := &accesstoken.Service{Store: db, Audit: recorder, IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 	authn.Tokens, server.Tokens = tokens, tokens
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
+		Reports:    server.Schedules,
 		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
