@@ -60,6 +60,7 @@ func (t *Tools) registerPerson(s *mcp.Server) {
 		Description: "Say who Workbench takes you for on this connection: the person, their crews, and, when you connect with a personal " +
 			"token or CI key, its scope, crew and expiry. Use it to check a client is set up.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: new(false)}}, t.whoAmI)
+	t.registerPersonWork(s)
 	// Added last, so it runs before every other middleware on the server
 	// (the SDK wraps what is already there) and before any tool.
 	s.AddReceivingMiddleware(t.gate)
@@ -121,7 +122,7 @@ func refused(msg string) *mcp.CallToolResult {
 // personSurface is where a person's /mcp call came from: wb, or any other
 // MCP client.
 func personSurface(c identity.Caller) string {
-	if c.Surface == identity.SurfaceCLI {
+	if identity.IsCLISurface(c.Surface) {
 		return identity.SurfaceCLI
 	}
 	return identity.SurfaceMCP

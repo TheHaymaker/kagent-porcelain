@@ -159,7 +159,7 @@ func TestTokenScopeLimitsTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := toolNames(t, cs); !slices.Equal(got, []string{ToolWhoAmI}) {
+	if got := toolNames(t, cs); !slices.Equal(got, []string{ToolListWorkItems, ToolWhoAmI}) {
 		t.Fatalf("a read token sees only what it may call: %v", got)
 	}
 	out, isErr := call(t, cs, ToolWhoAmI, nil)
@@ -190,7 +190,7 @@ func TestTokenScopeLimitsTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := toolNames(t, cs); !slices.Equal(got, []string{"test_run", ToolWhoAmI}) {
+	if got := toolNames(t, cs); !slices.Equal(got, []string{ToolListWorkItems, "test_run", ToolWhoAmI}) {
 		t.Fatalf("%v", got)
 	}
 	if out, isErr := call(t, cs, "test_run", nil); isErr {

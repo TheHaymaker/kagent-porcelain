@@ -263,6 +263,10 @@ const (
 	SurfaceCLI = "wb"
 )
 
+// IsCLISurface reports whether a surface label means the wb command line:
+// "wb", or "cli" as wb's own header has always said.
+func IsCLISurface(surface string) bool { return surface == SurfaceCLI || surface == "cli" }
+
 // verifyAccessToken identifies the person an access token acts as. The
 // principal is that person, with what their last company sign-in reported,
 // and carries the token's grant; Workbench's own services refuse such a
@@ -283,7 +287,7 @@ func (a *Authenticator) verifyAccessToken(ctx context.Context, raw, surfaceHeade
 		return auth.Principal{}, fmt.Errorf("the token's person: %w", err)
 	}
 	surface := SurfaceMCP
-	if surfaceHeader == SurfaceCLI {
+	if IsCLISurface(surfaceHeader) {
 		surface = SurfaceCLI
 	}
 	return auth.Principal{ID: personID, Claims: map[string]any{
