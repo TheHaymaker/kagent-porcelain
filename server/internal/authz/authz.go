@@ -103,7 +103,9 @@ var namespaced = map[string]bool{"Agent": true, "Session": true, "ScheduledRun":
 
 // Check decides one action.
 func (a *Authorizer) Check(_ context.Context, p auth.Principal, verb auth.Verb, r auth.Resource) error {
-	if p.ID == "" {
+	// An access token (P5.14) reaches only Workbench's person-facing tools
+	// on /mcp, never kagent's own resources.
+	if p.ID == "" || identity.HasToken(p) {
 		return deny(verb, r)
 	}
 	groups := identity.FromPrincipal(p).Groups
@@ -126,7 +128,7 @@ func (a *Authorizer) Check(_ context.Context, p auth.Principal, verb auth.Verb, 
 // Scope narrows a listing.
 func (a *Authorizer) Scope(_ context.Context, p auth.Principal, verb auth.Verb, resourceType string) (authorization.AuthorizationScope, error) {
 	none := authorization.AuthorizationScope{Kind: authorization.ScopeNone}
-	if p.ID == "" {
+	if p.ID == "" || identity.HasToken(p) {
 		return none, nil
 	}
 	roles := a.Roles(identity.FromPrincipal(p).Groups)

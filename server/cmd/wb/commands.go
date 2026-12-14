@@ -276,6 +276,7 @@ func (a *app) auditList(ctx context.Context, args []string) error {
 	appID := fs.String("app", "", "app ID")
 	actor := fs.String("actor", "", "actor principal ID")
 	typ := fs.String("type", "", "event type prefix, e.g. approval.")
+	surface := fs.String("surface", "", "where acts came from: web, mobile, teams, mcp, wb, webhook, schedule, handoff or system; several with commas")
 	since := fs.String("since", "", "a duration back (24h, 7d) or an RFC 3339 time")
 	until := fs.String("until", "", "a duration back or an RFC 3339 time")
 	limit := fs.Int("limit", 50, "most events to list")
@@ -291,13 +292,19 @@ func (a *app) auditList(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	var surfaces []string
+	for _, sf := range strings.Split(*surface, ",") {
+		if sf = strings.TrimSpace(sf); sf != "" {
+			surfaces = append(surfaces, sf)
+		}
+	}
 	c, err := a.dial(ctx)
 	if err != nil {
 		return err
 	}
 	defer c.close()
 	resp, err := workbenchv1.NewAuditServiceClient(c).ListAuditEvents(ctx, &workbenchv1.ListAuditEventsRequest{
-		SessionId: *session, AppId: *appID, ActorId: *actor, TypePrefix: *typ, Since: s, Until: u,
+		SessionId: *session, AppId: *appID, ActorId: *actor, TypePrefix: *typ, Since: s, Until: u, Surfaces: surfaces,
 		Page: &workbenchv1.PageRequest{PageSize: int32(*limit)}})
 	if err != nil {
 		return err

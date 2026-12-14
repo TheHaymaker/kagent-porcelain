@@ -38,6 +38,7 @@ spec:
           - workbench_show
           - work_plan
           - work_board
+          - library_offers
           # The requester's Inbox from chat (P2.11): these act as the
           # requester and are refused unless they could do the same in the
           # web app. The server makes the first start in a conversation, and
@@ -66,6 +67,9 @@ spec:
           Reviews one of the person's apps (its words, forms, flow, and its
           styles in the code) and says what would make it clearer. Use when
           they ask how their app looks or reads, or want it to look different.
+          Also designs reports: offers two or three ways to lay out and word
+          a table or chart, and checks a built one reads plainly. Use when
+          they ask how a report should look or to make one easier to read.
         templateRef: {name: workbench-designer}
 ---
 apiVersion: api.kagent.dev/v1alpha3
