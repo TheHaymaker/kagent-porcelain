@@ -126,6 +126,23 @@ describe("the Made screen (P2.12)", () => {
     expect(within(table).queryByRole("button", { name: /Show a preview/ })).toBeNull();
   });
 
+  it("opens the conversation's preview panel on the page from a row's Preview, and the test version itself without a preview proxy", async () => {
+    useMockWorld({ previewOrigin: "https://preview.example.com" });
+    const page = renderMockPage(<AppsPage />, "/made", "/made");
+    const table = await screen.findByRole("table", { name: "Made" });
+    await userEvent.click(within(table).getByRole("button", { name: "Preview lunch-poll" }));
+    const panel = await screen.findByRole("dialog", { name: "Preview · lunch-poll" });
+    await waitFor(() => expect(panel.querySelector("iframe")?.getAttribute("src")).toMatch(/^https:\/\/preview\.example\.com\/_workbench\/preview\/open\?t=/));
+    // The shared host shows one app: the row's thumbnail is this app's too.
+    expect(within(table).queryByRole("button", { name: "Show a preview of lunch-poll" })).toBeNull();
+    page.unmount();
+
+    useMockWorld();
+    renderMockPage(<AppsPage />, "/made", "/made");
+    const row = within(await screen.findByRole("table", { name: "Made" })).getByRole("link", { name: "lunch-poll" }).closest("tr")!;
+    expect(within(row).getByRole("link", { name: /Preview/ })).toHaveAttribute("href", "https://lunch-poll-preview.run.example.com/");
+  });
+
   it("sends Change something to the app's page when the conversation that built it is gone", async () => {
     const world = useMockWorld();
     const kept = world.addSession("kept");

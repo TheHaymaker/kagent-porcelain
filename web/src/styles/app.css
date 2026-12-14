@@ -1186,6 +1186,13 @@ dd .inbox-mr { margin: 0; }
 .made-table th[scope="row"] { font-weight: 400; }
 .made-name a { display: block; font-weight: 600; }
 .made-name .small, .made-reason { display: block; margin-top: 2px; }
+/* Preview on Made opens the conversation's preview panel as a drawer: wide enough for an app. */
+.dialog-drawer:has(.preview) { width: min(760px, 100vw); }
+.link-button {
+  border: 0; padding: 0; background: none; font: inherit; font-size: var(--text-sm); color: var(--accent-text);
+  cursor: pointer; text-decoration: underline;
+}
+.link-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .made-thumb { width: 176px; }
 .made-thumb-note { margin: 0; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border); }
 /* A live thumbnail of a test version: a 1280x800 page scaled down. */
