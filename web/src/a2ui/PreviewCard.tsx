@@ -3,6 +3,11 @@
  * production site, with a link to open it. The address, version and when it
  * changed come from the AppService by appId; the agent only names the app, so
  * it cannot point the thumbnail at another site.
+ *
+ * A test version sits behind a sign-in that refuses to be framed, so where
+ * this Workbench has a preview proxy the thumbnail is drawn through it, like
+ * the preview panel. Without one (and for production) the site's own address
+ * is framed, which works for sites that allow it.
  */
 import { Link as RouterLink } from "react-router";
 import { ExternalLink } from "lucide-react";
@@ -11,6 +16,7 @@ import { useRpc } from "@/api/useRpc";
 import { EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
+import { usePreviewLink } from "@/preview/usePreviewLink";
 import { ErrorBanner, Skeleton } from "@/ui/States";
 import "./preview.css";
 
@@ -22,6 +28,9 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
   const want = environment === "production" ? EnvironmentName.PRODUCTION : EnvironmentName.PREVIEW;
   const env = app?.environments.find((e) => e.name === want);
   const url = safeHttpsUrl(env?.url);
+  const link = usePreviewLink(environment === "preview" ? app : undefined);
+  const proxied = environment === "preview" && link.target.kind === "framed";
+  const frameUrl = proxied ? link.url : url;
   const name = app?.name || title || appId;
   const where = environment === "production" ? "Production" : "Preview";
 
@@ -37,9 +46,10 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
   return (
     <div className="a2-preview">
       <div className="a2-preview-frame">
-        {url ? (
+        {url && frameUrl ? (
           <iframe
-            src={url}
+            key={frameUrl}
+            src={frameUrl}
             title={`${where} of ${name}`}
             sandbox="allow-scripts allow-same-origin"
             referrerPolicy="no-referrer"
@@ -47,6 +57,10 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
             tabIndex={-1}
             aria-hidden
           />
+        ) : url && proxied ? (
+          <p className="a2-preview-empty muted small" role={link.error ? undefined : "status"}>
+            {link.error ? "The preview can't be drawn here. Open it instead." : "Opening the preview…"}
+          </p>
         ) : (
           <p className="a2-preview-empty muted small">
             {environment === "production" ? "Not live yet." : "No preview yet. It shows here once the app is deployed."}

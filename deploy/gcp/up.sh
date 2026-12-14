@@ -377,6 +377,17 @@ phase_workbench() {
 
   say "Workbench configuration"
   load_exposure
+  if [[ -n $(preview_host) ]]; then
+    # The preview proxy fetches test versions as the server's own Google
+    # identity, so that identity must pass IAP in front of them, like the
+    # people app_access lets through. One project-level binding covers
+    # every test version, present and future.
+    retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$SERVER_GSA" \
+      --role roles/iap.httpsResourceAccessor --condition None --format none
+    echo "  live preview: https://$(preview_host) (the server passes IAP as $SERVER_GSA)"
+  else
+    echo "  live preview: off (it needs expose and platform); test versions open in a new tab"
+  fi
   # Check the access lists here: a bad entry inside the generated values
   # below would otherwise only be reported, not stop the run.
   access_list "${WORKBENCH_ADMINS:-}" >/dev/null
@@ -1020,8 +1031,23 @@ platform_secrets() {
   kubectl -n "$NAMESPACE" create secret generic workbench-ingest --dry-run=client -o yaml "${args[@]}" | kubectl apply -f -
 }
 
+# preview_host is the preview proxy's own host (requirement 32), or nothing
+# when it is off. It needs the public host (expose) and the server's Google
+# identity (platform), which passes IAP in front of the test versions.
+# sslip.io answers for any name ending in the address, so "preview." in
+# front of Workbench's host reaches the same load balancer and needs no DNS
+# of its own; it is still a different origin, which is what framing needs.
+# A Google-managed certificate cannot be a wildcard, so every app shares
+# this one host (a browser shows one app's preview at a time); a host per
+# app needs a domain with wildcard DNS and a wildcard certificate.
+preview_host() {
+  [[ -n ${EXPOSED:-} && -n ${PLATFORM:-} && -n ${EXPOSE_HOST:-} ]] || return 0
+  printf 'preview.%s' "$EXPOSE_HOST"
+}
+
 # chart_platform_values are the Workbench chart's values for the newer parts.
 chart_platform_values() {
+  [[ -z $(preview_host) ]] || printf 'preview: {enabled: true, host: %s}\n' "$(preview_host)"
   if [[ -n $PLATFORM ]]; then
     cat <<W
 ingest:
@@ -1050,6 +1076,16 @@ W
 # platform_config is the Workbench configuration for what platform and
 # gateway made, under config.
 platform_config() {
+  if [[ -n $(preview_host) ]]; then
+    cat <<W
+  # The preview proxy (requirement 32): test versions framed in the app,
+  # from an origin and a listener of their own. Workbench (publicUrl) is
+  # the only site that may frame them.
+  preview:
+    bindAddress: ":8092"
+    origin: https://$(preview_host)
+W
+  fi
   if [[ -n $PLATFORM ]]; then
     cat <<W
   # Crews (ADR 0007): crew-<slug> namespaces, service accounts, keys.
@@ -2096,6 +2132,10 @@ print(json.dumps({"authorizedDomains": d}))' "$STATE/idp.json" "$host" "${PROJEC
   echo "  load balancer up at $addr"
   echo "  certificate: $(kubectl -n "$NAMESPACE" get managedcertificate workbench-web -o jsonpath='{.status.certificateStatus}' 2>/dev/null || echo unknown)"
   echo "  (a new Google-managed certificate takes 15-60 minutes to become Active)"
+  if [[ -n $(preview_host) ]]; then
+    echo "  preview certificate: $(kubectl -n "$NAMESPACE" get managedcertificate workbench-preview -o jsonpath='{.status.certificateStatus}' 2>/dev/null || echo unknown)"
+    echo "  (until it is Active, the preview pane shows a certificate error; Workbench itself is unaffected)"
+  fi
   echo
   echo "Workbench: https://$host"
   if [[ -z $google_ready ]]; then

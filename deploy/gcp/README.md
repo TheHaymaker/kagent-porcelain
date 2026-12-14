@@ -117,6 +117,14 @@ session opened (`BROWSER_IAP_ID_TOKEN=true`). The audience defaults to that
 origin; if IAP refuses it on your setup, set `BROWSER_IAP_AUDIENCE` to the
 audience IAP expects (the IAP OAuth client ID).
 
+The preview pane in the app passes IAP the same way, as the server's own
+account (`workbench-server`): `up.sh workbench` gives it
+`roles/iap.httpsResourceAccessor` on the project and serves test versions
+on `https://preview.<Workbench's host>` (its own Google-managed
+certificate, `workbench-preview`, takes 15-60 minutes the first time). It
+is on once both `expose` and `platform` have run. If IAP refuses the
+server's token, set `preview.audience` in the server's configuration.
+
 jira-mcp is deployed by `up.sh tools` when `JIRA_BASE_URL`, `JIRA_USER`,
 `JIRA_TOKEN` (an API token of the bot account) and `JIRA_ALLOWED_PROJECTS`
 are set; otherwise it is skipped and says so.
