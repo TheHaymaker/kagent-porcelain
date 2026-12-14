@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -23,6 +24,12 @@ func (s *Server) ListAuditEvents(ctx context.Context, req *wb.ListAuditEventsReq
 		return nil, err
 	}
 	f := store.AuditFilter{SessionID: req.GetSessionId(), AppID: req.GetAppId(), ActorID: req.GetActorId(), TypePrefix: req.GetTypePrefix()}
+	for _, sf := range req.GetSurfaces() {
+		f.Surfaces = append(f.Surfaces, strings.ToLower(strings.TrimPrefix(strings.TrimSpace(sf), "/")))
+	}
+	if bad := store.UnknownSurface(f.Surfaces); bad != "" {
+		return nil, status.Errorf(codes.InvalidArgument, "no surface %q: use %s", bad, strings.Join(store.Surfaces, ", "))
+	}
 	if req.GetSince() != nil {
 		f.Since = req.GetSince().AsTime()
 	}

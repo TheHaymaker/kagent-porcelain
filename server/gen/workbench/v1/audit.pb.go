@@ -38,7 +38,11 @@ type AuditEvent struct {
 	ApprovalId string           `protobuf:"bytes,9,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
 	Summary    string           `protobuf:"bytes,10,opt,name=summary,proto3" json:"summary,omitempty"`
 	Detail     *structpb.Struct `protobuf:"bytes,11,opt,name=detail,proto3" json:"detail,omitempty"`
-	Surface    string           `protobuf:"bytes,12,opt,name=surface,proto3" json:"surface,omitempty"`
+	// Where the act came from, as one of: web, mobile, teams, mcp, wb (a
+	// person's act shows where they were), webhook, schedule, handoff (a bot's
+	// or Workbench's own act shows what set it off) or system (nothing outside
+	// Workbench did). Events recorded before these names are mapped onto them.
+	Surface string `protobuf:"bytes,12,opt,name=surface,proto3" json:"surface,omitempty"`
 	// This event's link in the tamper-evident chain, hex-encoded SHA-256:
 	// the hash of the event before it, and this event's own hash.
 	PrevHash      string `protobuf:"bytes,13,opt,name=prev_hash,json=prevHash,proto3" json:"prev_hash,omitempty"`
@@ -374,14 +378,17 @@ func (x *VerifyChainResponse) GetReason() string {
 }
 
 type ListAuditEventsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	AppId         string                 `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
-	ActorId       string                 `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	TypePrefix    string                 `protobuf:"bytes,4,opt,name=type_prefix,json=typePrefix,proto3" json:"type_prefix,omitempty"`
-	Since         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=since,proto3" json:"since,omitempty"`
-	Until         *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=until,proto3" json:"until,omitempty"`
-	Page          *PageRequest           `protobuf:"bytes,7,opt,name=page,proto3" json:"page,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	SessionId  string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	AppId      string                 `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
+	ActorId    string                 `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	TypePrefix string                 `protobuf:"bytes,4,opt,name=type_prefix,json=typePrefix,proto3" json:"type_prefix,omitempty"`
+	Since      *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=since,proto3" json:"since,omitempty"`
+	Until      *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=until,proto3" json:"until,omitempty"`
+	Page       *PageRequest           `protobuf:"bytes,7,opt,name=page,proto3" json:"page,omitempty"`
+	// Keep only events from these surfaces (see AuditEvent.surface). Empty
+	// means every surface.
+	Surfaces      []string `protobuf:"bytes,8,rep,name=surfaces,proto3" json:"surfaces,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -461,6 +468,13 @@ func (x *ListAuditEventsRequest) GetUntil() *timestamppb.Timestamp {
 func (x *ListAuditEventsRequest) GetPage() *PageRequest {
 	if x != nil {
 		return x.Page
+	}
+	return nil
+}
+
+func (x *ListAuditEventsRequest) GetSurfaces() []string {
+	if x != nil {
+		return x.Surfaces
 	}
 	return nil
 }
@@ -554,7 +568,7 @@ const file_workbench_v1_audit_proto_rawDesc = "" +
 	"\thead_hash\x18\x04 \x01(\tR\bheadHash\x12\"\n" +
 	"\rbroken_at_seq\x18\x05 \x01(\x03R\vbrokenAtSeq\x12&\n" +
 	"\x0fbroken_event_id\x18\x06 \x01(\tR\rbrokenEventId\x12\x16\n" +
-	"\x06reason\x18\a \x01(\tR\x06reason\"\x9d\x02\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\"\xb9\x02\n" +
 	"\x16ListAuditEventsRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x15\n" +
@@ -564,7 +578,8 @@ const file_workbench_v1_audit_proto_rawDesc = "" +
 	"typePrefix\x120\n" +
 	"\x05since\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x120\n" +
 	"\x05until\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12-\n" +
-	"\x04page\x18\a \x01(\v2\x19.workbench.v1.PageRequestR\x04page\"{\n" +
+	"\x04page\x18\a \x01(\v2\x19.workbench.v1.PageRequestR\x04page\x12\x1a\n" +
+	"\bsurfaces\x18\b \x03(\tR\bsurfaces\"{\n" +
 	"\x17ListAuditEventsResponse\x120\n" +
 	"\x06events\x18\x01 \x03(\v2\x18.workbench.v1.AuditEventR\x06events\x12.\n" +
 	"\x04page\x18\x02 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page2\xc2\x01\n" +
