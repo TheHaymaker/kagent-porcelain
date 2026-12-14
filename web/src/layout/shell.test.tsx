@@ -10,6 +10,7 @@ import { applyPersona } from "@/mock/persona";
 import { useMockWorld } from "@/test/render";
 import { ToastProvider } from "@/ui/Toast";
 import { AppShell } from "./AppShell";
+import { panelPlace } from "./NotificationsBell";
 import { Renamed, renamedPath } from "./Renamed";
 
 function Where() {
@@ -70,6 +71,44 @@ describe("the rail", () => {
     renderShell();
     expect(await screen.findByRole("button", { name: /Notifications/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+  });
+
+  it("opens notifications over the page, not inside the rail, and closes on Escape or a click elsewhere", async () => {
+    applyPersona(useMockWorld(), "platform");
+    renderShell();
+    const bell = await screen.findByRole("button", { name: /Notifications/ });
+    await userEvent.click(bell);
+    const panel = screen.getByRole("region", { name: "Notifications" });
+    // The rail scrolls and would cut the panel to its own width.
+    expect(panel.closest(".sidebar")).toBeNull();
+    expect(panel.parentElement).toBe(document.body);
+    expect(panel).toHaveFocus();
+    expect(bell).toHaveAttribute("aria-expanded", "true");
+
+    // A click inside the panel keeps it open.
+    await userEvent.click(within(panel).getByText("Notifications"));
+    expect(screen.getByRole("region", { name: "Notifications" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "Notifications" })).toBeNull();
+    expect(bell).toHaveFocus();
+
+    await userEvent.click(bell);
+    expect(screen.getByRole("region", { name: "Notifications" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("navigation", { name: "Main" }));
+    expect(screen.queryByRole("region", { name: "Notifications" })).toBeNull();
+  });
+
+  it("places the panel beside the rail at full width, and under the bell on a phone", () => {
+    const rect = (left: number, top: number, width: number, height: number) => new DOMRect(left, top, width, height);
+    // Desktop: the bell sits at the foot of a 248px rail.
+    const beside = panelPlace(rect(16, 740, 32, 32), rect(0, 0, 248, 800), { width: 1280, height: 800 });
+    expect(beside).toEqual({ left: 256, bottom: 28, width: 380, maxHeight: 560 });
+    // A short window: it never runs off the top.
+    expect(panelPlace(rect(16, 340, 32, 32), rect(0, 0, 248, 400), { width: 1280, height: 400 }).maxHeight).toBe(280);
+    // Phone: under the top bar's bell, inside the screen's edges.
+    const below = panelPlace(rect(330, 10, 32, 32), undefined, { width: 375, height: 700 });
+    expect(below).toEqual({ left: 12, top: 50, width: 351, maxHeight: 490 });
   });
 
   it("switches to the dark theme and back, and remembers it", async () => {
