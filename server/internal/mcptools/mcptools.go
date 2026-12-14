@@ -68,12 +68,18 @@ type Tools struct {
 	IsPlatform func(groups []string) bool
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
+	// personTools are the tools people may call, with the scope each needs
+	// (person.go).
+	personTools map[string]PersonTool
 }
 
 // Register adds the tools to kagent's MCP server. It is app.Options.MCPExtensions.
 func (t *Tools) Register(s *mcp.Server) error {
 	if t.callerFrom == nil {
-		t.callerFrom = identity.FromContext
+		// Callers holding an access token are included: gate (person.go)
+		// keeps them to the person-facing tools, and every other tool
+		// asks for an agent runtime.
+		t.callerFrom = identity.AnyFromContext
 	}
 	no, yes := new(false), new(true)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolShow, Title: "Show components to the requester",
@@ -104,6 +110,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerWorkItems(s)
 	t.registerHandoff(s)
 	t.registerReports(s)
+	t.registerPerson(s)
 	return nil
 }
 

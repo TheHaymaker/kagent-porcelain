@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/accesstoken"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
@@ -32,6 +33,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/mcptools"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/readiness"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
@@ -75,6 +77,8 @@ type Server struct {
 	wb.UnimplementedFleetGraphServiceServer
 	wb.UnimplementedEvidenceServiceServer
 	wb.UnimplementedCrewSecretServiceServer
+	wb.UnimplementedEstimateServiceServer
+	wb.UnimplementedAccessServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -133,6 +137,12 @@ type Server struct {
 	// BotLibrary shares bots between crews through the Library (P1.26);
 	// nil leaves its methods unimplemented.
 	BotLibrary *botlib.Service
+	// Tokens issues personal tokens and CI keys (P5.14); nil leaves
+	// AccessService unimplemented.
+	Tokens *accesstoken.Service
+	// PersonTools are the tools on /mcp a person may call, for the CLI and
+	// /mcp screen.
+	PersonTools []mcptools.PersonTool
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
@@ -149,6 +159,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterCrewServiceServer(r, s)
 	wb.RegisterWorkServiceServer(r, s)
 	wb.RegisterWorkItemServiceServer(r, s)
+	wb.RegisterAccessServiceServer(r, s)
 	wb.RegisterLibraryServiceServer(r, s)
 	wb.RegisterLessonServiceServer(r, s)
 	wb.RegisterBotServiceServer(r, s)
@@ -161,6 +172,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterCrewSecretServiceServer(r, s)
 	wb.RegisterSettingsServiceServer(r, s)
 	wb.RegisterEvidenceServiceServer(r, s)
+	wb.RegisterEstimateServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -173,7 +185,7 @@ func MethodPolicies() map[string]auth.AccessMode {
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
 		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc, wb.CrewSecretService_ServiceDesc,
-		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc} {
+		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc, wb.EstimateService_ServiceDesc, wb.AccessService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}
@@ -203,6 +215,9 @@ func (s *Server) caller(ctx context.Context) (identity.Caller, error) {
 	}
 	c, ok := from(ctx)
 	if !ok || c.ID == "" {
+		if any, _ := identity.AnyFromContext(ctx); any.Token != nil {
+			return c, status.Error(codes.PermissionDenied, "personal tokens and CI keys work on /mcp only; sign in for the rest of Workbench")
+		}
 		return c, status.Error(codes.Unauthenticated, "sign in to Workbench")
 	}
 	if c.IsRuntime() {

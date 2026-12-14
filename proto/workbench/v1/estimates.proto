@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// EstimateService says roughly what a goal will cost before it starts
+// (P2.14): a range per deliverable, from what finished deliverables of the
+// same kind cost. It is read-only and computed each time from the work
+// ledger and the usage the model gateway reported; nothing is stored for
+// it. The figures are an estimate, never a quote or a cap: budgets and caps
+// are what stop spend.
+service EstimateService {
+  // A goal's estimate, for anyone who can see the goal.
+  rpc GetGoalEstimate(GetGoalEstimateRequest) returns (GetGoalEstimateResponse);
+}
+
+message GetGoalEstimateRequest {
+  string goal_id = 1;
+}
+
+// DeliverableEstimate is one deliverable's range.
+message DeliverableEstimate {
+  // The deliverable's task.
+  string task_id = 1;
+  string title = 2;
+  // app, report, connector or change.
+  string deliverable = 3;
+  // The range, in cents. Both 0 when past_runs is 0.
+  int64 low_cents = 4;
+  int64 high_cents = 5;
+  // How many finished, metered deliverables of the same kind the range is
+  // drawn from. 0: nothing like it has run yet, so there is no estimate.
+  int32 past_runs = 6;
+  // The models those runs called, as the gateway named them.
+  repeated string models = 7;
+  // The past runs were made by the agent this task is assigned to. False:
+  // none of its runs were found, so the range is from any agent's.
+  bool same_assignee = 8;
+}
+
+message GetGoalEstimateResponse {
+  // In plan order. Empty when the goal names no deliverable.
+  repeated DeliverableEstimate deliverables = 1;
+  // The sum of the deliverables that have an estimate.
+  int64 low_cents = 2;
+  int64 high_cents = 3;
+  // Every deliverable has an estimate, so the total covers the whole goal.
+  bool complete = 4;
+}

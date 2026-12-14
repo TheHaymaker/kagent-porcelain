@@ -8,7 +8,10 @@ import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { VerifyChain } from "./VerifyChain";
 import { fullTime, personName } from "@/lib/format";
+import { SURFACES, surfaceHint, surfaceLabel, type SurfaceId } from "@/audit/surfaces";
+import { Badge } from "@/ui/Badge";
 import { Field, Select } from "@/ui/Field";
+import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { JsonView } from "@/ui/JsonView";
@@ -28,6 +31,7 @@ const RANGES = [
   { value: "30", label: "Last 30 days" },
   { value: "", label: "Any time" },
 ];
+const SURFACE_PILLS: { id: SurfaceId | "all"; label: string }[] = [{ id: "all", label: "All" }, ...SURFACES.map((s) => ({ id: s.id, label: s.label }))];
 
 export function AuditPage() {
   const { me } = useAuth();
@@ -35,6 +39,7 @@ export function AuditPage() {
   const [type, setType] = useState("");
   const [range, setRange] = useState("7");
   const [app, setApp] = useState("");
+  const [surface, setSurface] = useState<SurfaceId | "all">("all");
   const apps = useRpc(async (signal) => (await api.apps.listApps({ mine: true }, { signal })).apps, []);
   const events = useRpc(
     async (signal) =>
@@ -43,13 +48,14 @@ export function AuditPage() {
           {
             typePrefix: type,
             appId: app,
+            surfaces: surface === "all" ? [] : [surface],
             since: range ? timestampFromDate(new Date(Date.now() - Number(range) * 86400_000)) : undefined,
             page: { pageSize: 100 },
           },
           { signal },
         )
       ).events,
-    [type, range, app],
+    [type, range, app, surface],
   );
   return (
     <div className="page">
@@ -94,6 +100,7 @@ export function AuditPage() {
           )}
         </Field>
       </div>
+      <FilterPills label="Surface" options={SURFACE_PILLS} value={surface} onChange={setSurface} />
       <States
         rpc={events}
         loading={<Skeleton shape="rows" count={6} label="Loading activity" />}
@@ -101,7 +108,7 @@ export function AuditPage() {
         isEmpty={(items) => items.length === 0}
         empty={
           <EmptyState icon={<History size={22} />} title="No activity matches">
-            Try a wider time range.
+            {surface === "all" ? "Try a wider time range." : `Nothing came from ${surfaceLabel(surface)} in this range. Try All, or a wider time range.`}
           </EmptyState>
         }
       >
@@ -115,7 +122,6 @@ export function AuditPage() {
                   <p className="muted small">
                     {personName(e.actor)}
                     {e.onBehalfOf && ` for ${personName(e.onBehalfOf)}`} · {fullTime(e.time)}
-                    {e.surface && ` · via ${e.surface === "web" ? "Workbench" : e.surface === "teams" ? "Teams" : e.surface}`}
                   </p>
                   <p className="audit-links small">
                     <code className="audit-type">{e.type}</code>
@@ -128,6 +134,14 @@ export function AuditPage() {
                       <summary className="small">Details</summary>
                       <JsonView value={e.detail} />
                     </details>
+                  )}
+                </div>
+                <div className="audit-surface" title={surfaceHint(e.surface) || undefined}>
+                  {e.surface && (
+                    <>
+                      <span className="sr-only">Surface: </span>
+                      <Badge>{surfaceLabel(e.surface)}</Badge>
+                    </>
                   )}
                 </div>
               </li>

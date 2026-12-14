@@ -274,7 +274,7 @@ spec:
     # starts it without autoStart, which the prompt forbids.
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [workbench_get_requester, workbench_get_app, workbench_show, work_plan, work_board, memory_recall, lesson_propose, bot_request_change, bot_milestone]
+        tools: [workbench_get_requester, workbench_get_app, workbench_show, work_plan, work_board, library_offers, memory_recall, lesson_propose, bot_request_change, bot_milestone]
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
