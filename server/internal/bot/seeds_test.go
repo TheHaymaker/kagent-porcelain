@@ -82,6 +82,7 @@ var seedAutonomy = map[string]string{
 	"analyst":               store.AutonomySuggest,
 	"review-panel":          store.AutonomySuggest,
 	"review-panel-oss":      store.AutonomySuggest,
+	"designer":              store.AutonomySuggest,
 }
 
 // The seeds are valid bot records, and each bot's kagent template binds
@@ -329,6 +330,43 @@ func TestMaintainerOnMakersAppsCannotWrite(t *testing.T) {
 		err := validate(b)
 		if err == nil || !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), tool+" changes code") {
 			t.Errorf("%s at suggest: %v", tool, err)
+		}
+	}
+}
+
+// The Designer (P2.17) comments and never commits: it holds no tool that
+// writes to GitLab but a comment, reads the Verifier's verdict on the board,
+// and hands nothing on.
+func TestDesignerSeedOnlyComments(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(pack, "seeds", "designer.bot.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := ParseDefinition(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Spec.Autonomy != store.AutonomySuggest || d.Spec.Handoff {
+		t.Fatalf("autonomy %q, handoff %v", d.Spec.Autonomy, d.Spec.Handoff)
+	}
+	var tools []string
+	for _, g := range d.Spec.ToolGrants {
+		for _, tool := range g.Tools {
+			tools = append(tools, g.Server+"/"+tool)
+		}
+	}
+	for _, want := range []string{"workbench-api/work_board", "workbench-api/workbench_reply_to_work_item", "gitlab-mcp/gitlab_comment_merge_request"} {
+		if !slices.Contains(tools, want) {
+			t.Errorf("no %s in %v", want, tools)
+		}
+	}
+	for _, tool := range tools {
+		server, name, _ := strings.Cut(tool, "/")
+		if server == "gitlab-mcp" && !strings.HasPrefix(name, "gitlab_get_") && !strings.HasPrefix(name, "gitlab_list_") && name != "gitlab_comment_merge_request" {
+			t.Errorf("the Designer can write with %s", tool)
+		}
+		if server != "gitlab-mcp" && server != "workbench-api" {
+			t.Errorf("the Designer binds %s", tool)
 		}
 	}
 }

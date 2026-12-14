@@ -22,6 +22,7 @@ const (
 	SettingsService_GetCrewSettings_FullMethodName        = "/workbench.v1.SettingsService/GetCrewSettings"
 	SettingsService_SetCrewStartPolicy_FullMethodName     = "/workbench.v1.SettingsService/SetCrewStartPolicy"
 	SettingsService_SetCrewAutonomyCeiling_FullMethodName = "/workbench.v1.SettingsService/SetCrewAutonomyCeiling"
+	SettingsService_SetCrewAllowedModels_FullMethodName   = "/workbench.v1.SettingsService/SetCrewAllowedModels"
 )
 
 // SettingsServiceClient is the client API for SettingsService service.
@@ -45,6 +46,12 @@ type SettingsServiceClient interface {
 	// bots may be set to. Bots above it keep their setting and cannot run
 	// until someone lowers them.
 	SetCrewAutonomyCeiling(ctx context.Context, in *SetCrewAutonomyCeilingRequest, opts ...grpc.CallOption) (*SetCrewAutonomyCeilingResponse, error)
+	// SetCrewAllowedModels narrows the models the crew's bots may run on to
+	// some of the organisation's model list (ADR 0019). A model the list
+	// lacks is refused with INVALID_ARGUMENT. Bots on a model no longer
+	// allowed keep their setting and cannot run until someone changes it.
+	// Maintainers and platform engineers may.
+	SetCrewAllowedModels(ctx context.Context, in *SetCrewAllowedModelsRequest, opts ...grpc.CallOption) (*SetCrewAllowedModelsResponse, error)
 }
 
 type settingsServiceClient struct {
@@ -85,6 +92,16 @@ func (c *settingsServiceClient) SetCrewAutonomyCeiling(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *settingsServiceClient) SetCrewAllowedModels(ctx context.Context, in *SetCrewAllowedModelsRequest, opts ...grpc.CallOption) (*SetCrewAllowedModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetCrewAllowedModelsResponse)
+	err := c.cc.Invoke(ctx, SettingsService_SetCrewAllowedModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SettingsServiceServer is the server API for SettingsService service.
 // All implementations must embed UnimplementedSettingsServiceServer
 // for forward compatibility.
@@ -106,6 +123,12 @@ type SettingsServiceServer interface {
 	// bots may be set to. Bots above it keep their setting and cannot run
 	// until someone lowers them.
 	SetCrewAutonomyCeiling(context.Context, *SetCrewAutonomyCeilingRequest) (*SetCrewAutonomyCeilingResponse, error)
+	// SetCrewAllowedModels narrows the models the crew's bots may run on to
+	// some of the organisation's model list (ADR 0019). A model the list
+	// lacks is refused with INVALID_ARGUMENT. Bots on a model no longer
+	// allowed keep their setting and cannot run until someone changes it.
+	// Maintainers and platform engineers may.
+	SetCrewAllowedModels(context.Context, *SetCrewAllowedModelsRequest) (*SetCrewAllowedModelsResponse, error)
 	mustEmbedUnimplementedSettingsServiceServer()
 }
 
@@ -124,6 +147,9 @@ func (UnimplementedSettingsServiceServer) SetCrewStartPolicy(context.Context, *S
 }
 func (UnimplementedSettingsServiceServer) SetCrewAutonomyCeiling(context.Context, *SetCrewAutonomyCeilingRequest) (*SetCrewAutonomyCeilingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetCrewAutonomyCeiling not implemented")
+}
+func (UnimplementedSettingsServiceServer) SetCrewAllowedModels(context.Context, *SetCrewAllowedModelsRequest) (*SetCrewAllowedModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetCrewAllowedModels not implemented")
 }
 func (UnimplementedSettingsServiceServer) mustEmbedUnimplementedSettingsServiceServer() {}
 func (UnimplementedSettingsServiceServer) testEmbeddedByValue()                         {}
@@ -200,6 +226,24 @@ func _SettingsService_SetCrewAutonomyCeiling_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SettingsService_SetCrewAllowedModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetCrewAllowedModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SettingsServiceServer).SetCrewAllowedModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SettingsService_SetCrewAllowedModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SettingsServiceServer).SetCrewAllowedModels(ctx, req.(*SetCrewAllowedModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SettingsService_ServiceDesc is the grpc.ServiceDesc for SettingsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -218,6 +262,10 @@ var SettingsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetCrewAutonomyCeiling",
 			Handler:    _SettingsService_SetCrewAutonomyCeiling_Handler,
+		},
+		{
+			MethodName: "SetCrewAllowedModels",
+			Handler:    _SettingsService_SetCrewAllowedModels_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

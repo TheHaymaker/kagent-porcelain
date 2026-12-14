@@ -342,3 +342,31 @@ spec:
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_merge_request, gitlab_get_pipeline_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: designer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: designer}
+spec:
+  description: >-
+    The Designer on a crew (P2.17). Answers design items with two or three
+    layout options and reviews a draft merge request's screens against the
+    design brief using the Verifier's verdict. Comments only; never
+    commits.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: designer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item, workbench_get_app, work_board]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request

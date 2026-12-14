@@ -136,6 +136,18 @@ func TestListBotModels(t *testing.T) {
 		t.Fatalf("hidden models: %v, want %v (%v)", got, want, err)
 	}
 	srv.HiddenBotModels = nil
+	// With an organisation list, only its models the gateway serves, and
+	// the default, are offered (plan P0.10).
+	srv.BotModelList = []string{"gpt-oss-120b", "kimi-not-served"}
+	res, err = srv.ListBotModels(ctx, &wb.ListBotModelsRequest{})
+	got = nil
+	for _, m := range res.GetModels() {
+		got = append(got, m.GetName())
+	}
+	if want := []string{"gemini-2.5-flash", "gpt-oss-120b"}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("organisation list: %v, want %v (%v)", got, want, err)
+	}
+	srv.BotModelList = nil
 	srv.Models = fakeModels{err: errors.New("dial tcp: refused")}
 	res, err = srv.ListBotModels(ctx, &wb.ListBotModelsRequest{})
 	if err != nil || res.GetUnavailableReason() == "" || len(res.GetModels()) != 0 {

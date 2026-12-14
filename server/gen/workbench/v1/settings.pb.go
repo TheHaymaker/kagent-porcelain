@@ -339,6 +339,90 @@ func (x *GatewayStatus) GetMonthlyBudgetCents() int64 {
 	return 0
 }
 
+// ModelChoice is one model of the organisation's model list on the
+// Settings screen.
+type ModelChoice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The gateway's model alias, as a bot's spec.model takes it.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The model family, from the name: gemini, claude, gpt-oss or other.
+	Family string `protobuf:"bytes,2,opt,name=family,proto3" json:"family,omitempty"`
+	// Whether the crew's bots may run on it.
+	Allowed bool `protobuf:"varint,3,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	// The model a bot that names none runs on. It is always allowed.
+	IsDefault bool `protobuf:"varint,4,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	// How many of the crew's bots (not retired) run on it; for the default,
+	// that counts the bots that name no model.
+	Bots          int32 `protobuf:"varint,5,opt,name=bots,proto3" json:"bots,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelChoice) Reset() {
+	*x = ModelChoice{}
+	mi := &file_workbench_v1_settings_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelChoice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelChoice) ProtoMessage() {}
+
+func (x *ModelChoice) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_settings_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelChoice.ProtoReflect.Descriptor instead.
+func (*ModelChoice) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ModelChoice) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ModelChoice) GetFamily() string {
+	if x != nil {
+		return x.Family
+	}
+	return ""
+}
+
+func (x *ModelChoice) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
+func (x *ModelChoice) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
+}
+
+func (x *ModelChoice) GetBots() int32 {
+	if x != nil {
+		return x.Bots
+	}
+	return 0
+}
+
 type CrewSettings struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	CrewId string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
@@ -352,13 +436,17 @@ type CrewSettings struct {
 	CallerMayEdit bool                   `protobuf:"varint,7,opt,name=caller_may_edit,json=callerMayEdit,proto3" json:"caller_may_edit,omitempty"`
 	UpdatedBy     *Person                `protobuf:"bytes,8,opt,name=updated_by,json=updatedBy,proto3" json:"updated_by,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The organisation's model list, sorted by name, with what this crew
+	// allows. Empty when the server has no list: then any model the gateway
+	// serves may be picked and there is nothing to narrow.
+	Models        []*ModelChoice `protobuf:"bytes,10,rep,name=models,proto3" json:"models,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CrewSettings) Reset() {
 	*x = CrewSettings{}
-	mi := &file_workbench_v1_settings_proto_msgTypes[4]
+	mi := &file_workbench_v1_settings_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -370,7 +458,7 @@ func (x *CrewSettings) String() string {
 func (*CrewSettings) ProtoMessage() {}
 
 func (x *CrewSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_settings_proto_msgTypes[4]
+	mi := &file_workbench_v1_settings_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -383,7 +471,7 @@ func (x *CrewSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CrewSettings.ProtoReflect.Descriptor instead.
 func (*CrewSettings) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{4}
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CrewSettings) GetCrewId() string {
@@ -449,6 +537,13 @@ func (x *CrewSettings) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *CrewSettings) GetModels() []*ModelChoice {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
 type GetCrewSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
@@ -458,7 +553,7 @@ type GetCrewSettingsRequest struct {
 
 func (x *GetCrewSettingsRequest) Reset() {
 	*x = GetCrewSettingsRequest{}
-	mi := &file_workbench_v1_settings_proto_msgTypes[5]
+	mi := &file_workbench_v1_settings_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +565,7 @@ func (x *GetCrewSettingsRequest) String() string {
 func (*GetCrewSettingsRequest) ProtoMessage() {}
 
 func (x *GetCrewSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_settings_proto_msgTypes[5]
+	mi := &file_workbench_v1_settings_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +578,7 @@ func (x *GetCrewSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCrewSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetCrewSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{5}
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetCrewSettingsRequest) GetCrewId() string {
@@ -502,7 +597,7 @@ type GetCrewSettingsResponse struct {
 
 func (x *GetCrewSettingsResponse) Reset() {
 	*x = GetCrewSettingsResponse{}
-	mi := &file_workbench_v1_settings_proto_msgTypes[6]
+	mi := &file_workbench_v1_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -514,7 +609,7 @@ func (x *GetCrewSettingsResponse) String() string {
 func (*GetCrewSettingsResponse) ProtoMessage() {}
 
 func (x *GetCrewSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_settings_proto_msgTypes[6]
+	mi := &file_workbench_v1_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -527,7 +622,7 @@ func (x *GetCrewSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCrewSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetCrewSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{6}
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetCrewSettingsResponse) GetSettings() *CrewSettings {
@@ -547,7 +642,7 @@ type SetCrewStartPolicyRequest struct {
 
 func (x *SetCrewStartPolicyRequest) Reset() {
 	*x = SetCrewStartPolicyRequest{}
-	mi := &file_workbench_v1_settings_proto_msgTypes[7]
+	mi := &file_workbench_v1_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -559,7 +654,7 @@ func (x *SetCrewStartPolicyRequest) String() string {
 func (*SetCrewStartPolicyRequest) ProtoMessage() {}
 
 func (x *SetCrewStartPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_settings_proto_msgTypes[7]
+	mi := &file_workbench_v1_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +667,7 @@ func (x *SetCrewStartPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewStartPolicyRequest.ProtoReflect.Descriptor instead.
 func (*SetCrewStartPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{7}
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SetCrewStartPolicyRequest) GetCrewId() string {
@@ -598,7 +693,7 @@ type SetCrewStartPolicyResponse struct {
 
 func (x *SetCrewStartPolicyResponse) Reset() {
 	*x = SetCrewStartPolicyResponse{}
-	mi := &file_workbench_v1_settings_proto_msgTypes[8]
+	mi := &file_workbench_v1_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -610,7 +705,7 @@ func (x *SetCrewStartPolicyResponse) String() string {
 func (*SetCrewStartPolicyResponse) ProtoMessage() {}
 
 func (x *SetCrewStartPolicyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_settings_proto_msgTypes[8]
+	mi := &file_workbench_v1_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -623,7 +718,7 @@ func (x *SetCrewStartPolicyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewStartPolicyResponse.ProtoReflect.Descriptor instead.
 func (*SetCrewStartPolicyResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{8}
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SetCrewStartPolicyResponse) GetSettings() *CrewSettings {
@@ -644,7 +739,7 @@ type SetCrewAutonomyCeilingRequest struct {
 
 func (x *SetCrewAutonomyCeilingRequest) Reset() {
 	*x = SetCrewAutonomyCeilingRequest{}
-	mi := &file_workbench_v1_settings_proto_msgTypes[9]
+	mi := &file_workbench_v1_settings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +751,7 @@ func (x *SetCrewAutonomyCeilingRequest) String() string {
 func (*SetCrewAutonomyCeilingRequest) ProtoMessage() {}
 
 func (x *SetCrewAutonomyCeilingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_settings_proto_msgTypes[9]
+	mi := &file_workbench_v1_settings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +764,7 @@ func (x *SetCrewAutonomyCeilingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewAutonomyCeilingRequest.ProtoReflect.Descriptor instead.
 func (*SetCrewAutonomyCeilingRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{9}
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SetCrewAutonomyCeilingRequest) GetCrewId() string {
@@ -695,7 +790,7 @@ type SetCrewAutonomyCeilingResponse struct {
 
 func (x *SetCrewAutonomyCeilingResponse) Reset() {
 	*x = SetCrewAutonomyCeilingResponse{}
-	mi := &file_workbench_v1_settings_proto_msgTypes[10]
+	mi := &file_workbench_v1_settings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +802,7 @@ func (x *SetCrewAutonomyCeilingResponse) String() string {
 func (*SetCrewAutonomyCeilingResponse) ProtoMessage() {}
 
 func (x *SetCrewAutonomyCeilingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_settings_proto_msgTypes[10]
+	mi := &file_workbench_v1_settings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,10 +815,108 @@ func (x *SetCrewAutonomyCeilingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCrewAutonomyCeilingResponse.ProtoReflect.Descriptor instead.
 func (*SetCrewAutonomyCeilingResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetCrewAutonomyCeilingResponse) GetSettings() *CrewSettings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
+type SetCrewAllowedModelsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	CrewId string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	// Gateway model aliases from the organisation's list. Empty allows the
+	// whole list again. The default model is always allowed.
+	Models        []string `protobuf:"bytes,2,rep,name=models,proto3" json:"models,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetCrewAllowedModelsRequest) Reset() {
+	*x = SetCrewAllowedModelsRequest{}
+	mi := &file_workbench_v1_settings_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetCrewAllowedModelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetCrewAllowedModelsRequest) ProtoMessage() {}
+
+func (x *SetCrewAllowedModelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_settings_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetCrewAllowedModelsRequest.ProtoReflect.Descriptor instead.
+func (*SetCrewAllowedModelsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SetCrewAllowedModelsRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *SetCrewAllowedModelsRequest) GetModels() []string {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+type SetCrewAllowedModelsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Settings      *CrewSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetCrewAllowedModelsResponse) Reset() {
+	*x = SetCrewAllowedModelsResponse{}
+	mi := &file_workbench_v1_settings_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetCrewAllowedModelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetCrewAllowedModelsResponse) ProtoMessage() {}
+
+func (x *SetCrewAllowedModelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_settings_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetCrewAllowedModelsResponse.ProtoReflect.Descriptor instead.
+func (*SetCrewAllowedModelsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_settings_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SetCrewAllowedModelsResponse) GetSettings() *CrewSettings {
 	if x != nil {
 		return x.Settings
 	}
@@ -753,7 +946,14 @@ const file_workbench_v1_settings_proto_rawDesc = "" +
 	"\rGatewayStatus\x12\x1a\n" +
 	"\benforced\x18\x01 \x01(\bR\benforced\x12\x18\n" +
 	"\asummary\x18\x02 \x01(\tR\asummary\x120\n" +
-	"\x14monthly_budget_cents\x18\x03 \x01(\x03R\x12monthlyBudgetCents\"\xcc\x03\n" +
+	"\x14monthly_budget_cents\x18\x03 \x01(\x03R\x12monthlyBudgetCents\"\x86\x01\n" +
+	"\vModelChoice\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06family\x18\x02 \x01(\tR\x06family\x12\x18\n" +
+	"\aallowed\x18\x03 \x01(\bR\aallowed\x12\x1d\n" +
+	"\n" +
+	"is_default\x18\x04 \x01(\bR\tisDefault\x12\x12\n" +
+	"\x04bots\x18\x05 \x01(\x05R\x04bots\"\xff\x03\n" +
 	"\fCrewSettings\x12\x17\n" +
 	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12!\n" +
 	"\fmax_autonomy\x18\x02 \x01(\tR\vmaxAutonomy\x126\n" +
@@ -765,7 +965,9 @@ const file_workbench_v1_settings_proto_rawDesc = "" +
 	"\n" +
 	"updated_by\x18\b \x01(\v2\x14.workbench.v1.PersonR\tupdatedBy\x129\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"1\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x121\n" +
+	"\x06models\x18\n" +
+	" \x03(\v2\x19.workbench.v1.ModelChoiceR\x06models\"1\n" +
 	"\x16GetCrewSettingsRequest\x12\x17\n" +
 	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"Q\n" +
 	"\x17GetCrewSettingsResponse\x126\n" +
@@ -779,16 +981,22 @@ const file_workbench_v1_settings_proto_rawDesc = "" +
 	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12!\n" +
 	"\fmax_autonomy\x18\x02 \x01(\tR\vmaxAutonomy\"X\n" +
 	"\x1eSetCrewAutonomyCeilingResponse\x126\n" +
+	"\bsettings\x18\x01 \x01(\v2\x1a.workbench.v1.CrewSettingsR\bsettings\"N\n" +
+	"\x1bSetCrewAllowedModelsRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12\x16\n" +
+	"\x06models\x18\x02 \x03(\tR\x06models\"V\n" +
+	"\x1cSetCrewAllowedModelsResponse\x126\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1a.workbench.v1.CrewSettingsR\bsettings*t\n" +
 	"\tStartRole\x12\x1a\n" +
 	"\x16START_ROLE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12START_ROLE_MEMBERS\x10\x01\x12\x1a\n" +
 	"\x16START_ROLE_MAINTAINERS\x10\x02\x12\x17\n" +
-	"\x13START_ROLE_PLATFORM\x10\x032\xcf\x02\n" +
+	"\x13START_ROLE_PLATFORM\x10\x032\xbe\x03\n" +
 	"\x0fSettingsService\x12^\n" +
 	"\x0fGetCrewSettings\x12$.workbench.v1.GetCrewSettingsRequest\x1a%.workbench.v1.GetCrewSettingsResponse\x12g\n" +
 	"\x12SetCrewStartPolicy\x12'.workbench.v1.SetCrewStartPolicyRequest\x1a(.workbench.v1.SetCrewStartPolicyResponse\x12s\n" +
-	"\x16SetCrewAutonomyCeiling\x12+.workbench.v1.SetCrewAutonomyCeilingRequest\x1a,.workbench.v1.SetCrewAutonomyCeilingResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x16SetCrewAutonomyCeiling\x12+.workbench.v1.SetCrewAutonomyCeilingRequest\x1a,.workbench.v1.SetCrewAutonomyCeilingResponse\x12m\n" +
+	"\x14SetCrewAllowedModels\x12).workbench.v1.SetCrewAllowedModelsRequest\x1a*.workbench.v1.SetCrewAllowedModelsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_settings_proto_rawDescOnce sync.Once
@@ -803,22 +1011,25 @@ func file_workbench_v1_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_workbench_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_workbench_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_workbench_v1_settings_proto_goTypes = []any{
 	(StartRole)(0),                         // 0: workbench.v1.StartRole
 	(*StartPolicy)(nil),                    // 1: workbench.v1.StartPolicy
 	(*AutonomyTile)(nil),                   // 2: workbench.v1.AutonomyTile
 	(*LockedRule)(nil),                     // 3: workbench.v1.LockedRule
 	(*GatewayStatus)(nil),                  // 4: workbench.v1.GatewayStatus
-	(*CrewSettings)(nil),                   // 5: workbench.v1.CrewSettings
-	(*GetCrewSettingsRequest)(nil),         // 6: workbench.v1.GetCrewSettingsRequest
-	(*GetCrewSettingsResponse)(nil),        // 7: workbench.v1.GetCrewSettingsResponse
-	(*SetCrewStartPolicyRequest)(nil),      // 8: workbench.v1.SetCrewStartPolicyRequest
-	(*SetCrewStartPolicyResponse)(nil),     // 9: workbench.v1.SetCrewStartPolicyResponse
-	(*SetCrewAutonomyCeilingRequest)(nil),  // 10: workbench.v1.SetCrewAutonomyCeilingRequest
-	(*SetCrewAutonomyCeilingResponse)(nil), // 11: workbench.v1.SetCrewAutonomyCeilingResponse
-	(*Person)(nil),                         // 12: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),          // 13: google.protobuf.Timestamp
+	(*ModelChoice)(nil),                    // 5: workbench.v1.ModelChoice
+	(*CrewSettings)(nil),                   // 6: workbench.v1.CrewSettings
+	(*GetCrewSettingsRequest)(nil),         // 7: workbench.v1.GetCrewSettingsRequest
+	(*GetCrewSettingsResponse)(nil),        // 8: workbench.v1.GetCrewSettingsResponse
+	(*SetCrewStartPolicyRequest)(nil),      // 9: workbench.v1.SetCrewStartPolicyRequest
+	(*SetCrewStartPolicyResponse)(nil),     // 10: workbench.v1.SetCrewStartPolicyResponse
+	(*SetCrewAutonomyCeilingRequest)(nil),  // 11: workbench.v1.SetCrewAutonomyCeilingRequest
+	(*SetCrewAutonomyCeilingResponse)(nil), // 12: workbench.v1.SetCrewAutonomyCeilingResponse
+	(*SetCrewAllowedModelsRequest)(nil),    // 13: workbench.v1.SetCrewAllowedModelsRequest
+	(*SetCrewAllowedModelsResponse)(nil),   // 14: workbench.v1.SetCrewAllowedModelsResponse
+	(*Person)(nil),                         // 15: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),          // 16: google.protobuf.Timestamp
 }
 var file_workbench_v1_settings_proto_depIdxs = []int32{
 	0,  // 0: workbench.v1.StartPolicy.single_item:type_name -> workbench.v1.StartRole
@@ -827,23 +1038,27 @@ var file_workbench_v1_settings_proto_depIdxs = []int32{
 	1,  // 3: workbench.v1.CrewSettings.start_policy:type_name -> workbench.v1.StartPolicy
 	3,  // 4: workbench.v1.CrewSettings.locked_rules:type_name -> workbench.v1.LockedRule
 	4,  // 5: workbench.v1.CrewSettings.gateway:type_name -> workbench.v1.GatewayStatus
-	12, // 6: workbench.v1.CrewSettings.updated_by:type_name -> workbench.v1.Person
-	13, // 7: workbench.v1.CrewSettings.updated_at:type_name -> google.protobuf.Timestamp
-	5,  // 8: workbench.v1.GetCrewSettingsResponse.settings:type_name -> workbench.v1.CrewSettings
-	1,  // 9: workbench.v1.SetCrewStartPolicyRequest.start_policy:type_name -> workbench.v1.StartPolicy
-	5,  // 10: workbench.v1.SetCrewStartPolicyResponse.settings:type_name -> workbench.v1.CrewSettings
-	5,  // 11: workbench.v1.SetCrewAutonomyCeilingResponse.settings:type_name -> workbench.v1.CrewSettings
-	6,  // 12: workbench.v1.SettingsService.GetCrewSettings:input_type -> workbench.v1.GetCrewSettingsRequest
-	8,  // 13: workbench.v1.SettingsService.SetCrewStartPolicy:input_type -> workbench.v1.SetCrewStartPolicyRequest
-	10, // 14: workbench.v1.SettingsService.SetCrewAutonomyCeiling:input_type -> workbench.v1.SetCrewAutonomyCeilingRequest
-	7,  // 15: workbench.v1.SettingsService.GetCrewSettings:output_type -> workbench.v1.GetCrewSettingsResponse
-	9,  // 16: workbench.v1.SettingsService.SetCrewStartPolicy:output_type -> workbench.v1.SetCrewStartPolicyResponse
-	11, // 17: workbench.v1.SettingsService.SetCrewAutonomyCeiling:output_type -> workbench.v1.SetCrewAutonomyCeilingResponse
-	15, // [15:18] is the sub-list for method output_type
-	12, // [12:15] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	15, // 6: workbench.v1.CrewSettings.updated_by:type_name -> workbench.v1.Person
+	16, // 7: workbench.v1.CrewSettings.updated_at:type_name -> google.protobuf.Timestamp
+	5,  // 8: workbench.v1.CrewSettings.models:type_name -> workbench.v1.ModelChoice
+	6,  // 9: workbench.v1.GetCrewSettingsResponse.settings:type_name -> workbench.v1.CrewSettings
+	1,  // 10: workbench.v1.SetCrewStartPolicyRequest.start_policy:type_name -> workbench.v1.StartPolicy
+	6,  // 11: workbench.v1.SetCrewStartPolicyResponse.settings:type_name -> workbench.v1.CrewSettings
+	6,  // 12: workbench.v1.SetCrewAutonomyCeilingResponse.settings:type_name -> workbench.v1.CrewSettings
+	6,  // 13: workbench.v1.SetCrewAllowedModelsResponse.settings:type_name -> workbench.v1.CrewSettings
+	7,  // 14: workbench.v1.SettingsService.GetCrewSettings:input_type -> workbench.v1.GetCrewSettingsRequest
+	9,  // 15: workbench.v1.SettingsService.SetCrewStartPolicy:input_type -> workbench.v1.SetCrewStartPolicyRequest
+	11, // 16: workbench.v1.SettingsService.SetCrewAutonomyCeiling:input_type -> workbench.v1.SetCrewAutonomyCeilingRequest
+	13, // 17: workbench.v1.SettingsService.SetCrewAllowedModels:input_type -> workbench.v1.SetCrewAllowedModelsRequest
+	8,  // 18: workbench.v1.SettingsService.GetCrewSettings:output_type -> workbench.v1.GetCrewSettingsResponse
+	10, // 19: workbench.v1.SettingsService.SetCrewStartPolicy:output_type -> workbench.v1.SetCrewStartPolicyResponse
+	12, // 20: workbench.v1.SettingsService.SetCrewAutonomyCeiling:output_type -> workbench.v1.SetCrewAutonomyCeilingResponse
+	14, // 21: workbench.v1.SettingsService.SetCrewAllowedModels:output_type -> workbench.v1.SetCrewAllowedModelsResponse
+	18, // [18:22] is the sub-list for method output_type
+	14, // [14:18] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_settings_proto_init() }
@@ -858,7 +1073,7 @@ func file_workbench_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_settings_proto_rawDesc), len(file_workbench_v1_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

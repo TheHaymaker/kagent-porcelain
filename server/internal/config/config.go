@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -250,6 +251,13 @@ type CrewsLiteLLM struct {
 	// ModelConfigName names that ModelConfig (default workbench-gemini, the
 	// name the bot templates in agents/bots use).
 	ModelConfigName string `json:"modelConfigName,omitempty"`
+	// Models is the organisation's model list (ADR 0019 decision 2; plan
+	// P0.10): the gateway aliases bots are offered, each priced in the
+	// gateway's configuration so a crew's budget stops it. Every crew's
+	// namespace gets a ModelConfig for each, calling the gateway with the
+	// crew's key. Empty: the bot form offers every chat model the gateway
+	// serves, less hiddenModels. It needs agentModel.
+	Models []string `json:"models,omitempty"`
 	// HiddenModels are gateway aliases the bot form does not offer: ones
 	// the gateway lists but the provider refuses (no quota, not served in
 	// this project). A bot already set to one keeps it and shows it as not
@@ -508,6 +516,14 @@ func (c *Config) Validate() error {
 	}
 	if l := c.Crews.LiteLLM; l != nil && (l.URL == "" || l.MasterKeyFile == "") {
 		add("crews.liteLLM.url and crews.liteLLM.masterKeyFile are required")
+	}
+	if l := c.Crews.LiteLLM; l != nil && len(l.Models) > 0 {
+		if l.AgentModel == "" {
+			add("crews.liteLLM.models needs crews.liteLLM.agentModel, the model a bot without one runs on")
+		}
+		if slices.Contains(l.Models, "") {
+			add("crews.liteLLM.models: a model alias cannot be empty")
+		}
 	}
 	if c.Crews.DefaultMonthlyBudgetCents < 0 {
 		add("crews.defaultMonthlyBudgetCents cannot be negative")

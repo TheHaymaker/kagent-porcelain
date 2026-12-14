@@ -24,6 +24,7 @@ import {
 import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { check, failCheck, makeGoal, makeTask, mayActOnGoal, passCheck } from "./ops";
+import { crewModels } from "./settings";
 import { ME, now, type World } from "./world";
 import { botLibraryHandlers } from "./botLibrary";
 import { uuid } from "./runtime";
@@ -203,8 +204,10 @@ export function opsServices(router: ConnectRouter, world: World): void {
     async listBotTemplates() {
       return { templates: BOT_TEMPLATES, toolAutonomy: TOOL_AUTONOMY };
     },
-    async listBotModels() {
-      return { models: BOT_MODELS, defaultModel: DEFAULT_BOT_MODEL };
+    async listBotModels(req) {
+      // A crew's bots are offered only the models the crew allows (P0.11).
+      const allowed = req.crewId ? crewModels(world, req.crewId) : undefined;
+      return { models: BOT_MODELS.filter((m) => !allowed || allowed.includes(m.name)), defaultModel: DEFAULT_BOT_MODEL };
     },
     async createBot(req) {
       // The server's checks, in short: a free name, a crew, no forbidden
