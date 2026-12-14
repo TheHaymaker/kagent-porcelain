@@ -32,6 +32,9 @@ const (
 	LibraryEntryKind_LIBRARY_ENTRY_KIND_MCP_SERVER  LibraryEntryKind = 3
 	LibraryEntryKind_LIBRARY_ENTRY_KIND_WORKFLOW    LibraryEntryKind = 4
 	LibraryEntryKind_LIBRARY_ENTRY_KIND_APP_VIEW    LibraryEntryKind = 5
+	// A Workbench bot that crews use or copy (P1.26, BotService.PublishBot).
+	// It is never installed; BotService.UseLibraryBot makes it in a crew.
+	LibraryEntryKind_LIBRARY_ENTRY_KIND_BOT LibraryEntryKind = 6
 )
 
 // Enum value maps for LibraryEntryKind.
@@ -43,6 +46,7 @@ var (
 		3: "LIBRARY_ENTRY_KIND_MCP_SERVER",
 		4: "LIBRARY_ENTRY_KIND_WORKFLOW",
 		5: "LIBRARY_ENTRY_KIND_APP_VIEW",
+		6: "LIBRARY_ENTRY_KIND_BOT",
 	}
 	LibraryEntryKind_value = map[string]int32{
 		"LIBRARY_ENTRY_KIND_UNSPECIFIED": 0,
@@ -51,6 +55,7 @@ var (
 		"LIBRARY_ENTRY_KIND_MCP_SERVER":  3,
 		"LIBRARY_ENTRY_KIND_WORKFLOW":    4,
 		"LIBRARY_ENTRY_KIND_APP_VIEW":    5,
+		"LIBRARY_ENTRY_KIND_BOT":         6,
 	}
 )
 
@@ -2402,14 +2407,15 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x12;\n" +
 	"\x06checks\x18\x02 \x03(\v2#.workbench.v1.LibraryToolCheckInputR\x06checks\"Y\n" +
 	"\x1fRecordLibraryToolChecksResponse\x126\n" +
-	"\x06checks\x18\x01 \x03(\v2\x1e.workbench.v1.LibraryToolCheckR\x06checks*\xd7\x01\n" +
+	"\x06checks\x18\x01 \x03(\v2\x1e.workbench.v1.LibraryToolCheckR\x06checks*\xf3\x01\n" +
 	"\x10LibraryEntryKind\x12\"\n" +
 	"\x1eLIBRARY_ENTRY_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18LIBRARY_ENTRY_KIND_AGENT\x10\x01\x12\x1c\n" +
 	"\x18LIBRARY_ENTRY_KIND_SKILL\x10\x02\x12!\n" +
 	"\x1dLIBRARY_ENTRY_KIND_MCP_SERVER\x10\x03\x12\x1f\n" +
 	"\x1bLIBRARY_ENTRY_KIND_WORKFLOW\x10\x04\x12\x1f\n" +
-	"\x1bLIBRARY_ENTRY_KIND_APP_VIEW\x10\x05*\x81\x01\n" +
+	"\x1bLIBRARY_ENTRY_KIND_APP_VIEW\x10\x05\x12\x1a\n" +
+	"\x16LIBRARY_ENTRY_KIND_BOT\x10\x06*\x81\x01\n" +
 	"\fLibraryScope\x12\x1d\n" +
 	"\x19LIBRARY_SCOPE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16LIBRARY_SCOPE_PERSONAL\x10\x01\x12\x16\n" +

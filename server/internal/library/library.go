@@ -92,7 +92,10 @@ type Service struct {
 	// platform groups.
 	ReviewerGroups []string
 	Rules          ManifestRules
-	Log            *slog.Logger
+	// Published are told about each version once it is published, after
+	// it is recorded (the bot library follows new versions with them).
+	Published []func(ctx context.Context, e store.LibraryEntry, v store.LibraryVersion)
+	Log       *slog.Logger
 }
 
 func (s *Service) log() *slog.Logger {
@@ -538,12 +541,16 @@ func (s *Service) apply(ctx context.Context, a store.Approval) error {
 				Summary: "Refused to publish " + what + ": " + lowerFirst(note), Detail: map[string]any{"entryId": e.ID, "versionId": v.ID}})
 			return nil
 		}
-		if _, err := s.Store.TransitionLibraryVersion(ctx, store.LibraryTransition{ID: v.ID, From: []string{store.LibraryInReview},
-			To: store.LibraryPublished, PublishedByID: a.DecidedByID}); err != nil {
+		published, err := s.Store.TransitionLibraryVersion(ctx, store.LibraryTransition{ID: v.ID, From: []string{store.LibraryInReview},
+			To: store.LibraryPublished, PublishedByID: a.DecidedByID})
+		if err != nil {
 			return err
 		}
 		s.Audit.Record(ctx, store.AuditEvent{Type: VersionPublished, ActorID: a.DecidedByID, OnBehalfOfID: v.SubmittedByID, ApprovalID: a.ID,
 			Summary: "Published " + what, Detail: map[string]any{"entryId": e.ID, "versionId": v.ID, "ociRef": v.OCIRef}})
+		for _, f := range s.Published {
+			f(ctx, e, published)
+		}
 		return nil
 	}
 	note := a.Reason
@@ -680,6 +687,9 @@ func (s *Service) Install(ctx context.Context, c identity.Caller, in InstallInpu
 	}
 	if !s.mayView(ctx, c, e) {
 		return store.LibraryInstall{}, ErrNotFound
+	}
+	if Kind(e.Kind) == KindBot {
+		return store.LibraryInstall{}, fmt.Errorf("%w: a library bot is not installed; use or copy it into a crew instead", ErrNotAllowed)
 	}
 	if v.Status != store.LibraryPublished {
 		return store.LibraryInstall{}, fmt.Errorf("%w: only published versions can be installed; this one is %s", ErrNotAllowed, v.Status)

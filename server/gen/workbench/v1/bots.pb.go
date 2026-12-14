@@ -194,6 +194,57 @@ func (BotRunOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{2}
 }
 
+type BotLibraryMode int32
+
+const (
+	BotLibraryMode_BOT_LIBRARY_MODE_UNSPECIFIED BotLibraryMode = 0
+	// Follows new versions, unless pinned.
+	BotLibraryMode_BOT_LIBRARY_MODE_USE BotLibraryMode = 1
+	// A crew-owned copy that no longer follows.
+	BotLibraryMode_BOT_LIBRARY_MODE_COPY BotLibraryMode = 2
+)
+
+// Enum value maps for BotLibraryMode.
+var (
+	BotLibraryMode_name = map[int32]string{
+		0: "BOT_LIBRARY_MODE_UNSPECIFIED",
+		1: "BOT_LIBRARY_MODE_USE",
+		2: "BOT_LIBRARY_MODE_COPY",
+	}
+	BotLibraryMode_value = map[string]int32{
+		"BOT_LIBRARY_MODE_UNSPECIFIED": 0,
+		"BOT_LIBRARY_MODE_USE":         1,
+		"BOT_LIBRARY_MODE_COPY":        2,
+	}
+)
+
+func (x BotLibraryMode) Enum() *BotLibraryMode {
+	p := new(BotLibraryMode)
+	*p = x
+	return p
+}
+
+func (x BotLibraryMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BotLibraryMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_bots_proto_enumTypes[3].Descriptor()
+}
+
+func (BotLibraryMode) Type() protoreflect.EnumType {
+	return &file_workbench_v1_bots_proto_enumTypes[3]
+}
+
+func (x BotLibraryMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BotLibraryMode.Descriptor instead.
+func (BotLibraryMode) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{3}
+}
+
 // ToolGrant lists, one by one, the tools a bot may call on one MCP server.
 type ToolGrant struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2274,11 +2325,770 @@ func (x *ListBotModelsResponse) GetUnavailableReason() string {
 	return ""
 }
 
+type PublishBotRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	BotId  string                 `protobuf:"bytes,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	Semver string                 `protobuf:"bytes,2,opt,name=semver,proto3" json:"semver,omitempty"`
+	// LIBRARY_SCOPE_ORGANISATION shares it with every crew (reviewed by the
+	// platform group); LIBRARY_SCOPE_CREW keeps it in the bot's crew.
+	Scope LibraryScope `protobuf:"varint,3,opt,name=scope,proto3,enum=workbench.v1.LibraryScope" json:"scope,omitempty"`
+	// The entry's description, when the entry is new.
+	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	// For the reviewer.
+	Note          string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishBotRequest) Reset() {
+	*x = PublishBotRequest{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishBotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishBotRequest) ProtoMessage() {}
+
+func (x *PublishBotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishBotRequest.ProtoReflect.Descriptor instead.
+func (*PublishBotRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *PublishBotRequest) GetBotId() string {
+	if x != nil {
+		return x.BotId
+	}
+	return ""
+}
+
+func (x *PublishBotRequest) GetSemver() string {
+	if x != nil {
+		return x.Semver
+	}
+	return ""
+}
+
+func (x *PublishBotRequest) GetScope() LibraryScope {
+	if x != nil {
+		return x.Scope
+	}
+	return LibraryScope_LIBRARY_SCOPE_UNSPECIFIED
+}
+
+func (x *PublishBotRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *PublishBotRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type PublishBotResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EntryId       string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	VersionId     string                 `protobuf:"bytes,2,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	Semver        string                 `protobuf:"bytes,3,opt,name=semver,proto3" json:"semver,omitempty"`
+	Status        LibraryVersionStatus   `protobuf:"varint,4,opt,name=status,proto3,enum=workbench.v1.LibraryVersionStatus" json:"status,omitempty"`
+	ApprovalId    string                 `protobuf:"bytes,5,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishBotResponse) Reset() {
+	*x = PublishBotResponse{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishBotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishBotResponse) ProtoMessage() {}
+
+func (x *PublishBotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishBotResponse.ProtoReflect.Descriptor instead.
+func (*PublishBotResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *PublishBotResponse) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+func (x *PublishBotResponse) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+func (x *PublishBotResponse) GetSemver() string {
+	if x != nil {
+		return x.Semver
+	}
+	return ""
+}
+
+func (x *PublishBotResponse) GetStatus() LibraryVersionStatus {
+	if x != nil {
+		return x.Status
+	}
+	return LibraryVersionStatus_LIBRARY_VERSION_STATUS_UNSPECIFIED
+}
+
+func (x *PublishBotResponse) GetApprovalId() string {
+	if x != nil {
+		return x.ApprovalId
+	}
+	return ""
+}
+
+// BotLibraryOrigin is where a bot came from in the library.
+type BotLibraryOrigin struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	EntryId   string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	EntryName string                 `protobuf:"bytes,2,opt,name=entry_name,json=entryName,proto3" json:"entry_name,omitempty"`
+	Mode      BotLibraryMode         `protobuf:"varint,3,opt,name=mode,proto3,enum=workbench.v1.BotLibraryMode" json:"mode,omitempty"`
+	// The version the bot has now.
+	VersionId string `protobuf:"bytes,4,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	Semver    string `protobuf:"bytes,5,opt,name=semver,proto3" json:"semver,omitempty"`
+	// A used bot kept to its version.
+	Pinned bool `protobuf:"varint,6,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	// The library bot's latest published version.
+	LatestVersionId string       `protobuf:"bytes,7,opt,name=latest_version_id,json=latestVersionId,proto3" json:"latest_version_id,omitempty"`
+	LatestSemver    string       `protobuf:"bytes,8,opt,name=latest_semver,json=latestSemver,proto3" json:"latest_semver,omitempty"`
+	Scope           LibraryScope `protobuf:"varint,9,opt,name=scope,proto3,enum=workbench.v1.LibraryScope" json:"scope,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *BotLibraryOrigin) Reset() {
+	*x = BotLibraryOrigin{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BotLibraryOrigin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BotLibraryOrigin) ProtoMessage() {}
+
+func (x *BotLibraryOrigin) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BotLibraryOrigin.ProtoReflect.Descriptor instead.
+func (*BotLibraryOrigin) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *BotLibraryOrigin) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+func (x *BotLibraryOrigin) GetEntryName() string {
+	if x != nil {
+		return x.EntryName
+	}
+	return ""
+}
+
+func (x *BotLibraryOrigin) GetMode() BotLibraryMode {
+	if x != nil {
+		return x.Mode
+	}
+	return BotLibraryMode_BOT_LIBRARY_MODE_UNSPECIFIED
+}
+
+func (x *BotLibraryOrigin) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+func (x *BotLibraryOrigin) GetSemver() string {
+	if x != nil {
+		return x.Semver
+	}
+	return ""
+}
+
+func (x *BotLibraryOrigin) GetPinned() bool {
+	if x != nil {
+		return x.Pinned
+	}
+	return false
+}
+
+func (x *BotLibraryOrigin) GetLatestVersionId() string {
+	if x != nil {
+		return x.LatestVersionId
+	}
+	return ""
+}
+
+func (x *BotLibraryOrigin) GetLatestSemver() string {
+	if x != nil {
+		return x.LatestSemver
+	}
+	return ""
+}
+
+func (x *BotLibraryOrigin) GetScope() LibraryScope {
+	if x != nil {
+		return x.Scope
+	}
+	return LibraryScope_LIBRARY_SCOPE_UNSPECIFIED
+}
+
+type UseLibraryBotRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	CrewId  string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	EntryId string                 `protobuf:"bytes,2,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	// Empty takes the latest published version; set, a used bot is pinned
+	// to it.
+	VersionId     string `protobuf:"bytes,3,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	Copy          bool   `protobuf:"varint,4,opt,name=copy,proto3" json:"copy,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UseLibraryBotRequest) Reset() {
+	*x = UseLibraryBotRequest{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UseLibraryBotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UseLibraryBotRequest) ProtoMessage() {}
+
+func (x *UseLibraryBotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UseLibraryBotRequest.ProtoReflect.Descriptor instead.
+func (*UseLibraryBotRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *UseLibraryBotRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *UseLibraryBotRequest) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+func (x *UseLibraryBotRequest) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+func (x *UseLibraryBotRequest) GetCopy() bool {
+	if x != nil {
+		return x.Copy
+	}
+	return false
+}
+
+type UseLibraryBotResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Bot    *Bot                   `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	Origin *BotLibraryOrigin      `protobuf:"bytes,2,opt,name=origin,proto3" json:"origin,omitempty"`
+	// Tools left out: the crew may not use them, or they are above its
+	// autonomy ceiling.
+	Dropped       []string `protobuf:"bytes,3,rep,name=dropped,proto3" json:"dropped,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UseLibraryBotResponse) Reset() {
+	*x = UseLibraryBotResponse{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UseLibraryBotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UseLibraryBotResponse) ProtoMessage() {}
+
+func (x *UseLibraryBotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UseLibraryBotResponse.ProtoReflect.Descriptor instead.
+func (*UseLibraryBotResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *UseLibraryBotResponse) GetBot() *Bot {
+	if x != nil {
+		return x.Bot
+	}
+	return nil
+}
+
+func (x *UseLibraryBotResponse) GetOrigin() *BotLibraryOrigin {
+	if x != nil {
+		return x.Origin
+	}
+	return nil
+}
+
+func (x *UseLibraryBotResponse) GetDropped() []string {
+	if x != nil {
+		return x.Dropped
+	}
+	return nil
+}
+
+type PinLibraryBotRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	BotId string                 `protobuf:"bytes,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	// Empty follows new versions again.
+	VersionId     string `protobuf:"bytes,2,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PinLibraryBotRequest) Reset() {
+	*x = PinLibraryBotRequest{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PinLibraryBotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PinLibraryBotRequest) ProtoMessage() {}
+
+func (x *PinLibraryBotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PinLibraryBotRequest.ProtoReflect.Descriptor instead.
+func (*PinLibraryBotRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *PinLibraryBotRequest) GetBotId() string {
+	if x != nil {
+		return x.BotId
+	}
+	return ""
+}
+
+func (x *PinLibraryBotRequest) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+type PinLibraryBotResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Bot           *Bot                   `protobuf:"bytes,1,opt,name=bot,proto3" json:"bot,omitempty"`
+	Origin        *BotLibraryOrigin      `protobuf:"bytes,2,opt,name=origin,proto3" json:"origin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PinLibraryBotResponse) Reset() {
+	*x = PinLibraryBotResponse{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PinLibraryBotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PinLibraryBotResponse) ProtoMessage() {}
+
+func (x *PinLibraryBotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PinLibraryBotResponse.ProtoReflect.Descriptor instead.
+func (*PinLibraryBotResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *PinLibraryBotResponse) GetBot() *Bot {
+	if x != nil {
+		return x.Bot
+	}
+	return nil
+}
+
+func (x *PinLibraryBotResponse) GetOrigin() *BotLibraryOrigin {
+	if x != nil {
+		return x.Origin
+	}
+	return nil
+}
+
+type GetBotLibraryOriginRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	BotId         string                 `protobuf:"bytes,1,opt,name=bot_id,json=botId,proto3" json:"bot_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBotLibraryOriginRequest) Reset() {
+	*x = GetBotLibraryOriginRequest{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBotLibraryOriginRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBotLibraryOriginRequest) ProtoMessage() {}
+
+func (x *GetBotLibraryOriginRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBotLibraryOriginRequest.ProtoReflect.Descriptor instead.
+func (*GetBotLibraryOriginRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *GetBotLibraryOriginRequest) GetBotId() string {
+	if x != nil {
+		return x.BotId
+	}
+	return ""
+}
+
+type GetBotLibraryOriginResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Unset for a bot that did not come from the library.
+	Origin        *BotLibraryOrigin `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBotLibraryOriginResponse) Reset() {
+	*x = GetBotLibraryOriginResponse{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBotLibraryOriginResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBotLibraryOriginResponse) ProtoMessage() {}
+
+func (x *GetBotLibraryOriginResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBotLibraryOriginResponse.ProtoReflect.Descriptor instead.
+func (*GetBotLibraryOriginResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *GetBotLibraryOriginResponse) GetOrigin() *BotLibraryOrigin {
+	if x != nil {
+		return x.Origin
+	}
+	return nil
+}
+
+type ListLibraryBotVersionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	EntryId       string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLibraryBotVersionsRequest) Reset() {
+	*x = ListLibraryBotVersionsRequest{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLibraryBotVersionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLibraryBotVersionsRequest) ProtoMessage() {}
+
+func (x *ListLibraryBotVersionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLibraryBotVersionsRequest.ProtoReflect.Descriptor instead.
+func (*ListLibraryBotVersionsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ListLibraryBotVersionsRequest) GetEntryId() string {
+	if x != nil {
+		return x.EntryId
+	}
+	return ""
+}
+
+type LibraryBotVersion struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	VersionId   string                 `protobuf:"bytes,1,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	Semver      string                 `protobuf:"bytes,2,opt,name=semver,proto3" json:"semver,omitempty"`
+	Status      LibraryVersionStatus   `protobuf:"varint,3,opt,name=status,proto3,enum=workbench.v1.LibraryVersionStatus" json:"status,omitempty"`
+	PublishedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	// What changed from the version before, in short lines.
+	Changes       []string `protobuf:"bytes,5,rep,name=changes,proto3" json:"changes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LibraryBotVersion) Reset() {
+	*x = LibraryBotVersion{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LibraryBotVersion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LibraryBotVersion) ProtoMessage() {}
+
+func (x *LibraryBotVersion) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LibraryBotVersion.ProtoReflect.Descriptor instead.
+func (*LibraryBotVersion) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *LibraryBotVersion) GetVersionId() string {
+	if x != nil {
+		return x.VersionId
+	}
+	return ""
+}
+
+func (x *LibraryBotVersion) GetSemver() string {
+	if x != nil {
+		return x.Semver
+	}
+	return ""
+}
+
+func (x *LibraryBotVersion) GetStatus() LibraryVersionStatus {
+	if x != nil {
+		return x.Status
+	}
+	return LibraryVersionStatus_LIBRARY_VERSION_STATUS_UNSPECIFIED
+}
+
+func (x *LibraryBotVersion) GetPublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PublishedAt
+	}
+	return nil
+}
+
+func (x *LibraryBotVersion) GetChanges() []string {
+	if x != nil {
+		return x.Changes
+	}
+	return nil
+}
+
+type ListLibraryBotVersionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Versions      []*LibraryBotVersion   `protobuf:"bytes,1,rep,name=versions,proto3" json:"versions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLibraryBotVersionsResponse) Reset() {
+	*x = ListLibraryBotVersionsResponse{}
+	mi := &file_workbench_v1_bots_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLibraryBotVersionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLibraryBotVersionsResponse) ProtoMessage() {}
+
+func (x *ListLibraryBotVersionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_bots_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLibraryBotVersionsResponse.ProtoReflect.Descriptor instead.
+func (*ListLibraryBotVersionsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_bots_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *ListLibraryBotVersionsResponse) GetVersions() []*LibraryBotVersion {
+	if x != nil {
+		return x.Versions
+	}
+	return nil
+}
+
 var File_workbench_v1_bots_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\n" +
-	"\x17workbench/v1/bots.proto\x12\fworkbench.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"9\n" +
+	"\x17workbench/v1/bots.proto\x12\fworkbench.v1\x1a\x1egoogle/protobuf/duration.proto\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\x1a\x1aworkbench/v1/library.proto\"9\n" +
 	"\tToolGrant\x12\x16\n" +
 	"\x06server\x18\x01 \x01(\tR\x06server\x12\x14\n" +
 	"\x05tools\x18\x02 \x03(\tR\x05tools\"\x94\x01\n" +
@@ -2430,7 +3240,65 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\x15ListBotModelsResponse\x12.\n" +
 	"\x06models\x18\x01 \x03(\v2\x16.workbench.v1.BotModelR\x06models\x12#\n" +
 	"\rdefault_model\x18\x02 \x01(\tR\fdefaultModel\x12-\n" +
-	"\x12unavailable_reason\x18\x03 \x01(\tR\x11unavailableReason*\x83\x01\n" +
+	"\x12unavailable_reason\x18\x03 \x01(\tR\x11unavailableReason\"\xaa\x01\n" +
+	"\x11PublishBotRequest\x12\x15\n" +
+	"\x06bot_id\x18\x01 \x01(\tR\x05botId\x12\x16\n" +
+	"\x06semver\x18\x02 \x01(\tR\x06semver\x120\n" +
+	"\x05scope\x18\x03 \x01(\x0e2\x1a.workbench.v1.LibraryScopeR\x05scope\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\"\xc3\x01\n" +
+	"\x12PublishBotResponse\x12\x19\n" +
+	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x02 \x01(\tR\tversionId\x12\x16\n" +
+	"\x06semver\x18\x03 \x01(\tR\x06semver\x12:\n" +
+	"\x06status\x18\x04 \x01(\x0e2\".workbench.v1.LibraryVersionStatusR\x06status\x12\x1f\n" +
+	"\vapproval_id\x18\x05 \x01(\tR\n" +
+	"approvalId\"\xd0\x02\n" +
+	"\x10BotLibraryOrigin\x12\x19\n" +
+	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x1d\n" +
+	"\n" +
+	"entry_name\x18\x02 \x01(\tR\tentryName\x120\n" +
+	"\x04mode\x18\x03 \x01(\x0e2\x1c.workbench.v1.BotLibraryModeR\x04mode\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x04 \x01(\tR\tversionId\x12\x16\n" +
+	"\x06semver\x18\x05 \x01(\tR\x06semver\x12\x16\n" +
+	"\x06pinned\x18\x06 \x01(\bR\x06pinned\x12*\n" +
+	"\x11latest_version_id\x18\a \x01(\tR\x0flatestVersionId\x12#\n" +
+	"\rlatest_semver\x18\b \x01(\tR\flatestSemver\x120\n" +
+	"\x05scope\x18\t \x01(\x0e2\x1a.workbench.v1.LibraryScopeR\x05scope\"}\n" +
+	"\x14UseLibraryBotRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x12\x19\n" +
+	"\bentry_id\x18\x02 \x01(\tR\aentryId\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x03 \x01(\tR\tversionId\x12\x12\n" +
+	"\x04copy\x18\x04 \x01(\bR\x04copy\"\x8e\x01\n" +
+	"\x15UseLibraryBotResponse\x12#\n" +
+	"\x03bot\x18\x01 \x01(\v2\x11.workbench.v1.BotR\x03bot\x126\n" +
+	"\x06origin\x18\x02 \x01(\v2\x1e.workbench.v1.BotLibraryOriginR\x06origin\x12\x18\n" +
+	"\adropped\x18\x03 \x03(\tR\adropped\"L\n" +
+	"\x14PinLibraryBotRequest\x12\x15\n" +
+	"\x06bot_id\x18\x01 \x01(\tR\x05botId\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x02 \x01(\tR\tversionId\"t\n" +
+	"\x15PinLibraryBotResponse\x12#\n" +
+	"\x03bot\x18\x01 \x01(\v2\x11.workbench.v1.BotR\x03bot\x126\n" +
+	"\x06origin\x18\x02 \x01(\v2\x1e.workbench.v1.BotLibraryOriginR\x06origin\"3\n" +
+	"\x1aGetBotLibraryOriginRequest\x12\x15\n" +
+	"\x06bot_id\x18\x01 \x01(\tR\x05botId\"U\n" +
+	"\x1bGetBotLibraryOriginResponse\x126\n" +
+	"\x06origin\x18\x01 \x01(\v2\x1e.workbench.v1.BotLibraryOriginR\x06origin\":\n" +
+	"\x1dListLibraryBotVersionsRequest\x12\x19\n" +
+	"\bentry_id\x18\x01 \x01(\tR\aentryId\"\xdf\x01\n" +
+	"\x11LibraryBotVersion\x12\x1d\n" +
+	"\n" +
+	"version_id\x18\x01 \x01(\tR\tversionId\x12\x16\n" +
+	"\x06semver\x18\x02 \x01(\tR\x06semver\x12:\n" +
+	"\x06status\x18\x03 \x01(\x0e2\".workbench.v1.LibraryVersionStatusR\x06status\x12=\n" +
+	"\fpublished_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12\x18\n" +
+	"\achanges\x18\x05 \x03(\tR\achanges\"]\n" +
+	"\x1eListLibraryBotVersionsResponse\x12;\n" +
+	"\bversions\x18\x01 \x03(\v2\x1f.workbench.v1.LibraryBotVersionR\bversions*\x83\x01\n" +
 	"\tBotStatus\x12\x1a\n" +
 	"\x16BOT_STATUS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10BOT_STATUS_DRAFT\x10\x01\x12\x15\n" +
@@ -2449,7 +3317,11 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\x17BOT_RUN_OUTCOME_RUNNING\x10\x01\x12\x1d\n" +
 	"\x19BOT_RUN_OUTCOME_SUCCEEDED\x10\x02\x12\x1a\n" +
 	"\x16BOT_RUN_OUTCOME_FAILED\x10\x03\x12\x1d\n" +
-	"\x19BOT_RUN_OUTCOME_TIMED_OUT\x10\x042\xcc\a\n" +
+	"\x19BOT_RUN_OUTCOME_TIMED_OUT\x10\x04*g\n" +
+	"\x0eBotLibraryMode\x12 \n" +
+	"\x1cBOT_LIBRARY_MODE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14BOT_LIBRARY_MODE_USE\x10\x01\x12\x19\n" +
+	"\x15BOT_LIBRARY_MODE_COPY\x10\x022\xb2\v\n" +
 	"\n" +
 	"BotService\x12L\n" +
 	"\tCreateBot\x12\x1e.workbench.v1.CreateBotRequest\x1a\x1f.workbench.v1.CreateBotResponse\x12C\n" +
@@ -2463,7 +3335,13 @@ const file_workbench_v1_bots_proto_rawDesc = "" +
 	"\tExportBot\x12\x1e.workbench.v1.ExportBotRequest\x1a\x1f.workbench.v1.ExportBotResponse\x12L\n" +
 	"\tImportBot\x12\x1e.workbench.v1.ImportBotRequest\x1a\x1f.workbench.v1.ImportBotResponse\x12a\n" +
 	"\x10ListBotTemplates\x12%.workbench.v1.ListBotTemplatesRequest\x1a&.workbench.v1.ListBotTemplatesResponse\x12X\n" +
-	"\rListBotModels\x12\".workbench.v1.ListBotModelsRequest\x1a#.workbench.v1.ListBotModelsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\rListBotModels\x12\".workbench.v1.ListBotModelsRequest\x1a#.workbench.v1.ListBotModelsResponse\x12O\n" +
+	"\n" +
+	"PublishBot\x12\x1f.workbench.v1.PublishBotRequest\x1a .workbench.v1.PublishBotResponse\x12X\n" +
+	"\rUseLibraryBot\x12\".workbench.v1.UseLibraryBotRequest\x1a#.workbench.v1.UseLibraryBotResponse\x12X\n" +
+	"\rPinLibraryBot\x12\".workbench.v1.PinLibraryBotRequest\x1a#.workbench.v1.PinLibraryBotResponse\x12j\n" +
+	"\x13GetBotLibraryOrigin\x12(.workbench.v1.GetBotLibraryOriginRequest\x1a).workbench.v1.GetBotLibraryOriginResponse\x12s\n" +
+	"\x16ListLibraryBotVersions\x12+.workbench.v1.ListLibraryBotVersionsRequest\x1a,.workbench.v1.ListLibraryBotVersionsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_bots_proto_rawDescOnce sync.Once
@@ -2477,126 +3355,163 @@ func file_workbench_v1_bots_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_bots_proto_rawDescData
 }
 
-var file_workbench_v1_bots_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_workbench_v1_bots_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_workbench_v1_bots_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_workbench_v1_bots_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_workbench_v1_bots_proto_goTypes = []any{
-	(BotStatus)(0),                   // 0: workbench.v1.BotStatus
-	(BotRunTrigger)(0),               // 1: workbench.v1.BotRunTrigger
-	(BotRunOutcome)(0),               // 2: workbench.v1.BotRunOutcome
-	(*ToolGrant)(nil),                // 3: workbench.v1.ToolGrant
-	(*BotSchedule)(nil),              // 4: workbench.v1.BotSchedule
-	(*BotHeartbeat)(nil),             // 5: workbench.v1.BotHeartbeat
-	(*BotMilestone)(nil),             // 6: workbench.v1.BotMilestone
-	(*BotSpec)(nil),                  // 7: workbench.v1.BotSpec
-	(*Bot)(nil),                      // 8: workbench.v1.Bot
-	(*CreateBotRequest)(nil),         // 9: workbench.v1.CreateBotRequest
-	(*CreateBotResponse)(nil),        // 10: workbench.v1.CreateBotResponse
-	(*GetBotRequest)(nil),            // 11: workbench.v1.GetBotRequest
-	(*GetBotResponse)(nil),           // 12: workbench.v1.GetBotResponse
-	(*BotWorkSource)(nil),            // 13: workbench.v1.BotWorkSource
-	(*ListBotsRequest)(nil),          // 14: workbench.v1.ListBotsRequest
-	(*ListBotsResponse)(nil),         // 15: workbench.v1.ListBotsResponse
-	(*UpdateBotRequest)(nil),         // 16: workbench.v1.UpdateBotRequest
-	(*UpdateBotResponse)(nil),        // 17: workbench.v1.UpdateBotResponse
-	(*PauseBotRequest)(nil),          // 18: workbench.v1.PauseBotRequest
-	(*PauseBotResponse)(nil),         // 19: workbench.v1.PauseBotResponse
-	(*ResumeBotRequest)(nil),         // 20: workbench.v1.ResumeBotRequest
-	(*ResumeBotResponse)(nil),        // 21: workbench.v1.ResumeBotResponse
-	(*RetireBotRequest)(nil),         // 22: workbench.v1.RetireBotRequest
-	(*RetireBotResponse)(nil),        // 23: workbench.v1.RetireBotResponse
-	(*BotRun)(nil),                   // 24: workbench.v1.BotRun
-	(*ListBotRunsRequest)(nil),       // 25: workbench.v1.ListBotRunsRequest
-	(*ListBotRunsResponse)(nil),      // 26: workbench.v1.ListBotRunsResponse
-	(*ExportBotRequest)(nil),         // 27: workbench.v1.ExportBotRequest
-	(*ExportBotResponse)(nil),        // 28: workbench.v1.ExportBotResponse
-	(*ImportBotRequest)(nil),         // 29: workbench.v1.ImportBotRequest
-	(*ImportBotResponse)(nil),        // 30: workbench.v1.ImportBotResponse
-	(*ListBotTemplatesRequest)(nil),  // 31: workbench.v1.ListBotTemplatesRequest
-	(*BotTemplate)(nil),              // 32: workbench.v1.BotTemplate
-	(*ListBotTemplatesResponse)(nil), // 33: workbench.v1.ListBotTemplatesResponse
-	(*ListBotModelsRequest)(nil),     // 34: workbench.v1.ListBotModelsRequest
-	(*BotModel)(nil),                 // 35: workbench.v1.BotModel
-	(*ListBotModelsResponse)(nil),    // 36: workbench.v1.ListBotModelsResponse
-	nil,                              // 37: workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
-	(*durationpb.Duration)(nil),      // 38: google.protobuf.Duration
-	(*structpb.Struct)(nil),          // 39: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),    // 40: google.protobuf.Timestamp
-	(*Person)(nil),                   // 41: workbench.v1.Person
-	(*PageRequest)(nil),              // 42: workbench.v1.PageRequest
-	(*PageResponse)(nil),             // 43: workbench.v1.PageResponse
-	(*fieldmaskpb.FieldMask)(nil),    // 44: google.protobuf.FieldMask
+	(BotStatus)(0),                         // 0: workbench.v1.BotStatus
+	(BotRunTrigger)(0),                     // 1: workbench.v1.BotRunTrigger
+	(BotRunOutcome)(0),                     // 2: workbench.v1.BotRunOutcome
+	(BotLibraryMode)(0),                    // 3: workbench.v1.BotLibraryMode
+	(*ToolGrant)(nil),                      // 4: workbench.v1.ToolGrant
+	(*BotSchedule)(nil),                    // 5: workbench.v1.BotSchedule
+	(*BotHeartbeat)(nil),                   // 6: workbench.v1.BotHeartbeat
+	(*BotMilestone)(nil),                   // 7: workbench.v1.BotMilestone
+	(*BotSpec)(nil),                        // 8: workbench.v1.BotSpec
+	(*Bot)(nil),                            // 9: workbench.v1.Bot
+	(*CreateBotRequest)(nil),               // 10: workbench.v1.CreateBotRequest
+	(*CreateBotResponse)(nil),              // 11: workbench.v1.CreateBotResponse
+	(*GetBotRequest)(nil),                  // 12: workbench.v1.GetBotRequest
+	(*GetBotResponse)(nil),                 // 13: workbench.v1.GetBotResponse
+	(*BotWorkSource)(nil),                  // 14: workbench.v1.BotWorkSource
+	(*ListBotsRequest)(nil),                // 15: workbench.v1.ListBotsRequest
+	(*ListBotsResponse)(nil),               // 16: workbench.v1.ListBotsResponse
+	(*UpdateBotRequest)(nil),               // 17: workbench.v1.UpdateBotRequest
+	(*UpdateBotResponse)(nil),              // 18: workbench.v1.UpdateBotResponse
+	(*PauseBotRequest)(nil),                // 19: workbench.v1.PauseBotRequest
+	(*PauseBotResponse)(nil),               // 20: workbench.v1.PauseBotResponse
+	(*ResumeBotRequest)(nil),               // 21: workbench.v1.ResumeBotRequest
+	(*ResumeBotResponse)(nil),              // 22: workbench.v1.ResumeBotResponse
+	(*RetireBotRequest)(nil),               // 23: workbench.v1.RetireBotRequest
+	(*RetireBotResponse)(nil),              // 24: workbench.v1.RetireBotResponse
+	(*BotRun)(nil),                         // 25: workbench.v1.BotRun
+	(*ListBotRunsRequest)(nil),             // 26: workbench.v1.ListBotRunsRequest
+	(*ListBotRunsResponse)(nil),            // 27: workbench.v1.ListBotRunsResponse
+	(*ExportBotRequest)(nil),               // 28: workbench.v1.ExportBotRequest
+	(*ExportBotResponse)(nil),              // 29: workbench.v1.ExportBotResponse
+	(*ImportBotRequest)(nil),               // 30: workbench.v1.ImportBotRequest
+	(*ImportBotResponse)(nil),              // 31: workbench.v1.ImportBotResponse
+	(*ListBotTemplatesRequest)(nil),        // 32: workbench.v1.ListBotTemplatesRequest
+	(*BotTemplate)(nil),                    // 33: workbench.v1.BotTemplate
+	(*ListBotTemplatesResponse)(nil),       // 34: workbench.v1.ListBotTemplatesResponse
+	(*ListBotModelsRequest)(nil),           // 35: workbench.v1.ListBotModelsRequest
+	(*BotModel)(nil),                       // 36: workbench.v1.BotModel
+	(*ListBotModelsResponse)(nil),          // 37: workbench.v1.ListBotModelsResponse
+	(*PublishBotRequest)(nil),              // 38: workbench.v1.PublishBotRequest
+	(*PublishBotResponse)(nil),             // 39: workbench.v1.PublishBotResponse
+	(*BotLibraryOrigin)(nil),               // 40: workbench.v1.BotLibraryOrigin
+	(*UseLibraryBotRequest)(nil),           // 41: workbench.v1.UseLibraryBotRequest
+	(*UseLibraryBotResponse)(nil),          // 42: workbench.v1.UseLibraryBotResponse
+	(*PinLibraryBotRequest)(nil),           // 43: workbench.v1.PinLibraryBotRequest
+	(*PinLibraryBotResponse)(nil),          // 44: workbench.v1.PinLibraryBotResponse
+	(*GetBotLibraryOriginRequest)(nil),     // 45: workbench.v1.GetBotLibraryOriginRequest
+	(*GetBotLibraryOriginResponse)(nil),    // 46: workbench.v1.GetBotLibraryOriginResponse
+	(*ListLibraryBotVersionsRequest)(nil),  // 47: workbench.v1.ListLibraryBotVersionsRequest
+	(*LibraryBotVersion)(nil),              // 48: workbench.v1.LibraryBotVersion
+	(*ListLibraryBotVersionsResponse)(nil), // 49: workbench.v1.ListLibraryBotVersionsResponse
+	nil,                                    // 50: workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
+	(*durationpb.Duration)(nil),            // 51: google.protobuf.Duration
+	(*structpb.Struct)(nil),                // 52: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),          // 53: google.protobuf.Timestamp
+	(*Person)(nil),                         // 54: workbench.v1.Person
+	(*PageRequest)(nil),                    // 55: workbench.v1.PageRequest
+	(*PageResponse)(nil),                   // 56: workbench.v1.PageResponse
+	(*fieldmaskpb.FieldMask)(nil),          // 57: google.protobuf.FieldMask
+	(LibraryScope)(0),                      // 58: workbench.v1.LibraryScope
+	(LibraryVersionStatus)(0),              // 59: workbench.v1.LibraryVersionStatus
 }
 var file_workbench_v1_bots_proto_depIdxs = []int32{
-	38, // 0: workbench.v1.BotHeartbeat.interval:type_name -> google.protobuf.Duration
-	39, // 1: workbench.v1.BotHeartbeat.config:type_name -> google.protobuf.Struct
-	40, // 2: workbench.v1.BotMilestone.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 3: workbench.v1.BotSpec.schedules:type_name -> workbench.v1.BotSchedule
-	5,  // 4: workbench.v1.BotSpec.heartbeat:type_name -> workbench.v1.BotHeartbeat
-	6,  // 5: workbench.v1.BotSpec.milestones:type_name -> workbench.v1.BotMilestone
-	3,  // 6: workbench.v1.BotSpec.tool_grants:type_name -> workbench.v1.ToolGrant
-	7,  // 7: workbench.v1.Bot.spec:type_name -> workbench.v1.BotSpec
+	51, // 0: workbench.v1.BotHeartbeat.interval:type_name -> google.protobuf.Duration
+	52, // 1: workbench.v1.BotHeartbeat.config:type_name -> google.protobuf.Struct
+	53, // 2: workbench.v1.BotMilestone.updated_at:type_name -> google.protobuf.Timestamp
+	5,  // 3: workbench.v1.BotSpec.schedules:type_name -> workbench.v1.BotSchedule
+	6,  // 4: workbench.v1.BotSpec.heartbeat:type_name -> workbench.v1.BotHeartbeat
+	7,  // 5: workbench.v1.BotSpec.milestones:type_name -> workbench.v1.BotMilestone
+	4,  // 6: workbench.v1.BotSpec.tool_grants:type_name -> workbench.v1.ToolGrant
+	8,  // 7: workbench.v1.Bot.spec:type_name -> workbench.v1.BotSpec
 	0,  // 8: workbench.v1.Bot.status:type_name -> workbench.v1.BotStatus
-	41, // 9: workbench.v1.Bot.owner:type_name -> workbench.v1.Person
-	40, // 10: workbench.v1.Bot.last_heartbeat_at:type_name -> google.protobuf.Timestamp
-	40, // 11: workbench.v1.Bot.last_run_at:type_name -> google.protobuf.Timestamp
-	40, // 12: workbench.v1.Bot.last_change_at:type_name -> google.protobuf.Timestamp
-	40, // 13: workbench.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
-	40, // 14: workbench.v1.Bot.updated_at:type_name -> google.protobuf.Timestamp
-	7,  // 15: workbench.v1.CreateBotRequest.spec:type_name -> workbench.v1.BotSpec
-	8,  // 16: workbench.v1.CreateBotResponse.bot:type_name -> workbench.v1.Bot
-	8,  // 17: workbench.v1.GetBotResponse.bot:type_name -> workbench.v1.Bot
-	13, // 18: workbench.v1.GetBotResponse.takes_work_from:type_name -> workbench.v1.BotWorkSource
+	54, // 9: workbench.v1.Bot.owner:type_name -> workbench.v1.Person
+	53, // 10: workbench.v1.Bot.last_heartbeat_at:type_name -> google.protobuf.Timestamp
+	53, // 11: workbench.v1.Bot.last_run_at:type_name -> google.protobuf.Timestamp
+	53, // 12: workbench.v1.Bot.last_change_at:type_name -> google.protobuf.Timestamp
+	53, // 13: workbench.v1.Bot.created_at:type_name -> google.protobuf.Timestamp
+	53, // 14: workbench.v1.Bot.updated_at:type_name -> google.protobuf.Timestamp
+	8,  // 15: workbench.v1.CreateBotRequest.spec:type_name -> workbench.v1.BotSpec
+	9,  // 16: workbench.v1.CreateBotResponse.bot:type_name -> workbench.v1.Bot
+	9,  // 17: workbench.v1.GetBotResponse.bot:type_name -> workbench.v1.Bot
+	14, // 18: workbench.v1.GetBotResponse.takes_work_from:type_name -> workbench.v1.BotWorkSource
 	0,  // 19: workbench.v1.ListBotsRequest.status:type_name -> workbench.v1.BotStatus
-	42, // 20: workbench.v1.ListBotsRequest.page:type_name -> workbench.v1.PageRequest
-	8,  // 21: workbench.v1.ListBotsResponse.bots:type_name -> workbench.v1.Bot
-	43, // 22: workbench.v1.ListBotsResponse.page:type_name -> workbench.v1.PageResponse
-	7,  // 23: workbench.v1.UpdateBotRequest.spec:type_name -> workbench.v1.BotSpec
-	44, // 24: workbench.v1.UpdateBotRequest.update_mask:type_name -> google.protobuf.FieldMask
-	8,  // 25: workbench.v1.UpdateBotResponse.bot:type_name -> workbench.v1.Bot
-	8,  // 26: workbench.v1.PauseBotResponse.bot:type_name -> workbench.v1.Bot
-	8,  // 27: workbench.v1.ResumeBotResponse.bot:type_name -> workbench.v1.Bot
-	8,  // 28: workbench.v1.RetireBotResponse.bot:type_name -> workbench.v1.Bot
+	55, // 20: workbench.v1.ListBotsRequest.page:type_name -> workbench.v1.PageRequest
+	9,  // 21: workbench.v1.ListBotsResponse.bots:type_name -> workbench.v1.Bot
+	56, // 22: workbench.v1.ListBotsResponse.page:type_name -> workbench.v1.PageResponse
+	8,  // 23: workbench.v1.UpdateBotRequest.spec:type_name -> workbench.v1.BotSpec
+	57, // 24: workbench.v1.UpdateBotRequest.update_mask:type_name -> google.protobuf.FieldMask
+	9,  // 25: workbench.v1.UpdateBotResponse.bot:type_name -> workbench.v1.Bot
+	9,  // 26: workbench.v1.PauseBotResponse.bot:type_name -> workbench.v1.Bot
+	9,  // 27: workbench.v1.ResumeBotResponse.bot:type_name -> workbench.v1.Bot
+	9,  // 28: workbench.v1.RetireBotResponse.bot:type_name -> workbench.v1.Bot
 	1,  // 29: workbench.v1.BotRun.trigger:type_name -> workbench.v1.BotRunTrigger
-	40, // 30: workbench.v1.BotRun.started_at:type_name -> google.protobuf.Timestamp
-	40, // 31: workbench.v1.BotRun.finished_at:type_name -> google.protobuf.Timestamp
+	53, // 30: workbench.v1.BotRun.started_at:type_name -> google.protobuf.Timestamp
+	53, // 31: workbench.v1.BotRun.finished_at:type_name -> google.protobuf.Timestamp
 	2,  // 32: workbench.v1.BotRun.outcome:type_name -> workbench.v1.BotRunOutcome
-	42, // 33: workbench.v1.ListBotRunsRequest.page:type_name -> workbench.v1.PageRequest
-	24, // 34: workbench.v1.ListBotRunsResponse.runs:type_name -> workbench.v1.BotRun
-	43, // 35: workbench.v1.ListBotRunsResponse.page:type_name -> workbench.v1.PageResponse
-	8,  // 36: workbench.v1.ImportBotResponse.bot:type_name -> workbench.v1.Bot
-	7,  // 37: workbench.v1.BotTemplate.spec:type_name -> workbench.v1.BotSpec
-	32, // 38: workbench.v1.ListBotTemplatesResponse.templates:type_name -> workbench.v1.BotTemplate
-	37, // 39: workbench.v1.ListBotTemplatesResponse.tool_autonomy:type_name -> workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
-	35, // 40: workbench.v1.ListBotModelsResponse.models:type_name -> workbench.v1.BotModel
-	9,  // 41: workbench.v1.BotService.CreateBot:input_type -> workbench.v1.CreateBotRequest
-	11, // 42: workbench.v1.BotService.GetBot:input_type -> workbench.v1.GetBotRequest
-	14, // 43: workbench.v1.BotService.ListBots:input_type -> workbench.v1.ListBotsRequest
-	16, // 44: workbench.v1.BotService.UpdateBot:input_type -> workbench.v1.UpdateBotRequest
-	18, // 45: workbench.v1.BotService.PauseBot:input_type -> workbench.v1.PauseBotRequest
-	20, // 46: workbench.v1.BotService.ResumeBot:input_type -> workbench.v1.ResumeBotRequest
-	22, // 47: workbench.v1.BotService.RetireBot:input_type -> workbench.v1.RetireBotRequest
-	25, // 48: workbench.v1.BotService.ListBotRuns:input_type -> workbench.v1.ListBotRunsRequest
-	27, // 49: workbench.v1.BotService.ExportBot:input_type -> workbench.v1.ExportBotRequest
-	29, // 50: workbench.v1.BotService.ImportBot:input_type -> workbench.v1.ImportBotRequest
-	31, // 51: workbench.v1.BotService.ListBotTemplates:input_type -> workbench.v1.ListBotTemplatesRequest
-	34, // 52: workbench.v1.BotService.ListBotModels:input_type -> workbench.v1.ListBotModelsRequest
-	10, // 53: workbench.v1.BotService.CreateBot:output_type -> workbench.v1.CreateBotResponse
-	12, // 54: workbench.v1.BotService.GetBot:output_type -> workbench.v1.GetBotResponse
-	15, // 55: workbench.v1.BotService.ListBots:output_type -> workbench.v1.ListBotsResponse
-	17, // 56: workbench.v1.BotService.UpdateBot:output_type -> workbench.v1.UpdateBotResponse
-	19, // 57: workbench.v1.BotService.PauseBot:output_type -> workbench.v1.PauseBotResponse
-	21, // 58: workbench.v1.BotService.ResumeBot:output_type -> workbench.v1.ResumeBotResponse
-	23, // 59: workbench.v1.BotService.RetireBot:output_type -> workbench.v1.RetireBotResponse
-	26, // 60: workbench.v1.BotService.ListBotRuns:output_type -> workbench.v1.ListBotRunsResponse
-	28, // 61: workbench.v1.BotService.ExportBot:output_type -> workbench.v1.ExportBotResponse
-	30, // 62: workbench.v1.BotService.ImportBot:output_type -> workbench.v1.ImportBotResponse
-	33, // 63: workbench.v1.BotService.ListBotTemplates:output_type -> workbench.v1.ListBotTemplatesResponse
-	36, // 64: workbench.v1.BotService.ListBotModels:output_type -> workbench.v1.ListBotModelsResponse
-	53, // [53:65] is the sub-list for method output_type
-	41, // [41:53] is the sub-list for method input_type
-	41, // [41:41] is the sub-list for extension type_name
-	41, // [41:41] is the sub-list for extension extendee
-	0,  // [0:41] is the sub-list for field type_name
+	55, // 33: workbench.v1.ListBotRunsRequest.page:type_name -> workbench.v1.PageRequest
+	25, // 34: workbench.v1.ListBotRunsResponse.runs:type_name -> workbench.v1.BotRun
+	56, // 35: workbench.v1.ListBotRunsResponse.page:type_name -> workbench.v1.PageResponse
+	9,  // 36: workbench.v1.ImportBotResponse.bot:type_name -> workbench.v1.Bot
+	8,  // 37: workbench.v1.BotTemplate.spec:type_name -> workbench.v1.BotSpec
+	33, // 38: workbench.v1.ListBotTemplatesResponse.templates:type_name -> workbench.v1.BotTemplate
+	50, // 39: workbench.v1.ListBotTemplatesResponse.tool_autonomy:type_name -> workbench.v1.ListBotTemplatesResponse.ToolAutonomyEntry
+	36, // 40: workbench.v1.ListBotModelsResponse.models:type_name -> workbench.v1.BotModel
+	58, // 41: workbench.v1.PublishBotRequest.scope:type_name -> workbench.v1.LibraryScope
+	59, // 42: workbench.v1.PublishBotResponse.status:type_name -> workbench.v1.LibraryVersionStatus
+	3,  // 43: workbench.v1.BotLibraryOrigin.mode:type_name -> workbench.v1.BotLibraryMode
+	58, // 44: workbench.v1.BotLibraryOrigin.scope:type_name -> workbench.v1.LibraryScope
+	9,  // 45: workbench.v1.UseLibraryBotResponse.bot:type_name -> workbench.v1.Bot
+	40, // 46: workbench.v1.UseLibraryBotResponse.origin:type_name -> workbench.v1.BotLibraryOrigin
+	9,  // 47: workbench.v1.PinLibraryBotResponse.bot:type_name -> workbench.v1.Bot
+	40, // 48: workbench.v1.PinLibraryBotResponse.origin:type_name -> workbench.v1.BotLibraryOrigin
+	40, // 49: workbench.v1.GetBotLibraryOriginResponse.origin:type_name -> workbench.v1.BotLibraryOrigin
+	59, // 50: workbench.v1.LibraryBotVersion.status:type_name -> workbench.v1.LibraryVersionStatus
+	53, // 51: workbench.v1.LibraryBotVersion.published_at:type_name -> google.protobuf.Timestamp
+	48, // 52: workbench.v1.ListLibraryBotVersionsResponse.versions:type_name -> workbench.v1.LibraryBotVersion
+	10, // 53: workbench.v1.BotService.CreateBot:input_type -> workbench.v1.CreateBotRequest
+	12, // 54: workbench.v1.BotService.GetBot:input_type -> workbench.v1.GetBotRequest
+	15, // 55: workbench.v1.BotService.ListBots:input_type -> workbench.v1.ListBotsRequest
+	17, // 56: workbench.v1.BotService.UpdateBot:input_type -> workbench.v1.UpdateBotRequest
+	19, // 57: workbench.v1.BotService.PauseBot:input_type -> workbench.v1.PauseBotRequest
+	21, // 58: workbench.v1.BotService.ResumeBot:input_type -> workbench.v1.ResumeBotRequest
+	23, // 59: workbench.v1.BotService.RetireBot:input_type -> workbench.v1.RetireBotRequest
+	26, // 60: workbench.v1.BotService.ListBotRuns:input_type -> workbench.v1.ListBotRunsRequest
+	28, // 61: workbench.v1.BotService.ExportBot:input_type -> workbench.v1.ExportBotRequest
+	30, // 62: workbench.v1.BotService.ImportBot:input_type -> workbench.v1.ImportBotRequest
+	32, // 63: workbench.v1.BotService.ListBotTemplates:input_type -> workbench.v1.ListBotTemplatesRequest
+	35, // 64: workbench.v1.BotService.ListBotModels:input_type -> workbench.v1.ListBotModelsRequest
+	38, // 65: workbench.v1.BotService.PublishBot:input_type -> workbench.v1.PublishBotRequest
+	41, // 66: workbench.v1.BotService.UseLibraryBot:input_type -> workbench.v1.UseLibraryBotRequest
+	43, // 67: workbench.v1.BotService.PinLibraryBot:input_type -> workbench.v1.PinLibraryBotRequest
+	45, // 68: workbench.v1.BotService.GetBotLibraryOrigin:input_type -> workbench.v1.GetBotLibraryOriginRequest
+	47, // 69: workbench.v1.BotService.ListLibraryBotVersions:input_type -> workbench.v1.ListLibraryBotVersionsRequest
+	11, // 70: workbench.v1.BotService.CreateBot:output_type -> workbench.v1.CreateBotResponse
+	13, // 71: workbench.v1.BotService.GetBot:output_type -> workbench.v1.GetBotResponse
+	16, // 72: workbench.v1.BotService.ListBots:output_type -> workbench.v1.ListBotsResponse
+	18, // 73: workbench.v1.BotService.UpdateBot:output_type -> workbench.v1.UpdateBotResponse
+	20, // 74: workbench.v1.BotService.PauseBot:output_type -> workbench.v1.PauseBotResponse
+	22, // 75: workbench.v1.BotService.ResumeBot:output_type -> workbench.v1.ResumeBotResponse
+	24, // 76: workbench.v1.BotService.RetireBot:output_type -> workbench.v1.RetireBotResponse
+	27, // 77: workbench.v1.BotService.ListBotRuns:output_type -> workbench.v1.ListBotRunsResponse
+	29, // 78: workbench.v1.BotService.ExportBot:output_type -> workbench.v1.ExportBotResponse
+	31, // 79: workbench.v1.BotService.ImportBot:output_type -> workbench.v1.ImportBotResponse
+	34, // 80: workbench.v1.BotService.ListBotTemplates:output_type -> workbench.v1.ListBotTemplatesResponse
+	37, // 81: workbench.v1.BotService.ListBotModels:output_type -> workbench.v1.ListBotModelsResponse
+	39, // 82: workbench.v1.BotService.PublishBot:output_type -> workbench.v1.PublishBotResponse
+	42, // 83: workbench.v1.BotService.UseLibraryBot:output_type -> workbench.v1.UseLibraryBotResponse
+	44, // 84: workbench.v1.BotService.PinLibraryBot:output_type -> workbench.v1.PinLibraryBotResponse
+	46, // 85: workbench.v1.BotService.GetBotLibraryOrigin:output_type -> workbench.v1.GetBotLibraryOriginResponse
+	49, // 86: workbench.v1.BotService.ListLibraryBotVersions:output_type -> workbench.v1.ListLibraryBotVersionsResponse
+	70, // [70:87] is the sub-list for method output_type
+	53, // [53:70] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_bots_proto_init() }
@@ -2605,13 +3520,14 @@ func file_workbench_v1_bots_proto_init() {
 		return
 	}
 	file_workbench_v1_common_proto_init()
+	file_workbench_v1_library_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_bots_proto_rawDesc), len(file_workbench_v1_bots_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   35,
+			NumEnums:      4,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

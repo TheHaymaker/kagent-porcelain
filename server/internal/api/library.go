@@ -19,7 +19,7 @@ import (
 var libraryKinds = map[wb.LibraryEntryKind]library.Kind{
 	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_AGENT: library.KindAgent, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_SKILL: library.KindSkill,
 	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_MCP_SERVER: library.KindMCPServer, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_WORKFLOW: library.KindWorkflow,
-	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_APP_VIEW: library.KindAppView,
+	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_APP_VIEW: library.KindAppView, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_BOT: library.KindBot,
 }
 
 var libraryScopes = map[wb.LibraryScope]library.Scope{

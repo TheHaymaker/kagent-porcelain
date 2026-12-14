@@ -18,17 +18,20 @@ import (
 // Kind is a Library entry kind.
 type Kind string
 
-// The five entry kinds (requirement 29).
+// The entry kinds: the five of requirement 29, and Workbench bots (P1.26).
 const (
 	KindAgent     Kind = "agent"
 	KindSkill     Kind = "skill"
 	KindMCPServer Kind = "mcp_server"
 	KindWorkflow  Kind = "workflow"
 	KindAppView   Kind = "app_view"
+	// KindBot is a Workbench bot record (agents/bots/seeds' shape) that
+	// other crews use or copy; it is never installed through GitOps.
+	KindBot Kind = "bot"
 )
 
 // Kinds lists every entry kind.
-var Kinds = []Kind{KindAgent, KindSkill, KindMCPServer, KindWorkflow, KindAppView}
+var Kinds = []Kind{KindAgent, KindSkill, KindMCPServer, KindWorkflow, KindAppView, KindBot}
 
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool { return slices.Contains(Kinds, k) }
@@ -240,6 +243,10 @@ type ManifestRules struct {
 	// ForbiddenOrigins are origins a micro-frontend may not use (Workbench's
 	// own): a view must not share the origin that holds the person's token.
 	ForbiddenOrigins []string
+	// Bot checks a bot entry's manifest, a bot definition, and returns it
+	// in canonical form; the bot package's rules (bot.LibraryManifest).
+	// Without it bot versions are refused.
+	Bot func(raw []byte) (json.RawMessage, error)
 }
 
 // decodeStrict parses JSON, refusing unknown fields, so a typo is an error
@@ -295,6 +302,18 @@ func ValidateManifest(kind Kind, name string, raw []byte, files map[string]strin
 			err = m.validate(rules)
 		}
 		v = m
+	case KindBot:
+		if rules.Bot == nil {
+			return nil, fmt.Errorf("%w: this server does not take bot versions", ErrInvalid)
+		}
+		if len(files) > 0 {
+			return nil, fmt.Errorf("%w: a bot version is its definition only, with no files", ErrInvalid)
+		}
+		out, err := rules.Bot(raw)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+		}
+		return out, nil
 	default:
 		return nil, fmt.Errorf("%w: unknown kind %q", ErrInvalid, kind)
 	}

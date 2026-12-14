@@ -43,6 +43,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/botlib"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
@@ -339,6 +340,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.Library, tools.Library = lib, lib
 		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
 		consolidator.Library = library.LessonSkills{Library: lib}
+		// The bot library (P1.26): crews share bots through the Library,
+		// and a newly published version reaches the bots that follow it.
+		server.BotLibrary = &botlib.Service{Store: db, Bots: bots, Library: lib, Crews: crews, Audit: recorder,
+			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
+		lib.Published = append(lib.Published, server.BotLibrary.Follow)
 	}
 
 	var hookExtras []route
@@ -646,7 +652,7 @@ func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approval
 		IsPlatform:     func(groups []string) bool { return authorizer.Has(groups, authz.PlatformEngineer) },
 		Crews:          library.DirectoryCrews{Records: crews, PathTemplate: lc.GitOps.PathTemplate},
 		PlatformGroups: cfg.Authorization.PlatformGroups, ReviewerGroups: reviewers,
-		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}},
+		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}, Bot: bot.LibraryManifest},
 		Log:   log}
 	if lc.InMemory {
 		log.Warn("library is in memory: versions are not pushed and installs open no merge requests")

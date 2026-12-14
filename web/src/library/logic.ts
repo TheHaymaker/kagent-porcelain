@@ -26,6 +26,7 @@ export const KIND_SECTION: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "Connectors",
   [LibraryEntryKind.WORKFLOW]: "Workflows",
   [LibraryEntryKind.APP_VIEW]: "App views",
+  [LibraryEntryKind.BOT]: "Bots",
 };
 
 export const KIND_LABEL: Record<LibraryEntryKind, string> = {
@@ -35,6 +36,7 @@ export const KIND_LABEL: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "MCP server",
   [LibraryEntryKind.WORKFLOW]: "Workflow",
   [LibraryEntryKind.APP_VIEW]: "App view",
+  [LibraryEntryKind.BOT]: "Bot",
 };
 
 /** What installing an entry of each kind produces, in plain words. */
@@ -45,6 +47,7 @@ export const INSTALLS_AS: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "A tool server and its policy entries",
   [LibraryEntryKind.WORKFLOW]: "A bot and its routing rules",
   [LibraryEntryKind.APP_VIEW]: "A tab in the web app",
+  [LibraryEntryKind.BOT]: "A bot a crew uses or copies in, from the bot's page",
 };
 
 export const LIB_SCOPE_LABEL: Record<LibraryScope, string> = {
