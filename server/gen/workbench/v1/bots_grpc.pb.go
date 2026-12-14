@@ -19,18 +19,23 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	BotService_CreateBot_FullMethodName        = "/workbench.v1.BotService/CreateBot"
-	BotService_GetBot_FullMethodName           = "/workbench.v1.BotService/GetBot"
-	BotService_ListBots_FullMethodName         = "/workbench.v1.BotService/ListBots"
-	BotService_UpdateBot_FullMethodName        = "/workbench.v1.BotService/UpdateBot"
-	BotService_PauseBot_FullMethodName         = "/workbench.v1.BotService/PauseBot"
-	BotService_ResumeBot_FullMethodName        = "/workbench.v1.BotService/ResumeBot"
-	BotService_RetireBot_FullMethodName        = "/workbench.v1.BotService/RetireBot"
-	BotService_ListBotRuns_FullMethodName      = "/workbench.v1.BotService/ListBotRuns"
-	BotService_ExportBot_FullMethodName        = "/workbench.v1.BotService/ExportBot"
-	BotService_ImportBot_FullMethodName        = "/workbench.v1.BotService/ImportBot"
-	BotService_ListBotTemplates_FullMethodName = "/workbench.v1.BotService/ListBotTemplates"
-	BotService_ListBotModels_FullMethodName    = "/workbench.v1.BotService/ListBotModels"
+	BotService_CreateBot_FullMethodName              = "/workbench.v1.BotService/CreateBot"
+	BotService_GetBot_FullMethodName                 = "/workbench.v1.BotService/GetBot"
+	BotService_ListBots_FullMethodName               = "/workbench.v1.BotService/ListBots"
+	BotService_UpdateBot_FullMethodName              = "/workbench.v1.BotService/UpdateBot"
+	BotService_PauseBot_FullMethodName               = "/workbench.v1.BotService/PauseBot"
+	BotService_ResumeBot_FullMethodName              = "/workbench.v1.BotService/ResumeBot"
+	BotService_RetireBot_FullMethodName              = "/workbench.v1.BotService/RetireBot"
+	BotService_ListBotRuns_FullMethodName            = "/workbench.v1.BotService/ListBotRuns"
+	BotService_ExportBot_FullMethodName              = "/workbench.v1.BotService/ExportBot"
+	BotService_ImportBot_FullMethodName              = "/workbench.v1.BotService/ImportBot"
+	BotService_ListBotTemplates_FullMethodName       = "/workbench.v1.BotService/ListBotTemplates"
+	BotService_ListBotModels_FullMethodName          = "/workbench.v1.BotService/ListBotModels"
+	BotService_PublishBot_FullMethodName             = "/workbench.v1.BotService/PublishBot"
+	BotService_UseLibraryBot_FullMethodName          = "/workbench.v1.BotService/UseLibraryBot"
+	BotService_PinLibraryBot_FullMethodName          = "/workbench.v1.BotService/PinLibraryBot"
+	BotService_GetBotLibraryOrigin_FullMethodName    = "/workbench.v1.BotService/GetBotLibraryOrigin"
+	BotService_ListLibraryBotVersions_FullMethodName = "/workbench.v1.BotService/ListLibraryBotVersions"
 )
 
 // BotServiceClient is the client API for BotService service.
@@ -73,6 +78,29 @@ type BotServiceClient interface {
 	// names a bot's spec.model may take, and the model a bot with no model
 	// of its own runs on.
 	ListBotModels(ctx context.Context, in *ListBotModelsRequest, opts ...grpc.CallOption) (*ListBotModelsResponse, error)
+	// The bot library (P1.26): crews share bots through the Library without
+	// export and import, which stay for moving bots between installs.
+	//
+	// PublishBot submits a version of one of a crew's bots to the Library for
+	// review, as an entry of kind bot: its definition without its lessons or
+	// its crew's namespace. Someone other than the submitter publishes it.
+	// The crew's maintainers or a platform engineer may.
+	PublishBot(ctx context.Context, in *PublishBotRequest, opts ...grpc.CallOption) (*PublishBotResponse, error)
+	// UseLibraryBot makes a draft bot in a crew from a published library
+	// bot. A used bot follows new versions (or keeps to the version given)
+	// with the crew's own autonomy, run cap and tool grants; a copy is the
+	// crew's own and follows nothing. Its autonomy is at most the crew's
+	// ceiling, and tools the crew may not use are left out and listed.
+	UseLibraryBot(ctx context.Context, in *UseLibraryBotRequest, opts ...grpc.CallOption) (*UseLibraryBotResponse, error)
+	// PinLibraryBot keeps a used bot to one version, or with no version
+	// follows new versions again from the latest.
+	PinLibraryBot(ctx context.Context, in *PinLibraryBotRequest, opts ...grpc.CallOption) (*PinLibraryBotResponse, error)
+	// GetBotLibraryOrigin says where a bot came from in the library, if it
+	// did.
+	GetBotLibraryOrigin(ctx context.Context, in *GetBotLibraryOriginRequest, opts ...grpc.CallOption) (*GetBotLibraryOriginResponse, error)
+	// ListLibraryBotVersions lists a library bot's published versions,
+	// newest first, each with what changed from the one before.
+	ListLibraryBotVersions(ctx context.Context, in *ListLibraryBotVersionsRequest, opts ...grpc.CallOption) (*ListLibraryBotVersionsResponse, error)
 }
 
 type botServiceClient struct {
@@ -203,6 +231,56 @@ func (c *botServiceClient) ListBotModels(ctx context.Context, in *ListBotModelsR
 	return out, nil
 }
 
+func (c *botServiceClient) PublishBot(ctx context.Context, in *PublishBotRequest, opts ...grpc.CallOption) (*PublishBotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PublishBotResponse)
+	err := c.cc.Invoke(ctx, BotService_PublishBot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *botServiceClient) UseLibraryBot(ctx context.Context, in *UseLibraryBotRequest, opts ...grpc.CallOption) (*UseLibraryBotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UseLibraryBotResponse)
+	err := c.cc.Invoke(ctx, BotService_UseLibraryBot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *botServiceClient) PinLibraryBot(ctx context.Context, in *PinLibraryBotRequest, opts ...grpc.CallOption) (*PinLibraryBotResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PinLibraryBotResponse)
+	err := c.cc.Invoke(ctx, BotService_PinLibraryBot_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *botServiceClient) GetBotLibraryOrigin(ctx context.Context, in *GetBotLibraryOriginRequest, opts ...grpc.CallOption) (*GetBotLibraryOriginResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBotLibraryOriginResponse)
+	err := c.cc.Invoke(ctx, BotService_GetBotLibraryOrigin_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *botServiceClient) ListLibraryBotVersions(ctx context.Context, in *ListLibraryBotVersionsRequest, opts ...grpc.CallOption) (*ListLibraryBotVersionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLibraryBotVersionsResponse)
+	err := c.cc.Invoke(ctx, BotService_ListLibraryBotVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // BotServiceServer is the server API for BotService service.
 // All implementations must embed UnimplementedBotServiceServer
 // for forward compatibility.
@@ -243,6 +321,29 @@ type BotServiceServer interface {
 	// names a bot's spec.model may take, and the model a bot with no model
 	// of its own runs on.
 	ListBotModels(context.Context, *ListBotModelsRequest) (*ListBotModelsResponse, error)
+	// The bot library (P1.26): crews share bots through the Library without
+	// export and import, which stay for moving bots between installs.
+	//
+	// PublishBot submits a version of one of a crew's bots to the Library for
+	// review, as an entry of kind bot: its definition without its lessons or
+	// its crew's namespace. Someone other than the submitter publishes it.
+	// The crew's maintainers or a platform engineer may.
+	PublishBot(context.Context, *PublishBotRequest) (*PublishBotResponse, error)
+	// UseLibraryBot makes a draft bot in a crew from a published library
+	// bot. A used bot follows new versions (or keeps to the version given)
+	// with the crew's own autonomy, run cap and tool grants; a copy is the
+	// crew's own and follows nothing. Its autonomy is at most the crew's
+	// ceiling, and tools the crew may not use are left out and listed.
+	UseLibraryBot(context.Context, *UseLibraryBotRequest) (*UseLibraryBotResponse, error)
+	// PinLibraryBot keeps a used bot to one version, or with no version
+	// follows new versions again from the latest.
+	PinLibraryBot(context.Context, *PinLibraryBotRequest) (*PinLibraryBotResponse, error)
+	// GetBotLibraryOrigin says where a bot came from in the library, if it
+	// did.
+	GetBotLibraryOrigin(context.Context, *GetBotLibraryOriginRequest) (*GetBotLibraryOriginResponse, error)
+	// ListLibraryBotVersions lists a library bot's published versions,
+	// newest first, each with what changed from the one before.
+	ListLibraryBotVersions(context.Context, *ListLibraryBotVersionsRequest) (*ListLibraryBotVersionsResponse, error)
 	mustEmbedUnimplementedBotServiceServer()
 }
 
@@ -288,6 +389,21 @@ func (UnimplementedBotServiceServer) ListBotTemplates(context.Context, *ListBotT
 }
 func (UnimplementedBotServiceServer) ListBotModels(context.Context, *ListBotModelsRequest) (*ListBotModelsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListBotModels not implemented")
+}
+func (UnimplementedBotServiceServer) PublishBot(context.Context, *PublishBotRequest) (*PublishBotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PublishBot not implemented")
+}
+func (UnimplementedBotServiceServer) UseLibraryBot(context.Context, *UseLibraryBotRequest) (*UseLibraryBotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UseLibraryBot not implemented")
+}
+func (UnimplementedBotServiceServer) PinLibraryBot(context.Context, *PinLibraryBotRequest) (*PinLibraryBotResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PinLibraryBot not implemented")
+}
+func (UnimplementedBotServiceServer) GetBotLibraryOrigin(context.Context, *GetBotLibraryOriginRequest) (*GetBotLibraryOriginResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBotLibraryOrigin not implemented")
+}
+func (UnimplementedBotServiceServer) ListLibraryBotVersions(context.Context, *ListLibraryBotVersionsRequest) (*ListLibraryBotVersionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLibraryBotVersions not implemented")
 }
 func (UnimplementedBotServiceServer) mustEmbedUnimplementedBotServiceServer() {}
 func (UnimplementedBotServiceServer) testEmbeddedByValue()                    {}
@@ -526,6 +642,96 @@ func _BotService_ListBotModels_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _BotService_PublishBot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PublishBotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotServiceServer).PublishBot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotService_PublishBot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotServiceServer).PublishBot(ctx, req.(*PublishBotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BotService_UseLibraryBot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UseLibraryBotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotServiceServer).UseLibraryBot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotService_UseLibraryBot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotServiceServer).UseLibraryBot(ctx, req.(*UseLibraryBotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BotService_PinLibraryBot_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PinLibraryBotRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotServiceServer).PinLibraryBot(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotService_PinLibraryBot_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotServiceServer).PinLibraryBot(ctx, req.(*PinLibraryBotRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BotService_GetBotLibraryOrigin_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBotLibraryOriginRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotServiceServer).GetBotLibraryOrigin(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotService_GetBotLibraryOrigin_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotServiceServer).GetBotLibraryOrigin(ctx, req.(*GetBotLibraryOriginRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _BotService_ListLibraryBotVersions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLibraryBotVersionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BotServiceServer).ListLibraryBotVersions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: BotService_ListLibraryBotVersions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BotServiceServer).ListLibraryBotVersions(ctx, req.(*ListLibraryBotVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // BotService_ServiceDesc is the grpc.ServiceDesc for BotService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -580,6 +786,26 @@ var BotService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListBotModels",
 			Handler:    _BotService_ListBotModels_Handler,
+		},
+		{
+			MethodName: "PublishBot",
+			Handler:    _BotService_PublishBot_Handler,
+		},
+		{
+			MethodName: "UseLibraryBot",
+			Handler:    _BotService_UseLibraryBot_Handler,
+		},
+		{
+			MethodName: "PinLibraryBot",
+			Handler:    _BotService_PinLibraryBot_Handler,
+		},
+		{
+			MethodName: "GetBotLibraryOrigin",
+			Handler:    _BotService_GetBotLibraryOrigin_Handler,
+		},
+		{
+			MethodName: "ListLibraryBotVersions",
+			Handler:    _BotService_ListLibraryBotVersions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -44,6 +44,9 @@ enum LibraryEntryKind {
   LIBRARY_ENTRY_KIND_MCP_SERVER = 3;
   LIBRARY_ENTRY_KIND_WORKFLOW = 4;
   LIBRARY_ENTRY_KIND_APP_VIEW = 5;
+  // A Workbench bot that crews use or copy (P1.26, BotService.PublishBot).
+  // It is never installed; BotService.UseLibraryBot makes it in a crew.
+  LIBRARY_ENTRY_KIND_BOT = 6;
 }
 
 enum LibraryScope {

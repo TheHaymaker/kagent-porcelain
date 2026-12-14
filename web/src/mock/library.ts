@@ -73,6 +73,7 @@ const KIND_PATH: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.MCP_SERVER]: "mcp-server",
   [LibraryEntryKind.WORKFLOW]: "workflow",
   [LibraryEntryKind.APP_VIEW]: "app-view",
+  [LibraryEntryKind.BOT]: "bot",
 };
 
 function pin(entry: LibraryEntry, version: LibraryVersion): void {
@@ -392,6 +393,7 @@ const ALLOWED_KEYS: Record<LibraryEntryKind, string[]> = {
   [LibraryEntryKind.MCP_SERVER]: ["description", "url", "protocol", "actorJwtAudiences", "egress", "tools"],
   [LibraryEntryKind.WORKFLOW]: ["description", "bot", "agent", "trigger", "steps", "verification", "writeBack", "heartbeat", "routing"],
   [LibraryEntryKind.APP_VIEW]: ["title", "description", "dataSources", "requiredRoles", "renderer"],
+  [LibraryEntryKind.BOT]: ["apiVersion", "kind", "metadata", "spec"],
 };
 const POLICY_CLASSES = ["ordinary", "library_publish", "new_spend", "data_deletion", "bot_change", "iam_change", "production_deploy", "workflow_change"];
 

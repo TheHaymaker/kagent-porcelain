@@ -21,6 +21,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/botlib"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
@@ -125,6 +126,9 @@ type Server struct {
 	// not have, when someone presses Create (P1.24); nil leaves
 	// CreateMissing unimplemented and offers no Create.
 	Missing *autocreate.Service
+	// BotLibrary shares bots between crews through the Library (P1.26);
+	// nil leaves its methods unimplemented.
+	BotLibrary *botlib.Service
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
 }
