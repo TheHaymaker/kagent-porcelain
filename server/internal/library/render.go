@@ -149,6 +149,29 @@ func Render(e store.LibraryEntry, v store.LibraryVersion, c Crew, target string)
 		if err := json.Unmarshal(v.Manifest, &m); err != nil {
 			return nil, err
 		}
+		if m.IsGraph() {
+			// The graph form is recorded whole; its source's match becomes
+			// routing rules to the first bots after the source.
+			records = append(records, docFile{"workflow.yaml", map[string]any{"apiVersion": workbenchAPI, "kind": "Workflow",
+				"metadata": map[string]any{"name": e.Name, "crew": c.ID, "namespace": c.Namespace, "libraryRef": v.OCIRef},
+				"spec":     map[string]any{"description": m.Description, "nodes": m.Nodes, "edges": m.Edges}}})
+			source, bots := entryRoute(m.Graph())
+			var rules []any
+			for _, b := range bots {
+				rule := map[string]any{"bot": b}
+				if len(source.Match) > 0 {
+					rule["match"] = source.Match
+				}
+				rules = append(rules, rule)
+			}
+			name := ""
+			if source.Trigger != nil {
+				name = source.Trigger.Source
+			}
+			records = append(records, docFile{"routing-rules.yaml", map[string]any{"apiVersion": workbenchAPI, "kind": "RoutingRules",
+				"metadata": map[string]any{"name": e.Name, "crew": c.ID}, "source": name, "rules": rules}})
+			break
+		}
 		records = append(records, docFile{"bot.yaml", map[string]any{"apiVersion": workbenchAPI, "kind": "Bot",
 			"metadata": map[string]any{"name": m.Bot, "crew": c.ID, "namespace": c.Namespace, "libraryRef": v.OCIRef},
 			"spec": map[string]any{"description": m.Description, "agent": m.Agent, "trigger": m.Trigger, "steps": m.Steps,
@@ -157,8 +180,12 @@ func Render(e store.LibraryEntry, v store.LibraryVersion, c Crew, target string)
 		for _, r := range m.Routing {
 			rules = append(rules, map[string]any{"match": r.Match, "bot": m.Bot})
 		}
+		source := ""
+		if m.Trigger != nil {
+			source = m.Trigger.Source
+		}
 		records = append(records, docFile{"routing-rules.yaml", map[string]any{"apiVersion": workbenchAPI, "kind": "RoutingRules",
-			"metadata": map[string]any{"name": m.Bot, "crew": c.ID}, "source": m.Trigger.Source, "rules": rules}})
+			"metadata": map[string]any{"name": m.Bot, "crew": c.ID}, "source": source, "rules": rules}})
 	case KindAppView:
 		var m AppViewManifest
 		if err := json.Unmarshal(v.Manifest, &m); err != nil {

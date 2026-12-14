@@ -307,6 +307,57 @@ func (LibraryToolCheckOutcome) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_library_proto_rawDescGZIP(), []int{4}
 }
 
+type WorkflowIssueSeverity int32
+
+const (
+	WorkflowIssueSeverity_WORKFLOW_ISSUE_SEVERITY_UNSPECIFIED WorkflowIssueSeverity = 0
+	// The workflow is refused until this is fixed.
+	WorkflowIssueSeverity_WORKFLOW_ISSUE_SEVERITY_ERROR WorkflowIssueSeverity = 1
+	// Worth knowing; it does not refuse the workflow.
+	WorkflowIssueSeverity_WORKFLOW_ISSUE_SEVERITY_WARNING WorkflowIssueSeverity = 2
+)
+
+// Enum value maps for WorkflowIssueSeverity.
+var (
+	WorkflowIssueSeverity_name = map[int32]string{
+		0: "WORKFLOW_ISSUE_SEVERITY_UNSPECIFIED",
+		1: "WORKFLOW_ISSUE_SEVERITY_ERROR",
+		2: "WORKFLOW_ISSUE_SEVERITY_WARNING",
+	}
+	WorkflowIssueSeverity_value = map[string]int32{
+		"WORKFLOW_ISSUE_SEVERITY_UNSPECIFIED": 0,
+		"WORKFLOW_ISSUE_SEVERITY_ERROR":       1,
+		"WORKFLOW_ISSUE_SEVERITY_WARNING":     2,
+	}
+)
+
+func (x WorkflowIssueSeverity) Enum() *WorkflowIssueSeverity {
+	p := new(WorkflowIssueSeverity)
+	*p = x
+	return p
+}
+
+func (x WorkflowIssueSeverity) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkflowIssueSeverity) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_library_proto_enumTypes[5].Descriptor()
+}
+
+func (WorkflowIssueSeverity) Type() protoreflect.EnumType {
+	return &file_workbench_v1_library_proto_enumTypes[5]
+}
+
+func (x WorkflowIssueSeverity) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkflowIssueSeverity.Descriptor instead.
+func (WorkflowIssueSeverity) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{5}
+}
+
 type LibraryEntry struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2235,6 +2286,384 @@ func (x *RecordLibraryToolChecksResponse) GetChecks() []*LibraryToolCheck {
 	return nil
 }
 
+// WorkflowIssue is one thing wrong with a workflow, in words a person can
+// act on.
+type WorkflowIssue struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Severity WorkflowIssueSeverity  `protobuf:"varint,1,opt,name=severity,proto3,enum=workbench.v1.WorkflowIssueSeverity" json:"severity,omitempty"`
+	// The rule, e.g. cycle, bot_inactive, tool_not_granted.
+	Code string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	// The node it is about; empty for the whole graph or an edge.
+	NodeId string `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	// The edge it is about, when it is about one.
+	EdgeFrom      string `protobuf:"bytes,4,opt,name=edge_from,json=edgeFrom,proto3" json:"edge_from,omitempty"`
+	EdgeTo        string `protobuf:"bytes,5,opt,name=edge_to,json=edgeTo,proto3" json:"edge_to,omitempty"`
+	Message       string `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowIssue) Reset() {
+	*x = WorkflowIssue{}
+	mi := &file_workbench_v1_library_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowIssue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowIssue) ProtoMessage() {}
+
+func (x *WorkflowIssue) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowIssue.ProtoReflect.Descriptor instead.
+func (*WorkflowIssue) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *WorkflowIssue) GetSeverity() WorkflowIssueSeverity {
+	if x != nil {
+		return x.Severity
+	}
+	return WorkflowIssueSeverity_WORKFLOW_ISSUE_SEVERITY_UNSPECIFIED
+}
+
+func (x *WorkflowIssue) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *WorkflowIssue) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *WorkflowIssue) GetEdgeFrom() string {
+	if x != nil {
+		return x.EdgeFrom
+	}
+	return ""
+}
+
+func (x *WorkflowIssue) GetEdgeTo() string {
+	if x != nil {
+		return x.EdgeTo
+	}
+	return ""
+}
+
+func (x *WorkflowIssue) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+// WorkflowStepEstimate is one bot step's share of the estimate.
+type WorkflowStepEstimate struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Bot    string                 `protobuf:"bytes,2,opt,name=bot,proto3" json:"bot,omitempty"`
+	// The bot's average cost per finished run over the last 30 days, in
+	// millionths of a dollar; 0 when it has none.
+	AverageMicros int64 `protobuf:"varint,3,opt,name=average_micros,json=averageMicros,proto3" json:"average_micros,omitempty"`
+	Runs          int32 `protobuf:"varint,4,opt,name=runs,proto3" json:"runs,omitempty"`
+	// How many times the step may run in one run of the workflow: 1 plus
+	// the retries of any retry edge around it.
+	Attempts      int32 `protobuf:"varint,5,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowStepEstimate) Reset() {
+	*x = WorkflowStepEstimate{}
+	mi := &file_workbench_v1_library_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowStepEstimate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowStepEstimate) ProtoMessage() {}
+
+func (x *WorkflowStepEstimate) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowStepEstimate.ProtoReflect.Descriptor instead.
+func (*WorkflowStepEstimate) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *WorkflowStepEstimate) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *WorkflowStepEstimate) GetBot() string {
+	if x != nil {
+		return x.Bot
+	}
+	return ""
+}
+
+func (x *WorkflowStepEstimate) GetAverageMicros() int64 {
+	if x != nil {
+		return x.AverageMicros
+	}
+	return 0
+}
+
+func (x *WorkflowStepEstimate) GetRuns() int32 {
+	if x != nil {
+		return x.Runs
+	}
+	return 0
+}
+
+func (x *WorkflowStepEstimate) GetAttempts() int32 {
+	if x != nil {
+		return x.Attempts
+	}
+	return 0
+}
+
+// WorkflowEstimate is the budget estimate for one run.
+type WorkflowEstimate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Every bot step once.
+	TypicalMicros int64 `protobuf:"varint,1,opt,name=typical_micros,json=typicalMicros,proto3" json:"typical_micros,omitempty"`
+	// Every retry used.
+	MaxMicros int64                   `protobuf:"varint,2,opt,name=max_micros,json=maxMicros,proto3" json:"max_micros,omitempty"`
+	Steps     []*WorkflowStepEstimate `protobuf:"bytes,3,rep,name=steps,proto3" json:"steps,omitempty"`
+	// False when a bot has no finished runs to go by; the figures then
+	// leave its steps out.
+	Complete      bool `protobuf:"varint,4,opt,name=complete,proto3" json:"complete,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowEstimate) Reset() {
+	*x = WorkflowEstimate{}
+	mi := &file_workbench_v1_library_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowEstimate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowEstimate) ProtoMessage() {}
+
+func (x *WorkflowEstimate) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowEstimate.ProtoReflect.Descriptor instead.
+func (*WorkflowEstimate) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *WorkflowEstimate) GetTypicalMicros() int64 {
+	if x != nil {
+		return x.TypicalMicros
+	}
+	return 0
+}
+
+func (x *WorkflowEstimate) GetMaxMicros() int64 {
+	if x != nil {
+		return x.MaxMicros
+	}
+	return 0
+}
+
+func (x *WorkflowEstimate) GetSteps() []*WorkflowStepEstimate {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *WorkflowEstimate) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+type CheckLibraryWorkflowRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The crew the workflow would run in. The caller must belong to it.
+	CrewId string `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	// A workflow manifest, in the linear or the graph form.
+	Manifest      *structpb.Struct `protobuf:"bytes,2,opt,name=manifest,proto3" json:"manifest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLibraryWorkflowRequest) Reset() {
+	*x = CheckLibraryWorkflowRequest{}
+	mi := &file_workbench_v1_library_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLibraryWorkflowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLibraryWorkflowRequest) ProtoMessage() {}
+
+func (x *CheckLibraryWorkflowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLibraryWorkflowRequest.ProtoReflect.Descriptor instead.
+func (*CheckLibraryWorkflowRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CheckLibraryWorkflowRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *CheckLibraryWorkflowRequest) GetManifest() *structpb.Struct {
+	if x != nil {
+		return x.Manifest
+	}
+	return nil
+}
+
+type CheckLibraryWorkflowResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// No issue is an error.
+	Valid    bool              `protobuf:"varint,1,opt,name=valid,proto3" json:"valid,omitempty"`
+	Issues   []*WorkflowIssue  `protobuf:"bytes,2,rep,name=issues,proto3" json:"issues,omitempty"`
+	Estimate *WorkflowEstimate `protobuf:"bytes,3,opt,name=estimate,proto3" json:"estimate,omitempty"`
+	// The workflow as a graph: the manifest's own nodes and edges, or the
+	// linear form's steps read as a chain. A manifest with "nodes" and
+	// "edges" only.
+	Graph *structpb.Struct `protobuf:"bytes,4,opt,name=graph,proto3" json:"graph,omitempty"`
+	// True when the graph was read from the linear form.
+	Linear        bool `protobuf:"varint,5,opt,name=linear,proto3" json:"linear,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLibraryWorkflowResponse) Reset() {
+	*x = CheckLibraryWorkflowResponse{}
+	mi := &file_workbench_v1_library_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLibraryWorkflowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLibraryWorkflowResponse) ProtoMessage() {}
+
+func (x *CheckLibraryWorkflowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_library_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLibraryWorkflowResponse.ProtoReflect.Descriptor instead.
+func (*CheckLibraryWorkflowResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_library_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *CheckLibraryWorkflowResponse) GetValid() bool {
+	if x != nil {
+		return x.Valid
+	}
+	return false
+}
+
+func (x *CheckLibraryWorkflowResponse) GetIssues() []*WorkflowIssue {
+	if x != nil {
+		return x.Issues
+	}
+	return nil
+}
+
+func (x *CheckLibraryWorkflowResponse) GetEstimate() *WorkflowEstimate {
+	if x != nil {
+		return x.Estimate
+	}
+	return nil
+}
+
+func (x *CheckLibraryWorkflowResponse) GetGraph() *structpb.Struct {
+	if x != nil {
+		return x.Graph
+	}
+	return nil
+}
+
+func (x *CheckLibraryWorkflowResponse) GetLinear() bool {
+	if x != nil {
+		return x.Linear
+	}
+	return false
+}
+
 var File_workbench_v1_library_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_library_proto_rawDesc = "" +
@@ -2407,7 +2836,35 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"version_id\x18\x01 \x01(\tR\tversionId\x12;\n" +
 	"\x06checks\x18\x02 \x03(\v2#.workbench.v1.LibraryToolCheckInputR\x06checks\"Y\n" +
 	"\x1fRecordLibraryToolChecksResponse\x126\n" +
-	"\x06checks\x18\x01 \x03(\v2\x1e.workbench.v1.LibraryToolCheckR\x06checks*\xf3\x01\n" +
+	"\x06checks\x18\x01 \x03(\v2\x1e.workbench.v1.LibraryToolCheckR\x06checks\"\xcd\x01\n" +
+	"\rWorkflowIssue\x12?\n" +
+	"\bseverity\x18\x01 \x01(\x0e2#.workbench.v1.WorkflowIssueSeverityR\bseverity\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x17\n" +
+	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12\x1b\n" +
+	"\tedge_from\x18\x04 \x01(\tR\bedgeFrom\x12\x17\n" +
+	"\aedge_to\x18\x05 \x01(\tR\x06edgeTo\x12\x18\n" +
+	"\amessage\x18\x06 \x01(\tR\amessage\"\x98\x01\n" +
+	"\x14WorkflowStepEstimate\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x10\n" +
+	"\x03bot\x18\x02 \x01(\tR\x03bot\x12%\n" +
+	"\x0eaverage_micros\x18\x03 \x01(\x03R\raverageMicros\x12\x12\n" +
+	"\x04runs\x18\x04 \x01(\x05R\x04runs\x12\x1a\n" +
+	"\battempts\x18\x05 \x01(\x05R\battempts\"\xae\x01\n" +
+	"\x10WorkflowEstimate\x12%\n" +
+	"\x0etypical_micros\x18\x01 \x01(\x03R\rtypicalMicros\x12\x1d\n" +
+	"\n" +
+	"max_micros\x18\x02 \x01(\x03R\tmaxMicros\x128\n" +
+	"\x05steps\x18\x03 \x03(\v2\".workbench.v1.WorkflowStepEstimateR\x05steps\x12\x1a\n" +
+	"\bcomplete\x18\x04 \x01(\bR\bcomplete\"k\n" +
+	"\x1bCheckLibraryWorkflowRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\x123\n" +
+	"\bmanifest\x18\x02 \x01(\v2\x17.google.protobuf.StructR\bmanifest\"\xec\x01\n" +
+	"\x1cCheckLibraryWorkflowResponse\x12\x14\n" +
+	"\x05valid\x18\x01 \x01(\bR\x05valid\x123\n" +
+	"\x06issues\x18\x02 \x03(\v2\x1b.workbench.v1.WorkflowIssueR\x06issues\x12:\n" +
+	"\bestimate\x18\x03 \x01(\v2\x1e.workbench.v1.WorkflowEstimateR\bestimate\x12-\n" +
+	"\x05graph\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x05graph\x12\x16\n" +
+	"\x06linear\x18\x05 \x01(\bR\x06linear*\xf3\x01\n" +
 	"\x10LibraryEntryKind\x12\"\n" +
 	"\x1eLIBRARY_ENTRY_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18LIBRARY_ENTRY_KIND_AGENT\x10\x01\x12\x1c\n" +
@@ -2438,7 +2895,12 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"&LIBRARY_TOOL_CHECK_OUTCOME_UNSPECIFIED\x10\x00\x12%\n" +
 	"!LIBRARY_TOOL_CHECK_OUTCOME_PASSED\x10\x01\x12%\n" +
 	"!LIBRARY_TOOL_CHECK_OUTCOME_FAILED\x10\x02\x12.\n" +
-	"*LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED\x10\x032\xd5\t\n" +
+	"*LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED\x10\x03*\x88\x01\n" +
+	"\x15WorkflowIssueSeverity\x12'\n" +
+	"#WORKFLOW_ISSUE_SEVERITY_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dWORKFLOW_ISSUE_SEVERITY_ERROR\x10\x01\x12#\n" +
+	"\x1fWORKFLOW_ISSUE_SEVERITY_WARNING\x10\x022\xc4\n" +
+	"\n" +
 	"\x0eLibraryService\x12g\n" +
 	"\x12CreateLibraryEntry\x12'.workbench.v1.CreateLibraryEntryRequest\x1a(.workbench.v1.CreateLibraryEntryResponse\x12^\n" +
 	"\x0fGetLibraryEntry\x12$.workbench.v1.GetLibraryEntryRequest\x1a%.workbench.v1.GetLibraryEntryResponse\x12g\n" +
@@ -2450,7 +2912,8 @@ const file_workbench_v1_library_proto_rawDesc = "" +
 	"\x15InstallLibraryVersion\x12*.workbench.v1.InstallLibraryVersionRequest\x1a+.workbench.v1.InstallLibraryVersionResponse\x12j\n" +
 	"\x13ListLibraryInstalls\x12(.workbench.v1.ListLibraryInstallsRequest\x1a).workbench.v1.ListLibraryInstallsResponse\x12v\n" +
 	"\x17ChangeLibraryEntryScope\x12,.workbench.v1.ChangeLibraryEntryScopeRequest\x1a-.workbench.v1.ChangeLibraryEntryScopeResponse\x12v\n" +
-	"\x17RecordLibraryToolChecks\x12,.workbench.v1.RecordLibraryToolChecksRequest\x1a-.workbench.v1.RecordLibraryToolChecksResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x17RecordLibraryToolChecks\x12,.workbench.v1.RecordLibraryToolChecksRequest\x1a-.workbench.v1.RecordLibraryToolChecksResponse\x12m\n" +
+	"\x14CheckLibraryWorkflow\x12).workbench.v1.CheckLibraryWorkflowRequest\x1a*.workbench.v1.CheckLibraryWorkflowResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_library_proto_rawDescOnce sync.Once
@@ -2464,133 +2927,147 @@ func file_workbench_v1_library_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_library_proto_rawDescData
 }
 
-var file_workbench_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_workbench_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
+var file_workbench_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_workbench_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_workbench_v1_library_proto_goTypes = []any{
 	(LibraryEntryKind)(0),                   // 0: workbench.v1.LibraryEntryKind
 	(LibraryScope)(0),                       // 1: workbench.v1.LibraryScope
 	(LibraryVersionStatus)(0),               // 2: workbench.v1.LibraryVersionStatus
 	(LibraryInstallStatus)(0),               // 3: workbench.v1.LibraryInstallStatus
 	(LibraryToolCheckOutcome)(0),            // 4: workbench.v1.LibraryToolCheckOutcome
-	(*LibraryEntry)(nil),                    // 5: workbench.v1.LibraryEntry
-	(*LibraryToolCheck)(nil),                // 6: workbench.v1.LibraryToolCheck
-	(*LibraryConnectorSecret)(nil),          // 7: workbench.v1.LibraryConnectorSecret
-	(*LibraryVersion)(nil),                  // 8: workbench.v1.LibraryVersion
-	(*LibraryInstall)(nil),                  // 9: workbench.v1.LibraryInstall
-	(*CreateLibraryEntryRequest)(nil),       // 10: workbench.v1.CreateLibraryEntryRequest
-	(*CreateLibraryEntryResponse)(nil),      // 11: workbench.v1.CreateLibraryEntryResponse
-	(*GetLibraryEntryRequest)(nil),          // 12: workbench.v1.GetLibraryEntryRequest
-	(*GetLibraryEntryResponse)(nil),         // 13: workbench.v1.GetLibraryEntryResponse
-	(*ListLibraryEntriesRequest)(nil),       // 14: workbench.v1.ListLibraryEntriesRequest
-	(*ListLibraryEntriesResponse)(nil),      // 15: workbench.v1.ListLibraryEntriesResponse
-	(*CreateLibraryVersionRequest)(nil),     // 16: workbench.v1.CreateLibraryVersionRequest
-	(*CreateLibraryVersionResponse)(nil),    // 17: workbench.v1.CreateLibraryVersionResponse
-	(*SubmitLibraryVersionRequest)(nil),     // 18: workbench.v1.SubmitLibraryVersionRequest
-	(*SubmitLibraryVersionResponse)(nil),    // 19: workbench.v1.SubmitLibraryVersionResponse
-	(*DeprecateLibraryVersionRequest)(nil),  // 20: workbench.v1.DeprecateLibraryVersionRequest
-	(*DeprecateLibraryVersionResponse)(nil), // 21: workbench.v1.DeprecateLibraryVersionResponse
-	(*RetireLibraryVersionRequest)(nil),     // 22: workbench.v1.RetireLibraryVersionRequest
-	(*RetireLibraryVersionResponse)(nil),    // 23: workbench.v1.RetireLibraryVersionResponse
-	(*InstallLibraryVersionRequest)(nil),    // 24: workbench.v1.InstallLibraryVersionRequest
-	(*InstallLibraryVersionResponse)(nil),   // 25: workbench.v1.InstallLibraryVersionResponse
-	(*ListLibraryInstallsRequest)(nil),      // 26: workbench.v1.ListLibraryInstallsRequest
-	(*ListLibraryInstallsResponse)(nil),     // 27: workbench.v1.ListLibraryInstallsResponse
-	(*ChangeLibraryEntryScopeRequest)(nil),  // 28: workbench.v1.ChangeLibraryEntryScopeRequest
-	(*ChangeLibraryEntryScopeResponse)(nil), // 29: workbench.v1.ChangeLibraryEntryScopeResponse
-	(*LibraryToolCheckInput)(nil),           // 30: workbench.v1.LibraryToolCheckInput
-	(*RecordLibraryToolChecksRequest)(nil),  // 31: workbench.v1.RecordLibraryToolChecksRequest
-	(*RecordLibraryToolChecksResponse)(nil), // 32: workbench.v1.RecordLibraryToolChecksResponse
-	nil,                                     // 33: workbench.v1.LibraryVersion.FilesEntry
-	nil,                                     // 34: workbench.v1.CreateLibraryVersionRequest.FilesEntry
-	(*Person)(nil),                          // 35: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),           // 36: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                 // 37: google.protobuf.Struct
-	(*PageRequest)(nil),                     // 38: workbench.v1.PageRequest
-	(*PageResponse)(nil),                    // 39: workbench.v1.PageResponse
-	(*Approval)(nil),                        // 40: workbench.v1.Approval
+	(WorkflowIssueSeverity)(0),              // 5: workbench.v1.WorkflowIssueSeverity
+	(*LibraryEntry)(nil),                    // 6: workbench.v1.LibraryEntry
+	(*LibraryToolCheck)(nil),                // 7: workbench.v1.LibraryToolCheck
+	(*LibraryConnectorSecret)(nil),          // 8: workbench.v1.LibraryConnectorSecret
+	(*LibraryVersion)(nil),                  // 9: workbench.v1.LibraryVersion
+	(*LibraryInstall)(nil),                  // 10: workbench.v1.LibraryInstall
+	(*CreateLibraryEntryRequest)(nil),       // 11: workbench.v1.CreateLibraryEntryRequest
+	(*CreateLibraryEntryResponse)(nil),      // 12: workbench.v1.CreateLibraryEntryResponse
+	(*GetLibraryEntryRequest)(nil),          // 13: workbench.v1.GetLibraryEntryRequest
+	(*GetLibraryEntryResponse)(nil),         // 14: workbench.v1.GetLibraryEntryResponse
+	(*ListLibraryEntriesRequest)(nil),       // 15: workbench.v1.ListLibraryEntriesRequest
+	(*ListLibraryEntriesResponse)(nil),      // 16: workbench.v1.ListLibraryEntriesResponse
+	(*CreateLibraryVersionRequest)(nil),     // 17: workbench.v1.CreateLibraryVersionRequest
+	(*CreateLibraryVersionResponse)(nil),    // 18: workbench.v1.CreateLibraryVersionResponse
+	(*SubmitLibraryVersionRequest)(nil),     // 19: workbench.v1.SubmitLibraryVersionRequest
+	(*SubmitLibraryVersionResponse)(nil),    // 20: workbench.v1.SubmitLibraryVersionResponse
+	(*DeprecateLibraryVersionRequest)(nil),  // 21: workbench.v1.DeprecateLibraryVersionRequest
+	(*DeprecateLibraryVersionResponse)(nil), // 22: workbench.v1.DeprecateLibraryVersionResponse
+	(*RetireLibraryVersionRequest)(nil),     // 23: workbench.v1.RetireLibraryVersionRequest
+	(*RetireLibraryVersionResponse)(nil),    // 24: workbench.v1.RetireLibraryVersionResponse
+	(*InstallLibraryVersionRequest)(nil),    // 25: workbench.v1.InstallLibraryVersionRequest
+	(*InstallLibraryVersionResponse)(nil),   // 26: workbench.v1.InstallLibraryVersionResponse
+	(*ListLibraryInstallsRequest)(nil),      // 27: workbench.v1.ListLibraryInstallsRequest
+	(*ListLibraryInstallsResponse)(nil),     // 28: workbench.v1.ListLibraryInstallsResponse
+	(*ChangeLibraryEntryScopeRequest)(nil),  // 29: workbench.v1.ChangeLibraryEntryScopeRequest
+	(*ChangeLibraryEntryScopeResponse)(nil), // 30: workbench.v1.ChangeLibraryEntryScopeResponse
+	(*LibraryToolCheckInput)(nil),           // 31: workbench.v1.LibraryToolCheckInput
+	(*RecordLibraryToolChecksRequest)(nil),  // 32: workbench.v1.RecordLibraryToolChecksRequest
+	(*RecordLibraryToolChecksResponse)(nil), // 33: workbench.v1.RecordLibraryToolChecksResponse
+	(*WorkflowIssue)(nil),                   // 34: workbench.v1.WorkflowIssue
+	(*WorkflowStepEstimate)(nil),            // 35: workbench.v1.WorkflowStepEstimate
+	(*WorkflowEstimate)(nil),                // 36: workbench.v1.WorkflowEstimate
+	(*CheckLibraryWorkflowRequest)(nil),     // 37: workbench.v1.CheckLibraryWorkflowRequest
+	(*CheckLibraryWorkflowResponse)(nil),    // 38: workbench.v1.CheckLibraryWorkflowResponse
+	nil,                                     // 39: workbench.v1.LibraryVersion.FilesEntry
+	nil,                                     // 40: workbench.v1.CreateLibraryVersionRequest.FilesEntry
+	(*Person)(nil),                          // 41: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),           // 42: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                 // 43: google.protobuf.Struct
+	(*PageRequest)(nil),                     // 44: workbench.v1.PageRequest
+	(*PageResponse)(nil),                    // 45: workbench.v1.PageResponse
+	(*Approval)(nil),                        // 46: workbench.v1.Approval
 }
 var file_workbench_v1_library_proto_depIdxs = []int32{
 	0,  // 0: workbench.v1.LibraryEntry.kind:type_name -> workbench.v1.LibraryEntryKind
 	1,  // 1: workbench.v1.LibraryEntry.scope:type_name -> workbench.v1.LibraryScope
-	35, // 2: workbench.v1.LibraryEntry.owner:type_name -> workbench.v1.Person
-	35, // 3: workbench.v1.LibraryEntry.author:type_name -> workbench.v1.Person
-	36, // 4: workbench.v1.LibraryEntry.created_at:type_name -> google.protobuf.Timestamp
-	36, // 5: workbench.v1.LibraryEntry.updated_at:type_name -> google.protobuf.Timestamp
-	8,  // 6: workbench.v1.LibraryEntry.latest_published:type_name -> workbench.v1.LibraryVersion
-	8,  // 7: workbench.v1.LibraryEntry.versions:type_name -> workbench.v1.LibraryVersion
+	41, // 2: workbench.v1.LibraryEntry.owner:type_name -> workbench.v1.Person
+	41, // 3: workbench.v1.LibraryEntry.author:type_name -> workbench.v1.Person
+	42, // 4: workbench.v1.LibraryEntry.created_at:type_name -> google.protobuf.Timestamp
+	42, // 5: workbench.v1.LibraryEntry.updated_at:type_name -> google.protobuf.Timestamp
+	9,  // 6: workbench.v1.LibraryEntry.latest_published:type_name -> workbench.v1.LibraryVersion
+	9,  // 7: workbench.v1.LibraryEntry.versions:type_name -> workbench.v1.LibraryVersion
 	4,  // 8: workbench.v1.LibraryToolCheck.outcome:type_name -> workbench.v1.LibraryToolCheckOutcome
-	35, // 9: workbench.v1.LibraryToolCheck.checked_by:type_name -> workbench.v1.Person
-	36, // 10: workbench.v1.LibraryToolCheck.checked_at:type_name -> google.protobuf.Timestamp
-	36, // 11: workbench.v1.LibraryConnectorSecret.set_at:type_name -> google.protobuf.Timestamp
-	35, // 12: workbench.v1.LibraryConnectorSecret.set_by:type_name -> workbench.v1.Person
-	37, // 13: workbench.v1.LibraryVersion.manifest:type_name -> google.protobuf.Struct
-	33, // 14: workbench.v1.LibraryVersion.files:type_name -> workbench.v1.LibraryVersion.FilesEntry
+	41, // 9: workbench.v1.LibraryToolCheck.checked_by:type_name -> workbench.v1.Person
+	42, // 10: workbench.v1.LibraryToolCheck.checked_at:type_name -> google.protobuf.Timestamp
+	42, // 11: workbench.v1.LibraryConnectorSecret.set_at:type_name -> google.protobuf.Timestamp
+	41, // 12: workbench.v1.LibraryConnectorSecret.set_by:type_name -> workbench.v1.Person
+	43, // 13: workbench.v1.LibraryVersion.manifest:type_name -> google.protobuf.Struct
+	39, // 14: workbench.v1.LibraryVersion.files:type_name -> workbench.v1.LibraryVersion.FilesEntry
 	2,  // 15: workbench.v1.LibraryVersion.status:type_name -> workbench.v1.LibraryVersionStatus
-	35, // 16: workbench.v1.LibraryVersion.author:type_name -> workbench.v1.Person
-	35, // 17: workbench.v1.LibraryVersion.submitted_by:type_name -> workbench.v1.Person
-	35, // 18: workbench.v1.LibraryVersion.published_by:type_name -> workbench.v1.Person
-	36, // 19: workbench.v1.LibraryVersion.created_at:type_name -> google.protobuf.Timestamp
-	36, // 20: workbench.v1.LibraryVersion.submitted_at:type_name -> google.protobuf.Timestamp
-	36, // 21: workbench.v1.LibraryVersion.published_at:type_name -> google.protobuf.Timestamp
-	36, // 22: workbench.v1.LibraryVersion.deprecated_at:type_name -> google.protobuf.Timestamp
-	36, // 23: workbench.v1.LibraryVersion.retired_at:type_name -> google.protobuf.Timestamp
-	6,  // 24: workbench.v1.LibraryVersion.tool_checks:type_name -> workbench.v1.LibraryToolCheck
-	7,  // 25: workbench.v1.LibraryVersion.secrets:type_name -> workbench.v1.LibraryConnectorSecret
-	35, // 26: workbench.v1.LibraryInstall.requested_by:type_name -> workbench.v1.Person
+	41, // 16: workbench.v1.LibraryVersion.author:type_name -> workbench.v1.Person
+	41, // 17: workbench.v1.LibraryVersion.submitted_by:type_name -> workbench.v1.Person
+	41, // 18: workbench.v1.LibraryVersion.published_by:type_name -> workbench.v1.Person
+	42, // 19: workbench.v1.LibraryVersion.created_at:type_name -> google.protobuf.Timestamp
+	42, // 20: workbench.v1.LibraryVersion.submitted_at:type_name -> google.protobuf.Timestamp
+	42, // 21: workbench.v1.LibraryVersion.published_at:type_name -> google.protobuf.Timestamp
+	42, // 22: workbench.v1.LibraryVersion.deprecated_at:type_name -> google.protobuf.Timestamp
+	42, // 23: workbench.v1.LibraryVersion.retired_at:type_name -> google.protobuf.Timestamp
+	7,  // 24: workbench.v1.LibraryVersion.tool_checks:type_name -> workbench.v1.LibraryToolCheck
+	8,  // 25: workbench.v1.LibraryVersion.secrets:type_name -> workbench.v1.LibraryConnectorSecret
+	41, // 26: workbench.v1.LibraryInstall.requested_by:type_name -> workbench.v1.Person
 	3,  // 27: workbench.v1.LibraryInstall.status:type_name -> workbench.v1.LibraryInstallStatus
-	36, // 28: workbench.v1.LibraryInstall.created_at:type_name -> google.protobuf.Timestamp
+	42, // 28: workbench.v1.LibraryInstall.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 29: workbench.v1.CreateLibraryEntryRequest.kind:type_name -> workbench.v1.LibraryEntryKind
 	1,  // 30: workbench.v1.CreateLibraryEntryRequest.scope:type_name -> workbench.v1.LibraryScope
-	5,  // 31: workbench.v1.CreateLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
-	5,  // 32: workbench.v1.GetLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
+	6,  // 31: workbench.v1.CreateLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
+	6,  // 32: workbench.v1.GetLibraryEntryResponse.entry:type_name -> workbench.v1.LibraryEntry
 	0,  // 33: workbench.v1.ListLibraryEntriesRequest.kind:type_name -> workbench.v1.LibraryEntryKind
 	1,  // 34: workbench.v1.ListLibraryEntriesRequest.scope:type_name -> workbench.v1.LibraryScope
-	38, // 35: workbench.v1.ListLibraryEntriesRequest.page:type_name -> workbench.v1.PageRequest
-	5,  // 36: workbench.v1.ListLibraryEntriesResponse.entries:type_name -> workbench.v1.LibraryEntry
-	39, // 37: workbench.v1.ListLibraryEntriesResponse.page:type_name -> workbench.v1.PageResponse
-	37, // 38: workbench.v1.CreateLibraryVersionRequest.manifest:type_name -> google.protobuf.Struct
-	34, // 39: workbench.v1.CreateLibraryVersionRequest.files:type_name -> workbench.v1.CreateLibraryVersionRequest.FilesEntry
-	8,  // 40: workbench.v1.CreateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	8,  // 41: workbench.v1.SubmitLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	40, // 42: workbench.v1.SubmitLibraryVersionResponse.approval:type_name -> workbench.v1.Approval
-	8,  // 43: workbench.v1.DeprecateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	8,  // 44: workbench.v1.RetireLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
-	9,  // 45: workbench.v1.InstallLibraryVersionResponse.install:type_name -> workbench.v1.LibraryInstall
-	38, // 46: workbench.v1.ListLibraryInstallsRequest.page:type_name -> workbench.v1.PageRequest
-	9,  // 47: workbench.v1.ListLibraryInstallsResponse.installs:type_name -> workbench.v1.LibraryInstall
-	39, // 48: workbench.v1.ListLibraryInstallsResponse.page:type_name -> workbench.v1.PageResponse
+	44, // 35: workbench.v1.ListLibraryEntriesRequest.page:type_name -> workbench.v1.PageRequest
+	6,  // 36: workbench.v1.ListLibraryEntriesResponse.entries:type_name -> workbench.v1.LibraryEntry
+	45, // 37: workbench.v1.ListLibraryEntriesResponse.page:type_name -> workbench.v1.PageResponse
+	43, // 38: workbench.v1.CreateLibraryVersionRequest.manifest:type_name -> google.protobuf.Struct
+	40, // 39: workbench.v1.CreateLibraryVersionRequest.files:type_name -> workbench.v1.CreateLibraryVersionRequest.FilesEntry
+	9,  // 40: workbench.v1.CreateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	9,  // 41: workbench.v1.SubmitLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	46, // 42: workbench.v1.SubmitLibraryVersionResponse.approval:type_name -> workbench.v1.Approval
+	9,  // 43: workbench.v1.DeprecateLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	9,  // 44: workbench.v1.RetireLibraryVersionResponse.version:type_name -> workbench.v1.LibraryVersion
+	10, // 45: workbench.v1.InstallLibraryVersionResponse.install:type_name -> workbench.v1.LibraryInstall
+	44, // 46: workbench.v1.ListLibraryInstallsRequest.page:type_name -> workbench.v1.PageRequest
+	10, // 47: workbench.v1.ListLibraryInstallsResponse.installs:type_name -> workbench.v1.LibraryInstall
+	45, // 48: workbench.v1.ListLibraryInstallsResponse.page:type_name -> workbench.v1.PageResponse
 	1,  // 49: workbench.v1.ChangeLibraryEntryScopeRequest.scope:type_name -> workbench.v1.LibraryScope
-	5,  // 50: workbench.v1.ChangeLibraryEntryScopeResponse.entry:type_name -> workbench.v1.LibraryEntry
+	6,  // 50: workbench.v1.ChangeLibraryEntryScopeResponse.entry:type_name -> workbench.v1.LibraryEntry
 	4,  // 51: workbench.v1.LibraryToolCheckInput.outcome:type_name -> workbench.v1.LibraryToolCheckOutcome
-	30, // 52: workbench.v1.RecordLibraryToolChecksRequest.checks:type_name -> workbench.v1.LibraryToolCheckInput
-	6,  // 53: workbench.v1.RecordLibraryToolChecksResponse.checks:type_name -> workbench.v1.LibraryToolCheck
-	10, // 54: workbench.v1.LibraryService.CreateLibraryEntry:input_type -> workbench.v1.CreateLibraryEntryRequest
-	12, // 55: workbench.v1.LibraryService.GetLibraryEntry:input_type -> workbench.v1.GetLibraryEntryRequest
-	14, // 56: workbench.v1.LibraryService.ListLibraryEntries:input_type -> workbench.v1.ListLibraryEntriesRequest
-	16, // 57: workbench.v1.LibraryService.CreateLibraryVersion:input_type -> workbench.v1.CreateLibraryVersionRequest
-	18, // 58: workbench.v1.LibraryService.SubmitLibraryVersion:input_type -> workbench.v1.SubmitLibraryVersionRequest
-	20, // 59: workbench.v1.LibraryService.DeprecateLibraryVersion:input_type -> workbench.v1.DeprecateLibraryVersionRequest
-	22, // 60: workbench.v1.LibraryService.RetireLibraryVersion:input_type -> workbench.v1.RetireLibraryVersionRequest
-	24, // 61: workbench.v1.LibraryService.InstallLibraryVersion:input_type -> workbench.v1.InstallLibraryVersionRequest
-	26, // 62: workbench.v1.LibraryService.ListLibraryInstalls:input_type -> workbench.v1.ListLibraryInstallsRequest
-	28, // 63: workbench.v1.LibraryService.ChangeLibraryEntryScope:input_type -> workbench.v1.ChangeLibraryEntryScopeRequest
-	31, // 64: workbench.v1.LibraryService.RecordLibraryToolChecks:input_type -> workbench.v1.RecordLibraryToolChecksRequest
-	11, // 65: workbench.v1.LibraryService.CreateLibraryEntry:output_type -> workbench.v1.CreateLibraryEntryResponse
-	13, // 66: workbench.v1.LibraryService.GetLibraryEntry:output_type -> workbench.v1.GetLibraryEntryResponse
-	15, // 67: workbench.v1.LibraryService.ListLibraryEntries:output_type -> workbench.v1.ListLibraryEntriesResponse
-	17, // 68: workbench.v1.LibraryService.CreateLibraryVersion:output_type -> workbench.v1.CreateLibraryVersionResponse
-	19, // 69: workbench.v1.LibraryService.SubmitLibraryVersion:output_type -> workbench.v1.SubmitLibraryVersionResponse
-	21, // 70: workbench.v1.LibraryService.DeprecateLibraryVersion:output_type -> workbench.v1.DeprecateLibraryVersionResponse
-	23, // 71: workbench.v1.LibraryService.RetireLibraryVersion:output_type -> workbench.v1.RetireLibraryVersionResponse
-	25, // 72: workbench.v1.LibraryService.InstallLibraryVersion:output_type -> workbench.v1.InstallLibraryVersionResponse
-	27, // 73: workbench.v1.LibraryService.ListLibraryInstalls:output_type -> workbench.v1.ListLibraryInstallsResponse
-	29, // 74: workbench.v1.LibraryService.ChangeLibraryEntryScope:output_type -> workbench.v1.ChangeLibraryEntryScopeResponse
-	32, // 75: workbench.v1.LibraryService.RecordLibraryToolChecks:output_type -> workbench.v1.RecordLibraryToolChecksResponse
-	65, // [65:76] is the sub-list for method output_type
-	54, // [54:65] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	31, // 52: workbench.v1.RecordLibraryToolChecksRequest.checks:type_name -> workbench.v1.LibraryToolCheckInput
+	7,  // 53: workbench.v1.RecordLibraryToolChecksResponse.checks:type_name -> workbench.v1.LibraryToolCheck
+	5,  // 54: workbench.v1.WorkflowIssue.severity:type_name -> workbench.v1.WorkflowIssueSeverity
+	35, // 55: workbench.v1.WorkflowEstimate.steps:type_name -> workbench.v1.WorkflowStepEstimate
+	43, // 56: workbench.v1.CheckLibraryWorkflowRequest.manifest:type_name -> google.protobuf.Struct
+	34, // 57: workbench.v1.CheckLibraryWorkflowResponse.issues:type_name -> workbench.v1.WorkflowIssue
+	36, // 58: workbench.v1.CheckLibraryWorkflowResponse.estimate:type_name -> workbench.v1.WorkflowEstimate
+	43, // 59: workbench.v1.CheckLibraryWorkflowResponse.graph:type_name -> google.protobuf.Struct
+	11, // 60: workbench.v1.LibraryService.CreateLibraryEntry:input_type -> workbench.v1.CreateLibraryEntryRequest
+	13, // 61: workbench.v1.LibraryService.GetLibraryEntry:input_type -> workbench.v1.GetLibraryEntryRequest
+	15, // 62: workbench.v1.LibraryService.ListLibraryEntries:input_type -> workbench.v1.ListLibraryEntriesRequest
+	17, // 63: workbench.v1.LibraryService.CreateLibraryVersion:input_type -> workbench.v1.CreateLibraryVersionRequest
+	19, // 64: workbench.v1.LibraryService.SubmitLibraryVersion:input_type -> workbench.v1.SubmitLibraryVersionRequest
+	21, // 65: workbench.v1.LibraryService.DeprecateLibraryVersion:input_type -> workbench.v1.DeprecateLibraryVersionRequest
+	23, // 66: workbench.v1.LibraryService.RetireLibraryVersion:input_type -> workbench.v1.RetireLibraryVersionRequest
+	25, // 67: workbench.v1.LibraryService.InstallLibraryVersion:input_type -> workbench.v1.InstallLibraryVersionRequest
+	27, // 68: workbench.v1.LibraryService.ListLibraryInstalls:input_type -> workbench.v1.ListLibraryInstallsRequest
+	29, // 69: workbench.v1.LibraryService.ChangeLibraryEntryScope:input_type -> workbench.v1.ChangeLibraryEntryScopeRequest
+	32, // 70: workbench.v1.LibraryService.RecordLibraryToolChecks:input_type -> workbench.v1.RecordLibraryToolChecksRequest
+	37, // 71: workbench.v1.LibraryService.CheckLibraryWorkflow:input_type -> workbench.v1.CheckLibraryWorkflowRequest
+	12, // 72: workbench.v1.LibraryService.CreateLibraryEntry:output_type -> workbench.v1.CreateLibraryEntryResponse
+	14, // 73: workbench.v1.LibraryService.GetLibraryEntry:output_type -> workbench.v1.GetLibraryEntryResponse
+	16, // 74: workbench.v1.LibraryService.ListLibraryEntries:output_type -> workbench.v1.ListLibraryEntriesResponse
+	18, // 75: workbench.v1.LibraryService.CreateLibraryVersion:output_type -> workbench.v1.CreateLibraryVersionResponse
+	20, // 76: workbench.v1.LibraryService.SubmitLibraryVersion:output_type -> workbench.v1.SubmitLibraryVersionResponse
+	22, // 77: workbench.v1.LibraryService.DeprecateLibraryVersion:output_type -> workbench.v1.DeprecateLibraryVersionResponse
+	24, // 78: workbench.v1.LibraryService.RetireLibraryVersion:output_type -> workbench.v1.RetireLibraryVersionResponse
+	26, // 79: workbench.v1.LibraryService.InstallLibraryVersion:output_type -> workbench.v1.InstallLibraryVersionResponse
+	28, // 80: workbench.v1.LibraryService.ListLibraryInstalls:output_type -> workbench.v1.ListLibraryInstallsResponse
+	30, // 81: workbench.v1.LibraryService.ChangeLibraryEntryScope:output_type -> workbench.v1.ChangeLibraryEntryScopeResponse
+	33, // 82: workbench.v1.LibraryService.RecordLibraryToolChecks:output_type -> workbench.v1.RecordLibraryToolChecksResponse
+	38, // 83: workbench.v1.LibraryService.CheckLibraryWorkflow:output_type -> workbench.v1.CheckLibraryWorkflowResponse
+	72, // [72:84] is the sub-list for method output_type
+	60, // [60:72] is the sub-list for method input_type
+	60, // [60:60] is the sub-list for extension type_name
+	60, // [60:60] is the sub-list for extension extendee
+	0,  // [0:60] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_library_proto_init() }
@@ -2605,8 +3082,8 @@ func file_workbench_v1_library_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_library_proto_rawDesc), len(file_workbench_v1_library_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   30,
+			NumEnums:      6,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

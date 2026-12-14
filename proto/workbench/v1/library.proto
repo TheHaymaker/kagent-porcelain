@@ -35,6 +35,12 @@ service LibraryService {
   // RecordLibraryToolChecks stores what a test call to each of a connector's
   // tools returned (P4.7). The latest result per tool is kept.
   rpc RecordLibraryToolChecks(RecordLibraryToolChecksRequest) returns (RecordLibraryToolChecksResponse);
+  // CheckLibraryWorkflow validates a workflow manifest for one crew
+  // without storing anything (P6.1): its graph is well formed, every bot is
+  // active in the crew, every tool is granted, and no step asks for more
+  // autonomy than the crew's ceiling. It also estimates what a run costs.
+  // Problems come back as issues, each on the node or edge it is about.
+  rpc CheckLibraryWorkflow(CheckLibraryWorkflowRequest) returns (CheckLibraryWorkflowResponse);
 }
 
 enum LibraryEntryKind {
@@ -309,4 +315,71 @@ message RecordLibraryToolChecksRequest {
 message RecordLibraryToolChecksResponse {
   // Every stored check for the version, by tool name.
   repeated LibraryToolCheck checks = 1;
+}
+
+enum WorkflowIssueSeverity {
+  WORKFLOW_ISSUE_SEVERITY_UNSPECIFIED = 0;
+  // The workflow is refused until this is fixed.
+  WORKFLOW_ISSUE_SEVERITY_ERROR = 1;
+  // Worth knowing; it does not refuse the workflow.
+  WORKFLOW_ISSUE_SEVERITY_WARNING = 2;
+}
+
+// WorkflowIssue is one thing wrong with a workflow, in words a person can
+// act on.
+message WorkflowIssue {
+  WorkflowIssueSeverity severity = 1;
+  // The rule, e.g. cycle, bot_inactive, tool_not_granted.
+  string code = 2;
+  // The node it is about; empty for the whole graph or an edge.
+  string node_id = 3;
+  // The edge it is about, when it is about one.
+  string edge_from = 4;
+  string edge_to = 5;
+  string message = 6;
+}
+
+// WorkflowStepEstimate is one bot step's share of the estimate.
+message WorkflowStepEstimate {
+  string node_id = 1;
+  string bot = 2;
+  // The bot's average cost per finished run over the last 30 days, in
+  // millionths of a dollar; 0 when it has none.
+  int64 average_micros = 3;
+  int32 runs = 4;
+  // How many times the step may run in one run of the workflow: 1 plus
+  // the retries of any retry edge around it.
+  int32 attempts = 5;
+}
+
+// WorkflowEstimate is the budget estimate for one run.
+message WorkflowEstimate {
+  // Every bot step once.
+  int64 typical_micros = 1;
+  // Every retry used.
+  int64 max_micros = 2;
+  repeated WorkflowStepEstimate steps = 3;
+  // False when a bot has no finished runs to go by; the figures then
+  // leave its steps out.
+  bool complete = 4;
+}
+
+message CheckLibraryWorkflowRequest {
+  // The crew the workflow would run in. The caller must belong to it.
+  string crew_id = 1;
+  // A workflow manifest, in the linear or the graph form.
+  google.protobuf.Struct manifest = 2;
+}
+
+message CheckLibraryWorkflowResponse {
+  // No issue is an error.
+  bool valid = 1;
+  repeated WorkflowIssue issues = 2;
+  WorkflowEstimate estimate = 3;
+  // The workflow as a graph: the manifest's own nodes and edges, or the
+  // linear form's steps read as a chain. A manifest with "nodes" and
+  // "edges" only.
+  google.protobuf.Struct graph = 4;
+  // True when the graph was read from the linear form.
+  bool linear = 5;
 }

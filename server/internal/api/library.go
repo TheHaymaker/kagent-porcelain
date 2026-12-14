@@ -404,3 +404,47 @@ func (s *Server) RecordLibraryToolChecks(ctx context.Context, req *wb.RecordLibr
 	}
 	return &wb.RecordLibraryToolChecksResponse{Checks: s.people(ctx, ids...).toolChecks(checks)}, nil
 }
+
+var issueSeverities = map[string]wb.WorkflowIssueSeverity{
+	library.SeverityError:   wb.WorkflowIssueSeverity_WORKFLOW_ISSUE_SEVERITY_ERROR,
+	library.SeverityWarning: wb.WorkflowIssueSeverity_WORKFLOW_ISSUE_SEVERITY_WARNING,
+}
+
+// CheckLibraryWorkflow implements LibraryService.
+func (s *Server) CheckLibraryWorkflow(ctx context.Context, req *wb.CheckLibraryWorkflowRequest) (*wb.CheckLibraryWorkflowResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(req.GetManifest().AsMap())
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "manifest: "+err.Error())
+	}
+	check, err := lib.CheckWorkflow(ctx, c, req.GetCrewId(), raw)
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	return workflowCheck(check), nil
+}
+
+func workflowCheck(check library.WorkflowCheck) *wb.CheckLibraryWorkflowResponse {
+	out := &wb.CheckLibraryWorkflowResponse{Valid: check.Valid(), Linear: check.Graph.Linear,
+		Estimate: &wb.WorkflowEstimate{TypicalMicros: check.Estimate.TypicalMicros, MaxMicros: check.Estimate.MaxMicros, Complete: check.Estimate.Complete}}
+	for _, i := range check.Issues {
+		out.Issues = append(out.Issues, &wb.WorkflowIssue{Severity: issueSeverities[i.Severity], Code: i.Code, NodeId: i.NodeID,
+			EdgeFrom: i.From, EdgeTo: i.To, Message: i.Message})
+	}
+	for _, st := range check.Estimate.Steps {
+		out.Estimate.Steps = append(out.Estimate.Steps, &wb.WorkflowStepEstimate{NodeId: st.NodeID, Bot: st.Bot, AverageMicros: st.AverageMicros,
+			Runs: int32(st.Runs), Attempts: int32(st.Attempts)})
+	}
+	var graph map[string]any
+	if b, err := json.Marshal(map[string]any{"nodes": check.Graph.Nodes, "edges": check.Graph.Edges}); err == nil && json.Unmarshal(b, &graph) == nil {
+		out.Graph = toStruct(graph)
+	}
+	return out
+}

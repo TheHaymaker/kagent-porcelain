@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/kagent-dev/kagent/go/core/pkg/auth"
@@ -11,6 +12,7 @@ import (
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
 func TestLibraryMethodsHavePolicies(t *testing.T) {
@@ -174,5 +176,60 @@ func TestConnectorListingOverAPI(t *testing.T) {
 	}
 	if got, _ := srv.GetLibraryEntry(ctx, &wb.GetLibraryEntryRequest{Id: e.Entry.Id}); got.Entry.ScopeMayChange {
 		t.Fatal("scope_may_change after review began")
+	}
+}
+
+// TestCheckLibraryWorkflowOverAPI: a workflow graph is checked for a crew
+// without storing anything, and each problem names its node.
+func TestCheckLibraryWorkflowOverAPI(t *testing.T) {
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	srv.Library = &library.Service{Store: s, Approvals: srv.Approvals, Pusher: &library.MemoryPusher{}, GitOps: &library.MemoryGitOps{}, Audit: srv.Audit,
+		Repository: "registry.example.com/library", Crews: library.StaticCrews{}, IsPlatform: func(g []string) bool { return srv.Authz.Has(g, "platform") }}
+	if _, err := s.CreateCrew(ctx, store.Crew{ID: "payments", Slug: "payments", Name: "Payments", Namespace: "crew-payments", CreatedBy: "pat"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateBot(ctx, store.Bot{Name: "triage", CrewID: "payments", DisplayName: "Triage", Status: store.BotActive, OwnerID: "pat", AgentRef: "crew-payments/triage"}); err != nil {
+		t.Fatal(err)
+	}
+	graph := func(bot string) *structpb.Struct {
+		m, err := structpb.NewStruct(map[string]any{"description": "Sort new bugs", "nodes": []any{
+			map[string]any{"id": "issues", "kind": "source", "label": "GitLab issues", "trigger": map[string]any{"source": "gitlab"}, "match": map[string]any{"label": "bug"}},
+			map[string]any{"id": "sort", "kind": "bot", "label": "Sort", "bot": bot, "position": map[string]any{"x": 240, "y": 80}},
+		}, "edges": []any{map[string]any{"from": "issues", "to": "sort"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
+	ok, err := srv.CheckLibraryWorkflow(ctx, &wb.CheckLibraryWorkflowRequest{CrewId: "payments", Manifest: graph("triage")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ok.Valid || ok.Linear || len(ok.Graph.AsMap()["nodes"].([]any)) != 2 || ok.Estimate.Complete || len(ok.Estimate.Steps) != 1 {
+		t.Fatalf("valid workflow: %v", ok)
+	}
+	bad, err := srv.CheckLibraryWorkflow(ctx, &wb.CheckLibraryWorkflowRequest{CrewId: "payments", Manifest: graph("nobody")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bad.Valid || len(bad.Issues) != 1 || bad.Issues[0].NodeId != "sort" || bad.Issues[0].Code != "bot_missing" ||
+		bad.Issues[0].Severity != wb.WorkflowIssueSeverity_WORKFLOW_ISSUE_SEVERITY_ERROR || !strings.Contains(bad.Issues[0].Message, `no bot called "nobody"`) {
+		t.Fatalf("missing bot: %v", bad)
+	}
+	// The linear form comes back as a chain.
+	linear, _ := structpb.NewStruct(map[string]any{"description": "Classify failed pipelines", "bot": "ci-watcher", "agent": "ci-watcher",
+		"trigger": map[string]any{"source": "gitlab"}, "steps": []any{map[string]any{"name": "read", "instruction": "Read the log"}},
+		"verification": map[string]any{"kind": "none"}, "writeBack": map[string]any{"target": "merge_request_note"}})
+	chain, err := srv.CheckLibraryWorkflow(ctx, &wb.CheckLibraryWorkflowRequest{CrewId: "payments", Manifest: linear})
+	if err != nil || !chain.Valid || !chain.Linear || len(chain.Graph.AsMap()["edges"].([]any)) != 2 {
+		t.Fatalf("linear: %v %v", chain, err)
+	}
+	if _, err := srv.CheckLibraryWorkflow(ctx, &wb.CheckLibraryWorkflowRequest{Manifest: graph("triage")}); code(err) != codes.InvalidArgument {
+		t.Fatalf("no crew: %v", err)
+	}
+	if MethodPolicies()["/workbench.v1.LibraryService/CheckLibraryWorkflow"] != auth.AccessRead {
+		t.Fatal("checking a workflow changes nothing, so it is a read")
 	}
 }

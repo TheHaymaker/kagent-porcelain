@@ -3,6 +3,7 @@ package library
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"path"
@@ -132,18 +133,28 @@ type MCPTool struct {
 	PolicyClass policy.Kind `json:"policyClass"`
 }
 
-// WorkflowManifest is a bot or conductor recipe: trigger, steps,
-// verification and write-back. Installed as a bot record and routing rules.
+// WorkflowManifest is a bot or conductor recipe. It has two forms.
+//
+// The linear form names one bot: a trigger, steps, verification and
+// write-back. It is installed as a bot record and routing rules.
+//
+// The graph form (P6.1) has Nodes and Edges instead: sources, bots,
+// connector tools, data queries, conditions, person approvals and outputs,
+// joined by control flow. Graph reads either form as a graph, with the
+// linear steps as a chain.
 type WorkflowManifest struct {
 	Description  string        `json:"description"`
-	Bot          string        `json:"bot"`
-	Agent        string        `json:"agent"`
-	Trigger      Trigger       `json:"trigger"`
-	Steps        []Step        `json:"steps"`
-	Verification Verification  `json:"verification"`
-	WriteBack    WriteBack     `json:"writeBack"`
+	Bot          string        `json:"bot,omitempty"`
+	Agent        string        `json:"agent,omitempty"`
+	Trigger      *Trigger      `json:"trigger,omitempty"`
+	Steps        []Step        `json:"steps,omitempty"`
+	Verification *Verification `json:"verification,omitempty"`
+	WriteBack    *WriteBack    `json:"writeBack,omitempty"`
 	Heartbeat    *Heartbeat    `json:"heartbeat,omitempty"`
 	Routing      []RoutingRule `json:"routing,omitempty"`
+	// Nodes and Edges are the graph form. See workflow.go.
+	Nodes []WorkflowNode `json:"nodes,omitempty"`
+	Edges []WorkflowEdge `json:"edges,omitempty"`
 }
 
 // Trigger says what starts the workflow.
@@ -506,17 +517,26 @@ func (m *WorkflowManifest) validate() error {
 	if strings.TrimSpace(m.Description) == "" {
 		return invalid("workflow: description is required")
 	}
+	if m.IsGraph() {
+		if p := m.graphProblems(); len(p) > 0 {
+			return invalid("workflow: %s", p[0].Message)
+		}
+		return nil
+	}
 	if !isDNSName(m.Bot) || !isDNSName(m.Agent) {
 		return invalid("workflow: bot and agent must be names")
 	}
-	if !slices.Contains(triggerSources, m.Trigger.Source) {
-		return invalid("workflow: trigger.source must be one of %s", strings.Join(triggerSources, ", "))
+	if m.Trigger == nil {
+		m.Trigger = &Trigger{}
 	}
-	if (m.Trigger.Source == "schedule") != (m.Trigger.Schedule != "") {
-		return invalid("workflow: a schedule trigger needs trigger.schedule, and only a schedule trigger has one")
+	if m.Verification == nil {
+		m.Verification = &Verification{}
 	}
-	if m.Trigger.Schedule != "" && len(strings.Fields(m.Trigger.Schedule)) != 5 {
-		return invalid("workflow: trigger.schedule must be a five-field cron expression")
+	if m.WriteBack == nil {
+		m.WriteBack = &WriteBack{}
+	}
+	if err := m.Trigger.validate(); err != nil {
+		return invalid("workflow: %v", err)
 	}
 	if len(m.Steps) == 0 {
 		return invalid("workflow: at least one step is required")
@@ -536,13 +556,37 @@ func (m *WorkflowManifest) validate() error {
 		return invalid("workflow: writeBack.target must be one of %s", strings.Join(writeBackTargets, ", "))
 	}
 	for _, r := range m.Routing {
-		if len(r.Match) == 0 {
-			return invalid("workflow: a routing rule must match something")
+		if err := validateMatch(r.Match); err != nil {
+			return invalid("workflow: %v", err)
 		}
-		for k := range r.Match {
-			if !slices.Contains([]string{"label", "component", "pipeline", "alert", "project", "channel"}, k) {
-				return invalid("workflow: routing rules match label, component, pipeline, alert, project or channel, not %q", k)
-			}
+	}
+	return nil
+}
+
+// validate checks a trigger. The error is words for a person, without the
+// ErrInvalid wrapper, so callers can say where it is.
+func (t *Trigger) validate() error {
+	if !slices.Contains(triggerSources, t.Source) {
+		return fmt.Errorf("trigger.source must be one of %s", strings.Join(triggerSources, ", "))
+	}
+	if (t.Source == "schedule") != (t.Schedule != "") {
+		return errors.New("a schedule trigger needs trigger.schedule, and only a schedule trigger has one")
+	}
+	if t.Schedule != "" && len(strings.Fields(t.Schedule)) != 5 {
+		return errors.New("trigger.schedule must be a five-field cron expression")
+	}
+	return nil
+}
+
+var matchKeys = []string{"label", "component", "pipeline", "alert", "project", "channel"}
+
+func validateMatch(match map[string]string) error {
+	if len(match) == 0 {
+		return errors.New("a routing rule must match something")
+	}
+	for k := range match {
+		if !slices.Contains(matchKeys, k) {
+			return fmt.Errorf("routing rules match label, component, pipeline, alert, project or channel, not %q", k)
 		}
 	}
 	return nil

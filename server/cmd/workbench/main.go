@@ -677,8 +677,9 @@ func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approval
 		IsPlatform:     func(groups []string) bool { return authorizer.Has(groups, authz.PlatformEngineer) },
 		Crews:          library.DirectoryCrews{Records: crews, PathTemplate: lc.GitOps.PathTemplate},
 		PlatformGroups: cfg.Authorization.PlatformGroups, ReviewerGroups: reviewers,
-		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}, Bot: bot.LibraryManifest},
-		Log:   log}
+		Rules:         library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}, Bot: bot.LibraryManifest},
+		ForbiddenTool: bot.Forbidden,
+		Log:           log}
 	if lc.InMemory {
 		log.Warn("library is in memory: versions are not pushed and installs open no merge requests")
 		lib.Pusher, lib.GitOps = &library.MemoryPusher{}, &library.MemoryGitOps{}

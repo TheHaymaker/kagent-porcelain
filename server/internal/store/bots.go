@@ -551,3 +551,33 @@ func (s *Store) UpsertScheduleRun(ctx context.Context, r BotRun) (out BotRun, cr
 	})
 	return out, created, err
 }
+
+// BotRunAverage is what a bot's finished runs have cost.
+type BotRunAverage struct {
+	Runs          int
+	AverageMicros int64
+}
+
+// BotRunAverages gives, per bot, the number and average cost of its runs
+// that had a session and finished since a time. Bots with none are absent.
+func (s *Store) BotRunAverages(ctx context.Context, botIDs []string, since time.Time) (map[string]BotRunAverage, error) {
+	out := map[string]BotRunAverage{}
+	if len(botIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT bot_id, count(*)::INT, COALESCE(avg(cost_micros), 0)::BIGINT FROM bot_run
+		WHERE bot_id = ANY($1) AND session_id <> '' AND finished_at IS NOT NULL AND finished_at >= $2 GROUP BY bot_id`, botIDs, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var a BotRunAverage
+		if err := rows.Scan(&id, &a.Runs, &a.AverageMicros); err != nil {
+			return nil, err
+		}
+		out[id] = a
+	}
+	return out, rows.Err()
+}
