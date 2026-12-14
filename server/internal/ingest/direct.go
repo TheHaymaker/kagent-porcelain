@@ -164,6 +164,16 @@ func (c *Consumer) Direct(ctx context.Context, a Actor, id string, act Action) (
 	if a.Bot != nil {
 		return c.botDirect(ctx, a, rec, act)
 	}
+	if rec, err = c.mayDirect(ctx, a, rec, act); err != nil {
+		return rec, err
+	}
+	return c.direct(ctx, a, rec, act, false)
+}
+
+// mayDirect is Direct's permission check for a person: the item must be in
+// one of their crews (or they are a platform engineer), and the crew's
+// start policy must let them start its bots.
+func (c *Consumer) mayDirect(ctx context.Context, a Actor, rec store.WorkItem, act Action) (store.WorkItem, error) {
 	if act.Kind == DirectHandoff || act.Kind == DirectWait {
 		return rec, fmt.Errorf("%w: only a bot hands off or leaves an item for a person; people start or assign it", ErrPermission)
 	}
@@ -175,10 +185,29 @@ func (c *Consumer) Direct(ctx context.Context, a Actor, id string, act Action) (
 		// Not found rather than denied: whether it exists is not theirs to know.
 		return store.WorkItem{}, store.ErrNotFound
 	}
-	if err := c.mayStart(ctx, a, rec.CrewID, roles[rec.CrewID], act.Kind, false); err != nil {
-		return rec, err
+	return rec, c.mayStart(ctx, a, rec.CrewID, roles[rec.CrewID], act.Kind, false)
+}
+
+// StartPreview says what starting one item would do, changing nothing: the
+// item and the bot that would take it. It fails exactly as Direct would
+// for the same person, so a surface that asks first (chat, P2.11) never
+// asks about something that would then be refused.
+func (c *Consumer) StartPreview(ctx context.Context, a Actor, id, bot string) (store.WorkItem, store.Bot, error) {
+	rec, err := c.Store.GetWorkItem(ctx, id)
+	if err != nil {
+		return rec, store.Bot{}, err
 	}
-	return c.direct(ctx, a, rec, act, false)
+	if a.Bot != nil {
+		return rec, store.Bot{}, fmt.Errorf("%w: bots hand work on; only people start bots", ErrPermission)
+	}
+	if rec, err = c.mayDirect(ctx, a, rec, Action{Kind: DirectStart}); err != nil {
+		return rec, store.Bot{}, err
+	}
+	if err := startable(rec); err != nil {
+		return rec, store.Bot{}, err
+	}
+	b, err := c.chooseBot(ctx, rec, bot)
+	return rec, b, err
 }
 
 // StartPolicies says who may start a crew's bots (P5.13): "members",

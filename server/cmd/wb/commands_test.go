@@ -35,6 +35,8 @@ type fakeAPI struct {
 	workbenchv1.UnimplementedAppServiceServer
 	workbenchv1.UnimplementedAuditServiceServer
 	workbenchv1.UnimplementedUsageServiceServer
+	workbenchv1.UnimplementedAccessServiceServer
+	workbenchv1.UnimplementedCrewServiceServer
 	kagentv1.UnimplementedSessionServiceServer
 	a2apb.UnimplementedA2AServiceServer
 
@@ -49,6 +51,8 @@ type fakeAPI struct {
 	sent        *a2apb.SendMessageRequest
 	a2aHeaders  metadata.MD
 	created     *kagentv1.CreateSessionRequest
+	tokenReq    *workbenchv1.CreateAccessTokenRequest
+	revoked     string
 }
 
 func (f *fakeAPI) authorize(ctx context.Context) error {
@@ -220,6 +224,8 @@ func newTestEnv(t *testing.T, transport string, signedIn bool) *testEnv {
 	workbenchv1.RegisterAppServiceServer(gs, api)
 	workbenchv1.RegisterAuditServiceServer(gs, api)
 	workbenchv1.RegisterUsageServiceServer(gs, api)
+	workbenchv1.RegisterAccessServiceServer(gs, api)
+	workbenchv1.RegisterCrewServiceServer(gs, api)
 	kagentv1.RegisterSessionServiceServer(gs, api)
 	a2apb.RegisterA2AServiceServer(gs, api)
 	t.Cleanup(gs.Stop)

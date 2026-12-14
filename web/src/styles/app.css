@@ -1230,6 +1230,15 @@ dd .inbox-mr { margin: 0; }
   margin: 0.5rem 0 0;
 }
 
+/* CLI and /mcp */
+.snippet {
+  margin: var(--space-2) 0 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3); overflow-x: auto; white-space: pre; font-family: var(--font-mono); font-size: var(--text-sm);
+}
+.form-error { margin: var(--space-2) 0 0; color: var(--danger); font-size: var(--text-sm); }
+.access .section + .section { margin-top: var(--space-4); }
+.access-tokens td, .access-calls td, .access-tools td { vertical-align: top; }
+
 /* Routing dry run for one item (P5.5). */
 .routing-dry-run { margin-bottom: var(--space-6); }
 .routing-dry-run select { max-width: 420px; }
