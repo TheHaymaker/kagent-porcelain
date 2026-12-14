@@ -341,6 +341,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.Library, tools.Library = lib, lib
 		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
 		consolidator.Library = library.LessonSkills{Library: lib}
+		// Crew conventions (P5.15) are drafted into the Library as a skill.
+		lessons.Conventions = library.LessonSkills{Library: lib}
 		// The bot library (P1.26): crews share bots through the Library,
 		// and a newly published version reaches the bots that follow it.
 		server.BotLibrary = &botlib.Service{Store: db, Bots: bots, Library: lib, Crews: crews, Audit: recorder,

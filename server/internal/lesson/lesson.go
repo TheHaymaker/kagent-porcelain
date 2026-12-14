@@ -84,7 +84,10 @@ type Service struct {
 	// PromoteAfter is how many distinct sessions a lesson must come up in
 	// before it is a promotion candidate. Zero means 3.
 	PromoteAfter int
-	Log          *slog.Logger
+	// Conventions is optional; without it a promoted lesson is a convention
+	// but no conventions skill is drafted in the Library.
+	Conventions ConventionsPublisher
+	Log         *slog.Logger
 }
 
 func (s *Service) log() *slog.Logger {
@@ -508,6 +511,10 @@ func (s *Service) Activate(ctx context.Context, a Actor, id string) (store.Lesso
 		return l, err
 	}
 	s.record(ctx, a, EventActivated, updated, "Lesson activated: "+updated.Text, map[string]any{"from": l.Status})
+	if updated.Convention() {
+		// A retired convention is back in use: draft the skill with it.
+		s.draftConventions(ctx, a, updated.ScopeID, updated)
+	}
 	return updated, nil
 }
 
@@ -525,6 +532,10 @@ func (s *Service) Retire(ctx context.Context, a Actor, id, reason string) (store
 		return l, err
 	}
 	s.record(ctx, a, EventRetired, updated, "Lesson retired: "+updated.Text, map[string]any{"from": l.Status, "reason": updated.RetiredReason})
+	if l.Convention() && l.Status == store.LessonActive && !a.agent() {
+		// The rule left the crew's conventions: draft the skill without it.
+		s.draftConventions(ctx, a, l.ScopeID, updated)
+	}
 	return updated, nil
 }
 

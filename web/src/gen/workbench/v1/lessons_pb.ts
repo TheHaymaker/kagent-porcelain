@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/lessons.proto.
  */
 export const file_workbench_v1_lessons: GenFile = /*@__PURE__*/
-  fileDesc("Chp3b3JrYmVuY2gvdjEvbGVzc29ucy5wcm90bxIMd29ya2JlbmNoLnYxIjMKDkxlc3NvbkNvbmZsaWN0EhEKCWxlc3Nvbl9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiiQQKBkxlc3NvbhIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJEigKBXNjb3BlGAMgASgOMhkud29ya2JlbmNoLnYxLkxlc3NvblNjb3BlEhAKCHNjb3BlX2lkGAQgASgJEioKBnN0YXR1cxgFIAEoDjIaLndvcmtiZW5jaC52MS5MZXNzb25TdGF0dXMSGQoRc291cmNlX3Nlc3Npb25faWQYBiABKAkSFwoPc291cmNlX2V2ZW50X2lkGAcgASgJEhQKDGNvcnJlY3RlZF9ieRgIIAEoCRIRCglhdXRob3JfaWQYCSABKAkSFAoMYWN0aXZhdGVkX2J5GAogASgJEhYKDnJldGlyZWRfcmVhc29uGAsgASgJEhYKDm1lcmdlZF9pbnRvX2lkGAwgASgJEhgKEGV4cG9ydGVkX2Zyb21faWQYDSABKAkSGAoQcmVjdXJyZW5jZV9jb3VudBgOIAEoBRIvCgljb25mbGljdHMYDyADKAsyHC53b3JrYmVuY2gudjEuTGVzc29uQ29uZmxpY3QSFQoNcHJvbW90aW9uX3JlZhgQIAEoCRIuCgpjcmVhdGVkX2F0GBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKnAQoSTGlzdExlc3NvbnNSZXF1ZXN0EigKBXNjb3BlGAEgASgOMhkud29ya2JlbmNoLnYxLkxlc3NvblNjb3BlEhAKCHNjb3BlX2lkGAIgASgJEiwKCHN0YXR1c2VzGAMgAygOMhoud29ya2JlbmNoLnYxLkxlc3NvblN0YXR1cxInCgRwYWdlGAQgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0ImYKE0xpc3RMZXNzb25zUmVzcG9uc2USJQoHbGVzc29ucxgBIAMoCzIULndvcmtiZW5jaC52MS5MZXNzb24SKAoEcGFnZRgCIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UiHgoQR2V0TGVzc29uUmVxdWVzdBIKCgJpZBgBIAEoCSI5ChFHZXRMZXNzb25SZXNwb25zZRIkCgZsZXNzb24YASABKAsyFC53b3JrYmVuY2gudjEuTGVzc29uInQKFFByb3Bvc2VMZXNzb25SZXF1ZXN0EgwKBHRleHQYASABKAkSKAoFc2NvcGUYAiABKA4yGS53b3JrYmVuY2gudjEuTGVzc29uU2NvcGUSEAoIc2NvcGVfaWQYAyABKAkSEgoKc2Vzc2lvbl9pZBgEIAEoCSJOChVQcm9wb3NlTGVzc29uUmVzcG9uc2USJAoGbGVzc29uGAEgASgLMhQud29ya2JlbmNoLnYxLkxlc3NvbhIPCgdjcmVhdGVkGAIgASgIIi8KE1VwZGF0ZUxlc3NvblJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCSI8ChRVcGRhdGVMZXNzb25SZXNwb25zZRIkCgZsZXNzb24YASABKAsyFC53b3JrYmVuY2gudjEuTGVzc29uIiMKFUFjdGl2YXRlTGVzc29uUmVxdWVzdBIKCgJpZBgBIAEoCSI+ChZBY3RpdmF0ZUxlc3NvblJlc3BvbnNlEiQKBmxlc3NvbhgBIAEoCzIULndvcmtiZW5jaC52MS5MZXNzb24iMQoTUmV0aXJlTGVzc29uUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiPAoUUmV0aXJlTGVzc29uUmVzcG9uc2USJAoGbGVzc29uGAEgASgLMhQud29ya2JlbmNoLnYxLkxlc3NvbiI4ChlFeHBvcnRMZXNzb25Ub0NyZXdSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB2NyZXdfaWQYAiABKAkiQgoaRXhwb3J0TGVzc29uVG9DcmV3UmVzcG9uc2USJAoGbGVzc29uGAEgASgLMhQud29ya2JlbmNoLnYxLkxlc3NvbiJJCh5MaXN0UHJvbW90aW9uQ2FuZGlkYXRlc1JlcXVlc3QSJwoEcGFnZRgBIAEoCzIZLndvcmtiZW5jaC52MS5QYWdlUmVxdWVzdCKFAQofTGlzdFByb21vdGlvbkNhbmRpZGF0ZXNSZXNwb25zZRIlCgdsZXNzb25zGAEgAygLMhQud29ya2JlbmNoLnYxLkxlc3NvbhIRCgl0aHJlc2hvbGQYAiABKAUSKAoEcGFnZRgDIAEoCzIaLndvcmtiZW5jaC52MS5QYWdlUmVzcG9uc2UqrQEKC0xlc3NvblNjb3BlEhwKGExFU1NPTl9TQ09QRV9VTlNQRUNJRklFRBAAEhcKE0xFU1NPTl9TQ09QRV9QRVJTT04QARIUChBMRVNTT05fU0NPUEVfQVBQEAISGwoXTEVTU09OX1NDT1BFX1JFUE9TSVRPUlkQAxIVChFMRVNTT05fU0NPUEVfQ1JFVxAEEh0KGUxFU1NPTl9TQ09QRV9PUkdBTklTQVRJT04QBSp+CgxMZXNzb25TdGF0dXMSHQoZTEVTU09OX1NUQVRVU19VTlNQRUNJRklFRBAAEhoKFkxFU1NPTl9TVEFUVVNfUFJPUE9TRUQQARIYChRMRVNTT05fU1RBVFVTX0FDVElWRRACEhkKFUxFU1NPTl9TVEFUVVNfUkVUSVJFRBADMvcFCg1MZXNzb25TZXJ2aWNlElIKC0xpc3RMZXNzb25zEiAud29ya2JlbmNoLnYxLkxpc3RMZXNzb25zUmVxdWVzdBohLndvcmtiZW5jaC52MS5MaXN0TGVzc29uc1Jlc3BvbnNlEkwKCUdldExlc3NvbhIeLndvcmtiZW5jaC52MS5HZXRMZXNzb25SZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLkdldExlc3NvblJlc3BvbnNlElgKDVByb3Bvc2VMZXNzb24SIi53b3JrYmVuY2gudjEuUHJvcG9zZUxlc3NvblJlcXVlc3QaIy53b3JrYmVuY2gudjEuUHJvcG9zZUxlc3NvblJlc3BvbnNlElUKDFVwZGF0ZUxlc3NvbhIhLndvcmtiZW5jaC52MS5VcGRhdGVMZXNzb25SZXF1ZXN0GiIud29ya2JlbmNoLnYxLlVwZGF0ZUxlc3NvblJlc3BvbnNlElsKDkFjdGl2YXRlTGVzc29uEiMud29ya2JlbmNoLnYxLkFjdGl2YXRlTGVzc29uUmVxdWVzdBokLndvcmtiZW5jaC52MS5BY3RpdmF0ZUxlc3NvblJlc3BvbnNlElUKDFJldGlyZUxlc3NvbhIhLndvcmtiZW5jaC52MS5SZXRpcmVMZXNzb25SZXF1ZXN0GiIud29ya2JlbmNoLnYxLlJldGlyZUxlc3NvblJlc3BvbnNlEmcKEkV4cG9ydExlc3NvblRvQ3JldxInLndvcmtiZW5jaC52MS5FeHBvcnRMZXNzb25Ub0NyZXdSZXF1ZXN0Gigud29ya2JlbmNoLnYxLkV4cG9ydExlc3NvblRvQ3Jld1Jlc3BvbnNlEnYKF0xpc3RQcm9tb3Rpb25DYW5kaWRhdGVzEiwud29ya2JlbmNoLnYxLkxpc3RQcm9tb3Rpb25DYW5kaWRhdGVzUmVxdWVzdBotLndvcmtiZW5jaC52MS5MaXN0UHJvbW90aW9uQ2FuZGlkYXRlc1Jlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chp3b3JrYmVuY2gvdjEvbGVzc29ucy5wcm90bxIMd29ya2JlbmNoLnYxIjMKDkxlc3NvbkNvbmZsaWN0EhEKCWxlc3Nvbl9pZBgBIAEoCRIOCgZyZWFzb24YAiABKAki0wQKBkxlc3NvbhIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJEigKBXNjb3BlGAMgASgOMhkud29ya2JlbmNoLnYxLkxlc3NvblNjb3BlEhAKCHNjb3BlX2lkGAQgASgJEioKBnN0YXR1cxgFIAEoDjIaLndvcmtiZW5jaC52MS5MZXNzb25TdGF0dXMSGQoRc291cmNlX3Nlc3Npb25faWQYBiABKAkSFwoPc291cmNlX2V2ZW50X2lkGAcgASgJEhQKDGNvcnJlY3RlZF9ieRgIIAEoCRIRCglhdXRob3JfaWQYCSABKAkSFAoMYWN0aXZhdGVkX2J5GAogASgJEhYKDnJldGlyZWRfcmVhc29uGAsgASgJEhYKDm1lcmdlZF9pbnRvX2lkGAwgASgJEhgKEGV4cG9ydGVkX2Zyb21faWQYDSABKAkSGAoQcmVjdXJyZW5jZV9jb3VudBgOIAEoBRIvCgljb25mbGljdHMYDyADKAsyHC53b3JrYmVuY2gudjEuTGVzc29uQ29uZmxpY3QSFQoNcHJvbW90aW9uX3JlZhgQIAEoCRIuCgpjcmVhdGVkX2F0GBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1jb252ZW50aW9uX2F0GBMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1jb252ZW50aW9uX2J5GBQgASgJIqcBChJMaXN0TGVzc29uc1JlcXVlc3QSKAoFc2NvcGUYASABKA4yGS53b3JrYmVuY2gudjEuTGVzc29uU2NvcGUSEAoIc2NvcGVfaWQYAiABKAkSLAoIc3RhdHVzZXMYAyADKA4yGi53b3JrYmVuY2gudjEuTGVzc29uU3RhdHVzEicKBHBhZ2UYBCABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QiZgoTTGlzdExlc3NvbnNSZXNwb25zZRIlCgdsZXNzb25zGAEgAygLMhQud29ya2JlbmNoLnYxLkxlc3NvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSIeChBHZXRMZXNzb25SZXF1ZXN0EgoKAmlkGAEgASgJIjkKEUdldExlc3NvblJlc3BvbnNlEiQKBmxlc3NvbhgBIAEoCzIULndvcmtiZW5jaC52MS5MZXNzb24idAoUUHJvcG9zZUxlc3NvblJlcXVlc3QSDAoEdGV4dBgBIAEoCRIoCgVzY29wZRgCIAEoDjIZLndvcmtiZW5jaC52MS5MZXNzb25TY29wZRIQCghzY29wZV9pZBgDIAEoCRISCgpzZXNzaW9uX2lkGAQgASgJIk4KFVByb3Bvc2VMZXNzb25SZXNwb25zZRIkCgZsZXNzb24YASABKAsyFC53b3JrYmVuY2gudjEuTGVzc29uEg8KB2NyZWF0ZWQYAiABKAgiLwoTVXBkYXRlTGVzc29uUmVxdWVzdBIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJIjwKFFVwZGF0ZUxlc3NvblJlc3BvbnNlEiQKBmxlc3NvbhgBIAEoCzIULndvcmtiZW5jaC52MS5MZXNzb24iIwoVQWN0aXZhdGVMZXNzb25SZXF1ZXN0EgoKAmlkGAEgASgJIj4KFkFjdGl2YXRlTGVzc29uUmVzcG9uc2USJAoGbGVzc29uGAEgASgLMhQud29ya2JlbmNoLnYxLkxlc3NvbiIxChNSZXRpcmVMZXNzb25SZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSI8ChRSZXRpcmVMZXNzb25SZXNwb25zZRIkCgZsZXNzb24YASABKAsyFC53b3JrYmVuY2gudjEuTGVzc29uIjgKGUV4cG9ydExlc3NvblRvQ3Jld1JlcXVlc3QSCgoCaWQYASABKAkSDwoHY3Jld19pZBgCIAEoCSJCChpFeHBvcnRMZXNzb25Ub0NyZXdSZXNwb25zZRIkCgZsZXNzb24YASABKAsyFC53b3JrYmVuY2gudjEuTGVzc29uIkkKHkxpc3RQcm9tb3Rpb25DYW5kaWRhdGVzUmVxdWVzdBInCgRwYWdlGAEgASgLMhkud29ya2JlbmNoLnYxLlBhZ2VSZXF1ZXN0IoUBCh9MaXN0UHJvbW90aW9uQ2FuZGlkYXRlc1Jlc3BvbnNlEiUKB2xlc3NvbnMYASADKAsyFC53b3JrYmVuY2gudjEuTGVzc29uEhEKCXRocmVzaG9sZBgCIAEoBRIoCgRwYWdlGAMgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLKAQoKQ29udmVudGlvbhIkCgZsZXNzb24YASABKAsyFC53b3JrYmVuY2gudjEuTGVzc29uEiMKG2FwcGxpZWRfbWVyZ2VfcmVxdWVzdF9jb3VudBgCIAEoBRIbChNzb3VyY2Vfd29ya19pdGVtX2lkGAMgASgJEhQKDHNvdXJjZV90aXRsZRgEIAEoCRIcChRzb3VyY2VfbWVyZ2VfcmVxdWVzdBgFIAEoCRIgChhzb3VyY2VfbWVyZ2VfcmVxdWVzdF91cmwYBiABKAkiLQoaTGlzdENyZXdDb252ZW50aW9uc1JlcXVlc3QSDwoHY3Jld19pZBgBIAEoCSKiAQobTGlzdENyZXdDb252ZW50aW9uc1Jlc3BvbnNlEhIKCnNraWxsX25hbWUYASABKAkSGAoQbGlicmFyeV9lbnRyeV9pZBgCIAEoCRIoCgZhY3RpdmUYAyADKAsyGC53b3JrYmVuY2gudjEuQ29udmVudGlvbhIrCglzdWdnZXN0ZWQYBCADKAsyGC53b3JrYmVuY2gudjEuQ29udmVudGlvbiIvCiFQcm9tb3RlTGVzc29uVG9Db252ZW50aW9uc1JlcXVlc3QSCgoCaWQYASABKAkiXAoiUHJvbW90ZUxlc3NvblRvQ29udmVudGlvbnNSZXNwb25zZRIkCgZsZXNzb24YASABKAsyFC53b3JrYmVuY2gudjEuTGVzc29uEhAKCHByb21vdGVkGAIgASgIKq0BCgtMZXNzb25TY29wZRIcChhMRVNTT05fU0NPUEVfVU5TUEVDSUZJRUQQABIXChNMRVNTT05fU0NPUEVfUEVSU09OEAESFAoQTEVTU09OX1NDT1BFX0FQUBACEhsKF0xFU1NPTl9TQ09QRV9SRVBPU0lUT1JZEAMSFQoRTEVTU09OX1NDT1BFX0NSRVcQBBIdChlMRVNTT05fU0NPUEVfT1JHQU5JU0FUSU9OEAUqfgoMTGVzc29uU3RhdHVzEh0KGUxFU1NPTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIaChZMRVNTT05fU1RBVFVTX1BST1BPU0VEEAESGAoUTEVTU09OX1NUQVRVU19BQ1RJVkUQAhIZChVMRVNTT05fU1RBVFVTX1JFVElSRUQQAzLkBwoNTGVzc29uU2VydmljZRJSCgtMaXN0TGVzc29ucxIgLndvcmtiZW5jaC52MS5MaXN0TGVzc29uc1JlcXVlc3QaIS53b3JrYmVuY2gudjEuTGlzdExlc3NvbnNSZXNwb25zZRJMCglHZXRMZXNzb24SHi53b3JrYmVuY2gudjEuR2V0TGVzc29uUmVxdWVzdBofLndvcmtiZW5jaC52MS5HZXRMZXNzb25SZXNwb25zZRJYCg1Qcm9wb3NlTGVzc29uEiIud29ya2JlbmNoLnYxLlByb3Bvc2VMZXNzb25SZXF1ZXN0GiMud29ya2JlbmNoLnYxLlByb3Bvc2VMZXNzb25SZXNwb25zZRJVCgxVcGRhdGVMZXNzb24SIS53b3JrYmVuY2gudjEuVXBkYXRlTGVzc29uUmVxdWVzdBoiLndvcmtiZW5jaC52MS5VcGRhdGVMZXNzb25SZXNwb25zZRJbCg5BY3RpdmF0ZUxlc3NvbhIjLndvcmtiZW5jaC52MS5BY3RpdmF0ZUxlc3NvblJlcXVlc3QaJC53b3JrYmVuY2gudjEuQWN0aXZhdGVMZXNzb25SZXNwb25zZRJVCgxSZXRpcmVMZXNzb24SIS53b3JrYmVuY2gudjEuUmV0aXJlTGVzc29uUmVxdWVzdBoiLndvcmtiZW5jaC52MS5SZXRpcmVMZXNzb25SZXNwb25zZRJnChJFeHBvcnRMZXNzb25Ub0NyZXcSJy53b3JrYmVuY2gudjEuRXhwb3J0TGVzc29uVG9DcmV3UmVxdWVzdBooLndvcmtiZW5jaC52MS5FeHBvcnRMZXNzb25Ub0NyZXdSZXNwb25zZRJ2ChdMaXN0UHJvbW90aW9uQ2FuZGlkYXRlcxIsLndvcmtiZW5jaC52MS5MaXN0UHJvbW90aW9uQ2FuZGlkYXRlc1JlcXVlc3QaLS53b3JrYmVuY2gudjEuTGlzdFByb21vdGlvbkNhbmRpZGF0ZXNSZXNwb25zZRJqChNMaXN0Q3Jld0NvbnZlbnRpb25zEigud29ya2JlbmNoLnYxLkxpc3RDcmV3Q29udmVudGlvbnNSZXF1ZXN0Gikud29ya2JlbmNoLnYxLkxpc3RDcmV3Q29udmVudGlvbnNSZXNwb25zZRJ/ChpQcm9tb3RlTGVzc29uVG9Db252ZW50aW9ucxIvLndvcmtiZW5jaC52MS5Qcm9tb3RlTGVzc29uVG9Db252ZW50aW9uc1JlcXVlc3QaMC53b3JrYmVuY2gudjEuUHJvbW90ZUxlc3NvblRvQ29udmVudGlvbnNSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.LessonConflict
@@ -149,6 +149,19 @@ export type Lesson = Message<"workbench.v1.Lesson"> & {
    * @generated from field: google.protobuf.Timestamp updated_at = 18;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * Set on a crew lesson that is one of the crew's conventions: when it
+   * was promoted, and by whom.
+   *
+   * @generated from field: google.protobuf.Timestamp convention_at = 19;
+   */
+  conventionAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string convention_by = 20;
+   */
+  conventionBy: string;
 };
 
 /**
@@ -508,6 +521,154 @@ export const ListPromotionCandidatesResponseSchema: GenMessage<ListPromotionCand
   messageDesc(file_workbench_v1_lessons, 17);
 
 /**
+ * Convention is a crew lesson as the conventions screen shows it.
+ *
+ * @generated from message workbench.v1.Convention
+ */
+export type Convention = Message<"workbench.v1.Convention"> & {
+  /**
+   * @generated from field: workbench.v1.Lesson lesson = 1;
+   */
+  lesson?: Lesson | undefined;
+
+  /**
+   * Merge requests whose bots recalled the rule while working on them.
+   *
+   * @generated from field: int32 applied_merge_request_count = 2;
+   */
+  appliedMergeRequestCount: number;
+
+  /**
+   * The work item the lesson was learned on, when it was learned in a
+   * bot's session on one, and that item's merge request, if it has one.
+   *
+   * @generated from field: string source_work_item_id = 3;
+   */
+  sourceWorkItemId: string;
+
+  /**
+   * @generated from field: string source_title = 4;
+   */
+  sourceTitle: string;
+
+  /**
+   * project!iid, e.g. "apps/book-club!20".
+   *
+   * @generated from field: string source_merge_request = 5;
+   */
+  sourceMergeRequest: string;
+
+  /**
+   * @generated from field: string source_merge_request_url = 6;
+   */
+  sourceMergeRequestUrl: string;
+};
+
+/**
+ * Describes the message workbench.v1.Convention.
+ * Use `create(ConventionSchema)` to create a new message.
+ */
+export const ConventionSchema: GenMessage<Convention> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_lessons, 18);
+
+/**
+ * @generated from message workbench.v1.ListCrewConventionsRequest
+ */
+export type ListCrewConventionsRequest = Message<"workbench.v1.ListCrewConventionsRequest"> & {
+  /**
+   * @generated from field: string crew_id = 1;
+   */
+  crewId: string;
+};
+
+/**
+ * Describes the message workbench.v1.ListCrewConventionsRequest.
+ * Use `create(ListCrewConventionsRequestSchema)` to create a new message.
+ */
+export const ListCrewConventionsRequestSchema: GenMessage<ListCrewConventionsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_lessons, 19);
+
+/**
+ * @generated from message workbench.v1.ListCrewConventionsResponse
+ */
+export type ListCrewConventionsResponse = Message<"workbench.v1.ListCrewConventionsResponse"> & {
+  /**
+   * The crew's conventions skill in the Library: its name, and its entry
+   * once it has been drafted.
+   *
+   * @generated from field: string skill_name = 1;
+   */
+  skillName: string;
+
+  /**
+   * @generated from field: string library_entry_id = 2;
+   */
+  libraryEntryId: string;
+
+  /**
+   * Conventions, newest promotion first.
+   *
+   * @generated from field: repeated workbench.v1.Convention active = 3;
+   */
+  active: Convention[];
+
+  /**
+   * Proposed and active crew lessons that are not conventions yet.
+   *
+   * @generated from field: repeated workbench.v1.Convention suggested = 4;
+   */
+  suggested: Convention[];
+};
+
+/**
+ * Describes the message workbench.v1.ListCrewConventionsResponse.
+ * Use `create(ListCrewConventionsResponseSchema)` to create a new message.
+ */
+export const ListCrewConventionsResponseSchema: GenMessage<ListCrewConventionsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_lessons, 20);
+
+/**
+ * @generated from message workbench.v1.PromoteLessonToConventionsRequest
+ */
+export type PromoteLessonToConventionsRequest = Message<"workbench.v1.PromoteLessonToConventionsRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message workbench.v1.PromoteLessonToConventionsRequest.
+ * Use `create(PromoteLessonToConventionsRequestSchema)` to create a new message.
+ */
+export const PromoteLessonToConventionsRequestSchema: GenMessage<PromoteLessonToConventionsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_lessons, 21);
+
+/**
+ * @generated from message workbench.v1.PromoteLessonToConventionsResponse
+ */
+export type PromoteLessonToConventionsResponse = Message<"workbench.v1.PromoteLessonToConventionsResponse"> & {
+  /**
+   * @generated from field: workbench.v1.Lesson lesson = 1;
+   */
+  lesson?: Lesson | undefined;
+
+  /**
+   * False when the lesson already was a convention.
+   *
+   * @generated from field: bool promoted = 2;
+   */
+  promoted: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.PromoteLessonToConventionsResponse.
+ * Use `create(PromoteLessonToConventionsResponseSchema)` to create a new message.
+ */
+export const PromoteLessonToConventionsResponseSchema: GenMessage<PromoteLessonToConventionsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_lessons, 22);
+
+/**
  * @generated from enum workbench.v1.LessonScope
  */
 export enum LessonScope {
@@ -671,6 +832,30 @@ export const LessonService: GenService<{
     methodKind: "unary";
     input: typeof ListPromotionCandidatesRequestSchema;
     output: typeof ListPromotionCandidatesResponseSchema;
+  },
+  /**
+   * ListCrewConventions lists a crew's conventions (the active crew lessons
+   * its members promoted) and the crew lessons that could join them.
+   *
+   * @generated from rpc workbench.v1.LessonService.ListCrewConventions
+   */
+  listCrewConventions: {
+    methodKind: "unary";
+    input: typeof ListCrewConventionsRequestSchema;
+    output: typeof ListCrewConventionsResponseSchema;
+  },
+  /**
+   * PromoteLessonToConventions makes a crew lesson one of the crew's
+   * conventions, putting it into use if it was only proposed, and drafts
+   * the crew's conventions skill in the Library again. Promoting a lesson
+   * that already is a convention changes nothing.
+   *
+   * @generated from rpc workbench.v1.LessonService.PromoteLessonToConventions
+   */
+  promoteLessonToConventions: {
+    methodKind: "unary";
+    input: typeof PromoteLessonToConventionsRequestSchema;
+    output: typeof PromoteLessonToConventionsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_lessons, 0);
