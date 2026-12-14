@@ -1,36 +1,53 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+/**
+ * New goal (plan item P2.14, design `maker_home_concierge.html`): a greeting,
+ * the Concierge chip and the person's maker budget, then "What do you want
+ * to get done?". Sending opens a conversation with the Concierge, which
+ * shapes the request into a goal card; nothing starts until Start is
+ * pressed there. When the crew's maker budget is used up the prompt is
+ * off and the page says who to ask.
+ */
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router";
-import { ArrowRight, MessageSquare, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUp, BarChart3, Headset, LayoutTemplate, MessageSquare, Share2, Wallet } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
-import { useAuth } from "@/auth/AuthContext";
 import { agentRef, config } from "@/config";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, newRequestId, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { resetDay, useMakerBudget, whoToAsk, type MakerBudget } from "@/usage/makerBudget";
 import { queueFirstMessage } from "./conversation/firstMessage";
+import "./home.css";
 
-const SUGGESTIONS = [
-  "An expense tracker where my team can upload receipts",
-  "A form for booking the meeting rooms on floor 3",
-  "A weekly summary of overdue invoices, emailed to me",
-];
+/** The kinds of thing a goal can deliver; each starts the sentence for the person to finish. */
+const STARTERS = [
+  { label: "An app", icon: LayoutTemplate, text: "I want an app that " },
+  { label: "A report", icon: BarChart3, text: "I want a report of " },
+  { label: "A connector", icon: Share2, text: "I want a connector to " },
+] as const;
+
+export function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { me } = useAuth();
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const input = useRef<HTMLTextAreaElement>(null);
+  const budget = useMakerBudget();
+  const spent = budget.state === "spent";
   const sessions = useRpc(async (signal) => (await api.sessions.listSessions({ page: { limit: 6 } }, { signal })).sessions, []);
   const apps = useRpc(async (signal) => (await api.apps.listApps({ mine: true }, { signal })).apps, []);
 
   const start = async (event?: FormEvent) => {
     event?.preventDefault();
     const text = prompt.trim();
-    if (!text || busy) return;
+    if (!text || busy || spent) return;
     setBusy(true);
     setError(undefined);
     try {
@@ -56,45 +73,75 @@ export function HomePage() {
     }
   };
 
-  const firstName = me?.person?.displayName?.split(" ")[0];
+  const startWith = (text: string) => {
+    setPrompt(text);
+    const el = input.current;
+    if (!el) return;
+    el.focus();
+    // After React has put the text in: the caret goes to its end.
+    requestAnimationFrame(() => el.setSelectionRange(text.length, text.length));
+  };
 
   return (
     <div className="page home">
+      <header className="home-head">
+        <div className="home-hello">
+          <h1>{greeting()}</h1>
+          <span className="home-concierge">
+            <Headset size={15} aria-hidden />
+            Concierge
+          </span>
+        </div>
+        <BudgetPill budget={budget} />
+      </header>
+
       <section className="hero" aria-labelledby="hero-title">
-        <p className="hero-greeting">{firstName ? `Hi ${firstName}` : "Hi there"}</p>
-        <h1 id="hero-title">What do you want to build?</h1>
-        <form className="prompt-box" onSubmit={start}>
+        <div className="hero-words">
+          <h2 id="hero-title">What do you want to get done?</h2>
+          <p className="muted">Say it in your own words. I'll turn it into a goal you can check before anything starts.</p>
+        </div>
+        <form className="prompt-form" onSubmit={start}>
           <label htmlFor="prompt" className="sr-only">
-            Describe the app you want
+            {spent ? "Tell the Concierge what you want to get done (paused until the budget resets)" : "Tell the Concierge what you want to get done"}
           </label>
-          <textarea
-            id="prompt"
-            className="prompt-input"
-            rows={3}
-            placeholder="Describe it in your own words — who it's for and what it should do."
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={onKey}
-            aria-describedby="prompt-hint"
-          />
-          <div className="prompt-foot">
-            <span id="prompt-hint" className="muted small">
-              Enter to start · Shift+Enter for a new line
-            </span>
-            <Button type="submit" variant="primary" icon={<ArrowRight size={18} />} busy={busy} disabled={!prompt.trim()}>
-              Start building
+          <div className={`prompt-box ${spent ? "is-off" : ""}`}>
+            <textarea
+              id="prompt"
+              ref={input}
+              className="prompt-input"
+              rows={2}
+              placeholder={
+                spent ? `New goals are paused until ${resetDay(budget.budget)}` : "For example: a Monday report of no-shows by office, sent to Teams"
+              }
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={onKey}
+              disabled={spent}
+              aria-describedby={spent ? "budget-spent-note" : "prompt-hint"}
+            />
+            <Button type="submit" variant="primary" icon={<ArrowUp size={18} />} busy={busy} disabled={spent || !prompt.trim()}>
+              Send
             </Button>
           </div>
+          {!spent && (
+            <p id="prompt-hint" className="muted small prompt-hint">
+              <span className="prompt-keys">Press Enter to send, Shift and Enter for a new line. </span>Nothing starts until you say so.
+            </p>
+          )}
         </form>
         {error && <ErrorBanner message={error} />}
-        <div className="suggestions" aria-label="Ideas to start from">
-          {SUGGESTIONS.map((s) => (
-            <button key={s} type="button" className="chip" onClick={() => setPrompt(s)}>
-              <Sparkles size={14} aria-hidden />
-              {s}
-            </button>
-          ))}
-        </div>
+        {spent ? (
+          <BudgetSpent budget={budget} />
+        ) : (
+          <div className="starters" role="group" aria-label="Start from a kind of thing">
+            {STARTERS.map((s) => (
+              <button key={s.label} type="button" className="chip starter" onClick={() => startWith(s.text)}>
+                <s.icon size={16} aria-hidden />
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <div className="home-grid">
@@ -106,7 +153,7 @@ export function HomePage() {
           {sessions.loading && !sessions.data && <Skeleton lines={4} />}
           {sessions.data && sessions.data.length === 0 && (
             <EmptyState icon={<MessageSquare size={22} />} title="No conversations yet">
-              Your requests will show up here.
+              What you ask the Concierge will show up here.
             </EmptyState>
           )}
           <ul className="list">
@@ -128,13 +175,13 @@ export function HomePage() {
         <section aria-labelledby="apps-title" className="home-section">
           <div className="section-head">
             <h2 id="apps-title">My apps</h2>
-            <Link to="/apps" className="small">
+            <Link to="/made" className="small">
               See all
             </Link>
           </div>
           {apps.error && <ErrorBanner message={apps.error} onRetry={apps.reload} />}
           {apps.loading && !apps.data && <Skeleton lines={4} />}
-          {apps.data && apps.data.length === 0 && <EmptyState title="No apps yet">Apps you build appear here.</EmptyState>}
+          {apps.data && apps.data.length === 0 && <EmptyState title="No apps yet">Apps you make appear here.</EmptyState>}
           <ul className="list">
             {apps.data?.slice(0, 5).map((a) => (
               <li key={a.id}>
@@ -152,6 +199,67 @@ export function HomePage() {
             ))}
           </ul>
         </section>
+      </div>
+    </div>
+  );
+}
+
+/** The header's budget pill: what is left of the person's maker budget, or that it is used up. */
+export function BudgetPill({ budget }: { budget: MakerBudget }) {
+  if (budget.state === "none") return null;
+  if (budget.state === "spent") {
+    return (
+      <p className="budget-pill is-spent">
+        <Wallet size={16} aria-hidden />
+        <span>
+          {budget.whose === "crew" ? "Crew budget" : "Maker budget"} used up until {resetDay(budget.budget)}
+        </span>
+      </p>
+    );
+  }
+  return (
+    <p className="budget-pill">
+      <span className="muted budget-pill-label">Personal budget:</span>
+      <strong>
+        {money(budget.leftCents)} left<span className="budget-pill-when"> this month</span>
+      </strong>
+    </p>
+  );
+}
+
+function BudgetSpent({ budget }: { budget: Extract<MakerBudget, { state: "spent" }> }) {
+  const b = budget.budget;
+  const who = whoToAsk(b);
+  const month = new Date().toLocaleDateString(undefined, { month: "long" });
+  return (
+    <div id="budget-spent-note" className="budget-spent" role="status">
+      <Wallet size={20} aria-hidden />
+      <div>
+        <h3>This month's {budget.whose === "crew" ? "crew" : "maker"} budget is used up</h3>
+        <p>
+          {budget.whose === "crew" ? (
+            <>
+              {b.crewName} has spent its {money(b.monthlyCents)} budget for {month},
+            </>
+          ) : (
+            <>
+              You have spent your {money(b.makerBudgetCents)} maker budget in {b.crewName} for {month},
+            </>
+          )}{" "}
+          so I can't plan new goals right now. The budget resets on <strong>{resetDay(b)}</strong>.
+        </p>
+        <p className="small">
+          {b.canChange ? (
+            <>
+              You are a maintainer of {b.crewName}: <Link to="/usage">raise the budget on Usage</Link>.
+            </>
+          ) : (
+            <>
+              Who to ask for more: a maintainer of <Link to={`/crews/${b.crewId}`}>{b.crewName}</Link>
+              {who ? ` (${who})` : ""}. A maintainer decides; nothing is charged by asking.
+            </>
+          )}
+        </p>
       </div>
     </div>
   );

@@ -4,7 +4,8 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { setApiTransport } from "@/api/transport";
 import { ReadinessKind, ReadinessService, ReadinessStatus } from "@/gen/workbench/v1/readiness_pb";
-import { GoalSchema, GoalStatus, TaskStatus, WorkService, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
+import { DeliverableEstimateSchema, EstimateService } from "@/gen/workbench/v1/estimates_pb";
+import { DeliverableKind, GoalSchema, GoalStatus, TaskStatus, WorkService, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
 import { renderWithRouter, useServices } from "@/test/render";
 import { A2uiSurface } from "./Renderer";
 import { goalStart, goalSteps } from "./GoalCard";
@@ -103,6 +104,81 @@ describe("GoalCard", () => {
     card();
     await screen.findByRole("link", { name: "Supplier issues" });
     expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+  });
+});
+
+describe("GoalCard plan (P2.14)", () => {
+  const planned = goal({
+    title: "Fill tomorrow's schedule gaps",
+    description:
+      "In your words: front desk staff can see tomorrow's open slots.\nWhat you'll get: a connector, an app and a report.\nWho sees it: you, then front desk staff.\nData it touches: appointments and patient names.\nApproval: deploying the connector.",
+  });
+  const plannedTasks = (init: object = {}) => [
+    task({ id: "app", title: "Tomorrow's gaps", position: 2, deliverable: DeliverableKind.APP }),
+    task({ id: "con", title: "Booking system", position: 1, status: TaskStatus.READY, deliverable: DeliverableKind.CONNECTOR, ...init }),
+    task({ id: "try", title: "Try the page", position: 3, verifiesTaskId: "app" }),
+    task({ id: "rep", title: "No-shows by office", position: 4, deliverable: DeliverableKind.REPORT }),
+  ];
+  function usePlan(tasks = plannedTasks()) {
+    useServices((r) => {
+      r.service(WorkService, { getGoal: async () => ({ goal: planned, tasks }), startTask: async () => ({}) });
+      r.service(ReadinessService, { getReadiness: async () => ({ checks: [], ready: true }) });
+      r.service(EstimateService, {
+        getGoalEstimate: async () => ({
+          deliverables: [
+            create(DeliverableEstimateSchema, { taskId: "con", pastRuns: 0 }),
+            create(DeliverableEstimateSchema, { taskId: "app", lowCents: 80n, highCents: 120n, pastRuns: 2 }),
+            create(DeliverableEstimateSchema, { taskId: "rep", lowCents: 30n, highCents: 30n, pastRuns: 1 }),
+          ],
+          lowCents: 110n,
+          highCents: 150n,
+          complete: false,
+        }),
+      });
+    });
+  }
+
+  it("shows the words, the deliverables in order, who sees it, the data, approvals and the estimated cost", async () => {
+    usePlan();
+    card();
+    expect(await screen.findByText("front desk staff can see tomorrow's open slots.")).toBeInTheDocument();
+    expect(screen.getByText("Ready to start")).toBeInTheDocument();
+    const made = screen.getByRole("list", { name: "What I'll make, in this order" });
+    expect([...made.querySelectorAll("li")].map((li) => li.textContent)).toEqual([
+      "ConnectorBooking system",
+      "AppTomorrow's gaps$0.80 to $1.20",
+      "ReportNo-shows by officeAbout $0.30",
+    ]);
+    expect(screen.getByText("Who sees it").nextElementSibling).toHaveTextContent("you, then front desk staff.");
+    expect(screen.getByText("Data it touches").nextElementSibling).toHaveTextContent("appointments and patient names.");
+    expect(screen.getByText("Needs an approval").nextElementSibling).toHaveTextContent("deploying the connector.");
+    const cost = await screen.findByText("Estimated cost");
+    expect(cost.nextElementSibling).toHaveTextContent("$1.10 to $1.50 or more");
+    expect(cost.nextElementSibling).toHaveTextContent(/An estimate from 3 finished pieces of work like this, not a quote\. It leaves out 1 deliverable/);
+    expect(screen.queryByText("What you'll get")).toBeNull();
+    expect(screen.getByRole("button", { name: "Adjust" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
+  });
+
+  it("drops the estimate and Adjust once the goal has started, and shows each deliverable's state", async () => {
+    usePlan(plannedTasks({ status: TaskStatus.RUNNING, sessionId: "s1" }));
+    card();
+    const made = await screen.findByRole("list", { name: "What I'll make, in this order" });
+    expect(made.querySelector("li")).toHaveTextContent(/ConnectorBooking system.+/);
+    expect(screen.queryByText("Estimated cost")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Adjust" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
+    expect(screen.queryByText("Ready to start")).toBeNull();
+  });
+
+  it("Adjust goes back to the conversation's message box", async () => {
+    usePlan();
+    const { container } = card();
+    const box = document.createElement("textarea");
+    box.id = "composer-input";
+    container.appendChild(box);
+    fireEvent.click(await screen.findByRole("button", { name: "Adjust" }));
+    expect(box).toHaveFocus();
   });
 });
 
