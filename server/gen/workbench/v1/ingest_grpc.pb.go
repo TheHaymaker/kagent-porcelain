@@ -34,6 +34,7 @@ const (
 	WorkItemService_GetSessionHandoffs_FullMethodName     = "/workbench.v1.WorkItemService/GetSessionHandoffs"
 	WorkItemService_GetRoutingRules_FullMethodName        = "/workbench.v1.WorkItemService/GetRoutingRules"
 	WorkItemService_ReplayIntegrationItems_FullMethodName = "/workbench.v1.WorkItemService/ReplayIntegrationItems"
+	WorkItemService_DryRunRouting_FullMethodName          = "/workbench.v1.WorkItemService/DryRunRouting"
 )
 
 // WorkItemServiceClient is the client API for WorkItemService service.
@@ -102,6 +103,11 @@ type WorkItemServiceClient interface {
 	// 5 sessions at a time per integration. The count comes first, as for
 	// BulkWorkItems. Platform engineers only.
 	ReplayIntegrationItems(ctx context.Context, in *ReplayIntegrationItemsRequest, opts ...grpc.CallOption) (*ReplayIntegrationItemsResponse, error)
+	// DryRunRouting says where one work item would go under the rules in
+	// force now, decided as routing decides it, with the file's rules matched
+	// one by one and the handoffs in its thread so far. Nothing is routed,
+	// started or recorded. Anyone who can see the item may run it.
+	DryRunRouting(ctx context.Context, in *DryRunRoutingRequest, opts ...grpc.CallOption) (*DryRunRoutingResponse, error)
 }
 
 type workItemServiceClient struct {
@@ -262,6 +268,16 @@ func (c *workItemServiceClient) ReplayIntegrationItems(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *workItemServiceClient) DryRunRouting(ctx context.Context, in *DryRunRoutingRequest, opts ...grpc.CallOption) (*DryRunRoutingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DryRunRoutingResponse)
+	err := c.cc.Invoke(ctx, WorkItemService_DryRunRouting_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkItemServiceServer is the server API for WorkItemService service.
 // All implementations must embed UnimplementedWorkItemServiceServer
 // for forward compatibility.
@@ -328,6 +344,11 @@ type WorkItemServiceServer interface {
 	// 5 sessions at a time per integration. The count comes first, as for
 	// BulkWorkItems. Platform engineers only.
 	ReplayIntegrationItems(context.Context, *ReplayIntegrationItemsRequest) (*ReplayIntegrationItemsResponse, error)
+	// DryRunRouting says where one work item would go under the rules in
+	// force now, decided as routing decides it, with the file's rules matched
+	// one by one and the handoffs in its thread so far. Nothing is routed,
+	// started or recorded. Anyone who can see the item may run it.
+	DryRunRouting(context.Context, *DryRunRoutingRequest) (*DryRunRoutingResponse, error)
 	mustEmbedUnimplementedWorkItemServiceServer()
 }
 
@@ -382,6 +403,9 @@ func (UnimplementedWorkItemServiceServer) GetRoutingRules(context.Context, *GetR
 }
 func (UnimplementedWorkItemServiceServer) ReplayIntegrationItems(context.Context, *ReplayIntegrationItemsRequest) (*ReplayIntegrationItemsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReplayIntegrationItems not implemented")
+}
+func (UnimplementedWorkItemServiceServer) DryRunRouting(context.Context, *DryRunRoutingRequest) (*DryRunRoutingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DryRunRouting not implemented")
 }
 func (UnimplementedWorkItemServiceServer) mustEmbedUnimplementedWorkItemServiceServer() {}
 func (UnimplementedWorkItemServiceServer) testEmbeddedByValue()                         {}
@@ -674,6 +698,24 @@ func _WorkItemService_ReplayIntegrationItems_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkItemService_DryRunRouting_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DryRunRoutingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkItemServiceServer).DryRunRouting(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkItemService_DryRunRouting_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkItemServiceServer).DryRunRouting(ctx, req.(*DryRunRoutingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkItemService_ServiceDesc is the grpc.ServiceDesc for WorkItemService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -740,6 +782,10 @@ var WorkItemService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReplayIntegrationItems",
 			Handler:    _WorkItemService_ReplayIntegrationItems_Handler,
+		},
+		{
+			MethodName: "DryRunRouting",
+			Handler:    _WorkItemService_DryRunRouting_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

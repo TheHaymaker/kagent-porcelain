@@ -127,3 +127,33 @@ describe("routing on an integration", () => {
     expect(await screen.findByText(/^Replayed \d+ items?/)).toBeInTheDocument();
   });
 });
+
+describe("a dry run for one item", () => {
+  it("says which rule would take the item, checks each rule in order, and records nothing", async () => {
+    renderPage("/integrations/int_fin_gitlab");
+    const section = await routing();
+    const select = await within(section).findByLabelText("Item");
+    const items = (await api.workItems.listWorkItems({ integrationId: "int_fin_gitlab" })).items;
+    const mr = items.find((w) => w.kind === "merge_request")!;
+    const issue = items.find((w) => w.kind === "issue")!;
+    const before = (await api.workItems.listRoutingDecisions({})).decisions.length;
+
+    fireEvent.change(select, { target: { value: mr.id } });
+    fireEvent.click(within(section).getByRole("button", { name: "Dry run" }));
+    let result = await within(section).findByRole("status", { name: "Dry run result" });
+    expect(result).toHaveTextContent("Rule merge-request-review");
+    const checks = within(result).getByRole("list", { name: "The file's rules, in order" });
+    expect(checks).toHaveTextContent("quiet-pipelines doesn't match");
+    expect(checks).toHaveTextContent("merge-request-review matches: this one would take it");
+    expect(within(result).getByRole("link", { name: "Open the item" })).toHaveAttribute("href", `/work-items/${mr.id}`);
+
+    fireEvent.change(select, { target: { value: issue.id } });
+    expect(within(section).queryByRole("status", { name: "Dry run result" })).toBeNull();
+    fireEvent.click(within(section).getByRole("button", { name: "Dry run" }));
+    result = await within(section).findByRole("status", { name: "Dry run result" });
+    expect(result).toHaveTextContent("Waits in the Inbox for a person");
+    expect(result).toHaveTextContent("The default: no rule matches");
+
+    expect((await api.workItems.listRoutingDecisions({})).decisions).toHaveLength(before);
+  });
+});

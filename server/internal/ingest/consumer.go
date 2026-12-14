@@ -678,31 +678,8 @@ func (c *Consumer) Replay(ctx context.Context, by identity.Caller, id string) (s
 // process routes an item and starts its bot. With queue, a routed item
 // waits for a start slot instead of starting now.
 func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queue bool) (store.WorkItem, error) {
-	d, err := c.route(ctx, rec)
+	d, err := c.wouldDecide(ctx, rec)
 	if err != nil {
-		return rec, err
-	}
-	if d.Crew != "" && c.Crews != nil {
-		id, err := c.Crews.CrewID(ctx, d.Crew)
-		switch {
-		case err == nil:
-			d.Crew = id
-			if d.Outcome == store.RouteRouted {
-				if d, err = c.missingBot(ctx, d); err != nil {
-					return rec, err
-				}
-			}
-		case errors.Is(err, store.ErrNotFound) && d.Outcome == store.RouteRouted:
-			// Never created silently: the item waits for someone to press
-			// Create (P1.24).
-			c.log().WarnContext(ctx, "routing rule names a crew that does not exist", "rule", d.Rule, "crew", d.Crew)
-			d = c.missingCrew(d)
-		case errors.Is(err, store.ErrNotFound):
-		default:
-			return rec, err
-		}
-	}
-	if d, err = c.sameCommitReviewed(ctx, rec, d); err != nil {
 		return rec, err
 	}
 	rd := store.RoutingDecision{WorkItemID: rec.ID, RulesVersion: d.Version, Rule: d.Rule,
@@ -755,6 +732,38 @@ func (c *Consumer) process(ctx context.Context, rec store.WorkItem, replay, queu
 		return c.enqueue(ctx, rec, "")
 	}
 	return c.start(ctx, rec, d.Rule, replay)
+}
+
+// wouldDecide is where an item would go now, before anything is recorded:
+// route, then the crew by ID with what it lacks (P1.24), then whether the
+// bot already reviewed the same commit (P1.30). It only reads, so the dry
+// run (P5.5) and process decide alike.
+func (c *Consumer) wouldDecide(ctx context.Context, rec store.WorkItem) (Decision, error) {
+	d, err := c.route(ctx, rec)
+	if err != nil {
+		return d, err
+	}
+	if d.Crew != "" && c.Crews != nil {
+		id, err := c.Crews.CrewID(ctx, d.Crew)
+		switch {
+		case err == nil:
+			d.Crew = id
+			if d.Outcome == store.RouteRouted {
+				if d, err = c.missingBot(ctx, d); err != nil {
+					return d, err
+				}
+			}
+		case errors.Is(err, store.ErrNotFound) && d.Outcome == store.RouteRouted:
+			// Never created silently: the item waits for someone to press
+			// Create (P1.24).
+			c.log().WarnContext(ctx, "routing rule names a crew that does not exist", "rule", d.Rule, "crew", d.Crew)
+			d = c.missingCrew(d)
+		case errors.Is(err, store.ErrNotFound):
+		default:
+			return d, err
+		}
+	}
+	return c.sameCommitReviewed(ctx, rec, d)
 }
 
 // sameCommitReviewed turns a routed merge request event into an ignored
