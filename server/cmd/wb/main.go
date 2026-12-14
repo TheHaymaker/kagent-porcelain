@@ -85,7 +85,7 @@ Work:
   approvals refuse ID --reason TEXT
   apps list [--mine] [--status building|preview|live|failed|archived] [--query TEXT]
   apps show ID
-  audit list [--session ID] [--app ID] [--actor ID] [--type PREFIX] [--since 24h|RFC3339] [--limit N]
+  audit list [--session ID] [--app ID] [--actor ID] [--type PREFIX] [--surface web,wb,...] [--since 24h|RFC3339] [--limit N]
   usage summary [--since 720h|RFC3339] [--until ...] [--by person|app|model|day] [--mine]
   chat [--agent ns/name] [--session ID] MESSAGE...
   call Service/Method [--json '{...}' | --json -]   any workbench.v1 (or kagent) method

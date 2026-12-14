@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -157,7 +158,7 @@ func (p people) auditEvent(e store.AuditEvent) *wb.AuditEvent {
 	}
 	return &wb.AuditEvent{Id: e.ID, Time: tsp(e.Time), Type: e.Type, Actor: actor, OnBehalfOf: p.person(e.OnBehalfOfID),
 		SessionId: e.SessionID, TaskId: e.TaskID, AppId: e.AppID, ApprovalId: e.ApprovalID, Summary: e.Summary,
-		Detail: toStruct(e.Detail), Surface: e.Surface}
+		Detail: toStruct(e.Detail), Surface: cmp.Or(e.Shown, store.CanonicalSurface(e, nil))}
 }
 
 // Enum names on the wire are SCREAMING_CASE with a type prefix; the store
