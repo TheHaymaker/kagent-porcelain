@@ -37,6 +37,7 @@ import (
 	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
+	"github.com/thehaymaker/kagent-porcelain/server/internal/accesstoken"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/api"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
@@ -66,6 +67,8 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 	wbmigrations "github.com/thehaymaker/kagent-porcelain/server/migrations"
+
+	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func main() {
@@ -332,7 +335,12 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.Secrets = integrations.Sealer
 	}
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
-	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
+	// Personal tokens and CI keys (P5.14): checked on every request, and
+	// accepted on /mcp only.
+	tokens := &accesstoken.Service{Store: db, Audit: recorder, IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
+	authn.Tokens, server.Tokens = tokens, tokens
+	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
+		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err
@@ -439,7 +447,15 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			TrackingTable: wbmigrations.TrackingTable, FS: wbmigrations.FS, Dir: "."}},
 		GRPCServices:   server.Register,
 		MethodPolicies: api.MethodPolicies(),
-		MCPExtensions:  tools.Register,
+		// The person-facing tools are known once the tools are registered,
+		// which kagent does while starting.
+		MCPExtensions: func(m *mcpsdk.Server) error {
+			if err := tools.Register(m); err != nil {
+				return err
+			}
+			server.PersonTools = tools.PersonTools()
+			return nil
+		},
 		SetupWithManager: func(m manager.Manager) error {
 			if err := m.Add(approval.Redeliver{Service: approvals, Interval: cfg.RedeliverInterval.D()}); err != nil {
 				return err

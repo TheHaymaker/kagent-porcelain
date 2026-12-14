@@ -57,17 +57,26 @@ type Tools struct {
 	Bots *bot.Service
 	// WriteBack, with Bots, adds workbench_reply_to_work_item (workitems.go).
 	WriteBack *writeback.Writer
-	// Ingest, with Bots, adds work_item_handoff and work_item_ignore
-	// (handoff.go).
+	// Ingest adds work_item_start and work_item_ignore for the requester
+	// (workitems.go) and, with Bots, work_item_handoff (handoff.go).
 	Ingest *ingest.Consumer
+	// IsPlatform says whether groups make a platform engineer, who may act
+	// on every crew's work items, as in the web app. Nil means nobody.
+	IsPlatform func(groups []string) bool
 	// callerFrom is replaced in tests.
 	callerFrom func(context.Context) (identity.Caller, bool)
+	// personTools are the tools people may call, with the scope each needs
+	// (person.go).
+	personTools map[string]PersonTool
 }
 
 // Register adds the tools to kagent's MCP server. It is app.Options.MCPExtensions.
 func (t *Tools) Register(s *mcp.Server) error {
 	if t.callerFrom == nil {
-		t.callerFrom = identity.FromContext
+		// Callers holding an access token are included: gate (person.go)
+		// keeps them to the person-facing tools, and every other tool
+		// asks for an agent runtime.
+		t.callerFrom = identity.AnyFromContext
 	}
 	no, yes := new(false), new(true)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolShow, Title: "Show components to the requester",
@@ -97,6 +106,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerReview(s)
 	t.registerWorkItems(s)
 	t.registerHandoff(s)
+	t.registerPerson(s)
 	return nil
 }
 

@@ -27,6 +27,7 @@ import { FleetGraphService } from "@/gen/workbench/v1/graph_pb";
 import { EstimateService } from "@/gen/workbench/v1/estimates_pb";
 import { SettingsService } from "@/gen/workbench/v1/settings_pb";
 import { CrewSecretService } from "@/gen/workbench/v1/secrets_pb";
+import { AccessService } from "@/gen/workbench/v1/access_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
@@ -65,4 +66,6 @@ export const api = {
   get settings() { return serviceClient(SettingsService); },
   /** A crew's secrets: stored through a form, never shown again (P4.4). */
   get secrets() { return serviceClient(CrewSecretService); },
+  /** /mcp for a person: its tools, and personal tokens and CI keys (P5.14). */
+  get access() { return serviceClient(AccessService); },
 };
