@@ -30,6 +30,7 @@ const (
 	LibraryService_ListLibraryInstalls_FullMethodName     = "/workbench.v1.LibraryService/ListLibraryInstalls"
 	LibraryService_ChangeLibraryEntryScope_FullMethodName = "/workbench.v1.LibraryService/ChangeLibraryEntryScope"
 	LibraryService_RecordLibraryToolChecks_FullMethodName = "/workbench.v1.LibraryService/RecordLibraryToolChecks"
+	LibraryService_CheckLibraryWorkflow_FullMethodName    = "/workbench.v1.LibraryService/CheckLibraryWorkflow"
 )
 
 // LibraryServiceClient is the client API for LibraryService service.
@@ -62,6 +63,12 @@ type LibraryServiceClient interface {
 	// RecordLibraryToolChecks stores what a test call to each of a connector's
 	// tools returned (P4.7). The latest result per tool is kept.
 	RecordLibraryToolChecks(ctx context.Context, in *RecordLibraryToolChecksRequest, opts ...grpc.CallOption) (*RecordLibraryToolChecksResponse, error)
+	// CheckLibraryWorkflow validates a workflow manifest for one crew
+	// without storing anything (P6.1): its graph is well formed, every bot is
+	// active in the crew, every tool is granted, and no step asks for more
+	// autonomy than the crew's ceiling. It also estimates what a run costs.
+	// Problems come back as issues, each on the node or edge it is about.
+	CheckLibraryWorkflow(ctx context.Context, in *CheckLibraryWorkflowRequest, opts ...grpc.CallOption) (*CheckLibraryWorkflowResponse, error)
 }
 
 type libraryServiceClient struct {
@@ -182,6 +189,16 @@ func (c *libraryServiceClient) RecordLibraryToolChecks(ctx context.Context, in *
 	return out, nil
 }
 
+func (c *libraryServiceClient) CheckLibraryWorkflow(ctx context.Context, in *CheckLibraryWorkflowRequest, opts ...grpc.CallOption) (*CheckLibraryWorkflowResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckLibraryWorkflowResponse)
+	err := c.cc.Invoke(ctx, LibraryService_CheckLibraryWorkflow_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LibraryServiceServer is the server API for LibraryService service.
 // All implementations must embed UnimplementedLibraryServiceServer
 // for forward compatibility.
@@ -212,6 +229,12 @@ type LibraryServiceServer interface {
 	// RecordLibraryToolChecks stores what a test call to each of a connector's
 	// tools returned (P4.7). The latest result per tool is kept.
 	RecordLibraryToolChecks(context.Context, *RecordLibraryToolChecksRequest) (*RecordLibraryToolChecksResponse, error)
+	// CheckLibraryWorkflow validates a workflow manifest for one crew
+	// without storing anything (P6.1): its graph is well formed, every bot is
+	// active in the crew, every tool is granted, and no step asks for more
+	// autonomy than the crew's ceiling. It also estimates what a run costs.
+	// Problems come back as issues, each on the node or edge it is about.
+	CheckLibraryWorkflow(context.Context, *CheckLibraryWorkflowRequest) (*CheckLibraryWorkflowResponse, error)
 	mustEmbedUnimplementedLibraryServiceServer()
 }
 
@@ -254,6 +277,9 @@ func (UnimplementedLibraryServiceServer) ChangeLibraryEntryScope(context.Context
 }
 func (UnimplementedLibraryServiceServer) RecordLibraryToolChecks(context.Context, *RecordLibraryToolChecksRequest) (*RecordLibraryToolChecksResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RecordLibraryToolChecks not implemented")
+}
+func (UnimplementedLibraryServiceServer) CheckLibraryWorkflow(context.Context, *CheckLibraryWorkflowRequest) (*CheckLibraryWorkflowResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckLibraryWorkflow not implemented")
 }
 func (UnimplementedLibraryServiceServer) mustEmbedUnimplementedLibraryServiceServer() {}
 func (UnimplementedLibraryServiceServer) testEmbeddedByValue()                        {}
@@ -474,6 +500,24 @@ func _LibraryService_RecordLibraryToolChecks_Handler(srv interface{}, ctx contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LibraryService_CheckLibraryWorkflow_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckLibraryWorkflowRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LibraryServiceServer).CheckLibraryWorkflow(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LibraryService_CheckLibraryWorkflow_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LibraryServiceServer).CheckLibraryWorkflow(ctx, req.(*CheckLibraryWorkflowRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LibraryService_ServiceDesc is the grpc.ServiceDesc for LibraryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -524,6 +568,10 @@ var LibraryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RecordLibraryToolChecks",
 			Handler:    _LibraryService_RecordLibraryToolChecks_Handler,
+		},
+		{
+			MethodName: "CheckLibraryWorkflow",
+			Handler:    _LibraryService_CheckLibraryWorkflow_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

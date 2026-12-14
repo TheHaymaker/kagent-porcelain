@@ -23,12 +23,15 @@ import {
   LibraryToolCheckSchema,
   LibraryVersionSchema,
   LibraryVersionStatus,
+  WorkflowIssueSeverity,
   type LibraryConnectorSecret,
   type LibraryEntry,
   type LibraryInstall,
   type LibraryVersion,
 } from "@/gen/workbench/v1/library_pb";
 import { canTransition, SEMVER } from "@/library/logic";
+import { DEFAULT_DATA_SERVER, graphOf, graphProblems, nodeName, reachable, stepBot, type GraphIssue, type WorkflowGraph } from "@/library/workflow";
+import { BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { crewState, isPlatform, LEO, myCrewIds, PRIYA } from "./crews";
 import { crewSecretsOf } from "./secrets";
 import { makeApproval, ME, now, type World } from "./world";
@@ -404,6 +407,100 @@ function findVersion(world: World, versionId: string): { entry: LibraryEntry; ve
   throw new ConnectError("version not found", Code.NotFound);
 }
 
+/** The linear form read as a chain, as the server's WorkflowManifest.Graph does. */
+function linearChain(m: JsonObject): WorkflowGraph {
+  const trigger = obj(m.trigger);
+  const source = str(trigger.source);
+  const g: WorkflowGraph = { nodes: [{ id: "trigger", kind: "source", label: source, trigger: { source } }], edges: [] };
+  let prev = "trigger";
+  arr(m.steps).forEach((raw, i) => {
+    const step = obj(raw);
+    const id = `step-${i + 1}`;
+    g.nodes.push({ id, kind: "bot", label: str(step.name), bot: str(m.bot), instruction: str(step.instruction) });
+    g.edges.push({ from: prev, to: id });
+    prev = id;
+  });
+  const target = str(obj(m.writeBack).target);
+  if (target && target !== "none") {
+    g.nodes.push({ id: "write-back", kind: "output", label: target.replaceAll("_", " "), target });
+    g.edges.push({ from: prev, to: "write-back" });
+  }
+  return g;
+}
+
+const RANK: Record<string, number> = { suggest: 1, draft: 2, ready: 3 };
+const STATUS_WORDS: Record<number, string> = { [BotStatus.DRAFT]: "draft", [BotStatus.PAUSED]: "paused", [BotStatus.RETIRED]: "retired" };
+
+/** A graph against the crew's bots, grants and autonomy ceiling, as the server's crewProblems. */
+function crewProblems(world: World, crewId: string, g: WorkflowGraph): GraphIssue[] {
+  const out: GraphIssue[] = [];
+  const bots = new Map(world.ops.bots.filter((b) => b.crewId === crewId && b.status !== BotStatus.RETIRED).map((b) => [b.name, b]));
+  const grants = world.ops.crewGrants(crewId);
+  const ceiling = world.ops.crewCeiling(crewId) || "draft";
+  for (const n of g.nodes) {
+    const name = nodeName(n);
+    if (n.kind === "bot" && n.bot) {
+      const b = bots.get(n.bot);
+      if (!b) {
+        out.push({ severity: "error", code: "bot_missing", nodeId: n.id, message: `${name}: the crew has no bot called "${n.bot}". Add it to the crew, or choose another bot` });
+        continue;
+      }
+      const shown = b.spec?.displayName || b.name;
+      if (b.status !== BotStatus.ACTIVE) {
+        out.push({ severity: "error", code: "bot_inactive", nodeId: n.id, message: `${name}: ${shown} is ${STATUS_WORDS[b.status] ?? "not active"}, so it would not take the work. Start it on its page first` });
+      }
+      const own = b.spec?.autonomy || "suggest";
+      const want = n.autonomy || own;
+      if (!RANK[want]) continue;
+      if (RANK[want]! > RANK[ceiling]!) {
+        out.push({ severity: "error", code: "autonomy", nodeId: n.id, message: `${name}: ${want} is above the crew's ceiling, ${ceiling}. A crew maintainer raises the ceiling first` });
+      } else if (RANK[want]! > RANK[own]!) {
+        out.push({ severity: "error", code: "autonomy", nodeId: n.id, message: `${name}: ${shown} is set to ${own}, and a workflow step cannot raise that to ${want}. Change the bot on its page first` });
+      }
+    }
+    if (n.kind === "connector_tool" || n.kind === "data_query") {
+      const server = n.server || (n.kind === "data_query" ? DEFAULT_DATA_SERVER : "");
+      const tool = n.tool ?? "";
+      if (!server || (n.kind === "connector_tool" && !tool)) continue;
+      if (!grants.some((gr) => gr.server === server && (gr.tool === "*" || !tool || gr.tool === tool))) {
+        out.push({ severity: "error", code: "tool_not_granted", nodeId: n.id, message: `${name}: the crew has not been granted ${tool ? `${tool} on ${server}` : server}. A platform engineer grants it on the crew's page` });
+        continue;
+      }
+      const user = stepBot(g, n.id);
+      if (!user) {
+        out.push({ severity: "error", code: "no_bot", nodeId: n.id, message: `${name}: no bot comes after or before it to carry it out. Join it to the bot that uses it` });
+        continue;
+      }
+      const b = bots.get(user.bot ?? "");
+      if (b && !(b.spec?.toolGrants ?? []).some((gr) => gr.server === server && (!tool || gr.tools.length === 0 || gr.tools.includes(tool)))) {
+        out.push({ severity: "warning", code: "bot_grant", nodeId: n.id, message: `${name}: ${b.spec?.displayName || b.name} does not use ${server} yet. Publishing the workflow asks for it to be granted` });
+      }
+    }
+  }
+  return out;
+}
+
+/** Each bot step's average run cost and how often a retry edge may repeat it. */
+function estimateSteps(world: World, crewId: string, g: WorkflowGraph): { nodeId: string; bot: string; averageMicros: number; runs: number; attempts: number }[] {
+  const next = new Map<string, string[]>();
+  for (const e of g.edges) if (!e.retry) next.set(e.from, [...(next.get(e.from) ?? []), e.to]);
+  const attempts = new Map<string, number>();
+  for (const e of g.edges) {
+    if (!e.retry || e.retry < 0) continue;
+    const after = reachable(e.to, next);
+    for (const n of g.nodes) if (after.has(n.id) && reachable(n.id, next).has(e.from)) attempts.set(n.id, (attempts.get(n.id) ?? 0) + e.retry);
+  }
+  const out = [];
+  for (const n of g.nodes) {
+    const b = n.kind === "bot" ? world.ops.bots.find((x) => x.crewId === crewId && x.name === n.bot) : undefined;
+    if (!b) continue;
+    const runs = world.ops.runs.filter((r) => r.botId === b.id && r.finishedAt);
+    const total = runs.reduce((sum, r) => sum + Number(r.costCents) * 10_000, 0);
+    out.push({ nodeId: n.id, bot: b.name, averageMicros: runs.length ? Math.round(total / runs.length) : 0, runs: runs.length, attempts: 1 + (attempts.get(n.id) ?? 0) });
+  }
+  return out;
+}
+
 function invalid(message: string): ConnectError {
   return new ConnectError(`invalid: ${message}`, Code.InvalidArgument);
 }
@@ -414,7 +511,7 @@ const ALLOWED_KEYS: Record<LibraryEntryKind, string[]> = {
   [LibraryEntryKind.AGENT]: ["description", "templateRef", "modelConfigRef", "harnessRef", "systemPrompt", "tools", "egressPolicyRefs", "skills"],
   [LibraryEntryKind.SKILL]: ["description"],
   [LibraryEntryKind.MCP_SERVER]: ["description", "url", "protocol", "actorJwtAudiences", "egress", "tools"],
-  [LibraryEntryKind.WORKFLOW]: ["description", "bot", "agent", "trigger", "steps", "verification", "writeBack", "heartbeat", "routing"],
+  [LibraryEntryKind.WORKFLOW]: ["description", "bot", "agent", "trigger", "steps", "verification", "writeBack", "heartbeat", "routing", "nodes", "edges"],
   [LibraryEntryKind.APP_VIEW]: ["title", "description", "dataSources", "requiredRoles", "renderer"],
   [LibraryEntryKind.BOT]: ["apiVersion", "kind", "metadata", "spec"],
 };
@@ -469,6 +566,12 @@ export function validateManifest(kind: LibraryEntryKind, name: string, m: JsonOb
     }
     case LibraryEntryKind.WORKFLOW: {
       if (!str(m.description).trim()) throw invalid("workflow: description is required");
+      if (arr(m.nodes).length > 0 || arr(m.edges).length > 0) {
+        // The graph form (P6.1): nodes and edges and nothing else.
+        const problem = graphProblems(graphOf(m))[0];
+        if (problem) throw invalid(`workflow: ${problem.message}`);
+        return;
+      }
       if (!DNS.test(str(m.bot))) throw invalid("workflow: bot must be a lowercase name");
       if (!str(m.agent).includes("/")) throw invalid("workflow: agent must be namespace/name");
       const source = str(obj(m.trigger).source);
@@ -576,6 +679,43 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
       ].sort((a, b) => a.tool.localeCompare(b.tool));
       world.recordAudit("library.tools_checked", `Tested ${request.checks.length} tool(s) of ${entry.name} ${version.semver}`);
       return { checks: version.toolChecks };
+    },
+    async checkLibraryWorkflow(request) {
+      if (!request.crewId) throw invalid("name the crew the workflow is for");
+      if (!isPlatform(world) && !myCrewIds(world).includes(request.crewId)) throw new ConnectError("crew not found", Code.NotFound);
+      const m = request.manifest ?? {};
+      const linear = arr(m.nodes).length === 0 && arr(m.edges).length === 0;
+      const graph = linear ? linearChain(m) : graphOf(m);
+      const issues: GraphIssue[] = [];
+      if (!str(m.description).trim()) issues.push({ severity: "error", code: "bad_node", message: "say what the workflow does: description is required" });
+      if (!linear) issues.push(...graphProblems(graph), ...crewProblems(world, request.crewId, graph));
+      const steps = linear ? [] : estimateSteps(world, request.crewId, graph);
+      for (const st of steps) {
+        if (st.runs === 0) {
+          const n = graph.nodes.find((x) => x.id === st.nodeId)!;
+          issues.push({ severity: "warning", code: "no_history", nodeId: n.id, message: `${nodeName(n)}: ${st.bot} has finished no runs in the last 30 days, so the estimate leaves this step out` });
+        }
+      }
+      const known = steps.filter((st) => st.runs > 0);
+      return {
+        valid: !issues.some((i) => i.severity === "error"),
+        linear,
+        issues: issues.map((i) => ({
+          severity: i.severity === "error" ? WorkflowIssueSeverity.ERROR : WorkflowIssueSeverity.WARNING,
+          code: i.code,
+          nodeId: i.nodeId ?? "",
+          edgeFrom: i.from ?? "",
+          edgeTo: i.to ?? "",
+          message: i.message,
+        })),
+        estimate: {
+          typicalMicros: BigInt(known.reduce((sum, st) => sum + st.averageMicros, 0)),
+          maxMicros: BigInt(known.reduce((sum, st) => sum + st.averageMicros * st.attempts, 0)),
+          complete: known.length === steps.length,
+          steps: steps.map((st) => ({ ...st, averageMicros: BigInt(st.averageMicros) })),
+        },
+        graph: JSON.parse(JSON.stringify(graph)) as JsonObject,
+      };
     },
     async listLibraryEntries(request) {
       const q = request.query.trim().toLowerCase();

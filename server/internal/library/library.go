@@ -95,7 +95,11 @@ type Service struct {
 	// Published are told about each version once it is published, after
 	// it is recorded (the bot library follows new versions with them).
 	Published []func(ctx context.Context, e store.LibraryEntry, v store.LibraryVersion)
-	Log       *slog.Logger
+	// ForbiddenTool reports whether no bot may hold a tool (bot.Forbidden).
+	// A workflow that calls one is refused. Nil forbids nothing.
+	ForbiddenTool func(tool string) bool
+	Log           *slog.Logger
+	now           func() time.Time
 }
 
 func (s *Service) log() *slog.Logger {
@@ -713,6 +717,17 @@ func (s *Service) Install(ctx context.Context, c identity.Caller, in InstallInpu
 	crew, err := s.Crews.Crew(ctx, in.CrewID)
 	if err != nil {
 		return store.LibraryInstall{}, err
+	}
+	if Kind(e.Kind) == KindWorkflow {
+		// A graph workflow names the crew's own bots and tools, so it is
+		// checked against this crew before anything is opened.
+		check, err := s.checkWorkflow(ctx, crew.ID, v.Manifest)
+		if err != nil {
+			return store.LibraryInstall{}, err
+		}
+		if !check.Valid() {
+			return store.LibraryInstall{}, fmt.Errorf("%w: this workflow cannot run in crew %s: %s", ErrNotAllowed, crew.ID, check.FirstError())
+		}
 	}
 	files, err := Render(e, v, crew, in.Target)
 	if err != nil {
