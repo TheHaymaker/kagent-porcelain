@@ -46,9 +46,13 @@ Otherwise pick the obvious one and say which in the caption
 
 ## 5. Show it
 
-- **Chart** for how a number changes across labels (`line` over time,
-  `bar` per group); **Table** for a short list to read. Both when the
-  person needs the exact figures behind a trend.
+- **ReportCard** for how a number changes across labels (`line` over
+  time, `bar` per group): a chart with `source` set to the `dataset.table`
+  you read and `question` to what was asked. It offers the person Send
+  every Monday and Make it a dashboard itself. **Table** for a short list
+  to read. Both when the person needs the exact figures behind a trend.
+  If your tools do not include `report_schedule`, use a plain **Chart**
+  instead: you could not act on the card's buttons.
 - One unit per chart. Use `format` (`number`, `cents`, `percent`) rather
   than putting units in labels.
 - Under the card, a `Text` with `variant: "caption"` saying where the
