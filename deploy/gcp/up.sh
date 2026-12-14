@@ -1107,6 +1107,11 @@ $( [[ -n $EXPOSED ]] && printf '    publicUrl: https://%s\n' "$EXPOSE_HOST" )
     run: true
     heartbeatTick: 30s
     trackInterval: 1m
+  # Verifier evidence (P2.9): the bucket browser-mcp keeps checks'
+  # screenshots in, which up.sh builder (apply_verifier) creates. Until it
+  # exists, GetEvidence answers that the screenshot was not stored.
+  work:
+    evidenceBucket: ${PROJECT_ID}-workbench-evidence
 W
     if [[ -n $HAVE_GITOPS ]]; then
       cat <<W
@@ -2491,6 +2496,22 @@ phase_builder() {
 apply_verifier() {
   kubectl -n "$NAMESPACE" get remotemcpserver browser-mcp >/dev/null 2>&1 ||
     die "RemoteMCPServer browser-mcp is missing: run up.sh tools first (the Verifier opens test versions in it)"
+  # Evidence (P2.9): browser-mcp, as wb-verifier, keeps every screenshot
+  # create-only as screenshots/<sha256>.png; the server reads the ones a
+  # check cites, for the goal's people. Kept 90 days.
+  local evidence="$PROJECT_ID-workbench-evidence"
+  say "Evidence bucket gs://$evidence"
+  gcloud storage buckets describe "gs://$evidence" >/dev/null 2>&1 ||
+    gcloud storage buckets create "gs://$evidence" --project "$PROJECT_ID" --location "$REGION" \
+      --uniform-bucket-level-access --public-access-prevention >/dev/null
+  echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":90}}]}' > "$STATE/evidence-lifecycle.json"
+  gcloud storage buckets update "gs://$evidence" --lifecycle-file "$STATE/evidence-lifecycle.json" >/dev/null
+  rm -f "$STATE/evidence-lifecycle.json"
+  retry gcloud storage buckets add-iam-policy-binding "gs://$evidence" --member "serviceAccount:$VERIFIER_GSA" \
+    --role roles/storage.objectCreator >/dev/null
+  retry gcloud storage buckets add-iam-policy-binding "gs://$evidence" --member "serviceAccount:$SERVER_GSA" \
+    --role roles/storage.objectViewer >/dev/null
+  echo "  written by $VERIFIER_GSA (create only), read by $SERVER_GSA; set work.evidenceBucket: $evidence"
   say "Verifier agent (Gemini, through the gateway)"
   NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
     < "$ROOT/deploy/agents/verifier-gemini.yaml.tmpl" | kubectl apply -f -

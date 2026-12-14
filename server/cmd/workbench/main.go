@@ -43,9 +43,11 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/autocreate"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/botlib"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
@@ -263,6 +265,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	server := &api.Server{Store: db, Authz: authorizer, Approvals: approvals, Registry: reg, Meter: meter, Components: validator,
 		Links: authn, Kagent: kc, Audit: recorder, Policy: pol, Crews: crews, WorkCrews: crews, Work: conductor, Lessons: lessons, Bots: bots}
+	if b := cfg.Work.EvidenceBucket; b != "" {
+		server.Evidence = &evidence.GCS{Bucket: b, HTTP: googleClient()}
+	}
 	if gateway != nil {
 		// The bot form offers the models the gateway serves.
 		server.Models = gateway
@@ -321,6 +326,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		})
 	}
 	server.Integrations = integrations
+	if integrations != nil {
+		// Crew secrets (P4.4) are sealed with the integrations' credential
+		// key, each under its own prefixed ID.
+		server.Secrets = integrations.Sealer
+	}
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder}
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
@@ -331,6 +341,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.Library, tools.Library = lib, lib
 		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
 		consolidator.Library = library.LessonSkills{Library: lib}
+		// The bot library (P1.26): crews share bots through the Library,
+		// and a newly published version reaches the bots that follow it.
+		server.BotLibrary = &botlib.Service{Store: db, Bots: bots, Library: lib, Crews: crews, Audit: recorder,
+			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
+		lib.Published = append(lib.Published, server.BotLibrary.Follow)
 	}
 
 	var hookExtras []route
@@ -407,6 +422,14 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		// the issue (ADR 0020 section 8).
 		tools.Ingest = ingestion.consumer
 		ingestion.consumer.WriteBack = tools.WriteBack
+	}
+	// The Review panel (P1.19): a crew member asks on a merge request, its
+	// two reviewers (different model families) review it as tasks of one
+	// goal, and Workbench posts one comment with what they found. A third
+	// family's checker joins once one is enabled.
+	conductor.Panel = &ledger.Panel{DefaultModel: cfg.Crews.LiteLLM.AgentModel, Post: panelPoster(db, tools.WriteBack)}
+	if ingestion != nil {
+		ingestion.consumer.Panel, ingestion.consumer.Members = conductor, crews
 	}
 
 	opts := app.Options{
@@ -631,7 +654,7 @@ func newLibrary(cfg *config.Config, pol policy.Policy, db *store.Store, approval
 		IsPlatform:     func(groups []string) bool { return authorizer.Has(groups, authz.PlatformEngineer) },
 		Crews:          library.DirectoryCrews{Records: crews, PathTemplate: lc.GitOps.PathTemplate},
 		PlatformGroups: cfg.Authorization.PlatformGroups, ReviewerGroups: reviewers,
-		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}},
+		Rules: library.ManifestRules{Components: validator.Components(), ForbiddenOrigins: []string{cfg.PublicURL}, Bot: bot.LibraryManifest},
 		Log:   log}
 	if lc.InMemory {
 		log.Warn("library is in memory: versions are not pushed and installs open no merge requests")

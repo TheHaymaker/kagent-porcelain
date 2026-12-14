@@ -350,6 +350,9 @@ spec:
             - {name: BROWSER_NO_SANDBOX, value: "true"}
             - {name: BROWSER_MAX_SESSIONS, value: "2"}
             - {name: BROWSER_IDLE_TIMEOUT, value: "10m"}
+            # Every screenshot is kept as evidence (P2.9); up.sh verifier
+            # creates the bucket. Until it exists screenshots say not_stored.
+            - {name: BROWSER_EVIDENCE_BUCKET, value: "${PROJECT_ID}-workbench-evidence"}
           readinessProbe:
             httpGet: {path: /healthz, port: http}
           resources:

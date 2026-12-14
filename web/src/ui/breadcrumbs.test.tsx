@@ -48,6 +48,6 @@ describe("Library trail", () => {
     expect(trail().getByText("jira-mcp")).toHaveAttribute("aria-current", "page");
     // The section link opens the Library on that kind.
     renderMockPage(<LibraryPage />, section.getAttribute("href")!, "/library");
-    expect(await screen.findByRole("combobox", { name: "Kind" })).toHaveDisplayValue("MCP server");
+    expect(await screen.findByRole("tab", { name: "Connectors" })).toHaveAttribute("aria-selected", "true");
   });
 });

@@ -103,7 +103,7 @@ func TestBuiltInRulesNameDecisions(t *testing.T) {
 		}
 		names[b.Name] = true
 	}
-	for _, rule := range []string{RuleClosedMergeRequest, RuleBadBotBranch, RuleThread, RuleBotBranch, RuleNoNewCommits} {
+	for _, rule := range []string{RulePanel, RuleClosedMergeRequest, RuleBadBotBranch, RuleThread, RuleBotBranch, RuleNoNewCommits} {
 		if !names[rule] {
 			t.Errorf("built-in rule %s is not shown", rule)
 		}

@@ -405,7 +405,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .app-tile:hover { border-color: var(--border-strong); box-shadow: var(--shadow); }
 .app-tile-head { display: flex; align-items: flex-start; gap: var(--space-3); }
 .app-tile-title { flex: 1; min-width: 0; display: grid; }
-.app-tile-title h2 { font-size: var(--text-md); }
+.app-tile-title h2, .app-tile-title h3 { font-size: var(--text-md); }
 .stretched { color: var(--text); text-decoration: none; }
 .stretched::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .stretched:hover { color: var(--accent-text); }
@@ -734,6 +734,9 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .board-empty { padding: var(--space-2) 0; }
 .board-tasks { list-style: none; display: grid; gap: var(--space-2); }
 .board-compact .board-columns { grid-auto-columns: minmax(240px, 1fr); }
+/* One lane per deliverable (P2.3): a heading over that deliverable's columns. */
+.board-lane { display: grid; gap: var(--space-2); min-width: 0; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.board-lane-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); font-size: var(--text-md); }
 .task-card { display: grid; gap: 6px; padding: var(--space-3); border-left: 3px solid var(--border-strong); }
 .task-card.task-running, .task-card.task-ready { border-left-color: var(--info); }
 .task-card.task-awaiting_verification { border-left-color: var(--warning); }
@@ -1124,6 +1127,12 @@ a.tag-chip:hover { color: var(--accent-text); }
 .inbox-mr { margin: 2px 0 0; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
 dd .inbox-mr { margin: 0; }
 
+/* A crew's secrets and the form that stores one (P4.4). */
+.secret-form { display: grid; gap: var(--space-4); }
+.secret-hidden { display: inline-flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--text-sm); white-space: nowrap; }
+.secrets-table tbody th { font-weight: 600; overflow-wrap: anywhere; }
+.secrets-table .row-actions { justify-content: flex-end; }
+
 /* Routing on an integration's page (P5.5). */
 .routing-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-6); margin-bottom: var(--space-6); }
 .routing-settings h3, .routing-rules h3, .routing-cli h3 { margin: 0 0 var(--space-2); }
@@ -1187,3 +1196,36 @@ dd .inbox-mr { margin: 0; }
 .factory-bot p { margin: 6px 0 0; }
 .factory-labels { margin-top: var(--space-3); max-width: 520px; }
 .factory-ready { margin: var(--space-3) 0 0; }
+
+/* Connector listings in the Library (P4.7). */
+.scope-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip.is-on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.connector-panel { display: grid; gap: var(--space-6); }
+.who-may-use { display: grid; gap: var(--space-2); border: 0; padding: 0; margin: 0; min-width: 0; }
+.who-may-use:disabled .choice { cursor: default; }
+.who-choice { align-items: flex-start; }
+.who-choice input { margin-top: 3px; }
+.who-choice > span { display: grid; gap: 2px; }
+.who-label { font-weight: 600; }
+.who-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.tool-checks th[scope="row"] { font-weight: 400; }
+.tool-checks th[scope="row"] code { font-weight: 600; margin-right: var(--space-2); }
+.tool-checks .tool-desc { display: block; margin-top: 2px; }
+.tool-checks .tool-result { overflow-wrap: anywhere; }
+.connector-secret { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.connector-secret.is-refused, .connector-secret.is-missing { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); }
+.connector-secret-main { display: grid; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.connector-secret-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.connector-secret-warning { color: var(--text); background: var(--warning-soft); border-radius: var(--radius-sm); padding: 6px 10px; }
+.secret-note { display: inline-flex; align-items: center; gap: 6px; }
+.made-connectors { margin-top: var(--space-6); }
+.connector-panel .table-scroll { overflow-x: auto; }
+
+/* The Review panel's posted comment, as it reads on the merge request (P1.19). */
+.panel-comment {
+  white-space: pre-wrap;
+  font-size: 0.85rem;
+  max-height: 24rem;
+  overflow: auto;
+  margin: 0.5rem 0 0;
+}

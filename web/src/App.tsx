@@ -18,6 +18,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { CrewsPage } from "./pages/crews/CrewsPage";
 import { CrewDetailPage } from "./pages/crews/CrewDetailPage";
+import { CrewSecretsPage } from "./pages/crews/CrewSecretsPage";
 import { FactorySetupPage } from "./pages/crews/FactorySetupPage";
 import { LessonsPage } from "./pages/LessonsPage";
 import { LibraryPage } from "./pages/library/LibraryPage";
@@ -57,6 +58,7 @@ function Protected() {
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/crews" element={<CrewsPage />} />
         <Route path="/crews/:crewId" element={<CrewDetailPage />} />
+        <Route path="/crews/:crewId/secrets" element={<CrewSecretsPage />} />
         <Route path="/crews/:crewId/factory" element={<FactorySetupPage />} />
         <Route path="/lessons" element={<LessonsPage />} />
         <Route path="/library" element={<LibraryPage />} />

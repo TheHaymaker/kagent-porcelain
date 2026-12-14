@@ -197,6 +197,24 @@ func TestCreatedCrewBudget(t *testing.T) {
 	}
 }
 
+func TestEvidenceBucket(t *testing.T) {
+	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	for bucket, ok := range map[string]bool{"proj-workbench-evidence": true, "gs://x": false, "UPPER": false, "a": false, "x/y": false} {
+		_ = os.WriteFile(p, []byte(strings.Replace(string(b), "\nwork:\n", "\nwork:\n  evidenceBucket: \""+bucket+"\"\n", 1)), 0o600)
+		c, err := Load(p)
+		if ok && (err != nil || c.Work.EvidenceBucket != bucket) {
+			t.Fatalf("%s refused: %v", bucket, err)
+		}
+		if !ok && (err == nil || !strings.Contains(err.Error(), "work.evidenceBucket")) {
+			t.Fatalf("%s accepted: %v", bucket, err)
+		}
+	}
+}
+
 // The organisation's model list needs the model a bot without one runs on.
 func TestCrewsModelList(t *testing.T) {
 	b, err := os.ReadFile("../../../deploy/workbench.example.yaml")

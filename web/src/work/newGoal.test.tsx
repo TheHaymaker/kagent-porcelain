@@ -33,7 +33,7 @@ const BOTS = [
   create(BotSchema, { id: "b2", name: "draft-bot", crewId: "c1", status: BotStatus.DRAFT }),
   create(BotSchema, { id: "b3", name: "pay-bot", crewId: "c2", status: BotStatus.ACTIVE }),
 ];
-const draft = (over: Partial<NewGoal> = {}): NewGoal => ({ title: "Fix flaky tests", description: "The login test fails one run in five.", goalFor: "", plan: "builder", bot: "", autoStart: false, ...over });
+const draft = (over: Partial<NewGoal> = {}): NewGoal => ({ title: "Fix flaky tests", description: "The login test fails one run in five.", goalFor: "", crewId: "", plan: "builder", bot: "", autoStart: false, ...over });
 
 describe("new goal logic", () => {
   it("offers the person's own apps and crews, and any crew to a platform engineer", () => {
@@ -57,7 +57,7 @@ describe("new goal logic", () => {
 
   it("builds the request for each way of starting", () => {
     expect(goalRequest(draft({ title: "  Fix flaky tests ", goalFor: "app:a1" }))).toMatchObject({ title: "Fix flaky tests", appId: "a1", crewId: "", builderPhases: true, autoStart: false, tasks: [] });
-    expect(goalRequest(draft({ goalFor: "crew:c1", plan: "bot", bot: "fix-bot", autoStart: true }))).toMatchObject({
+    expect(goalRequest(draft({ goalFor: "crew:c1", crewId: "c1", plan: "bot", bot: "fix-bot", autoStart: true }))).toMatchObject({
       appId: "",
       crewId: "c1",
       builderPhases: false,
@@ -70,8 +70,8 @@ describe("new goal logic", () => {
   it("says what is missing", () => {
     expect(goalProblem(draft({ title: " " }))).toMatch(/title/);
     expect(goalProblem(draft({ plan: "bot" }))).toMatch(/crew/);
-    expect(goalProblem(draft({ plan: "bot", goalFor: "crew:c1" }))).toMatch(/bot/);
-    expect(goalProblem(draft({ plan: "bot", goalFor: "crew:c1", bot: "fix-bot" }))).toBeUndefined();
+    expect(goalProblem(draft({ plan: "bot", goalFor: "crew:c1", crewId: "c1" }))).toMatch(/bot/);
+    expect(goalProblem(draft({ plan: "bot", goalFor: "crew:c1", crewId: "c1", bot: "fix-bot" }))).toBeUndefined();
     expect(goalProblem(draft())).toBeUndefined();
   });
 });

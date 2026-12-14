@@ -10,6 +10,8 @@ import (
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/approval"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -17,7 +19,7 @@ import (
 var libraryKinds = map[wb.LibraryEntryKind]library.Kind{
 	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_AGENT: library.KindAgent, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_SKILL: library.KindSkill,
 	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_MCP_SERVER: library.KindMCPServer, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_WORKFLOW: library.KindWorkflow,
-	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_APP_VIEW: library.KindAppView,
+	wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_APP_VIEW: library.KindAppView, wb.LibraryEntryKind_LIBRARY_ENTRY_KIND_BOT: library.KindBot,
 }
 
 var libraryScopes = map[wb.LibraryScope]library.Scope{
@@ -91,6 +93,35 @@ func (p people) libraryVersion(v store.LibraryVersion, withFiles bool) *wb.Libra
 	return out
 }
 
+var toolCheckOutcomes = map[wb.LibraryToolCheckOutcome]string{
+	wb.LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_PASSED:          store.ToolCheckPassed,
+	wb.LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_FAILED:          store.ToolCheckFailed,
+	wb.LibraryToolCheckOutcome_LIBRARY_TOOL_CHECK_OUTCOME_SECRET_REJECTED: store.ToolCheckSecretRejected,
+}
+
+var toolCheckOutcomesToProto = reverse(toolCheckOutcomes)
+
+func (p people) toolChecks(checks []store.LibraryToolCheck) []*wb.LibraryToolCheck {
+	out := make([]*wb.LibraryToolCheck, 0, len(checks))
+	for _, c := range checks {
+		out = append(out, &wb.LibraryToolCheck{Tool: c.Tool, Outcome: toolCheckOutcomesToProto[c.Outcome], Summary: c.Summary,
+			LatencyMs: int32(c.LatencyMS), CheckedBy: p.person(c.CheckedBy), CheckedAt: tsp(c.CheckedAt)})
+	}
+	return out
+}
+
+func (p people) connectorSecrets(secrets []library.ConnectorSecret) []*wb.LibraryConnectorSecret {
+	out := make([]*wb.LibraryConnectorSecret, 0, len(secrets))
+	for _, cs := range secrets {
+		m := &wb.LibraryConnectorSecret{Name: cs.Name, Origin: cs.Origin, CrewId: cs.CrewID, Stored: cs.Stored, NeedsReconnect: cs.NeedsReconnect}
+		if cs.Stored {
+			m.SetAt, m.SetBy = tsp(cs.SetAt), p.person(cs.SetBy)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
 func libraryPeople(entries []library.Entry) []string {
 	var ids []string
 	add := func(v store.LibraryVersion) { ids = append(ids, v.AuthorID, v.SubmittedByID, v.PublishedByID) }
@@ -101,6 +132,16 @@ func libraryPeople(entries []library.Entry) []string {
 		}
 		if e.Latest != nil {
 			add(*e.Latest)
+		}
+		for _, checks := range e.Checks {
+			for _, c := range checks {
+				ids = append(ids, c.CheckedBy)
+			}
+		}
+		for _, secrets := range e.Secrets {
+			for _, cs := range secrets {
+				ids = append(ids, cs.SetBy)
+			}
 		}
 	}
 	return ids
@@ -116,8 +157,20 @@ func (p people) libraryEntry(e library.Entry, full bool) *wb.LibraryEntry {
 		out.LatestPublished = p.libraryVersion(*e.Latest, false)
 	}
 	for _, v := range e.Versions {
-		out.Versions = append(out.Versions, p.libraryVersion(v, full))
+		pv := p.libraryVersion(v, full)
+		if full {
+			pv.ToolChecks, pv.Secrets = p.toolChecks(e.Checks[v.ID]), p.connectorSecrets(e.Secrets[v.ID])
+		}
+		out.Versions = append(out.Versions, pv)
 	}
+	return out
+}
+
+// entryFor adds what depends on the caller: whether they may edit the
+// entry, and whether its scope can still change.
+func (s *Server) entryFor(c identity.Caller, e library.Entry, out *wb.LibraryEntry, full bool) *wb.LibraryEntry {
+	out.CallerMayEdit = c.ID == e.OwnerID || s.has(c, authz.PlatformEngineer)
+	out.ScopeMayChange = full && library.ScopeMayChange(e.Versions)
 	return out
 }
 
@@ -142,7 +195,8 @@ func (s *Server) CreateLibraryEntry(ctx context.Context, req *wb.CreateLibraryEn
 	if err != nil {
 		return nil, libStatus(err)
 	}
-	return &wb.CreateLibraryEntryResponse{Entry: s.people(ctx, e.OwnerID).libraryEntry(library.Entry{LibraryEntry: e}, false)}, nil
+	created := library.Entry{LibraryEntry: e}
+	return &wb.CreateLibraryEntryResponse{Entry: s.entryFor(c, created, s.people(ctx, e.OwnerID).libraryEntry(created, false), true)}, nil
 }
 
 // GetLibraryEntry implements LibraryService.
@@ -159,7 +213,7 @@ func (s *Server) GetLibraryEntry(ctx context.Context, req *wb.GetLibraryEntryReq
 	if err != nil {
 		return nil, libStatus(err)
 	}
-	return &wb.GetLibraryEntryResponse{Entry: s.people(ctx, libraryPeople([]library.Entry{e})...).libraryEntry(e, true)}, nil
+	return &wb.GetLibraryEntryResponse{Entry: s.entryFor(c, e, s.people(ctx, libraryPeople([]library.Entry{e})...).libraryEntry(e, true), true)}, nil
 }
 
 // ListLibraryEntries implements LibraryService.
@@ -181,7 +235,7 @@ func (s *Server) ListLibraryEntries(ctx context.Context, req *wb.ListLibraryEntr
 	p := s.people(ctx, libraryPeople(list)...)
 	out := &wb.ListLibraryEntriesResponse{Page: nextPage(pg, len(list))}
 	for _, e := range list {
-		out.Entries = append(out.Entries, p.libraryEntry(e, false))
+		out.Entries = append(out.Entries, s.entryFor(c, e, p.libraryEntry(e, false), false))
 	}
 	return out, nil
 }
@@ -306,4 +360,47 @@ func (s *Server) ListLibraryInstalls(ctx context.Context, req *wb.ListLibraryIns
 		out.Installs = append(out.Installs, p.libraryInstall(i))
 	}
 	return out, nil
+}
+
+// ChangeLibraryEntryScope implements LibraryService.
+func (s *Server) ChangeLibraryEntryScope(ctx context.Context, req *wb.ChangeLibraryEntryScopeRequest) (*wb.ChangeLibraryEntryScopeResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	e, err := lib.ChangeScope(ctx, c, req.GetId(), libraryScopes[req.GetScope()], req.GetScopeId())
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	return &wb.ChangeLibraryEntryScopeResponse{Entry: s.entryFor(c, e, s.people(ctx, libraryPeople([]library.Entry{e})...).libraryEntry(e, true), true)}, nil
+}
+
+// RecordLibraryToolChecks implements LibraryService.
+func (s *Server) RecordLibraryToolChecks(ctx context.Context, req *wb.RecordLibraryToolChecksRequest) (*wb.RecordLibraryToolChecksResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	lib, err := s.library()
+	if err != nil {
+		return nil, err
+	}
+	in := make([]library.ToolCheckInput, 0, len(req.GetChecks()))
+	for _, ch := range req.GetChecks() {
+		in = append(in, library.ToolCheckInput{Tool: ch.GetTool(), Outcome: toolCheckOutcomes[ch.GetOutcome()], Summary: ch.GetSummary(),
+			LatencyMS: int(ch.GetLatencyMs())})
+	}
+	checks, err := lib.RecordToolChecks(ctx, c, req.GetVersionId(), in)
+	if err != nil {
+		return nil, libStatus(err)
+	}
+	ids := make([]string, 0, len(checks))
+	for _, ch := range checks {
+		ids = append(ids, ch.CheckedBy)
+	}
+	return &wb.RecordLibraryToolChecksResponse{Checks: s.people(ctx, ids...).toolChecks(checks)}, nil
 }

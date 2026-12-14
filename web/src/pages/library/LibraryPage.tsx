@@ -6,7 +6,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useMyCrews } from "@/crews/labels";
 import { LibraryEntryKind, LibraryScope, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
-import { KIND_LABEL, LIB_SCOPE_LABEL, VERSION_STATUS_LABEL, VERSION_STATUS_TONE } from "@/library/logic";
+import { KIND_LABEL, KIND_SECTION, LIB_SCOPE_LABEL, VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
 import { personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -14,9 +14,17 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
+import { TabPanel, Tabs } from "@/ui/Tabs";
 
 const KINDS = [LibraryEntryKind.AGENT, LibraryEntryKind.SKILL, LibraryEntryKind.MCP_SERVER, LibraryEntryKind.WORKFLOW, LibraryEntryKind.APP_VIEW];
-const SCOPES = [LibraryScope.PERSONAL, LibraryScope.CREW, LibraryScope.ORGANISATION];
+// The sections, with the two people open most first (P4.7).
+const SECTIONS = [LibraryEntryKind.UNSPECIFIED, LibraryEntryKind.MCP_SERVER, LibraryEntryKind.SKILL, LibraryEntryKind.AGENT, LibraryEntryKind.WORKFLOW, LibraryEntryKind.APP_VIEW];
+const SCOPE_CHIPS: { scope: LibraryScope; label: string }[] = [
+  { scope: LibraryScope.UNSPECIFIED, label: "All" },
+  { scope: LibraryScope.PERSONAL, label: "Mine" },
+  { scope: LibraryScope.CREW, label: "My crews" },
+  { scope: LibraryScope.ORGANISATION, label: "Everyone" },
+];
 
 export function KindIcon({ kind, size = 18 }: { kind: LibraryEntryKind; size?: number }) {
   switch (kind) {
@@ -60,32 +68,20 @@ export function LibraryPage() {
           </Button>
         }
       />
+      <Tabs
+        label="Library sections"
+        idPrefix="library"
+        value={String(kind)}
+        onChange={(k) => setKind(Number(k) as LibraryEntryKind)}
+        items={SECTIONS.map((k) => ({ key: String(k), label: KIND_SECTION[k] }))}
+      />
       <div className="toolbar library-toolbar">
-        <div className="filters">
-          <Field label="Kind">
-            {(id) => (
-              <Select id={id} value={kind} onChange={(e) => setKind(Number(e.target.value) as LibraryEntryKind)}>
-                <option value={LibraryEntryKind.UNSPECIFIED}>Every kind</option>
-                {KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {KIND_LABEL[k]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Scope">
-            {(id) => (
-              <Select id={id} value={scope} onChange={(e) => setScope(Number(e.target.value) as LibraryScope)}>
-                <option value={LibraryScope.UNSPECIFIED}>Every scope</option>
-                {SCOPES.map((s) => (
-                  <option key={s} value={s}>
-                    {LIB_SCOPE_LABEL[s]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
+        <div className="scope-chips" role="group" aria-label="Who it's for">
+          {SCOPE_CHIPS.map((c) => (
+            <button key={c.scope} type="button" className={`chip ${scope === c.scope ? "is-on" : ""}`} aria-pressed={scope === c.scope} onClick={() => setScope(c.scope)}>
+              {c.label}
+            </button>
+          ))}
         </div>
         <div className="search">
           <Search size={16} aria-hidden />
@@ -95,27 +91,29 @@ export function LibraryPage() {
           <input id="library-search" className="input" type="search" placeholder="Search the Library" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
-      <States
-        rpc={entries}
-        loading={<Skeleton shape="cards" count={4} label="Loading the Library" />}
-        errorTitle="The Library didn't load"
-        isEmpty={(items) => items.length === 0}
-        empty={
-          <EmptyState icon={<BookOpen size={22} />} title={query ? "Nothing matches" : "Nothing here yet"}>
-            {query ? "Try a different search, or another kind or scope." : "Add an entry, or wait for lessons to be drafted into skills."}
-          </EmptyState>
-        }
-      >
-        {(items) => (
-          <ul className="card-grid">
-            {items.map((e) => (
-              <li key={e.id}>
-                <EntryTile entry={e} crewName={crewNames.get(e.scopeId)} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </States>
+      <TabPanel idPrefix="library" value={String(kind)}>
+        <States
+          rpc={entries}
+          loading={<Skeleton shape="cards" count={4} label="Loading the Library" />}
+          errorTitle="The Library didn't load"
+          isEmpty={(items) => items.length === 0}
+          empty={
+            <EmptyState icon={<BookOpen size={22} />} title={query ? "Nothing matches" : "Nothing here yet"}>
+              {query ? "Try a different search, or another kind or scope." : "Add an entry, or wait for lessons to be drafted into skills."}
+            </EmptyState>
+          }
+        >
+          {(items) => (
+            <ul className="card-grid">
+              {items.map((e) => (
+                <li key={e.id}>
+                  <EntryTile entry={e} crewName={crewNames.get(e.scopeId)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </States>
+      </TabPanel>
       <CreateEntryDialog open={createOpen} onClose={() => setCreateOpen(false)} crews={crews.data ?? []} />
     </div>
   );
@@ -143,8 +141,9 @@ function EntryTile({ entry, crewName }: { entry: LibraryEntry; crewName?: string
       {entry.description && <p className="app-tile-desc">{entry.description}</p>}
       <div className="lesson-badges">
         <Badge>
-          {LIB_SCOPE_LABEL[entry.scope]}
-          {entry.scope === LibraryScope.CREW && crewName ? ` · ${crewName}` : ""}
+          {entry.kind === LibraryEntryKind.MCP_SERVER
+            ? whoMayUse(entry.scope, crewName).label
+            : `${LIB_SCOPE_LABEL[entry.scope]}${entry.scope === LibraryScope.CREW && crewName ? ` · ${crewName}` : ""}`}
         </Badge>
         {latest ? (
           <Badge tone={VERSION_STATUS_TONE[latest.status]}>
@@ -173,6 +172,7 @@ function CreateEntryDialog({ open, onClose, crews }: { open: boolean; onClose: (
   const [error, setError] = useState<string>();
   const [scopeKey, scopeId] = target.split(":", 2) as [string, string];
   const scope = scopeKey === "crew" ? LibraryScope.CREW : scopeKey === "org" ? LibraryScope.ORGANISATION : LibraryScope.PERSONAL;
+  const connector = kind === LibraryEntryKind.MCP_SERVER;
 
   const create = async () => {
     setBusy(true);
@@ -221,16 +221,25 @@ function CreateEntryDialog({ open, onClose, crews }: { open: boolean; onClose: (
         {(id, hintId) => <TextInput id={id} aria-describedby={hintId} value={name} onChange={(e) => setName(e.target.value)} />}
       </Field>
       <Field label="What it does">{(id) => <TextArea id={id} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
-      <Field label="Who it's for" hint={scope === LibraryScope.ORGANISATION ? "Publishing to the whole organisation is reviewed by the platform team." : "Publishing is still reviewed."}>
+      <Field
+        label={connector ? "Who may use it" : "Who it's for"}
+        hint={
+          connector
+            ? `${whoMayUse(scope).detail} You can change this until a version is sent for review.`
+            : scope === LibraryScope.ORGANISATION
+              ? "Publishing to the whole organisation is reviewed by the platform team."
+              : "Publishing is still reviewed."
+        }
+      >
         {(id, hintId) => (
           <Select id={id} aria-describedby={hintId} value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="personal:">Just me</option>
+            <option value="personal:">{connector ? whoMayUse(LibraryScope.PERSONAL).label : "Just me"}</option>
             {crews.map((c) => (
               <option key={c.id} value={`crew:${c.id}`}>
-                Crew: {c.name}
+                {connector ? whoMayUse(LibraryScope.CREW, c.name).label : `Crew: ${c.name}`}
               </option>
             ))}
-            <option value="org:">The whole organisation</option>
+            <option value="org:">{connector ? whoMayUse(LibraryScope.ORGANISATION).label : "The whole organisation"}</option>
           </Select>
         )}
       </Field>

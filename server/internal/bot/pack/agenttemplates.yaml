@@ -88,16 +88,17 @@ metadata:
   labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: dependency-maintainer}
 spec:
   description: >-
-    The Maintainer from ADR 0006. Weekly, it updates dependencies of live apps
-    and templates, one merge request per app, with the checks run. The change
-    then goes through preview and approval like any other; it never merges or
-    deploys.
+    The Maintainer from ADR 0006. Weekly, it reports the outdated and
+    vulnerable dependencies of live apps and templates and the upgrades it
+    suggests. On makers' apps it is report-only (P1.22); a factory crew's own
+    maintainer drafts merge requests on the crew's linked repositories. It
+    never merges or deploys.
   modelConfig: {name: workbench-gemini}
   systemPromptFrom: {name: workbench-bot-prompts, key: dependency-maintainer.md}
   tools:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show] # lesson tools assumed (lessons)
+        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show, workbench_reply_to_work_item] # lesson tools assumed (lessons)
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools:
@@ -105,9 +106,6 @@ spec:
           - gitlab_list_files
           - gitlab_get_file
           - gitlab_list_branches
-          - gitlab_create_branch
-          - gitlab_commit_files
-          - gitlab_create_draft_merge_request
           - gitlab_list_merge_requests
     - mcp:
         server: {kind: RemoteMCPServer, name: build-mcp}
@@ -300,3 +298,47 @@ spec:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
         tools: [workbench_get_requester, workbench_show, work_report, memory_recall, lesson_propose, bot_request_change, bot_milestone]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: review-panel
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: review-panel}
+spec:
+  description: >-
+    One reviewer of the Review panel (P1.19), on Gemini 4 Neon (the record's spec.model). Reviews a merge
+    request when a crew member asks, independently of the other panel
+    reviewer, and reports its findings to Workbench. Reads only; never
+    comments, approves or merges.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: review-panel.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [work_report, memory_recall, bot_request_change]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_merge_request, gitlab_get_pipeline_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: review-panel-oss
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: review-panel-oss}
+spec:
+  description: >-
+    One reviewer of the Review panel (P1.19), on gpt-oss-120b (the record's spec.model). Reviews a merge
+    request when a crew member asks, independently of the other panel
+    reviewer, and reports its findings to Workbench. Reads only; never
+    comments, approves or merges.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: review-panel.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [work_report, memory_recall, bot_request_change]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_merge_request, gitlab_get_pipeline_status]

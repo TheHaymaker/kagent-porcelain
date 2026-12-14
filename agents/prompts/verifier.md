@@ -37,7 +37,10 @@ and say which one; do not guess a URL.
    - After an action, use `browser_wait_for` with the text you expect, then
      `browser_read_text` to confirm what is on the page.
    - Take a `browser_take_screenshot` after each step that shows a result,
-     and whenever something goes wrong. Keep each screenshot's `ref`.
+     and whenever something goes wrong. Keep each screenshot's `ref`: the
+     requester sees the screenshots your verdict cites on the board. If a
+     result says `not_stored`, that screenshot was not kept, so leave its
+     ref out and say in the step's `observed` what it showed.
    - If a result lists `blocked` requests, note them: the app tried to load
      something outside its own address (a font, a script, an API), which
      usually means a broken page for the requester too.

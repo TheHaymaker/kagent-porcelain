@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,6 +88,11 @@ type Config struct {
 		// SweepInterval is how often running tasks are read back from
 		// kagent, in case a push notification was lost (default 30s).
 		SweepInterval duration.Duration `json:"sweepInterval,omitempty"`
+		// EvidenceBucket is the Cloud Storage bucket browser-mcp keeps
+		// checks' screenshots in (P2.9); EvidenceService reads them from it
+		// with the server's credentials. Empty leaves GetEvidence
+		// Unavailable.
+		EvidenceBucket string `json:"evidenceBucket,omitempty"`
 	} `json:"work"`
 	// Ingest turns on work ingestion from GitLab, Jira, alerts and Teams
 	// (ADR 0009). Omitted, it is off.
@@ -455,6 +461,10 @@ func (c *Config) validateIntegrations(add func(string, ...any)) {
 }
 
 // Validate checks the configuration.
+// bucketName is a Cloud Storage bucket name without dots: lowercase
+// letters, digits, dashes and underscores, 3 to 63 long.
+var bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,61}[a-z0-9]$`)
+
 func (c *Config) Validate() error {
 	var errs []string
 	add := func(f string, a ...any) { errs = append(errs, fmt.Sprintf(f, a...)) }
@@ -543,6 +553,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Work.MaxAttempts < 0 {
 		add("work.maxAttempts must not be negative")
+	}
+	if b := c.Work.EvidenceBucket; b != "" && !bucketName.MatchString(b) {
+		add("work.evidenceBucket must be a Cloud Storage bucket name, not %q", b)
 	}
 	if c.Ingest != nil {
 		errs = append(errs, c.Ingest.Validate()...)
