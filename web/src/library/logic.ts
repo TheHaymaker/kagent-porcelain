@@ -118,11 +118,15 @@ export function versionActions(entry: LibraryEntry, version: LibraryVersion, v: 
     submit: (owner || author) && canTransition(version.status, LibraryVersionStatus.IN_REVIEW),
     deprecate: (owner || v.platform) && canTransition(version.status, LibraryVersionStatus.DEPRECATED),
     retire: (owner || v.platform) && canTransition(version.status, LibraryVersionStatus.RETIRED),
-    install: version.status === LibraryVersionStatus.PUBLISHED && (v.platform || v.crewIds.length > 0) && memberOfTarget,
+    install: entry.kind !== LibraryEntryKind.BOT && version.status === LibraryVersionStatus.PUBLISHED && (v.platform || v.crewIds.length > 0) && memberOfTarget,
+    // A library bot is used or copied into a crew, not installed (P1.26).
+    use: entry.kind === LibraryEntryKind.BOT && version.status === LibraryVersionStatus.PUBLISHED && (v.platform || v.crewIds.length > 0) && memberOfTarget,
   };
 }
 
 export function mayAddVersion(entry: LibraryEntry, v: LibraryViewer): boolean {
+  // A library bot's versions are published from the bot's own page.
+  if (entry.kind === LibraryEntryKind.BOT) return false;
   return entry.owner?.id === v.personId || v.platform;
 }
 

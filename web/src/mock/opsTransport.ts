@@ -25,6 +25,7 @@ import { timestampNow } from "@bufbuild/protobuf/wkt";
 import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, WorkService, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { check, failCheck, makeGoal, makeTask, mayActOnGoal, passCheck } from "./ops";
 import { ME, now, type World } from "./world";
+import { botLibraryHandlers } from "./botLibrary";
 import { uuid } from "./runtime";
 
 const notFound = (what: string) => new ConnectError(`${what} not found`, Code.NotFound);
@@ -188,6 +189,7 @@ export function opsServices(router: ConnectRouter, world: World): void {
   };
 
   router.service(BotService, {
+    ...botLibraryHandlers(world, botFor),
     async listBots(req) {
       const bots = ops.bots.filter(
         (b) => (!req.crewId || b.crewId === req.crewId) && (!req.status || b.status === req.status) && (!req.mine || b.owner?.id === ME.id),

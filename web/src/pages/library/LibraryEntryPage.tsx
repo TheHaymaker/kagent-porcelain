@@ -6,9 +6,11 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { ConnectorPanel } from "@/library/ConnectorPanel";
+import { UseBotDialog } from "@/library/BotLibrary";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import type { Approval } from "@/gen/workbench/v1/approvals_pb";
+import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { LibraryEntryKind, LibraryScope, type LibraryEntry, type LibraryInstall, type LibraryVersion } from "@/gen/workbench/v1/library_pb";
 import {
   INSTALL_STATUS_LABEL,
@@ -37,7 +39,7 @@ import { useToast } from "@/ui/Toast";
 import { KindIcon } from "./LibraryPage";
 import { VersionEditor } from "./VersionEditor";
 
-type Pending = { kind: "submit" | "deprecate" | "retire" | "install"; version: LibraryVersion };
+type Pending = { kind: "submit" | "deprecate" | "retire" | "install" | "use"; version: LibraryVersion };
 
 export function LibraryEntryPage() {
   const { entryId = "" } = useParams();
@@ -157,7 +159,7 @@ export function LibraryEntryPage() {
             </p>
           )}
         </section>
-        <InstallsSection installs={installs.data} error={installs.error} crewName={crewName} versions={e.versions} />
+        {e.kind !== LibraryEntryKind.BOT && <InstallsSection installs={installs.data} error={installs.error} crewName={crewName} versions={e.versions} />}
       </div>
 
       <section aria-labelledby="versions-title" className="section">
@@ -178,7 +180,15 @@ export function LibraryEntryPage() {
       </section>
 
       {editorOpen && <VersionEditor entry={e} onClose={() => setEditorOpen(false)} onCreated={() => entry.reload()} />}
-      {pending && (
+      {pending?.kind === "use" && (
+        <UseBotDialog
+          entry={e}
+          version={pending.version}
+          crews={(viewer.platform ? crews.data : (myCrews.data ?? []).filter((c) => c.callerRole === CrewRole.MAINTAINER))?.filter((c) => e.scope !== LibraryScope.CREW || c.id === e.scopeId) ?? []}
+          onClose={() => setPending(undefined)}
+        />
+      )}
+      {pending && pending.kind !== "use" && (
         <ActionDialog
           entry={e}
           pending={pending}
@@ -239,7 +249,7 @@ function VersionCard({ entry, version, viewer, onAction }: { entry: LibraryEntry
           </div>
         ))}
       </details>
-      {(actions.submit || actions.install || actions.deprecate || actions.retire) && (
+      {(actions.submit || actions.install || actions.use || actions.deprecate || actions.retire) && (
         <div className="lesson-actions">
           {actions.submit && (
             <Button size="sm" variant="primary" icon={<Send size={14} />} onClick={() => onAction("submit")}>
@@ -249,6 +259,11 @@ function VersionCard({ entry, version, viewer, onAction }: { entry: LibraryEntry
           {actions.install && (
             <Button size="sm" icon={<Download size={14} />} onClick={() => onAction("install")}>
               Install into a crew
+            </Button>
+          )}
+          {actions.use && (
+            <Button size="sm" icon={<Download size={14} />} onClick={() => onAction("use")}>
+              Use in a crew
             </Button>
           )}
           {actions.deprecate && (
@@ -303,6 +318,7 @@ function InstallsSection({ installs, error, crewName, versions }: { installs?: L
 const ACTION_TITLE: Record<Pending["kind"], string> = {
   submit: "Submit for review",
   install: "Install into a crew",
+  use: "Use in a crew",
   deprecate: "Deprecate this version",
   retire: "Retire this version",
 };

@@ -143,6 +143,29 @@ function seed(state: LibraryState): void {
       },
     ],
   );
+  // A bot a crew published (P1.26): Finance's docs writer uses it.
+  const docsBot = (goal: string, gitlab: string[]) => ({
+    apiVersion: "workbench.dev/v1",
+    kind: "Bot",
+    metadata: { name: "docs-writer", displayName: "Docs writer" },
+    spec: { goal, agent: "docs-writer", memoryScope: "crew", autonomy: "draft", toolGrants: [{ server: "gitlab-mcp", tools: gitlab }] },
+  });
+  entry(
+    { id: "lib_docs_bot", kind: LibraryEntryKind.BOT, name: "docs-writer", description: "Keeps a crew's documentation true to its code, from Payments.", scope: LibraryScope.ORGANISATION, author: LEO },
+    day * 20,
+    [
+      {
+        semver: "1.1.0",
+        status: LibraryVersionStatus.PUBLISHED,
+        manifest: docsBot("Keep the crew's documentation true to the code: say exactly what to add, fix or remove, and where.", ["gitlab_get_file", "gitlab_list_files", "gitlab_list_branches"]),
+      },
+      {
+        semver: "1.0.0",
+        status: LibraryVersionStatus.PUBLISHED,
+        manifest: docsBot("Keep the crew's documentation true to the code.", ["gitlab_get_file", "gitlab_list_files"]),
+      },
+    ],
+  );
   entry(
     { id: "lib_billing_guard", kind: LibraryEntryKind.SKILL, name: "billing-export-guardrails", description: "Drafted from a lesson Finance Systems confirmed in 5 conversations: never change the billing export's schema.", scope: LibraryScope.CREW, scopeId: "crew_finance", author: CONSOLIDATOR, owner: ME, promotedFromLessonId: "les_schema" },
     day * 2,
@@ -597,7 +620,7 @@ export function serveLibrary(router: ConnectRouter, world: World): void {
       pin(entry, version);
       const id = `apr_lib_${Math.random().toString(36).slice(2, 8)}`;
       const scope = entry.scope === LibraryScope.ORGANISATION ? "organisation" : entry.scope === LibraryScope.CREW ? "crew" : "personal";
-      const kind = { 1: "agent", 2: "skill", 3: "mcp_server", 4: "workflow", 5: "app_view" }[entry.kind as 1 | 2 | 3 | 4 | 5] ?? "entry";
+      const kind = { 1: "agent", 2: "skill", 3: "mcp_server", 4: "workflow", 5: "app_view", 6: "bot" }[entry.kind as 1 | 2 | 3 | 4 | 5 | 6] ?? "entry";
       const approval = makeApproval({
         id,
         agent: "library",
