@@ -39,6 +39,13 @@ spec:
           - work_plan
           - work_board
           - library_offers
+          # The requester's Inbox from chat (P2.11): these act as the
+          # requester and are refused unless they could do the same in the
+          # web app. The server makes the first start in a conversation, and
+          # every bulk action, wait for the requester's yes (decision 8).
+          - work_items_list
+          - work_item_start
+          - work_item_ignore
           - memory_recall
           - lesson_propose
     # Report questions go to the Analyst in the same conversation
