@@ -77,6 +77,10 @@ Crews, Lessons and the Library (`src/mock/crews.ts`, `lessons.ts`, `library.ts`)
 change what, that a ceiling may only narrow the organisation's policy, the Library's lifecycle and its manifest
 validation messages. The mock person maintains *Finance Systems* (`crew_finance`), is a member of *Data Platform*
 (through a group) and is not in *Payments*; the work ledger, bots and work items (`src/mock/ops.ts`) read the same crews.
+`src/mock/workflows.ts` keeps a crew's workflow drafts with the server's rules (the name, the version check on save, what
+can be deleted): publishing runs the same check as `CheckLibraryWorkflow` and opens an approval, and the workflow is
+published once that is approved on the Approvals page. *Finance Systems* has one draft, `issue-to-change`, to open in
+the canvas editor at `/crews/crew_finance/workflows`. Runs are not mocked.
 `src/mock/work.ts` adds Verifier runs to the ledger: on *invoice-reminders* one reveals a step (with a screenshot) every
 2.5 s while a board is read, and ends in a failed check. Without `previewOrigin` the preview panel frames a script-less
 stand-in page (`src/mock/previewDemo.ts`).
