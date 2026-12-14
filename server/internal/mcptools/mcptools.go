@@ -26,6 +26,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/workflow"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/writeback"
 )
 
@@ -51,6 +52,9 @@ type Tools struct {
 	Work *ledger.Conductor
 	// Library, when set, adds library_search.
 	Library *library.Service
+	// Workflows, with Library, adds workflow_blocks and workflow_draft
+	// (workflows.go): the Concierge drafts a workflow, and never publishes.
+	Workflows *workflow.Service
 	// Lessons, when set, adds lesson_propose and memory_recall.
 	Lessons *lesson.Service
 	// Bots, if set, adds the bot tools (bots.go).
@@ -95,6 +99,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.getRequester)
 	t.registerWork(s)
 	t.registerLibrary(s)
+	t.registerWorkflows(s)
 	t.registerLessons(s)
 	t.registerBots(s)
 	t.registerReview(s)
