@@ -20,7 +20,12 @@ type AuditEvent struct {
 	ApprovalID   string
 	Summary      string
 	Detail       map[string]any
-	Surface      string
+	// Surface is where the act came from. AppendAudit stores it as one of
+	// Surfaces; rows written before P5.12 keep the label they had.
+	Surface string
+	// Shown is Surface as one of Surfaces, whenever the row was written.
+	// Set on read.
+	Shown string
 	// PrevHash and Hash link the event into the tamper-evident chain
 	// (ADR 0013). The database sets them on insert; writers leave them empty.
 	PrevHash []byte
@@ -39,6 +44,8 @@ func (s *Store) AppendAudit(ctx context.Context, e AuditEvent) (AuditEvent, erro
 	if err != nil {
 		return e, err
 	}
+	e.Surface = s.surfaceFor(ctx, e)
+	e.Shown = e.Surface
 	err = s.pool.QueryRow(ctx, `
 		INSERT INTO audit_event (id, type, actor_id, on_behalf_of_id, session_id, task_id, app_id, approval_id, summary, detail, surface)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING seq, time, prev_hash, hash`,
@@ -57,13 +64,15 @@ type AuditFilter struct {
 	Since      time.Time
 	Until      time.Time
 	VisibleTo  string
+	// Surfaces keeps only events from these surfaces (of Surfaces).
+	Surfaces []string
 	// AfterSeq lists only events after this sequence number.
 	AfterSeq int64
 	// Ascending lists oldest first, as an exporter needs.
 	Ascending bool
 }
 
-const auditColumns = `seq, id, time, type, actor_id, on_behalf_of_id, session_id, task_id, app_id, approval_id, summary, detail, surface, prev_hash, hash`
+const auditColumns = `seq, id, time, type, actor_id, on_behalf_of_id, session_id, task_id, app_id, approval_id, summary, detail, surface, prev_hash, hash, ` + auditSurfaceSQL + ` AS shown`
 
 // ListAudit lists events newest first, or oldest first with Ascending.
 func (s *Store) ListAudit(ctx context.Context, f AuditFilter, page Page) ([]AuditEvent, error) {
@@ -75,6 +84,10 @@ func (s *Store) ListAudit(ctx context.Context, f AuditFilter, page Page) ([]Audi
 	if until.IsZero() {
 		until = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 	}
+	surfaces := f.Surfaces
+	if surfaces == nil {
+		surfaces = []string{}
+	}
 	rows, err := s.pool.Query(ctx, `SELECT `+auditColumns+` FROM audit_event e
 		WHERE ($1 = '' OR session_id = $1) AND ($2 = '' OR app_id = $2) AND ($3 = '' OR actor_id = $3)
 		  AND ($4 = '' OR type LIKE $4 || '%') AND time >= $5 AND time < $6 AND seq > $7
@@ -82,8 +95,9 @@ func (s *Store) ListAudit(ctx context.Context, f AuditFilter, page Page) ([]Audi
 		       OR session_id IN (SELECT session_id FROM watched_session WHERE requester_id = $8)
 		       OR app_id IN (SELECT id FROM app WHERE owner_id = $8)
 		       OR approval_id IN (SELECT id FROM approval WHERE requester_id = $8))
+		  AND (cardinality($11::text[]) = 0 OR `+auditSurfaceSQL+` = ANY($11))
 		ORDER BY `+order+` LIMIT $9 OFFSET $10`,
-		f.SessionID, f.AppID, f.ActorID, f.TypePrefix, f.Since, until, f.AfterSeq, f.VisibleTo, page.limit(), page.Offset)
+		f.SessionID, f.AppID, f.ActorID, f.TypePrefix, f.Since, until, f.AfterSeq, f.VisibleTo, page.limit(), page.Offset, surfaces)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +106,7 @@ func (s *Store) ListAudit(ctx context.Context, f AuditFilter, page Page) ([]Audi
 	for rows.Next() {
 		var e AuditEvent
 		var detail []byte
-		if err := rows.Scan(&e.Seq, &e.ID, &e.Time, &e.Type, &e.ActorID, &e.OnBehalfOfID, &e.SessionID, &e.TaskID, &e.AppID, &e.ApprovalID, &e.Summary, &detail, &e.Surface, &e.PrevHash, &e.Hash); err != nil {
+		if err := rows.Scan(&e.Seq, &e.ID, &e.Time, &e.Type, &e.ActorID, &e.OnBehalfOfID, &e.SessionID, &e.TaskID, &e.AppID, &e.ApprovalID, &e.Summary, &detail, &e.Surface, &e.PrevHash, &e.Hash, &e.Shown); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal(detail, &e.Detail); err != nil {

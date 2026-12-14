@@ -31,6 +31,10 @@ message AuditEvent {
   string approval_id = 9;
   string summary = 10;
   google.protobuf.Struct detail = 11;
+  // Where the act came from, as one of: web, mobile, teams, mcp, wb (a
+  // person's act shows where they were), webhook, schedule, handoff (a bot's
+  // or Workbench's own act shows what set it off) or system (nothing outside
+  // Workbench did). Events recorded before these names are mapped onto them.
   string surface = 12;
   // This event's link in the tamper-evident chain, hex-encoded SHA-256:
   // the hash of the event before it, and this event's own hash.
@@ -75,6 +79,9 @@ message ListAuditEventsRequest {
   google.protobuf.Timestamp since = 5;
   google.protobuf.Timestamp until = 6;
   PageRequest page = 7;
+  // Keep only events from these surfaces (see AuditEvent.surface). Empty
+  // means every surface.
+  repeated string surfaces = 8;
 }
 
 message ListAuditEventsResponse {

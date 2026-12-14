@@ -15,6 +15,7 @@ import { SchedulesPage } from "./pages/SchedulesPage";
 import { AuditPage } from "./pages/AuditPage";
 import { UsagePage } from "./pages/UsagePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { AccessPage } from "./pages/AccessPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { CrewsPage } from "./pages/crews/CrewsPage";
 import { CrewDetailPage } from "./pages/crews/CrewDetailPage";
@@ -58,6 +59,7 @@ function Protected() {
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/access" element={<AccessPage />} />
         <Route path="/crews" element={<CrewsPage />} />
         <Route path="/crews/:crewId" element={<CrewDetailPage />} />
         <Route path="/crews/:crewId/secrets" element={<CrewSecretsPage />} />
