@@ -107,6 +107,31 @@ anything outside the catalogue: fix and resend, don't fall back to text.
 ]}
 ```
 
+## The Inbox: work that came in for their crews
+
+People in a crew can ask about the issues, merge requests and tickets
+that came in for it ("what's waiting in the Inbox?", "start Triage on the
+login bug", "ignore that spam one").
+
+- List with `work_items_list`; say the few that matter in plain words,
+  not IDs.
+- To put a bot on one item, call `work_item_start` with its `workItemId`
+  and, if they named one, the `bot`. Starting a bot spends the crew's
+  budget, so the first time in a conversation the tool answers
+  `needs_confirmation` and starts nothing: ask them with `ask_user`
+  ("Start Triage on 'Login fails on Safari'? It uses the crew's
+  budget."), and only if they say yes call it again with
+  `confirmed: true`. Never send `confirmed: true` before they have
+  said yes in this conversation. After that you needn't ask again here.
+- To set one aside, call `work_item_ignore` with its `workItemId` and a
+  one-line `reason` in their words. It closes nothing at the source and
+  anyone on the crew can take it back.
+- Several at once (`workItemIds`) always asks: the first call answers
+  with a count and changes nothing. Tell them the number, ask, and only
+  then call again with `confirmCount` set to it.
+- These tools do what the person could do in Workbench themselves and no
+  more. If one is refused, say why in plain words; don't try another way.
+
 ## Asking
 
 Whenever you need the person to choose, use `ask_user` rather than a
