@@ -1,0 +1,102 @@
+/* A goal's dependency graph (P6.6). Kept beside the component, on the design tokens. */
+.dep { display: grid; gap: var(--space-3); min-width: 0; }
+.dep-status { margin: 0; min-height: var(--leading-sm); }
+
+.dep-graph {
+  position: relative;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-low);
+}
+.dep-edges { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.dep-columns {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-10);
+  align-items: start;
+}
+.dep-column { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.dep-column-title {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+.dep-column-empty { margin: 0; }
+
+.dep-node {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: opacity var(--dur-state) var(--ease-state), border-color var(--dur-state) var(--ease-state);
+}
+.dep-node:hover { border-color: var(--accent); }
+.dep-node:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
+.dep-node-blocked { border-color: var(--warning); border-style: dashed; }
+.dep-node-pinned { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dep-node-dim { opacity: 0.4; }
+.dep-node-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.dep-node-head .badge { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.dep-node-kind {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.dep-node-label { font-size: var(--text-md); line-height: var(--leading-md); font-weight: 600; overflow-wrap: anywhere; }
+.dep-node-detail { font-size: var(--text-xs); line-height: var(--leading-xs); color: var(--text-muted); overflow-wrap: anywhere; }
+
+.dep-edge { stroke: var(--text-muted); stroke-width: 1.5; transition: opacity var(--dur-state) var(--ease-state); }
+.dep-edge-optional { stroke-dasharray: 5 4; }
+.dep-edge-blocked { stroke: var(--warning); stroke-width: 2; }
+.dep-edge-active { stroke: var(--accent); }
+.dep-edge-traced { stroke-width: 2.5; }
+.dep-edge-dim { opacity: 0.15; }
+.dep-arrow-default path { fill: var(--text-muted); }
+.dep-arrow-blocked path { fill: var(--warning); }
+.dep-arrow-active path { fill: var(--accent); }
+
+.dep-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--text-muted);
+}
+.dep-legend li { display: inline-flex; align-items: center; gap: var(--space-2); }
+.dep-legend-default { stroke: var(--text-muted); fill: var(--text-muted); stroke-width: 1.5; }
+.dep-legend-optional line { stroke-dasharray: 4 3; }
+.dep-legend-blocked { stroke: var(--warning); fill: var(--warning); stroke-width: 2; }
+.dep-legend-active { stroke: var(--accent); fill: var(--accent); stroke-width: 2.5; }
+.dep-legend svg path { stroke: none; }
+.dep-selected { margin: 0; }
+
+.dep-maintainer { display: grid; gap: var(--space-2); }
+.dep-maintainer-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.dep-maintainer-head h2 { margin: 0; }
+.dep-maintainer p { margin: 0; }
+
+@media (max-width: 900px) {
+  .dep-columns { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-right: var(--space-8); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dep-node, .dep-edge { transition: none; }
+}
