@@ -7,6 +7,7 @@ import { LessonSchema, LessonScope, LessonStatus } from "@/gen/workbench/v1/less
 import { LessonsPage } from "@/pages/LessonsPage";
 import { renderMockPage, useMockWorld } from "@/test/render";
 import { applyPersona } from "@/mock/persona";
+import { appliedText } from "./Conventions";
 import { lessonActions, normaliseRepository, whyNotEditable, type LessonViewer } from "./logic";
 
 afterEach(() => setApiTransport(undefined));
@@ -92,5 +93,69 @@ describe("LessonsPage", () => {
     const card = await screen.findByRole("article", { name: /Lesson: Start forms and trackers/ });
     fireEvent.click(within(card).getByRole("button", { name: "Put into use" }));
     await waitFor(async () => expect((await api.lessons.getLesson({ id: "les_template" })).lesson!.status).toBe(LessonStatus.ACTIVE));
+  });
+});
+
+/** The conventions tab, on the crew that has lessons (the first crew listed has none). */
+async function openFinanceConventions() {
+  renderMockPage(<LessonsPage />, "/lessons?view=conventions", "/lessons");
+  expect(await screen.findByText("No lessons yet")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Crew"), { target: { value: "crew_finance" } });
+}
+
+describe("crew conventions", () => {
+  it("promotes a suggested lesson once, and a second promotion changes nothing", async () => {
+    useMockWorld();
+    await openFinanceConventions();
+    const suggestion = await screen.findByRole("article", { name: /Suggested: Keep sort order case-insensitive/ });
+    expect(within(suggestion).getByRole("link", { name: /finance\/ledger!20/ })).toHaveAttribute("href", expect.stringContaining("/merge_requests/20"));
+    expect(within(suggestion).getByText(/Spotted by mr-reviewer/)).toBeInTheDocument();
+    fireEvent.click(within(suggestion).getByRole("button", { name: "Promote to crew conventions" }));
+    expect(await screen.findByText(/Promoted to .* conventions\./)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("article", { name: /Suggested: Keep sort order/ })).toBeNull());
+    expect(screen.getByRole("button", { name: /Keep sort order case-insensitive/ })).toBeInTheDocument();
+    const first = (await api.lessons.getLesson({ id: "les_sort" })).lesson!;
+    expect(first.status).toBe(LessonStatus.ACTIVE);
+    const again = await api.lessons.promoteLessonToConventions({ id: "les_sort" });
+    expect(again.promoted).toBe(false);
+    expect(again.lesson!.conventionAt).toEqual(first.conventionAt);
+  });
+
+  it("shows how many merge requests a rule was applied in, searches, and deletes after a confirm", async () => {
+    useMockWorld();
+    await openFinanceConventions();
+    const rule = await screen.findByRole("button", { name: /Run build_run_checks before marking/ });
+    expect(rule).toHaveTextContent("Applied in 11 MRs");
+    expect(screen.getByRole("heading", { name: /Active in .*-conventions/ })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search conventions"), { target: { value: "zebra" } });
+    expect(await screen.findByText("No conventions match")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: /Run build_run_checks before marking/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete rule" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete this rule?" });
+    // Deleting a rule needs no reason (design v2.1).
+    expect(within(dialog).queryByRole("textbox")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete rule" }));
+    await waitFor(async () => expect((await api.lessons.getLesson({ id: "les_checks" })).lesson!.status).toBe(LessonStatus.RETIRED));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Run build_run_checks before marking/ })).toBeNull());
+  });
+
+  it("dismisses a suggestion and says so when nothing is suggested", async () => {
+    useMockWorld();
+    await openFinanceConventions();
+    for (const name of [/Suggested: Keep sort order/, /Suggested: Reconciliation compares/, /Suggested: Never change the billing/]) {
+      const card = await screen.findByRole("article", { name });
+      fireEvent.click(within(card).getByRole("button", { name: "Dismiss" }));
+      await waitFor(() => expect(screen.queryByRole("article", { name })).toBeNull());
+    }
+    expect(await screen.findByText(/No suggested lessons right now/)).toBeInTheDocument();
+  });
+
+  it("words the applied count", () => {
+    expect(appliedText(0)).toBe("Not applied in a merge request yet");
+    expect(appliedText(1)).toBe("Applied in 1 MR");
+    expect(appliedText(6)).toBe("Applied in 6 MRs");
   });
 });

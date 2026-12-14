@@ -3,7 +3,7 @@
  * catalogue's components; anything else becomes a quiet fallback. Every string
  * is rendered as text, links must be https, and domain components
  * (ApprovalCard, AppCard, PreviewCard, TryItCard, GoalCard, BoardCard) read their truth from the server, never the agent.
- * Table and Chart live in DataViews.tsx.
+ * Table and Chart live in DataViews.tsx, ReportCard in ReportCard.tsx.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
@@ -22,6 +22,7 @@ import { ChartView, readColumns, readRows, readSeries, TableView } from "./DataV
 import { GoalCardView } from "./GoalCard";
 import { Markdown } from "./markdown";
 import { PreviewCardView } from "./PreviewCard";
+import { ReportCardView } from "./ReportCard";
 import { TryItCardView } from "./TryItCard";
 import { getAt } from "./pointer";
 import type { SurfaceStore } from "./store";
@@ -46,6 +47,7 @@ export const CATALOG_COMPONENTS = [
   "Table",
   "Chart",
   "BoardCard",
+  "ReportCard",
 ] as const;
 
 export interface ActionEvent {
@@ -246,6 +248,9 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
         />
       );
     }
+    case "ReportCard":
+      if (typeof c.source !== "string" || c.source === "") return <Fallback reason="A report card is missing where its figures come from." />;
+      return <ReportNode component={c} />;
     default:
       return <Fallback reason={`This part of the reply (“${String(c.component).slice(0, 40)}”) can't be shown here.`} />;
   }
@@ -331,6 +336,27 @@ function ButtonView({ component }: { component: A2uiComponent }) {
       </Button>
       {error && <span className="a2-error" role="alert">{error}</span>}
     </span>
+  );
+}
+
+function ReportNode({ component }: { component: A2uiComponent }) {
+  const { surface, sendAction = defaultSendAction } = useSurface();
+  const dm = surface.dataModel;
+  const labels = resolveDynamic(component.labels, dm);
+  const title = resolveString(component.title, dm);
+  const source = component.source as string;
+  return (
+    <ReportCardView
+      title={title}
+      source={source}
+      question={typeof component.question === "string" ? component.question : undefined}
+      kind={oneOf(component.kind, ["bar", "line"], "bar")}
+      labels={Array.isArray(labels) ? labels.slice(0, 120).map((l) => (typeof l === "string" || typeof l === "number" ? String(l) : "")) : []}
+      series={readSeries(component.series, (v) => resolveDynamic(v, dm))}
+      format={oneOf(component.format, ["number", "cents", "percent"], "number")}
+      emptyText={typeof component.emptyText === "string" ? component.emptyText : undefined}
+      onAction={(name) => sendAction({ surfaceId: surface.surfaceId, name, sourceComponentId: component.id, context: { title, source } })}
+    />
   );
 }
 

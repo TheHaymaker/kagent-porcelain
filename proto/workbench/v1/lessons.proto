@@ -33,6 +33,14 @@ service LessonService {
   // ListPromotionCandidates lists active lessons that recurred in enough
   // sessions to be drafted into a skill and have not been yet.
   rpc ListPromotionCandidates(ListPromotionCandidatesRequest) returns (ListPromotionCandidatesResponse);
+  // ListCrewConventions lists a crew's conventions (the active crew lessons
+  // its members promoted) and the crew lessons that could join them.
+  rpc ListCrewConventions(ListCrewConventionsRequest) returns (ListCrewConventionsResponse);
+  // PromoteLessonToConventions makes a crew lesson one of the crew's
+  // conventions, putting it into use if it was only proposed, and drafts
+  // the crew's conventions skill in the Library again. Promoting a lesson
+  // that already is a convention changes nothing.
+  rpc PromoteLessonToConventions(PromoteLessonToConventionsRequest) returns (PromoteLessonToConventionsResponse);
 }
 
 enum LessonScope {
@@ -84,6 +92,10 @@ message Lesson {
   string promotion_ref = 16;
   google.protobuf.Timestamp created_at = 17;
   google.protobuf.Timestamp updated_at = 18;
+  // Set on a crew lesson that is one of the crew's conventions: when it
+  // was promoted, and by whom.
+  google.protobuf.Timestamp convention_at = 19;
+  string convention_by = 20;
 }
 
 message ListLessonsRequest {
@@ -167,4 +179,43 @@ message ListPromotionCandidatesResponse {
   // Sessions a lesson must recur in to be a candidate.
   int32 threshold = 2;
   PageResponse page = 3;
+}
+
+// Convention is a crew lesson as the conventions screen shows it.
+message Convention {
+  Lesson lesson = 1;
+  // Merge requests whose bots recalled the rule while working on them.
+  int32 applied_merge_request_count = 2;
+  // The work item the lesson was learned on, when it was learned in a
+  // bot's session on one, and that item's merge request, if it has one.
+  string source_work_item_id = 3;
+  string source_title = 4;
+  // project!iid, e.g. "apps/book-club!20".
+  string source_merge_request = 5;
+  string source_merge_request_url = 6;
+}
+
+message ListCrewConventionsRequest {
+  string crew_id = 1;
+}
+
+message ListCrewConventionsResponse {
+  // The crew's conventions skill in the Library: its name, and its entry
+  // once it has been drafted.
+  string skill_name = 1;
+  string library_entry_id = 2;
+  // Conventions, newest promotion first.
+  repeated Convention active = 3;
+  // Proposed and active crew lessons that are not conventions yet.
+  repeated Convention suggested = 4;
+}
+
+message PromoteLessonToConventionsRequest {
+  string id = 1;
+}
+
+message PromoteLessonToConventionsResponse {
+  Lesson lesson = 1;
+  // False when the lesson already was a convention.
+  bool promoted = 2;
 }

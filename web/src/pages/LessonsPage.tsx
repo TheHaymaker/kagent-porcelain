@@ -8,6 +8,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import { useMyCrews } from "@/crews/labels";
 import { LessonScope, LessonStatus, type Lesson } from "@/gen/workbench/v1/lessons_pb";
+import { CrewConventions } from "@/lessons/Conventions";
 import { lessonActions, normaliseRepository, SCOPE_LABEL, scopeName, STATUS_LABEL, STATUS_TONE, type LessonViewer } from "@/lessons/logic";
 import { relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
@@ -19,7 +20,7 @@ import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 
-type View = "lessons" | "skills";
+type View = "lessons" | "conventions" | "skills";
 const SCOPES = [LessonScope.PERSON, LessonScope.APP, LessonScope.REPOSITORY, LessonScope.CREW, LessonScope.ORGANISATION];
 const STATUSES = [LessonStatus.PROPOSED, LessonStatus.ACTIVE, LessonStatus.RETIRED];
 
@@ -48,13 +49,14 @@ function useLessonContext() {
       apps: new Map((apps.data ?? []).map((a) => [a.id, a.name])),
       crews: new Map((crews.data ?? []).map((c) => [c.id, c.name])),
     };
-    return { viewer, names, crews: crews.data ?? [], apps: apps.data ?? [] };
-  }, [me, crews.data, apps.data]);
+    return { viewer, names, crews: crews.data ?? [], apps: apps.data ?? [], crewsLoading: crews.loading && !crews.data };
+  }, [me, crews.data, crews.loading, apps.data]);
 }
 
 export function LessonsPage() {
   const [search, setSearch] = useSearchParams();
-  const view: View = search.get("view") === "skills" ? "skills" : "lessons";
+  const asked = search.get("view");
+  const view: View = asked === "skills" || asked === "conventions" ? asked : "lessons";
   const focus = search.get("lesson") ?? undefined;
   const ctx = useLessonContext();
   const [addOpen, setAddOpen] = useState(false);
@@ -63,8 +65,8 @@ export function LessonsPage() {
   return (
     <div className="page lessons-page">
       <PageHeader
-        title="Lessons"
-        description="What agents learned from corrections and failed tasks. Every lesson that applies to you is here: reword it, put it into use, or retire it. Each change is recorded in the activity log."
+        title="Lessons & conventions"
+        description="What agents learned from corrections, review comments and failed tasks. Every lesson that applies to you is here: reword it, put it into use, retire it, or promote a crew's lesson into its conventions. Each change is recorded in the activity log."
         actions={
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
             Add a lesson
@@ -75,14 +77,21 @@ export function LessonsPage() {
         label="Lesson lists"
         idPrefix="lessons"
         value={view}
-        onChange={(key) => setSearch(key === "skills" ? { view: key } : {})}
+        onChange={(key) => setSearch(key === "lessons" ? {} : { view: key })}
         items={[
           { key: "lessons", label: "Lessons" },
+          { key: "conventions", label: "Crew conventions" },
           { key: "skills", label: "Becoming skills" },
         ]}
       />
       <div id="lessons-panel" role="tabpanel" aria-labelledby={`lessons-tab-${view}`} className="section">
-        {view === "lessons" ? <LessonList ctx={ctx} focus={focus} tick={tick} /> : <SkillCandidates ctx={ctx} />}
+        {view === "lessons" ? (
+          <LessonList ctx={ctx} focus={focus} tick={tick} />
+        ) : view === "conventions" ? (
+          <CrewConventions crews={ctx.crews} me={ctx.viewer.personId} crewsLoading={ctx.crewsLoading} />
+        ) : (
+          <SkillCandidates ctx={ctx} />
+        )}
       </div>
       <AddLessonDialog ctx={ctx} open={addOpen} onClose={() => setAddOpen(false)} onAdded={() => setTick((t) => t + 1)} />
     </div>

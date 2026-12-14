@@ -411,3 +411,52 @@ func layerFiles(t *testing.T, gz []byte) map[string]string {
 		}
 	}
 }
+
+func TestCrewConventionsSkill(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	if _, err := e.store.CreateCrew(ctx, store.Crew{ID: "payments", Slug: "payments", Name: "Payments", Namespace: "crew-payments", CreatedBy: "pat"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	skills := LessonSkills{Library: e.lib}
+	if s, err := skills.ConventionsSkill(ctx, "payments"); err != nil || s.Name != "payments-conventions" || s.EntryID != "" {
+		t.Fatalf("before any draft: %v %+v", err, s)
+	}
+	first := store.Lesson{ID: "les_1", Text: "Run the checks before marking a draft ready"}
+	one, err := skills.PublishConventions(ctx, "payments", "alice", []store.Lesson{first})
+	if err != nil || one.EntryID == "" || one.VersionID == "" {
+		t.Fatalf("first draft: %v %+v", err, one)
+	}
+	v, _ := e.store.GetLibraryVersion(ctx, one.VersionID)
+	if v.Status != store.LibraryDraft || v.Semver != "0.1.0" || !strings.Contains(v.Files["SKILL.md"], "- "+first.Text) ||
+		!strings.HasPrefix(v.Files["SKILL.md"], "---\nname: payments-conventions\n") {
+		t.Fatalf("version: %+v", v)
+	}
+	ent, _ := e.store.GetLibraryEntry(ctx, one.EntryID)
+	if ent.Scope != "crew" || ent.ScopeID != "payments" || ent.PromotedFromLessonID != "les_1" || ent.OwnerID != "alice" {
+		t.Fatalf("entry: %+v", ent)
+	}
+	// The same rules again draft nothing.
+	same, err := skills.PublishConventions(ctx, "payments", "bob", []store.Lesson{first})
+	if err != nil || same != one {
+		t.Fatalf("same rules: %v %+v", err, same)
+	}
+	// A new rule is a new version of the same entry; newest first in, oldest first out.
+	second := store.Lesson{ID: "les_2", Text: "Keep each branch to one issue"}
+	two, err := skills.PublishConventions(ctx, "payments", "bob", []store.Lesson{second, first})
+	if err != nil || two.EntryID != one.EntryID || two.VersionID == one.VersionID {
+		t.Fatalf("second draft: %v %+v", err, two)
+	}
+	v2, _ := e.store.GetLibraryVersion(ctx, two.VersionID)
+	body := v2.Files["SKILL.md"]
+	if v2.Semver != "0.2.0" || strings.Index(body, first.Text) > strings.Index(body, second.Text) || !strings.Contains(body, second.Text) {
+		t.Fatalf("second version: %s %q", v2.Semver, body)
+	}
+	if s, _ := skills.ConventionsSkill(ctx, "payments"); s != two {
+		t.Fatalf("lookup: %+v, want %+v", s, two)
+	}
+	// Someone outside the crew cannot draft its conventions.
+	if _, err := skills.PublishConventions(ctx, "payments", "zed", nil); !errors.Is(err, ErrPermission) {
+		t.Fatalf("outsider: %v", err)
+	}
+}

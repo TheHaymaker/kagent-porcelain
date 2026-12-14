@@ -6,10 +6,12 @@ import (
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
 func (s *Server) schedulePerson(ctx context.Context) (schedule.Person, error) {
@@ -79,6 +81,32 @@ func (s *Server) DeleteSchedule(ctx context.Context, req *wb.DeleteScheduleReque
 		return nil, scheduleStatus(err)
 	}
 	return &wb.DeleteScheduleResponse{}, nil
+}
+
+var reportCardKinds = map[string]wb.ReportCardKind{"table": wb.ReportCardKind_REPORT_CARD_KIND_TABLE, "bar": wb.ReportCardKind_REPORT_CARD_KIND_BAR,
+	"line": wb.ReportCardKind_REPORT_CARD_KIND_LINE}
+
+func reportScheduleOut(r store.ReportSchedule) *wb.ReportSchedule {
+	return &wb.ReportSchedule{Id: r.ID, OwnerId: r.OwnerID, Title: r.Title, Question: r.Question, Query: r.Query, Source: r.Source,
+		CardKind: reportCardKinds[r.CardKind], CardFormat: r.CardFormat, Agent: r.Agent, ScheduleId: r.ScheduledRunID, Cron: r.Cron,
+		TimeZone: r.TimeZone, SessionId: r.SessionID, HoldReason: r.HoldReason, CreatedAt: timestamppb.New(r.CreatedAt)}
+}
+
+// ListReportSchedules implements ScheduleService.
+func (s *Server) ListReportSchedules(ctx context.Context, _ *wb.ListReportSchedulesRequest) (*wb.ListReportSchedulesResponse, error) {
+	p, err := s.schedulePerson(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.Schedules.ListReports(ctx, p)
+	if err != nil {
+		return nil, scheduleStatus(err)
+	}
+	out := &wb.ListReportSchedulesResponse{}
+	for _, r := range list {
+		out.ReportSchedules = append(out.ReportSchedules, reportScheduleOut(r))
+	}
+	return out, nil
 }
 
 var _ wb.ScheduleServiceServer = (*Server)(nil)

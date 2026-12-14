@@ -362,6 +362,10 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
         world.recordAudit("schedule.deleted", `Deleted schedule “${run.config?.name}”`);
         return {};
       },
+      // Scheduled reports (P3.2): the caller's own, while their run exists.
+      async listReportSchedules() {
+        return { reportSchedules: world.reportSchedules.filter((r) => r.ownerId === world.me.id && world.schedules.some((s) => s.id === r.scheduleId && !s.deletedAt)) };
+      },
     });
 
     service(IdentityService, {

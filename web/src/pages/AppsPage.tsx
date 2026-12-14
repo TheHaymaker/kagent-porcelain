@@ -1,16 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { AppWindow, ExternalLink, GitBranch, Link2, Plug, Search } from "lucide-react";
+import { AppWindow, BarChart3, ExternalLink, GitBranch, Link2, Plug, Search } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { AskEngineerCard } from "@/apps/AskEngineerCard";
 import { LinkProjectDialog } from "@/apps/LinkProjectDialog";
-import { changeTarget, filterMade, MADE_FILTERS, MADE_TYPE_LABEL, madeCounts, madeStatus, madeType, type MadeFilter } from "@/apps/made";
+import { changeTarget, filterMade, filterReports, MADE_FILTERS, MADE_TYPE_LABEL, madeCounts, madeStatus, madeType, withReports, type MadeFilter } from "@/apps/made";
 import { useMyId } from "@/auth/AuthContext";
 import { AppOrigin, EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
 import { LibraryEntryKind, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
+import type { ReportSchedule } from "@/gen/workbench/v1/schedules_pb";
 import { VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
 import { money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { describeCron } from "@/pages/SchedulesPage";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { FilterPills } from "@/ui/FilterPills";
@@ -21,12 +23,12 @@ import { useToast } from "@/ui/Toast";
 
 const EMPTY_FILTER: Record<Exclude<MadeFilter, "all">, string> = {
   app: "Nothing here is an app Workbench built.",
-  report: "Reports made in Workbench will be listed here. None are yet.",
+  report: "No reports yet. Ask the Analyst a question, then press Send every Monday on its report.",
   connector: "Connectors made in Workbench will be listed here. None are yet.",
   linked: "No linked repositories here. Link a project to bring one in.",
 };
 
-/** Made (P2.12): everything a person or their crews made, in one table. Apps only for now. */
+/** Made (P2.12): everything a person or their crews made: apps in one table, then your reports (P3.6) and connectors. */
 export function AppsPage() {
   const [scope, setScope] = useState<"mine" | "all">("mine");
   // The type filter lives in the address (?type=linked), so a filtered Made can be linked to.
@@ -42,7 +44,10 @@ export function AppsPage() {
     async (signal) => (await api.apps.listApps({ mine: scope === "mine", query: query.trim() }, { signal })).apps,
     [scope, query],
   );
-  const counts = apps.data ? madeCounts(apps.data) : undefined;
+  // Reports are a person's own, so they are listed under Mine only.
+  const reports = useRpc(async (signal) => (await api.scheduleChanges.listReportSchedules({}, { signal })).reportSchedules, []);
+  const myReports = scope === "mine" ? filterReports(reports.data ?? [], query) : [];
+  const counts = apps.data ? withReports(madeCounts(apps.data), myReports.length) : undefined;
   return (
     <div className="page">
       <PageHeader
@@ -92,6 +97,7 @@ export function AppsPage() {
         >
           {(list) => {
             const rows = filterMade(list, filter);
+            if (rows.length === 0 && filter === "report" && myReports.length > 0) return null;
             if (rows.length === 0 && filter !== "all") {
               return (
                 <EmptyState icon={<AppWindow size={22} />} title={`No ${MADE_FILTERS.find((f) => f.id === filter)!.label.toLowerCase()}`}>
@@ -125,6 +131,7 @@ export function AppsPage() {
           }}
         </States>
       </div>
+      {scope === "mine" && (filter === "all" || filter === "report") && <MyReports reports={myReports} error={reports.error} onRetry={reports.reload} />}
       <MyConnectors query={scope === "mine" ? query.trim() : ""} hidden={scope !== "mine"} />
       {apps.data && (
         <AskEngineerCard
@@ -168,6 +175,44 @@ function MyConnectors({ query, hidden }: { query: string; hidden: boolean }) {
           {list.data?.map((e) => (
             <li key={e.id}>
               <ConnectorTile entry={e} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function MyReports({ reports, error, onRetry }: { reports: ReportSchedule[]; error?: string; onRetry: () => void }) {
+  if (!error && reports.length === 0) return null;
+  return (
+    <section aria-labelledby="made-reports" className="section made-reports">
+      <h2 id="made-reports">Reports</h2>
+      <p className="muted small">Questions the Analyst answers for you on a schedule, each from one saved read-only query. Pause, change or delete one under Schedules.</p>
+      {error ? (
+        <ErrorBanner message={error} onRetry={onRetry} />
+      ) : (
+        <ul className="card-grid">
+          {reports.map((r) => (
+            <li key={r.id}>
+              <article className="card app-tile">
+                <div className="app-tile-head">
+                  <span className="app-icon" aria-hidden>
+                    <BarChart3 size={18} />
+                  </span>
+                  <div className="app-tile-title">
+                    <h3>
+                      <Link to="/schedules" className="stretched">
+                        {r.title}
+                      </Link>
+                    </h3>
+                    <span className="muted small">Report · {describeCron(r.cron)}</span>
+                  </div>
+                  {r.holdReason ? <Badge tone="warning">Waiting</Badge> : <Badge tone="success">Scheduled</Badge>}
+                </div>
+                <p className="muted small">{r.holdReason || r.question || `Read-only query of ${r.source}`}</p>
+                {r.source && <p className="muted small">Reads {r.source}</p>}
+              </article>
             </li>
           ))}
         </ul>
