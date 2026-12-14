@@ -135,6 +135,8 @@ func (t *Tools) memoryRecall(ctx context.Context, _ *mcp.CallToolRequest, in Rec
 	if err != nil {
 		return nil, RecallOutput{}, err
 	}
+	// A bot on a work item that recalls a crew convention applied it there.
+	t.Lessons.RecordApplied(ctx, c.RuntimeSessionID, list)
 	out := RecallOutput{Lessons: []LessonOut{}}
 	for _, l := range list {
 		out.Lessons = append(out.Lessons, lessonOut(l))

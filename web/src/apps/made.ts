@@ -6,7 +6,7 @@
 import { AppOrigin, AppStatus, EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
 import type { Tone } from "@/lib/format";
 
-/** The filter pills, in order. Reports and connectors have no rows yet. */
+/** The filter pills, in order. Reports are scheduled reports (P3.6); connectors have no rows yet. */
 export type MadeFilter = "all" | "app" | "report" | "connector" | "linked";
 
 export type MadeType = Exclude<MadeFilter, "all">;
@@ -35,6 +35,17 @@ export function madeCounts(apps: App[]): Record<MadeFilter, number> {
   const counts: Record<MadeFilter, number> = { all: apps.length, app: 0, report: 0, connector: 0, linked: 0 };
   for (const a of apps) counts[madeType(a)]++;
   return counts;
+}
+
+/** Adds a person's scheduled reports to the pill counts. */
+export function withReports(counts: Record<MadeFilter, number>, reports: number): Record<MadeFilter, number> {
+  return { ...counts, all: counts.all + reports, report: counts.report + reports };
+}
+
+/** Reports whose title, question or source contains the search text. */
+export function filterReports<T extends { title: string; question: string; source: string }>(reports: T[], query: string): T[] {
+  const q = query.trim().toLowerCase();
+  return q ? reports.filter((r) => [r.title, r.question, r.source].some((f) => f.toLowerCase().includes(q))) : reports;
 }
 
 export function filterMade(apps: App[], filter: MadeFilter): App[] {

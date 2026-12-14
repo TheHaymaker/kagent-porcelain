@@ -83,6 +83,10 @@ type Config struct {
 	Work struct {
 		// PhaseAgents names the template's agents as namespace/name.
 		PhaseAgents ledger.PhaseAgents `json:"phaseAgents"`
+		// ReportAgent (namespace/name) runs scheduled reports (P3.2).
+		// Empty means workbench-analyst in the namespace of the agent a
+		// report was scheduled from.
+		ReportAgent string `json:"reportAgent,omitempty"`
 		// MaxAttempts bounds automatic retries per task (default 3).
 		MaxAttempts int `json:"maxAttempts,omitempty"`
 		// SweepInterval is how often running tasks are read back from
@@ -547,6 +551,9 @@ func (c *Config) Validate() error {
 		if ns, n, ok := strings.Cut(agent, "/"); agent != "" && (!ok || ns == "" || n == "") {
 			add("work.phaseAgents.%s must be namespace/name", name)
 		}
+	}
+	if ns, n, ok := strings.Cut(c.Work.ReportAgent, "/"); c.Work.ReportAgent != "" && (!ok || ns == "" || n == "") {
+		add("work.reportAgent must be namespace/name")
 	}
 	if (pa.Planner == "") != (pa.Builder == "") {
 		add("work.phaseAgents needs both planner and builder, or neither")

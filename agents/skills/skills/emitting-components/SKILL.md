@@ -285,6 +285,26 @@ Chart:
   so give each series a name a person understands.
 - Only chart figures a tool returned; never estimate or invent them.
 
+## ReportCard: a report from data
+
+Only the Analyst uses it, for a report it charted from a read-only query
+it ran. It takes everything a `Chart` takes, plus:
+- `title` (required here) and `source` (required): the `dataset.table` the
+  figures were read from. The card says "Read-only query of <source>".
+- `question`: what the person asked, in their words.
+
+```json
+{"id": "report", "component": "ReportCard", "title": "Overdue invoices by customer",
+ "source": "finance.invoices", "question": "Who owes us the most?", "kind": "bar", "format": "cents",
+ "labels": ["Acme", "Globex"], "series": [{"name": "Overdue", "values": [120000, 45000]}]}
+```
+
+The client draws two buttons, Send every Monday and Make it a dashboard.
+Pressing one sends the action `send_every_monday` or `make_dashboard` with
+the card's `title` and `source`; act on it with `report_schedule` or
+`report_make_dashboard`. Never add those buttons yourself, and never use
+the card for figures you did not query.
+
 ## Layout helpers
 
 - `Column` / `Row` with `children` (ids), `Card` with one `child`, `Divider`.

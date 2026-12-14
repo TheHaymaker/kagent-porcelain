@@ -2,15 +2,17 @@
 // @generated from file workbench/v1/schedules.proto (package workbench.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file workbench/v1/schedules.proto.
  */
 export const file_workbench_v1_schedules: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrYmVuY2gvdjEvc2NoZWR1bGVzLnByb3RvEgx3b3JrYmVuY2gudjEiXwoOU2NoZWR1bGVDb25maWcSDAoEbmFtZRgBIAEoCRIMCgRjcm9uGAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCRIOCgZwcm9tcHQYBCABKAkSDgoGcGF1c2VkGAUgASgIIlMKCFNjaGVkdWxlEgoKAmlkGAEgASgJEg0KBWFnZW50GAIgASgJEiwKBmNvbmZpZxgDIAEoCzIcLndvcmtiZW5jaC52MS5TY2hlZHVsZUNvbmZpZyJUChVDcmVhdGVTY2hlZHVsZVJlcXVlc3QSDQoFYWdlbnQYASABKAkSLAoGY29uZmlnGAIgASgLMhwud29ya2JlbmNoLnYxLlNjaGVkdWxlQ29uZmlnIkIKFkNyZWF0ZVNjaGVkdWxlUmVzcG9uc2USKAoIc2NoZWR1bGUYASABKAsyFi53b3JrYmVuY2gudjEuU2NoZWR1bGUibwoVVXBkYXRlU2NoZWR1bGVSZXF1ZXN0EhMKC3NjaGVkdWxlX2lkGAEgASgJEhMKC3VwZGF0ZV9tYXNrGAIgAygJEiwKBmNvbmZpZxgDIAEoCzIcLndvcmtiZW5jaC52MS5TY2hlZHVsZUNvbmZpZyJCChZVcGRhdGVTY2hlZHVsZVJlc3BvbnNlEigKCHNjaGVkdWxlGAEgASgLMhYud29ya2JlbmNoLnYxLlNjaGVkdWxlIiwKFURlbGV0ZVNjaGVkdWxlUmVxdWVzdBITCgtzY2hlZHVsZV9pZBgBIAEoCSIYChZEZWxldGVTY2hlZHVsZVJlc3BvbnNlMqgCCg9TY2hlZHVsZVNlcnZpY2USWwoOQ3JlYXRlU2NoZWR1bGUSIy53b3JrYmVuY2gudjEuQ3JlYXRlU2NoZWR1bGVSZXF1ZXN0GiQud29ya2JlbmNoLnYxLkNyZWF0ZVNjaGVkdWxlUmVzcG9uc2USWwoOVXBkYXRlU2NoZWR1bGUSIy53b3JrYmVuY2gudjEuVXBkYXRlU2NoZWR1bGVSZXF1ZXN0GiQud29ya2JlbmNoLnYxLlVwZGF0ZVNjaGVkdWxlUmVzcG9uc2USWwoORGVsZXRlU2NoZWR1bGUSIy53b3JrYmVuY2gudjEuRGVsZXRlU2NoZWR1bGVSZXF1ZXN0GiQud29ya2JlbmNoLnYxLkRlbGV0ZVNjaGVkdWxlUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM");
+  fileDesc("Chx3b3JrYmVuY2gvdjEvc2NoZWR1bGVzLnByb3RvEgx3b3JrYmVuY2gudjEiXwoOU2NoZWR1bGVDb25maWcSDAoEbmFtZRgBIAEoCRIMCgRjcm9uGAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCRIOCgZwcm9tcHQYBCABKAkSDgoGcGF1c2VkGAUgASgIIlMKCFNjaGVkdWxlEgoKAmlkGAEgASgJEg0KBWFnZW50GAIgASgJEiwKBmNvbmZpZxgDIAEoCzIcLndvcmtiZW5jaC52MS5TY2hlZHVsZUNvbmZpZyJUChVDcmVhdGVTY2hlZHVsZVJlcXVlc3QSDQoFYWdlbnQYASABKAkSLAoGY29uZmlnGAIgASgLMhwud29ya2JlbmNoLnYxLlNjaGVkdWxlQ29uZmlnIkIKFkNyZWF0ZVNjaGVkdWxlUmVzcG9uc2USKAoIc2NoZWR1bGUYASABKAsyFi53b3JrYmVuY2gudjEuU2NoZWR1bGUibwoVVXBkYXRlU2NoZWR1bGVSZXF1ZXN0EhMKC3NjaGVkdWxlX2lkGAEgASgJEhMKC3VwZGF0ZV9tYXNrGAIgAygJEiwKBmNvbmZpZxgDIAEoCzIcLndvcmtiZW5jaC52MS5TY2hlZHVsZUNvbmZpZyJCChZVcGRhdGVTY2hlZHVsZVJlc3BvbnNlEigKCHNjaGVkdWxlGAEgASgLMhYud29ya2JlbmNoLnYxLlNjaGVkdWxlIiwKFURlbGV0ZVNjaGVkdWxlUmVxdWVzdBITCgtzY2hlZHVsZV9pZBgBIAEoCSIYChZEZWxldGVTY2hlZHVsZVJlc3BvbnNlItICCg5SZXBvcnRTY2hlZHVsZRIKCgJpZBgBIAEoCRIQCghvd25lcl9pZBgCIAEoCRINCgV0aXRsZRgDIAEoCRIQCghxdWVzdGlvbhgEIAEoCRINCgVxdWVyeRgFIAEoCRIOCgZzb3VyY2UYBiABKAkSLwoJY2FyZF9raW5kGAcgASgOMhwud29ya2JlbmNoLnYxLlJlcG9ydENhcmRLaW5kEhMKC2NhcmRfZm9ybWF0GAggASgJEg0KBWFnZW50GAkgASgJEhMKC3NjaGVkdWxlX2lkGAogASgJEgwKBGNyb24YCyABKAkSEQoJdGltZV96b25lGAwgASgJEhIKCnNlc3Npb25faWQYDSABKAkSEwoLaG9sZF9yZWFzb24YDiABKAkSLgoKY3JlYXRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiHAoaTGlzdFJlcG9ydFNjaGVkdWxlc1JlcXVlc3QiVQobTGlzdFJlcG9ydFNjaGVkdWxlc1Jlc3BvbnNlEjYKEHJlcG9ydF9zY2hlZHVsZXMYASADKAsyHC53b3JrYmVuY2gudjEuUmVwb3J0U2NoZWR1bGUqgwEKDlJlcG9ydENhcmRLaW5kEiAKHFJFUE9SVF9DQVJEX0tJTkRfVU5TUEVDSUZJRUQQABIaChZSRVBPUlRfQ0FSRF9LSU5EX1RBQkxFEAESGAoUUkVQT1JUX0NBUkRfS0lORF9CQVIQAhIZChVSRVBPUlRfQ0FSRF9LSU5EX0xJTkUQAzKUAwoPU2NoZWR1bGVTZXJ2aWNlElsKDkNyZWF0ZVNjaGVkdWxlEiMud29ya2JlbmNoLnYxLkNyZWF0ZVNjaGVkdWxlUmVxdWVzdBokLndvcmtiZW5jaC52MS5DcmVhdGVTY2hlZHVsZVJlc3BvbnNlElsKDlVwZGF0ZVNjaGVkdWxlEiMud29ya2JlbmNoLnYxLlVwZGF0ZVNjaGVkdWxlUmVxdWVzdBokLndvcmtiZW5jaC52MS5VcGRhdGVTY2hlZHVsZVJlc3BvbnNlElsKDkRlbGV0ZVNjaGVkdWxlEiMud29ya2JlbmNoLnYxLkRlbGV0ZVNjaGVkdWxlUmVxdWVzdBokLndvcmtiZW5jaC52MS5EZWxldGVTY2hlZHVsZVJlc3BvbnNlEmoKE0xpc3RSZXBvcnRTY2hlZHVsZXMSKC53b3JrYmVuY2gudjEuTGlzdFJlcG9ydFNjaGVkdWxlc1JlcXVlc3QaKS53b3JrYmVuY2gudjEuTGlzdFJlcG9ydFNjaGVkdWxlc1Jlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * ScheduleConfig is what a schedule does and when.
@@ -211,6 +213,178 @@ export const DeleteScheduleResponseSchema: GenMessage<DeleteScheduleResponse> = 
   messageDesc(file_workbench_v1_schedules, 7);
 
 /**
+ * ReportSchedule is a saved read-only query and its card, sent on a kagent
+ * scheduled run for its owner.
+ *
+ * @generated from message workbench.v1.ReportSchedule
+ */
+export type ReportSchedule = Message<"workbench.v1.ReportSchedule"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string owner_id = 2;
+   */
+  ownerId: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * What the report answers, in the person's words.
+   *
+   * @generated from field: string question = 4;
+   */
+  question: string;
+
+  /**
+   * The saved read-only query, run as written each time.
+   *
+   * @generated from field: string query = 5;
+   */
+  query: string;
+
+  /**
+   * The dataset.table the query reads.
+   *
+   * @generated from field: string source = 6;
+   */
+  source: string;
+
+  /**
+   * @generated from field: workbench.v1.ReportCardKind card_kind = 7;
+   */
+  cardKind: ReportCardKind;
+
+  /**
+   * number, cents or percent.
+   *
+   * @generated from field: string card_format = 8;
+   */
+  cardFormat: string;
+
+  /**
+   * namespace/name of the agent that runs it.
+   *
+   * @generated from field: string agent = 9;
+   */
+  agent: string;
+
+  /**
+   * kagent's scheduled run ID: pause, change or delete it with
+   * UpdateSchedule and DeleteSchedule; its executions are kagent's.
+   *
+   * @generated from field: string schedule_id = 10;
+   */
+  scheduleId: string;
+
+  /**
+   * Copies of the run's cron expression and time zone.
+   *
+   * @generated from field: string cron = 11;
+   */
+  cron: string;
+
+  /**
+   * @generated from field: string time_zone = 12;
+   */
+  timeZone: string;
+
+  /**
+   * The conversation it was scheduled from.
+   *
+   * @generated from field: string session_id = 13;
+   */
+  sessionId: string;
+
+  /**
+   * Set while the report is held back, with why.
+   *
+   * @generated from field: string hold_reason = 14;
+   */
+  holdReason: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 15;
+   */
+  createdAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ReportSchedule.
+ * Use `create(ReportScheduleSchema)` to create a new message.
+ */
+export const ReportScheduleSchema: GenMessage<ReportSchedule> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_schedules, 8);
+
+/**
+ * @generated from message workbench.v1.ListReportSchedulesRequest
+ */
+export type ListReportSchedulesRequest = Message<"workbench.v1.ListReportSchedulesRequest"> & {
+};
+
+/**
+ * Describes the message workbench.v1.ListReportSchedulesRequest.
+ * Use `create(ListReportSchedulesRequestSchema)` to create a new message.
+ */
+export const ListReportSchedulesRequestSchema: GenMessage<ListReportSchedulesRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_schedules, 9);
+
+/**
+ * @generated from message workbench.v1.ListReportSchedulesResponse
+ */
+export type ListReportSchedulesResponse = Message<"workbench.v1.ListReportSchedulesResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.ReportSchedule report_schedules = 1;
+   */
+  reportSchedules: ReportSchedule[];
+};
+
+/**
+ * Describes the message workbench.v1.ListReportSchedulesResponse.
+ * Use `create(ListReportSchedulesResponseSchema)` to create a new message.
+ */
+export const ListReportSchedulesResponseSchema: GenMessage<ListReportSchedulesResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_schedules, 10);
+
+/**
+ * ReportCardKind is how a scheduled report shows its answer.
+ *
+ * @generated from enum workbench.v1.ReportCardKind
+ */
+export enum ReportCardKind {
+  /**
+   * @generated from enum value: REPORT_CARD_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: REPORT_CARD_KIND_TABLE = 1;
+   */
+  TABLE = 1,
+
+  /**
+   * @generated from enum value: REPORT_CARD_KIND_BAR = 2;
+   */
+  BAR = 2,
+
+  /**
+   * @generated from enum value: REPORT_CARD_KIND_LINE = 3;
+   */
+  LINE = 3,
+}
+
+/**
+ * Describes the enum workbench.v1.ReportCardKind.
+ */
+export const ReportCardKindSchema: GenEnum<ReportCardKind> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_schedules, 0);
+
+/**
  * ScheduleService changes kagent scheduled runs on the caller's behalf and
  * records each change in the audit trail (schedule.created, .updated,
  * .paused, .resumed, .deleted), which kagent's own ScheduledRunService does
@@ -247,6 +421,19 @@ export const ScheduleService: GenService<{
     methodKind: "unary";
     input: typeof DeleteScheduleRequestSchema;
     output: typeof DeleteScheduleResponseSchema;
+  },
+  /**
+   * ListReportSchedules lists the caller's scheduled reports (P3.2): saved
+   * read-only queries sent on a schedule. A report is put on a schedule
+   * from chat (the Analyst's report_schedule tool); its run is an ordinary
+   * schedule, paused, changed and deleted with the calls above.
+   *
+   * @generated from rpc workbench.v1.ScheduleService.ListReportSchedules
+   */
+  listReportSchedules: {
+    methodKind: "unary";
+    input: typeof ListReportSchedulesRequestSchema;
+    output: typeof ListReportSchedulesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_schedules, 0);

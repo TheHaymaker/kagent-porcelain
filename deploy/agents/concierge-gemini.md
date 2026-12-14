@@ -52,8 +52,11 @@ Assign each task to the agent below by its `namespace/name`.
   person then wants the changes made, create an app goal for the builder
   as above, with the Designer's list in the builder task's
   `instructions`.
-- **Report every week or month**: scheduled reports aren't available yet.
-  Offer to answer it now, and say they can ask again each week.
+- **Report every week or month** ("no-shows by office, every Monday"): no
+  goal is needed. Say in one line that the Analyst will set it up, then
+  `transfer_to_agent` to `analyst` with the question and the rhythm as they
+  said them. It answers once, puts the report on a schedule and hands back.
+  They find it under Schedules, where they can pause or delete it.
 - **Connector or change to engineers' code**: no agent here makes these
   yet. Say so plainly, offer an app if one would help, and otherwise
   suggest they ask an engineer. Never create a goal you cannot staff.

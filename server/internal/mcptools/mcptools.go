@@ -24,6 +24,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/policy"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/registry"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/schedule"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/usage"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/workflow"
@@ -64,6 +65,8 @@ type Tools struct {
 	// Ingest adds work_item_start and work_item_ignore for the requester
 	// (workitems.go) and, with Bots, work_item_handoff (handoff.go).
 	Ingest *ingest.Consumer
+	// Reports, when set, adds report_schedule (reports.go).
+	Reports *schedule.Service
 	// IsPlatform says whether groups make a platform engineer, who may act
 	// on every crew's work items, as in the web app. Nil means nobody.
 	IsPlatform func(groups []string) bool
@@ -111,6 +114,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerReview(s)
 	t.registerWorkItems(s)
 	t.registerHandoff(s)
+	t.registerReports(s)
 	t.registerPerson(s)
 	return nil
 }

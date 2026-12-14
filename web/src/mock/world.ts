@@ -9,6 +9,7 @@ import { RuntimeState } from "@/gen/kagent/api/v1/runtime_pb";
 import { CheckpointState, type Checkpoint } from "@/gen/kagent/api/v1/checkpoints_pb";
 import type { Session, SessionShare } from "@/gen/kagent/api/v1/sessions_pb";
 import type { ScheduledRun } from "@/gen/kagent/api/v1/scheduled_runs_pb";
+import { ReportCardKind, ReportScheduleSchema, type ReportSchedule } from "@/gen/workbench/v1/schedules_pb";
 import { ActionKind, ApprovalState, RememberScope, type Approval, type RememberedAnswer } from "@/gen/workbench/v1/approvals_pb";
 import { AppOrigin, AppRoutingSchema, AppStatus, EnvironmentName, type App, type Deployment } from "@/gen/workbench/v1/apps_pb";
 import type { AuditEvent } from "@/gen/workbench/v1/audit_pb";
@@ -58,6 +59,8 @@ export class World {
   shares: (SessionShare & { token: string })[] = [];
   checkpoints: Checkpoint[] = [];
   schedules: ScheduledRun[] = [];
+  /** Scheduled reports (P3.2): saved queries behind some of the schedules. */
+  reportSchedules: ReportSchedule[] = [];
   approvals = new Map<string, Approval>();
   remembered: RememberedAnswer[] = [];
   apps = new Map<string, App>();
@@ -546,6 +549,44 @@ function seed(world: World): void {
     createdAt: ago(60 * 24 * 7),
     updatedAt: ago(60 * 24 * 7),
   });
+
+  // A scheduled report: the Analyst's saved query, sent every Monday.
+  const reportRun = uuid();
+  world.schedules.push({
+    $typeName: "kagent.api.v1.ScheduledRun",
+    id: reportRun,
+    creator: ME.id,
+    agent: { $typeName: "kagent.api.v1.ResourceReference", namespace: "workbench", name: "workbench-analyst" },
+    config: {
+      $typeName: "kagent.api.v1.ScheduledRunConfig",
+      name: "Overdue invoices by customer",
+      schedule: "0 8 * * 1",
+      timeZone: "Europe/London",
+      prompt: "Scheduled report \"Overdue invoices by customer\". Run the saved read-only query.",
+      paused: false,
+    },
+    etag: uuid(),
+    nextExecutionTime: timestampFromDate(nextMonday9()),
+    createdAt: ago(60 * 24 * 3),
+    updatedAt: ago(60 * 24 * 3),
+  });
+  world.reportSchedules.push(
+    create(ReportScheduleSchema, {
+      id: "rs_overdue",
+      ownerId: ME.id,
+      title: "Overdue invoices by customer",
+      question: "Which customers have invoices more than 7 days overdue, and how much?",
+      query: "SELECT customer, SUM(amount_cents) AS overdue FROM finance.invoices WHERE due_date < DATE_SUB(CURRENT_DATE(), INTERVAL 7 DAY) AND paid_at IS NULL GROUP BY customer ORDER BY overdue DESC",
+      source: "finance.invoices",
+      cardKind: ReportCardKind.BAR,
+      cardFormat: "cents",
+      agent: "workbench/workbench-analyst",
+      scheduleId: reportRun,
+      cron: "0 8 * * 1",
+      timeZone: "Europe/London",
+      createdAt: ago(60 * 24 * 3),
+    }),
+  );
 }
 
 function nextMonday9(): Date {

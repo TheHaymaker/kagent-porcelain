@@ -19,14 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	LessonService_ListLessons_FullMethodName             = "/workbench.v1.LessonService/ListLessons"
-	LessonService_GetLesson_FullMethodName               = "/workbench.v1.LessonService/GetLesson"
-	LessonService_ProposeLesson_FullMethodName           = "/workbench.v1.LessonService/ProposeLesson"
-	LessonService_UpdateLesson_FullMethodName            = "/workbench.v1.LessonService/UpdateLesson"
-	LessonService_ActivateLesson_FullMethodName          = "/workbench.v1.LessonService/ActivateLesson"
-	LessonService_RetireLesson_FullMethodName            = "/workbench.v1.LessonService/RetireLesson"
-	LessonService_ExportLessonToCrew_FullMethodName      = "/workbench.v1.LessonService/ExportLessonToCrew"
-	LessonService_ListPromotionCandidates_FullMethodName = "/workbench.v1.LessonService/ListPromotionCandidates"
+	LessonService_ListLessons_FullMethodName                = "/workbench.v1.LessonService/ListLessons"
+	LessonService_GetLesson_FullMethodName                  = "/workbench.v1.LessonService/GetLesson"
+	LessonService_ProposeLesson_FullMethodName              = "/workbench.v1.LessonService/ProposeLesson"
+	LessonService_UpdateLesson_FullMethodName               = "/workbench.v1.LessonService/UpdateLesson"
+	LessonService_ActivateLesson_FullMethodName             = "/workbench.v1.LessonService/ActivateLesson"
+	LessonService_RetireLesson_FullMethodName               = "/workbench.v1.LessonService/RetireLesson"
+	LessonService_ExportLessonToCrew_FullMethodName         = "/workbench.v1.LessonService/ExportLessonToCrew"
+	LessonService_ListPromotionCandidates_FullMethodName    = "/workbench.v1.LessonService/ListPromotionCandidates"
+	LessonService_ListCrewConventions_FullMethodName        = "/workbench.v1.LessonService/ListCrewConventions"
+	LessonService_PromoteLessonToConventions_FullMethodName = "/workbench.v1.LessonService/PromoteLessonToConventions"
 )
 
 // LessonServiceClient is the client API for LessonService service.
@@ -59,6 +61,14 @@ type LessonServiceClient interface {
 	// ListPromotionCandidates lists active lessons that recurred in enough
 	// sessions to be drafted into a skill and have not been yet.
 	ListPromotionCandidates(ctx context.Context, in *ListPromotionCandidatesRequest, opts ...grpc.CallOption) (*ListPromotionCandidatesResponse, error)
+	// ListCrewConventions lists a crew's conventions (the active crew lessons
+	// its members promoted) and the crew lessons that could join them.
+	ListCrewConventions(ctx context.Context, in *ListCrewConventionsRequest, opts ...grpc.CallOption) (*ListCrewConventionsResponse, error)
+	// PromoteLessonToConventions makes a crew lesson one of the crew's
+	// conventions, putting it into use if it was only proposed, and drafts
+	// the crew's conventions skill in the Library again. Promoting a lesson
+	// that already is a convention changes nothing.
+	PromoteLessonToConventions(ctx context.Context, in *PromoteLessonToConventionsRequest, opts ...grpc.CallOption) (*PromoteLessonToConventionsResponse, error)
 }
 
 type lessonServiceClient struct {
@@ -149,6 +159,26 @@ func (c *lessonServiceClient) ListPromotionCandidates(ctx context.Context, in *L
 	return out, nil
 }
 
+func (c *lessonServiceClient) ListCrewConventions(ctx context.Context, in *ListCrewConventionsRequest, opts ...grpc.CallOption) (*ListCrewConventionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCrewConventionsResponse)
+	err := c.cc.Invoke(ctx, LessonService_ListCrewConventions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *lessonServiceClient) PromoteLessonToConventions(ctx context.Context, in *PromoteLessonToConventionsRequest, opts ...grpc.CallOption) (*PromoteLessonToConventionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PromoteLessonToConventionsResponse)
+	err := c.cc.Invoke(ctx, LessonService_PromoteLessonToConventions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LessonServiceServer is the server API for LessonService service.
 // All implementations must embed UnimplementedLessonServiceServer
 // for forward compatibility.
@@ -179,6 +209,14 @@ type LessonServiceServer interface {
 	// ListPromotionCandidates lists active lessons that recurred in enough
 	// sessions to be drafted into a skill and have not been yet.
 	ListPromotionCandidates(context.Context, *ListPromotionCandidatesRequest) (*ListPromotionCandidatesResponse, error)
+	// ListCrewConventions lists a crew's conventions (the active crew lessons
+	// its members promoted) and the crew lessons that could join them.
+	ListCrewConventions(context.Context, *ListCrewConventionsRequest) (*ListCrewConventionsResponse, error)
+	// PromoteLessonToConventions makes a crew lesson one of the crew's
+	// conventions, putting it into use if it was only proposed, and drafts
+	// the crew's conventions skill in the Library again. Promoting a lesson
+	// that already is a convention changes nothing.
+	PromoteLessonToConventions(context.Context, *PromoteLessonToConventionsRequest) (*PromoteLessonToConventionsResponse, error)
 	mustEmbedUnimplementedLessonServiceServer()
 }
 
@@ -212,6 +250,12 @@ func (UnimplementedLessonServiceServer) ExportLessonToCrew(context.Context, *Exp
 }
 func (UnimplementedLessonServiceServer) ListPromotionCandidates(context.Context, *ListPromotionCandidatesRequest) (*ListPromotionCandidatesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPromotionCandidates not implemented")
+}
+func (UnimplementedLessonServiceServer) ListCrewConventions(context.Context, *ListCrewConventionsRequest) (*ListCrewConventionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCrewConventions not implemented")
+}
+func (UnimplementedLessonServiceServer) PromoteLessonToConventions(context.Context, *PromoteLessonToConventionsRequest) (*PromoteLessonToConventionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PromoteLessonToConventions not implemented")
 }
 func (UnimplementedLessonServiceServer) mustEmbedUnimplementedLessonServiceServer() {}
 func (UnimplementedLessonServiceServer) testEmbeddedByValue()                       {}
@@ -378,6 +422,42 @@ func _LessonService_ListPromotionCandidates_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LessonService_ListCrewConventions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCrewConventionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LessonServiceServer).ListCrewConventions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LessonService_ListCrewConventions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LessonServiceServer).ListCrewConventions(ctx, req.(*ListCrewConventionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _LessonService_PromoteLessonToConventions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PromoteLessonToConventionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LessonServiceServer).PromoteLessonToConventions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LessonService_PromoteLessonToConventions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LessonServiceServer).PromoteLessonToConventions(ctx, req.(*PromoteLessonToConventionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LessonService_ServiceDesc is the grpc.ServiceDesc for LessonService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -416,6 +496,14 @@ var LessonService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListPromotionCandidates",
 			Handler:    _LessonService_ListPromotionCandidates_Handler,
+		},
+		{
+			MethodName: "ListCrewConventions",
+			Handler:    _LessonService_ListCrewConventions_Handler,
+		},
+		{
+			MethodName: "PromoteLessonToConventions",
+			Handler:    _LessonService_PromoteLessonToConventions_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

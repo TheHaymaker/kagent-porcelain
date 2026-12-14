@@ -210,9 +210,13 @@ type Lesson struct {
 	// Lessons consolidation judged to contradict this one.
 	Conflicts []*LessonConflict `protobuf:"bytes,15,rep,name=conflicts,proto3" json:"conflicts,omitempty"`
 	// The Library entry a skill drafted from this lesson was submitted as.
-	PromotionRef  string                 `protobuf:"bytes,16,opt,name=promotion_ref,json=promotionRef,proto3" json:"promotion_ref,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	PromotionRef string                 `protobuf:"bytes,16,opt,name=promotion_ref,json=promotionRef,proto3" json:"promotion_ref,omitempty"`
+	CreatedAt    *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt    *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Set on a crew lesson that is one of the crew's conventions: when it
+	// was promoted, and by whom.
+	ConventionAt  *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=convention_at,json=conventionAt,proto3" json:"convention_at,omitempty"`
+	ConventionBy  string                 `protobuf:"bytes,20,opt,name=convention_by,json=conventionBy,proto3" json:"convention_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -371,6 +375,20 @@ func (x *Lesson) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Lesson) GetConventionAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ConventionAt
+	}
+	return nil
+}
+
+func (x *Lesson) GetConventionBy() string {
+	if x != nil {
+		return x.ConventionBy
+	}
+	return ""
 }
 
 type ListLessonsRequest struct {
@@ -1187,6 +1205,308 @@ func (x *ListPromotionCandidatesResponse) GetPage() *PageResponse {
 	return nil
 }
 
+// Convention is a crew lesson as the conventions screen shows it.
+type Convention struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Lesson *Lesson                `protobuf:"bytes,1,opt,name=lesson,proto3" json:"lesson,omitempty"`
+	// Merge requests whose bots recalled the rule while working on them.
+	AppliedMergeRequestCount int32 `protobuf:"varint,2,opt,name=applied_merge_request_count,json=appliedMergeRequestCount,proto3" json:"applied_merge_request_count,omitempty"`
+	// The work item the lesson was learned on, when it was learned in a
+	// bot's session on one, and that item's merge request, if it has one.
+	SourceWorkItemId string `protobuf:"bytes,3,opt,name=source_work_item_id,json=sourceWorkItemId,proto3" json:"source_work_item_id,omitempty"`
+	SourceTitle      string `protobuf:"bytes,4,opt,name=source_title,json=sourceTitle,proto3" json:"source_title,omitempty"`
+	// project!iid, e.g. "apps/book-club!20".
+	SourceMergeRequest    string `protobuf:"bytes,5,opt,name=source_merge_request,json=sourceMergeRequest,proto3" json:"source_merge_request,omitempty"`
+	SourceMergeRequestUrl string `protobuf:"bytes,6,opt,name=source_merge_request_url,json=sourceMergeRequestUrl,proto3" json:"source_merge_request_url,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *Convention) Reset() {
+	*x = Convention{}
+	mi := &file_workbench_v1_lessons_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Convention) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Convention) ProtoMessage() {}
+
+func (x *Convention) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_lessons_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Convention.ProtoReflect.Descriptor instead.
+func (*Convention) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_lessons_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *Convention) GetLesson() *Lesson {
+	if x != nil {
+		return x.Lesson
+	}
+	return nil
+}
+
+func (x *Convention) GetAppliedMergeRequestCount() int32 {
+	if x != nil {
+		return x.AppliedMergeRequestCount
+	}
+	return 0
+}
+
+func (x *Convention) GetSourceWorkItemId() string {
+	if x != nil {
+		return x.SourceWorkItemId
+	}
+	return ""
+}
+
+func (x *Convention) GetSourceTitle() string {
+	if x != nil {
+		return x.SourceTitle
+	}
+	return ""
+}
+
+func (x *Convention) GetSourceMergeRequest() string {
+	if x != nil {
+		return x.SourceMergeRequest
+	}
+	return ""
+}
+
+func (x *Convention) GetSourceMergeRequestUrl() string {
+	if x != nil {
+		return x.SourceMergeRequestUrl
+	}
+	return ""
+}
+
+type ListCrewConventionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCrewConventionsRequest) Reset() {
+	*x = ListCrewConventionsRequest{}
+	mi := &file_workbench_v1_lessons_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCrewConventionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCrewConventionsRequest) ProtoMessage() {}
+
+func (x *ListCrewConventionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_lessons_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCrewConventionsRequest.ProtoReflect.Descriptor instead.
+func (*ListCrewConventionsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_lessons_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListCrewConventionsRequest) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+type ListCrewConventionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The crew's conventions skill in the Library: its name, and its entry
+	// once it has been drafted.
+	SkillName      string `protobuf:"bytes,1,opt,name=skill_name,json=skillName,proto3" json:"skill_name,omitempty"`
+	LibraryEntryId string `protobuf:"bytes,2,opt,name=library_entry_id,json=libraryEntryId,proto3" json:"library_entry_id,omitempty"`
+	// Conventions, newest promotion first.
+	Active []*Convention `protobuf:"bytes,3,rep,name=active,proto3" json:"active,omitempty"`
+	// Proposed and active crew lessons that are not conventions yet.
+	Suggested     []*Convention `protobuf:"bytes,4,rep,name=suggested,proto3" json:"suggested,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCrewConventionsResponse) Reset() {
+	*x = ListCrewConventionsResponse{}
+	mi := &file_workbench_v1_lessons_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCrewConventionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCrewConventionsResponse) ProtoMessage() {}
+
+func (x *ListCrewConventionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_lessons_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCrewConventionsResponse.ProtoReflect.Descriptor instead.
+func (*ListCrewConventionsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_lessons_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListCrewConventionsResponse) GetSkillName() string {
+	if x != nil {
+		return x.SkillName
+	}
+	return ""
+}
+
+func (x *ListCrewConventionsResponse) GetLibraryEntryId() string {
+	if x != nil {
+		return x.LibraryEntryId
+	}
+	return ""
+}
+
+func (x *ListCrewConventionsResponse) GetActive() []*Convention {
+	if x != nil {
+		return x.Active
+	}
+	return nil
+}
+
+func (x *ListCrewConventionsResponse) GetSuggested() []*Convention {
+	if x != nil {
+		return x.Suggested
+	}
+	return nil
+}
+
+type PromoteLessonToConventionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PromoteLessonToConventionsRequest) Reset() {
+	*x = PromoteLessonToConventionsRequest{}
+	mi := &file_workbench_v1_lessons_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PromoteLessonToConventionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PromoteLessonToConventionsRequest) ProtoMessage() {}
+
+func (x *PromoteLessonToConventionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_lessons_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PromoteLessonToConventionsRequest.ProtoReflect.Descriptor instead.
+func (*PromoteLessonToConventionsRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_lessons_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *PromoteLessonToConventionsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type PromoteLessonToConventionsResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Lesson *Lesson                `protobuf:"bytes,1,opt,name=lesson,proto3" json:"lesson,omitempty"`
+	// False when the lesson already was a convention.
+	Promoted      bool `protobuf:"varint,2,opt,name=promoted,proto3" json:"promoted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PromoteLessonToConventionsResponse) Reset() {
+	*x = PromoteLessonToConventionsResponse{}
+	mi := &file_workbench_v1_lessons_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PromoteLessonToConventionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PromoteLessonToConventionsResponse) ProtoMessage() {}
+
+func (x *PromoteLessonToConventionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_lessons_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PromoteLessonToConventionsResponse.ProtoReflect.Descriptor instead.
+func (*PromoteLessonToConventionsResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_lessons_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *PromoteLessonToConventionsResponse) GetLesson() *Lesson {
+	if x != nil {
+		return x.Lesson
+	}
+	return nil
+}
+
+func (x *PromoteLessonToConventionsResponse) GetPromoted() bool {
+	if x != nil {
+		return x.Promoted
+	}
+	return false
+}
+
 var File_workbench_v1_lessons_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_lessons_proto_rawDesc = "" +
@@ -1194,7 +1514,7 @@ const file_workbench_v1_lessons_proto_rawDesc = "" +
 	"\x1aworkbench/v1/lessons.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"E\n" +
 	"\x0eLessonConflict\x12\x1b\n" +
 	"\tlesson_id\x18\x01 \x01(\tR\blessonId\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xdc\x05\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xc2\x06\n" +
 	"\x06Lesson\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12/\n" +
@@ -1216,7 +1536,9 @@ const file_workbench_v1_lessons_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc7\x01\n" +
+	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12?\n" +
+	"\rconvention_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\fconventionAt\x12#\n" +
+	"\rconvention_by\x18\x14 \x01(\tR\fconventionBy\"\xc7\x01\n" +
 	"\x12ListLessonsRequest\x12/\n" +
 	"\x05scope\x18\x01 \x01(\x0e2\x19.workbench.v1.LessonScopeR\x05scope\x12\x19\n" +
 	"\bscope_id\x18\x02 \x01(\tR\ascopeId\x126\n" +
@@ -1262,7 +1584,28 @@ const file_workbench_v1_lessons_proto_rawDesc = "" +
 	"\x1fListPromotionCandidatesResponse\x12.\n" +
 	"\alessons\x18\x01 \x03(\v2\x14.workbench.v1.LessonR\alessons\x12\x1c\n" +
 	"\tthreshold\x18\x02 \x01(\x05R\tthreshold\x12.\n" +
-	"\x04page\x18\x03 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page*\xad\x01\n" +
+	"\x04page\x18\x03 \x01(\v2\x1a.workbench.v1.PageResponseR\x04page\"\xb6\x02\n" +
+	"\n" +
+	"Convention\x12,\n" +
+	"\x06lesson\x18\x01 \x01(\v2\x14.workbench.v1.LessonR\x06lesson\x12=\n" +
+	"\x1bapplied_merge_request_count\x18\x02 \x01(\x05R\x18appliedMergeRequestCount\x12-\n" +
+	"\x13source_work_item_id\x18\x03 \x01(\tR\x10sourceWorkItemId\x12!\n" +
+	"\fsource_title\x18\x04 \x01(\tR\vsourceTitle\x120\n" +
+	"\x14source_merge_request\x18\x05 \x01(\tR\x12sourceMergeRequest\x127\n" +
+	"\x18source_merge_request_url\x18\x06 \x01(\tR\x15sourceMergeRequestUrl\"5\n" +
+	"\x1aListCrewConventionsRequest\x12\x17\n" +
+	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"\xd0\x01\n" +
+	"\x1bListCrewConventionsResponse\x12\x1d\n" +
+	"\n" +
+	"skill_name\x18\x01 \x01(\tR\tskillName\x12(\n" +
+	"\x10library_entry_id\x18\x02 \x01(\tR\x0elibraryEntryId\x120\n" +
+	"\x06active\x18\x03 \x03(\v2\x18.workbench.v1.ConventionR\x06active\x126\n" +
+	"\tsuggested\x18\x04 \x03(\v2\x18.workbench.v1.ConventionR\tsuggested\"3\n" +
+	"!PromoteLessonToConventionsRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"n\n" +
+	"\"PromoteLessonToConventionsResponse\x12,\n" +
+	"\x06lesson\x18\x01 \x01(\v2\x14.workbench.v1.LessonR\x06lesson\x12\x1a\n" +
+	"\bpromoted\x18\x02 \x01(\bR\bpromoted*\xad\x01\n" +
 	"\vLessonScope\x12\x1c\n" +
 	"\x18LESSON_SCOPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13LESSON_SCOPE_PERSON\x10\x01\x12\x14\n" +
@@ -1274,7 +1617,7 @@ const file_workbench_v1_lessons_proto_rawDesc = "" +
 	"\x19LESSON_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16LESSON_STATUS_PROPOSED\x10\x01\x12\x18\n" +
 	"\x14LESSON_STATUS_ACTIVE\x10\x02\x12\x19\n" +
-	"\x15LESSON_STATUS_RETIRED\x10\x032\xf7\x05\n" +
+	"\x15LESSON_STATUS_RETIRED\x10\x032\xe4\a\n" +
 	"\rLessonService\x12R\n" +
 	"\vListLessons\x12 .workbench.v1.ListLessonsRequest\x1a!.workbench.v1.ListLessonsResponse\x12L\n" +
 	"\tGetLesson\x12\x1e.workbench.v1.GetLessonRequest\x1a\x1f.workbench.v1.GetLessonResponse\x12X\n" +
@@ -1283,7 +1626,9 @@ const file_workbench_v1_lessons_proto_rawDesc = "" +
 	"\x0eActivateLesson\x12#.workbench.v1.ActivateLessonRequest\x1a$.workbench.v1.ActivateLessonResponse\x12U\n" +
 	"\fRetireLesson\x12!.workbench.v1.RetireLessonRequest\x1a\".workbench.v1.RetireLessonResponse\x12g\n" +
 	"\x12ExportLessonToCrew\x12'.workbench.v1.ExportLessonToCrewRequest\x1a(.workbench.v1.ExportLessonToCrewResponse\x12v\n" +
-	"\x17ListPromotionCandidates\x12,.workbench.v1.ListPromotionCandidatesRequest\x1a-.workbench.v1.ListPromotionCandidatesResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x17ListPromotionCandidates\x12,.workbench.v1.ListPromotionCandidatesRequest\x1a-.workbench.v1.ListPromotionCandidatesResponse\x12j\n" +
+	"\x13ListCrewConventions\x12(.workbench.v1.ListCrewConventionsRequest\x1a).workbench.v1.ListCrewConventionsResponse\x12\x7f\n" +
+	"\x1aPromoteLessonToConventions\x12/.workbench.v1.PromoteLessonToConventionsRequest\x1a0.workbench.v1.PromoteLessonToConventionsResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_lessons_proto_rawDescOnce sync.Once
@@ -1298,74 +1643,88 @@ func file_workbench_v1_lessons_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_lessons_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_workbench_v1_lessons_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_workbench_v1_lessons_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_workbench_v1_lessons_proto_goTypes = []any{
-	(LessonScope)(0),                        // 0: workbench.v1.LessonScope
-	(LessonStatus)(0),                       // 1: workbench.v1.LessonStatus
-	(*LessonConflict)(nil),                  // 2: workbench.v1.LessonConflict
-	(*Lesson)(nil),                          // 3: workbench.v1.Lesson
-	(*ListLessonsRequest)(nil),              // 4: workbench.v1.ListLessonsRequest
-	(*ListLessonsResponse)(nil),             // 5: workbench.v1.ListLessonsResponse
-	(*GetLessonRequest)(nil),                // 6: workbench.v1.GetLessonRequest
-	(*GetLessonResponse)(nil),               // 7: workbench.v1.GetLessonResponse
-	(*ProposeLessonRequest)(nil),            // 8: workbench.v1.ProposeLessonRequest
-	(*ProposeLessonResponse)(nil),           // 9: workbench.v1.ProposeLessonResponse
-	(*UpdateLessonRequest)(nil),             // 10: workbench.v1.UpdateLessonRequest
-	(*UpdateLessonResponse)(nil),            // 11: workbench.v1.UpdateLessonResponse
-	(*ActivateLessonRequest)(nil),           // 12: workbench.v1.ActivateLessonRequest
-	(*ActivateLessonResponse)(nil),          // 13: workbench.v1.ActivateLessonResponse
-	(*RetireLessonRequest)(nil),             // 14: workbench.v1.RetireLessonRequest
-	(*RetireLessonResponse)(nil),            // 15: workbench.v1.RetireLessonResponse
-	(*ExportLessonToCrewRequest)(nil),       // 16: workbench.v1.ExportLessonToCrewRequest
-	(*ExportLessonToCrewResponse)(nil),      // 17: workbench.v1.ExportLessonToCrewResponse
-	(*ListPromotionCandidatesRequest)(nil),  // 18: workbench.v1.ListPromotionCandidatesRequest
-	(*ListPromotionCandidatesResponse)(nil), // 19: workbench.v1.ListPromotionCandidatesResponse
-	(*timestamppb.Timestamp)(nil),           // 20: google.protobuf.Timestamp
-	(*PageRequest)(nil),                     // 21: workbench.v1.PageRequest
-	(*PageResponse)(nil),                    // 22: workbench.v1.PageResponse
+	(LessonScope)(0),                           // 0: workbench.v1.LessonScope
+	(LessonStatus)(0),                          // 1: workbench.v1.LessonStatus
+	(*LessonConflict)(nil),                     // 2: workbench.v1.LessonConflict
+	(*Lesson)(nil),                             // 3: workbench.v1.Lesson
+	(*ListLessonsRequest)(nil),                 // 4: workbench.v1.ListLessonsRequest
+	(*ListLessonsResponse)(nil),                // 5: workbench.v1.ListLessonsResponse
+	(*GetLessonRequest)(nil),                   // 6: workbench.v1.GetLessonRequest
+	(*GetLessonResponse)(nil),                  // 7: workbench.v1.GetLessonResponse
+	(*ProposeLessonRequest)(nil),               // 8: workbench.v1.ProposeLessonRequest
+	(*ProposeLessonResponse)(nil),              // 9: workbench.v1.ProposeLessonResponse
+	(*UpdateLessonRequest)(nil),                // 10: workbench.v1.UpdateLessonRequest
+	(*UpdateLessonResponse)(nil),               // 11: workbench.v1.UpdateLessonResponse
+	(*ActivateLessonRequest)(nil),              // 12: workbench.v1.ActivateLessonRequest
+	(*ActivateLessonResponse)(nil),             // 13: workbench.v1.ActivateLessonResponse
+	(*RetireLessonRequest)(nil),                // 14: workbench.v1.RetireLessonRequest
+	(*RetireLessonResponse)(nil),               // 15: workbench.v1.RetireLessonResponse
+	(*ExportLessonToCrewRequest)(nil),          // 16: workbench.v1.ExportLessonToCrewRequest
+	(*ExportLessonToCrewResponse)(nil),         // 17: workbench.v1.ExportLessonToCrewResponse
+	(*ListPromotionCandidatesRequest)(nil),     // 18: workbench.v1.ListPromotionCandidatesRequest
+	(*ListPromotionCandidatesResponse)(nil),    // 19: workbench.v1.ListPromotionCandidatesResponse
+	(*Convention)(nil),                         // 20: workbench.v1.Convention
+	(*ListCrewConventionsRequest)(nil),         // 21: workbench.v1.ListCrewConventionsRequest
+	(*ListCrewConventionsResponse)(nil),        // 22: workbench.v1.ListCrewConventionsResponse
+	(*PromoteLessonToConventionsRequest)(nil),  // 23: workbench.v1.PromoteLessonToConventionsRequest
+	(*PromoteLessonToConventionsResponse)(nil), // 24: workbench.v1.PromoteLessonToConventionsResponse
+	(*timestamppb.Timestamp)(nil),              // 25: google.protobuf.Timestamp
+	(*PageRequest)(nil),                        // 26: workbench.v1.PageRequest
+	(*PageResponse)(nil),                       // 27: workbench.v1.PageResponse
 }
 var file_workbench_v1_lessons_proto_depIdxs = []int32{
 	0,  // 0: workbench.v1.Lesson.scope:type_name -> workbench.v1.LessonScope
 	1,  // 1: workbench.v1.Lesson.status:type_name -> workbench.v1.LessonStatus
 	2,  // 2: workbench.v1.Lesson.conflicts:type_name -> workbench.v1.LessonConflict
-	20, // 3: workbench.v1.Lesson.created_at:type_name -> google.protobuf.Timestamp
-	20, // 4: workbench.v1.Lesson.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 5: workbench.v1.ListLessonsRequest.scope:type_name -> workbench.v1.LessonScope
-	1,  // 6: workbench.v1.ListLessonsRequest.statuses:type_name -> workbench.v1.LessonStatus
-	21, // 7: workbench.v1.ListLessonsRequest.page:type_name -> workbench.v1.PageRequest
-	3,  // 8: workbench.v1.ListLessonsResponse.lessons:type_name -> workbench.v1.Lesson
-	22, // 9: workbench.v1.ListLessonsResponse.page:type_name -> workbench.v1.PageResponse
-	3,  // 10: workbench.v1.GetLessonResponse.lesson:type_name -> workbench.v1.Lesson
-	0,  // 11: workbench.v1.ProposeLessonRequest.scope:type_name -> workbench.v1.LessonScope
-	3,  // 12: workbench.v1.ProposeLessonResponse.lesson:type_name -> workbench.v1.Lesson
-	3,  // 13: workbench.v1.UpdateLessonResponse.lesson:type_name -> workbench.v1.Lesson
-	3,  // 14: workbench.v1.ActivateLessonResponse.lesson:type_name -> workbench.v1.Lesson
-	3,  // 15: workbench.v1.RetireLessonResponse.lesson:type_name -> workbench.v1.Lesson
-	3,  // 16: workbench.v1.ExportLessonToCrewResponse.lesson:type_name -> workbench.v1.Lesson
-	21, // 17: workbench.v1.ListPromotionCandidatesRequest.page:type_name -> workbench.v1.PageRequest
-	3,  // 18: workbench.v1.ListPromotionCandidatesResponse.lessons:type_name -> workbench.v1.Lesson
-	22, // 19: workbench.v1.ListPromotionCandidatesResponse.page:type_name -> workbench.v1.PageResponse
-	4,  // 20: workbench.v1.LessonService.ListLessons:input_type -> workbench.v1.ListLessonsRequest
-	6,  // 21: workbench.v1.LessonService.GetLesson:input_type -> workbench.v1.GetLessonRequest
-	8,  // 22: workbench.v1.LessonService.ProposeLesson:input_type -> workbench.v1.ProposeLessonRequest
-	10, // 23: workbench.v1.LessonService.UpdateLesson:input_type -> workbench.v1.UpdateLessonRequest
-	12, // 24: workbench.v1.LessonService.ActivateLesson:input_type -> workbench.v1.ActivateLessonRequest
-	14, // 25: workbench.v1.LessonService.RetireLesson:input_type -> workbench.v1.RetireLessonRequest
-	16, // 26: workbench.v1.LessonService.ExportLessonToCrew:input_type -> workbench.v1.ExportLessonToCrewRequest
-	18, // 27: workbench.v1.LessonService.ListPromotionCandidates:input_type -> workbench.v1.ListPromotionCandidatesRequest
-	5,  // 28: workbench.v1.LessonService.ListLessons:output_type -> workbench.v1.ListLessonsResponse
-	7,  // 29: workbench.v1.LessonService.GetLesson:output_type -> workbench.v1.GetLessonResponse
-	9,  // 30: workbench.v1.LessonService.ProposeLesson:output_type -> workbench.v1.ProposeLessonResponse
-	11, // 31: workbench.v1.LessonService.UpdateLesson:output_type -> workbench.v1.UpdateLessonResponse
-	13, // 32: workbench.v1.LessonService.ActivateLesson:output_type -> workbench.v1.ActivateLessonResponse
-	15, // 33: workbench.v1.LessonService.RetireLesson:output_type -> workbench.v1.RetireLessonResponse
-	17, // 34: workbench.v1.LessonService.ExportLessonToCrew:output_type -> workbench.v1.ExportLessonToCrewResponse
-	19, // 35: workbench.v1.LessonService.ListPromotionCandidates:output_type -> workbench.v1.ListPromotionCandidatesResponse
-	28, // [28:36] is the sub-list for method output_type
-	20, // [20:28] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	25, // 3: workbench.v1.Lesson.created_at:type_name -> google.protobuf.Timestamp
+	25, // 4: workbench.v1.Lesson.updated_at:type_name -> google.protobuf.Timestamp
+	25, // 5: workbench.v1.Lesson.convention_at:type_name -> google.protobuf.Timestamp
+	0,  // 6: workbench.v1.ListLessonsRequest.scope:type_name -> workbench.v1.LessonScope
+	1,  // 7: workbench.v1.ListLessonsRequest.statuses:type_name -> workbench.v1.LessonStatus
+	26, // 8: workbench.v1.ListLessonsRequest.page:type_name -> workbench.v1.PageRequest
+	3,  // 9: workbench.v1.ListLessonsResponse.lessons:type_name -> workbench.v1.Lesson
+	27, // 10: workbench.v1.ListLessonsResponse.page:type_name -> workbench.v1.PageResponse
+	3,  // 11: workbench.v1.GetLessonResponse.lesson:type_name -> workbench.v1.Lesson
+	0,  // 12: workbench.v1.ProposeLessonRequest.scope:type_name -> workbench.v1.LessonScope
+	3,  // 13: workbench.v1.ProposeLessonResponse.lesson:type_name -> workbench.v1.Lesson
+	3,  // 14: workbench.v1.UpdateLessonResponse.lesson:type_name -> workbench.v1.Lesson
+	3,  // 15: workbench.v1.ActivateLessonResponse.lesson:type_name -> workbench.v1.Lesson
+	3,  // 16: workbench.v1.RetireLessonResponse.lesson:type_name -> workbench.v1.Lesson
+	3,  // 17: workbench.v1.ExportLessonToCrewResponse.lesson:type_name -> workbench.v1.Lesson
+	26, // 18: workbench.v1.ListPromotionCandidatesRequest.page:type_name -> workbench.v1.PageRequest
+	3,  // 19: workbench.v1.ListPromotionCandidatesResponse.lessons:type_name -> workbench.v1.Lesson
+	27, // 20: workbench.v1.ListPromotionCandidatesResponse.page:type_name -> workbench.v1.PageResponse
+	3,  // 21: workbench.v1.Convention.lesson:type_name -> workbench.v1.Lesson
+	20, // 22: workbench.v1.ListCrewConventionsResponse.active:type_name -> workbench.v1.Convention
+	20, // 23: workbench.v1.ListCrewConventionsResponse.suggested:type_name -> workbench.v1.Convention
+	3,  // 24: workbench.v1.PromoteLessonToConventionsResponse.lesson:type_name -> workbench.v1.Lesson
+	4,  // 25: workbench.v1.LessonService.ListLessons:input_type -> workbench.v1.ListLessonsRequest
+	6,  // 26: workbench.v1.LessonService.GetLesson:input_type -> workbench.v1.GetLessonRequest
+	8,  // 27: workbench.v1.LessonService.ProposeLesson:input_type -> workbench.v1.ProposeLessonRequest
+	10, // 28: workbench.v1.LessonService.UpdateLesson:input_type -> workbench.v1.UpdateLessonRequest
+	12, // 29: workbench.v1.LessonService.ActivateLesson:input_type -> workbench.v1.ActivateLessonRequest
+	14, // 30: workbench.v1.LessonService.RetireLesson:input_type -> workbench.v1.RetireLessonRequest
+	16, // 31: workbench.v1.LessonService.ExportLessonToCrew:input_type -> workbench.v1.ExportLessonToCrewRequest
+	18, // 32: workbench.v1.LessonService.ListPromotionCandidates:input_type -> workbench.v1.ListPromotionCandidatesRequest
+	21, // 33: workbench.v1.LessonService.ListCrewConventions:input_type -> workbench.v1.ListCrewConventionsRequest
+	23, // 34: workbench.v1.LessonService.PromoteLessonToConventions:input_type -> workbench.v1.PromoteLessonToConventionsRequest
+	5,  // 35: workbench.v1.LessonService.ListLessons:output_type -> workbench.v1.ListLessonsResponse
+	7,  // 36: workbench.v1.LessonService.GetLesson:output_type -> workbench.v1.GetLessonResponse
+	9,  // 37: workbench.v1.LessonService.ProposeLesson:output_type -> workbench.v1.ProposeLessonResponse
+	11, // 38: workbench.v1.LessonService.UpdateLesson:output_type -> workbench.v1.UpdateLessonResponse
+	13, // 39: workbench.v1.LessonService.ActivateLesson:output_type -> workbench.v1.ActivateLessonResponse
+	15, // 40: workbench.v1.LessonService.RetireLesson:output_type -> workbench.v1.RetireLessonResponse
+	17, // 41: workbench.v1.LessonService.ExportLessonToCrew:output_type -> workbench.v1.ExportLessonToCrewResponse
+	19, // 42: workbench.v1.LessonService.ListPromotionCandidates:output_type -> workbench.v1.ListPromotionCandidatesResponse
+	22, // 43: workbench.v1.LessonService.ListCrewConventions:output_type -> workbench.v1.ListCrewConventionsResponse
+	24, // 44: workbench.v1.LessonService.PromoteLessonToConventions:output_type -> workbench.v1.PromoteLessonToConventionsResponse
+	35, // [35:45] is the sub-list for method output_type
+	25, // [25:35] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_lessons_proto_init() }
@@ -1380,7 +1739,7 @@ func file_workbench_v1_lessons_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_lessons_proto_rawDesc), len(file_workbench_v1_lessons_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   18,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
