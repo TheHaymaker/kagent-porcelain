@@ -82,7 +82,7 @@
 }
 .wf-empty { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; pointer-events: none; }
 
-.wf-node { position: relative; overflow: visible; cursor: grab; }
+.wf-canvas .wf-node { position: relative; overflow: visible; cursor: grab; }
 .wf-node > span { max-width: 100%; }
 .wf-node-source { border-left-color: var(--info); }
 .wf-node-bot { border-left-color: var(--accent); }
@@ -183,4 +183,22 @@
   .wf-panes { grid-template-columns: minmax(0, 1fr); height: auto; }
   .wf-stage { height: 520px; }
   .wf-panel { max-height: 420px; }
+}
+
+/* Runs on the canvas (P6.4). */
+.wf-run-panes { grid-template-columns: 240px minmax(0, 1fr) 280px; }
+.wf-run-list, .wf-run-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.wf-run-link { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); color: inherit; text-decoration: none; }
+.wf-run-link:hover { background: var(--surface-2); }
+.wf-run-link-current { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.wf-run-title { overflow-wrap: anywhere; }
+.wf-run-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.wf-run-step { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.wf-run-step:hover { background: var(--surface-2); }
+.wf-run-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; }
+.wf-run-facts dt { color: var(--text-muted); font-size: var(--text-sm); }
+.wf-run-facts dd { margin: 0; overflow-wrap: anywhere; }
+.wf-run-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+@media (max-width: 900px) {
+  .wf-run-panes { grid-template-columns: minmax(0, 1fr); }
 }

@@ -4,7 +4,8 @@
  * the same check as CheckLibraryWorkflow and opens a workflow_publish
  * approval; once that is approved on the Approvals page the workflow is
  * published, with its routing rule and the tools its bots were granted.
- * Runs are not mocked.
+ * A published workflow can be started by hand: the run's steps then move on
+ * by themselves every few seconds, so the canvas has something to show.
  */
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
@@ -12,7 +13,8 @@ import { ActionKind, ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { IntegrationKind } from "@/gen/workbench/v1/integrations_pb";
 import { WorkflowIssueSeverity } from "@/gen/workbench/v1/library_pb";
-import { WorkflowSchema, WorkflowService, WorkflowStatus, type Workflow, type WorkflowGrant } from "@/gen/workbench/v1/workflows_pb";
+import { GoalSchema, GoalStatus, TaskStatus, WorkTaskSchema, type WorkTask } from "@/gen/workbench/v1/work_pb";
+import { WorkflowRunSchema, WorkflowSchema, WorkflowService, WorkflowStatus, type Workflow, type WorkflowGrant, type WorkflowRun } from "@/gen/workbench/v1/workflows_pb";
 import { DEFAULT_DATA_SERVER, graphOf, MAX_WORKFLOW_EDGES, MAX_WORKFLOW_NODES, stepBot } from "@/library/workflow";
 import { crewState, isPlatform, roleIn } from "./crews";
 import { checkWorkflowManifest } from "./library";
@@ -75,6 +77,119 @@ function store(world: World): Map<string, Workflow> {
     }
   }
   return s;
+}
+
+const runStores = new WeakMap<World, Map<string, WorkflowRun>>();
+
+function runsOf(world: World): Map<string, WorkflowRun> {
+  let r = runStores.get(world);
+  if (!r) {
+    r = new Map();
+    runStores.set(world, r);
+  }
+  return r;
+}
+
+/** How long a mocked step runs before it is done. */
+const STEP_MS = 6000;
+const OPEN = [TaskStatus.PENDING, TaskStatus.READY, TaskStatus.RUNNING, TaskStatus.AWAITING_VERIFICATION];
+
+/** A run of a published workflow: one task per bot node, in the order drawn; the other nodes ride on the bot before them. */
+function startRun(world: World, w: Workflow, note: string): WorkflowRun {
+  const g = graphOf(w.published);
+  const goalId = `goal_wf_${Math.random().toString(36).slice(2, 8)}`;
+  const bots = g.nodes.filter((n) => n.kind === "bot");
+  const onRequest = new Set(g.edges.filter((e) => e.onRequest).map((e) => e.to));
+  const steps = bots.filter((n) => !onRequest.has(n.id));
+  const tasks = steps.map((n, i) =>
+    create(WorkTaskSchema, {
+      id: `${goalId}_t${i + 1}`,
+      goalId,
+      position: i,
+      title: n.label || n.id,
+      assignee: n.bot ?? "",
+      status: i === 0 ? TaskStatus.RUNNING : TaskStatus.PENDING,
+      attempts: i === 0 ? 1 : 0,
+      maxAttempts: 3,
+      sessionId: i === 0 ? `ctx_${goalId}_1` : "",
+      startedAt: i === 0 ? now() : undefined,
+      createdAt: now(),
+      updatedAt: now(),
+    }),
+  );
+  const taskOf = new Map(steps.map((n, i) => [n.id, tasks[i]!.id]));
+  const carrier = (id: string, seen = new Set<string>()): string => {
+    if (taskOf.has(id)) return id;
+    seen.add(id);
+    for (const e of g.edges) if (e.to === id && !e.retry && !seen.has(e.from)) {
+      const c = carrier(e.from, seen);
+      if (c) return c;
+    }
+    return "";
+  };
+  const run = create(WorkflowRunSchema, {
+    goalId,
+    workflowId: w.id,
+    trigger: "manual",
+    goal: create(GoalSchema, { id: goalId, title: `${w.name} (started by hand)`, description: note, crewId: w.crewId, requester: world.me, status: GoalStatus.OPEN, createdAt: now(), updatedAt: now() }),
+    tasks,
+    manifest: w.published,
+    createdAt: now(),
+    nodes: g.nodes.map((n) => {
+      if (onRequest.has(n.id)) return { nodeId: n.id, onRequest: true };
+      if (n.kind === "source") return { nodeId: n.id };
+      if (taskOf.has(n.id)) return { nodeId: n.id, taskId: taskOf.get(n.id)! };
+      const c = carrier(n.id);
+      return { nodeId: n.id, taskId: c ? taskOf.get(c)! : "", carrierNodeId: c, approver: n.kind === "person_approval" ? n.approver || "maintainers" : "" };
+    }),
+  });
+  runsOf(world).set(goalId, run);
+  return run;
+}
+
+/** Moves a mocked run on: a step that has run long enough is done and the next one starts. `force` finishes the running step now. */
+export function advanceMockRun(world: World, goalId: string, force = false): void {
+  const run = runsOf(world).get(goalId);
+  if (!run) return;
+  const running = run.tasks.find((t) => t.status === TaskStatus.RUNNING);
+  if (running) {
+    const started = running.startedAt ? Number(running.startedAt.seconds) * 1000 : 0;
+    if (!force && Date.now() - started < STEP_MS) return refresh(world, run);
+    running.status = TaskStatus.DONE;
+    running.finishedAt = now();
+  }
+  if (!run.tasks.some((t) => t.status === TaskStatus.FAILED || t.status === TaskStatus.CANCELLED)) {
+    const next = run.tasks.find((t) => t.status === TaskStatus.PENDING);
+    if (next && !run.tasks.some((t) => t.status === TaskStatus.RUNNING)) begin(next);
+  }
+  refresh(world, run);
+}
+
+function begin(t: WorkTask): void {
+  t.status = TaskStatus.RUNNING;
+  t.attempts += 1;
+  t.sessionId = `ctx_${t.id}_${t.attempts}`;
+  t.startedAt = now();
+  t.finishedAt = undefined;
+  t.lastError = "";
+}
+
+/** Sets what the server works out on every read: spend, what the reader may do, and whether the run is over. */
+function refresh(world: World, run: WorkflowRun): void {
+  const by = new Map(run.tasks.map((t) => [t.id, t]));
+  const mine = run.goal?.requester?.id === world.me.id || roleIn(world, run.goal?.crewId ?? "") === CrewRole.MAINTAINER || isPlatform(world);
+  let total = 0n;
+  for (const n of run.nodes) {
+    const t = by.get(n.taskId);
+    if (!t || n.carrierNodeId) continue;
+    // 12 cents an attempt started, as a stand-in for what the gateway would report.
+    n.spendMicros = BigInt(t.attempts) * 120_000n;
+    total += n.spendMicros;
+    n.canStop = mine && OPEN.includes(t.status);
+    n.canRetry = mine && (t.status === TaskStatus.FAILED || t.status === TaskStatus.CANCELLED);
+  }
+  run.spendMicros = total;
+  if (run.goal) run.goal.status = run.tasks.every((t) => t.status === TaskStatus.DONE) ? GoalStatus.DONE : GoalStatus.OPEN;
 }
 
 function member(world: World, crewId: string): CrewRole {
@@ -155,6 +270,21 @@ export function serveWorkflows(router: ConnectRouter, world: World): void {
     if (!w) throw new ConnectError("workflow not found", Code.NotFound);
     member(world, w.crewId);
     return settle(world, w);
+  };
+  const runOf = (goalId: string): WorkflowRun => {
+    const run = runsOf(world).get(goalId);
+    if (!run) throw new ConnectError("run not found", Code.NotFound);
+    find(run.workflowId);
+    return run;
+  };
+  const step = (goalId: string, nodeId: string) => {
+    const run = runOf(goalId);
+    const node = run.nodes.find((n) => n.nodeId === nodeId && !n.carrierNodeId);
+    const task = run.tasks.find((t) => t.id === node?.taskId);
+    if (!task) throw invalid("that is not a bot's step of this run");
+    const mine = run.goal?.requester?.id === world.me.id || member(world, run.goal?.crewId ?? "") === CrewRole.MAINTAINER;
+    if (!mine) throw new ConnectError("the person this run is for, or a maintainer of the crew, stops and retries its steps", Code.PermissionDenied);
+    return { run, task };
   };
   router.service(WorkflowService, {
     async listWorkflows(request) {
@@ -278,9 +408,50 @@ export function serveWorkflows(router: ConnectRouter, world: World): void {
       world.recordAudit("workflow.unpublished", `Unpublished the workflow ${w.name}`);
       return { workflow: settle(world, w) };
     },
+    async runWorkflow(request) {
+      const w = find(request.id);
+      if (w.status !== WorkflowStatus.PUBLISHED) throw conflict(`${w.name} is not published, so it does not run`);
+      const run = startRun(world, w, request.note.trim());
+      refresh(world, run);
+      world.recordAudit("workflow.run_started", `Started a run of the workflow ${w.name}`);
+      return { run };
+    },
     async listWorkflowRuns(request) {
       find(request.id);
-      return { runs: [] };
+      const runs = [...runsOf(world).values()].filter((r) => r.workflowId === request.id).reverse();
+      for (const r of runs) advanceMockRun(world, r.goalId);
+      return { runs };
+    },
+    async getWorkflowRun(request) {
+      const run = runOf(request.goalId);
+      advanceMockRun(world, run.goalId);
+      return { run, workflow: find(run.workflowId) };
+    },
+    async stopWorkflowStep(request) {
+      const { run, task } = step(request.goalId, request.nodeId);
+      if (!OPEN.includes(task.status)) throw invalid(`task is already ${TaskStatus[task.status].toLowerCase()}`);
+      // The steps after a stopped one cannot run, so they stop too.
+      for (const t of run.tasks) {
+        if (t.position >= task.position && OPEN.includes(t.status)) {
+          t.status = TaskStatus.CANCELLED;
+          t.finishedAt = now();
+          t.lastError = t === task ? request.reason.trim() || `Stopped by ${world.me.displayName}` : "An earlier step was stopped";
+        }
+      }
+      refresh(world, run);
+      world.recordAudit("workflow.step_stopped", `Stopped a step of the workflow ${find(run.workflowId).name}`);
+      return { run };
+    },
+    async retryWorkflowStep(request) {
+      const { run, task } = step(request.goalId, request.nodeId);
+      if (task.status !== TaskStatus.FAILED && task.status !== TaskStatus.CANCELLED) {
+        throw invalid(`task is ${TaskStatus[task.status].toLowerCase()}; only a failed or cancelled task can be retried`);
+      }
+      for (const t of run.tasks) if (t.position > task.position && t.status === TaskStatus.CANCELLED) t.status = TaskStatus.PENDING;
+      begin(task);
+      refresh(world, run);
+      world.recordAudit("workflow.step_retried", `Retried a step of the workflow ${find(run.workflowId).name}`);
+      return { run };
     },
   });
 }
