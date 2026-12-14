@@ -118,7 +118,7 @@ func newHandoffFixture(t *testing.T) handoffFixture {
 func (f handoffFixture) issue(t *testing.T, n int, state string, labels ...string) store.WorkItem {
 	t.Helper()
 	ctx := context.Background()
-	w := WorkItem{Source: SourceGitLab, Kind: KindIssue, State: state, ExternalID: fmt.Sprintf("g/sample#%d", n),
+	w := WorkItem{Project: "g/sample", Source: SourceGitLab, Kind: KindIssue, State: state, ExternalID: fmt.Sprintf("g/sample#%d", n),
 		DedupeKey: fmt.Sprintf("gitlab:issue:7:%d:%s", n, state), ThreadKey: fmt.Sprintf("gitlab:issue:7:%d", n), Labels: labels,
 		Title: fmt.Sprintf("Issue %d", n), ReceivedAt: time.Now(), IntegrationID: f.ig.ID, IntegrationGeneration: 1,
 		ReplyTo: map[string]string{"project": "g/sample", "issue": fmt.Sprint(n)}}
@@ -417,7 +417,7 @@ func TestLabelFilter(t *testing.T) {
 		t.Fatalf("a matching label, in any case, routes: %+v", routed)
 	}
 	// Merge requests and pipelines are not filtered.
-	mr := WorkItem{Source: SourceGitLab, Kind: KindMergeRequest, State: "open", ExternalID: "g/sample!3", DedupeKey: "gitlab:mr:7:3:open",
+	mr := WorkItem{Project: "g/sample", Source: SourceGitLab, Kind: KindMergeRequest, State: "open", ExternalID: "g/sample!3", DedupeKey: "gitlab:mr:7:3:open",
 		ThreadKey: "gitlab:mr:7:3", Title: "MR", ReceivedAt: time.Now(), IntegrationID: f.ig.ID, IntegrationGeneration: 1}
 	if !labelsMatch(f.ig.LabelFilter, mr.record()) {
 		t.Fatal("a merge request passes the filter")

@@ -91,7 +91,7 @@ func newHandoffWorld(t *testing.T) handoffWorld {
 func (w handoffWorld) issue(t *testing.T, n int) store.WorkItem {
 	t.Helper()
 	ctx := context.Background()
-	item := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", ExternalID: fmt.Sprintf("g/s#%d", n),
+	item := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", Project: "g/s", ExternalID: fmt.Sprintf("g/s#%d", n),
 		DedupeKey: fmt.Sprintf("gitlab:issue:7:%d:open", n), ThreadKey: fmt.Sprintf("gitlab:issue:7:%d", n), Title: fmt.Sprintf("Issue %d", n),
 		ReceivedAt: time.Now(), IntegrationID: w.ig.ID, IntegrationGeneration: 1}
 	if err := w.consumer.Handle(ctx, item); err != nil {

@@ -87,6 +87,10 @@ type Consumer struct {
 	// /review-panel comment (P1.19); Members says who is in a crew.
 	Panel   ReviewPanel
 	Members Members
+	// Authors, when set, asks GitLab who wrote a /review-panel comment
+	// that came through an integration (N1). Without it such a comment
+	// cannot start the panel; a crew member asks from Workbench.
+	Authors CommentAuthors
 	Log     *slog.Logger
 
 	rules      atomic.Pointer[Rules]
@@ -174,6 +178,8 @@ func (c *Consumer) acceptIntegration(ctx context.Context, w WorkItem) (bool, err
 		reason = fmt.Sprintf("the webhook address was rotated (generation %d, now %d)", w.IntegrationGeneration, ig.Generation)
 	case ig.Kind != w.Source:
 		reason = fmt.Sprintf("the integration is for %s, not %s", ig.Kind, w.Source)
+	default:
+		reason = outsideTarget(ig, w)
 	}
 	if reason != "" {
 		c.log().WarnContext(ctx, "work item refused", "integration", w.IntegrationID, "dedupe", w.DedupeKey, "reason", reason)
@@ -194,6 +200,38 @@ func (c *Consumer) acceptIntegration(ctx context.Context, w WorkItem) (bool, err
 		return false, err
 	}
 	return true, nil
+}
+
+// outsideTarget says why an item is not about its integration's own
+// project, or "" when it is (H4). The integration's secret proves only who
+// sent the delivery; the project, thread and reply target in the body are
+// the sender's words, so a GitLab item must name the integration's project
+// and a Jira item its project key. Alert sources have no project to check.
+func outsideTarget(ig store.Integration, w WorkItem) string {
+	target := strings.Trim(ig.Target, "/")
+	switch ig.Kind {
+	case store.IntegrationGitLab:
+		if p := strings.Trim(w.Project, "/"); target == "" || !strings.EqualFold(p, target) {
+			return fmt.Sprintf("the delivery is for project %q, but the integration is for project %q", w.Project, ig.Target)
+		}
+	case store.IntegrationJira:
+		if target == "" || !strings.EqualFold(w.Project, target) {
+			return fmt.Sprintf("the delivery is for Jira project %q, but the integration is for project %q", w.Project, ig.Target)
+		}
+		if key := w.ReplyTo["issue"]; key != "" && !JiraKeyIn(key, target) {
+			return fmt.Sprintf("the delivery names issue %q, which is not in project %q", key, ig.Target)
+		}
+	}
+	return ""
+}
+
+// JiraKeyIn reports whether an issue key (OPS-12) is in a project (OPS).
+func JiraKeyIn(key, project string) bool {
+	k, n, ok := strings.Cut(strings.TrimSpace(key), "-")
+	if !ok || n == "" || strings.Trim(n, "0123456789") != "" {
+		return false
+	}
+	return project != "" && strings.EqualFold(k, strings.TrimSpace(project))
 }
 
 // Routing decision codes: why an item went where it did, in a form pages
@@ -233,6 +271,10 @@ const (
 	// and no template makes the bot, so nothing can be created; someone
 	// adds the bot by hand or fixes the rule.
 	CodeNoTemplate = "bot.no_template"
+	// CodeOtherCrew: a rule, thread or request chose a crew other than the
+	// one whose integration the item came through, so it waits, unrouted,
+	// with the integration's crew (H4).
+	CodeOtherCrew = "integration.other_crew"
 )
 
 // Decision codes for comments on merge requests (P1.28).
@@ -339,6 +381,62 @@ func (c *Consumer) rulesFor(ctx context.Context, rec store.WorkItem) (*Rules, er
 // then the routing rules, then the bot that holds the thread after a
 // handoff, then the integration's default bot.
 func (c *Consumer) route(ctx context.Context, rec store.WorkItem) (Decision, error) {
+	d, err := c.routeAny(ctx, rec)
+	if err != nil {
+		return d, err
+	}
+	return c.ownCrew(ctx, rec, d)
+}
+
+// ownCrew keeps an item that came through a crew's integration with that
+// crew (H4; crews are a security boundary). Whatever chose another crew (a
+// deploy-wide rule, a thread another crew holds, a bot branch for another
+// crew's issue, a Review panel request) leaves the item unrouted with its
+// integration's crew, for a person there to look at. An integration with no
+// crew is a platform engineer's, and the rules alone decide.
+func (c *Consumer) ownCrew(ctx context.Context, rec store.WorkItem, d Decision) (Decision, error) {
+	if rec.IntegrationID == "" {
+		return d, nil
+	}
+	other := cmp.Or(d.Crew, d.MissingCrew)
+	if other == "" {
+		return d, nil
+	}
+	ig, err := c.Store.GetIntegration(ctx, rec.IntegrationID)
+	if errors.Is(err, store.ErrNotFound) {
+		return Decision{Outcome: store.RouteUnrouted, Rule: d.Rule, Version: d.Version, Code: CodeOtherCrew,
+			Reason: fmt.Sprintf("%s chose crew %s, but the integration this came through no longer exists, so Workbench cannot tell which crew it belongs to", choseWords(d.Rule), other)}, nil
+	}
+	if err != nil {
+		return d, err
+	}
+	if ig.CrewID == "" || other == ig.CrewID {
+		return d, nil
+	}
+	// A decision names its crew by ID or by slug (rules use slugs).
+	if cr, err := c.Store.GetCrewBySlug(ctx, other); err == nil {
+		if cr.ID == ig.CrewID {
+			return d, nil
+		}
+	} else if cr, err := c.Store.GetCrew(ctx, other); err == nil {
+		other = cr.Slug
+	}
+	return Decision{Outcome: store.RouteUnrouted, Rule: d.Rule, Crew: ig.CrewID, Version: d.Version, Code: CodeOtherCrew,
+		Reason: fmt.Sprintf("%s chose crew %s, but this came through integration %s of another crew, and an integration's work stays with its own crew; a person there picks it up",
+			choseWords(d.Rule), other, ig.Name)}, nil
+}
+
+// choseWords names what made a decision, for a reason.
+func choseWords(rule string) string {
+	if rule == "" {
+		return "routing"
+	}
+	return ruleWords(rule)
+}
+
+// routeAny decides an item by the rules, threads and integration, before
+// ownCrew keeps it with its integration's crew.
+func (c *Consumer) routeAny(ctx context.Context, rec store.WorkItem) (Decision, error) {
 	rules, err := c.rulesFor(ctx, rec)
 	if err != nil {
 		return Decision{}, err

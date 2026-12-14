@@ -58,7 +58,7 @@ func TestTriageHandsOffThroughTheTool(t *testing.T) {
 
 	issue := func(n int) store.WorkItem {
 		t.Helper()
-		w := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", ExternalID: fmt.Sprintf("g/sample#%d", n),
+		w := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", Project: "g/sample", ExternalID: fmt.Sprintf("g/sample#%d", n),
 			DedupeKey: fmt.Sprintf("gitlab:issue:1:%d:open", n), ThreadKey: fmt.Sprintf("gitlab:issue:1:%d", n), Title: fmt.Sprintf("Issue %d", n),
 			ReplyTo: map[string]string{"project": "g/sample", "issue": fmt.Sprint(n)}, ReceivedAt: time.Now(), IntegrationID: ig.ID,
 			IntegrationGeneration: 1}

@@ -121,7 +121,7 @@ func TestWorkItemActions(t *testing.T) {
 	srv.Ingest = consumer
 	srv.WorkCrews = crewsOf{"alice": {crew.ID}, "bob": {crew.ID}}
 	for i := 1; i <= 4; i++ {
-		w := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", ExternalID: fmt.Sprintf("g/s#%d", i),
+		w := ingest.WorkItem{Source: ingest.SourceGitLab, Kind: ingest.KindIssue, State: "open", Project: "g/s", ExternalID: fmt.Sprintf("g/s#%d", i),
 			DedupeKey: fmt.Sprintf("gi%d", i), Title: fmt.Sprintf("Issue %d", i), ReceivedAt: time.Now(), IntegrationID: ig.ID, IntegrationGeneration: 1}
 		if err := consumer.Handle(ctx, w); err != nil {
 			t.Fatal(err)
