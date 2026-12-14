@@ -516,6 +516,37 @@ func TestDeployLetsTheVerifierThroughIAP(t *testing.T) {
 	mcpxtest.MustErr(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "serviceAccount:other@wb-platform.iam.gserviceaccount.com"}, "member")
 }
 
+// Workbench's preview proxy is let into each test version as it is deployed,
+// and nothing wider: it holds no project-wide IAP role.
+func TestDeployLetsThePreviewProxyThroughIAP(t *testing.T) {
+	verifier := "wb-verifier@wb-platform.iam.gserviceaccount.com"
+	proxy := "workbench-server@wb-platform.iam.gserviceaccount.com"
+	f, cs := setup(t, iapOn, func(c *Config) { c.VerifierServiceAccount, c.PreviewProxyServiceAccount = verifier, proxy })
+	var out DeployOut
+	mcpxtest.MustOK(t, cs, "cloudrun_deploy_preview", map[string]any{
+		"service": "my-app", "image": imagePrefix + "my-app@sha256:" + strings.Repeat("a", 64),
+	}, &out)
+	if len(out.Viewers) != 2 || out.Viewers[1] != "serviceAccount:"+proxy {
+		t.Fatalf("preview proxy not granted: %+v", out)
+	}
+	path := "/v1/projects/" + previewProject + "/iap_web/cloud_run-" + region + "/services/wb-preview-my-app:setIamPolicy"
+	var granted bool
+	for _, c := range f.requests() {
+		if c.Method == http.MethodPost && strings.HasSuffix(c.Path, path) {
+			b, _ := json.Marshal(c.Body)
+			granted = granted || strings.Contains(string(b), "serviceAccount:"+proxy)
+		}
+	}
+	if !granted {
+		t.Fatal("no IAP binding on the test version for the preview proxy")
+	}
+	mcpxtest.MustOK(t, cs, "cloudrun_share_preview", map[string]any{"service": "my-app", "member": "serviceAccount:" + proxy, "action": "remove"}, nil)
+	c := Config{PreviewProject: previewProject, Region: region, ImagePrefix: imagePrefix, PreviewProxyServiceAccount: "user:alice@example.com"}
+	if err := c.Validate(); err == nil {
+		t.Fatal("expected an error for a preview proxy that is not a service account")
+	}
+}
+
 func TestVerifierServiceAccountValidated(t *testing.T) {
 	c := Config{PreviewProject: previewProject, Region: region, ImagePrefix: imagePrefix, VerifierServiceAccount: "user:alice@example.com"}
 	if c.Validate() == nil {

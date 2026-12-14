@@ -214,9 +214,12 @@ preview panel and the chat preview card frame that.
 * **The session**: opening the link sets `__Host-wb-preview` (`HttpOnly; Secure; SameSite=None; Partitioned`, 8 hours)
   and redirects to `/`. Every later request on the preview origin is served from the app that cookie names. Reload in
   the toolbar asks for a new link; so does a new deploy.
-* **Upstream**: the proxy fetches the app's test version (HTTPS, a host ending in `.run.app` unless
-  `preview.upstreamSuffixes` says otherwise) with a Google ID token for the server's service account, which must hold
-  `roles/iap.httpsResourceAccessor`. So inside the frame the app sees the server's account as the signed-in user, not
+* **Upstream**: the proxy fetches only the app's own test version: the Cloud Run service `wb-preview-<app name>`
+  (`preview.servicePrefix`), over HTTPS, at either of the two addresses Cloud Run gives it. It checks on every request,
+  and with the proxy on `workbench_record_deployment` refuses any other address, so a builder cannot record another
+  service as an app's preview. It sends a Google ID token for the server's service account, which holds
+  `roles/iap.httpsResourceAccessor` on each test version and no project-wide IAP role: cloudrun-mcp grants it on every
+  deploy (`CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT`). So inside the frame the app sees the server's account as the signed-in user, not
   the person; "Open in a new tab" goes to the test version itself, as the person.
 * **Framing**: `X-Frame-Options` and any `frame-ancestors` are replaced by `frame-ancestors <Workbench's origin>`; the
   app's cookies lose `Domain` and gain `Secure; SameSite=None; Partitioned`.

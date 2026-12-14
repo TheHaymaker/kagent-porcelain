@@ -37,8 +37,9 @@ type Proxy struct {
 	Apps   Apps
 	// FrameAncestors are the origins that may frame a preview: Workbench's.
 	FrameAncestors []string
-	// Suffixes are the hosts a test version may be served from.
-	Suffixes []string
+	// ServicePrefix is the test versions' service name prefix; default
+	// DefaultServicePrefix.
+	ServicePrefix string
 	// IDToken passes IAP; nil sends requests without one.
 	IDToken IDToken
 	// Audience is the ID token's audience; empty means the test version's
@@ -123,7 +124,9 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.page(w, http.StatusNotFound, "No test version", "This app has no test version to show right now.")
 		return
 	}
-	up, err := Upstream(app.PreviewURL, p.Suffixes)
+	// Checked on every request, not only when the link was made: the
+	// address can be recorded again while a session is open.
+	up, err := Upstream(app.PreviewURL, app.Name, p.ServicePrefix)
 	if err != nil {
 		p.page(w, http.StatusBadGateway, "This preview can't be shown here", err.Error())
 		return

@@ -379,12 +379,20 @@ phase_workbench() {
   load_exposure
   if [[ -n $(preview_host) ]]; then
     # The preview proxy fetches test versions as the server's own Google
-    # identity, so that identity must pass IAP in front of them, like the
-    # people app_access lets through. One project-level binding covers
-    # every test version, present and future.
-    retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$SERVER_GSA" \
-      --role roles/iap.httpsResourceAccessor --condition None --format none
-    echo "  live preview: https://$(preview_host) (the server passes IAP as $SERVER_GSA)"
+    # identity, so that identity must pass IAP in front of them, and of
+    # nothing else: it gets no project-wide role. cloudrun-mcp lets it into
+    # each test version it deploys (CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT,
+    # set by the tools phase); this covers the ones deployed before that.
+    local psvc pcount=0
+    for psvc in $(gc run services list --region "$REGION" --format 'value(metadata.name)' 2>/dev/null | grep '^wb-preview-' || true); do
+      if gc iap web add-iam-policy-binding --resource-type=cloud-run --service="$psvc" --region="$REGION" \
+        --member "serviceAccount:$SERVER_GSA" --role roles/iap.httpsResourceAccessor --format none >/dev/null 2>&1; then
+        pcount=$((pcount + 1))
+      else
+        echo "  warning: could not let the preview into $psvc (is IAP on for it?); it opens in a new tab only" >&2
+      fi
+    done
+    echo "  live preview: https://$(preview_host) ($SERVER_GSA is let into $pcount existing test versions; run tools so new ones are too)"
   else
     echo "  live preview: off (it needs expose and platform); test versions open in a new tab"
   fi
@@ -2456,6 +2464,7 @@ phase_tools() {
   NAMESPACE=$NAMESPACE REGISTRY=$REGISTRY TAG=$TAG PROJECT_ID=$PROJECT_ID REGION=$REGION \
     GITLAB_BASE_URL=$GITLAB_BASE_URL GITLAB_ALLOWED_GROUP=$GITLAB_ALLOWED_GROUP GITLAB_TEMPLATE_GROUP=$GITLAB_TEMPLATE_GROUP \
     BUILD_BUCKET=$bucket BUILD_SA=$build_sa PREVIEW_SA=$preview_sa VERIFIER_SA=$VERIFIER_GSA \
+    PREVIEW_PROXY_SA="$(gc iam service-accounts describe "$SERVER_GSA" --format 'value(email)' 2>/dev/null || true)" \
     python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
     < "$ROOT/deploy/tools/tools.yaml.tmpl" | kubectl apply -f -
   local servers="gitlab-mcp build-mcp cloudrun-mcp artifactregistry-mcp browser-mcp"

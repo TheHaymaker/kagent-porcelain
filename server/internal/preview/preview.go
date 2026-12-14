@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -48,8 +49,9 @@ const (
 	kindSession    = "s"
 )
 
-// DefaultUpstreamSuffixes are the hosts a test version may be served from.
-var DefaultUpstreamSuffixes = []string{".run.app"}
+// DefaultServicePrefix is what cloudrun-mcp puts before an app's name to
+// name its test version's Cloud Run service.
+const DefaultServicePrefix = "wb-preview-"
 
 // ErrInvalid is returned for a ticket or session that is forged, expired,
 // of the wrong kind, or already used.
@@ -227,45 +229,68 @@ func (o Origin) Link(appName, ticket string) string {
 	return o.For(appName) + OpenPath + "?t=" + url.QueryEscape(ticket)
 }
 
-// Upstream checks that a test version's address is one the proxy may fetch
-// with its own identity: HTTPS, no credentials, and a host ending in one of
-// suffixes. Agents record these addresses, so they are not trusted to point
-// somewhere sensible.
-func Upstream(raw string, suffixes []string) (*url.URL, error) {
-	u, err := url.Parse(raw)
+// Upstream checks that address is the app's own test version: the Cloud
+// Run service cloudrun-mcp deploys for it, named prefix + the app's name,
+// over plain HTTPS. Nothing else is fetched. The proxy sends its own Google
+// identity upstream, and agents record these addresses, so an address that
+// merely looks like a Cloud Run one could be another service that identity
+// is let into.
+//
+// Cloud Run gives a service two addresses, and both are accepted:
+//
+//	https://<service>-<hash>-<region code>.a.run.app
+//	https://<service>-<project number>.<region>.run.app
+//
+// The service name is matched whole: what follows it must be exactly the
+// hash and region code, or the project number, so the app "shop" does not
+// match the service of an app named "shop-admin".
+func Upstream(address, appName, prefix string) (*url.URL, error) {
+	u, err := url.Parse(address)
 	if err != nil || u.Host == "" {
 		return nil, errors.New("the test version has no usable address")
 	}
-	if u.Scheme != "https" || u.User != nil || u.Port() != "" && u.Port() != "443" && !testAllowPorts {
+	if testUpstream != nil {
+		return testUpstream(u, appName)
+	}
+	if u.Scheme != "https" || u.User != nil || u.Port() != "" && u.Port() != "443" {
 		return nil, errors.New("the test version's address is not plain HTTPS")
 	}
-	if len(suffixes) == 0 {
-		suffixes = DefaultUpstreamSuffixes
+	if prefix == "" {
+		prefix = DefaultServicePrefix
 	}
 	host := strings.ToLower(u.Hostname())
-	for _, s := range suffixes {
-		s = strings.ToLower(s)
-		if strings.HasPrefix(s, ".") && strings.HasSuffix(host, s) && len(host) > len(s) || host == s {
-			return &url.URL{Scheme: "https", Host: u.Host}, nil
-		}
+	rest, ok := strings.CutPrefix(host, prefix+appName+"-")
+	if !hostLabel(appName) || !ok || !ownServiceRest.MatchString(rest) {
+		return nil, fmt.Errorf("%s is not the address of this app's own test version (the Cloud Run service %s%s)", host, prefix, appName)
 	}
-	return nil, fmt.Errorf("the test version is served from %s, which this Workbench does not preview", host)
+	return &url.URL{Scheme: "https", Host: host}, nil
 }
 
-// testAllowPorts lets tests reach a local server on its own port.
-var testAllowPorts bool
+// ownServiceRest is what follows "<service>-" in a Cloud Run address.
+var ownServiceRest = regexp.MustCompile(`^(?:[a-z0-9]+-[a-z]{2}\.a\.run\.app|[0-9]+\.[a-z]+-[a-z]+[0-9]+\.run\.app)$`)
+
+// testUpstream lets tests stand a local server in for Cloud Run.
+var testUpstream func(u *url.URL, appName string) (*url.URL, error)
 
 // Linker makes preview links for the API.
 type Linker struct {
-	Signer   *Signer
-	Origin   Origin
-	Suffixes []string
+	Signer *Signer
+	Origin Origin
+	// ServicePrefix is the test versions' service name prefix; default
+	// DefaultServicePrefix.
+	ServicePrefix string
+}
+
+// CheckAddress reports whether address is the app's own test version.
+func (l *Linker) CheckAddress(appName, address string) error {
+	_, err := Upstream(address, appName, l.ServicePrefix)
+	return err
 }
 
 // Link returns the address that opens app's test version for viewer.
 // previewURL is the app's test version as the registry holds it.
 func (l *Linker) Link(_ context.Context, appID, appName, previewURL, viewer string) (string, time.Time, error) {
-	if _, err := Upstream(previewURL, l.Suffixes); err != nil {
+	if err := l.CheckAddress(appName, previewURL); err != nil {
 		return "", time.Time{}, err
 	}
 	if l.Origin.PerApp() && !hostLabel(appName) {

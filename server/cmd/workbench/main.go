@@ -281,9 +281,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		if err != nil {
 			return fmt.Errorf("preview.origin: %w", err)
 		}
-		server.Previews = &preview.Linker{Signer: signer, Origin: origin, Suffixes: p.UpstreamSuffixes}
+		server.Previews = &preview.Linker{Signer: signer, Origin: origin, ServicePrefix: p.ServicePrefix}
+		// With the proxy on, a preview is only ever the app's own service.
+		reg.PreviewAddress = server.Previews.CheckAddress
 		previewProxy = &preview.Proxy{Signer: signer, Origin: origin, Apps: api.PreviewApps{Store: db}, FrameAncestors: p.FrameAncestors,
-			Suffixes: p.UpstreamSuffixes, Audience: p.Audience, SessionTTL: p.SessionTTL.D(), Log: log}
+			ServicePrefix: p.ServicePrefix, Audience: p.Audience, SessionTTL: p.SessionTTL.D(), Log: log}
 		if p.IDToken != "none" {
 			previewProxy.IDToken = preview.MetadataIDToken(nil)
 		}

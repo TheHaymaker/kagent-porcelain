@@ -287,9 +287,11 @@ type Preview struct {
 	// FrameAncestors are the origins that may frame a preview; default
 	// publicUrl's origin.
 	FrameAncestors []string `json:"frameAncestors,omitempty"`
-	// UpstreamSuffixes are the hosts a test version may be served from;
-	// default [".run.app"].
-	UpstreamSuffixes []string `json:"upstreamSuffixes,omitempty"`
+	// ServicePrefix is what precedes an app's name in the name of its test
+	// version's Cloud Run service; default "wb-preview-", as cloudrun-mcp
+	// names them. The proxy fetches only that service's address, and with
+	// the proxy on no other address can be recorded as an app's preview.
+	ServicePrefix string `json:"servicePrefix,omitempty"`
 	// IDToken is how the proxy passes the test versions' sign-in (IAP):
 	// "metadata" (the default) sends a Google ID token for the server's own
 	// service account, from the metadata server; "none" sends nothing.

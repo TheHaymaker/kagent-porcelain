@@ -118,8 +118,10 @@ origin; if IAP refuses it on your setup, set `BROWSER_IAP_AUDIENCE` to the
 audience IAP expects (the IAP OAuth client ID).
 
 The preview pane in the app passes IAP the same way, as the server's own
-account (`workbench-server`): `up.sh workbench` gives it
-`roles/iap.httpsResourceAccessor` on the project and serves test versions
+account (`workbench-server`). It holds no project-wide IAP role:
+cloudrun-mcp gives it `roles/iap.httpsResourceAccessor` on each test version
+it deploys (set by `up.sh tools`), and `up.sh workbench` does the same for
+the ones already there. `up.sh workbench` serves test versions
 on `https://preview.<Workbench's host>` (its own Google-managed
 certificate, `workbench-preview`, takes 15-60 minutes the first time). It
 is on once both `expose` and `platform` have run. If IAP refuses the

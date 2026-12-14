@@ -101,22 +101,48 @@ func TestOrigin(t *testing.T) {
 	}
 }
 
-func TestUpstream(t *testing.T) {
-	ok := []string{"https://wb-preview-tracker-abc-uc.a.run.app", "https://wb-preview-tracker-abc-uc.a.run.app/path?x=1"}
-	for _, raw := range ok {
-		u, err := Upstream(raw, DefaultUpstreamSuffixes)
-		if err != nil || u.String() != "https://wb-preview-tracker-abc-uc.a.run.app" {
+func TestUpstreamIsOnlyTheAppsOwnService(t *testing.T) {
+	for _, raw := range []string{
+		"https://wb-preview-tracker-abc123xyz-uc.a.run.app",
+		"https://wb-preview-tracker-abc123xyz-uc.a.run.app/path?x=1",
+		"https://wb-preview-tracker-123456789012.us-central1.run.app",
+		"https://WB-Preview-Tracker-123456789012.europe-west4.run.app:443/",
+	} {
+		u, err := Upstream(raw, "tracker", "")
+		if err != nil || u.Scheme != "https" || !strings.HasPrefix(u.Host, "wb-preview-tracker-") || u.Path != "" {
 			t.Errorf("%s: %v %v", raw, u, err)
 		}
 	}
-	for _, raw := range []string{"", "http://x.a.run.app", "https://metadata.google.internal", "https://run.app.evil.example", "https://evilrun.app",
-		"https://u:p@x.a.run.app", "https://x.a.run.app:8443", "https://10.0.0.1", "https://run.app"} {
-		if _, err := Upstream(raw, DefaultUpstreamSuffixes); err == nil {
+	for _, raw := range []string{
+		"",
+		"http://wb-preview-tracker-abc123xyz-uc.a.run.app",
+		"https://u:p@wb-preview-tracker-abc123xyz-uc.a.run.app",
+		"https://wb-preview-tracker-abc123xyz-uc.a.run.app:8443",
+		// Another app's test version, including one whose name starts with this one's.
+		"https://wb-preview-payroll-abc123xyz-uc.a.run.app",
+		"https://wb-preview-tracker-admin-abc123xyz-uc.a.run.app",
+		"https://wb-preview-tracker-admin-123456789012.us-central1.run.app",
+		// Another service in the project that is not a test version at all.
+		"https://internal-admin-abc123xyz-uc.a.run.app",
+		"https://tracker-abc123xyz-uc.a.run.app",
+		// Look-alikes and other hosts.
+		"https://wb-preview-tracker-abc123xyz-uc.a.run.app.evil.example",
+		"https://wb-preview-tracker-abc123xyz-uc.evil.example",
+		"https://wb-preview-tracker-.a.run.app",
+		"https://metadata.google.internal",
+		"https://10.0.0.1",
+		"https://run.app",
+	} {
+		if _, err := Upstream(raw, "tracker", ""); err == nil {
 			t.Errorf("%q must be refused", raw)
 		}
 	}
-	if _, err := Upstream("https://apps.example.com", []string{"apps.example.com"}); err != nil {
-		t.Error("an exact host may be allowed")
+	// A name that could not be a service name matches nothing.
+	if _, err := Upstream("https://wb-preview-a.b-abc-uc.a.run.app", "a.b", ""); err == nil {
+		t.Error("an app name with a dot must be refused")
+	}
+	if _, err := Upstream("https://test-tracker-abc123xyz-uc.a.run.app", "tracker", "test-"); err != nil {
+		t.Errorf("a configured prefix: %v", err)
 	}
 }
 
@@ -135,18 +161,25 @@ func newWorld(t *testing.T, origin string, handler http.HandlerFunc) *world {
 		handler(rw, r)
 	}))
 	t.Cleanup(w.upstream.Close)
-	// Upstream refuses ports; the test server has one.
-	testAllowPorts = true
-	t.Cleanup(func() { testAllowPorts = false })
+	// The test server stands in for Cloud Run, as the service of the app
+	// named in its path-less address book below.
+	up0, _ := url.Parse(w.upstream.URL)
+	testUpstream = func(u *url.URL, appName string) (*url.URL, error) {
+		if u.Host != up0.Host || appName != "tracker" {
+			return nil, errors.New("not this app's own test version")
+		}
+		return &url.URL{Scheme: u.Scheme, Host: u.Host}, nil
+	}
+	t.Cleanup(func() { testUpstream = nil })
 	signer, _ := NewSigner(key)
 	o, err := ParseOrigin(origin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	up, _ := url.Parse(w.upstream.URL)
 	w.proxy = &Proxy{Signer: signer, Origin: o, FrameAncestors: []string{"https://workbench.example.com"},
-		Apps:      apps{"app_1": {Name: "tracker", PreviewURL: w.upstream.URL}, "app_2": {Name: "empty"}, "app_3": {Name: "odd", PreviewURL: "https://internal.example.com"}},
-		Suffixes:  []string{up.Hostname()},
+		Apps: apps{"app_1": {Name: "tracker", PreviewURL: w.upstream.URL}, "app_2": {Name: "empty"},
+			// Recorded by a builder that was talked into it: another app's test version.
+			"app_3": {Name: "odd", PreviewURL: w.upstream.URL}},
 		IDToken:   func(_ context.Context, aud string) (string, error) { return "idtoken-for-" + aud, nil },
 		Transport: w.upstream.Client().Transport,
 	}
@@ -272,16 +305,16 @@ func TestProxyRefusals(t *testing.T) {
 			t.Fatalf("%s: a sign-in wall must become the proxy's own message: %d %s", path, resp.StatusCode, body)
 		}
 	}
-	// No test version, and one outside the allowed hosts.
+	// No test version, and one that is not the app's own service.
 	if resp := w.do("GET", "https://preview.example.com/", http.Header{"Cookie": {w.open(t, "app_2", "empty", "preview.example.com")}}); resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("no test version: %d", resp.StatusCode)
 	}
 	before := len(w.seen)
 	if resp := w.do("GET", "https://preview.example.com/", http.Header{"Cookie": {w.open(t, "app_3", "odd", "preview.example.com")}}); resp.StatusCode != http.StatusBadGateway {
-		t.Fatalf("disallowed host: %d", resp.StatusCode)
+		t.Fatalf("another app's service: %d", resp.StatusCode)
 	}
 	if len(w.seen) != before {
-		t.Fatal("a disallowed host must not be fetched")
+		t.Fatal("a service that is not the app's own must not be fetched")
 	}
 	// The ID token is required once configured.
 	w.proxy.IDToken = func(context.Context, string) (string, error) { return "", errors.New("no metadata server") }
@@ -310,7 +343,7 @@ func TestLinker(t *testing.T) {
 	signer, _ := NewSigner(key)
 	o, _ := ParseOrigin("https://{app}.preview.example.com")
 	l := &Linker{Signer: signer, Origin: o}
-	link, exp, err := l.Link(context.Background(), "app_1", "tracker", "https://wb-preview-tracker-x.a.run.app", "alice")
+	link, exp, err := l.Link(context.Background(), "app_1", "tracker", "https://wb-preview-tracker-abc123-uc.a.run.app", "alice")
 	if err != nil || !strings.HasPrefix(link, "https://tracker.preview.example.com"+OpenPath+"?t=") || exp.IsZero() {
 		t.Fatalf("link: %v %s", err, link)
 	}
@@ -321,7 +354,9 @@ func TestLinker(t *testing.T) {
 	if _, _, err := l.Link(context.Background(), "app_1", "Bad_Name", "https://x.a.run.app", "alice"); err == nil {
 		t.Fatal("a name that is no DNS label has no per-app host")
 	}
-	if _, _, err := l.Link(context.Background(), "app_1", "tracker", "https://evil.example.com", "alice"); err == nil {
-		t.Fatal("no link to a host the proxy will not fetch")
+	for _, other := range []string{"https://evil.example.com", "https://wb-preview-payroll-abc123-uc.a.run.app", "https://internal-admin-abc123-uc.a.run.app"} {
+		if _, _, err := l.Link(context.Background(), "app_1", "tracker", other, "alice"); err == nil {
+			t.Fatalf("no link to %s: it is not this app's own test version", other)
+		}
 	}
 }
