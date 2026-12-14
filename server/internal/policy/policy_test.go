@@ -88,21 +88,12 @@ func TestValidateRejectsUndecidable(t *testing.T) {
 	}
 }
 
-// TestGCPToolServerCatalog pins how the default policy classifies every tool
-// the GCP tool servers (tools/) expose. If a tool is renamed there, this
-// fails rather than letting an always-ask action become ordinary.
-func TestGCPToolServerCatalog(t *testing.T) {
+// TestWorkbenchToolCatalog pins how the default policy classifies
+// Workbench's own tools. The GCP tool servers' tools are checked, every one,
+// against the tool-server table in toolservers_test.go.
+func TestWorkbenchToolCatalog(t *testing.T) {
 	p := Default("approvers")
 	want := map[string]Kind{
-		"gitlab_list_templates": Ordinary, "gitlab_create_project": Ordinary, "gitlab_get_project": Ordinary, "gitlab_list_branches": Ordinary,
-		"gitlab_create_branch": Ordinary, "gitlab_commit_files": Ordinary, "gitlab_create_merge_request": Ordinary,
-		"gitlab_get_pipeline_status": Ordinary,
-		"cloudrun_deploy_preview":    Ordinary, "cloudrun_get_service": Ordinary, "cloudrun_list_revisions": Ordinary,
-		"cloudrun_read_logs": Ordinary, "cloudrun_delete_preview_service": DataDeletion, "cloudrun_set_iam_invoker": IAMChange,
-		"artifactregistry_list_images": Ordinary, "artifactregistry_list_tags": Ordinary, "artifactregistry_get_digest": Ordinary,
-		"bigquery_list_datasets": Ordinary, "bigquery_list_tables": Ordinary, "bigquery_get_schema": Ordinary,
-		"bigquery_dry_run_query": Ordinary, "bigquery_run_query": Ordinary, "bigquery_create_dataset": NewSpend,
-		"bigquery_delete_table":       DataDeletion,
 		"workbench_request_promotion": ProductionDeploy, "workbench_show": Ordinary, "workbench_register_app": Ordinary,
 		"workbench_record_deployment": Ordinary, "workbench_get_app": Ordinary,
 	}
@@ -110,9 +101,6 @@ func TestGCPToolServerCatalog(t *testing.T) {
 		if got := p.Classify(tool, nil); got != kind {
 			t.Errorf("%s: got %s, want %s", tool, got, kind)
 		}
-	}
-	if p.Classify("cloudrun_deploy_preview", map[string]any{"allow_create": true}) != NewSpend {
-		t.Error("creating a preview service is new spend")
 	}
 }
 
