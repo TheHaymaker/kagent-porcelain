@@ -6,7 +6,7 @@ import { StartRole } from "@/gen/workbench/v1/settings_pb";
 import { WorkspaceProvider } from "@/layout/Workspace";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { renderMockPage, useMockWorld } from "@/test/render";
-import { botsAbove, botsLabel } from "./logic";
+import { botsAbove, botsLabel, toggledModels } from "./logic";
 
 afterEach(() => {
   cleanup();
@@ -64,6 +64,48 @@ describe("Settings, the crew", () => {
   });
 });
 
+describe("Settings, the models the crew's bots may use", () => {
+  it("lets a maintainer keep the crew's bots off a model, and the bot form then leaves it out", async () => {
+    useMockWorld();
+    renderSettings();
+    const list = await screen.findByRole("list", { name: "Models bots may use" });
+    // The default is always allowed.
+    expect(within(list).getByRole("checkbox", { name: /gemini-2\.5-flash/ })).toBeDisabled();
+    const pro = within(list).getByRole("checkbox", { name: /gemini-2\.5-pro/ });
+    expect(pro).toBeChecked();
+    await userEvent.click(pro);
+    expect(await screen.findByText("Saved the models the crew's bots may use.")).toBeInTheDocument();
+    await waitFor(() => expect(within(list).getByRole("checkbox", { name: /gemini-2\.5-pro/ })).not.toBeChecked());
+    const offered = async (crewId: string) => (await api.bots.listBotModels({ crewId })).models.map((m) => m.name);
+    expect(await offered("crew_finance")).toEqual(["claude-sonnet", "gemini-2.5-flash", "gpt-oss-120b"]);
+    // Another crew is not narrowed.
+    expect(await offered("crew_data")).toContain("gemini-2.5-pro");
+    // Ticking it again allows the whole list: nothing is narrowed.
+    await userEvent.click(within(list).getByRole("checkbox", { name: /gemini-2\.5-pro/ }));
+    await waitFor(() => expect(within(list).getByRole("checkbox", { name: /gemini-2\.5-pro/ })).toBeChecked());
+    expect(await offered("crew_finance")).toContain("gemini-2.5-pro");
+  });
+
+  it("refuses a model the organisation's list lacks", async () => {
+    useMockWorld();
+    await expect(api.settings.setCrewAllowedModels({ crewId: "crew_finance", models: ["made-up"] })).rejects.toThrow(/organisation's model list/);
+  });
+});
+
+describe("toggledModels", () => {
+  const models = [
+    { name: "a", allowed: true, isDefault: true },
+    { name: "b", allowed: true, isDefault: false },
+    { name: "c", allowed: false, isDefault: false },
+  ] as Parameters<typeof toggledModels>[0];
+  it("names what is allowed afterwards, and nothing when that is the whole list", () => {
+    expect(toggledModels(models, "b", false)).toEqual(["a"]);
+    expect(toggledModels(models, "c", true)).toEqual([]);
+    // The default cannot be turned off.
+    expect(toggledModels(models, "a", false)).toEqual(["a", "b"]);
+  });
+});
+
 describe("Settings, a crew the person only belongs to", () => {
   it("shows the settings without letting them change", async () => {
     useMockWorld();
@@ -71,7 +113,8 @@ describe("Settings, a crew the person only belongs to", () => {
     expect(await screen.findByRole("heading", { name: "Crew: Data Platform" })).toBeInTheDocument();
     expect(await screen.findByLabelText("On one work item")).toBeDisabled();
     expect(screen.getByRole("radiogroup", { name: "Autonomy ceiling" })).toHaveAttribute("aria-readonly", "true");
-    expect(screen.getByText(/Only the crew's maintainers change it/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Only the crew's maintainers change it/)).toHaveLength(2);
+    expect(within(screen.getByRole("list", { name: "Models bots may use" })).getByRole("checkbox", { name: /gpt-oss-120b/ })).toBeDisabled();
     expect(screen.getByText("Not metered")).toBeInTheDocument();
   });
 });

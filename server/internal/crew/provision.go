@@ -68,6 +68,15 @@ type ModelKeys interface {
 	SetBudget(ctx context.Context, key string, budget KeyBudget) error
 }
 
+// ModelLimits is the part of a model gateway that limits a key to some
+// model aliases (ADR 0019 decision 5). A ModelKeys that also implements it
+// has each crew's key held to the crew's allowed models.
+type ModelLimits interface {
+	// SetModels limits an existing key to the given aliases; none means
+	// the key may call any model. It returns ErrUnknownKey like SetBudget.
+	SetModels(ctx context.Context, key string, models []string) error
+}
+
 // ErrUnknownKey is returned by ModelKeys.SetBudget for a key the gateway
 // does not know.
 var ErrUnknownKey = errors.New("the model gateway does not know this key")
@@ -144,6 +153,11 @@ type Provisioner struct {
 	// Model, when set with Keys, is the ModelConfig written into every
 	// crew's namespace.
 	Model *GatewayModel
+	// Models are the organisation's model list (crews.liteLLM.models, plan
+	// P0.10): gateway aliases every crew gets a ModelConfig for
+	// (ModelConfigName), calling the gateway with the crew's key, besides
+	// Model's own. Empty: only Model's, and others as bots name them.
+	Models []string
 	// Bots, when set, copies into every crew's namespace what the bot pack
 	// (agents/bots) needs there besides Model.
 	Bots *BotPrerequisites
@@ -234,6 +248,9 @@ func (p *Provisioner) Plan(c store.Crew) []string {
 		steps = append(steps, "Issue a model gateway key into "+c.Namespace+"/"+KeySecret+" unless one is there, and set its budget")
 		if p.Model != nil {
 			steps = append(steps, "Point ModelConfig "+c.Namespace+"/"+p.Model.Name+" at the model gateway with that key")
+			if len(p.Models) > 0 {
+				steps = append(steps, "Write a ModelConfig for each model on the organisation's list ("+strings.Join(p.Models, ", ")+"), with that key")
+			}
 		}
 	}
 	if p.Credentials != nil {
@@ -250,8 +267,9 @@ func (p *Provisioner) Plan(c store.Crew) []string {
 	return steps
 }
 
-// Provision runs the plan. budget is the crew's key budget.
-func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBudget) (Result, error) {
+// Provision runs the plan. budget is the crew's key budget; keyModels are
+// the gateway aliases its key may call (none: any).
+func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBudget, keyModels ...string) (Result, error) {
 	var r Result
 	if p == nil || p.Kube == nil {
 		return r, ErrNotConfigured
@@ -276,7 +294,7 @@ func (p *Provisioner) Provision(ctx context.Context, c store.Crew, budget KeyBud
 		return r, fmt.Errorf("Kubernetes service account: %w", err)
 	}
 	r.Steps = append(r.Steps, "Kubernetes service account "+c.Namespace+"/"+KubeServiceAccount+" is ready")
-	steps, err := p.SyncGateway(ctx, c, budget)
+	steps, err := p.SyncGateway(ctx, c, budget, keyModels...)
 	r.Steps = append(r.Steps, steps...)
 	if err != nil {
 		return r, err
@@ -476,7 +494,7 @@ func workerPoolCopy(spec map[string]any, replicas *int32) map[string]any {
 // the gateway with it. It is idempotent; the reconciler runs it for every
 // crew. An archived crew's key only has its budget set, and nothing is
 // created for it.
-func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyBudget) ([]string, error) {
+func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyBudget, models ...string) ([]string, error) {
 	if p == nil || p.Kube == nil || p.Keys == nil {
 		return nil, nil
 	}
@@ -508,11 +526,30 @@ func (p *Provisioner) SyncGateway(ctx context.Context, c store.Crew, budget KeyB
 		}
 		steps = append(steps, "Model gateway key issued into "+ref+" with "+budget.String())
 	}
+	if limits, ok := p.Keys.(ModelLimits); ok && key != "" {
+		// An archived crew's key spends nothing; its models do not matter.
+		if err := limits.SetModels(ctx, key, models); err != nil {
+			return steps, fmt.Errorf("model gateway key models: %w", err)
+		}
+		if len(models) > 0 {
+			steps = append(steps, "Model gateway key in "+ref+" may call "+strings.Join(models, ", "))
+		}
+	}
 	if p.Model != nil && !c.Archived {
 		if err := p.Kube.EnsureModelConfig(ctx, c.Namespace, p.Model.Name, p.Model.Spec(), ModelConfigLabels); err != nil {
 			return steps, fmt.Errorf("ModelConfig %s: %w", p.Model.Name, err)
 		}
 		steps = append(steps, "ModelConfig "+c.Namespace+"/"+p.Model.Name+" calls "+p.Model.Model+" through the model gateway")
+		for _, alias := range p.Models {
+			if alias == "" || alias == p.Model.Model {
+				continue
+			}
+			name, err := p.ModelConfigFor(ctx, c.Namespace, alias)
+			if err != nil {
+				return steps, err
+			}
+			steps = append(steps, "ModelConfig "+c.Namespace+"/"+name+" calls "+alias+" through the model gateway")
+		}
 	}
 	return steps, nil
 }

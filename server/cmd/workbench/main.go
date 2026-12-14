@@ -278,6 +278,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if cfg.Crews.LiteLLM != nil {
 		server.DefaultBotModel = cfg.Crews.LiteLLM.AgentModel
 		server.HiddenBotModels = cfg.Crews.LiteLLM.HiddenModels
+		server.BotModelList = cfg.Crews.LiteLLM.Models
 	}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
@@ -559,7 +560,11 @@ func newCrewsAndBots(cfg *config.Config, db *store.Store, recorder audit.Recorde
 	// own (ADR 0007).
 	crews := &crew.Service{Store: db, Audit: recorder, Org: cfg.Policy(), Kagent: kc, Provisioner: provisioner,
 		DefaultBudgetCents: cfg.Crews.DefaultMonthlyBudgetCents, Log: log}
-	bots := &bot.Service{Store: db, Audit: recorder, CrewTools: crews, Log: log}
+	if l := cfg.Crews.LiteLLM; l != nil {
+		// The organisation's model list: what a crew may allow its bots.
+		crews.Models, crews.DefaultModel = l.Models, l.AgentModel
+	}
+	bots := &bot.Service{Store: db, Audit: recorder, CrewTools: crews, CrewModels: crews, Log: log}
 	if kube, ok := provisionerKube(provisioner); ok && (cfg.Crews.BotAgents == nil || *cfg.Crews.BotAgents) {
 		// The server applies each bot's Agent in its crew's namespace
 		// (P1.29), after crew provisioning has put its prerequisites there.
@@ -623,6 +628,7 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 		if l.AgentModel != "" {
 			p.Model = &crew.GatewayModel{Name: cmp.Or(l.ModelConfigName, "workbench-gemini"),
 				BaseURL: cmp.Or(l.AgentURL, strings.TrimRight(l.URL, "/")+"/v1"), Model: l.AgentModel}
+			p.Models = l.Models
 		}
 	}
 	if cp := c.CredentialProvider; !cp.Disabled {

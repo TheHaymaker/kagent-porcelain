@@ -299,6 +299,10 @@ func (s *Service) startRunWithin(ctx context.Context, b store.Bot, trigger, ref,
 	if err := s.checkCeiling(ctx, b); err != nil {
 		return "", fmt.Errorf("%w: %s cannot run: %v", ErrNotActive, b.Name, err)
 	}
+	// Or narrowed the models it allows.
+	if err := s.checkModel(ctx, b); err != nil {
+		return "", fmt.Errorf("%w: %s cannot run: %v", ErrNotActive, b.Name, err)
+	}
 	if err := s.allowSpend(ctx, b, trigger, ref, resume); err != nil {
 		return "", err
 	}

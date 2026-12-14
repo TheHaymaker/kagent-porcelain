@@ -48,7 +48,9 @@ const (
 	EventBudgetSet       = "crew.budget_set"
 	EventCeilingSet      = "crew.ceiling_set"
 	// EventStartPolicySet: who may start the crew's bots changed (P5.13).
-	EventStartPolicySet  = "crew.start_policy_set"
+	EventStartPolicySet = "crew.start_policy_set"
+	// EventModelsSet: the models the crew's bots may run on changed (P0.11).
+	EventModelsSet       = "crew.models_set"
 	EventSessionShared   = "crew.session_shared"
 	EventSessionUnshared = "crew.session_unshared"
 	EventSessionSteered  = "crew.session_steered"
@@ -97,7 +99,13 @@ type Service struct {
 	// DefaultBudgetCents caps, at the model gateway, the key of a crew that
 	// has no budget of its own; zero leaves such a crew's key uncapped.
 	DefaultBudgetCents int64
-	Log                *slog.Logger
+	// Models is the organisation's model list (crews.liteLLM.models): the
+	// gateway aliases a crew may allow its bots. Empty: no list, and no
+	// crew's models are restricted. DefaultModel (crews.liteLLM.agentModel)
+	// is what a bot that names no model runs on; every crew allows it.
+	Models       []string
+	DefaultModel string
+	Log          *slog.Logger
 }
 
 func (s *Service) log() *slog.Logger {
@@ -281,7 +289,11 @@ func (s *Service) provision(ctx context.Context, a Actor, c store.Crew) (store.C
 	if err != nil {
 		return c, []string{"Failed: read the crew's budget: " + err.Error()}
 	}
-	res, err := s.Provisioner.Provision(ctx, c, budget)
+	models, err := s.KeyModels(ctx, c.ID)
+	if err != nil {
+		return c, []string{"Failed: read the crew's allowed models: " + err.Error()}
+	}
+	res, err := s.Provisioner.Provision(ctx, c, budget, models...)
 	if errors.Is(err, ErrNotConfigured) {
 		// Left pending: the record is usable, and the platform team can
 		// provision once the cluster side is configured.
@@ -570,7 +582,11 @@ func (s *Service) syncGateway(ctx context.Context, c store.Crew) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.Provisioner.SyncGateway(ctx, c, budget)
+	models, err := s.KeyModels(ctx, c.ID)
+	if err != nil {
+		return err
+	}
+	_, err = s.Provisioner.SyncGateway(ctx, c, budget, models...)
 	return err
 }
 
@@ -718,6 +734,15 @@ func (s *Service) SetCeiling(ctx context.Context, a Actor, crewID string, c Ceil
 			return StoredCeiling{}, err
 		}
 		c.StartPolicy = cur.Ceiling.StartPolicy
+	}
+	if c.AllowedModels == nil {
+		// The ceiling form does not carry the allowed models
+		// (SetAllowedModels sets them); keep them.
+		cur, err := s.ceiling(ctx, crewID)
+		if err != nil {
+			return StoredCeiling{}, err
+		}
+		c.AllowedModels = cur.Ceiling.AllowedModels
 	}
 	return s.setCeiling(ctx, a, crewID, c, EventCeilingSet, "policy ceiling")
 }

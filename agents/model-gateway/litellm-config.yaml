@@ -9,10 +9,17 @@
 #
 # Every alias here is a model some key may call. A model LiteLLM has no price
 # for is metered at $0 and no budget stops it; up.sh features-check counts
-# such calls. The models Workbench depends on today carry their price in
-# model_info, from Google's published Vertex AI pricing
-# (cloud.google.com/vertex-ai/generative-ai/pricing, read 13 Dec 2026), so
-# they are metered whatever price map the gateway's image bundles or fetches.
+# such calls. The models Workbench depends on carry their price in
+# model_info, so they are metered whatever price map the gateway's image
+# bundles or fetches: the lessons' and the earlier agents' models from
+# Google's published Vertex AI pricing
+# (cloud.google.com/vertex-ai/generative-ai/pricing, read 13 Dec 2026), and
+# the organisation's model list (plan P0.10; deploy/model/models.yaml) from
+# what up.sh vertex-models read on 12 Dec 2026 (plan P0.9). Where only the
+# input and output prices are set, cached input tokens count at the full
+# input price, so a budget can only stop early, never late.
+# server/internal/crew's TestModelListIsServedAndPriced holds the list to
+# this file.
 model_list:
   # The alias the ModelConfig names. On Vertex AI current Claude models use the
   # bare first-party model id.
@@ -44,14 +51,11 @@ model_list:
       model: vertex_ai/gemini-2.5-flash
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_REGION
-  # The agents' model (up.sh model picks the first of GEMINI_CANDIDATES
-  # that answers through the gateway). Gemini 3 models are served from
-  # Vertex AI's global endpoint.
-  - model_name: gemini-3-flash
-    litellm_params:
-      model: vertex_ai/gemini-3-flash
-      vertex_project: os.environ/VERTEX_PROJECT
-      vertex_location: os.environ/VERTEX_LOCATION
+  # The agents' model until the model list below (plan P0.10): a preview,
+  # kept as the last of up.sh's GEMINI_CANDIDATES and for ModelConfigs that
+  # still name it. Gemini 3 and later are served from Vertex AI's global
+  # endpoint. (The alias gemini-3-flash is gone: Vertex AI has no such
+  # model, plan P0.9.)
   - model_name: gemini-3-flash-preview
     litellm_params:
       model: vertex_ai/gemini-3-flash-preview
@@ -76,6 +80,10 @@ model_list:
       model: vertex_ai/gemini-3.8-flash
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_LOCATION
+    model_info:
+      # On the model list: bots' and helpers' default. $0.75 / $3.75 per 1M tokens.
+      input_cost_per_token: 7.5e-07
+      output_cost_per_token: 3.75e-06
   - model_name: gemini-3.7-flash
     litellm_params:
       model: vertex_ai/gemini-3.7-flash
@@ -91,6 +99,10 @@ model_list:
       model: vertex_ai/gemini-3.5-flash-lite
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_LOCATION
+    model_info:
+      # On the model list: triage, lessons, cheap passes. $0.30 / $2.50 per 1M tokens.
+      input_cost_per_token: 3.0e-07
+      output_cost_per_token: 2.5e-06
   - model_name: gemini-3.1-flash-lite
     litellm_params:
       model: vertex_ai/gemini-3.1-flash-lite
@@ -106,12 +118,17 @@ model_list:
       model: vertex_ai/gemini-4-neon
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_LOCATION
+    model_info:
+      # On the model list: the builder and reviews. $3.00 / $15.00 per 1M tokens.
+      input_cost_per_token: 3.0e-06
+      output_cost_per_token: 1.5e-05
   - model_name: gpt-oss-120b
     litellm_params:
       model: vertex_ai/openai/gpt-oss-120b-maas
       vertex_project: os.environ/VERTEX_PROJECT
       vertex_location: os.environ/VERTEX_LOCATION
     model_info:
+      # On the model list: the open family.
       # gpt-oss-120b on Vertex AI (Model as a Service), online: $0.09 per 1M
       # input tokens and $0.36 per 1M output tokens, as LiteLLM's price map
       # gives it from Google's Vertex AI pricing page (read 14 Dec 2026).
