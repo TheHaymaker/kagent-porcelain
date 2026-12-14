@@ -26,6 +26,7 @@ import { PreferenceService } from "@/gen/workbench/v1/preferences_pb";
 import { FleetGraphService } from "@/gen/workbench/v1/graph_pb";
 import { SettingsService } from "@/gen/workbench/v1/settings_pb";
 import { CrewSecretService } from "@/gen/workbench/v1/secrets_pb";
+import { WorkflowService } from "@/gen/workbench/v1/workflows_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
@@ -62,4 +63,6 @@ export const api = {
   get settings() { return serviceClient(SettingsService); },
   /** A crew's secrets: stored through a form, never shown again (P4.4). */
   get secrets() { return serviceClient(CrewSecretService); },
+  /** A crew's workflow graphs: drafts, publishing and runs (P6.2). */
+  get workflows() { return serviceClient(WorkflowService); },
 };

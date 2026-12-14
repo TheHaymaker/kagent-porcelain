@@ -32,6 +32,7 @@ import { crewState, roleIn, serveCrews } from "./crews";
 import { budgetHandlers } from "./budget";
 import { serveLessons } from "./lessons";
 import { serveLibrary } from "./library";
+import { serveWorkflows } from "./workflows";
 import { servePreferences } from "./preferences";
 import { serveSecrets } from "./secrets";
 import { serveSearch } from "./search";
@@ -814,6 +815,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     serveSecrets(router, world);
     serveLessons(router, world);
     serveLibrary(router, world);
+    serveWorkflows(router, world);
     attachPreviewVerifier(world);
     opsServices(router, world);
     serveIntegrations(router, world);
