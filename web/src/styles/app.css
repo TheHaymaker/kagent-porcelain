@@ -1235,3 +1235,35 @@ dd .inbox-mr { margin: 0; }
 .routing-dry-run select { max-width: 420px; }
 .dry-run-result { margin-top: var(--space-3); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--surface-2); }
 .dry-run-checks { margin: var(--space-2) 0; padding-left: var(--space-5); }
+
+/* ---------- Phone layouts: New goal and Approvals (P2.19) ---------- */
+/* What a page puts in the phone's top bar: sits before search and the bell. */
+.topbar-slot { order: -1; display: flex; align-items: center; min-width: 0; }
+.topbar-slot .budget-pill { white-space: nowrap; }
+.waiting-badge {
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); white-space: nowrap;
+  background: var(--warning-soft); color: var(--warning-text); font-size: var(--text-xs); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.approval-stack { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.approval-card {
+  display: grid; gap: var(--space-3); padding: var(--space-4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.approval-card-meta { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); font-weight: 600; color: var(--text-muted); }
+.approval-card-when { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
+.approval-card-words { display: grid; gap: var(--space-1); }
+.approval-card h2 { font-size: var(--text-title); line-height: var(--leading-title); font-weight: 600; text-wrap: pretty; }
+.approval-card h2 a { color: var(--text); text-decoration: none; }
+.approval-card h2 a:hover { text-decoration: underline; }
+.approval-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+.approval-card-actions .btn { min-height: 44px; }
+@media (max-width: 760px) {
+  .topbar { gap: var(--space-2); }
+  .home { gap: var(--space-5); }
+  .home .hero { padding: var(--space-4); margin-top: 0; gap: var(--space-3); }
+  .home .hero h1 { font-size: var(--text-2xl); line-height: var(--leading-2xl); font-weight: 700; letter-spacing: -0.5px; text-wrap: balance; text-align: left; }
+  .home .prompt-box { align-items: center; gap: var(--space-2); padding: var(--space-2); }
+  .home .prompt-input { font-size: 16px; }
+  .home .prompt-box .prompt-send-icon { width: 44px; min-height: 44px; padding: 0; flex: none; }
+  .approvals-page .split { gap: var(--space-4); }
+}
