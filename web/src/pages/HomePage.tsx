@@ -5,6 +5,10 @@
  * shapes the request into a goal card; nothing starts until Start is
  * pressed there. When the crew's maker budget is used up the prompt is
  * off and the page says who to ask.
+ *
+ * On a phone (P2.19, design `maker_concierge_mobile.html`) the question is
+ * the page's heading, the budget pill moves into the top bar and Send is
+ * an icon.
  */
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router";
@@ -16,6 +20,7 @@ import { agentRef, config } from "@/config";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, newRequestId, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
+import { TopbarSlot, usePhone } from "@/layout/TopbarSlot";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
 import { resetDay, useMakerBudget, whoToAsk, type MakerBudget } from "@/usage/makerBudget";
 import { queueFirstMessage } from "./conversation/firstMessage";
@@ -41,6 +46,8 @@ export function HomePage() {
   const input = useRef<HTMLTextAreaElement>(null);
   const budget = useMakerBudget();
   const spent = budget.state === "spent";
+  const phone = usePhone();
+  const Question = phone ? "h1" : "h2";
   const sessions = useRpc(async (signal) => (await api.sessions.listSessions({ page: { limit: 6 } }, { signal })).sessions, []);
   const apps = useRpc(async (signal) => (await api.apps.listApps({ mine: true }, { signal })).apps, []);
 
@@ -84,21 +91,27 @@ export function HomePage() {
 
   return (
     <div className="page home">
-      <header className="home-head">
-        <div className="home-hello">
-          <h1>{greeting()}</h1>
-          <span className="home-concierge">
-            <Headset size={15} aria-hidden />
-            Concierge
-          </span>
-        </div>
-        <BudgetPill budget={budget} />
-      </header>
+      {phone ? (
+        <TopbarSlot>
+          <BudgetPill budget={budget} short />
+        </TopbarSlot>
+      ) : (
+        <header className="home-head">
+          <div className="home-hello">
+            <h1>{greeting()}</h1>
+            <span className="home-concierge">
+              <Headset size={15} aria-hidden />
+              Concierge
+            </span>
+          </div>
+          <BudgetPill budget={budget} />
+        </header>
+      )}
 
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-words">
-          <h2 id="hero-title">What do you want to get done?</h2>
-          <p className="muted">Say it in your own words. I'll turn it into a goal you can check before anything starts.</p>
+          <Question id="hero-title">What do you want to get done?</Question>
+          {!phone && <p className="muted">Say it in your own words. I'll turn it into a goal you can check before anything starts.</p>}
         </div>
         <form className="prompt-form" onSubmit={start}>
           <label htmlFor="prompt" className="sr-only">
@@ -111,7 +124,11 @@ export function HomePage() {
               className="prompt-input"
               rows={2}
               placeholder={
-                spent ? `New goals are paused until ${resetDay(budget.budget)}` : "For example: a Monday report of no-shows by office, sent to Teams"
+                spent
+                  ? `New goals are paused until ${resetDay(budget.budget)}`
+                  : phone
+                    ? "Say it in your own words"
+                    : "For example: a Monday report of no-shows by office, sent to Teams"
               }
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -119,13 +136,21 @@ export function HomePage() {
               disabled={spent}
               aria-describedby={spent ? "budget-spent-note" : "prompt-hint"}
             />
-            <Button type="submit" variant="primary" icon={<ArrowUp size={18} />} busy={busy} disabled={spent || !prompt.trim()}>
-              Send
+            <Button
+              type="submit"
+              variant="primary"
+              className={phone ? "prompt-send-icon" : undefined}
+              aria-label={phone ? "Send to the Concierge" : undefined}
+              icon={<ArrowUp size={18} />}
+              busy={busy}
+              disabled={spent || !prompt.trim()}
+            >
+              {phone ? undefined : "Send"}
             </Button>
           </div>
           {!spent && (
             <p id="prompt-hint" className="muted small prompt-hint">
-              <span className="prompt-keys">Press Enter to send, Shift and Enter for a new line. </span>Nothing starts until you say so.
+              {!phone && "Press Enter to send, Shift and Enter for a new line. "}Nothing starts until you say so.
             </p>
           )}
         </form>
@@ -205,23 +230,25 @@ export function HomePage() {
 }
 
 /** The header's budget pill: what is left of the person's maker budget, or that it is used up. */
-export function BudgetPill({ budget }: { budget: MakerBudget }) {
+export function BudgetPill({ budget, short = false }: { budget: MakerBudget; short?: boolean }) {
   if (budget.state === "none") return null;
   if (budget.state === "spent") {
     return (
       <p className="budget-pill is-spent">
         <Wallet size={16} aria-hidden />
         <span>
-          {budget.whose === "crew" ? "Crew budget" : "Maker budget"} used up until {resetDay(budget.budget)}
+          {short && <span className="sr-only">Budget: </span>}
+          {short ? "Used up" : `${budget.whose === "crew" ? "Crew budget" : "Maker budget"} used up until ${resetDay(budget.budget)}`}
         </span>
       </p>
     );
   }
   return (
     <p className="budget-pill">
-      <span className="muted budget-pill-label">Personal budget:</span>
+      {/* Read out in full either way; a phone only has room for the amount. */}
+      <span className={short ? "sr-only" : "muted"}>Personal budget:</span>
       <strong>
-        {money(budget.leftCents)} left<span className="budget-pill-when"> this month</span>
+        {money(budget.leftCents)} left{short ? <span className="sr-only"> this month</span> : " this month"}
       </strong>
     </p>
   );
