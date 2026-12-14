@@ -450,7 +450,13 @@ type WorkflowRunNode struct {
 	// The node waits for that person now.
 	AwaitingPerson bool `protobuf:"varint,5,opt,name=awaiting_person,json=awaitingPerson,proto3" json:"awaiting_person,omitempty"`
 	// The node is only run on request and is not part of this run.
-	OnRequest     bool `protobuf:"varint,6,opt,name=on_request,json=onRequest,proto3" json:"on_request,omitempty"`
+	OnRequest bool `protobuf:"varint,6,opt,name=on_request,json=onRequest,proto3" json:"on_request,omitempty"`
+	// What the node's step has spent so far over all its attempts, in
+	// millionths of a dollar. Set on the bot node whose task it is.
+	SpendMicros int64 `protobuf:"varint,7,opt,name=spend_micros,json=spendMicros,proto3" json:"spend_micros,omitempty"`
+	// The reader may stop this step now, or retry it now.
+	CanStop       bool `protobuf:"varint,8,opt,name=can_stop,json=canStop,proto3" json:"can_stop,omitempty"`
+	CanRetry      bool `protobuf:"varint,9,opt,name=can_retry,json=canRetry,proto3" json:"can_retry,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -527,6 +533,27 @@ func (x *WorkflowRunNode) GetOnRequest() bool {
 	return false
 }
 
+func (x *WorkflowRunNode) GetSpendMicros() int64 {
+	if x != nil {
+		return x.SpendMicros
+	}
+	return 0
+}
+
+func (x *WorkflowRunNode) GetCanStop() bool {
+	if x != nil {
+		return x.CanStop
+	}
+	return false
+}
+
+func (x *WorkflowRunNode) GetCanRetry() bool {
+	if x != nil {
+		return x.CanRetry
+	}
+	return false
+}
+
 type WorkflowRun struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	GoalId     string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
@@ -538,8 +565,12 @@ type WorkflowRun struct {
 	Tasks      []*WorkTask        `protobuf:"bytes,6,rep,name=tasks,proto3" json:"tasks,omitempty"`
 	Nodes      []*WorkflowRunNode `protobuf:"bytes,7,rep,name=nodes,proto3" json:"nodes,omitempty"`
 	// The manifest the run was made from.
-	Manifest      *structpb.Struct       `protobuf:"bytes,8,opt,name=manifest,proto3" json:"manifest,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Manifest  *structpb.Struct       `protobuf:"bytes,8,opt,name=manifest,proto3" json:"manifest,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// What the whole run has spent so far, in millionths of a dollar.
+	SpendMicros int64 `protobuf:"varint,10,opt,name=spend_micros,json=spendMicros,proto3" json:"spend_micros,omitempty"`
+	// The incoming work the run is for; unset for a scheduled or manual run.
+	Item          *WorkflowRunItem `protobuf:"bytes,11,opt,name=item,proto3" json:"item,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -637,6 +668,91 @@ func (x *WorkflowRun) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *WorkflowRun) GetSpendMicros() int64 {
+	if x != nil {
+		return x.SpendMicros
+	}
+	return 0
+}
+
+func (x *WorkflowRun) GetItem() *WorkflowRunItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+// WorkflowRunItem is the issue, merge request, ticket or alert a run is
+// working on.
+type WorkflowRunItem struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Source string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Title  string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Its page at the source, when it has one.
+	Url           string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowRunItem) Reset() {
+	*x = WorkflowRunItem{}
+	mi := &file_workbench_v1_workflows_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowRunItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowRunItem) ProtoMessage() {}
+
+func (x *WorkflowRunItem) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workflows_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowRunItem.ProtoReflect.Descriptor instead.
+func (*WorkflowRunItem) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *WorkflowRunItem) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *WorkflowRunItem) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *WorkflowRunItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *WorkflowRunItem) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 type ListWorkflowsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CrewId        string                 `protobuf:"bytes,1,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
@@ -646,7 +762,7 @@ type ListWorkflowsRequest struct {
 
 func (x *ListWorkflowsRequest) Reset() {
 	*x = ListWorkflowsRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[5]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +774,7 @@ func (x *ListWorkflowsRequest) String() string {
 func (*ListWorkflowsRequest) ProtoMessage() {}
 
 func (x *ListWorkflowsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[5]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +787,7 @@ func (x *ListWorkflowsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkflowsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkflowsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{5}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListWorkflowsRequest) GetCrewId() string {
@@ -690,7 +806,7 @@ type ListWorkflowsResponse struct {
 
 func (x *ListWorkflowsResponse) Reset() {
 	*x = ListWorkflowsResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[6]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +818,7 @@ func (x *ListWorkflowsResponse) String() string {
 func (*ListWorkflowsResponse) ProtoMessage() {}
 
 func (x *ListWorkflowsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[6]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +831,7 @@ func (x *ListWorkflowsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkflowsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkflowsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{6}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListWorkflowsResponse) GetWorkflows() []*Workflow {
@@ -734,7 +850,7 @@ type GetWorkflowRequest struct {
 
 func (x *GetWorkflowRequest) Reset() {
 	*x = GetWorkflowRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[7]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +862,7 @@ func (x *GetWorkflowRequest) String() string {
 func (*GetWorkflowRequest) ProtoMessage() {}
 
 func (x *GetWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[7]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +875,7 @@ func (x *GetWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{7}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetWorkflowRequest) GetId() string {
@@ -778,7 +894,7 @@ type GetWorkflowResponse struct {
 
 func (x *GetWorkflowResponse) Reset() {
 	*x = GetWorkflowResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[8]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +906,7 @@ func (x *GetWorkflowResponse) String() string {
 func (*GetWorkflowResponse) ProtoMessage() {}
 
 func (x *GetWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[8]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +919,7 @@ func (x *GetWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{8}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetWorkflowResponse) GetWorkflow() *Workflow {
@@ -829,7 +945,7 @@ type SaveWorkflowRequest struct {
 
 func (x *SaveWorkflowRequest) Reset() {
 	*x = SaveWorkflowRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[9]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -841,7 +957,7 @@ func (x *SaveWorkflowRequest) String() string {
 func (*SaveWorkflowRequest) ProtoMessage() {}
 
 func (x *SaveWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[9]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -854,7 +970,7 @@ func (x *SaveWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*SaveWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{9}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SaveWorkflowRequest) GetId() string {
@@ -901,7 +1017,7 @@ type SaveWorkflowResponse struct {
 
 func (x *SaveWorkflowResponse) Reset() {
 	*x = SaveWorkflowResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[10]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -913,7 +1029,7 @@ func (x *SaveWorkflowResponse) String() string {
 func (*SaveWorkflowResponse) ProtoMessage() {}
 
 func (x *SaveWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[10]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -926,7 +1042,7 @@ func (x *SaveWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*SaveWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SaveWorkflowResponse) GetWorkflow() *Workflow {
@@ -945,7 +1061,7 @@ type DeleteWorkflowRequest struct {
 
 func (x *DeleteWorkflowRequest) Reset() {
 	*x = DeleteWorkflowRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[11]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -957,7 +1073,7 @@ func (x *DeleteWorkflowRequest) String() string {
 func (*DeleteWorkflowRequest) ProtoMessage() {}
 
 func (x *DeleteWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[11]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -970,7 +1086,7 @@ func (x *DeleteWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*DeleteWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteWorkflowRequest) GetId() string {
@@ -988,7 +1104,7 @@ type DeleteWorkflowResponse struct {
 
 func (x *DeleteWorkflowResponse) Reset() {
 	*x = DeleteWorkflowResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[12]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1000,7 +1116,7 @@ func (x *DeleteWorkflowResponse) String() string {
 func (*DeleteWorkflowResponse) ProtoMessage() {}
 
 func (x *DeleteWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[12]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1013,7 +1129,7 @@ func (x *DeleteWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*DeleteWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{13}
 }
 
 type PublishWorkflowRequest struct {
@@ -1025,7 +1141,7 @@ type PublishWorkflowRequest struct {
 
 func (x *PublishWorkflowRequest) Reset() {
 	*x = PublishWorkflowRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[13]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1153,7 @@ func (x *PublishWorkflowRequest) String() string {
 func (*PublishWorkflowRequest) ProtoMessage() {}
 
 func (x *PublishWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[13]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1166,7 @@ func (x *PublishWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*PublishWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{13}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *PublishWorkflowRequest) GetId() string {
@@ -1069,7 +1185,7 @@ type PublishWorkflowResponse struct {
 
 func (x *PublishWorkflowResponse) Reset() {
 	*x = PublishWorkflowResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[14]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1197,7 @@ func (x *PublishWorkflowResponse) String() string {
 func (*PublishWorkflowResponse) ProtoMessage() {}
 
 func (x *PublishWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[14]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1210,7 @@ func (x *PublishWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*PublishWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{14}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PublishWorkflowResponse) GetWorkflow() *Workflow {
@@ -1113,7 +1229,7 @@ type UnpublishWorkflowRequest struct {
 
 func (x *UnpublishWorkflowRequest) Reset() {
 	*x = UnpublishWorkflowRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[15]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1125,7 +1241,7 @@ func (x *UnpublishWorkflowRequest) String() string {
 func (*UnpublishWorkflowRequest) ProtoMessage() {}
 
 func (x *UnpublishWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[15]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1138,7 +1254,7 @@ func (x *UnpublishWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpublishWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*UnpublishWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{15}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UnpublishWorkflowRequest) GetId() string {
@@ -1157,7 +1273,7 @@ type UnpublishWorkflowResponse struct {
 
 func (x *UnpublishWorkflowResponse) Reset() {
 	*x = UnpublishWorkflowResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[16]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1169,7 +1285,7 @@ func (x *UnpublishWorkflowResponse) String() string {
 func (*UnpublishWorkflowResponse) ProtoMessage() {}
 
 func (x *UnpublishWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[16]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1182,7 +1298,7 @@ func (x *UnpublishWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnpublishWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*UnpublishWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{16}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UnpublishWorkflowResponse) GetWorkflow() *Workflow {
@@ -1203,7 +1319,7 @@ type RunWorkflowRequest struct {
 
 func (x *RunWorkflowRequest) Reset() {
 	*x = RunWorkflowRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[17]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1215,7 +1331,7 @@ func (x *RunWorkflowRequest) String() string {
 func (*RunWorkflowRequest) ProtoMessage() {}
 
 func (x *RunWorkflowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[17]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1228,7 +1344,7 @@ func (x *RunWorkflowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunWorkflowRequest.ProtoReflect.Descriptor instead.
 func (*RunWorkflowRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{17}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RunWorkflowRequest) GetId() string {
@@ -1254,7 +1370,7 @@ type RunWorkflowResponse struct {
 
 func (x *RunWorkflowResponse) Reset() {
 	*x = RunWorkflowResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[18]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1266,7 +1382,7 @@ func (x *RunWorkflowResponse) String() string {
 func (*RunWorkflowResponse) ProtoMessage() {}
 
 func (x *RunWorkflowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[18]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1279,7 +1395,7 @@ func (x *RunWorkflowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunWorkflowResponse.ProtoReflect.Descriptor instead.
 func (*RunWorkflowResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{18}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RunWorkflowResponse) GetRun() *WorkflowRun {
@@ -1299,7 +1415,7 @@ type ListWorkflowRunsRequest struct {
 
 func (x *ListWorkflowRunsRequest) Reset() {
 	*x = ListWorkflowRunsRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[19]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +1427,7 @@ func (x *ListWorkflowRunsRequest) String() string {
 func (*ListWorkflowRunsRequest) ProtoMessage() {}
 
 func (x *ListWorkflowRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[19]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +1440,7 @@ func (x *ListWorkflowRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkflowRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListWorkflowRunsRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{19}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListWorkflowRunsRequest) GetId() string {
@@ -1350,7 +1466,7 @@ type ListWorkflowRunsResponse struct {
 
 func (x *ListWorkflowRunsResponse) Reset() {
 	*x = ListWorkflowRunsResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[20]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1362,7 +1478,7 @@ func (x *ListWorkflowRunsResponse) String() string {
 func (*ListWorkflowRunsResponse) ProtoMessage() {}
 
 func (x *ListWorkflowRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[20]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1375,7 +1491,7 @@ func (x *ListWorkflowRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListWorkflowRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListWorkflowRunsResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{20}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListWorkflowRunsResponse) GetRuns() []*WorkflowRun {
@@ -1394,7 +1510,7 @@ type GetWorkflowRunRequest struct {
 
 func (x *GetWorkflowRunRequest) Reset() {
 	*x = GetWorkflowRunRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[21]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1406,7 +1522,7 @@ func (x *GetWorkflowRunRequest) String() string {
 func (*GetWorkflowRunRequest) ProtoMessage() {}
 
 func (x *GetWorkflowRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[21]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1419,7 +1535,7 @@ func (x *GetWorkflowRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkflowRunRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkflowRunRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{21}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetWorkflowRunRequest) GetGoalId() string {
@@ -1439,7 +1555,7 @@ type GetWorkflowRunResponse struct {
 
 func (x *GetWorkflowRunResponse) Reset() {
 	*x = GetWorkflowRunResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[22]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1451,7 +1567,7 @@ func (x *GetWorkflowRunResponse) String() string {
 func (*GetWorkflowRunResponse) ProtoMessage() {}
 
 func (x *GetWorkflowRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[22]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1464,7 +1580,7 @@ func (x *GetWorkflowRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkflowRunResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkflowRunResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{22}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetWorkflowRunResponse) GetRun() *WorkflowRun {
@@ -1494,7 +1610,7 @@ type SignOffWorkflowStepRequest struct {
 
 func (x *SignOffWorkflowStepRequest) Reset() {
 	*x = SignOffWorkflowStepRequest{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[23]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1622,7 @@ func (x *SignOffWorkflowStepRequest) String() string {
 func (*SignOffWorkflowStepRequest) ProtoMessage() {}
 
 func (x *SignOffWorkflowStepRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[23]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1635,7 @@ func (x *SignOffWorkflowStepRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOffWorkflowStepRequest.ProtoReflect.Descriptor instead.
 func (*SignOffWorkflowStepRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{23}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SignOffWorkflowStepRequest) GetGoalId() string {
@@ -1559,7 +1675,7 @@ type SignOffWorkflowStepResponse struct {
 
 func (x *SignOffWorkflowStepResponse) Reset() {
 	*x = SignOffWorkflowStepResponse{}
-	mi := &file_workbench_v1_workflows_proto_msgTypes[24]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1571,7 +1687,7 @@ func (x *SignOffWorkflowStepResponse) String() string {
 func (*SignOffWorkflowStepResponse) ProtoMessage() {}
 
 func (x *SignOffWorkflowStepResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workflows_proto_msgTypes[24]
+	mi := &file_workbench_v1_workflows_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1584,10 +1700,212 @@ func (x *SignOffWorkflowStepResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOffWorkflowStepResponse.ProtoReflect.Descriptor instead.
 func (*SignOffWorkflowStepResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{24}
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SignOffWorkflowStepResponse) GetRun() *WorkflowRun {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
+type StopWorkflowStepRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	GoalId string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	// A bot node of the run.
+	NodeId        string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopWorkflowStepRequest) Reset() {
+	*x = StopWorkflowStepRequest{}
+	mi := &file_workbench_v1_workflows_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopWorkflowStepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopWorkflowStepRequest) ProtoMessage() {}
+
+func (x *StopWorkflowStepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workflows_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopWorkflowStepRequest.ProtoReflect.Descriptor instead.
+func (*StopWorkflowStepRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *StopWorkflowStepRequest) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *StopWorkflowStepRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *StopWorkflowStepRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type StopWorkflowStepResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Run           *WorkflowRun           `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopWorkflowStepResponse) Reset() {
+	*x = StopWorkflowStepResponse{}
+	mi := &file_workbench_v1_workflows_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopWorkflowStepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopWorkflowStepResponse) ProtoMessage() {}
+
+func (x *StopWorkflowStepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workflows_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopWorkflowStepResponse.ProtoReflect.Descriptor instead.
+func (*StopWorkflowStepResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *StopWorkflowStepResponse) GetRun() *WorkflowRun {
+	if x != nil {
+		return x.Run
+	}
+	return nil
+}
+
+type RetryWorkflowStepRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	GoalId string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	// A bot node of the run.
+	NodeId        string `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryWorkflowStepRequest) Reset() {
+	*x = RetryWorkflowStepRequest{}
+	mi := &file_workbench_v1_workflows_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryWorkflowStepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryWorkflowStepRequest) ProtoMessage() {}
+
+func (x *RetryWorkflowStepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workflows_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryWorkflowStepRequest.ProtoReflect.Descriptor instead.
+func (*RetryWorkflowStepRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *RetryWorkflowStepRequest) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *RetryWorkflowStepRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+type RetryWorkflowStepResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Run           *WorkflowRun           `protobuf:"bytes,1,opt,name=run,proto3" json:"run,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryWorkflowStepResponse) Reset() {
+	*x = RetryWorkflowStepResponse{}
+	mi := &file_workbench_v1_workflows_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryWorkflowStepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryWorkflowStepResponse) ProtoMessage() {}
+
+func (x *RetryWorkflowStepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workflows_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryWorkflowStepResponse.ProtoReflect.Descriptor instead.
+func (*RetryWorkflowStepResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workflows_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *RetryWorkflowStepResponse) GetRun() *WorkflowRun {
 	if x != nil {
 		return x.Run
 	}
@@ -1639,7 +1957,7 @@ const file_workbench_v1_workflows_proto_rawDesc = "" +
 	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12=\n" +
-	"\fpublished_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\"\xcf\x01\n" +
+	"\fpublished_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\"\xaa\x02\n" +
 	"\x0fWorkflowRunNode\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12&\n" +
@@ -1647,7 +1965,10 @@ const file_workbench_v1_workflows_proto_rawDesc = "" +
 	"\bapprover\x18\x04 \x01(\tR\bapprover\x12'\n" +
 	"\x0fawaiting_person\x18\x05 \x01(\bR\x0eawaitingPerson\x12\x1d\n" +
 	"\n" +
-	"on_request\x18\x06 \x01(\bR\tonRequest\"\xfd\x02\n" +
+	"on_request\x18\x06 \x01(\bR\tonRequest\x12!\n" +
+	"\fspend_micros\x18\a \x01(\x03R\vspendMicros\x12\x19\n" +
+	"\bcan_stop\x18\b \x01(\bR\acanStop\x12\x1b\n" +
+	"\tcan_retry\x18\t \x01(\bR\bcanRetry\"\xd3\x03\n" +
 	"\vWorkflowRun\x12\x17\n" +
 	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -1660,7 +1981,15 @@ const file_workbench_v1_workflows_proto_rawDesc = "" +
 	"\x05nodes\x18\a \x03(\v2\x1d.workbench.v1.WorkflowRunNodeR\x05nodes\x123\n" +
 	"\bmanifest\x18\b \x01(\v2\x17.google.protobuf.StructR\bmanifest\x129\n" +
 	"\n" +
-	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"/\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12!\n" +
+	"\fspend_micros\x18\n" +
+	" \x01(\x03R\vspendMicros\x121\n" +
+	"\x04item\x18\v \x01(\v2\x1d.workbench.v1.WorkflowRunItemR\x04item\"a\n" +
+	"\x0fWorkflowRunItem\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x06source\x18\x02 \x01(\tR\x06source\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x10\n" +
+	"\x03url\x18\x04 \x01(\tR\x03url\"/\n" +
 	"\x14ListWorkflowsRequest\x12\x17\n" +
 	"\acrew_id\x18\x01 \x01(\tR\x06crewId\"M\n" +
 	"\x15ListWorkflowsResponse\x124\n" +
@@ -1709,12 +2038,23 @@ const file_workbench_v1_workflows_proto_rawDesc = "" +
 	"\aapprove\x18\x03 \x01(\bR\aapprove\x12\x12\n" +
 	"\x04note\x18\x04 \x01(\tR\x04note\"J\n" +
 	"\x1bSignOffWorkflowStepResponse\x12+\n" +
+	"\x03run\x18\x01 \x01(\v2\x19.workbench.v1.WorkflowRunR\x03run\"c\n" +
+	"\x17StopWorkflowStepRequest\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"G\n" +
+	"\x18StopWorkflowStepResponse\x12+\n" +
+	"\x03run\x18\x01 \x01(\v2\x19.workbench.v1.WorkflowRunR\x03run\"L\n" +
+	"\x18RetryWorkflowStepRequest\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\"H\n" +
+	"\x19RetryWorkflowStepResponse\x12+\n" +
 	"\x03run\x18\x01 \x01(\v2\x19.workbench.v1.WorkflowRunR\x03run*\x8a\x01\n" +
 	"\x0eWorkflowStatus\x12\x1f\n" +
 	"\x1bWORKFLOW_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15WORKFLOW_STATUS_DRAFT\x10\x01\x12\x1d\n" +
 	"\x19WORKFLOW_STATUS_IN_REVIEW\x10\x02\x12\x1d\n" +
-	"\x19WORKFLOW_STATUS_PUBLISHED\x10\x032\xb9\a\n" +
+	"\x19WORKFLOW_STATUS_PUBLISHED\x10\x032\x82\t\n" +
 	"\x0fWorkflowService\x12X\n" +
 	"\rListWorkflows\x12\".workbench.v1.ListWorkflowsRequest\x1a#.workbench.v1.ListWorkflowsResponse\x12R\n" +
 	"\vGetWorkflow\x12 .workbench.v1.GetWorkflowRequest\x1a!.workbench.v1.GetWorkflowResponse\x12U\n" +
@@ -1725,7 +2065,9 @@ const file_workbench_v1_workflows_proto_rawDesc = "" +
 	"\vRunWorkflow\x12 .workbench.v1.RunWorkflowRequest\x1a!.workbench.v1.RunWorkflowResponse\x12a\n" +
 	"\x10ListWorkflowRuns\x12%.workbench.v1.ListWorkflowRunsRequest\x1a&.workbench.v1.ListWorkflowRunsResponse\x12[\n" +
 	"\x0eGetWorkflowRun\x12#.workbench.v1.GetWorkflowRunRequest\x1a$.workbench.v1.GetWorkflowRunResponse\x12j\n" +
-	"\x13SignOffWorkflowStep\x12(.workbench.v1.SignOffWorkflowStepRequest\x1a).workbench.v1.SignOffWorkflowStepResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x13SignOffWorkflowStep\x12(.workbench.v1.SignOffWorkflowStepRequest\x1a).workbench.v1.SignOffWorkflowStepResponse\x12a\n" +
+	"\x10StopWorkflowStep\x12%.workbench.v1.StopWorkflowStepRequest\x1a&.workbench.v1.StopWorkflowStepResponse\x12d\n" +
+	"\x11RetryWorkflowStep\x12&.workbench.v1.RetryWorkflowStepRequest\x1a'.workbench.v1.RetryWorkflowStepResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_workflows_proto_rawDescOnce sync.Once
@@ -1740,7 +2082,7 @@ func file_workbench_v1_workflows_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_workflows_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_workbench_v1_workflows_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_workbench_v1_workflows_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_workbench_v1_workflows_proto_goTypes = []any{
 	(WorkflowStatus)(0),                 // 0: workbench.v1.WorkflowStatus
 	(*WorkflowGrant)(nil),               // 1: workbench.v1.WorkflowGrant
@@ -1748,85 +2090,97 @@ var file_workbench_v1_workflows_proto_goTypes = []any{
 	(*Workflow)(nil),                    // 3: workbench.v1.Workflow
 	(*WorkflowRunNode)(nil),             // 4: workbench.v1.WorkflowRunNode
 	(*WorkflowRun)(nil),                 // 5: workbench.v1.WorkflowRun
-	(*ListWorkflowsRequest)(nil),        // 6: workbench.v1.ListWorkflowsRequest
-	(*ListWorkflowsResponse)(nil),       // 7: workbench.v1.ListWorkflowsResponse
-	(*GetWorkflowRequest)(nil),          // 8: workbench.v1.GetWorkflowRequest
-	(*GetWorkflowResponse)(nil),         // 9: workbench.v1.GetWorkflowResponse
-	(*SaveWorkflowRequest)(nil),         // 10: workbench.v1.SaveWorkflowRequest
-	(*SaveWorkflowResponse)(nil),        // 11: workbench.v1.SaveWorkflowResponse
-	(*DeleteWorkflowRequest)(nil),       // 12: workbench.v1.DeleteWorkflowRequest
-	(*DeleteWorkflowResponse)(nil),      // 13: workbench.v1.DeleteWorkflowResponse
-	(*PublishWorkflowRequest)(nil),      // 14: workbench.v1.PublishWorkflowRequest
-	(*PublishWorkflowResponse)(nil),     // 15: workbench.v1.PublishWorkflowResponse
-	(*UnpublishWorkflowRequest)(nil),    // 16: workbench.v1.UnpublishWorkflowRequest
-	(*UnpublishWorkflowResponse)(nil),   // 17: workbench.v1.UnpublishWorkflowResponse
-	(*RunWorkflowRequest)(nil),          // 18: workbench.v1.RunWorkflowRequest
-	(*RunWorkflowResponse)(nil),         // 19: workbench.v1.RunWorkflowResponse
-	(*ListWorkflowRunsRequest)(nil),     // 20: workbench.v1.ListWorkflowRunsRequest
-	(*ListWorkflowRunsResponse)(nil),    // 21: workbench.v1.ListWorkflowRunsResponse
-	(*GetWorkflowRunRequest)(nil),       // 22: workbench.v1.GetWorkflowRunRequest
-	(*GetWorkflowRunResponse)(nil),      // 23: workbench.v1.GetWorkflowRunResponse
-	(*SignOffWorkflowStepRequest)(nil),  // 24: workbench.v1.SignOffWorkflowStepRequest
-	(*SignOffWorkflowStepResponse)(nil), // 25: workbench.v1.SignOffWorkflowStepResponse
-	(*structpb.Struct)(nil),             // 26: google.protobuf.Struct
-	(*Person)(nil),                      // 27: workbench.v1.Person
-	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
-	(*Goal)(nil),                        // 29: workbench.v1.Goal
-	(*WorkTask)(nil),                    // 30: workbench.v1.WorkTask
+	(*WorkflowRunItem)(nil),             // 6: workbench.v1.WorkflowRunItem
+	(*ListWorkflowsRequest)(nil),        // 7: workbench.v1.ListWorkflowsRequest
+	(*ListWorkflowsResponse)(nil),       // 8: workbench.v1.ListWorkflowsResponse
+	(*GetWorkflowRequest)(nil),          // 9: workbench.v1.GetWorkflowRequest
+	(*GetWorkflowResponse)(nil),         // 10: workbench.v1.GetWorkflowResponse
+	(*SaveWorkflowRequest)(nil),         // 11: workbench.v1.SaveWorkflowRequest
+	(*SaveWorkflowResponse)(nil),        // 12: workbench.v1.SaveWorkflowResponse
+	(*DeleteWorkflowRequest)(nil),       // 13: workbench.v1.DeleteWorkflowRequest
+	(*DeleteWorkflowResponse)(nil),      // 14: workbench.v1.DeleteWorkflowResponse
+	(*PublishWorkflowRequest)(nil),      // 15: workbench.v1.PublishWorkflowRequest
+	(*PublishWorkflowResponse)(nil),     // 16: workbench.v1.PublishWorkflowResponse
+	(*UnpublishWorkflowRequest)(nil),    // 17: workbench.v1.UnpublishWorkflowRequest
+	(*UnpublishWorkflowResponse)(nil),   // 18: workbench.v1.UnpublishWorkflowResponse
+	(*RunWorkflowRequest)(nil),          // 19: workbench.v1.RunWorkflowRequest
+	(*RunWorkflowResponse)(nil),         // 20: workbench.v1.RunWorkflowResponse
+	(*ListWorkflowRunsRequest)(nil),     // 21: workbench.v1.ListWorkflowRunsRequest
+	(*ListWorkflowRunsResponse)(nil),    // 22: workbench.v1.ListWorkflowRunsResponse
+	(*GetWorkflowRunRequest)(nil),       // 23: workbench.v1.GetWorkflowRunRequest
+	(*GetWorkflowRunResponse)(nil),      // 24: workbench.v1.GetWorkflowRunResponse
+	(*SignOffWorkflowStepRequest)(nil),  // 25: workbench.v1.SignOffWorkflowStepRequest
+	(*SignOffWorkflowStepResponse)(nil), // 26: workbench.v1.SignOffWorkflowStepResponse
+	(*StopWorkflowStepRequest)(nil),     // 27: workbench.v1.StopWorkflowStepRequest
+	(*StopWorkflowStepResponse)(nil),    // 28: workbench.v1.StopWorkflowStepResponse
+	(*RetryWorkflowStepRequest)(nil),    // 29: workbench.v1.RetryWorkflowStepRequest
+	(*RetryWorkflowStepResponse)(nil),   // 30: workbench.v1.RetryWorkflowStepResponse
+	(*structpb.Struct)(nil),             // 31: google.protobuf.Struct
+	(*Person)(nil),                      // 32: workbench.v1.Person
+	(*timestamppb.Timestamp)(nil),       // 33: google.protobuf.Timestamp
+	(*Goal)(nil),                        // 34: workbench.v1.Goal
+	(*WorkTask)(nil),                    // 35: workbench.v1.WorkTask
 }
 var file_workbench_v1_workflows_proto_depIdxs = []int32{
 	0,  // 0: workbench.v1.Workflow.status:type_name -> workbench.v1.WorkflowStatus
-	26, // 1: workbench.v1.Workflow.manifest:type_name -> google.protobuf.Struct
-	26, // 2: workbench.v1.Workflow.published:type_name -> google.protobuf.Struct
+	31, // 1: workbench.v1.Workflow.manifest:type_name -> google.protobuf.Struct
+	31, // 2: workbench.v1.Workflow.published:type_name -> google.protobuf.Struct
 	1,  // 3: workbench.v1.Workflow.grants:type_name -> workbench.v1.WorkflowGrant
 	2,  // 4: workbench.v1.Workflow.route:type_name -> workbench.v1.WorkflowRoute
-	27, // 5: workbench.v1.Workflow.created_by:type_name -> workbench.v1.Person
-	27, // 6: workbench.v1.Workflow.updated_by:type_name -> workbench.v1.Person
-	27, // 7: workbench.v1.Workflow.submitted_by:type_name -> workbench.v1.Person
-	28, // 8: workbench.v1.Workflow.created_at:type_name -> google.protobuf.Timestamp
-	28, // 9: workbench.v1.Workflow.updated_at:type_name -> google.protobuf.Timestamp
-	28, // 10: workbench.v1.Workflow.published_at:type_name -> google.protobuf.Timestamp
-	29, // 11: workbench.v1.WorkflowRun.goal:type_name -> workbench.v1.Goal
-	30, // 12: workbench.v1.WorkflowRun.tasks:type_name -> workbench.v1.WorkTask
+	32, // 5: workbench.v1.Workflow.created_by:type_name -> workbench.v1.Person
+	32, // 6: workbench.v1.Workflow.updated_by:type_name -> workbench.v1.Person
+	32, // 7: workbench.v1.Workflow.submitted_by:type_name -> workbench.v1.Person
+	33, // 8: workbench.v1.Workflow.created_at:type_name -> google.protobuf.Timestamp
+	33, // 9: workbench.v1.Workflow.updated_at:type_name -> google.protobuf.Timestamp
+	33, // 10: workbench.v1.Workflow.published_at:type_name -> google.protobuf.Timestamp
+	34, // 11: workbench.v1.WorkflowRun.goal:type_name -> workbench.v1.Goal
+	35, // 12: workbench.v1.WorkflowRun.tasks:type_name -> workbench.v1.WorkTask
 	4,  // 13: workbench.v1.WorkflowRun.nodes:type_name -> workbench.v1.WorkflowRunNode
-	26, // 14: workbench.v1.WorkflowRun.manifest:type_name -> google.protobuf.Struct
-	28, // 15: workbench.v1.WorkflowRun.created_at:type_name -> google.protobuf.Timestamp
-	3,  // 16: workbench.v1.ListWorkflowsResponse.workflows:type_name -> workbench.v1.Workflow
-	3,  // 17: workbench.v1.GetWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
-	26, // 18: workbench.v1.SaveWorkflowRequest.manifest:type_name -> google.protobuf.Struct
-	3,  // 19: workbench.v1.SaveWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
-	3,  // 20: workbench.v1.PublishWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
-	3,  // 21: workbench.v1.UnpublishWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
-	5,  // 22: workbench.v1.RunWorkflowResponse.run:type_name -> workbench.v1.WorkflowRun
-	5,  // 23: workbench.v1.ListWorkflowRunsResponse.runs:type_name -> workbench.v1.WorkflowRun
-	5,  // 24: workbench.v1.GetWorkflowRunResponse.run:type_name -> workbench.v1.WorkflowRun
-	3,  // 25: workbench.v1.GetWorkflowRunResponse.workflow:type_name -> workbench.v1.Workflow
-	5,  // 26: workbench.v1.SignOffWorkflowStepResponse.run:type_name -> workbench.v1.WorkflowRun
-	6,  // 27: workbench.v1.WorkflowService.ListWorkflows:input_type -> workbench.v1.ListWorkflowsRequest
-	8,  // 28: workbench.v1.WorkflowService.GetWorkflow:input_type -> workbench.v1.GetWorkflowRequest
-	10, // 29: workbench.v1.WorkflowService.SaveWorkflow:input_type -> workbench.v1.SaveWorkflowRequest
-	12, // 30: workbench.v1.WorkflowService.DeleteWorkflow:input_type -> workbench.v1.DeleteWorkflowRequest
-	14, // 31: workbench.v1.WorkflowService.PublishWorkflow:input_type -> workbench.v1.PublishWorkflowRequest
-	16, // 32: workbench.v1.WorkflowService.UnpublishWorkflow:input_type -> workbench.v1.UnpublishWorkflowRequest
-	18, // 33: workbench.v1.WorkflowService.RunWorkflow:input_type -> workbench.v1.RunWorkflowRequest
-	20, // 34: workbench.v1.WorkflowService.ListWorkflowRuns:input_type -> workbench.v1.ListWorkflowRunsRequest
-	22, // 35: workbench.v1.WorkflowService.GetWorkflowRun:input_type -> workbench.v1.GetWorkflowRunRequest
-	24, // 36: workbench.v1.WorkflowService.SignOffWorkflowStep:input_type -> workbench.v1.SignOffWorkflowStepRequest
-	7,  // 37: workbench.v1.WorkflowService.ListWorkflows:output_type -> workbench.v1.ListWorkflowsResponse
-	9,  // 38: workbench.v1.WorkflowService.GetWorkflow:output_type -> workbench.v1.GetWorkflowResponse
-	11, // 39: workbench.v1.WorkflowService.SaveWorkflow:output_type -> workbench.v1.SaveWorkflowResponse
-	13, // 40: workbench.v1.WorkflowService.DeleteWorkflow:output_type -> workbench.v1.DeleteWorkflowResponse
-	15, // 41: workbench.v1.WorkflowService.PublishWorkflow:output_type -> workbench.v1.PublishWorkflowResponse
-	17, // 42: workbench.v1.WorkflowService.UnpublishWorkflow:output_type -> workbench.v1.UnpublishWorkflowResponse
-	19, // 43: workbench.v1.WorkflowService.RunWorkflow:output_type -> workbench.v1.RunWorkflowResponse
-	21, // 44: workbench.v1.WorkflowService.ListWorkflowRuns:output_type -> workbench.v1.ListWorkflowRunsResponse
-	23, // 45: workbench.v1.WorkflowService.GetWorkflowRun:output_type -> workbench.v1.GetWorkflowRunResponse
-	25, // 46: workbench.v1.WorkflowService.SignOffWorkflowStep:output_type -> workbench.v1.SignOffWorkflowStepResponse
-	37, // [37:47] is the sub-list for method output_type
-	27, // [27:37] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	31, // 14: workbench.v1.WorkflowRun.manifest:type_name -> google.protobuf.Struct
+	33, // 15: workbench.v1.WorkflowRun.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 16: workbench.v1.WorkflowRun.item:type_name -> workbench.v1.WorkflowRunItem
+	3,  // 17: workbench.v1.ListWorkflowsResponse.workflows:type_name -> workbench.v1.Workflow
+	3,  // 18: workbench.v1.GetWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
+	31, // 19: workbench.v1.SaveWorkflowRequest.manifest:type_name -> google.protobuf.Struct
+	3,  // 20: workbench.v1.SaveWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
+	3,  // 21: workbench.v1.PublishWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
+	3,  // 22: workbench.v1.UnpublishWorkflowResponse.workflow:type_name -> workbench.v1.Workflow
+	5,  // 23: workbench.v1.RunWorkflowResponse.run:type_name -> workbench.v1.WorkflowRun
+	5,  // 24: workbench.v1.ListWorkflowRunsResponse.runs:type_name -> workbench.v1.WorkflowRun
+	5,  // 25: workbench.v1.GetWorkflowRunResponse.run:type_name -> workbench.v1.WorkflowRun
+	3,  // 26: workbench.v1.GetWorkflowRunResponse.workflow:type_name -> workbench.v1.Workflow
+	5,  // 27: workbench.v1.SignOffWorkflowStepResponse.run:type_name -> workbench.v1.WorkflowRun
+	5,  // 28: workbench.v1.StopWorkflowStepResponse.run:type_name -> workbench.v1.WorkflowRun
+	5,  // 29: workbench.v1.RetryWorkflowStepResponse.run:type_name -> workbench.v1.WorkflowRun
+	7,  // 30: workbench.v1.WorkflowService.ListWorkflows:input_type -> workbench.v1.ListWorkflowsRequest
+	9,  // 31: workbench.v1.WorkflowService.GetWorkflow:input_type -> workbench.v1.GetWorkflowRequest
+	11, // 32: workbench.v1.WorkflowService.SaveWorkflow:input_type -> workbench.v1.SaveWorkflowRequest
+	13, // 33: workbench.v1.WorkflowService.DeleteWorkflow:input_type -> workbench.v1.DeleteWorkflowRequest
+	15, // 34: workbench.v1.WorkflowService.PublishWorkflow:input_type -> workbench.v1.PublishWorkflowRequest
+	17, // 35: workbench.v1.WorkflowService.UnpublishWorkflow:input_type -> workbench.v1.UnpublishWorkflowRequest
+	19, // 36: workbench.v1.WorkflowService.RunWorkflow:input_type -> workbench.v1.RunWorkflowRequest
+	21, // 37: workbench.v1.WorkflowService.ListWorkflowRuns:input_type -> workbench.v1.ListWorkflowRunsRequest
+	23, // 38: workbench.v1.WorkflowService.GetWorkflowRun:input_type -> workbench.v1.GetWorkflowRunRequest
+	25, // 39: workbench.v1.WorkflowService.SignOffWorkflowStep:input_type -> workbench.v1.SignOffWorkflowStepRequest
+	27, // 40: workbench.v1.WorkflowService.StopWorkflowStep:input_type -> workbench.v1.StopWorkflowStepRequest
+	29, // 41: workbench.v1.WorkflowService.RetryWorkflowStep:input_type -> workbench.v1.RetryWorkflowStepRequest
+	8,  // 42: workbench.v1.WorkflowService.ListWorkflows:output_type -> workbench.v1.ListWorkflowsResponse
+	10, // 43: workbench.v1.WorkflowService.GetWorkflow:output_type -> workbench.v1.GetWorkflowResponse
+	12, // 44: workbench.v1.WorkflowService.SaveWorkflow:output_type -> workbench.v1.SaveWorkflowResponse
+	14, // 45: workbench.v1.WorkflowService.DeleteWorkflow:output_type -> workbench.v1.DeleteWorkflowResponse
+	16, // 46: workbench.v1.WorkflowService.PublishWorkflow:output_type -> workbench.v1.PublishWorkflowResponse
+	18, // 47: workbench.v1.WorkflowService.UnpublishWorkflow:output_type -> workbench.v1.UnpublishWorkflowResponse
+	20, // 48: workbench.v1.WorkflowService.RunWorkflow:output_type -> workbench.v1.RunWorkflowResponse
+	22, // 49: workbench.v1.WorkflowService.ListWorkflowRuns:output_type -> workbench.v1.ListWorkflowRunsResponse
+	24, // 50: workbench.v1.WorkflowService.GetWorkflowRun:output_type -> workbench.v1.GetWorkflowRunResponse
+	26, // 51: workbench.v1.WorkflowService.SignOffWorkflowStep:output_type -> workbench.v1.SignOffWorkflowStepResponse
+	28, // 52: workbench.v1.WorkflowService.StopWorkflowStep:output_type -> workbench.v1.StopWorkflowStepResponse
+	30, // 53: workbench.v1.WorkflowService.RetryWorkflowStep:output_type -> workbench.v1.RetryWorkflowStepResponse
+	42, // [42:54] is the sub-list for method output_type
+	30, // [30:42] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_workflows_proto_init() }
@@ -1842,7 +2196,7 @@ func file_workbench_v1_workflows_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_workflows_proto_rawDesc), len(file_workbench_v1_workflows_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   25,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

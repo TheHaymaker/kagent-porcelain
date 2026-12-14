@@ -29,6 +29,8 @@ const (
 	WorkflowService_ListWorkflowRuns_FullMethodName    = "/workbench.v1.WorkflowService/ListWorkflowRuns"
 	WorkflowService_GetWorkflowRun_FullMethodName      = "/workbench.v1.WorkflowService/GetWorkflowRun"
 	WorkflowService_SignOffWorkflowStep_FullMethodName = "/workbench.v1.WorkflowService/SignOffWorkflowStep"
+	WorkflowService_StopWorkflowStep_FullMethodName    = "/workbench.v1.WorkflowService/StopWorkflowStep"
+	WorkflowService_RetryWorkflowStep_FullMethodName   = "/workbench.v1.WorkflowService/RetryWorkflowStep"
 )
 
 // WorkflowServiceClient is the client API for WorkflowService service.
@@ -67,6 +69,13 @@ type WorkflowServiceClient interface {
 	// SignOffWorkflowStep answers a person approval in a run: approve lets
 	// the run go on, refusing sends the step back to its bot with the note.
 	SignOffWorkflowStep(ctx context.Context, in *SignOffWorkflowStepRequest, opts ...grpc.CallOption) (*SignOffWorkflowStepResponse, error)
+	// StopWorkflowStep cancels a step of a run that has not finished (the
+	// ledger's cancel): its session stops and the steps after it do not
+	// start. For the person the run is for and the crew's maintainers.
+	StopWorkflowStep(ctx context.Context, in *StopWorkflowStepRequest, opts ...grpc.CallOption) (*StopWorkflowStepResponse, error)
+	// RetryWorkflowStep starts a failed or stopped step again (the ledger's
+	// retry). For the same people.
+	RetryWorkflowStep(ctx context.Context, in *RetryWorkflowStepRequest, opts ...grpc.CallOption) (*RetryWorkflowStepResponse, error)
 }
 
 type workflowServiceClient struct {
@@ -177,6 +186,26 @@ func (c *workflowServiceClient) SignOffWorkflowStep(ctx context.Context, in *Sig
 	return out, nil
 }
 
+func (c *workflowServiceClient) StopWorkflowStep(ctx context.Context, in *StopWorkflowStepRequest, opts ...grpc.CallOption) (*StopWorkflowStepResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StopWorkflowStepResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_StopWorkflowStep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) RetryWorkflowStep(ctx context.Context, in *RetryWorkflowStepRequest, opts ...grpc.CallOption) (*RetryWorkflowStepResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RetryWorkflowStepResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_RetryWorkflowStep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkflowServiceServer is the server API for WorkflowService service.
 // All implementations must embed UnimplementedWorkflowServiceServer
 // for forward compatibility.
@@ -213,6 +242,13 @@ type WorkflowServiceServer interface {
 	// SignOffWorkflowStep answers a person approval in a run: approve lets
 	// the run go on, refusing sends the step back to its bot with the note.
 	SignOffWorkflowStep(context.Context, *SignOffWorkflowStepRequest) (*SignOffWorkflowStepResponse, error)
+	// StopWorkflowStep cancels a step of a run that has not finished (the
+	// ledger's cancel): its session stops and the steps after it do not
+	// start. For the person the run is for and the crew's maintainers.
+	StopWorkflowStep(context.Context, *StopWorkflowStepRequest) (*StopWorkflowStepResponse, error)
+	// RetryWorkflowStep starts a failed or stopped step again (the ledger's
+	// retry). For the same people.
+	RetryWorkflowStep(context.Context, *RetryWorkflowStepRequest) (*RetryWorkflowStepResponse, error)
 	mustEmbedUnimplementedWorkflowServiceServer()
 }
 
@@ -252,6 +288,12 @@ func (UnimplementedWorkflowServiceServer) GetWorkflowRun(context.Context, *GetWo
 }
 func (UnimplementedWorkflowServiceServer) SignOffWorkflowStep(context.Context, *SignOffWorkflowStepRequest) (*SignOffWorkflowStepResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SignOffWorkflowStep not implemented")
+}
+func (UnimplementedWorkflowServiceServer) StopWorkflowStep(context.Context, *StopWorkflowStepRequest) (*StopWorkflowStepResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StopWorkflowStep not implemented")
+}
+func (UnimplementedWorkflowServiceServer) RetryWorkflowStep(context.Context, *RetryWorkflowStepRequest) (*RetryWorkflowStepResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RetryWorkflowStep not implemented")
 }
 func (UnimplementedWorkflowServiceServer) mustEmbedUnimplementedWorkflowServiceServer() {}
 func (UnimplementedWorkflowServiceServer) testEmbeddedByValue()                         {}
@@ -454,6 +496,42 @@ func _WorkflowService_SignOffWorkflowStep_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_StopWorkflowStep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StopWorkflowStepRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).StopWorkflowStep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_StopWorkflowStep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).StopWorkflowStep(ctx, req.(*StopWorkflowStepRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_RetryWorkflowStep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RetryWorkflowStepRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).RetryWorkflowStep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_RetryWorkflowStep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).RetryWorkflowStep(ctx, req.(*RetryWorkflowStepRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkflowService_ServiceDesc is the grpc.ServiceDesc for WorkflowService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -500,6 +578,14 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SignOffWorkflowStep",
 			Handler:    _WorkflowService_SignOffWorkflowStep_Handler,
+		},
+		{
+			MethodName: "StopWorkflowStep",
+			Handler:    _WorkflowService_StopWorkflowStep_Handler,
+		},
+		{
+			MethodName: "RetryWorkflowStep",
+			Handler:    _WorkflowService_RetryWorkflowStep_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

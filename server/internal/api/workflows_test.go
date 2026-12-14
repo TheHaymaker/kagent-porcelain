@@ -25,6 +25,7 @@ func TestWorkflowMethodPolicies(t *testing.T) {
 		"ListWorkflows": auth.AccessRead, "GetWorkflow": auth.AccessRead, "GetWorkflowRun": auth.AccessRead, "SaveWorkflow": auth.AccessUpdate,
 		"PublishWorkflow": auth.AccessUpdate, "UnpublishWorkflow": auth.AccessUpdate, "RunWorkflow": auth.AccessUpdate,
 		"SignOffWorkflowStep": auth.AccessUpdate, "DeleteWorkflow": auth.AccessDelete,
+		"StopWorkflowStep": auth.AccessUpdate, "RetryWorkflowStep": auth.AccessUpdate,
 	} {
 		if got, ok := p["/workbench.v1.WorkflowService/"+m]; !ok || got != want {
 			t.Errorf("%s: %v %v", m, got, ok)
@@ -133,6 +134,35 @@ func TestWorkflowOverAPI(t *testing.T) {
 	runs, err := srv.ListWorkflowRuns(ctx, &wb.ListWorkflowRunsRequest{Id: w.Id})
 	if err != nil || len(runs.Runs) != 1 {
 		t.Fatalf("runs: %v %v", runs, err)
+	}
+	// The person the run is for may stop its running step, then retry it;
+	// the step shows what it has spent.
+	if n := byNode["sort"]; !n.CanStop || n.CanRetry || byNode["ok"].CanStop || byNode["start"].CanStop {
+		t.Fatalf("actions on a running step: %v", r.Nodes)
+	}
+	if sid := r.Tasks[0].SessionId; sid != "" {
+		if err := srv.Store.RecordUsage(ctx, store.UsageRecord{PersonID: "alice", SessionID: sid, Model: "m", CostMicros: 2500, RequestID: "p64-" + sid}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := srv.RetryWorkflowStep(ctx, &wb.RetryWorkflowStepRequest{GoalId: r.GoalId, NodeId: "sort"}); code(err) != codes.InvalidArgument {
+		t.Fatalf("retrying a running step: %v", err)
+	}
+	stopped, err := srv.StopWorkflowStep(ctx, &wb.StopWorkflowStepRequest{GoalId: r.GoalId, NodeId: "sort", Reason: "Not this one"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range stopped.Run.Nodes {
+		if n.NodeId == "sort" && (n.CanStop || !n.CanRetry || (r.Tasks[0].SessionId != "" && (n.SpendMicros != 2500 || stopped.Run.SpendMicros != 2500))) {
+			t.Fatalf("a stopped step: %v", n)
+		}
+	}
+	if stopped.Run.Tasks[0].Status != wb.TaskStatus_TASK_STATUS_CANCELLED {
+		t.Fatalf("stopped: %v", stopped.Run.Tasks[0])
+	}
+	retried, err := srv.RetryWorkflowStep(ctx, &wb.RetryWorkflowStepRequest{GoalId: r.GoalId, NodeId: "sort"})
+	if err != nil || retried.Run.Tasks[0].Status == wb.TaskStatus_TASK_STATUS_CANCELLED {
+		t.Fatalf("retried: %v %v", retried, err)
 	}
 	// A member is not the approver of the step.
 	if _, err := srv.SignOffWorkflowStep(ctx, &wb.SignOffWorkflowStepRequest{GoalId: r.GoalId, NodeId: "ok", Approve: true}); code(err) != codes.PermissionDenied {

@@ -479,6 +479,10 @@ func (c *Conductor) start(ctx context.Context, a Actor, g store.WorkGoal, t stor
 		if err := c.Store.WatchSession(ctx, store.WatchedSession{SessionID: t.SessionID, Agent: agent, RequesterID: g.RequesterID}); err != nil {
 			c.log().WarnContext(ctx, "record task session", "task", t.ID, "error", err)
 		}
+		// Each attempt's session, so the task's spend survives a retry.
+		if err := c.Store.RecordTaskSession(ctx, t.ID, t.SessionID, t.Attempts); err != nil {
+			c.log().WarnContext(ctx, "record task attempt", "task", t.ID, "error", err)
+		}
 	}
 	if kt.ID != "" && c.CallbackURL != "" && !hitl.Terminal(kt.State) {
 		if err := c.Sessions.Watch(ctx, g.RequesterID, agent, kt.ID, c.CallbackURL); err != nil {

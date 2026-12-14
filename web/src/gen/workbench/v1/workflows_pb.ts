@@ -16,7 +16,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/workflows.proto.
  */
 export const file_workbench_v1_workflows: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrYmVuY2gvdjEvd29ya2Zsb3dzLnByb3RvEgx3b3JrYmVuY2gudjEiSwoNV29ya2Zsb3dHcmFudBIOCgZib3RfaWQYASABKAkSCwoDYm90GAIgASgJEg4KBnNlcnZlchgDIAEoCRINCgV0b29scxgEIAMoCSKSAQoNV29ya2Zsb3dSb3V0ZRIRCglydWxlX25hbWUYASABKAkSDgoGdGFyZ2V0GAIgASgJEgwKBHlhbWwYAyABKAkSDwoHcHJvamVjdBgEIAEoCRIZChFtZXJnZV9yZXF1ZXN0X3VybBgFIAEoCRITCgtyZW1vdmFsX3VybBgGIAEoCRIPCgdwcm9ibGVtGAcgASgJIoYFCghXb3JrZmxvdxIKCgJpZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSLAoGc3RhdHVzGAUgASgOMhwud29ya2JlbmNoLnYxLldvcmtmbG93U3RhdHVzEikKCG1hbmlmZXN0GAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIqCglwdWJsaXNoZWQYByABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg8KB2NoYW5nZWQYCCABKAgSDwoHdmVyc2lvbhgJIAEoBRITCgthcHByb3ZhbF9pZBgKIAEoCRITCgtyZXZpZXdfbm90ZRgLIAEoCRIrCgZncmFudHMYDCADKAsyGy53b3JrYmVuY2gudjEuV29ya2Zsb3dHcmFudBIqCgVyb3V0ZRgNIAEoCzIbLndvcmtiZW5jaC52MS5Xb3JrZmxvd1JvdXRlEigKCmNyZWF0ZWRfYnkYDiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEigKCnVwZGF0ZWRfYnkYDyABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEioKDHN1Ym1pdHRlZF9ieRgQIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SLgoKY3JlYXRlZF9hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMcHVibGlzaGVkX2F0GBMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKLAQoPV29ya2Zsb3dSdW5Ob2RlEg8KB25vZGVfaWQYASABKAkSDwoHdGFza19pZBgCIAEoCRIXCg9jYXJyaWVyX25vZGVfaWQYAyABKAkSEAoIYXBwcm92ZXIYBCABKAkSFwoPYXdhaXRpbmdfcGVyc29uGAUgASgIEhIKCm9uX3JlcXVlc3QYBiABKAgiqwIKC1dvcmtmbG93UnVuEg8KB2dvYWxfaWQYASABKAkSEwoLd29ya2Zsb3dfaWQYAiABKAkSDwoHdHJpZ2dlchgDIAEoCRITCgt0cmlnZ2VyX3JlZhgEIAEoCRIgCgRnb2FsGAUgASgLMhIud29ya2JlbmNoLnYxLkdvYWwSJQoFdGFza3MYBiADKAsyFi53b3JrYmVuY2gudjEuV29ya1Rhc2sSLAoFbm9kZXMYByADKAsyHS53b3JrYmVuY2gudjEuV29ya2Zsb3dSdW5Ob2RlEikKCG1hbmlmZXN0GAggASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCInChRMaXN0V29ya2Zsb3dzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJIkIKFUxpc3RXb3JrZmxvd3NSZXNwb25zZRIpCgl3b3JrZmxvd3MYASADKAsyFi53b3JrYmVuY2gudjEuV29ya2Zsb3ciIAoSR2V0V29ya2Zsb3dSZXF1ZXN0EgoKAmlkGAEgASgJIj8KE0dldFdvcmtmbG93UmVzcG9uc2USKAoId29ya2Zsb3cYASABKAsyFi53b3JrYmVuY2gudjEuV29ya2Zsb3cifAoTU2F2ZVdvcmtmbG93UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSDwoHdmVyc2lvbhgEIAEoBRIpCghtYW5pZmVzdBgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiQAoUU2F2ZVdvcmtmbG93UmVzcG9uc2USKAoId29ya2Zsb3cYASABKAsyFi53b3JrYmVuY2gudjEuV29ya2Zsb3ciIwoVRGVsZXRlV29ya2Zsb3dSZXF1ZXN0EgoKAmlkGAEgASgJIhgKFkRlbGV0ZVdvcmtmbG93UmVzcG9uc2UiJAoWUHVibGlzaFdvcmtmbG93UmVxdWVzdBIKCgJpZBgBIAEoCSJDChdQdWJsaXNoV29ya2Zsb3dSZXNwb25zZRIoCgh3b3JrZmxvdxgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrZmxvdyImChhVbnB1Ymxpc2hXb3JrZmxvd1JlcXVlc3QSCgoCaWQYASABKAkiRQoZVW5wdWJsaXNoV29ya2Zsb3dSZXNwb25zZRIoCgh3b3JrZmxvdxgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrZmxvdyIuChJSdW5Xb3JrZmxvd1JlcXVlc3QSCgoCaWQYASABKAkSDAoEbm90ZRgCIAEoCSI9ChNSdW5Xb3JrZmxvd1Jlc3BvbnNlEiYKA3J1bhgBIAEoCzIZLndvcmtiZW5jaC52MS5Xb3JrZmxvd1J1biI0ChdMaXN0V29ya2Zsb3dSdW5zUmVxdWVzdBIKCgJpZBgBIAEoCRINCgVsaW1pdBgCIAEoBSJDChhMaXN0V29ya2Zsb3dSdW5zUmVzcG9uc2USJwoEcnVucxgBIAMoCzIZLndvcmtiZW5jaC52MS5Xb3JrZmxvd1J1biIoChVHZXRXb3JrZmxvd1J1blJlcXVlc3QSDwoHZ29hbF9pZBgBIAEoCSJqChZHZXRXb3JrZmxvd1J1blJlc3BvbnNlEiYKA3J1bhgBIAEoCzIZLndvcmtiZW5jaC52MS5Xb3JrZmxvd1J1bhIoCgh3b3JrZmxvdxgCIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrZmxvdyJdChpTaWduT2ZmV29ya2Zsb3dTdGVwUmVxdWVzdBIPCgdnb2FsX2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSDwoHYXBwcm92ZRgDIAEoCBIMCgRub3RlGAQgASgJIkUKG1NpZ25PZmZXb3JrZmxvd1N0ZXBSZXNwb25zZRImCgNydW4YASABKAsyGS53b3JrYmVuY2gudjEuV29ya2Zsb3dSdW4qigEKDldvcmtmbG93U3RhdHVzEh8KG1dPUktGTE9XX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFVdPUktGTE9XX1NUQVRVU19EUkFGVBABEh0KGVdPUktGTE9XX1NUQVRVU19JTl9SRVZJRVcQAhIdChlXT1JLRkxPV19TVEFUVVNfUFVCTElTSEVEEAMyuQcKD1dvcmtmbG93U2VydmljZRJYCg1MaXN0V29ya2Zsb3dzEiIud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd3NSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd3NSZXNwb25zZRJSCgtHZXRXb3JrZmxvdxIgLndvcmtiZW5jaC52MS5HZXRXb3JrZmxvd1JlcXVlc3QaIS53b3JrYmVuY2gudjEuR2V0V29ya2Zsb3dSZXNwb25zZRJVCgxTYXZlV29ya2Zsb3cSIS53b3JrYmVuY2gudjEuU2F2ZVdvcmtmbG93UmVxdWVzdBoiLndvcmtiZW5jaC52MS5TYXZlV29ya2Zsb3dSZXNwb25zZRJbCg5EZWxldGVXb3JrZmxvdxIjLndvcmtiZW5jaC52MS5EZWxldGVXb3JrZmxvd1JlcXVlc3QaJC53b3JrYmVuY2gudjEuRGVsZXRlV29ya2Zsb3dSZXNwb25zZRJeCg9QdWJsaXNoV29ya2Zsb3cSJC53b3JrYmVuY2gudjEuUHVibGlzaFdvcmtmbG93UmVxdWVzdBolLndvcmtiZW5jaC52MS5QdWJsaXNoV29ya2Zsb3dSZXNwb25zZRJkChFVbnB1Ymxpc2hXb3JrZmxvdxImLndvcmtiZW5jaC52MS5VbnB1Ymxpc2hXb3JrZmxvd1JlcXVlc3QaJy53b3JrYmVuY2gudjEuVW5wdWJsaXNoV29ya2Zsb3dSZXNwb25zZRJSCgtSdW5Xb3JrZmxvdxIgLndvcmtiZW5jaC52MS5SdW5Xb3JrZmxvd1JlcXVlc3QaIS53b3JrYmVuY2gudjEuUnVuV29ya2Zsb3dSZXNwb25zZRJhChBMaXN0V29ya2Zsb3dSdW5zEiUud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd1J1bnNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd1J1bnNSZXNwb25zZRJbCg5HZXRXb3JrZmxvd1J1bhIjLndvcmtiZW5jaC52MS5HZXRXb3JrZmxvd1J1blJlcXVlc3QaJC53b3JrYmVuY2gudjEuR2V0V29ya2Zsb3dSdW5SZXNwb25zZRJqChNTaWduT2ZmV29ya2Zsb3dTdGVwEigud29ya2JlbmNoLnYxLlNpZ25PZmZXb3JrZmxvd1N0ZXBSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlNpZ25PZmZXb3JrZmxvd1N0ZXBSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common, file_workbench_v1_work]);
+  fileDesc("Chx3b3JrYmVuY2gvdjEvd29ya2Zsb3dzLnByb3RvEgx3b3JrYmVuY2gudjEiSwoNV29ya2Zsb3dHcmFudBIOCgZib3RfaWQYASABKAkSCwoDYm90GAIgASgJEg4KBnNlcnZlchgDIAEoCRINCgV0b29scxgEIAMoCSKSAQoNV29ya2Zsb3dSb3V0ZRIRCglydWxlX25hbWUYASABKAkSDgoGdGFyZ2V0GAIgASgJEgwKBHlhbWwYAyABKAkSDwoHcHJvamVjdBgEIAEoCRIZChFtZXJnZV9yZXF1ZXN0X3VybBgFIAEoCRITCgtyZW1vdmFsX3VybBgGIAEoCRIPCgdwcm9ibGVtGAcgASgJIoYFCghXb3JrZmxvdxIKCgJpZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSLAoGc3RhdHVzGAUgASgOMhwud29ya2JlbmNoLnYxLldvcmtmbG93U3RhdHVzEikKCG1hbmlmZXN0GAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIqCglwdWJsaXNoZWQYByABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Eg8KB2NoYW5nZWQYCCABKAgSDwoHdmVyc2lvbhgJIAEoBRITCgthcHByb3ZhbF9pZBgKIAEoCRITCgtyZXZpZXdfbm90ZRgLIAEoCRIrCgZncmFudHMYDCADKAsyGy53b3JrYmVuY2gudjEuV29ya2Zsb3dHcmFudBIqCgVyb3V0ZRgNIAEoCzIbLndvcmtiZW5jaC52MS5Xb3JrZmxvd1JvdXRlEigKCmNyZWF0ZWRfYnkYDiABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEigKCnVwZGF0ZWRfYnkYDyABKAsyFC53b3JrYmVuY2gudjEuUGVyc29uEioKDHN1Ym1pdHRlZF9ieRgQIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SLgoKY3JlYXRlZF9hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMcHVibGlzaGVkX2F0GBMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLGAQoPV29ya2Zsb3dSdW5Ob2RlEg8KB25vZGVfaWQYASABKAkSDwoHdGFza19pZBgCIAEoCRIXCg9jYXJyaWVyX25vZGVfaWQYAyABKAkSEAoIYXBwcm92ZXIYBCABKAkSFwoPYXdhaXRpbmdfcGVyc29uGAUgASgIEhIKCm9uX3JlcXVlc3QYBiABKAgSFAoMc3BlbmRfbWljcm9zGAcgASgDEhAKCGNhbl9zdG9wGAggASgIEhEKCWNhbl9yZXRyeRgJIAEoCCLuAgoLV29ya2Zsb3dSdW4SDwoHZ29hbF9pZBgBIAEoCRITCgt3b3JrZmxvd19pZBgCIAEoCRIPCgd0cmlnZ2VyGAMgASgJEhMKC3RyaWdnZXJfcmVmGAQgASgJEiAKBGdvYWwYBSABKAsyEi53b3JrYmVuY2gudjEuR29hbBIlCgV0YXNrcxgGIAMoCzIWLndvcmtiZW5jaC52MS5Xb3JrVGFzaxIsCgVub2RlcxgHIAMoCzIdLndvcmtiZW5jaC52MS5Xb3JrZmxvd1J1bk5vZGUSKQoIbWFuaWZlc3QYCCABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Ei4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDHNwZW5kX21pY3JvcxgKIAEoAxIrCgRpdGVtGAsgASgLMh0ud29ya2JlbmNoLnYxLldvcmtmbG93UnVuSXRlbSJJCg9Xb3JrZmxvd1J1bkl0ZW0SCgoCaWQYASABKAkSDgoGc291cmNlGAIgASgJEg0KBXRpdGxlGAMgASgJEgsKA3VybBgEIAEoCSInChRMaXN0V29ya2Zsb3dzUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJIkIKFUxpc3RXb3JrZmxvd3NSZXNwb25zZRIpCgl3b3JrZmxvd3MYASADKAsyFi53b3JrYmVuY2gudjEuV29ya2Zsb3ciIAoSR2V0V29ya2Zsb3dSZXF1ZXN0EgoKAmlkGAEgASgJIj8KE0dldFdvcmtmbG93UmVzcG9uc2USKAoId29ya2Zsb3cYASABKAsyFi53b3JrYmVuY2gudjEuV29ya2Zsb3cifAoTU2F2ZVdvcmtmbG93UmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdjcmV3X2lkGAIgASgJEgwKBG5hbWUYAyABKAkSDwoHdmVyc2lvbhgEIAEoBRIpCghtYW5pZmVzdBgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiQAoUU2F2ZVdvcmtmbG93UmVzcG9uc2USKAoId29ya2Zsb3cYASABKAsyFi53b3JrYmVuY2gudjEuV29ya2Zsb3ciIwoVRGVsZXRlV29ya2Zsb3dSZXF1ZXN0EgoKAmlkGAEgASgJIhgKFkRlbGV0ZVdvcmtmbG93UmVzcG9uc2UiJAoWUHVibGlzaFdvcmtmbG93UmVxdWVzdBIKCgJpZBgBIAEoCSJDChdQdWJsaXNoV29ya2Zsb3dSZXNwb25zZRIoCgh3b3JrZmxvdxgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrZmxvdyImChhVbnB1Ymxpc2hXb3JrZmxvd1JlcXVlc3QSCgoCaWQYASABKAkiRQoZVW5wdWJsaXNoV29ya2Zsb3dSZXNwb25zZRIoCgh3b3JrZmxvdxgBIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrZmxvdyIuChJSdW5Xb3JrZmxvd1JlcXVlc3QSCgoCaWQYASABKAkSDAoEbm90ZRgCIAEoCSI9ChNSdW5Xb3JrZmxvd1Jlc3BvbnNlEiYKA3J1bhgBIAEoCzIZLndvcmtiZW5jaC52MS5Xb3JrZmxvd1J1biI0ChdMaXN0V29ya2Zsb3dSdW5zUmVxdWVzdBIKCgJpZBgBIAEoCRINCgVsaW1pdBgCIAEoBSJDChhMaXN0V29ya2Zsb3dSdW5zUmVzcG9uc2USJwoEcnVucxgBIAMoCzIZLndvcmtiZW5jaC52MS5Xb3JrZmxvd1J1biIoChVHZXRXb3JrZmxvd1J1blJlcXVlc3QSDwoHZ29hbF9pZBgBIAEoCSJqChZHZXRXb3JrZmxvd1J1blJlc3BvbnNlEiYKA3J1bhgBIAEoCzIZLndvcmtiZW5jaC52MS5Xb3JrZmxvd1J1bhIoCgh3b3JrZmxvdxgCIAEoCzIWLndvcmtiZW5jaC52MS5Xb3JrZmxvdyJdChpTaWduT2ZmV29ya2Zsb3dTdGVwUmVxdWVzdBIPCgdnb2FsX2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSDwoHYXBwcm92ZRgDIAEoCBIMCgRub3RlGAQgASgJIkUKG1NpZ25PZmZXb3JrZmxvd1N0ZXBSZXNwb25zZRImCgNydW4YASABKAsyGS53b3JrYmVuY2gudjEuV29ya2Zsb3dSdW4iSwoXU3RvcFdvcmtmbG93U3RlcFJlcXVlc3QSDwoHZ29hbF9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEg4KBnJlYXNvbhgDIAEoCSJCChhTdG9wV29ya2Zsb3dTdGVwUmVzcG9uc2USJgoDcnVuGAEgASgLMhkud29ya2JlbmNoLnYxLldvcmtmbG93UnVuIjwKGFJldHJ5V29ya2Zsb3dTdGVwUmVxdWVzdBIPCgdnb2FsX2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkiQwoZUmV0cnlXb3JrZmxvd1N0ZXBSZXNwb25zZRImCgNydW4YASABKAsyGS53b3JrYmVuY2gudjEuV29ya2Zsb3dSdW4qigEKDldvcmtmbG93U3RhdHVzEh8KG1dPUktGTE9XX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFVdPUktGTE9XX1NUQVRVU19EUkFGVBABEh0KGVdPUktGTE9XX1NUQVRVU19JTl9SRVZJRVcQAhIdChlXT1JLRkxPV19TVEFUVVNfUFVCTElTSEVEEAMyggkKD1dvcmtmbG93U2VydmljZRJYCg1MaXN0V29ya2Zsb3dzEiIud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd3NSZXF1ZXN0GiMud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd3NSZXNwb25zZRJSCgtHZXRXb3JrZmxvdxIgLndvcmtiZW5jaC52MS5HZXRXb3JrZmxvd1JlcXVlc3QaIS53b3JrYmVuY2gudjEuR2V0V29ya2Zsb3dSZXNwb25zZRJVCgxTYXZlV29ya2Zsb3cSIS53b3JrYmVuY2gudjEuU2F2ZVdvcmtmbG93UmVxdWVzdBoiLndvcmtiZW5jaC52MS5TYXZlV29ya2Zsb3dSZXNwb25zZRJbCg5EZWxldGVXb3JrZmxvdxIjLndvcmtiZW5jaC52MS5EZWxldGVXb3JrZmxvd1JlcXVlc3QaJC53b3JrYmVuY2gudjEuRGVsZXRlV29ya2Zsb3dSZXNwb25zZRJeCg9QdWJsaXNoV29ya2Zsb3cSJC53b3JrYmVuY2gudjEuUHVibGlzaFdvcmtmbG93UmVxdWVzdBolLndvcmtiZW5jaC52MS5QdWJsaXNoV29ya2Zsb3dSZXNwb25zZRJkChFVbnB1Ymxpc2hXb3JrZmxvdxImLndvcmtiZW5jaC52MS5VbnB1Ymxpc2hXb3JrZmxvd1JlcXVlc3QaJy53b3JrYmVuY2gudjEuVW5wdWJsaXNoV29ya2Zsb3dSZXNwb25zZRJSCgtSdW5Xb3JrZmxvdxIgLndvcmtiZW5jaC52MS5SdW5Xb3JrZmxvd1JlcXVlc3QaIS53b3JrYmVuY2gudjEuUnVuV29ya2Zsb3dSZXNwb25zZRJhChBMaXN0V29ya2Zsb3dSdW5zEiUud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd1J1bnNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkxpc3RXb3JrZmxvd1J1bnNSZXNwb25zZRJbCg5HZXRXb3JrZmxvd1J1bhIjLndvcmtiZW5jaC52MS5HZXRXb3JrZmxvd1J1blJlcXVlc3QaJC53b3JrYmVuY2gudjEuR2V0V29ya2Zsb3dSdW5SZXNwb25zZRJqChNTaWduT2ZmV29ya2Zsb3dTdGVwEigud29ya2JlbmNoLnYxLlNpZ25PZmZXb3JrZmxvd1N0ZXBSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlNpZ25PZmZXb3JrZmxvd1N0ZXBSZXNwb25zZRJhChBTdG9wV29ya2Zsb3dTdGVwEiUud29ya2JlbmNoLnYxLlN0b3BXb3JrZmxvd1N0ZXBSZXF1ZXN0GiYud29ya2JlbmNoLnYxLlN0b3BXb3JrZmxvd1N0ZXBSZXNwb25zZRJkChFSZXRyeVdvcmtmbG93U3RlcBImLndvcmtiZW5jaC52MS5SZXRyeVdvcmtmbG93U3RlcFJlcXVlc3QaJy53b3JrYmVuY2gudjEuUmV0cnlXb3JrZmxvd1N0ZXBSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_workbench_v1_common, file_workbench_v1_work]);
 
 /**
  * WorkflowGrant is tools publishing granted one of the crew's bots.
@@ -274,6 +274,26 @@ export type WorkflowRunNode = Message<"workbench.v1.WorkflowRunNode"> & {
    * @generated from field: bool on_request = 6;
    */
   onRequest: boolean;
+
+  /**
+   * What the node's step has spent so far over all its attempts, in
+   * millionths of a dollar. Set on the bot node whose task it is.
+   *
+   * @generated from field: int64 spend_micros = 7;
+   */
+  spendMicros: bigint;
+
+  /**
+   * The reader may stop this step now, or retry it now.
+   *
+   * @generated from field: bool can_stop = 8;
+   */
+  canStop: boolean;
+
+  /**
+   * @generated from field: bool can_retry = 9;
+   */
+  canRetry: boolean;
 };
 
 /**
@@ -335,6 +355,20 @@ export type WorkflowRun = Message<"workbench.v1.WorkflowRun"> & {
    * @generated from field: google.protobuf.Timestamp created_at = 9;
    */
   createdAt?: Timestamp | undefined;
+
+  /**
+   * What the whole run has spent so far, in millionths of a dollar.
+   *
+   * @generated from field: int64 spend_micros = 10;
+   */
+  spendMicros: bigint;
+
+  /**
+   * The incoming work the run is for; unset for a scheduled or manual run.
+   *
+   * @generated from field: workbench.v1.WorkflowRunItem item = 11;
+   */
+  item?: WorkflowRunItem | undefined;
 };
 
 /**
@@ -343,6 +377,43 @@ export type WorkflowRun = Message<"workbench.v1.WorkflowRun"> & {
  */
 export const WorkflowRunSchema: GenMessage<WorkflowRun> = /*@__PURE__*/
   messageDesc(file_workbench_v1_workflows, 4);
+
+/**
+ * WorkflowRunItem is the issue, merge request, ticket or alert a run is
+ * working on.
+ *
+ * @generated from message workbench.v1.WorkflowRunItem
+ */
+export type WorkflowRunItem = Message<"workbench.v1.WorkflowRunItem"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string source = 2;
+   */
+  source: string;
+
+  /**
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * Its page at the source, when it has one.
+   *
+   * @generated from field: string url = 4;
+   */
+  url: string;
+};
+
+/**
+ * Describes the message workbench.v1.WorkflowRunItem.
+ * Use `create(WorkflowRunItemSchema)` to create a new message.
+ */
+export const WorkflowRunItemSchema: GenMessage<WorkflowRunItem> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_workflows, 5);
 
 /**
  * @generated from message workbench.v1.ListWorkflowsRequest
@@ -359,7 +430,7 @@ export type ListWorkflowsRequest = Message<"workbench.v1.ListWorkflowsRequest"> 
  * Use `create(ListWorkflowsRequestSchema)` to create a new message.
  */
 export const ListWorkflowsRequestSchema: GenMessage<ListWorkflowsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 5);
+  messageDesc(file_workbench_v1_workflows, 6);
 
 /**
  * @generated from message workbench.v1.ListWorkflowsResponse
@@ -376,7 +447,7 @@ export type ListWorkflowsResponse = Message<"workbench.v1.ListWorkflowsResponse"
  * Use `create(ListWorkflowsResponseSchema)` to create a new message.
  */
 export const ListWorkflowsResponseSchema: GenMessage<ListWorkflowsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 6);
+  messageDesc(file_workbench_v1_workflows, 7);
 
 /**
  * @generated from message workbench.v1.GetWorkflowRequest
@@ -393,7 +464,7 @@ export type GetWorkflowRequest = Message<"workbench.v1.GetWorkflowRequest"> & {
  * Use `create(GetWorkflowRequestSchema)` to create a new message.
  */
 export const GetWorkflowRequestSchema: GenMessage<GetWorkflowRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 7);
+  messageDesc(file_workbench_v1_workflows, 8);
 
 /**
  * @generated from message workbench.v1.GetWorkflowResponse
@@ -410,7 +481,7 @@ export type GetWorkflowResponse = Message<"workbench.v1.GetWorkflowResponse"> & 
  * Use `create(GetWorkflowResponseSchema)` to create a new message.
  */
 export const GetWorkflowResponseSchema: GenMessage<GetWorkflowResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 8);
+  messageDesc(file_workbench_v1_workflows, 9);
 
 /**
  * @generated from message workbench.v1.SaveWorkflowRequest
@@ -452,7 +523,7 @@ export type SaveWorkflowRequest = Message<"workbench.v1.SaveWorkflowRequest"> & 
  * Use `create(SaveWorkflowRequestSchema)` to create a new message.
  */
 export const SaveWorkflowRequestSchema: GenMessage<SaveWorkflowRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 9);
+  messageDesc(file_workbench_v1_workflows, 10);
 
 /**
  * @generated from message workbench.v1.SaveWorkflowResponse
@@ -469,7 +540,7 @@ export type SaveWorkflowResponse = Message<"workbench.v1.SaveWorkflowResponse"> 
  * Use `create(SaveWorkflowResponseSchema)` to create a new message.
  */
 export const SaveWorkflowResponseSchema: GenMessage<SaveWorkflowResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 10);
+  messageDesc(file_workbench_v1_workflows, 11);
 
 /**
  * @generated from message workbench.v1.DeleteWorkflowRequest
@@ -486,7 +557,7 @@ export type DeleteWorkflowRequest = Message<"workbench.v1.DeleteWorkflowRequest"
  * Use `create(DeleteWorkflowRequestSchema)` to create a new message.
  */
 export const DeleteWorkflowRequestSchema: GenMessage<DeleteWorkflowRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 11);
+  messageDesc(file_workbench_v1_workflows, 12);
 
 /**
  * @generated from message workbench.v1.DeleteWorkflowResponse
@@ -499,7 +570,7 @@ export type DeleteWorkflowResponse = Message<"workbench.v1.DeleteWorkflowRespons
  * Use `create(DeleteWorkflowResponseSchema)` to create a new message.
  */
 export const DeleteWorkflowResponseSchema: GenMessage<DeleteWorkflowResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 12);
+  messageDesc(file_workbench_v1_workflows, 13);
 
 /**
  * @generated from message workbench.v1.PublishWorkflowRequest
@@ -516,7 +587,7 @@ export type PublishWorkflowRequest = Message<"workbench.v1.PublishWorkflowReques
  * Use `create(PublishWorkflowRequestSchema)` to create a new message.
  */
 export const PublishWorkflowRequestSchema: GenMessage<PublishWorkflowRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 13);
+  messageDesc(file_workbench_v1_workflows, 14);
 
 /**
  * @generated from message workbench.v1.PublishWorkflowResponse
@@ -533,7 +604,7 @@ export type PublishWorkflowResponse = Message<"workbench.v1.PublishWorkflowRespo
  * Use `create(PublishWorkflowResponseSchema)` to create a new message.
  */
 export const PublishWorkflowResponseSchema: GenMessage<PublishWorkflowResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 14);
+  messageDesc(file_workbench_v1_workflows, 15);
 
 /**
  * @generated from message workbench.v1.UnpublishWorkflowRequest
@@ -550,7 +621,7 @@ export type UnpublishWorkflowRequest = Message<"workbench.v1.UnpublishWorkflowRe
  * Use `create(UnpublishWorkflowRequestSchema)` to create a new message.
  */
 export const UnpublishWorkflowRequestSchema: GenMessage<UnpublishWorkflowRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 15);
+  messageDesc(file_workbench_v1_workflows, 16);
 
 /**
  * @generated from message workbench.v1.UnpublishWorkflowResponse
@@ -567,7 +638,7 @@ export type UnpublishWorkflowResponse = Message<"workbench.v1.UnpublishWorkflowR
  * Use `create(UnpublishWorkflowResponseSchema)` to create a new message.
  */
 export const UnpublishWorkflowResponseSchema: GenMessage<UnpublishWorkflowResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 16);
+  messageDesc(file_workbench_v1_workflows, 17);
 
 /**
  * @generated from message workbench.v1.RunWorkflowRequest
@@ -591,7 +662,7 @@ export type RunWorkflowRequest = Message<"workbench.v1.RunWorkflowRequest"> & {
  * Use `create(RunWorkflowRequestSchema)` to create a new message.
  */
 export const RunWorkflowRequestSchema: GenMessage<RunWorkflowRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 17);
+  messageDesc(file_workbench_v1_workflows, 18);
 
 /**
  * @generated from message workbench.v1.RunWorkflowResponse
@@ -608,7 +679,7 @@ export type RunWorkflowResponse = Message<"workbench.v1.RunWorkflowResponse"> & 
  * Use `create(RunWorkflowResponseSchema)` to create a new message.
  */
 export const RunWorkflowResponseSchema: GenMessage<RunWorkflowResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 18);
+  messageDesc(file_workbench_v1_workflows, 19);
 
 /**
  * @generated from message workbench.v1.ListWorkflowRunsRequest
@@ -630,7 +701,7 @@ export type ListWorkflowRunsRequest = Message<"workbench.v1.ListWorkflowRunsRequ
  * Use `create(ListWorkflowRunsRequestSchema)` to create a new message.
  */
 export const ListWorkflowRunsRequestSchema: GenMessage<ListWorkflowRunsRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 19);
+  messageDesc(file_workbench_v1_workflows, 20);
 
 /**
  * @generated from message workbench.v1.ListWorkflowRunsResponse
@@ -647,7 +718,7 @@ export type ListWorkflowRunsResponse = Message<"workbench.v1.ListWorkflowRunsRes
  * Use `create(ListWorkflowRunsResponseSchema)` to create a new message.
  */
 export const ListWorkflowRunsResponseSchema: GenMessage<ListWorkflowRunsResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 20);
+  messageDesc(file_workbench_v1_workflows, 21);
 
 /**
  * @generated from message workbench.v1.GetWorkflowRunRequest
@@ -664,7 +735,7 @@ export type GetWorkflowRunRequest = Message<"workbench.v1.GetWorkflowRunRequest"
  * Use `create(GetWorkflowRunRequestSchema)` to create a new message.
  */
 export const GetWorkflowRunRequestSchema: GenMessage<GetWorkflowRunRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 21);
+  messageDesc(file_workbench_v1_workflows, 22);
 
 /**
  * @generated from message workbench.v1.GetWorkflowRunResponse
@@ -686,7 +757,7 @@ export type GetWorkflowRunResponse = Message<"workbench.v1.GetWorkflowRunRespons
  * Use `create(GetWorkflowRunResponseSchema)` to create a new message.
  */
 export const GetWorkflowRunResponseSchema: GenMessage<GetWorkflowRunResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 22);
+  messageDesc(file_workbench_v1_workflows, 23);
 
 /**
  * @generated from message workbench.v1.SignOffWorkflowStepRequest
@@ -720,7 +791,7 @@ export type SignOffWorkflowStepRequest = Message<"workbench.v1.SignOffWorkflowSt
  * Use `create(SignOffWorkflowStepRequestSchema)` to create a new message.
  */
 export const SignOffWorkflowStepRequestSchema: GenMessage<SignOffWorkflowStepRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 23);
+  messageDesc(file_workbench_v1_workflows, 24);
 
 /**
  * @generated from message workbench.v1.SignOffWorkflowStepResponse
@@ -737,7 +808,94 @@ export type SignOffWorkflowStepResponse = Message<"workbench.v1.SignOffWorkflowS
  * Use `create(SignOffWorkflowStepResponseSchema)` to create a new message.
  */
 export const SignOffWorkflowStepResponseSchema: GenMessage<SignOffWorkflowStepResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workflows, 24);
+  messageDesc(file_workbench_v1_workflows, 25);
+
+/**
+ * @generated from message workbench.v1.StopWorkflowStepRequest
+ */
+export type StopWorkflowStepRequest = Message<"workbench.v1.StopWorkflowStepRequest"> & {
+  /**
+   * @generated from field: string goal_id = 1;
+   */
+  goalId: string;
+
+  /**
+   * A bot node of the run.
+   *
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message workbench.v1.StopWorkflowStepRequest.
+ * Use `create(StopWorkflowStepRequestSchema)` to create a new message.
+ */
+export const StopWorkflowStepRequestSchema: GenMessage<StopWorkflowStepRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_workflows, 26);
+
+/**
+ * @generated from message workbench.v1.StopWorkflowStepResponse
+ */
+export type StopWorkflowStepResponse = Message<"workbench.v1.StopWorkflowStepResponse"> & {
+  /**
+   * @generated from field: workbench.v1.WorkflowRun run = 1;
+   */
+  run?: WorkflowRun | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.StopWorkflowStepResponse.
+ * Use `create(StopWorkflowStepResponseSchema)` to create a new message.
+ */
+export const StopWorkflowStepResponseSchema: GenMessage<StopWorkflowStepResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_workflows, 27);
+
+/**
+ * @generated from message workbench.v1.RetryWorkflowStepRequest
+ */
+export type RetryWorkflowStepRequest = Message<"workbench.v1.RetryWorkflowStepRequest"> & {
+  /**
+   * @generated from field: string goal_id = 1;
+   */
+  goalId: string;
+
+  /**
+   * A bot node of the run.
+   *
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+};
+
+/**
+ * Describes the message workbench.v1.RetryWorkflowStepRequest.
+ * Use `create(RetryWorkflowStepRequestSchema)` to create a new message.
+ */
+export const RetryWorkflowStepRequestSchema: GenMessage<RetryWorkflowStepRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_workflows, 28);
+
+/**
+ * @generated from message workbench.v1.RetryWorkflowStepResponse
+ */
+export type RetryWorkflowStepResponse = Message<"workbench.v1.RetryWorkflowStepResponse"> & {
+  /**
+   * @generated from field: workbench.v1.WorkflowRun run = 1;
+   */
+  run?: WorkflowRun | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.RetryWorkflowStepResponse.
+ * Use `create(RetryWorkflowStepResponseSchema)` to create a new message.
+ */
+export const RetryWorkflowStepResponseSchema: GenMessage<RetryWorkflowStepResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_workflows, 29);
 
 /**
  * @generated from enum workbench.v1.WorkflowStatus
@@ -882,6 +1040,29 @@ export const WorkflowService: GenService<{
     methodKind: "unary";
     input: typeof SignOffWorkflowStepRequestSchema;
     output: typeof SignOffWorkflowStepResponseSchema;
+  },
+  /**
+   * StopWorkflowStep cancels a step of a run that has not finished (the
+   * ledger's cancel): its session stops and the steps after it do not
+   * start. For the person the run is for and the crew's maintainers.
+   *
+   * @generated from rpc workbench.v1.WorkflowService.StopWorkflowStep
+   */
+  stopWorkflowStep: {
+    methodKind: "unary";
+    input: typeof StopWorkflowStepRequestSchema;
+    output: typeof StopWorkflowStepResponseSchema;
+  },
+  /**
+   * RetryWorkflowStep starts a failed or stopped step again (the ledger's
+   * retry). For the same people.
+   *
+   * @generated from rpc workbench.v1.WorkflowService.RetryWorkflowStep
+   */
+  retryWorkflowStep: {
+    methodKind: "unary";
+    input: typeof RetryWorkflowStepRequestSchema;
+    output: typeof RetryWorkflowStepResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_workflows, 0);

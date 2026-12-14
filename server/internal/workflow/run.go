@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,6 +46,14 @@ type Run struct {
 	Nodes NodeTasks
 	Goal  store.WorkGoal
 	Tasks []store.WorkTask
+	// Spend is what each task has spent so far over all its attempts, by
+	// task ID, in millionths of a dollar.
+	Spend map[string]int64
+	// Item is the incoming work the run is for; nil for a scheduled or
+	// manual run.
+	Item *store.WorkItem
+	// MayControl says the person reading may stop and retry its steps.
+	MayControl bool
 }
 
 func (s *Service) runView(ctx context.Context, r store.WorkflowRun) (Run, error) {
@@ -55,8 +64,99 @@ func (s *Service) runView(ctx context.Context, r store.WorkflowRun) (Run, error)
 		return out, err
 	}
 	out.Goal = g
-	out.Tasks, err = s.Store.ListTasks(ctx, r.GoalID)
-	return out, err
+	if out.Tasks, err = s.Store.ListTasks(ctx, r.GoalID); err != nil {
+		return out, err
+	}
+	if out.Spend, err = s.Store.TaskSpend(ctx, r.GoalID); err != nil {
+		return out, err
+	}
+	if g.SourceWorkItemID != "" {
+		// The item may have been cleared away since; the run still shows.
+		if item, err := s.Store.GetWorkItem(ctx, g.SourceWorkItemID); err == nil {
+			out.Item = &item
+		}
+	}
+	return out, nil
+}
+
+// mayControl says whether a person may stop and retry a run's steps: the
+// person the run is for, or a maintainer of the crew (a platform engineer
+// counts as one).
+func mayControl(c identity.Caller, role string, g store.WorkGoal) bool {
+	return role == store.CrewRoleMaint || (c.ID != "" && c.ID == g.RequesterID)
+}
+
+// Stop cancels a step of a run that has not finished: its session is
+// stopped and the steps after it do not start. It is the ledger's cancel.
+func (s *Service) Stop(ctx context.Context, c identity.Caller, goalID, nodeID, reason string) (Run, error) {
+	return s.control(ctx, c, goalID, nodeID, AuditStepStopped, "Stopped", func(a ledger.Actor, taskID string) error {
+		reason = strings.TrimSpace(reason)
+		if len(reason) > 500 {
+			return invalid("the reason is too long")
+		}
+		if reason == "" {
+			reason = "Stopped by " + c.ID
+		}
+		_, err := s.Goals.CancelTask(ctx, a, taskID, reason)
+		return err
+	})
+}
+
+// Retry starts a failed or stopped step of a run again. It is the ledger's
+// retry.
+func (s *Service) Retry(ctx context.Context, c identity.Caller, goalID, nodeID string) (Run, error) {
+	return s.control(ctx, c, goalID, nodeID, AuditStepRetried, "Retried", func(a ledger.Actor, taskID string) error {
+		if _, err := s.Goals.RetryTask(ctx, a, taskID); err != nil {
+			return err
+		}
+		// The ledger cancelled the steps after a stopped or failed one,
+		// since they could not run. They wait again now that it may.
+		tasks, err := s.Store.ListTasks(ctx, goalID)
+		if err != nil {
+			return err
+		}
+		after := map[string]bool{taskID: true}
+		for range tasks {
+			for _, t := range tasks {
+				if !after[t.ID] && (after[t.VerifiesTaskID] || slices.ContainsFunc(t.DependsOn, func(id string) bool { return after[id] })) {
+					after[t.ID] = true
+				}
+			}
+		}
+		for _, t := range tasks {
+			if t.ID != taskID && after[t.ID] && t.Status == store.TaskCancelled {
+				if _, err := s.Goals.RetryTask(ctx, a, t.ID); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Service) control(ctx context.Context, c identity.Caller, goalID, nodeID, event, did string, act func(ledger.Actor, string) error) (Run, error) {
+	run, w, err := s.RunOf(ctx, c, goalID)
+	if err != nil {
+		return Run{}, err
+	}
+	if !run.MayControl {
+		return Run{}, denied("the person this run is for, or a maintainer of the crew, stops and retries its steps")
+	}
+	taskID := run.Nodes.Tasks[nodeID]
+	if taskID == "" {
+		return Run{}, invalid("that is not a bot's step of this run")
+	}
+	// The person is the actor of record; Platform only lets the ledger
+	// take the action from a maintainer who is not the goal's requester,
+	// which the check above has already decided.
+	if err := act(ledger.Actor{ID: c.ID, Platform: true}, taskID); err != nil {
+		return Run{}, err
+	}
+	s.record(ctx, store.AuditEvent{Type: event, ActorID: c.ID, OnBehalfOfID: run.Goal.RequesterID, Surface: c.Surface,
+		Summary: fmt.Sprintf("%s a step of the workflow %s", did, w.Name),
+		Detail:  map[string]any{"workflow": w.ID, "goalId": goalID, "node": nodeID, "workTaskId": taskID}})
+	v, _, err := s.RunOf(ctx, c, goalID)
+	return v, err
 }
 
 // start makes a goal from a published workflow's template. A second start
@@ -150,7 +250,10 @@ func (s *Service) Run(ctx context.Context, c identity.Caller, id, note string) (
 		return Run{}, invalid("the note is too long")
 	}
 	title := fmt.Sprintf("%s (started by hand)", w.Name)
-	return s.start(ctx, w, store.WorkflowRunManual, "", title, note, c.ID, "", c.ID)
+	run, err := s.start(ctx, w, store.WorkflowRunManual, "", title, note, c.ID, "", c.ID)
+	// The run is for the person who started it.
+	run.MayControl = err == nil
+	return run, err
 }
 
 // Runs lists a workflow's runs, newest first, for a member of its crew.
@@ -159,7 +262,8 @@ func (s *Service) Runs(ctx context.Context, c identity.Caller, id string, limit 
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.member(ctx, c, w.CrewID); err != nil {
+	role, err := s.member(ctx, c, w.CrewID)
+	if err != nil {
 		return nil, err
 	}
 	if limit <= 0 || limit > 50 {
@@ -175,6 +279,7 @@ func (s *Service) Runs(ctx context.Context, c identity.Caller, id string, limit 
 		if err != nil {
 			return nil, err
 		}
+		v.MayControl = mayControl(c, role, v.Goal)
 		out = append(out, v)
 	}
 	return out, nil
@@ -190,10 +295,12 @@ func (s *Service) RunOf(ctx context.Context, c identity.Caller, goalID string) (
 	if err != nil {
 		return Run{}, Workflow{}, err
 	}
-	if _, err := s.member(ctx, c, w.CrewID); err != nil {
+	role, err := s.member(ctx, c, w.CrewID)
+	if err != nil {
 		return Run{}, Workflow{}, err
 	}
 	v, err := s.runView(ctx, r)
+	v.MayControl = mayControl(c, role, v.Goal)
 	return v, view(w), err
 }
 

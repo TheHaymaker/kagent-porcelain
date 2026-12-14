@@ -735,3 +735,73 @@ func TestScheduleStartsOneRunForEachTick(t *testing.T) {
 		t.Fatalf("runs after another hour: %d", len(runs))
 	}
 }
+
+// TestStopRetryAndSpend: a run's steps show what they have spent over all
+// their attempts, and the person the run is for or a maintainer can stop a
+// step and retry it. Other members can look, not act.
+func TestStopRetryAndSpend(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	w := e.publish(t, carol, e.save(t, carol, "bug-fix", bugWorkflow).ID)
+	run, err := e.svc.Run(ctx, alice, w.ID, "Checkout fails")
+	if err != nil {
+		t.Fatal(err)
+	}
+	triage := e.tasks(t, run.GoalID)["triage"]
+	if triage.SessionID == "" {
+		t.Fatal("triage did not start")
+	}
+	spend := func(session string, micros int64) {
+		t.Helper()
+		if err := e.store.RecordUsage(ctx, store.UsageRecord{PersonID: "alice", SessionID: session, CrewID: e.crew.ID, Model: "m", CostMicros: micros, RequestID: session + fmt.Sprint(micros)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	spend(triage.SessionID, 1200)
+
+	if _, err := e.svc.Stop(ctx, mallory, run.GoalID, "triage", ""); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an outsider stopped a step: %v", err)
+	}
+	if _, err := e.svc.Stop(ctx, carol, run.GoalID, "triage", ""); !errors.Is(err, ErrPermission) {
+		t.Fatalf("a member the run is not for stopped a step: %v", err)
+	}
+	seen, _, err := e.svc.RunOf(ctx, carol, run.GoalID)
+	if err != nil || seen.MayControl || seen.Spend[triage.ID] != 1200 {
+		t.Fatalf("a member looks: %v control=%v spend=%v", err, seen.MayControl, seen.Spend)
+	}
+	if _, err := e.svc.Stop(ctx, bob, run.GoalID, "issues", ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("stopped a node that is not a step: %v", err)
+	}
+	if _, err := e.svc.Retry(ctx, bob, run.GoalID, "triage"); !errors.Is(err, ledger.ErrInvalid) {
+		t.Fatalf("retried a running step: %v", err)
+	}
+
+	// A maintainer stops it; the steps after it do not start.
+	stopped, err := e.svc.Stop(ctx, bob, run.GoalID, "triage", "Wrong issue")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := e.tasks(t, run.GoalID)
+	if ts["triage"].Status != store.TaskCancelled || ts["triage"].LastError != "Wrong issue" || ts["implementer"].Status != store.TaskCancelled || !stopped.MayControl {
+		t.Fatalf("after stop: %s %q, implementer %s", ts["triage"].Status, ts["triage"].LastError, ts["implementer"].Status)
+	}
+
+	// The person it is for retries it: a new session, and the spend of
+	// both attempts counts.
+	if _, err := e.svc.Retry(ctx, alice, run.GoalID, "triage"); err != nil {
+		t.Fatal(err)
+	}
+	ts = e.tasks(t, run.GoalID)
+	again := ts["triage"]
+	if ts["implementer"].Status != store.TaskPending || ts["mr-reviewer"].Status != store.TaskPending {
+		t.Fatalf("the steps after it must wait again: %s %s", ts["implementer"].Status, ts["mr-reviewer"].Status)
+	}
+	if again.Status != store.TaskRunning || again.SessionID == "" || again.SessionID == triage.SessionID {
+		t.Fatalf("after retry: %s in %q (was %q)", again.Status, again.SessionID, triage.SessionID)
+	}
+	spend(again.SessionID, 300)
+	seen, _, err = e.svc.RunOf(ctx, alice, run.GoalID)
+	if err != nil || seen.Spend[triage.ID] != 1500 || !seen.MayControl {
+		t.Fatalf("spend over both attempts: %v %v", err, seen.Spend)
+	}
+}
