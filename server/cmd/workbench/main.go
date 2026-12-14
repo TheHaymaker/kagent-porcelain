@@ -275,6 +275,7 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	if cfg.Crews.LiteLLM != nil {
 		server.DefaultBotModel = cfg.Crews.LiteLLM.AgentModel
 		server.HiddenBotModels = cfg.Crews.LiteLLM.HiddenModels
+		server.BotModelList = cfg.Crews.LiteLLM.Models
 	}
 	if ingestion != nil {
 		server.Ingest = ingestion.consumer
@@ -607,6 +608,7 @@ func crewProvisioner(c config.CrewsConfig, googleClient func() *http.Client) (*c
 		if l.AgentModel != "" {
 			p.Model = &crew.GatewayModel{Name: cmp.Or(l.ModelConfigName, "workbench-gemini"),
 				BaseURL: cmp.Or(l.AgentURL, strings.TrimRight(l.URL, "/")+"/v1"), Model: l.AgentModel}
+			p.Models = l.Models
 		}
 	}
 	if cp := c.CredentialProvider; !cp.Disabled {

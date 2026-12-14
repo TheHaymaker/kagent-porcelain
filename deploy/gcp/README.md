@@ -178,6 +178,7 @@ agent's model calls go through the gateway with such a key:
 |---|---|---|---|---|
 | The builder, its planner, tester and reviewer, the check agent | `workbench-gemini` in `NAMESPACE` (`deploy/model/gemini.yaml.tmpl`): provider `OpenAI`, the gateway's `/v1`, model = a gateway alias | `workbench-agents`, `NAMESPACE/workbench-gateway-key` | Workbench (`workbench-system`) | `AGENTS_BUDGET_USD`, default $100 |
 | A crew's bots | `workbench-gemini` in `crew-<slug>`, written by the server (`crews.liteLLM.agentModel`) | `crew-<slug>`, `crew-<slug>/litellm-key` | the crew | the crew's budget, else `CREW_DEFAULT_BUDGET_USD` (default $20; `crews.defaultMonthlyBudgetCents`) |
+| An agent or bot on another model of the organisation's list (ADR 0019; `deploy/model/models.yaml`, or `MODEL_LIST`) | `workbench-model-<alias>`, one per model that answers: in `NAMESPACE` written by `up.sh model`, in `crew-<slug>` by the server (`crews.liteLLM.models`) | the same keys as the two rows above | the same | the same |
 | Lessons (embeddings, merges) | none (the server calls the gateway) | `workbench:lessons`, `workbench-secrets/gateway-key` | Workbench | `LESSONS_BUDGET_USD`, default none |
 
 - **Limits bite at the gateway.** Each key has LiteLLM's `max_budget` with
@@ -237,6 +238,13 @@ To roll out on an existing cluster: `images`, `workbench` (server, RBAC),
 `gateway` (new aliases, lessons key fixed), `model` (agents through the
 gateway, old key kept for a rollback), `builder`, then `workbench` once more so crews
 get `crews.liteLLM.agentModel` with the agents' model.
+
+The default model is the first of `GEMINI_CANDIDATES` that answers
+(`gemini-3.8-flash` first). To add a model to the list: give it an alias and
+a price in `agents/model-gateway/litellm-config.yaml`, add it to
+`deploy/model/models.yaml`, then run `gateway`, `model` and `workbench`.
+The bot form then offers it, and every crew gets its ModelConfig on the
+server's next pass (`crews.syncInterval`).
 
 ### By hand
 
