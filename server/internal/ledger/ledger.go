@@ -101,8 +101,13 @@ type Conductor struct {
 	// Panel, when set, runs the Review panel (P1.19) on goals made by
 	// RequestReviewPanel.
 	Panel *Panel
-	Log   *slog.Logger
-	now   func() time.Time
+	// Reported, when set, is told of a task that reported done and now
+	// awaits verification; it says whether it moved the task on itself.
+	// The workflow component signs off the steps of a workflow's run that
+	// nobody has to approve (P6.2).
+	Reported func(ctx context.Context, g store.WorkGoal, t store.WorkTask) (bool, error)
+	Log      *slog.Logger
+	now      func() time.Time
 }
 
 func (c *Conductor) log() *slog.Logger {
@@ -725,6 +730,11 @@ func (c *Conductor) Report(ctx context.Context, a Actor, r Report) (store.WorkTa
 	}
 	if ok, err := c.panelReported(ctx, g, t); ok || err != nil {
 		return t, err
+	}
+	if c.Reported != nil {
+		if ok, err := c.Reported(ctx, g, t); ok || err != nil {
+			return t, err
+		}
 	}
 	return t, c.advance(ctx, g.ID)
 }

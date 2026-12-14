@@ -1,0 +1,226 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+import "workbench/v1/work.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// WorkflowService keeps, publishes and runs a crew's workflow graphs
+// (P6.2). A workflow is the Library workflow manifest's graph form (P6.1,
+// LibraryService.CheckLibraryWorkflow validates one). Saving keeps a draft.
+// Publishing opens a workflow_publish approval the crew's approval reviewer
+// looks at first; once approved, the workflow is compiled to what already
+// runs: a routing rule (proposed as a merge request to the repository's
+// .workbench/routing.yaml), tool grants on its bots, and a goal template
+// whose tasks follow the edges. Each run is a goal in the work ledger.
+// Unpublishing removes what publishing added and nothing else.
+service WorkflowService {
+  rpc ListWorkflows(ListWorkflowsRequest) returns (ListWorkflowsResponse);
+  rpc GetWorkflow(GetWorkflowRequest) returns (GetWorkflowResponse);
+  // SaveWorkflow keeps a draft: a new workflow (crew_id and name) or the
+  // next draft of one (id). It never changes what is published.
+  rpc SaveWorkflow(SaveWorkflowRequest) returns (SaveWorkflowResponse);
+  // DeleteWorkflow removes a workflow that is neither published nor in
+  // review.
+  rpc DeleteWorkflow(DeleteWorkflowRequest) returns (DeleteWorkflowResponse);
+  // PublishWorkflow asks for the draft to be published. Publishing what is
+  // already published or in review changes nothing.
+  rpc PublishWorkflow(PublishWorkflowRequest) returns (PublishWorkflowResponse);
+  // UnpublishWorkflow stops the workflow running, or withdraws a request
+  // still in review. The person who published it or a crew maintainer may.
+  rpc UnpublishWorkflow(UnpublishWorkflowRequest) returns (UnpublishWorkflowResponse);
+  // RunWorkflow starts a run of a published workflow by hand.
+  rpc RunWorkflow(RunWorkflowRequest) returns (RunWorkflowResponse);
+  rpc ListWorkflowRuns(ListWorkflowRunsRequest) returns (ListWorkflowRunsResponse);
+  // GetWorkflowRun returns the run a goal is, with the workflow it ran.
+  rpc GetWorkflowRun(GetWorkflowRunRequest) returns (GetWorkflowRunResponse);
+  // SignOffWorkflowStep answers a person approval in a run: approve lets
+  // the run go on, refusing sends the step back to its bot with the note.
+  rpc SignOffWorkflowStep(SignOffWorkflowStepRequest) returns (SignOffWorkflowStepResponse);
+}
+
+enum WorkflowStatus {
+  WORKFLOW_STATUS_UNSPECIFIED = 0;
+  WORKFLOW_STATUS_DRAFT = 1;
+  WORKFLOW_STATUS_IN_REVIEW = 2;
+  WORKFLOW_STATUS_PUBLISHED = 3;
+}
+
+// WorkflowGrant is tools publishing granted one of the crew's bots.
+message WorkflowGrant {
+  string bot_id = 1;
+  string bot = 2;
+  string server = 3;
+  repeated string tools = 4;
+}
+
+// WorkflowRoute is the routing rule of a published workflow.
+message WorkflowRoute {
+  string rule_name = 1;
+  // repository: proposed as a merge request to the linked repository's
+  // routing file. central: the crew has no repository for it, and a
+  // platform engineer adds the rule to the central rules.
+  string target = 2;
+  // The rule as it is written in a rules file.
+  string yaml = 3;
+  string project = 4;
+  // The merge request adding the rule; empty when the file had it already.
+  string merge_request_url = 5;
+  // The merge request taking the rule out, after unpublishing.
+  string removal_url = 6;
+  // Why the rule could not be proposed, when it could not.
+  string problem = 7;
+}
+
+message Workflow {
+  string id = 1;
+  string crew_id = 2;
+  string name = 3;
+  string description = 4;
+  WorkflowStatus status = 5;
+  // The draft, as the canvas last saved it.
+  google.protobuf.Struct manifest = 6;
+  // What was sent for review and, once approved, runs.
+  google.protobuf.Struct published = 7;
+  // The draft differs from what is published or in review.
+  bool changed = 8;
+  int32 version = 9;
+  string approval_id = 10;
+  // Why the last request to publish did not go through, if it did not.
+  string review_note = 11;
+  repeated WorkflowGrant grants = 12;
+  WorkflowRoute route = 13;
+  Person created_by = 14;
+  Person updated_by = 15;
+  Person submitted_by = 16;
+  google.protobuf.Timestamp created_at = 17;
+  google.protobuf.Timestamp updated_at = 18;
+  google.protobuf.Timestamp published_at = 19;
+}
+
+// WorkflowRunNode is where one node of the graph stands in a run.
+message WorkflowRunNode {
+  string node_id = 1;
+  // The task of the bot step that is this node or carries it out; empty
+  // for a node that is not part of the run.
+  string task_id = 2;
+  // The bot node whose task carries this node, when it is not a bot node.
+  string carrier_node_id = 3;
+  // Who answers a person approval here: maintainers or requester.
+  string approver = 4;
+  // The node waits for that person now.
+  bool awaiting_person = 5;
+  // The node is only run on request and is not part of this run.
+  bool on_request = 6;
+}
+
+message WorkflowRun {
+  string goal_id = 1;
+  string workflow_id = 2;
+  // work_item, schedule or manual.
+  string trigger = 3;
+  string trigger_ref = 4;
+  Goal goal = 5;
+  repeated WorkTask tasks = 6;
+  repeated WorkflowRunNode nodes = 7;
+  // The manifest the run was made from.
+  google.protobuf.Struct manifest = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message ListWorkflowsRequest {
+  string crew_id = 1;
+}
+
+message ListWorkflowsResponse {
+  repeated Workflow workflows = 1;
+}
+
+message GetWorkflowRequest {
+  string id = 1;
+}
+
+message GetWorkflowResponse {
+  Workflow workflow = 1;
+}
+
+message SaveWorkflowRequest {
+  // Empty makes a new workflow called name in crew_id.
+  string id = 1;
+  string crew_id = 2;
+  string name = 3;
+  // The version read, so two people do not overwrite each other; 0 skips
+  // the check.
+  int32 version = 4;
+  google.protobuf.Struct manifest = 5;
+}
+
+message SaveWorkflowResponse {
+  Workflow workflow = 1;
+}
+
+message DeleteWorkflowRequest {
+  string id = 1;
+}
+
+message DeleteWorkflowResponse {}
+
+message PublishWorkflowRequest {
+  string id = 1;
+}
+
+message PublishWorkflowResponse {
+  Workflow workflow = 1;
+}
+
+message UnpublishWorkflowRequest {
+  string id = 1;
+}
+
+message UnpublishWorkflowResponse {
+  Workflow workflow = 1;
+}
+
+message RunWorkflowRequest {
+  string id = 1;
+  // What this run is about, for its bots to read.
+  string note = 2;
+}
+
+message RunWorkflowResponse {
+  WorkflowRun run = 1;
+}
+
+message ListWorkflowRunsRequest {
+  string id = 1;
+  int32 limit = 2;
+}
+
+message ListWorkflowRunsResponse {
+  repeated WorkflowRun runs = 1;
+}
+
+message GetWorkflowRunRequest {
+  string goal_id = 1;
+}
+
+message GetWorkflowRunResponse {
+  WorkflowRun run = 1;
+  Workflow workflow = 2;
+}
+
+message SignOffWorkflowStepRequest {
+  string goal_id = 1;
+  // The person approval node, or the bot node it follows.
+  string node_id = 2;
+  bool approve = 3;
+  string note = 4;
+}
+
+message SignOffWorkflowStepResponse {
+  WorkflowRun run = 1;
+}
