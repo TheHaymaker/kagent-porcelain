@@ -151,3 +151,63 @@ func (s *Server) ReplayIntegrationItems(ctx context.Context, req *wb.ReplayInteg
 	return &wb.ReplayIntegrationItemsResponse{Count: int32(r.Count), Applied: r.Applied, Queued: int32(r.Queued), Done: int32(r.Done),
 		Problems: problems(r.Problems)}, nil
 }
+
+// DryRunRouting implements WorkItemService: where one item would go under
+// the rules in force now (P5.5). It decides as routing does and records
+// nothing. Whoever can see the item may run it.
+func (s *Server) DryRunRouting(ctx context.Context, req *wb.DryRunRoutingRequest) (*wb.DryRunRoutingResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	it, err := s.visibleWorkItem(ctx, c, req.GetWorkItemId())
+	if err != nil {
+		return nil, err
+	}
+	if s.Ingest == nil {
+		return nil, status.Error(codes.FailedPrecondition, "work intake is not running on this server")
+	}
+	run, err := s.Ingest.DryRun(ctx, it)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	d := run.Decision
+	rd := routingDecision(store.RoutingDecision{WorkItemID: it.ID, RulesVersion: d.Version, Rule: d.Rule, Outcome: d.Outcome, Bot: d.Bot,
+		CrewID: d.Crew, Reason: d.Reason, Code: d.Code, MissingCrew: d.MissingCrew, MissingBot: d.MissingBot})
+	rd.DecidedAt = nil
+	out := &wb.DryRunRoutingResponse{Decision: rd, RulesFile: ingest.CentralRulesFile, FileRule: run.FileDecision.Rule}
+	if run.Rules != nil {
+		out.RulesVersion = run.Rules.Version
+		if run.Rules.Origin != "" {
+			out.RulesFile = run.Rules.Origin
+		}
+	}
+	if d.Rule != run.FileDecision.Rule {
+		out.BuiltIn = d.Rule
+	}
+	for _, ch := range run.Checks {
+		out.RuleChecks = append(out.RuleChecks, &wb.DryRunRuleCheck{Name: ch.Name, Matches: ch.Matches, Chosen: ch.Chosen})
+	}
+	if d.Outcome == store.RouteRouted && d.Bot != "" {
+		if out.Target, err = s.routingTarget(ctx, d.Crew, d.Bot); err != nil {
+			return nil, toStatus(err)
+		}
+	}
+	last, err := s.Store.ListRoutingDecisions(ctx, store.RoutingFilter{WorkItemID: it.ID}, store.Page{Size: 1})
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	if len(last) > 0 {
+		l := last[0]
+		out.Last = routingDecision(l)
+		out.SameAsLast = l.Outcome == d.Outcome && l.Bot == d.Bot && l.CrewID == d.Crew
+	}
+	chain, err := s.Store.WorkItemChain(ctx, it)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	for _, cs := range chain.Sessions {
+		out.Sessions = append(out.Sessions, chainSession(cs))
+	}
+	return out, nil
+}

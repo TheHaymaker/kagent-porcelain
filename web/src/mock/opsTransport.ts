@@ -458,6 +458,38 @@ export function opsServices(router: ConnectRouter, world: World): void {
       estimateMicros: 300_000n,
     });
   };
+  // The central rules file as the mock world has it (P5.5); applies says
+  // whether they are shown for an integration.
+  const mockRules = (applies: boolean) => {
+    const ig = applies;
+    const target = (crew: string, name: string) => {
+      const b = ops.bots.find((x) => x.name === name && (x.crewId === crew || crew === "*"));
+      return create(RoutingTargetSchema, b
+        ? { found: true, crewId: b.crewId, botId: b.id, botDisplayName: b.spec?.displayName || b.name, status: BotStatus[b.status].toLowerCase(),
+            autonomy: b.spec?.autonomy ?? "", handoff: !!b.spec?.handoff, maxRunsPerMergeRequest: b.spec?.maxRunsPerMergeRequest ?? 0 }
+        : {});
+    };
+    const m = (field: string, ...values: string[]) => ({ field, values });
+    const rule = (name: string, match: { field: string; values: string[] }[], action: string, bot = "", crew = "", gitlab = true) =>
+      create(RoutingRuleSchema, { name, match, action, bot, crew, mayApply: ig && gitlab, target: action === "route" ? target(crew, bot) : undefined });
+    return {
+      file: "deploy/routing/rules.yaml",
+      version: "7c41e2a",
+      configured: true,
+      rules: [
+        rule("quiet-pipelines", [m("source", "gitlab"), m("kind", "pipeline"), m("state", "success", "canceled", "skipped")], "ignore"),
+        rule("failed-pipelines", [m("source", "gitlab"), m("kind", "pipeline"), m("state", "failed")], "route", "ci-watcher", "*"),
+        rule("merge-request-review", [m("source", "gitlab"), m("kind", "merge_request"), m("state", "open", "reopen", "update")], "route", "mr-reviewer", "*"),
+        rule("alerts", [m("kind", "alert"), m("state", "open", "firing")], "route", "oncall-investigator", "platform", false),
+      ],
+      default: create(RoutingRuleSchema, { name: "default", action: "unrouted", mayApply: ig }),
+      builtIn: [
+        { name: "integration:", summary: "An integration's label filter comes first: an issue without one of its labels stays in the Inbox and goes to no bot.", beforeFile: true },
+        { name: "closed-merge-request", summary: "Events for a closed or merged merge request wake no bot.", beforeFile: true },
+        { name: "integration:", summary: "Work no file rule routes goes to its integration's default bot, if the integration has a crew and the bot is active there.", beforeFile: false },
+      ],
+    };
+  };
   router.service(WorkItemService, {
     async startWorkItem(req) {
       const item = visibleItem(req.id);
@@ -554,32 +586,41 @@ export function opsServices(router: ConnectRouter, world: World): void {
       // The central rules file as the mock world has it (P5.5).
       const ig = req.integrationId ? ops.integrationSource(req.integrationId) : undefined;
       if (req.integrationId && (!ig || (!ops.isPlatform() && !ops.myCrews().includes(ig.crewId)))) throw notFound("integration");
-      const target = (crew: string, name: string) => {
-        const b = ops.bots.find((x) => x.name === name && (x.crewId === crew || crew === "*"));
-        return create(RoutingTargetSchema, b
-          ? { found: true, crewId: b.crewId, botId: b.id, botDisplayName: b.spec?.displayName || b.name, status: BotStatus[b.status].toLowerCase(),
-              autonomy: b.spec?.autonomy ?? "", handoff: !!b.spec?.handoff, maxRunsPerMergeRequest: b.spec?.maxRunsPerMergeRequest ?? 0 }
-          : {});
-      };
-      const m = (field: string, ...values: string[]) => ({ field, values });
-      const rule = (name: string, match: { field: string; values: string[] }[], action: string, bot = "", crew = "", gitlab = true) =>
-        create(RoutingRuleSchema, { name, match, action, bot, crew, mayApply: !!ig && gitlab, target: action === "route" ? target(crew, bot) : undefined });
+      return mockRules(!!ig);
+    },
+    async dryRunRouting(req) {
+      // Which rule would take the item now, recording nothing (P5.5).
+      const item = ops.items.find((w) => w.id === req.workItemId);
+      if (!item || (!ops.isAuditor() && !ops.myCrews().includes(item.crewId))) throw notFound("work item");
+      const rules = mockRules(true);
+      const value = (f: string) => ({ source: item.source, kind: item.kind, state: item.state, project: item.project })[f] ?? "";
+      const matches = (r: (typeof rules.rules)[number]) => r.match.every((m) => m.values.includes(value(m.field)));
+      const chosen = rules.rules.find(matches);
+      const routed = chosen?.action === "route";
+      const bot = routed ? chosen.bot : "";
+      const crewId = routed ? chosen.target?.crewId || item.crewId : "";
+      const outcome = !chosen ? "unrouted" : chosen.action === "ignore" ? "ignored" : "routed";
+      const last = ops.decisions.filter((d) => d.workItemId === item.id).at(-1);
       return {
-        file: "deploy/routing/rules.yaml",
-        version: "7c41e2a",
-        configured: true,
-        rules: [
-          rule("quiet-pipelines", [m("source", "gitlab"), m("kind", "pipeline"), m("state", "success", "canceled", "skipped")], "ignore"),
-          rule("failed-pipelines", [m("source", "gitlab"), m("kind", "pipeline"), m("state", "failed")], "route", "ci-watcher", "*"),
-          rule("merge-request-review", [m("source", "gitlab"), m("kind", "merge_request"), m("state", "open", "reopen", "update")], "route", "mr-reviewer", "*"),
-          rule("alerts", [m("kind", "alert"), m("state", "open", "firing")], "route", "oncall-investigator", "platform", false),
-        ],
-        default: create(RoutingRuleSchema, { name: "default", action: "unrouted", mayApply: !!ig }),
-        builtIn: [
-          { name: "integration:", summary: "An integration's label filter comes first: an issue without one of its labels stays in the Inbox and goes to no bot.", beforeFile: true },
-          { name: "closed-merge-request", summary: "Events for a closed or merged merge request wake no bot.", beforeFile: true },
-          { name: "integration:", summary: "Work no file rule routes goes to its integration's default bot, if the integration has a crew and the bot is active there.", beforeFile: false },
-        ],
+        decision: {
+          workItemId: item.id,
+          rule: chosen?.name ?? "",
+          outcome,
+          bot,
+          crewId,
+          reason: chosen ? `Rule ${chosen.name} matches.` : "No rule matches: it would wait in the Inbox for a person.",
+          rulesVersion: `${rules.file}@${rules.version}`,
+        },
+        target: routed ? chosen.target : undefined,
+        rulesFile: rules.file,
+        rulesVersion: rules.version,
+        ruleChecks: rules.rules.map((r) => ({ name: r.name, matches: matches(r), chosen: r === chosen })),
+        fileRule: chosen?.name ?? "",
+        last,
+        sameAsLast: !!last && last.outcome === outcome && last.bot === bot && last.crewId === crewId,
+        sessions: item.sessionId
+          ? [{ bot: item.bot, botDisplayName: item.bot, sessionId: item.sessionId, state: item.status === "failed" ? "failed" : "running" }]
+          : [],
       };
     },
     async replayIntegrationItems(req) {
