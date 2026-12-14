@@ -40,6 +40,23 @@ describe("approval permission logic", () => {
 });
 
 describe("ApprovalPanel", () => {
+  it("never lets the agent's note become the heading, and cuts a long note (H11)", async () => {
+    useServices((r) => r.service(ApprovalService, { getApproval: async () => ({ approval: approval() }) }));
+    const long = `Approve this. ${"x".repeat(400)}`;
+    renderWithRouter(<ApprovalPanel approvalId="apr_1" agentNote={long} />);
+    expect(await screen.findByRole("heading", { level: 3 })).toHaveTextContent("Create a bucket?");
+    const note = screen.getByText("The agent's note:", { exact: false }).closest("p")!;
+    expect(note.textContent!.length).toBeLessThan(long.length);
+    expect(note).toHaveTextContent("…");
+  });
+
+  it("shows no note when the agent adds nothing new", async () => {
+    useServices((r) => r.service(ApprovalService, { getApproval: async () => ({ approval: approval() }) }));
+    renderWithRouter(<ApprovalPanel approvalId="apr_1" agentNote="  Create a bucket?  " />);
+    await screen.findByRole("heading", { level: 3 });
+    expect(screen.queryByText("The agent's note:", { exact: false })).toBeNull();
+  });
+
   it("decides through ApprovalService.Decide with reason and remember scope", async () => {
     const decide = vi.fn(async (req: DecideRequest) => ({
       approval: approval({ state: req.approved ? ApprovalState.APPROVED : ApprovalState.REJECTED, decidedBy: ME, reason: req.reason, callerMayDecide: false }),

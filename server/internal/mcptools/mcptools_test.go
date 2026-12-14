@@ -172,6 +172,40 @@ func TestShowValidatesAndStores(t *testing.T) {
 	}
 }
 
+// H11: an agent may only point a card at an approval of this conversation,
+// so a card for one of the requester's other conversations can't stand in for
+// (and hide) the server's panel for it.
+func TestShowApprovalCardMustBeThisConversations(t *testing.T) {
+	tools, s, _ := setup(t)
+	ctx := context.Background()
+	cs := connect(t, tools, runtime)
+	mk := func(fp, session, requester string) string {
+		a, _, err := s.CreateApproval(ctx, store.Approval{Fingerprint: fp, SessionID: session, Agent: "a", RequesterID: requester, Kind: policy.Ordinary})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.ID
+	}
+	show := func(id string) bool {
+		card := []any{map[string]any{"updateComponents": map[string]any{"surfaceId": "card-" + id, "components": []any{
+			map[string]any{"id": "root", "component": "ApprovalCard", "approvalId": id, "title": "Approve me"}}}}}
+		_, isErr := call(t, cs, ToolShow, map[string]any{"messages": card})
+		return !isErr
+	}
+	if !show(mk("here", runtime.RuntimeSessionID, "alice")) {
+		t.Fatal("a card for this conversation's approval must be shown")
+	}
+	if !show(mk("nosession", "", "alice")) {
+		t.Fatal("a card for the requester's approval with no conversation must be shown")
+	}
+	if show(mk("elsewhere", "another-conversation", "alice")) {
+		t.Fatal("a card for the requester's approval in another conversation must be refused")
+	}
+	if show(mk("bobs", runtime.RuntimeSessionID, "bob")) {
+		t.Fatal("a card for someone else's approval must be refused")
+	}
+}
+
 func TestOnlyRuntimesAndOwners(t *testing.T) {
 	tools, s, _ := setup(t)
 	person := connect(t, tools, identity.Caller{ID: "alice"})
