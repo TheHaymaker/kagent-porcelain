@@ -58,8 +58,12 @@ func TestRequesterCannotApproveOwnProductionDeploy(t *testing.T) {
 		t.Fatal("someone outside the group must not decide")
 	}
 	r.ApproverIDs = []string{"carol"}
+	if r.MayDecide(Decider{ID: "carol"}) {
+		t.Fatal("a reassignment must not make a new decider of an always-ask kind (review C1)")
+	}
+	r.NamedByReview = true
 	if !r.MayDecide(Decider{ID: "carol"}) {
-		t.Fatal("a named approver must be able to decide")
+		t.Fatal("a maintainer a crew review named must be able to decide")
 	}
 	if r.MayDecide(Decider{}) {
 		t.Fatal("an anonymous decider must never decide")

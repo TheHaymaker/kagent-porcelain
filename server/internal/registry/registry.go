@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
@@ -235,6 +236,16 @@ func (r *Registry) Promote(ctx context.Context, a store.Approval) (store.Deploym
 	}
 	if app.Status == store.AppArchived {
 		return store.Deployment{}, fmt.Errorf("%w: app %s is archived", ErrNotAllowed, app.Name)
+	}
+	// The third place the "who may decide" rule is held (ADR 0002), after
+	// policy.Routing.MayDecide and the database's checks: the request is the
+	// app owner's own, and nobody who caused it decided it (review M4, M5,
+	// M18).
+	if app.OwnerID != a.RequesterID {
+		return store.Deployment{}, fmt.Errorf("%w: approval %s was asked for by someone other than %s's owner", ErrNotAllowed, a.ID, app.Name)
+	}
+	if a.DecidedByID == app.OwnerID || slices.Contains(a.Excluded(), a.DecidedByID) {
+		return store.Deployment{}, fmt.Errorf("%w: approval %s was decided by someone who asked for it", ErrNotAllowed, a.ID)
 	}
 	if revision == "" {
 		env, ok := app.Env(store.EnvPreview)

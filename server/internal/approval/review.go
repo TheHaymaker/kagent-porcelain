@@ -34,12 +34,17 @@ const ReviewerBotName = "approval-reviewer"
 type ReviewerBot struct {
 	ID   string
 	Name string
+	// OwnerID is the person the bot runs as, when known.
+	OwnerID string
 }
 
 // Reviewers starts a crew's approval reviewer on a request. bot.Service
-// implements it. It fails when the crew has no active reviewer.
+// implements it. It fails when the crew has no active reviewer, and when
+// the reviewer runs as the requester or as someone who doesn't maintain
+// the crew (review A9a): a request is never reviewed on its requester's
+// behalf.
 type Reviewers interface {
-	StartReview(ctx context.Context, crewID, approvalID, summary, prompt string) (ReviewerBot, error)
+	StartReview(ctx context.Context, crewID, approvalID, requesterID, summary, prompt string) (ReviewerBot, error)
 }
 
 // Reverser undoes an approved action when a maintainer reverses the bot's
@@ -110,13 +115,18 @@ func (s *Service) RequestReview(ctx context.Context, r ReviewRequest) (store.App
 	if s.Reviewers == nil {
 		return s.escalate(ctx, a, ReviewerBot{}, policy.RuleNoReviewer, "No approval reviewer is set up, so a maintainer decides.")
 	}
-	bot, err := s.Reviewers.StartReview(ctx, r.CrewID, a.ID, firstNonEmpty(r.Hint, kindWords(r.Kind)), reviewPrompt(a))
+	bot, err := s.Reviewers.StartReview(ctx, r.CrewID, a.ID, r.RequesterID, firstNonEmpty(r.Hint, kindWords(r.Kind)), reviewPrompt(a))
 	if err != nil {
 		s.log().WarnContext(ctx, "start the approval reviewer", "approval", a.ID, "crew", r.CrewID, "error", err)
 		return s.escalate(ctx, a, ReviewerBot{}, policy.RuleNoReviewer, "The crew's approval reviewer could not start, so a maintainer decides.")
 	}
+	if bot.OwnerID == r.RequesterID {
+		// Held here too, whatever the implementation checked: the bot's
+		// verdict would be the requester's own.
+		return s.escalate(ctx, a, ReviewerBot{}, policy.RuleNoReviewer, "The crew's approval reviewer runs as the requester, so a maintainer decides.")
+	}
 	rv := a.Review
-	rv.BotID, rv.BotName = bot.ID, bot.Name
+	rv.BotID, rv.BotName, rv.BotOwnerID = bot.ID, bot.Name, bot.OwnerID
 	if a, err = s.Store.SetReview(ctx, a.ID, store.ReviewReviewing, rv); err != nil {
 		return a, err
 	}
@@ -228,6 +238,16 @@ func (s *Service) BotDecide(ctx context.Context, bot ReviewerBot, v BotVerdict) 
 	}
 	if !assessed.Routine() {
 		return a, fmt.Errorf("%w: the review rules call this request risky (%s); escalate it to a maintainer", ErrRisky, riskWords(assessed.Risks))
+	}
+	if a.Review.BotOwnerID == "" || a.Review.BotOwnerID == a.RequesterID {
+		// A reviewer that runs as the requester, or whose owner was never
+		// checked, never approves (review A9a). A maintainer decides.
+		a.Review.Risks = assessed.Risks
+		escalated, err := s.escalate(ctx, a, bot, policy.RuleNoReviewer, "The approval reviewer may not approve this request on its requester's behalf, so a maintainer decides.")
+		if err != nil {
+			return escalated, err
+		}
+		return escalated, fmt.Errorf("%w: you run as the requester or your owner was not checked; the request went to a maintainer", ErrPermission)
 	}
 	decider := "bot:" + bot.ID
 	// The maintainers are routed on the approved request too: they may
@@ -438,6 +458,9 @@ func (s *Service) Reverse(ctx context.Context, c identity.Caller, approvalID, re
 // mayReverse: a crew maintainer (by name or group), or someone in the
 // policy's approver groups for the kind.
 func (s *Service) mayReverse(ctx context.Context, c identity.Caller, a store.Approval) bool {
+	if slices.Contains(a.Excluded(), c.ID) {
+		return false
+	}
 	ids, groups, err := s.maintainers(ctx, a.Review.CrewID, a.RequesterID)
 	if err != nil {
 		s.log().ErrorContext(ctx, "crew maintainers", "crew", a.Review.CrewID, "error", err)

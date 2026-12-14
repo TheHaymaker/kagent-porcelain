@@ -376,6 +376,14 @@ func TestSharedSessions(t *testing.T) {
 	if last.Type != EventSessionSteered || last.ActorID != "bob" || last.OnBehalfOfID != "alice" || last.SessionID != "s-alice" {
 		t.Fatalf("%+v", last)
 	}
+	// Steering never decides an approval (review M18): bob is recorded as a
+	// steerer, so the session's approvals name him. Its creator is not.
+	if err := r.svc.Steer(ctx, alice, c.ID, "s-alice", "t1", "And keep the old one"); err != nil {
+		t.Fatal(err)
+	}
+	if steerers, err := r.svc.Store.SessionSteerers(ctx, "s-alice"); err != nil || !slices.Equal(steerers, []string{"bob"}) {
+		t.Fatalf("steerers %v %v", steerers, err)
+	}
 
 	if _, err := r.svc.Archive(ctx, platform, c.ID); err != nil {
 		t.Fatal(err)
