@@ -314,7 +314,7 @@ func TestStartFailureAndCascade(t *testing.T) {
 	ctx := context.Background()
 	alice := Actor{ID: "alice"}
 	f.failStart = true
-	g, tasks, err := c.CreateGoal(ctx, alice, GoalSpec{Title: "Two steps", RequesterID: "alice", AutoStart: true, Tasks: []TaskSpec{
+	g, tasks, err := c.CreateGoal(ctx, alice, GoalSpec{Title: "Two steps", CrewID: "crew_pilot", RequesterID: "alice", AutoStart: true, Tasks: []TaskSpec{
 		{Key: "a", Title: "First", Assignee: "crew/a"},
 		{Key: "b", Title: "Second", Assignee: "crew/b", DependsOn: []string{"a"}},
 		{Key: "bot", Title: "By a bot", AssigneeKind: store.AssigneeBot, Assignee: "triage"},
