@@ -893,6 +893,17 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .lesson-actions { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding-top: var(--space-2); border-top: 1px solid var(--border); }
 .lesson-why { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .lesson-edit { display: grid; gap: var(--space-2); }
+.conventions { display: grid; gap: var(--space-5); }
+.conv-title { font-size: var(--text-md); font-weight: 600; margin: 0; }
+.conv-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.conv-none { display: flex; align-items: center; gap: 6px; }
+.conv-suggestion { display: grid; gap: var(--space-2); padding: var(--space-4) var(--space-5); }
+.conv-list { padding: 0; overflow: hidden; }
+.conv-list .expandable:last-child { border-bottom: 0; }
+.conv-rule { display: grid; gap: 2px; text-align: left; }
+.conv-rule-text { font-weight: 550; }
+.conv-detail { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: 0 var(--space-5) var(--space-3) calc(var(--space-5) + 16px); }
+.conv-detail > .btn:last-child { margin-left: auto; }
 .lesson-quote { margin: 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); background: var(--surface-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 
 /* ---------- Library ---------- */

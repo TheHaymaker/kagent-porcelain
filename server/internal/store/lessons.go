@@ -50,8 +50,15 @@ type Lesson struct {
 	Embedding    []float32
 	PromotionRef string
 	PromotedAt   time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// ConventionAt is when a crew member promoted the lesson into the
+	// crew's conventions (zero when it is not one), ConventionBy who, and
+	// ConventionsRef the Library version of the conventions skill drafted
+	// with it.
+	ConventionAt   time.Time
+	ConventionBy   string
+	ConventionsRef string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 	// Score is the relevance a recall ranked the lesson by: cosine
 	// similarity, or a text-search rank.
 	Score float64
@@ -66,17 +73,21 @@ type LessonConflict struct {
 }
 
 const lessonColumns = `id, text, scope, scope_id, status, source_session_id, source_event_id, corrected_by, author_id, activated_by,
-	retired_reason, COALESCE(merged_into, ''), exported_from, recurrence_count, embedding_model, promotion_ref, promoted_at, created_at, updated_at`
+	retired_reason, COALESCE(merged_into, ''), exported_from, recurrence_count, embedding_model, promotion_ref, promoted_at, convention_at, convention_by, conventions_ref,
+	created_at, updated_at`
 
 func scanLesson(row pgx.Row, extra ...any) (Lesson, error) {
 	var l Lesson
-	var promoted *time.Time
+	var promoted, convention *time.Time
 	dest := []any{&l.ID, &l.Text, &l.Scope, &l.ScopeID, &l.Status, &l.SourceSessionID, &l.SourceEventID, &l.CorrectedBy, &l.AuthorID,
 		&l.ActivatedBy, &l.RetiredReason, &l.MergedInto, &l.ExportedFrom, &l.RecurrenceCount, &l.EmbeddingModel, &l.PromotionRef, &promoted,
-		&l.CreatedAt, &l.UpdatedAt}
+		&convention, &l.ConventionBy, &l.ConventionsRef, &l.CreatedAt, &l.UpdatedAt}
 	err := row.Scan(append(dest, extra...)...)
 	if promoted != nil {
 		l.PromotedAt = *promoted
+	}
+	if convention != nil {
+		l.ConventionAt = *convention
 	}
 	return l, mapErr(err)
 }
@@ -499,4 +510,122 @@ func (s *Store) MarkLessonPromoted(ctx context.Context, id, ref string) error {
 		return fmt.Errorf("%w: lesson %s was already promoted", ErrConflict, id)
 	}
 	return nil
+}
+
+// Convention reports whether the lesson is one of its crew's conventions.
+func (l Lesson) Convention() bool { return !l.ConventionAt.IsZero() }
+
+// MarkLessonConvention makes an active crew lesson one of the crew's
+// conventions. It reports false, changing nothing, when it already was one.
+func (s *Store) MarkLessonConvention(ctx context.Context, id, by string) (Lesson, bool, error) {
+	l, err := scanLesson(s.pool.QueryRow(ctx, `UPDATE lesson SET convention_at = now(), convention_by = $2, updated_at = now()
+		WHERE id = $1 AND scope = 'crew' AND status = 'active' AND convention_at IS NULL RETURNING `+lessonColumns, id, by))
+	if errors.Is(err, ErrNotFound) {
+		l, err = s.GetLesson(ctx, id)
+		if err == nil && !l.Convention() {
+			err = fmt.Errorf("%w: lesson %s is not an active crew lesson", ErrConflict, id)
+		}
+		return l, false, err
+	}
+	return l, err == nil, err
+}
+
+// ListConventions lists a crew's conventions: its active lessons that were
+// promoted, newest promotion first.
+func (s *Store) ListConventions(ctx context.Context, crewID string) ([]Lesson, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+lessonColumns+` FROM lesson
+		WHERE scope = 'crew' AND scope_id = $1 AND status = 'active' AND convention_at IS NOT NULL
+		ORDER BY convention_at DESC, id`, crewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Lesson
+	for rows.Next() {
+		l, err := scanLesson(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, l)
+	}
+	return out, rows.Err()
+}
+
+// SetConventionsRef records the Library version the crew's conventions
+// skill was drafted as, on every convention it holds.
+func (s *Store) SetConventionsRef(ctx context.Context, crewID, ref string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE lesson SET conventions_ref = $2
+		WHERE scope = 'crew' AND scope_id = $1 AND status = 'active' AND convention_at IS NOT NULL`, crewID, ref)
+	return err
+}
+
+// RecordLessonApplications records that a bot working on a work item
+// recalled these lessons. Only conventions are recorded, once per item.
+func (s *Store) RecordLessonApplications(ctx context.Context, lessonIDs []string, workItemID, sessionID string) error {
+	if len(lessonIDs) == 0 || workItemID == "" {
+		return nil
+	}
+	_, err := s.pool.Exec(ctx, `INSERT INTO lesson_application (lesson_id, work_item_id, session_id)
+		SELECT id, $2, $3 FROM lesson WHERE id = ANY($1) AND convention_at IS NOT NULL
+		ON CONFLICT DO NOTHING`, lessonIDs, workItemID, sessionID)
+	return err
+}
+
+// LessonAppliedMergeRequests counts, per lesson, the distinct merge
+// requests among the work items it was recalled for: an item's own merge
+// request, or the one a bot opened for its issue.
+func (s *Store) LessonAppliedMergeRequests(ctx context.Context, lessonIDs []string) (map[string]int, error) {
+	out := map[string]int{}
+	if len(lessonIDs) == 0 {
+		return out, nil
+	}
+	byItem := map[string][]string{}
+	var itemIDs []string
+	rows, err := s.pool.Query(ctx, `SELECT lesson_id, work_item_id FROM lesson_application WHERE lesson_id = ANY($1)`, lessonIDs)
+	if err != nil {
+		return nil, err
+	}
+	var lessonID, itemID string
+	if _, err := pgx.ForEachRow(rows, []any{&lessonID, &itemID}, func() error {
+		if _, seen := byItem[itemID]; !seen {
+			itemIDs = append(itemIDs, itemID)
+		}
+		byItem[itemID] = append(byItem[itemID], lessonID)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if len(itemIDs) == 0 {
+		return out, nil
+	}
+	itemRows, err := s.pool.Query(ctx, `SELECT `+workItemColumns+` FROM work_item WHERE id = ANY($1)`, itemIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer itemRows.Close()
+	var items []WorkItem
+	for itemRows.Next() {
+		w, err := scanWorkItem(itemRows)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, w)
+	}
+	if err := itemRows.Err(); err != nil {
+		return nil, err
+	}
+	mrs, err := s.MergeRequestsFor(ctx, items, nil)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[[2]string]bool{}
+	for itemID, facts := range mrs {
+		for _, lessonID := range byItem[itemID] {
+			if k := [2]string{lessonID, facts.ThreadKey}; !seen[k] {
+				seen[k] = true
+				out[lessonID]++
+			}
+		}
+	}
+	return out, nil
 }
