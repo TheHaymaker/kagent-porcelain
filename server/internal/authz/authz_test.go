@@ -6,6 +6,8 @@ import (
 
 	"github.com/kagent-dev/kagent/go/api/authorization"
 	"github.com/kagent-dev/kagent/go/core/pkg/auth"
+
+	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 )
 
 func principal(groups ...string) auth.Principal {
@@ -109,5 +111,24 @@ func TestRoles(t *testing.T) {
 	open, _ := New(Config{PlatformGroups: []string{"p"}, AgentNamespaces: []string{"w"}}, nil)
 	if !open.Has(nil, Requester) {
 		t.Fatal("empty requester groups admit everyone signed in")
+	}
+}
+
+// A caller holding an access token (P5.14) reaches none of kagent's
+// resources, whatever the person's groups allow.
+func TestAccessTokensReachNothingOfKagents(t *testing.T) {
+	a := newAuthz(t)
+	ctx := context.Background()
+	for _, groups := range [][]string{{"requesters"}, {"platform"}, {"audit"}} {
+		p := principal(groups...)
+		p.Claims[identity.ClaimToken] = "tok_1"
+		for _, r := range []auth.Resource{{Type: "Agent", Namespace: "workbench"}, {Type: "Session", Namespace: "workbench"}, {Type: "SessionAllCreators"}} {
+			if err := a.Check(ctx, p, auth.VerbList, r); err == nil {
+				t.Errorf("%v may list %s with a token", groups, r.Type)
+			}
+		}
+		if s, _ := a.Scope(ctx, p, auth.VerbList, "Agent"); s.Kind != authorization.ScopeNone {
+			t.Errorf("%v: scope %v", groups, s.Kind)
+		}
 	}
 }
