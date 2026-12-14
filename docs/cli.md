@@ -66,6 +66,33 @@ wb call AppService/ListApps --json '{"mine": true}'
 echo '{"id":"apr_123"}' | wb call ApprovalService/GetApproval --json -
 ```
 
+### Your crews' work
+
+```sh
+wb items list --status unrouted        # what came in for your crews, as the Inbox shows it
+wb items start wi_123 --bot triage     # start a bot on an item (spends the crew's budget)
+wb board --crew platform               # a crew's goals and tasks
+wb board --goal goal_123
+wb goals create --title "Weekly no-show report" --description "One table per office" \
+  --crew platform --bot analyst        # give the goal to one bot
+wb goals create --title "Expense tracker" --plan builder --auto-start
+```
+
+These four go through `/mcp` (the tools `list_work_items`, `start_bot`,
+`read_board` and `create_goal`), so they also work in a pipeline with a
+[personal token or CI key](#personal-tokens-and-ci-keys) and no sign-in:
+
+```sh
+export WB_SERVER=https://workbench.example.com
+export WB_TOKEN="$WORKBENCH_CI_KEY"    # from your CI's secret store
+wb items list --status unrouted --json
+```
+
+Each is allowed exactly as for you in the web app: your crews only, the
+crew's own rule for who may start bots, and for a CI key its one crew.
+`start` and `create` need a token with the `run` scope. `--crew` defaults to
+the crew from `wb auth login --crew`; a token says its own crews.
+
 Add `--json` to any command for the raw response. `wb chat` opens the
 conversation the web app shows too; when the agent stops for an approval or
 a question, decide it with `wb approvals` or answer it in the web app.
@@ -138,7 +165,10 @@ claude mcp add --transport http workbench https://workbench.example.com/mcp \
 Other clients (Cursor, VS Code, Gemini CLI) take the same URL and header in
 their HTTP MCP server settings.
 
-What you get: kagent's tools, `list_agents`, `invoke_agent` (send work to a
+What you get: Workbench's tools for people, `list_work_items`, `read_board`,
+`start_bot`, `create_goal` and `workbench_whoami` (the **CLI and /mcp**
+screen lists them with the scope each needs), and, when signed in rather
+than holding a token, kagent's tools, `list_agents`, `invoke_agent` (send work to a
 crew agent and read its answer) and `list_sessions`, plus sandboxes, each
 allowed exactly as for you in the web app. Actions that need approval still
 stop for one. Requests come from your own network, so they must pass the

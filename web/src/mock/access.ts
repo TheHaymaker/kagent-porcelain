@@ -47,8 +47,8 @@ function state(world: World): State {
     s = {
       tokens: [laptop],
       calls: [
-        create(RecentCallSchema, { time: timestampFromDate(new Date(Date.now() - 2 * 3600_000)), tool: "workbench_whoami", surface: "mcp", tokenName: "laptop", tokenKind: AccessTokenKind.PERSONAL, ok: true }),
-        create(RecentCallSchema, { time: timestampFromDate(new Date(Date.now() - 26 * 3600_000)), tool: "workbench_whoami", surface: "wb", ok: true }),
+        create(RecentCallSchema, { time: timestampFromDate(new Date(Date.now() - 2 * 3600_000)), tool: "list_work_items", surface: "mcp", tokenName: "laptop", tokenKind: AccessTokenKind.PERSONAL, ok: true }),
+        create(RecentCallSchema, { time: timestampFromDate(new Date(Date.now() - 26 * 3600_000)), tool: "read_board", surface: "wb", ok: true }),
       ],
       next: 1,
     };
@@ -59,6 +59,30 @@ function state(world: World): State {
 
 /** The person-facing tools /mcp offers; the server reports its own list. */
 const TOOLS = [
+  create(PersonToolSchema, {
+    name: "create_goal",
+    title: "Create a goal",
+    description: "Create a goal for one of your crews, as New goal does: give it to one bot, use the standard build plan, or leave it for planning.",
+    scope: AccessScope.RUN,
+  }),
+  create(PersonToolSchema, {
+    name: "list_work_items",
+    title: "List work items",
+    description: "List the work items (issues, merge requests, tickets, messages) that came in for your crews, newest first, as the Inbox shows them.",
+    scope: AccessScope.READ,
+  }),
+  create(PersonToolSchema, {
+    name: "read_board",
+    title: "Read a board",
+    description: "Read a crew's board: its goals, and their tasks in board order with status, assignee and summary.",
+    scope: AccessScope.READ,
+  }),
+  create(PersonToolSchema, {
+    name: "start_bot",
+    title: "Start a bot on a work item",
+    description: "Start a bot on a work item, as the Inbox's Start does. It is allowed only if you could do it in Workbench yourself, and it spends the crew's budget.",
+    scope: AccessScope.RUN,
+  }),
   create(PersonToolSchema, {
     name: "workbench_whoami",
     title: "Who am I",
