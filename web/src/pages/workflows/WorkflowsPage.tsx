@@ -39,7 +39,7 @@ export function WorkflowsPage() {
   );
   return (
     <div className="page">
-      <Breadcrumbs items={[{ label: "Crews", to: "/crews" }, { label: crew.data?.name ?? "Crew", to: `/crews/${crewId}` }, { label: "Routing & control flow" }]} />
+      <Breadcrumbs items={[{ label: "Crews", to: "/crews" }, { label: crew.data?.name ?? "Crew", to: `/crews/${crewId}` }, { label: "Workflows" }]} />
       <PageHeader
         title="Workflows"
         description="How the crew's work moves between its bots, connectors and people, drawn as a graph. A workflow runs once it is published and approved."

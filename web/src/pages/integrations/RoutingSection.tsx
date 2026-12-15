@@ -607,7 +607,7 @@ function DryRunResult({
           </ul>
         </div>
       )}
-      <Link className="small" to={`/work-items/${itemId}`}>
+      <Link className="small" to={`/inbox/${itemId}`}>
         Open the item
       </Link>
     </div>

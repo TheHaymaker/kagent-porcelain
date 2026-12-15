@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, ExternalLink, MessageSquare, RotateCcw } from "lucide-react";
+import { ExternalLink, MessageSquare, RotateCcw } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -19,6 +19,7 @@ import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
 import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
 import { ReviewPanelSection } from "./ReviewPanelSection";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
@@ -69,9 +70,7 @@ export function WorkItemDetailPage() {
 
   return (
     <div className="page app-detail">
-      <Link to="/work-items" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> All work items
-      </Link>
+      <Breadcrumbs items={[{ label: "Inbox", to: "/inbox" }, { label: w.title || w.externalId }]} />
       <header className="page-header">
         <div>
           <p className="muted small">
@@ -194,7 +193,7 @@ export function WorkItemDetailPage() {
                 <dt>Integration</dt>
                 <dd>
                   <Link to={`/integrations/${w.integrationId}`}>{ig?.name ?? w.integrationId}</Link> ·{" "}
-                  <Link to={`/work-items?integration=${w.integrationId}`}>its items</Link>
+                  <Link to={`/inbox?integration=${w.integrationId}`}>its items</Link>
                 </dd>
               </div>
             )}

@@ -215,7 +215,7 @@ export function WorkItemsPage() {
         actions={
           <>
             {/* The same crew's board when the Inbox is filtered to one (P5.3). */}
-            <Link className="btn btn-secondary" to={crew ? `/board?crew=${crew}` : "/work"}>
+            <Link className="btn btn-secondary" to={crew ? `/board?crew=${crew}` : "/board"}>
               Board
             </Link>
             {/* The New goal page comes in phase 2; until then a goal starts in a new chat. */}
@@ -364,7 +364,7 @@ export function WorkItemsPage() {
         <States
           rpc={listed}
           loading={<Skeleton shape="rows" count={6} label="Loading work items" />}
-          errorTitle="Work items didn't load"
+          errorTitle="The Inbox didn't load"
           isEmpty={() => shown.length === 0}
           empty={
             <EmptyState icon={<Inbox size={22} />} title={!items?.length ? "No work items match" : "Nothing here"}>
@@ -500,7 +500,7 @@ function InboxRow({
       <div className="inbox-main">
         <div className="inbox-title">
           {ref && <span className="muted">{ref} </span>}
-          <Link to={`/work-items/${w.id}`}>{name}</Link>
+          <Link to={`/inbox/${w.id}`}>{name}</Link>
         </div>
         <p className="inbox-reason">{reason || <span title={fullTime(w.receivedAt)}>{`${sourceLabel(w.source)} ${w.kind} · arrived ${relativeTime(w.receivedAt)}`}</span>}</p>
         {w.mergeRequest && <MergeRequestLine mr={w.mergeRequest} />}
@@ -536,10 +536,10 @@ function InboxRow({
             ) : (
               <>
                 {/* No obvious bot: the item's page offers every active bot of the crew. */}
-                <Link className="btn btn-primary btn-sm" to={`/work-items/${w.id}`}>
+                <Link className="btn btn-primary btn-sm" to={`/inbox/${w.id}`}>
                   Start with bot
                 </Link>
-                <Link className="btn btn-secondary btn-sm" to={`/work-items/${w.id}`}>
+                <Link className="btn btn-secondary btn-sm" to={`/inbox/${w.id}`}>
                   Assign
                 </Link>
               </>

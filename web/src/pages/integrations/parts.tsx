@@ -189,7 +189,7 @@ export function SendSample({ integration, size = "sm" }: { integration: Integrat
           <CircleCheck size={18} aria-hidden />
           <span>
             Sample sent: <strong>{sent.title}</strong>. It shows on{" "}
-            <Link to={`/work-items?source=${WORK_ITEM_SOURCE[integration.kind]}`}>Work items</Link> within a few seconds,
+            <Link to={`/inbox?source=${WORK_ITEM_SOURCE[integration.kind]}`}>Inbox</Link> within a few seconds,
             with where the routing rules sent it.
           </span>
         </p>
@@ -254,7 +254,7 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
           <div>
             <p>{done.warning}</p>
             <p>
-              <Link to={`/work-items?integration=${integration.id}`}>See the waiting items</Link>
+              <Link to={`/inbox?integration=${integration.id}`}>See the waiting items</Link>
             </p>
           </div>
         </div>
@@ -268,7 +268,7 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
               {done.queued > 0 && (
                 <>
                   {" "}
-                  They show on <Link to={`/work-items?integration=${integration.id}`}>Work items</Link> within a few seconds.
+                  They show in the <Link to={`/inbox?integration=${integration.id}`}>Inbox</Link> within a few seconds.
                 </>
               )}
             </p>

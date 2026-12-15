@@ -823,7 +823,10 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
   .home-grid, .detail-grid { grid-template-columns: minmax(0, 1fr); }
   .home-section { padding: var(--space-4); }
   .convo-header { padding: var(--space-2) var(--space-3); }
-  .crumbs { display: none; }
+  /* On a phone the trail shrinks to a way back: only the page above this one. */
+  .crumbs li { display: none; }
+  .crumbs li:nth-last-child(3) { display: block; }
+  .crumbs li:nth-last-child(3) a::before { content: "‹ "; }
   .convo-actions .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .convo-actions .btn { padding: 0 10px; }
   .timeline { padding: var(--space-4) var(--space-3) var(--space-6); }

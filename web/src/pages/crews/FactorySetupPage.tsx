@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, CheckCircle2, Circle, CircleDot } from "lucide-react";
+import { CheckCircle2, Circle, CircleDot } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -20,6 +20,7 @@ import { Button } from "@/ui/Button";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 
 /**
  * "Set up a software factory" (P5.7, PR #9 step 13): a crew becomes a
@@ -109,9 +110,7 @@ export function FactorySetupPage() {
 
   return (
     <div className="page factory-setup">
-      <Link to={`/crews/${crewId}`} className="back-link">
-        <ArrowLeft size={16} aria-hidden /> {crew.name}
-      </Link>
+      <Breadcrumbs items={[{ label: "Crews", to: "/crews" }, { label: crew.name, to: `/crews/${crewId}` }, { label: "Software factory" }]} />
       <header className="page-header">
         <div>
           <h1>Set up a software factory</h1>
