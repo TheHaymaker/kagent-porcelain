@@ -723,6 +723,7 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .cat { font-size: var(--text-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); margin-right: 2px; }
 .cat-saved { color: var(--success); }
 .cat-deployed { color: var(--warning); }
+.cat-failed { color: var(--danger); }
 
 /* ---------- A2UI ---------- */
 .a2ui { display: grid; gap: var(--space-3); }
