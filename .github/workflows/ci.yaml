@@ -36,6 +36,12 @@ jobs:
           push: false
       - name: Catalogue copy is current
         run: cmp catalogue/catalog.json server/internal/components/catalog.json
+      - name: Scaffold stylesheet copies are current
+        # Each web scaffold vendors scaffolds/_shared/workbench-app.css, so an
+        # app copied from it is self-contained.
+        run: |
+          cmp scaffolds/_shared/workbench-app.css scaffolds/python-fastapi-cloudrun/app/static/workbench-app.css
+          cmp scaffolds/_shared/workbench-app.css scaffolds/node-react-cloudrun/web/src/workbench-app.css
 
   server:
     name: Server

@@ -41,7 +41,7 @@ flowchart LR
 | `image/install-toolchain.sh` | Script | git, bash, curl, jq, make, ripgrep, Node + npm, Python 3 + pip, Go, shellcheck, yamllint (all from Alpine's signed repos); uv copied from its image. No gcloud, docker, kubectl or credentials. |
 | `image/Dockerfile.dockerignore` | Build context filter | Sends only the toolchain script and the scaffolds (without local `.venv`/`node_modules`). |
 | `image/skills.Dockerfile` | Image | `FROM scratch` OCI artifact holding `skills/` for `spec.plugins[].source.oci`. |
-| `skills/plugin.json` + `skills/skills/*/SKILL.md` | Agent Plugins package | The six skills (below). |
+| `skills/plugin.json` + `skills/skills/*/SKILL.md` | Agent Plugins package | The twelve skills (below): nine the builder selects, and one each for the Concierge, the Designer and the Connector builder. |
 | `model-gateway/` | Deployment, Service, SA, NetworkPolicy, ConfigMap | LiteLLM proxy: Anthropic Messages API in, Claude on Vertex AI out, with virtual keys and budgets. `kubectl apply -k agents/model-gateway/`. |
 
 ### Skills
@@ -57,12 +57,30 @@ golden runtime's network limits.
 | Skill | Used for |
 | --- | --- |
 | `building-internal-apps` | Talking to non-engineers: which questions, how to ask (ask-user), keeping them informed, handing over |
+| `explaining-in-plain-words` | Writing for people who are not engineers: short, their words, what happened and what next. Also appended to the Gemini Concierge's and Designer's prompts by `deploy/gcp/up.sh` |
 | `using-scaffolds` | Choosing a scaffold from `scaffold.yaml` (apps, and the connector scaffold), copying/renaming (incl. lockfile refresh), repo/branch rules |
+| `designing-app-screens` | Building the app's screens: start from the person's task, one primary action, the five states of a data view, forms, tables, phones and keyboards, accessibility, plain wording, the shared stylesheet (`../scaffolds/_shared/workbench-app.css`), and a self-check before every preview |
 | `deploying-previews` | MR → CI → image digest → `cloudrun_deploy_preview` → verify → `workbench_record_deployment` → DeployPreview |
 | `requesting-production` | Readiness checklist, `workbench_request_promotion`, ApprovalCard, after the decision |
 | `emitting-components` | `workbench_show` with exact A2UI v0.9.1 messages for Progress, DeployPreview, PreviewCard, TryItCard, ApprovalCard, AppCard, CostSummary, GoalCard, BoardCard, Table, Chart (validated against `../catalogue/catalog.json`) |
 | `working-with-bigquery-data` | Schemas, dry-runs, parameterised read-only queries, maximum bytes billed, access requests |
-| `building-mcp-servers` | Connectors from the `python-mcp-server` scaffold: one tool per described action, read-only unless a write was asked for, the credential never in chat, `connector.yaml`, tests per tool |
+| `building-reports` | Answering a question from data as a Table or Chart card: one safe read-only query, cost checked first, a caption saying where the figures came from. Also appended to the Gemini Analyst's prompt by `deploy/gcp/up.sh` |
+
+Not selected by the builder, each because another agent owns it:
+
+- `shaping-a-goal`, the Concierge's skill for turning a request into a goal
+  (`deploy/agents/concierge-gemini.yaml.tmpl`). It tells its reader to plan
+  and never build.
+- `designing-screens`, the Designer's skill for reviewing a test version's
+  screens and suggesting changes (`deploy/agents/designer-gemini.yaml.tmpl`).
+  It reviews against the same standard `designing-app-screens` builds to.
+- `building-mcp-servers`, the Connector builder's skill for connectors from
+  the `python-mcp-server` scaffold (`deploy/agents/connector-builder-gemini.yaml.tmpl`):
+  one tool per described action, read-only unless a write was asked for, the
+  credential never in chat, `connector.yaml`, tests per tool.
+
+Adding or changing a skill means rebuilding the skills image and pinning its
+new digest in `agenttemplates.yaml`.
 
 ## Apply
 

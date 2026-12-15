@@ -1,0 +1,34 @@
+{# The list alone. Marking an item swaps only this, so a half-typed new item
+   in the form above is not lost. #}
+<div id="items">
+  <div class="section-head">
+    <h2>Items</h2>
+    <span id="busy" class="busy" role="status">Saving…</span>
+  </div>
+  {% if notice %}<p role="alert">{{ notice }}</p>{% endif %}
+  {% if items %}
+  <ul class="rows">
+    {% for item in items %}
+    <li>
+      <div class="row-main">
+        <span class="title{{ ' done' if item.done else '' }}">{{ item.title }}</span>
+        {# Done is said in words: a line through the text alone is easy to miss. #}
+        {% if item.done %}<span class="badge success">Done</span>{% endif %}
+        <span class="meta">added by {{ item.created_by }}</span>
+      </div>
+      {# The label starts with the words on the button and adds which item.
+         The id lets HTMX put keyboard focus back on the button after the swap. #}
+      {% set action = 'Reopen' if item.done else 'Mark done' %}
+      <button type="button" id="toggle-{{ item.id }}" aria-label="{{ action }}: {{ item.title }}"
+              hx-post="/items/{{ item.id }}/toggle" hx-target="#items" hx-swap="outerHTML"
+              hx-indicator="#busy" hx-disabled-elt="this">{{ action }}</button>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty">
+    <p>No items yet.</p>
+    <p>Type a name above and choose Add to start the list.</p>
+  </div>
+  {% endif %}
+</div>

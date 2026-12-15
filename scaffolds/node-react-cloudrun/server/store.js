@@ -11,8 +11,8 @@ export class MemoryStore {
 
   add(title, createdBy) {
     const clean = String(title ?? '').trim();
-    if (!clean) throw new ValidationError('title must not be empty');
-    if (clean.length > 200) throw new ValidationError('title must be at most 200 characters');
+    if (!clean) throw new ValidationError('title_required', 'title must not be empty');
+    if (clean.length > 200) throw new ValidationError('title_too_long', 'title must be at most 200 characters');
     const item = { id: this.#nextId++, title: clean, createdBy, createdAt: new Date().toISOString(), done: false };
     this.#items.set(item.id, item);
     return item;
@@ -26,4 +26,11 @@ export class MemoryStore {
   }
 }
 
-export class ValidationError extends Error {}
+// Input the store refuses. `code` is what the page turns into a plain sentence
+// for the person (web/src/messages.js); the message is for logs and tests.
+export class ValidationError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
