@@ -13,7 +13,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import type { Crew } from "@/gen/workbench/v1/crews_pb";
 import { LessonStatus, type Convention } from "@/gen/workbench/v1/lessons_pb";
-import { safeHttpsUrl } from "@/lib/format";
+import { safeHttpsUrl, shortDate } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
@@ -28,8 +28,7 @@ export function appliedText(count: number): string {
   return `Applied in ${count} ${count === 1 ? "MR" : "MRs"}`;
 }
 
-const day = (seconds?: bigint) =>
-  seconds === undefined ? "" : new Date(Number(seconds) * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const day = (seconds?: bigint) => (seconds === undefined ? "" : shortDate(new Date(Number(seconds) * 1000)));
 
 function name(id: string, me: string): string {
   if (!id) return "";

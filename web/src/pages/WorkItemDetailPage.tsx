@@ -7,7 +7,7 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
-import { fullTime, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { fullTime, personName, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
@@ -21,6 +21,7 @@ import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
 import { ReviewPanelSection } from "./ReviewPanelSection";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
@@ -82,7 +83,7 @@ export function WorkItemDetailPage() {
           </p>
           <h1>{w.title || w.externalId}</h1>
           <p className="page-desc">
-            Arrived {relativeTime(w.receivedAt)}
+            Arrived <RelativeTime at={w.receivedAt} />
             {w.reporter && ` from ${w.reporter}`}
             {w.directedBy && ` · directed by ${personName(w.directedBy)}`}
           </p>
@@ -203,7 +204,7 @@ export function WorkItemDetailPage() {
             )}
             <div>
               <dt>Last update</dt>
-              <dd>{relativeTime(w.updatedAt)}</dd>
+              <dd><RelativeTime at={w.updatedAt} /></dd>
             </div>
           </dl>
           {w.sessionId ? (

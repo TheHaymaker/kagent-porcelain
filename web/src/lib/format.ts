@@ -26,6 +26,23 @@ export function relativeTime(input: Timestamp | Date | string | undefined, now =
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** A day without the year, as "Mar 3" or "3 Mar" by the reader's locale. */
+export function shortDate(input: Timestamp | Date | undefined): string {
+  if (!input) return "";
+  const date = input instanceof Date ? input : timestampDate(input);
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+/** A weekday and a time, as "Mon 06:17", in the reader's own time zone. */
+export function weekdayTime(date: Date): string {
+  return date.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/** The month's name, as "March". */
+export function monthName(date: Date = new Date()): string {
+  return date.toLocaleDateString(undefined, { month: "long" });
+}
+
 export function fullTime(input: Timestamp | Date | undefined): string {
   if (!input) return "";
   const date = input instanceof Date ? input : timestampDate(input);

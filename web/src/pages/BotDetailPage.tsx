@@ -41,6 +41,7 @@ import {
 import { describeCron } from "./SchedulesPage";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
@@ -176,7 +177,7 @@ export function BotDetailPage() {
                     <strong>{a.hint || "The bot asked to change its own definition."}</strong>
                   </p>
                   <p className="small muted">
-                    Asked {relativeTime(a.createdAt)} · {a.callerMayDecide ? "you can decide it" : "waiting on an approver"} ·{" "}
+                    Asked <RelativeTime at={a.createdAt} /> · {a.callerMayDecide ? "you can decide it" : "waiting on an approver"} ·{" "}
                     <Link to={`/approvals/${a.id}`}>Review the request</Link>
                   </p>
                 </div>
@@ -257,7 +258,7 @@ export function BotDetailPage() {
                       {r.summary || RUN_TRIGGER_LABEL[r.trigger]}
                       <span className="muted small">
                         {" · "}
-                        <span title={fullTime(r.startedAt)}>{relativeTime(r.startedAt)}</span>
+                        <span title={fullTime(r.startedAt)}><RelativeTime at={r.startedAt} /></span>
                         {r.sessionId && (
                           <>
                             {" · "}
@@ -329,7 +330,7 @@ export function BotDetailPage() {
               <dt>Version</dt>
               <dd>
                 {b.version}
-                {b.lastChangeAt && <span className="muted small"> · changed {relativeTime(b.lastChangeAt)}</span>}
+                {b.lastChangeAt && <span className="muted small"> · changed <RelativeTime at={b.lastChangeAt} /></span>}
               </dd>
             </div>
           </dl>
@@ -378,7 +379,7 @@ export function BotDetailPage() {
               <tbody>
                 {runs.data.map((r) => (
                   <tr key={r.id}>
-                    <td title={fullTime(r.startedAt)}>{relativeTime(r.startedAt)}</td>
+                    <td title={fullTime(r.startedAt)}><RelativeTime at={r.startedAt} /></td>
                     <td>
                       {RUN_TRIGGER_LABEL[r.trigger]}
                       {r.triggerRef && <span className="muted small table-sub">{r.triggerRef}</span>}

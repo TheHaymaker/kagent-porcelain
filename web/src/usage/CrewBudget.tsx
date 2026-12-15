@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { PauseCircle } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import type { CrewBudget, WaitingWork } from "@/gen/workbench/v1/usage_pb";
-import { money } from "@/lib/format";
+import { money, shortDate, monthName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
@@ -17,8 +16,7 @@ import { useToast } from "@/ui/Toast";
 import { useUndoToast } from "@/ui/UndoToast";
 import { maintainerLabel, parseDollars, surfaceLabel } from "./logic";
 
-const resetsOn = (b: CrewBudget) => (b.resetsAt ? timestampDate(b.resetsAt).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "the 1st");
-const monthName = () => new Date().toLocaleDateString(undefined, { month: "long" });
+const resetsOn = (b: CrewBudget) => (b.resetsAt ? shortDate(b.resetsAt) : "the 1st");
 
 /**
  * The active crew's budget on the Usage screen (P0.12, usage_crew_budgets):

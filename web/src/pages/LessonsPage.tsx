@@ -10,7 +10,6 @@ import { useMyCrews } from "@/crews/labels";
 import { LessonScope, LessonStatus, type Lesson } from "@/gen/workbench/v1/lessons_pb";
 import { CrewConventions } from "@/lessons/Conventions";
 import { lessonActions, normaliseRepository, SCOPE_LABEL, scopeName, STATUS_LABEL, STATUS_TONE, type LessonViewer } from "@/lessons/logic";
-import { relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -19,6 +18,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 type View = "lessons" | "conventions" | "skills";
 const SCOPES = [LessonScope.PERSON, LessonScope.APP, LessonScope.REPOSITORY, LessonScope.CREW, LessonScope.ORGANISATION];
@@ -250,7 +250,7 @@ export function LessonCard({
           "Written by hand"
         )}
         {lesson.correctedBy && <> · corrected by {lesson.correctedBy === ctx.viewer.personId ? "you" : lesson.correctedBy.replace(/^u-/, "")}</>}
-        {lesson.authorId.startsWith("agent:") && <> · noted by {lesson.authorId.slice(6)}</>} · updated {relativeTime(lesson.updatedAt)}
+        {lesson.authorId.startsWith("agent:") && <> · noted by {lesson.authorId.slice(6)}</>} · updated <RelativeTime at={lesson.updatedAt} />
       </p>
       {lesson.exportedFromId && (
         <p className="small lesson-note">

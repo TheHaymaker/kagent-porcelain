@@ -17,7 +17,7 @@ import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { agentRef, config } from "@/config";
-import { APP_STATUS_LABEL, APP_STATUS_TONE, money, newRequestId, relativeTime } from "@/lib/format";
+import { APP_STATUS_LABEL, APP_STATUS_TONE, money, newRequestId, monthName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { TopbarSlot, usePhone } from "@/layout/TopbarSlot";
@@ -25,6 +25,7 @@ import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
 import { resetDay, useMakerBudget, whoToAsk, type MakerBudget } from "@/usage/makerBudget";
 import { queueFirstMessage } from "./conversation/firstMessage";
 import "./home.css";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 /** The kinds of thing a goal can deliver; each starts the sentence for the person to finish. */
 const STARTERS = [
@@ -188,7 +189,7 @@ export function HomePage() {
                   <MessageSquare size={18} className="muted" aria-hidden />
                   <span className="list-main">
                     <span className="list-title">{s.name || "Untitled conversation"}</span>
-                    <span className="list-sub">{relativeTime(s.updatedAt ?? s.createdAt)}</span>
+                    <span className="list-sub"><RelativeTime at={s.updatedAt ?? s.createdAt} /></span>
                   </span>
                   <ArrowRight size={16} className="muted" aria-hidden />
                 </Link>
@@ -257,7 +258,7 @@ export function BudgetPill({ budget, short = false }: { budget: MakerBudget; sho
 function BudgetSpent({ budget }: { budget: Extract<MakerBudget, { state: "spent" }> }) {
   const b = budget.budget;
   const who = whoToAsk(b);
-  const month = new Date().toLocaleDateString(undefined, { month: "long" });
+  const month = monthName();
   return (
     <div id="budget-spent-note" className="budget-spent" role="status">
       <Wallet size={20} aria-hidden />

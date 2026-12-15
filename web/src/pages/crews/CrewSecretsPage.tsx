@@ -6,12 +6,13 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { SecretDialog } from "@/crews/SecretDialog";
 import type { CrewSecret } from "@/gen/workbench/v1/secrets_pb";
-import { personName, relativeTime } from "@/lib/format";
+import { personName } from "@/lib/format";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { EmptyState, ErrorState, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const NAME = /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -119,7 +120,7 @@ export function CrewSecretsPage() {
                     </span>
                   </td>
                   <td>
-                    {relativeTime(s.setAt)} by {personName(s.setBy)}
+                    <RelativeTime at={s.setAt} /> by {personName(s.setBy)}
                   </td>
                   <td>
                     <div className="row-actions">

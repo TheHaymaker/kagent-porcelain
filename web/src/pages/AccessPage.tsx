@@ -22,6 +22,7 @@ import { RadioTiles } from "@/ui/RadioTiles";
 import { EmptyState, ErrorState, Skeleton } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 type Client = "claude" | "cursor" | "vscode" | "other";
 
@@ -232,7 +233,7 @@ export function AccessPage() {
                       <td>
                         <Badge tone={st.tone}>{st.label}</Badge>
                       </td>
-                      <td title={fullTime(t.expiresAt)}>{relativeTime(t.expiresAt)}</td>
+                      <td title={fullTime(t.expiresAt)}><RelativeTime at={t.expiresAt} /></td>
                       <td>{t.lastUsedAt ? relativeTime(t.lastUsedAt) : <span className="muted">Never</span>}</td>
                       <td>
                         {t.canRevoke && (
@@ -274,7 +275,7 @@ export function AccessPage() {
               <tbody>
                 {calls.data.map((c, i) => (
                   <tr key={i}>
-                    <td title={fullTime(c.time)}>{relativeTime(c.time)}</td>
+                    <td title={fullTime(c.time)}><RelativeTime at={c.time} /></td>
                     <td className="mono">{c.tool}</td>
                     <td>{c.surface === "wb" ? "wb" : "MCP client"}</td>
                     <td>{c.tokenName ? `${c.tokenKind === AccessTokenKind.CI ? "CI key" : "Token"} ${c.tokenName}` : "Your sign-in"}</td>

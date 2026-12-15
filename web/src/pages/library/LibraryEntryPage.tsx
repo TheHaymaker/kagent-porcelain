@@ -27,7 +27,7 @@ import {
   VERSION_STATUS_TONE,
   type LibraryViewer,
 } from "@/library/logic";
-import { fullTime, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { fullTime, personName, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { Button } from "@/ui/Button";
@@ -38,6 +38,7 @@ import { EmptyState, ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { KindIcon } from "./LibraryPage";
 import { VersionEditor } from "./VersionEditor";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 type Pending = { kind: "submit" | "deprecate" | "retire" | "install" | "use"; version: LibraryVersion };
 
@@ -218,7 +219,7 @@ function VersionCard({ entry, version, viewer, onAction }: { entry: LibraryEntry
         <h3>{version.semver}</h3>
         <Badge tone={VERSION_STATUS_TONE[version.status]}>{VERSION_STATUS_LABEL[version.status]}</Badge>
         <span className="muted small">
-          by {personName(version.author)} · {relativeTime(version.createdAt)}
+          by {personName(version.author)} · <RelativeTime at={version.createdAt} />
           {version.publishedBy && <> · published by {personName(version.publishedBy)}</>}
         </span>
       </div>
@@ -298,7 +299,7 @@ function InstallsSection({ installs, error, crewName, versions }: { installs?: L
                 {crewName(i.crewId)} <span className="muted">· {semver(i.versionId)}</span>
               </span>
               <span className="list-sub">
-                {personName(i.requestedBy)} · {relativeTime(i.createdAt)}
+                {personName(i.requestedBy)} · <RelativeTime at={i.createdAt} />
                 {i.target ? ` · into ${i.target}` : ""}
               </span>
             </span>

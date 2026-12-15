@@ -5,13 +5,14 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { ActionKind, type KindPolicy } from "@/gen/workbench/v1/approvals_pb";
 import type { PolicyCeiling } from "@/gen/workbench/v1/crews_pb";
-import { KIND_LABEL, personName, relativeTime } from "@/lib/format";
+import { KIND_LABEL, personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea } from "@/ui/Field";
 import { ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const groupLabel = (g: string) => g.replace(/[-_]/g, " ").replace(/\b\w/, (c) => c.toUpperCase());
 /** "Production deploy" → "production deploy", but "IAM change" keeps its acronym. */
@@ -94,7 +95,7 @@ export function CrewPolicy({ crewId, canEdit }: { crewId: string; canEdit: boole
           )}
           {c.updatedBy && (
             <p className="muted small">
-              Last changed {relativeTime(c.updatedAt)} by {personName(c.updatedBy)}
+              Last changed <RelativeTime at={c.updatedAt} /> by {personName(c.updatedBy)}
             </p>
           )}
         </div>

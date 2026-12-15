@@ -22,6 +22,7 @@ import { RoutingSection } from "./RoutingSection";
 import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 export function IntegrationDetailPage() {
   const { integrationId = "" } = useParams();
@@ -241,7 +242,7 @@ export function IntegrationDetailPage() {
             <div>
               <dt>Added</dt>
               <dd>
-                {relativeTime(i.createdAt)} <span className="muted small">by {personName(i.createdBy)}</span>
+                <RelativeTime at={i.createdAt} /> <span className="muted small">by {personName(i.createdBy)}</span>
               </dd>
             </div>
           </dl>

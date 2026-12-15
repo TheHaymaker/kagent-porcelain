@@ -9,7 +9,6 @@ import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { WorkflowStatus, type Workflow } from "@/gen/workbench/v1/workflows_pb";
-import { relativeTime } from "@/lib/format";
 import { graphOf } from "@/library/workflow";
 import { Badge } from "@/ui/Badge";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
@@ -21,6 +20,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { STATUS_LABEL, STATUS_TONE } from "./PublishPanel";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const NAME = /^[a-z][a-z0-9-]{1,38}[a-z0-9]$/;
 
@@ -67,7 +67,7 @@ export function WorkflowsPage() {
                       {w.name}
                     </Link>
                     <span className="list-sub">
-                      {w.description || "No description yet"} · {g.nodes.length} {g.nodes.length === 1 ? "node" : "nodes"} · saved {relativeTime(w.updatedAt)}
+                      {w.description || "No description yet"} · {g.nodes.length} {g.nodes.length === 1 ? "node" : "nodes"} · saved <RelativeTime at={w.updatedAt} />
                     </span>
                   </span>
                   {w.changed && <Badge tone="warning">Draft has changed</Badge>}

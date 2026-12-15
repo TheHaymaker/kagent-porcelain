@@ -7,7 +7,7 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import type { CrewBudget } from "@/gen/workbench/v1/usage_pb";
 import { useWorkspace } from "@/layout/Workspace";
-import { toDate } from "@/lib/format";
+import { shortDate } from "@/lib/format";
 import { maintainerLabel } from "./logic";
 
 export type MakerBudget =
@@ -27,8 +27,7 @@ export function makerBudget(budget: CrewBudget | undefined): MakerBudget {
 
 /** "Jan 1": the day the month's spend starts again. */
 export function resetDay(budget: CrewBudget): string {
-  const at = toDate(budget.resetsAt);
-  return at ? at.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "the 1st";
+  return budget.resetsAt ? shortDate(budget.resetsAt) : "the 1st";
 }
 
 /** Who to ask for more: the crew's maintainers by name, or "" when none are listed. */

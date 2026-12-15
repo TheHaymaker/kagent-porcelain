@@ -8,12 +8,13 @@ import { CircleCheck, KeyRound, Lock, TriangleAlert } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { LibraryScope, LibraryToolCheckOutcome, type LibraryConnectorSecret, type LibraryEntry, type LibraryVersion } from "@/gen/workbench/v1/library_pb";
-import { personName, relativeTime } from "@/lib/format";
+import { personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button, ButtonLink } from "@/ui/Button";
 import { ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { originHost, secretLink, TOOL_CHECK_LABEL, TOOL_CHECK_TONE, toolRows, toolSummary, VERSION_STATUS_LABEL, whoMayUse } from "./logic";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 interface CrewOption {
   id: string;
@@ -153,7 +154,7 @@ function ToolChecks({ version }: { version: LibraryVersion }) {
                     <td className="muted small">
                       {r.check ? (
                         <>
-                          {relativeTime(r.check.checkedAt)}
+                          <RelativeTime at={r.check.checkedAt} />
                           {r.check.latencyMs > 0 && <> · {r.check.latencyMs} ms</>}
                           <span className="tool-by"> by {personName(r.check.checkedBy)}</span>
                         </>
@@ -221,7 +222,7 @@ function SecretRow({ secret, entry, crewName }: { secret: LibraryConnectorSecret
           {state === "missing" && `${where} hasn't stored it, so the connector can't reach the other system.`}
           {(state === "stored" || state === "refused") && (
             <>
-              Kept in {where}'s secrets; entered {relativeTime(secret.setAt)} by {personName(secret.setBy)}.
+              Kept in {where}'s secrets; entered <RelativeTime at={secret.setAt} /> by {personName(secret.setBy)}.
             </>
           )}
         </span>

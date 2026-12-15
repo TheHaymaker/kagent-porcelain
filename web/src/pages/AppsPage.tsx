@@ -24,6 +24,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const EMPTY_FILTER: Record<Exclude<MadeFilter, "all">, string> = {
   app: "Nothing here is an app Workbench built.",
@@ -265,7 +266,7 @@ function ConnectorTile({ entry }: { entry: LibraryEntry }) {
               {entry.name}
             </Link>
           </h3>
-          <span className="muted small">Connector · updated {relativeTime(entry.updatedAt)}</span>
+          <span className="muted small">Connector · updated <RelativeTime at={entry.updatedAt} /></span>
         </div>
         {latest ? (
           <Badge tone={VERSION_STATUS_TONE[latest.status]}>
@@ -329,7 +330,7 @@ function MadeRow({
         {app.latestHandoff && (
           <span className="muted small made-reason">
             {app.latestHandoff.waiting ? "Waiting in" : "Asked"} {app.latestHandoff.crewName || "a crew"}
-            {app.latestHandoff.waiting ? "'s Inbox" : ""} · {relativeTime(app.latestHandoff.askedAt)}
+            {app.latestHandoff.waiting ? "'s Inbox" : ""} · <RelativeTime at={app.latestHandoff.askedAt} />
           </span>
         )}
       </td>

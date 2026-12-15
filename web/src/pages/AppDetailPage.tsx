@@ -9,7 +9,7 @@ import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { AppInbox } from "@/apps/AppInbox";
 import { RoutingSection } from "@/apps/RoutingSection";
 import { AppOrigin, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
-import { APP_STATUS_LABEL, APP_STATUS_TONE, ENV_LABEL, fullTime, money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
+import { APP_STATUS_LABEL, APP_STATUS_TONE, ENV_LABEL, fullTime, money, personName, safeHttpsUrl } from "@/lib/format";
 import { useConversationOpens } from "@/apps/useConversationOpens";
 import { AppThumbnail } from "@/preview/AppThumbnail";
 import { Badge } from "@/ui/Badge";
@@ -21,6 +21,7 @@ import { TabPanel, Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 export function AppDetailPage() {
   const { appId = "" } = useParams();
@@ -121,7 +122,7 @@ export function AppDetailPage() {
                   <li key={env.name} className="card env">
                     <div className="env-head">
                       <Badge tone={env.name === EnvironmentName.PRODUCTION ? "success" : "info"}>{ENV_LABEL[env.name]}</Badge>
-                      <span className="muted small">updated {relativeTime(env.updatedAt)}</span>
+                      <span className="muted small">updated <RelativeTime at={env.updatedAt} /></span>
                     </div>
                     {url && (
                       <a href={url} target="_blank" rel="noopener noreferrer" className="env-url">

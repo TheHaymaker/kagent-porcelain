@@ -5,9 +5,9 @@ import { Bell, CheckCheck } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import type { Notification } from "@/gen/workbench/v1/notifications_pb";
-import { relativeTime } from "@/lib/format";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/States";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const WIDTH = 380;
 const EDGE = 12;
@@ -125,7 +125,7 @@ export function NotificationsBell() {
                     {!n.read && <span className="notif-dot" aria-label="Unread" />}
                     <span className="notif-title">{n.title}</span>
                     <span className="notif-body">{n.body}</span>
-                    <span className="notif-time">{relativeTime(n.createdAt)}</span>
+                    <span className="notif-time"><RelativeTime at={n.createdAt} /></span>
                   </button>
                 </li>
               ))}

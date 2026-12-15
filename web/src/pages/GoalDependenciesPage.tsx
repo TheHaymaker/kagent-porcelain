@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import type { GoalMaintainer } from "@/gen/workbench/v1/graph_pb";
-import { fullTime, relativeTime, toDate } from "@/lib/format";
+import { fullTime, toDate, weekdayTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { Card } from "@/ui/Card";
@@ -11,11 +11,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { GoalDependencyGraph } from "@/ui/graph/GoalDependencyGraph";
 import { ButtonLink } from "@/ui/Button";
-
-/** "Mon 06:17", in the reader's own time zone. */
-function shortTime(d: Date): string {
-  return d.toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
-}
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const OUTCOME: Record<string, { label: string; tone: "success" | "danger" | "info" }> = {
   succeeded: { label: "Succeeded", tone: "success" },
@@ -40,7 +36,7 @@ function Maintainer({ maintainer: m }: { maintainer: GoalMaintainer }) {
         </h2>
         {next ? (
           <Badge tone="info">
-            <span title={fullTime(next)}>Next run · {shortTime(next)}</span>
+            <span title={fullTime(next)}>Next run · {weekdayTime(next)}</span>
           </Badge>
         ) : (
           <Badge tone="neutral">{m.status === "active" ? (m.cron ? `Schedule · ${m.cron}` : "No schedule") : `Not running · the bot is ${m.status}`}</Badge>
@@ -51,7 +47,7 @@ function Maintainer({ maintainer: m }: { maintainer: GoalMaintainer }) {
         {m.autonomy === "suggest" ? "Report only: it opens no branch and no merge request." : `Works at the ${m.autonomy} level.`}{" "}
         {last ? (
           <>
-            Last run {relativeTime(last.finishedAt ?? last.startedAt)}
+            Last run <RelativeTime at={last.finishedAt ?? last.startedAt} />
             {outcome && (
               <>
                 {" "}

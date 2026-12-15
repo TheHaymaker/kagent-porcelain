@@ -11,7 +11,6 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { GoalStatus, TaskStatus } from "@/gen/workbench/v1/work_pb";
 import { WorkflowStatus, type WorkflowRun } from "@/gen/workbench/v1/workflows_pb";
-import { relativeTime } from "@/lib/format";
 import { graphOf, nodeName } from "@/library/workflow";
 import { Badge } from "@/ui/Badge";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
@@ -23,6 +22,7 @@ import type { CanvasNodeState, CanvasSelection } from "@/ui/graph/WorkflowCanvas
 import { kindLabel, withPositions } from "@/ui/graph/workflowEdit";
 import "@/ui/graph/workflow.css";
 import { runNodes, runState, runTrigger, spendText, type RunNodeView } from "@/workflow/run";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const WorkflowCanvas = lazy(() => import("@/ui/graph/WorkflowCanvas"));
 
@@ -134,7 +134,7 @@ export function WorkflowRunsPage() {
           </div>
           {run && (
             <p className="muted small">
-              {runTrigger(run)} · {relativeTime(run.createdAt)}
+              {runTrigger(run)} · <RelativeTime at={run.createdAt} />
               {run.goal?.requester?.displayName ? ` · for ${run.goal.requester.displayName}` : ""}
               {spendText(run.spendMicros) ? ` · ${spendText(run.spendMicros)} spent so far` : " · nothing spent yet"}
             </p>
@@ -181,7 +181,7 @@ export function WorkflowRunsPage() {
                       <span className="wf-run-title">{r.item?.title || r.goal?.title || "Run"}</span>
                       <span className="wf-run-meta">
                         <Badge tone={s.tone}>{s.label}</Badge>
-                        <span className="muted small">{relativeTime(r.createdAt)}</span>
+                        <span className="muted small"><RelativeTime at={r.createdAt} /></span>
                       </span>
                     </Link>
                   </li>
