@@ -634,7 +634,7 @@ function SpendCard({ bot, runs, crew, model, canSetCap }: { bot: Bot; runs?: Bot
           <>
             <Meter value={Number(spent)} max={Number(budget)} label={`${crew.name} crew budget used`} />
             <p className="small">
-              {crew.name} crew: {money(spent)} of {money(budget)}
+              {crew.name} budget, shared by all its bots and members: {money(spent)} of {money(budget)}
             </p>
           </>
         ) : (

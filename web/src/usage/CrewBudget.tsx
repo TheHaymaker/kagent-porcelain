@@ -45,36 +45,46 @@ export function CrewBudgetSection({ crewId }: { crewId: string }) {
               <States rpc={sessions} loading={<Skeleton lines={3} label="Loading conversations" />} errorTitle="Conversations didn't load">
                 {(rows) =>
                   rows.length === 0 ? (
-                    <EmptyState title="No usage yet">
-                      This crew hasn't made any model calls this month. When a goal or a bot runs, its spend shows up here within a minute.
-                    </EmptyState>
+                    b.spentCentsMtd > 0n ? (
+                      <EmptyState title="No conversations to list">
+                        {b.crewName} spent {money(b.spentCentsMtd)} this month, but those model calls didn&rsquo;t say which conversation made them, so none are
+                        listed here.
+                      </EmptyState>
+                    ) : (
+                      <EmptyState title="No usage yet">
+                        This crew hasn&rsquo;t made any model calls this month. When a goal or a bot runs, its spend shows up here within a minute.
+                      </EmptyState>
+                    )
                   ) : (
-                    <div className="table-wrap">
-                      <table className="table" aria-label={`${b.crewName} spend by conversation`}>
-                        <thead>
-                          <tr>
-                            <th scope="col">Conversation</th>
-                            <th scope="col">Who</th>
-                            <th scope="col">Started from</th>
-                            <th scope="col" className="num">
-                              Cost
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {rows.map((r) => (
-                            <tr key={r.sessionId}>
-                              <td>
-                                <ConversationTitle sessionId={r.sessionId} />
-                              </td>
-                              <td>{r.actorKind === "bot" ? <Link to={`/bots/${r.actorId}`}>{r.actorName}</Link> : r.actorName}</td>
-                              <td>{surfaceLabel(r.surface)}</td>
-                              <td className="num">{money(r.costCents)}</td>
+                    <>
+                      <div className="table-wrap">
+                        <table className="table" aria-label={`${b.crewName} spend by conversation`}>
+                          <thead>
+                            <tr>
+                              <th scope="col">Conversation</th>
+                              <th scope="col">Who</th>
+                              <th scope="col">Started from</th>
+                              <th scope="col" className="num">
+                                Cost
+                              </th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {rows.map((r) => (
+                              <tr key={r.sessionId}>
+                                <td>
+                                  <ConversationTitle sessionId={r.sessionId} />
+                                </td>
+                                <td>{r.actorKind === "bot" ? <Link to={`/bots/${r.actorId}`}>{r.actorName}</Link> : r.actorName}</td>
+                                <td>{surfaceLabel(r.surface)}</td>
+                                <td className="num">{money(r.costCents)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <Unmatched cents={b.spentCentsMtd - rows.reduce((sum, r) => sum + r.costCents, 0n)} what="conversation" />
+                    </>
                   )
                 }
               </States>
@@ -196,14 +206,14 @@ function BudgetCards({ budget: b, onChange }: { budget: CrewBudget; onChange: ()
         )}
       </div>
       <div className="card stat">
-        <p className="stat-label">Your limit in this crew</p>
+        <p className="stat-label">Your spend in this crew</p>
         <p className="stat-value">
           {money(b.mySpentCentsMtd)} {b.makerBudgetCents > 0n && <span className="muted stat-of">/ {money(b.makerBudgetCents)}</span>}
         </p>
         {b.makerBudgetCents > 0n ? (
           <Meter value={Number(b.mySpentCentsMtd)} max={Number(b.makerBudgetCents)} label="Your limit used" />
         ) : (
-          <p className="muted small">The crew sets no limit for each person.</p>
+          <p className="muted small">No limit: the crew sets none for each person.</p>
         )}
       </div>
       <div className="card stat">
@@ -246,7 +256,25 @@ function BotBars({ budget: b }: { budget: CrewBudget }) {
           );
         })}
       </ul>
+      <Unmatched cents={b.spentCentsMtd - b.bots.reduce((sum, x) => sum + x.spentCentsMtd, 0n)} what="bot" />
     </section>
+  );
+}
+
+/**
+ * The part of the crew's spend the rows above don't account for. The crew
+ * total counts every call made with the crew's gateway key; a call is
+ * matched to a bot or a conversation only when the gateway report says
+ * which one made it, and kagent's runtime doesn't say. Shown so the rows
+ * and the total visibly add up instead of disagreeing.
+ */
+function Unmatched({ cents, what }: { cents: bigint; what: "bot" | "conversation" }) {
+  if (cents <= 0n) return null;
+  return (
+    <p className="muted small">
+      {money(cents)} of the crew&rsquo;s spend isn&rsquo;t matched to a {what}: those model calls didn&rsquo;t say which {what} made them. The crew total
+      above includes it.
+    </p>
   );
 }
 
