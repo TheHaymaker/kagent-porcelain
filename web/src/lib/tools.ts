@@ -39,3 +39,43 @@ export function argSummary(args: unknown): string | undefined {
   }
   return undefined;
 }
+
+/** A step in words a maker reads: what was done, and what is being done now. */
+export interface PlainStep {
+  done: string;
+  doing: string;
+}
+
+/** The last part of a path ("src/pages/Home.tsx" → "Home.tsx"), or undefined. */
+function fileName(args: unknown): string | undefined {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return undefined;
+  const a = args as Record<string, unknown>;
+  const v = a.path ?? a.file ?? a.file_path ?? a.filename;
+  if (typeof v !== "string" || !v.trim()) return undefined;
+  return v.trim().split("/").filter(Boolean).at(-1);
+}
+
+/**
+ * One tool call as a maker reads it in Maker mode: no tool names, commands
+ * or paths, only what it means for the app. Engineer mode keeps the tool's
+ * own name; the Steps panel keeps the details either way.
+ */
+export function plainStep(name: string, args?: unknown): PlainStep {
+  const n = name.toLowerCase();
+  const file = fileName(args);
+  if (/workbench_show$/.test(n)) return { done: "Shared an update", doing: "sharing an update" };
+  if (/ask/.test(n)) return { done: "Asked you a question", doing: "asking you a question" };
+  if (/(^|_)(test|tests|check|lint|verify|typecheck|build)(_|$)/.test(n)) return { done: "Checked the app", doing: "checking the app" };
+  const category = toolCategory(name);
+  if (category === "deployed") return { done: "Put the new version online", doing: "putting the new version online" };
+  if (/(^|_)(git|commit|push|merge|pr|pull_request|branch)(_|$)/.test(n)) return { done: "Saved the work", doing: "saving the work" };
+  if (category === "read") {
+    if (/search|find|grep|query/.test(n)) return { done: "Looked something up", doing: "looking something up" };
+    return file ? { done: `Looked at ${file}`, doing: `looking at ${file}` } : { done: "Looked something up", doing: "looking something up" };
+  }
+  if (category === "saved") {
+    if (/delete|remove/.test(n)) return file ? { done: `Removed ${file}`, doing: `removing ${file}` } : { done: "Tidied up", doing: "tidying up" };
+    return file ? { done: `Changed ${file}`, doing: `changing ${file}` } : { done: "Saved changes", doing: "saving changes" };
+  }
+  return { done: "Worked on the app", doing: "working on the app" };
+}
