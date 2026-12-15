@@ -157,11 +157,11 @@ describe("a Concierge reply", () => {
     list.mockRejectedValueOnce(new ConnectError("HTTP 503", Code.Unavailable));
     // A pause makes the page look for approvals, and that look fails.
     await act(async () => reply.push(working, { type: "status", state: "input_required", taskId: "task-1" }));
-    const banner = await screen.findByText("We couldn't reach Workbench. Check your connection and try again.");
+    const banner = await screen.findByText("Something went wrong on our side. Try again in a moment.");
     const calls = list.mock.calls.length;
     fireEvent.click(within(banner.closest(".banner")!).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(calls));
-    await waitFor(() => expect(screen.queryByText("We couldn't reach Workbench. Check your connection and try again.")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Something went wrong on our side. Try again in a moment.")).toBeNull());
     list.mockRestore();
   });
 

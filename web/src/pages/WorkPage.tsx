@@ -9,11 +9,12 @@ import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
 import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { Expandable } from "@/ui/Expandable";
 import { PageHeader } from "@/ui/PageHeader";
 import { ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
-import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
+import { boardApps, COLUMN_HINT, COLUMNS, GOAL_STATUS_LABEL, TASK_STATUS_LABEL } from "@/work/logic";
 import { NewGoalDialog } from "@/work/NewGoal";
 import type { BoardScope } from "@/work/useBoard";
 
@@ -42,14 +43,13 @@ export function WorkPage() {
   const apps = useRpc(async (signal) => (await api.apps.listApps({}, { signal })).apps, []);
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
 
-  // With nothing chosen, open the board of the app with the newest open goal.
+  // With nothing chosen, open the most recently changed open goal (the list
+  // comes newest first), or the newest goal when none is open. Goals for one
+  // person alone count too, so "No work here yet" shows only when there are none.
+  const landing = !id ? (goals.data?.find((g) => g.status === GoalStatus.OPEN) ?? goals.data?.[0]) : undefined;
   useEffect(() => {
-    if (id || !goals.data) return;
-    const open = goals.data.find((g) => g.status === GoalStatus.OPEN && g.appId) ?? goals.data.find((g) => g.appId);
-    const crewGoal = goals.data.find((g) => g.crewId);
-    if (open) setSearch({ app: open.appId }, { replace: true });
-    else if (crewGoal) setSearch({ crew: crewGoal.crewId }, { replace: true });
-  }, [id, goals.data, setSearch]);
+    if (landing) setSearch({ goal: landing.id }, { replace: true });
+  }, [landing, setSearch]);
 
   const appChoices = boardApps(apps.data ?? [], goals.data ?? [], me?.person?.id);
   const choices =
@@ -96,7 +96,7 @@ export function WorkPage() {
         description={
           mode === "maker"
             ? "Each goal is split into tasks. A task is done when a check passes or you say it works."
-            : "Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+            : "Each goal is split into tasks. An agent or bot does each task, and a separate check decides when it's done: tests, a reviewer, the Verifier or you. Press Start on a ready task to begin."
         }
         actions={
           <>
@@ -117,6 +117,17 @@ export function WorkPage() {
         }
       />
       <NewGoalDialog open={creating} onClose={() => setCreating(false)} onCreated={created} scope={formScope} apps={apps.data ?? []} crews={crews.data ?? []} />
+      {/* The columns, each in one line (T1-5); the same lines sit under each column's heading. */}
+      <Expandable summary="How the board works" className="board-how">
+        <dl className="board-how-list">
+          {COLUMNS.map((s) => (
+            <div key={s}>
+              <dt>{TASK_STATUS_LABEL[s]}</dt>
+              <dd>{COLUMN_HINT[s]}</dd>
+            </div>
+          ))}
+        </dl>
+      </Expandable>
       <div className="filters" role="search" aria-label="Choose a board">
         <Field label="Board for">
           {(fid) => (
@@ -156,7 +167,7 @@ export function WorkPage() {
       {id ? (
         <WorkBoard key={`${kind}:${id}`} scope={scope} />
       ) : (
-        goals.data && (
+        goals.data?.length === 0 && (
           <WorkBoard
             scope={{}}
             emptyHint="When you ask for an app, or a bot picks up a ticket, the plan's tasks show up here."

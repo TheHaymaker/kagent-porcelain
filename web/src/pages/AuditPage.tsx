@@ -11,6 +11,7 @@ import { VerifyChain } from "./VerifyChain";
 import { fullTime, personName } from "@/lib/format";
 import { surfaceChoices, surfaceHint, surfaceLabel, type SurfaceId } from "@/audit/surfaces";
 import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
@@ -65,6 +66,19 @@ export function AuditPage() {
       ).events,
     [type, range, app, surface],
   );
+  // Only the filters that narrow the list, named as their pickers show them.
+  const narrowing = [
+    range && RANGES.find((r) => r.value === range)?.label,
+    type && TYPES.find((t) => t.value === type)?.label,
+    app && (apps.data?.find((a) => a.id === app)?.name ?? app),
+    surface !== "all" && surfaceLabel(surface),
+  ].filter((f): f is string => !!f);
+  const clearFilters = () => {
+    setType("");
+    setRange("");
+    setApp("");
+    setSurface("all");
+  };
   return (
     <div className="page">
       <PageHeader
@@ -115,9 +129,23 @@ export function AuditPage() {
         errorTitle="Activity didn't load"
         isEmpty={(items) => items.length === 0}
         empty={
-          <EmptyState icon={<History size={22} />} title="No activity matches">
-            {surface === "all" ? "Try a wider time range." : `Nothing came from ${surfaceLabel(surface)} in this range. Try All, or a wider time range.`}
-          </EmptyState>
+          narrowing.length > 0 ? (
+            <EmptyState
+              icon={<History size={22} />}
+              title="No activity matches"
+              action={
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+            >
+              {`Filtered by ${narrowing.join(", ")}.`}
+            </EmptyState>
+          ) : (
+            <EmptyState icon={<History size={22} />} title="No activity yet">
+              What's asked, approved, refused and done in your conversations shows up here.
+            </EmptyState>
+          )
         }
       >
         {(items) => (

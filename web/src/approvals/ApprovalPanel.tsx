@@ -333,7 +333,7 @@ function DecisionForm({ approval, onDecided }: { approval: Approval; onDecided?:
         placeholder="e.g. Looks good — checked the preview."
       />
       {options.length > 1 && (
-        <fieldset className="remember">
+        <fieldset className="remember" aria-describedby={`${groupName}-undo`}>
           <legend className="field-label">Remember this answer</legend>
           {options.map((scope) => (
             <label key={scope} className="radio">
@@ -346,6 +346,9 @@ function DecisionForm({ approval, onDecided }: { approval: Approval; onDecided?:
               <span>{REMEMBER_LABEL[scope]}</span>
             </label>
           ))}
+          <p id={`${groupName}-undo`} className="muted small">
+            You can change this later in Settings, under Remembered answers.
+          </p>
         </fieldset>
       )}
       {error && <ErrorBanner message={error} />}

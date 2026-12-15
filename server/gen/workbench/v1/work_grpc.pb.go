@@ -28,6 +28,7 @@ const (
 	WorkService_RecordVerification_FullMethodName = "/workbench.v1.WorkService/RecordVerification"
 	WorkService_RetryTask_FullMethodName          = "/workbench.v1.WorkService/RetryTask"
 	WorkService_WatchBoard_FullMethodName         = "/workbench.v1.WorkService/WatchBoard"
+	WorkService_AddTasks_FullMethodName           = "/workbench.v1.WorkService/AddTasks"
 )
 
 // WorkServiceClient is the client API for WorkService service.
@@ -57,6 +58,10 @@ type WorkServiceClient interface {
 	RetryTask(ctx context.Context, in *RetryTaskRequest, opts ...grpc.CallOption) (*RetryTaskResponse, error)
 	// WatchBoard sends the board now and again whenever it changes.
 	WatchBoard(ctx context.Context, in *WatchBoardRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchBoardResponse], error)
+	// AddTasks adds tasks to an open goal from the board: the person it is
+	// for, whoever created it, or a platform engineer. The same checks as a
+	// planner's tasks apply, and nothing starts unless the goal auto-starts.
+	AddTasks(ctx context.Context, in *AddTasksRequest, opts ...grpc.CallOption) (*AddTasksResponse, error)
 }
 
 type workServiceClient struct {
@@ -166,6 +171,16 @@ func (c *workServiceClient) WatchBoard(ctx context.Context, in *WatchBoardReques
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type WorkService_WatchBoardClient = grpc.ServerStreamingClient[WatchBoardResponse]
 
+func (c *workServiceClient) AddTasks(ctx context.Context, in *AddTasksRequest, opts ...grpc.CallOption) (*AddTasksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AddTasksResponse)
+	err := c.cc.Invoke(ctx, WorkService_AddTasks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // WorkServiceServer is the server API for WorkService service.
 // All implementations must embed UnimplementedWorkServiceServer
 // for forward compatibility.
@@ -193,6 +208,10 @@ type WorkServiceServer interface {
 	RetryTask(context.Context, *RetryTaskRequest) (*RetryTaskResponse, error)
 	// WatchBoard sends the board now and again whenever it changes.
 	WatchBoard(*WatchBoardRequest, grpc.ServerStreamingServer[WatchBoardResponse]) error
+	// AddTasks adds tasks to an open goal from the board: the person it is
+	// for, whoever created it, or a platform engineer. The same checks as a
+	// planner's tasks apply, and nothing starts unless the goal auto-starts.
+	AddTasks(context.Context, *AddTasksRequest) (*AddTasksResponse, error)
 	mustEmbedUnimplementedWorkServiceServer()
 }
 
@@ -229,6 +248,9 @@ func (UnimplementedWorkServiceServer) RetryTask(context.Context, *RetryTaskReque
 }
 func (UnimplementedWorkServiceServer) WatchBoard(*WatchBoardRequest, grpc.ServerStreamingServer[WatchBoardResponse]) error {
 	return status.Error(codes.Unimplemented, "method WatchBoard not implemented")
+}
+func (UnimplementedWorkServiceServer) AddTasks(context.Context, *AddTasksRequest) (*AddTasksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AddTasks not implemented")
 }
 func (UnimplementedWorkServiceServer) mustEmbedUnimplementedWorkServiceServer() {}
 func (UnimplementedWorkServiceServer) testEmbeddedByValue()                     {}
@@ -406,6 +428,24 @@ func _WorkService_WatchBoard_Handler(srv interface{}, stream grpc.ServerStream) 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type WorkService_WatchBoardServer = grpc.ServerStreamingServer[WatchBoardResponse]
 
+func _WorkService_AddTasks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AddTasksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkServiceServer).AddTasks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkService_AddTasks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkServiceServer).AddTasks(ctx, req.(*AddTasksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkService_ServiceDesc is the grpc.ServiceDesc for WorkService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -444,6 +484,10 @@ var WorkService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RetryTask",
 			Handler:    _WorkService_RetryTask_Handler,
+		},
+		{
+			MethodName: "AddTasks",
+			Handler:    _WorkService_AddTasks_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

@@ -127,6 +127,9 @@ describe("linking a project as an app (P5.1)", () => {
     renderMockPage(<AppDetailPage />, "/made/app_lunch", "/made/:appId");
     expect(await screen.findByRole("heading", { name: "Work" })).toBeInTheDocument();
     expect(screen.queryByRole("tablist", { name: "Work on this project" })).toBeNull();
+    // It says what the test and live versions are (T1-13).
+    expect(screen.getByRole("heading", { name: "Where it runs" })).toBeInTheDocument();
+    expect(screen.getByText(/The test version is for you and your approvers to try\./)).toBeInTheDocument();
   });
 
   it("shows the repository's routing rules read-only, with the commit in force and why a newer file is not used (P5.16)", async () => {

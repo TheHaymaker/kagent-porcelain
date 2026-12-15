@@ -254,3 +254,44 @@ func TestWorkPlanDeliverables(t *testing.T) {
 		t.Fatalf("an unknown deliverable was accepted: %v", out)
 	}
 }
+
+// The requester's own chat plans an open goal that waits for Start, as the
+// board's "Plan it in chat" asks it to; nobody else's chat can, and an
+// auto-start or finished goal is not extended from chat.
+func TestWorkPlanExtendsTheRequestersGoal(t *testing.T) {
+	tools, s, _ := setup(t)
+	ctx := context.Background()
+	w := &ledger.Conductor{Store: s, Sessions: workSessions{}, Audit: &audit.Memory{}}
+	tools.Work = w
+	empty, _, err := w.CreateGoal(ctx, ledger.Actor{ID: "alice"}, ledger.GoalSpec{Title: "Census connector", RequesterID: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := map[string]any{"key": "c", "title": "Build the connector", "assignee": "workbench/workbench-connector-builder", "verification": "none", "deliverable": "connector"}
+
+	other := connect(t, tools, identity.Caller{ID: "runtime:x", RuntimeSessionID: "x", CreatorID: "bob"})
+	if out, isErr := call(t, other, ToolWorkPlan, map[string]any{"goalId": empty.ID, "tasks": []any{task}}); !isErr {
+		t.Fatalf("bob's chat planned alice's goal: %v", out)
+	}
+
+	cs := connect(t, tools, runtime)
+	out, isErr := call(t, cs, ToolWorkPlan, map[string]any{"goalId": empty.ID, "tasks": []any{task}})
+	if isErr {
+		t.Fatal(out)
+	}
+	added := out["tasks"].([]any)
+	if len(added) != 1 || added[0].(map[string]any)["status"] != store.TaskReady {
+		t.Fatalf("the task is added and waits for Start: %v", added)
+	}
+	if tasks, _ := s.ListTasks(ctx, empty.ID); len(tasks) != 1 || tasks[0].SessionID != "" {
+		t.Fatalf("nothing starts from chat: %+v", tasks)
+	}
+
+	auto, _, err := w.CreateGoal(ctx, ledger.Actor{ID: "alice"}, ledger.GoalSpec{Title: "Runs itself", RequesterID: "alice", AutoStart: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, isErr := call(t, cs, ToolWorkPlan, map[string]any{"goalId": auto.ID, "tasks": []any{task}}); !isErr {
+		t.Fatalf("chat added tasks to an auto-start goal: %v", out)
+	}
+}

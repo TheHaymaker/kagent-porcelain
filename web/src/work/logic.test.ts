@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { BoardColumnSchema, BoardSchema, GoalSchema, TaskStatus, VerificationKind, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
 import { ME, OTHER } from "@/test/fixtures";
-import { actorLabel, checkLabel, everyLabel, formatToolGrants, isBotChangeFor, parseToolGrants, readEvidence, taskActions } from "./logic";
+import { actorLabel, boardColumns, checkLabel, everyLabel, formatToolGrants, isBotChangeFor, parseToolGrants, readEvidence, taskActions } from "./logic";
 import { withTask } from "./useBoard";
 
 const goal = create(GoalSchema, { id: "g1", requester: ME });
@@ -118,5 +118,14 @@ describe("who did it and what checks a task", () => {
     expect(checkLabel(VerificationKind.NONE, goal, ME.id)).toBe("Your sign-off");
     expect(checkLabel(VerificationKind.NONE, goal, OTHER.id)).toBe(`Sign-off by ${ME.displayName}`);
     expect(checkLabel(VerificationKind.CHECKS, goal, ME.id)).toBe("Tests");
+  });
+});
+
+describe("board columns", () => {
+  it("keeps every column but Failed and Cancelled, which show only once something is in them", () => {
+    const statuses = (tasks: { status: TaskStatus }[]) => boardColumns(tasks).map((c) => TaskStatus[c.status]);
+    expect(statuses([])).toEqual(["PENDING", "READY", "RUNNING", "AWAITING_VERIFICATION", "DONE"]);
+    expect(statuses([task(TaskStatus.CANCELLED)])).toEqual(["PENDING", "READY", "RUNNING", "AWAITING_VERIFICATION", "DONE", "CANCELLED"]);
+    expect(boardColumns([task(TaskStatus.FAILED), task(TaskStatus.READY)]).find((c) => c.status === TaskStatus.FAILED)?.tasks).toHaveLength(1);
   });
 });
