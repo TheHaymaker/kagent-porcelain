@@ -104,7 +104,7 @@ build-mcp), and a read-only reviewer. The builder commits the plan as
 | 9 | Isolated computer per conversation | kagent + Substrate | kagent's; not exercised here |
 | 10 | Credentials out of transcript and sandbox | tool servers read secrets from files; production creds only in the server; egress injection in the agent pack | Built; untested on a cluster |
 | 11 | Native components on every surface | `catalogue/`, `server/internal/components`, `workbench_show`, web renderer | Built, tested; DataPart pass-through spike pending |
-| 12 | Reusable skills | `agents/skills` (OCI plugin for the Claude pack; prompt sections for the Gemini agents) | The Gemini agents get their skills as prompt sections (`up.sh`, P2.26 decision). The OCI skills image is not published, so the Claude pack's plugin digest is a placeholder |
+| 12 | Reusable skills | `agents/skills` (an OCI plugin package; prompt sections for the Gemini agents) | The Gemini agents get their skills as prompt sections (`up.sh`, P2.26 decision). No agent binds the plugin, and its image is not published |
 | 13 | Run on a schedule | kagent ScheduledRunService; web schedules screen; bot schedules recorded as `bot_run` | Built; run history for bot schedules (tested against a fake kagent), not for personal schedules |
 | 14 | Share a conversation | kagent session shares (`X-Share-Token`, which kagent reads natively); web share dialog | Built; tested in mock mode |
 | 15 | Spend limits | `server/internal/usage`, `UsageService`, gateway usage hook; LiteLLM budgets; crews as budget holders | Built, tested; gateway reporter `agents/model-gateway/workbench_usage.py` built, not run against a live LiteLLM |
@@ -139,7 +139,7 @@ reviewed by the platform group; the directory stays a configured OIDC issuer.
 | 28 | Results written back with attribution | `internal/writeback` (GitLab, Jira, Teams), `workbench_reply_to_work_item`; `tools/cmd/jira-mcp` | Built, tested against fakes |
 | 29 | Library: agents, skills, MCP servers, workflows, app views | `internal/library`, `LibraryService`, `library_search`, `library_publish` approvals, install by merge request, `cmd/library-seed`, migration 000007, ADR 0012; web `/library` | Built, tested against fakes (OCI push, GitLab) |
 | 30 | App views SDK | `library/manifest.go` (`AppViewManifest`) | Manifest and validation only; renderers and the postMessage bridge not started |
-| 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `agents/verifier.yaml`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Deployed on the test cluster (7 tools) |
+| 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `deploy/agents/verifier-gemini.yaml.tmpl`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Deployed on the test cluster (7 tools) |
 | 32 | Live preview panel | web preview panel with the Verifier's live view; `server/internal/preview` (the preview proxy), `AppService.GetPreviewLink` | Built and tested, including a real browser framing it cross-site. Deployed 14 Dec (PRs #139, #149: IAP with a signed JWT). One shared preview host on the test cluster (see `web/README.md`) |
 | 33 | Builder phases through the ledger | `ledger.BuilderPlan`: planner, builder, tester, reviewer, Verifier as separate task sessions | Built, tested; ADR 0006 helpers not yet redeployed as standalone agents |
 | 34 | Builder lessons across apps | lessons (37) plus builder prompts | Built; organisation lessons wait for platform activation |
@@ -267,8 +267,9 @@ Not built, or not yet run:
    and Teams), P3.8 (the Approvals screen from the design set), P4.5 (the
    connector test copy, which needs ADR 0018's draft targets) and P4.6
    (deploying a connector into the crew namespace with an approver).
-4. **Claude models** have no quota on this project, so the Claude builder
-   pack (`agents/agenttemplates.yaml`) is not run; the Gemini agents are.
+4. **Claude models** have no quota on this project. The Claude builder pack
+   was retired on 15 Dec (`agents/README.md` says how to bring it back), so
+   the Gemini agents in `deploy/agents/` are the only stack.
 5. **The review fix plan's other findings** are still being fixed in lanes
    R1 to R10, U1 and U2.
 

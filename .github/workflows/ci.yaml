@@ -153,16 +153,20 @@ jobs:
           python-version: "3.12"
       - run: python3 -m unittest -v
       - name: The gateway serves the models Workbench's configuration names
-        # lessons.gateway's embedding and chat models (ADR 0011) and the
-        # builder's ModelConfig model must be in LiteLLM's model_list.
+        # lessons.gateway's embedding and chat models (ADR 0011) and every
+        # model up.sh may pick for the agents' ModelConfig (GEMINI_CANDIDATES)
+        # must be in LiteLLM's model_list.
         run: |
           pip install pyyaml
           python3 - <<'PY'
-          import yaml
+          import re, yaml
           names = {m["model_name"] for m in yaml.safe_load(open("litellm-config.yaml"))["model_list"]}
           ex = yaml.safe_load(open("../../deploy/workbench.example.yaml"))
           want = {ex["lessons"]["gateway"]["embeddingModel"], ex["lessons"]["gateway"]["chatModel"]}
-          want.add(yaml.safe_load(open("../modelconfig.yaml"))["spec"]["model"])
+          up = open("../../deploy/gcp/up.sh").read()
+          candidates = re.search(r'GEMINI_CANDIDATES:-"([^"]+)"', up).group(1).split()
+          assert candidates, "up.sh names no GEMINI_CANDIDATES"
+          want.update(candidates)
           missing = want - names
           assert not missing, f"litellm-config.yaml lacks {sorted(missing)}"
           PY
@@ -253,7 +257,7 @@ jobs:
           PY
       - name: Kustomizations render
         run: |
-          for k in agents agents/model-gateway agents/bots tools/deploy deploy/gateway; do
+          for k in agents/model-gateway agents/bots tools/deploy deploy/gateway; do
             echo "== $k"; kubectl kustomize "$k" > /dev/null
           done
       - name: Deploy scripts parse
