@@ -39,11 +39,24 @@ which has the latest prompts), give its agents names of their own, and gate
 
 ## Skills
 
-No deployed agent binds the skills plugin. Brett deferred that on 13 Dec 2026
-(P2.26 in `docs/plan/two-users-build.md`): kagent's default harness can only
-pull a plugin anonymously, and binding any skill also gives the agent
-`bash` and file tools in its sandbox, which could print its gateway key.
-Instead `deploy/gcp/up.sh` (`prompt_with_skills`) appends an agent's skills to
+No deployed agent binds the skills plugin (P2.26 in
+`docs/plan/two-users-build.md`, deferred on 13 Dec 2026 and being revisited).
+
+**No agent has bash (Brett, 15 Dec 2026).** kagent's default (ADK) harness
+gives every agent a `bash` tool, with skills or without, and it runs with no
+approval. The gateway key itself never enters the sandbox (Substrate adds it
+on the way out), but from bash an agent could call the model gateway or any
+MCP server it is bound to directly and step around its tool list. So
+`deploy/helm/values-workbench.yaml` sets
+`config.runtimeDefaults.builtinTools.disableBash: true`, and up.sh's
+workbench phase (`bash_off_check`) fails if the controller's configuration
+does not. The file tools (`read_file`, `write_file`, `edit_file`) stay; they
+work only in the agent's own workspace. **When a skill needs to run code,
+give the agent an MCP tool for that job, bound with `requireApproval`**, so it
+pauses for a person in Workbench chat like any other approval. Never turn
+bash back on for a skill.
+
+Today `deploy/gcp/up.sh` (`prompt_with_skills`) appends an agent's skills to
 its prompt: `building-reports` to the Analyst's, `designing-screens` and
 `explaining-in-plain-words` to the Designer's, `shaping-a-goal` and
 `explaining-in-plain-words` to the Concierge's, and `building-mcp-servers` to
