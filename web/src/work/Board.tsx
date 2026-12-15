@@ -37,6 +37,7 @@ import {
 } from "./logic";
 import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
   const { board, error, loading, applyTask, reconnect } = useBoard(scope);
@@ -326,6 +327,7 @@ function TaskActionBar({
   withCancel?: boolean;
 }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState<string>();
   const [recordOpen, setRecordOpen] = useState(false);
   const actions = taskActions(task, goal, actor);
@@ -368,9 +370,13 @@ function TaskActionBar({
           icon={<Square size={14} />}
           busy={busy === "cancel"}
           aria-label={`Cancel “${task.title}”`}
-          onClick={() => {
-            if (window.confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its session stops." : ""}`))
-              void act("cancel", () => api.work.cancelTask({ taskId: task.id, reason: "Cancelled from the board" }), "Cancelled.");
+          onClick={async () => {
+            const yes = await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its session stops." : ""}`, {
+              confirmLabel: "Cancel task",
+              cancelLabel: "Keep task",
+              tone: "danger",
+            });
+            if (yes) void act("cancel", () => api.work.cancelTask({ taskId: task.id, reason: "Cancelled from the board" }), "Cancelled.");
           }}
         >
           Cancel

@@ -35,6 +35,7 @@ import { WorkItemsPage } from "./pages/WorkItemsPage";
 import { WorkItemDetailPage } from "./pages/WorkItemDetailPage";
 import { IntegrationsPage } from "./pages/integrations/IntegrationsPage";
 import { IntegrationDetailPage } from "./pages/integrations/IntegrationDetailPage";
+import { ConfirmProvider } from "./ui/useConfirm";
 
 function Protected() {
   const { status } = useAuth();
@@ -89,13 +90,15 @@ export function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <StartingBanner />
-        <AuthProvider>
-          <Routes>
-            <Route path="/auth/callback" element={<AuthCallback />} />
-            <Route path="/*" element={<Protected />} />
-          </Routes>
-        </AuthProvider>
+        <ConfirmProvider>
+          <StartingBanner />
+          <AuthProvider>
+            <Routes>
+              <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/*" element={<Protected />} />
+            </Routes>
+          </AuthProvider>
+        </ConfirmProvider>
       </ToastProvider>
     </BrowserRouter>
   );

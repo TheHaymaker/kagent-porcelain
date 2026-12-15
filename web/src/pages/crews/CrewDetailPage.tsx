@@ -22,11 +22,13 @@ import { useToast } from "@/ui/Toast";
 import { CrewPolicy } from "./CrewPolicy";
 import { CrewSessions } from "./CrewSessions";
 import { CrewFlow } from "./CrewFlow";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function CrewDetailPage() {
   const { crewId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const platform = isPlatform(me);
   const detail = useRpc(async (signal) => api.crews.getCrew({ id: crewId }, { signal }), [crewId]);
   const [budgetOpen, setBudgetOpen] = useState(false);
@@ -95,7 +97,14 @@ export function CrewDetailPage() {
               <Button variant="ghost" icon={<Copy size={16} />} onClick={() => setDuplicateOpen(true)}>
                 Duplicate
               </Button>
-              <Button variant="ghost" icon={<Archive size={16} />} busy={busy === "archive"} onClick={() => void act("archive", () => api.crews.archiveCrew({ id: crew.id }), `${crew.name} is archived.`)}>
+              <Button variant="ghost" icon={<Archive size={16} />} busy={busy === "archive"} onClick={async () => {
+                  const yes = await confirm(`Archive ${crew.name}? Workbench stops granting anything through the crew at once, and its spending stops. Members can still read it.`, {
+                    confirmLabel: "Archive crew",
+                    tone: "danger",
+                  });
+                  if (yes) void act("archive", () => api.crews.archiveCrew({ id: crew.id }), `${crew.name} is archived.`);
+                }}
+              >
                 Archive
               </Button>
             </>
@@ -269,6 +278,7 @@ function MemberList({
   onChanged: () => void;
 }) {
   const toast = useToast();
+  const confirm = useConfirm();
   return (
     <div className="card member-card">
       <h3 className="member-head">
@@ -289,6 +299,11 @@ function MemberList({
               <IconButton
                 label={`Remove ${memberName(m)}`}
                 onClick={async () => {
+                  const yes = await confirm(`Remove ${memberName(m)} from the crew? They lose the crew's access at once. You can add them again.`, {
+                    confirmLabel: "Remove",
+                    tone: "danger",
+                  });
+                  if (!yes) return;
                   try {
                     await api.crews.removeCrewMember({ crewId, kind: m.kind, subject: m.subject });
                     toast(`Removed ${memberName(m)}.`, "success");

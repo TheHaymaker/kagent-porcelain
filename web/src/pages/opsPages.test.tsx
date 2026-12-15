@@ -24,6 +24,8 @@ import { SchedulesPage } from "./SchedulesPage";
 import { api } from "@/api/clients";
 import { normaliseConfig, setConfig } from "@/config";
 import { VerifyChain } from "./VerifyChain";
+import { ConfirmProvider } from "@/ui/useConfirm";
+import { answerConfirm, answerReason } from "@/test/confirm";
 
 afterEach(() => {
   setApiTransport(undefined);
@@ -37,11 +39,13 @@ function renderAs(persona: "requester" | "platform", path: string, route: string
   const me = create(GetMeResponseSchema, { person: world.me, roles: world.roles });
   return render(
     <StaticAuthProvider me={me}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path={route} element={page} />
-        </Routes>
-      </MemoryRouter>
+      <ConfirmProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path={route} element={page} />
+          </Routes>
+        </MemoryRouter>
+      </ConfirmProvider>
     </StaticAuthProvider>,
   );
 }
@@ -262,9 +266,9 @@ describe("work item detail", () => {
   });
 
   it("lets a platform engineer replay it", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderAs("platform", "/work-items/wi_teams_lunch", "/work-items/:itemId", <WorkItemDetailPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Replay" }));
+    await answerConfirm("Replay this item?", "Replay");
     await waitFor(() => expect(screen.getAllByText("Replay")).toHaveLength(2));
   });
 });
@@ -313,25 +317,23 @@ describe("work item actions (ADR 0020 section 2)", () => {
   });
 
   it("shows the count, then asks, before a maintainer's bulk action", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    vi.spyOn(window, "prompt").mockReturnValue("Not for this crew");
     renderAs("requester", "/work-items?crew=crew_finance", "/work-items", <WorkItemsPage />);
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select @Workbench can the lunch poll close at 2pm instead of 3pm?" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Overdue reminders skip customers with a credit note" }));
     const bar = screen.getByRole("region", { name: "Bulk actions" });
     expect(within(bar).getByText("2 selected")).toBeInTheDocument();
     fireEvent.click(within(bar).getByRole("button", { name: "Ignore" }));
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("Ignore 2 items in Workbench?")));
+    await answerReason("Ignore these 2 items?", "Not for this crew", "Next");
+    await answerConfirm("Ignore 2 items in Workbench?", "Ignore");
     expect(await screen.findByText("2 items ignored.")).toBeInTheDocument();
   });
 
   it("starts every waiting item from an integration, five at a time", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderAs("requester", "/work-items?integration=int_fin_jira", "/work-items", <WorkItemsPage />);
     expect(await screen.findByRole("link", { name: "Overdue reminders skip customers with a credit note" })).toBeInTheDocument();
     await api.bots.resumeBot({ id: "bot_triage" });
     fireEvent.click(await screen.findByRole("button", { name: "Start all waiting items from this integration" }));
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Start ticket-triager on the 1 waiting item from FIN board\? At most 5 sessions/)));
+    expect(await answerConfirm("Start ticket-triager on the 1 waiting item from FIN board?", "Start")).toContain("At most 5 sessions");
     expect(await screen.findByText("1 item queued to start, 5 at a time.")).toBeInTheDocument();
     const { item } = await api.workItems.getWorkItem({ id: "wi_fin_240" });
     expect(item?.status).toBe("started");

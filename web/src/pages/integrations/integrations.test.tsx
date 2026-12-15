@@ -22,6 +22,8 @@ import { ToastProvider } from "@/ui/Toast";
 import { describeImport, describeParse, summarizeTest } from "@/integrations/logic";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { IntegrationDetailPage, parseLabels } from "./IntegrationDetailPage";
+import { ConfirmProvider } from "@/ui/useConfirm";
+import { answerConfirm } from "@/test/confirm";
 
 afterEach(() => {
   setApiTransport(undefined);
@@ -36,12 +38,14 @@ function renderPage(path: string, persona: "requester" | "platform" = "requester
   return render(
     <StaticAuthProvider me={me}>
       <ToastProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="/integrations" element={<IntegrationsPage />} />
-            <Route path="/integrations/:integrationId" element={<IntegrationDetailPage />} />
-          </Routes>
-        </MemoryRouter>
+        <ConfirmProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path="/integrations" element={<IntegrationsPage />} />
+              <Route path="/integrations/:integrationId" element={<IntegrationDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ConfirmProvider>
       </ToastProvider>
     </StaticAuthProvider>,
   );
@@ -244,7 +248,6 @@ describe("describing an import", () => {
 
 describe("integration detail", () => {
   it("offers a crew maintainer every action", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage("/integrations/int_fin_gitlab");
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
     for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Replace credential", "Forget credential"])
@@ -260,6 +263,7 @@ describe("integration detail", () => {
     expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?source=gitlab");
 
     fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
+    await answerConfirm("Rotate the webhook secret of finance/invoice-reminders?", "Rotate secret");
     expect(await screen.findByText(/\/hooks\/ingest\/gitlab\/int_fin_gitlab\.2/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
@@ -285,17 +289,17 @@ describe("integration detail", () => {
   });
 
   it("imports a GitLab project's open issues once, and says what it left alone", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage("/integrations/int_fin_gitlab");
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("goes to dependency-maintainer"));
+    expect(await answerConfirm(/^Import the open issues of/, "Import issues")).toContain("goes to dependency-maintainer");
     expect(await screen.findByText("Imported 4 open issues as new work items")).toBeInTheDocument();
     expect(screen.getByText(/1 confidential issue was skipped/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?integration=int_fin_gitlab");
 
     // Importing again adds nothing.
     fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
+    await answerConfirm(/^Import the open issues of/, "Import issues");
     expect(await screen.findByText(/Nothing new to import/)).toBeInTheDocument();
   });
 
@@ -359,11 +363,12 @@ describe("default bot (ADR 0020 build step 2)", () => {
   });
 
   it("warns on import when the items will wait for a person", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage("/integrations/int_fin_gitlab");
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
     await api.integrations.updateIntegration({ id: "int_fin_gitlab", updateMask: ["default_bot"], defaultBot: "" });
     fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
+    // The page still shows the bot it loaded with, so it asks first.
+    await answerConfirm(/^Import the open issues of/, "Import issues");
     expect(await screen.findByRole("alert")).toHaveTextContent("These 4 issues will wait on Work items until you choose a default bot or start them by hand.");
     expect(screen.getByRole("link", { name: "See the waiting items" })).toHaveAttribute("href", "/work-items?integration=int_fin_gitlab");
     // The issues the import brought in, not the ones the mock's Triage already handled.

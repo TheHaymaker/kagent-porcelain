@@ -19,11 +19,13 @@ import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
 import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
 import { ReviewPanelSection } from "./ReviewPanelSection";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const { platform } = abilities(me);
   const got = useRpc(async (signal) => api.workItems.getWorkItem({ id: itemId }, { signal }), [itemId], { pollMs: 15000 });
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
@@ -54,7 +56,10 @@ export function WorkItemDetailPage() {
   };
 
   const replay = async () => {
-    if (!window.confirm("Route this item again under the current rules and start its bot, whatever happened to it before?")) return;
+    const yes = await confirm("Replay this item? Workbench routes it again under the current rules and starts its bot, whatever happened to it before.", {
+      confirmLabel: "Replay",
+    });
+    if (!yes) return;
     setBusy(true);
     try {
       await api.workItems.replayWorkItem({ id: w.id });
