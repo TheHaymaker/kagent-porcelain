@@ -67,7 +67,7 @@ export function plainStep(name: string, args?: unknown): PlainStep {
   if (/ask/.test(n)) return { done: "Asked you a question", doing: "asking you a question" };
   if (/(^|_)(test|tests|check|lint|verify|typecheck|build)(_|$)/.test(n)) return { done: "Checked the app", doing: "checking the app" };
   const category = toolCategory(name);
-  if (category === "deployed") return { done: "Put the new version online", doing: "putting the new version online" };
+  if (category === "deployed") return { done: "Put the new version live", doing: "putting the new version live" };
   if (/(^|_)(git|commit|push|merge|pr|pull_request|branch)(_|$)/.test(n)) return { done: "Saved the work", doing: "saving the work" };
   if (category === "read") {
     if (/search|find|grep|query/.test(n)) return { done: "Looked something up", doing: "looking something up" };

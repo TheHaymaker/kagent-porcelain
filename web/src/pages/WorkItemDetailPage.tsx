@@ -213,10 +213,10 @@ export function WorkItemDetailPage() {
           </dl>
           {w.sessionId ? (
             <Link to={`/c/${w.sessionId}`} className="lift">
-              <MessageSquare size={16} aria-hidden /> Open the session it started
+              <MessageSquare size={16} aria-hidden /> Open conversation
             </Link>
           ) : (
-            <p className="muted small">No session started.</p>
+            <p className="muted small">No conversation yet.</p>
           )}
         </section>
       </div>

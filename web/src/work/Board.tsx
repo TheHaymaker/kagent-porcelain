@@ -325,7 +325,7 @@ export function TaskCard({
       <div className="task-foot">
         {task.sessionId && (
           <Link to={`/c/${task.sessionId}`} className="lift small">
-            <MessageSquare size={14} aria-hidden /> Open session
+            <MessageSquare size={14} aria-hidden /> Open conversation
           </Link>
         )}
         <TaskActionBar task={task} goal={goal} actor={actor} onTask={onTask} />
@@ -406,7 +406,7 @@ function TaskActionBar({
           busy={busy === "cancel"}
           aria-label={`Cancel “${task.title}”`}
           onClick={async () => {
-            const yes = await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its session stops." : ""}`, {
+            const yes = await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its conversation stops." : ""}`, {
               confirmLabel: "Cancel task",
               cancelLabel: "Keep task",
               tone: "danger",
@@ -462,7 +462,7 @@ function TaskRow({ task, goal, actor, botId, onTask }: { task: WorkTask; goal: G
       </div>
       <div className="task-row-side">
         {task.sessionId && (
-          <Link to={`/c/${task.sessionId}`} className="small" aria-label={`Open the session for “${task.title}”`}>
+          <Link to={`/c/${task.sessionId}`} className="small" aria-label={`Open conversation for “${task.title}”`}>
             Session
           </Link>
         )}

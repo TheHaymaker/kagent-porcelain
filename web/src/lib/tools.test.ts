@@ -13,7 +13,7 @@ describe("plainStep", () => {
     expect(plainStep("github__create_pull_request", {}).done).toBe("Saved the work");
     expect(plainStep("git_commit", { message: "x" }).done).toBe("Saved the work");
     expect(plainStep("run_tests", {}).done).toBe("Checked the app");
-    expect(plainStep("deploy_app", { name: "lunch-poll" }).done).toBe("Put the new version online");
+    expect(plainStep("deploy_app", { name: "lunch-poll" }).done).toBe("Put the new version live");
     expect(plainStep("search_code", { query: "Button" }).done).toBe("Looked something up");
     expect(plainStep("list_files", {}).done).toBe("Looked something up");
   });

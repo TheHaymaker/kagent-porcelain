@@ -63,7 +63,7 @@ export function GoalHeaderStatus({ goal }: { goal: ChatGoal }) {
       )}
       <ButtonLink to={goal.link} variant="ghost" size="sm" className="goal-open">
         <KanbanSquare size={16} aria-hidden />
-        Open on the Board
+        Open the board
       </ButtonLink>
     </>
   );
@@ -151,7 +151,7 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
         <p className="muted small">
           {goal.progress.total > 0 ? (
             <>
-              {goal.progress.done} of {goal.progress.total} steps done. <Link to={goal.link}>Open on the Board</Link> to see each step.
+              {goal.progress.done} of {goal.progress.total} steps done. <Link to={goal.link}>Open the board</Link> to see each step.
             </>
           ) : (
             "No steps planned yet."

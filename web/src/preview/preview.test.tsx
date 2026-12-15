@@ -112,7 +112,7 @@ describe("PreviewPanel", () => {
     expect(screen.getByRole("link", { name: "Open in a new tab" })).toHaveAttribute("href", new URL(app.environments.find((e) => e.name === EnvironmentName.PREVIEW)!.url).toString());
 
     // Reload asks for a new link: each one opens once.
-    fireEvent.click(screen.getByRole("button", { name: "Reload the preview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reload the test version" }));
     await waitFor(() => expect(screen.getByTitle("Test version of invoice-reminders").getAttribute("src")).not.toBe(first));
 
     const device = screen.getByTitle("Test version of invoice-reminders").closest(".preview-device") as HTMLElement;
@@ -133,7 +133,7 @@ describe("PreviewPanel", () => {
     const world = useMockWorld({ previewOrigin: `${window.location.origin}/preview/{app}` });
     renderWithRouter(<PreviewPanel app={world.apps.get("app_invoice")!} />);
     expect(screen.queryByTitle("Test version of invoice-reminders")).toBeNull();
-    expect(screen.getByText("This preview can't be shown here")).toBeInTheDocument();
+    expect(screen.getByText("This test version can't be shown here")).toBeInTheDocument();
   });
 
   it("says why, and offers a new tab, when the API won't give a link", async () => {
@@ -148,7 +148,7 @@ describe("PreviewPanel", () => {
     });
     const app = create(AppSchema, { id: "app_1", name: "tracker", environments: [{ name: EnvironmentName.PREVIEW, url: "https://wb-preview-tracker-abc.a.run.app/" }] });
     renderWithRouter(<PreviewPanel app={app} />);
-    expect(await screen.findByText("This preview can't be shown here")).toBeInTheDocument();
+    expect(await screen.findByText("This test version can't be shown here")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open it in a new tab" })).toHaveAttribute("href", "https://wb-preview-tracker-abc.a.run.app/");
     expect(screen.queryByTitle("Test version of tracker")).toBeNull();
   });
@@ -161,7 +161,7 @@ describe("PreviewPanel", () => {
     });
     const app = create(AppSchema, { id: "app_1", name: "tracker", environments: [{ name: EnvironmentName.PREVIEW, url: "https://wb-preview-tracker-abc.a.run.app/" }] });
     renderWithRouter(<PreviewPanel app={app} />);
-    expect(await screen.findByText("This preview can't be shown here")).toBeInTheDocument();
+    expect(await screen.findByText("This test version can't be shown here")).toBeInTheDocument();
     expect(document.querySelector("iframe")).toBeNull();
   });
 

@@ -27,7 +27,7 @@ const KINDS: { value: ScopeKind; label: string }[] = [
 
 /**
  * The Board, one per goal, app or crew, chosen in the address (?app=, ?crew=,
- * ?goal=). With one goal chosen it is "This goal's board", under a
+ * ?goal=). With one goal chosen it is headed by the goal's own title, under a
  * Board › goal trail (P2.25).
  */
 export function WorkPage() {
@@ -92,7 +92,8 @@ export function WorkPage() {
     <div className="page page-wide">
       {goal && <Breadcrumbs items={[{ label: "Board", to: "/board" }, { label: goal.title }]} />}
       <PageHeader
-        title={goal ? "This goal's board" : "Board"}
+        eyebrow={goal ? "Goal" : undefined}
+        title={goal ? goal.title : "Board"}
         description={
           mode === "maker"
             ? "Each goal is split into tasks. A task is done when a check passes or you say it works."
@@ -111,7 +112,7 @@ export function WorkPage() {
               </ButtonLink>
             )}
             <Button variant="primary" onClick={() => setCreating(true)}>
-              New goal
+              Add a goal
             </Button>
           </>
         }

@@ -138,7 +138,7 @@ export function AppsPage() {
                   <thead>
                     <tr>
                       <th scope="col">Type</th>
-                      {thumbs && <th scope="col">Preview</th>}
+                      {thumbs && <th scope="col">Test version</th>}
                       <th scope="col">Name and owner</th>
                       <th scope="col">Status</th>
                       <th scope="col">Cost this month</th>
@@ -184,7 +184,7 @@ export function AppsPage() {
         />
       )}
       {previewing && (
-        <Dialog open onClose={() => setPreviewing(undefined)} title={`Preview · ${previewing.name}`} variant="drawer">
+        <Dialog open onClose={() => setPreviewing(undefined)} title={`Test version · ${previewing.name}`} variant="drawer">
           <PreviewPanel app={previewing} />
         </Dialog>
       )}
@@ -358,7 +358,7 @@ function MadeRow({
           ) : (
             <Out href={preview}>Preview</Out>
           ))}
-        {production && <Out href={production}>Production</Out>}
+        {production && <Out href={production}>Live</Out>}
         {repository && (
           <Out href={repository}>
             <GitBranch size={14} aria-hidden /> Repository

@@ -33,7 +33,7 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
   const proxied = environment === "preview" && link.target.kind === "framed";
   const frameUrl = proxied ? link.url : url;
   const name = app?.name || title || appId;
-  const where = environment === "production" ? "Production" : "Preview";
+  const where = environment === "production" ? "Live version" : "Test version";
   // Maker mode leaves the version hash off the card.
   const maker = useWorkspace().mode === "maker";
   const revision = maker ? "" : env?.revision;
@@ -63,11 +63,11 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
           />
         ) : url && proxied ? (
           <p className="a2-preview-empty muted small" role={link.error ? undefined : "status"}>
-            {link.error ? "The preview can't be drawn here. Open it instead." : "Opening the preview…"}
+            {link.error ? "The test version can't be drawn here. Open it instead." : "Opening the test version…"}
           </p>
         ) : (
           <p className="a2-preview-empty muted small">
-            {environment === "production" ? "Not live yet." : "No preview yet. It shows here once the app is deployed."}
+            {environment === "production" ? "Not live yet." : "No test version yet. It shows here once the builder puts one up."}
           </p>
         )}
       </div>
@@ -88,7 +88,7 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
         )}
         {url && (
           <a className="btn btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer">
-            <span>Open {where.toLowerCase()}</span>
+            <span>{environment === "production" ? "Open the live version" : "Open the test version"}</span>
             <ExternalLink size={14} aria-hidden />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>

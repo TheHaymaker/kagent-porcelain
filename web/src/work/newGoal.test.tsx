@@ -110,8 +110,9 @@ describe("New goal on the Board", () => {
     const sent: CreateGoalRequest[] = [];
     useServed((req) => sent.push(req));
     page("/board?crew=c1");
-    fireEvent.click(await screen.findByRole("button", { name: "New goal" }));
-    const dialog = await screen.findByRole("dialog", { name: "New goal" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add a goal" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a goal" });
+    expect(within(dialog).getByRole("link", { name: "Start in chat" })).toHaveAttribute("href", "/");
     const form = within(dialog);
     // The board's crew is prefilled, and crews the person is not in are not offered.
     await waitFor(() => expect(form.getByLabelText("For")).toHaveValue("crew:c1"));
@@ -139,7 +140,7 @@ describe("New goal on the Board", () => {
     expect(sent[0]).toMatchObject({ title: "Fix flaky tests", description: "The login test fails one run in five.", crewId: "c1", appId: "", builderPhases: false, autoStart: false });
     expect(sent[0]!.tasks).toHaveLength(1);
     expect(sent[0]!.tasks[0]).toMatchObject({ assigneeKind: AssigneeKind.BOT, assignee: "fix-bot", verificationKind: VerificationKind.NONE });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "New goal" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add a goal" })).not.toBeInTheDocument());
   });
 
   it("plans with the builder for the person alone, and a bot task needs a crew", async () => {
@@ -147,8 +148,8 @@ describe("New goal on the Board", () => {
     useServed((req) => sent.push(req));
     // Someone else's app: its board is readable, but its goals are not theirs to set.
     page("/board?app=a2");
-    fireEvent.click(await screen.findByRole("button", { name: "New goal" }));
-    const form = within(await screen.findByRole("dialog", { name: "New goal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a goal" }));
+    const form = within(await screen.findByRole("dialog", { name: "Add a goal" }));
     expect(form.getByLabelText("For")).toHaveValue("");
     expect(form.getByRole("radio", { name: /One task for a bot/ })).toHaveAttribute("aria-disabled", "true");
     expect(form.getByRole("radio", { name: /Plan it first/ })).toHaveAttribute("aria-checked", "true");
@@ -164,8 +165,8 @@ describe("New goal on the Board", () => {
       throw new ConnectError("only the crew's members set its goals", Code.PermissionDenied);
     });
     page("/board?crew=c1");
-    fireEvent.click(await screen.findByRole("button", { name: "New goal" }));
-    const form = within(await screen.findByRole("dialog", { name: "New goal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add a goal" }));
+    const form = within(await screen.findByRole("dialog", { name: "Add a goal" }));
     fireEvent.change(form.getByLabelText("Title"), { target: { value: "Fix flaky tests" } });
     fireEvent.click(form.getByRole("radio", { name: /Start empty/ }));
     fireEvent.click(form.getByRole("button", { name: "Create goal" }));
@@ -178,8 +179,8 @@ describe("New goal on the Board", () => {
       throw new ConnectError("invalid: the builder phase template needs work.phaseAgents.planner and builder in the server configuration", Code.InvalidArgument);
     });
     page("/board?crew=c1");
-    fireEvent.click(await screen.findByRole("button", { name: "New goal" }));
-    const dialog = await screen.findByRole("dialog", { name: "New goal" });
+    fireEvent.click(await screen.findByRole("button", { name: "Add a goal" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a goal" });
     const form = within(dialog);
     fireEvent.change(form.getByLabelText("Title"), { target: { value: "A holiday planner" } });
     fireEvent.click(form.getByRole("button", { name: "Create goal" }));

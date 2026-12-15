@@ -101,7 +101,7 @@ describe("ApprovalPanel", () => {
     expect(await screen.findByText(/Waiting on Platform approvers/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Refuse" })).toBeNull();
-    expect(screen.getByText("Production deploy")).toBeInTheDocument();
+    expect(screen.getByText("Going live")).toBeInTheDocument();
   });
 });
 

@@ -65,7 +65,7 @@ export function LessonsPage() {
   return (
     <div className="page lessons-page">
       <PageHeader
-        title="Lessons & conventions"
+        title="Lessons"
         description="Rules your agents and bots learned from corrections, reviews and failed tasks. They follow the ones in use."
         actions={
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
