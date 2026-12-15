@@ -293,7 +293,7 @@ describe("Bot detail", () => {
     // The model beside its spend (P1.21): this one runs on the agent's default.
     await waitFor(() => expect(spend).toHaveTextContent(`Runs on Agent default (${DEFAULT_BOT_MODEL})`));
 
-    const skills = await screen.findByRole("list", { name: "Skills it uses" });
+    const skills = await screen.findByRole("list", { name: "Lessons it works under" });
     await waitFor(() => expect(within(skills).getAllByRole("link")[0]).toHaveTextContent(/uv run pytest/));
     const tools = screen.getByRole("heading", { name: "Tools granted" }).closest("section")!;
     expect(tools).toHaveTextContent("gitlab_create_draft_merge_request");

@@ -185,6 +185,30 @@ function seed(state: LibraryState): void {
     ],
   );
   entry(
+    { id: "lib_mr_descriptions", kind: LibraryEntryKind.SKILL, name: "merge-request-descriptions", description: "How a merge request description is laid out: what changed for a reader, then how, then how it was checked.", scope: LibraryScope.ORGANISATION, author: LEO },
+    day * 9,
+    [
+      {
+        semver: "1.1.0",
+        status: LibraryVersionStatus.PUBLISHED,
+        manifest: { description: "Adds a line on how the change was checked." },
+        files: {
+          "SKILL.md":
+            "---\nname: merge-request-descriptions\ndescription: Use when you open or update a merge request.\n---\n\n# Merge request descriptions\n\n1. Before: what a reader sees today.\n2. After: what they see once it merges.\n3. How: the change in two or three lines.\n4. Checked: the tests or checks that ran.\n",
+        },
+      },
+      {
+        semver: "1.0.0",
+        status: LibraryVersionStatus.PUBLISHED,
+        manifest: { description: "How a merge request description is laid out." },
+        files: {
+          "SKILL.md":
+            "---\nname: merge-request-descriptions\ndescription: Use when you open or update a merge request.\n---\n\n# Merge request descriptions\n\n1. Before: what a reader sees today.\n2. After: what they see once it merges.\n3. How: the change in two or three lines.\n",
+        },
+      },
+    ],
+  );
+  entry(
     { id: "lib_firestore_eu", kind: LibraryEntryKind.SKILL, name: "firestore-in-europe", description: "Drafted from an organisation lesson: personal data stays in Firestore in europe-west2.", scope: LibraryScope.ORGANISATION, author: CONSOLIDATOR, owner: PRIYA, promotedFromLessonId: "les_firestore" },
     day * 3,
     [
@@ -522,6 +546,32 @@ const arr = (v: JsonValue | undefined): JsonValue[] => (Array.isArray(v) ? v : [
 const obj = (v: JsonValue | undefined): JsonObject => (v && typeof v === "object" && !Array.isArray(v) ? (v as JsonObject) : {});
 
 /** A subset of library.ValidateManifest, with the same kind of messages. */
+/** The server's PinnedSkill, in short: a published or deprecated version of a skill the crew may use, with its name and digest filled in. */
+export function resolveSkillPin(world: World, crewId: string, pin: { entry: string; version: string; digest: string }): { entry: string; name: string; version: string; digest: string } {
+  const e = libraryState(world).entries.get(pin.entry);
+  const usable = e && e.kind === LibraryEntryKind.SKILL && (e.scope === LibraryScope.ORGANISATION || (e.scope === LibraryScope.CREW && e.scopeId === crewId));
+  if (!e || !usable) throw new ConnectError(`skill ${pin.entry} not found`, Code.NotFound);
+  const v = e.versions.find((x) => x.semver === pin.version);
+  if (!v) throw new ConnectError(`skill ${e.name} has no version ${pin.version}`, Code.NotFound);
+  if (v.status !== LibraryVersionStatus.PUBLISHED && v.status !== LibraryVersionStatus.DEPRECATED)
+    throw new ConnectError(`skill ${e.name} ${v.semver} is not published`, Code.FailedPrecondition);
+  if (pin.digest && pin.digest !== v.digest) throw new ConnectError(`skill ${e.name} ${v.semver} is not the version that was pinned`, Code.FailedPrecondition);
+  return { entry: e.id, name: e.name, version: v.semver, digest: v.digest };
+}
+
+/** The server's SkillStatuses: whether each pin still resolves, and the newest published version when it is another. */
+export function skillStatuses(world: World, crewId: string, pins: { entry: string; name: string; version: string; digest: string }[]) {
+  return pins.map((p) => {
+    try {
+      const got = resolveSkillPin(world, crewId, p);
+      const latest = libraryState(world).entries.get(p.entry)?.latestPublished?.semver ?? "";
+      return { ...got, newerVersion: latest && latest !== p.version ? latest : "", problem: "" };
+    } catch (err) {
+      return { ...p, newerVersion: "", problem: err instanceof ConnectError ? err.rawMessage : String(err) };
+    }
+  });
+}
+
 export function validateManifest(kind: LibraryEntryKind, name: string, m: JsonObject, files: Record<string, string>): void {
   for (const key of Object.keys(m)) {
     if (!ALLOWED_KEYS[kind].includes(key)) throw invalid(`manifest: json: unknown field "${key}"`);

@@ -96,3 +96,49 @@ func verifyDigest(e store.LibraryEntry, v store.LibraryVersion) error {
 	}
 	return nil
 }
+
+// SkillStatus is where one of a bot's pins stands, for the bot page.
+type SkillStatus struct {
+	store.SkillPin
+	// NewerVersion is the newest published version when it is not the
+	// pinned one.
+	NewerVersion string
+	// Problem is why the pin no longer resolves; empty when it does.
+	Problem string
+}
+
+// SkillStatuses says, for each of a bot's pins, whether it still resolves
+// and whether a newer version is published. Moving to a newer version is
+// a change to the bot, made and audited like any other.
+func (s *Service) SkillStatuses(ctx context.Context, crewID string, pins []store.SkillPin) ([]SkillStatus, error) {
+	ids := make([]string, 0, len(pins))
+	for _, p := range pins {
+		ids = append(ids, p.Entry)
+	}
+	latest, err := s.Store.LatestPublishedVersions(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SkillStatus, 0, len(pins))
+	for _, p := range pins {
+		st := SkillStatus{SkillPin: p}
+		got, _, err := s.PinnedSkill(ctx, crewID, p)
+		switch {
+		case errors.Is(err, ErrNotFound):
+			// Not the crew's to use any more (or gone): say so without
+			// telling anyone what newer versions it has.
+			st.Problem = err.Error()
+			out = append(out, st)
+			continue
+		case err != nil:
+			st.Problem = err.Error()
+		default:
+			st.SkillPin = got
+		}
+		if v, ok := latest[p.Entry]; ok && v.Semver != p.Version {
+			st.NewerVersion = v.Semver
+		}
+		out = append(out, st)
+	}
+	return out, nil
+}
