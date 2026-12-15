@@ -20,9 +20,9 @@ import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { ActivityPanel, StatusIcon } from "./ActivityPanel";
 import { collapseRuns, newestRuns, targetOf } from "@/conversation/toolRuns";
-import { takeFirstMessage } from "./firstMessage";
+import { peekFirstMessage, takeFirstMessage } from "./firstMessage";
 import { QuestionCard } from "./QuestionCard";
-import { agentLabel, lastUserText, ReplyFailed, ReplyWorking, useReplyAnnouncement, type AgentLabel, type ReplyOutcome } from "./Reply";
+import { agentLabel, lastUserText, ReplyFailed, ReplyStopped, ReplyWorking, useReplyAnnouncement, type AgentLabel, type ReplyOutcome } from "./Reply";
 import { ShareDialog } from "./ShareDialog";
 import { forkFromTurn } from "./tryAgain";
 import { HandedOverCard, HandedToCard, useSessionHandoffs } from "./HandoffCard";
@@ -88,13 +88,16 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const lastTop = useRef(0);
   useSyncExternalStore(store.subscribe, store.getVersion);
 
-  // The first message, typed on Home, is sent once the conversation has loaded.
+  // The first message, typed on Home, is sent once the conversation has
+  // loaded. It is kept until then, so a reload before that does not lose it;
+  // a conversation that already has messages got it, and it is dropped.
   const sentFirst = useRef(false);
   useEffect(() => {
     if (convo.loading || sentFirst.current) return;
     sentFirst.current = true;
-    const first = takeFirstMessage(sessionId);
+    const first = peekFirstMessage(sessionId);
     if (first && state.entries.length === 0) void convo.send(first);
+    takeFirstMessage(sessionId);
   }, [convo.loading, convo, sessionId, state.entries.length]);
 
   // Follow the conversation down while the reader is at the bottom — including
@@ -179,9 +182,11 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const who = useMemo(() => agentLabel(convo.agent), [convo.agent]);
   const lastTurn = state.turns[state.turnOrder.at(-1) ?? ""];
   const failed = !busy && !awaiting && (convo.replyFailed || lastTurn === "failed");
+  // Stopped here, in another tab or by the server: said either way, with the request offered again.
+  const canceled = !busy && !awaiting && !failed && !convo.loading && lastTurn === "canceled";
   const outcome: ReplyOutcome = failed
     ? "failed"
-    : stopped
+    : stopped || canceled
       ? "stopped"
       : awaiting?.kind === "ask_user"
         ? "question"
@@ -189,7 +194,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
           ? "approval"
           : "replied";
   const announcement = useReplyAnnouncement(busy, who.name, outcome);
-  const retryText = failed ? lastUserText(state) : undefined;
+  const retryText = failed || canceled ? lastUserText(state) : undefined;
   const workingOn = tools.filter((t) => t.status === "running").at(-1);
 
   const submit = () => {
@@ -356,6 +361,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
               />
             )}
             {failed && <ReplyFailed who={who} detail={convo.replyFailed ? convo.error : undefined} onRetry={retryText ? retry : undefined} />}
+            {canceled && <ReplyStopped who={who} byYou={stopped} onRetry={retryText ? retry : undefined} />}
             {awaiting?.kind === "unknown" && (
               <div className="banner banner-info" role="status">
                 <Clock size={18} aria-hidden />
@@ -371,7 +377,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
         <div className="composer-wrap">
           {convo.error && !convo.replyFailed && (
             <div className="composer-error">
-              <ErrorBanner message={convo.error} onRetry={convo.dismissError} />
+              <ErrorBanner message={convo.error} onRetry={() => void convo.retryError()} />
             </div>
           )}
           {blockedReason && (
