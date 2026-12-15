@@ -151,7 +151,7 @@ export function AccessPage() {
         <h2 id="access-tools">Tools</h2>
         <p className="muted">What your client can call here as you. A read-only token gets the tools marked Read only.</p>
         {info.error && !info.data ? (
-          <ErrorState title="Couldn't load the tools" message={info.error} onRetry={info.reload} />
+          <ErrorState title="The tools didn't load" message={info.error} onRetry={info.reload} />
         ) : !info.data ? (
           <Skeleton shape="rows" count={2} label="Loading tools" />
         ) : (
@@ -196,7 +196,7 @@ export function AccessPage() {
           </Button>
         </div>
         {tokens.error && !tokens.data ? (
-          <ErrorState title="Couldn't load your tokens" message={tokens.error} onRetry={tokens.reload} />
+          <ErrorState title="Your tokens didn't load" message={tokens.error} onRetry={tokens.reload} />
         ) : !tokens.data ? (
           <Skeleton shape="rows" count={2} label="Loading tokens" />
         ) : tokens.data.length === 0 ? (
@@ -254,7 +254,7 @@ export function AccessPage() {
         <h2 id="access-calls">Recent calls</h2>
         <p className="muted">Your last calls to these tools. They are in Activity too.</p>
         {calls.error && !calls.data ? (
-          <ErrorState title="Couldn't load recent calls" message={calls.error} onRetry={calls.reload} />
+          <ErrorState title="Recent calls didn't load" message={calls.error} onRetry={calls.reload} />
         ) : !calls.data ? (
           <Skeleton shape="rows" count={2} label="Loading recent calls" />
         ) : calls.data.length === 0 ? (

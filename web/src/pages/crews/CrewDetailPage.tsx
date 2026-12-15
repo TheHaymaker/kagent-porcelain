@@ -17,7 +17,7 @@ import { Button, IconButton } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
-import { ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { CrewPolicy } from "./CrewPolicy";
 import { CrewSessions } from "./CrewSessions";
@@ -36,8 +36,7 @@ export function CrewDetailPage() {
   const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [busy, setBusy] = useState<string>();
 
-  if (detail.error && !detail.data) return <div className="page"><ErrorBanner message={detail.error} onRetry={detail.reload} /></div>;
-  if (!detail.data?.crew) return <div className="page"><Loading label="Loading crew" /></div>;
+  if (!detail.data?.crew) return <DetailPending crumbs={[{ label: "Crews", to: "/crews" }, { label: "Crew" }]} what="crew" error={detail.error} onRetry={detail.reload} />;
   const crew = detail.data.crew;
   const maintainer = crew.callerRole === CrewRole.MAINTAINER || platform;
   const member = crew.callerRole !== CrewRole.UNSPECIFIED;
@@ -216,7 +215,7 @@ function BudgetSection({ crew, platform, onChange }: { crew: Crew; platform: boo
 function BotSpendList({ crewId }: { crewId: string }) {
   const spend = useRpc(async (signal) => (await api.usage.listBotSpend({ crewId }, { signal })).bots, [crewId], { pollMs: 60000 });
   if (spend.error && !spend.data) return <ErrorBanner message={spend.error} onRetry={spend.reload} />;
-  if (!spend.data) return <Loading label="Loading spend by bot" />;
+  if (!spend.data) return <Skeleton shape="rows" count={3} label="Loading spend by bot" />;
   if (spend.data.length === 0) return <p className="muted small">The crew has no bots yet.</p>;
   return (
     <table className="table" aria-label="Spend by bot this month">
@@ -273,7 +272,7 @@ function MemberList({
       <h3 className="member-head">
         {icon} {title}
       </h3>
-      {members.length === 0 && <p className="muted small">None.</p>}
+      {members.length === 0 && <p className="muted small">{title === "People" ? "No people yet." : "No directory groups yet."}</p>}
       <ul className="list compact">
         {members.map((m) => (
           <li key={`${m.kind}:${m.subject}`} className="list-row static">

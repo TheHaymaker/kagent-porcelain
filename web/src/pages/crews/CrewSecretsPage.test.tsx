@@ -172,7 +172,7 @@ describe("crew secrets", () => {
       }),
     );
     open("/crews/c1/secrets");
-    expect(await screen.findByText("Couldn't load this crew's secrets")).toBeInTheDocument();
+    expect(await screen.findByText("This crew's secrets didn't load")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

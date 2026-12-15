@@ -11,7 +11,7 @@ import { fullTime, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
-import { ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { ItemGoals } from "@/work/ItemGoals";
 import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
@@ -37,8 +37,7 @@ export function WorkItemDetailPage() {
   );
   const [busy, setBusy] = useState(false);
 
-  if (got.error && !got.data) return <div className="page"><ErrorBanner message={got.error} onRetry={got.reload} /></div>;
-  if (!got.data?.item) return <div className="page"><Loading label="Loading work item" /></div>;
+  if (!got.data?.item) return <DetailPending crumbs={[{ label: "Inbox", to: "/inbox" }, { label: "Item" }]} what="item" error={got.error} onRetry={got.reload} />;
   const w = got.data.item;
   const decisions = [...got.data.decisions].sort((a, b) => Number(b.decidedAt?.seconds ?? 0n) - Number(a.decidedAt?.seconds ?? 0n));
   const crewName = crews.data?.find((c) => c.id === w.crewId)?.name ?? w.crewId;

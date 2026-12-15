@@ -14,7 +14,7 @@ import { fullTime, personName, relativeTime } from "@/lib/format";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
-import { ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { DefaultBotField, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
@@ -54,20 +54,8 @@ export function IntegrationDetailPage() {
         <NotSetUp />
       </div>
     );
-  if (loaded.error && !loaded.data)
-    return (
-      <div className="page">
-        {back}
-        <ErrorBanner message={loaded.error} onRetry={loaded.reload} />
-      </div>
-    );
   const i = loaded.data?.integration;
-  if (!i)
-    return (
-      <div className="page">
-        <Loading label="Loading integration" />
-      </div>
-    );
+  if (!i) return <DetailPending crumbs={[{ label: "Integrations", to: "/integrations" }, { label: "Integration" }]} what="integration" error={loaded.error} onRetry={loaded.reload} />;
 
   const source = sourceName(i.kind);
   const off = i.status === IntegrationStatus.DISABLED;

@@ -135,7 +135,7 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
       )}
       {!board && error && (
         <p className="muted small">
-          Couldn't load the board. {error}{" "}
+          The board didn't load. {error}{" "}
           <Button variant="ghost" size="sm" onClick={reconnect}>
             Try again
           </Button>
