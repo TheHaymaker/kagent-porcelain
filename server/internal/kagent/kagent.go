@@ -23,8 +23,9 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
 )
 
-// ErrTaskNotFound is returned by Task when kagent has no such task (or the
-// caller may not see it): a decision for it can never be delivered.
+// ErrTaskNotFound is returned by Task when kagent has no such task. kagent
+// gives the same answer when the caller may not see the task, so it can also
+// mean a sign-in or permission fault rather than a task that is gone.
 var ErrTaskNotFound = errors.New("task not found")
 
 // Minter issues delegation tokens. identity.Authenticator implements it.
