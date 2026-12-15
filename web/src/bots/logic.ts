@@ -8,10 +8,18 @@ import type { CrewToolGrant } from "@/gen/workbench/v1/crews_pb";
 
 export type Autonomy = "suggest" | "draft" | "ready";
 export const AUTONOMY_LEVELS: Autonomy[] = ["suggest", "draft", "ready"];
+/** Each level's name, as the dial and every screen show it. */
+export const AUTONOMY_TITLE: Record<Autonomy, string> = { suggest: "Suggest", draft: "Draft", ready: "Ready" };
+/** What each level lets a bot do, said the same way everywhere (T3-15). */
+export const AUTONOMY_WHAT: Record<Autonomy, string> = {
+  suggest: "Comments only",
+  draft: "Opens draft merge requests on its own branch",
+  ready: "Also marks its merge request ready for review when checks pass",
+};
 export const AUTONOMY_LABEL: Record<Autonomy, string> = {
-  suggest: "Suggest: comments only",
-  draft: "Draft: its own branch and draft merge requests",
-  ready: "Ready: also marks its merge request ready once checks pass",
+  suggest: `Suggest: ${AUTONOMY_WHAT.suggest.toLowerCase()}`,
+  draft: `Draft: ${AUTONOMY_WHAT.draft.toLowerCase()}`,
+  ready: `Ready: ${AUTONOMY_WHAT.ready.toLowerCase()}`,
 };
 /** A crew that has set no ceiling may go up to draft. */
 export const DEFAULT_CEILING: Autonomy = "draft";
@@ -124,11 +132,7 @@ export function agentInCrew(templateAgent: string, namespace: string): string {
 }
 
 /** The dial's three tiles (ADR 0021): what each level lets a bot do. */
-export const DIAL: { id: Autonomy; title: string; description: string }[] = [
-  { id: "suggest", title: "Suggest", description: "Comments on the issue only" },
-  { id: "draft", title: "Draft", description: "Pushes to its own branch and opens a draft MR" },
-  { id: "ready", title: "Ready", description: "Marks its MR ready for review once checks pass" },
-];
+export const DIAL: { id: Autonomy; title: string; description: string }[] = AUTONOMY_LEVELS.map((id) => ({ id, title: AUTONOMY_TITLE[id], description: AUTONOMY_WHAT[id] }));
 
 /** The Agent's name without its namespace. */
 function agentName(agent: string): string {

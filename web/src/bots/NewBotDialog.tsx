@@ -1,3 +1,4 @@
+import { BOTS_NEVER } from "@/lib/words";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { create } from "@bufbuild/protobuf";
@@ -191,7 +192,7 @@ export function NewBotDialog({ open, onClose, crews, crewId: initialCrewId }: { 
             <>
               <Field
                 label="How far it goes on its own"
-                hint={`The crew allows up to ${ceilingName}. No level merges, approves or deploys; a crew maintainer raises the ceiling.`}
+                hint={`The crew allows up to ${ceilingName}. ${BOTS_NEVER} A crew maintainer can raise the most a bot may do.`}
               >
                 {(id, hintId) => (
                   <Select id={id} value={autonomy} onChange={(e) => changeAutonomy(e.target.value)} aria-describedby={hintId}>

@@ -468,9 +468,9 @@ function GrantsDialog({ crewId, grants, open, onClose, onSaved }: { crewId: stri
         </>
       }
     >
-      <p className="muted small">Granting tools widens what the crew's bots can do. Calls still go through the approval policy and the crew's ceiling.</p>
+      <p className="muted small">Granting tools widens what the crew's bots can do. Calls still go through the approval policy and the crew's approval rules.</p>
       {error && <ErrorBanner message={error} />}
-      <Field label="One per line: server/tool" hint="server/* grants every tool the server exposes.">
+      <Field label="Tools" hint="One per line: connector/tool. Use connector/* for all its tools.">
         {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={6} className="mono" value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
     </Dialog>

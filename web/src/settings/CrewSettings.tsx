@@ -63,7 +63,7 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
     try {
       const res = await api.settings.setCrewAutonomyCeiling({ crewId: s.crewId, maxAutonomy: level });
       if (res.settings) setS(res.settings);
-      toast("Autonomy ceiling saved.", "success");
+      toast("Saved the most a bot may do.", "success");
     } catch (err) {
       toast(friendlyError(err), "danger");
       reload();
@@ -108,9 +108,9 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
   return (
     <>
       <h3>How far bots may go on their own</h3>
-      <p className="muted">The highest autonomy any of the crew's bots may be set to.{readOnly && " Only a crew maintainer changes it."}</p>
+      <p className="muted">The furthest any of the crew's bots may be set to go.{readOnly && " Only a crew maintainer changes it."}</p>
       <RadioTiles
-        label="Autonomy ceiling"
+        label="Most a bot may do"
         value={s.maxAutonomy}
         readOnly={readOnly}
         onChange={pickCeiling}
@@ -216,7 +216,7 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
 
       <ConfirmDialog
         open={!!lowering}
-        title="Lower the autonomy ceiling?"
+        title="Lower the most a bot may do?"
         confirmLabel="Lower it"
         tone="danger"
         onConfirm={() => (lowering ? setCeiling(lowering) : undefined)}

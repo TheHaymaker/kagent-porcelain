@@ -1,3 +1,4 @@
+import { BOTS_NEVER } from "@/lib/words";
 import { useState } from "react";
 import { Button } from "@/ui/Button";
 import { key, rank, type ServerOptions } from "./logic";
@@ -56,7 +57,7 @@ export function ToolPicker({
           {s.whole && onAddTool && <AddTool server={s.server} onAdd={(tool) => onAddTool(s.server, tool)} />}
         </div>
       ))}
-      <p className="small muted">No bot may merge, approve, deploy, change access or delete, whatever its crew was granted.</p>
+      <p className="small muted">{BOTS_NEVER}</p>
     </fieldset>
   );
 }

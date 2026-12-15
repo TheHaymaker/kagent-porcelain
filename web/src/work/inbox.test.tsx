@@ -299,7 +299,7 @@ describe("Bot detail", () => {
     await waitFor(() => expect(within(skills).getAllByRole("link")[0]).toHaveTextContent(/uv run pytest/));
     const tools = screen.getByRole("heading", { name: "Tools granted" }).closest("section")!;
     expect(tools).toHaveTextContent("gitlab_create_draft_merge_request");
-    expect(tools).toHaveTextContent("No merge, approve or deploy tools");
+    expect(tools).toHaveTextContent("Bots can never merge, approve, deploy, change access or delete.");
   });
 
   it("says Triage hands each item to one bot", async () => {
@@ -317,7 +317,7 @@ describe("Bot detail", () => {
     await waitFor(() => expect(ready).toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(ready);
     expect(ready).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText("Merging, approving and production deploys are never on this dial. People do those.")).toBeInTheDocument();
+    expect(screen.getAllByText("Bots can never merge, approve, deploy, change access or delete. People do those.")[0]).toBeInTheDocument();
 
     const updated = vi.spyOn(api.bots, "updateBot");
     fireEvent.click(within(dial).getByRole("radio", { name: /Suggest/ }));

@@ -407,3 +407,14 @@ export function checkCounts(task: WorkTask): { passed: number; total: number } {
   const checks = task.verification?.checks ?? [];
   return { passed: checks.filter((c) => c.passed).length, total: checks.length };
 }
+
+const ROLE_LABEL: Record<string, string> = { planner: "Planner", builder: "Builder", tester: "Tester", reviewer: "Reviewer", verifier: "Verifier" };
+
+/** A task's role chip: the agent role it belongs to, or its stage ("phase-2" reads as "Stage 2"). */
+export function phaseLabel(phase: string): string {
+  const p = phase.trim();
+  const role = ROLE_LABEL[p.toLowerCase()];
+  if (role) return role;
+  const n = p.match(/^phase[\s_-]*(\d+)$/i);
+  return n ? `Stage ${n[1]}` : p;
+}

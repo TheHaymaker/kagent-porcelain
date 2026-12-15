@@ -88,9 +88,9 @@ describe("CrewDetailPage", () => {
     useMockWorld();
     renderMockPage(<CrewDetailPage />, "/crews/crew_data", "/crews/:crewId");
     expect(await screen.findByRole("heading", { name: "Data Platform" })).toBeInTheDocument();
-    await screen.findByRole("heading", { name: "Policy ceiling" });
+    await screen.findByRole("heading", { name: "Approval rules" });
     expect(screen.queryByRole("button", { name: "Add member" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit ceiling" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit approval rules" })).toBeNull();
     await expect(api.crews.addCrewMember({ crewId: "crew_data", member: { kind: CrewMemberKind.PERSON, subject: "x", role: CrewRole.MEMBER } })).rejects.toThrow(/maintainers/);
   });
 

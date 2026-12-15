@@ -14,7 +14,7 @@ import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { BotLibraryCard } from "@/library/BotLibrary";
-import { DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
+import { AUTONOMY_TITLE, DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
 import { ToolPicker } from "@/bots/ToolPicker";
 import { MakeDefaultBot } from "@/bots/MakeDefaultBot";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
@@ -43,7 +43,7 @@ import { describeCron } from "./SchedulesPage";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
-import { NONE } from "@/lib/words";
+import { BOTS_NEVER, NONE } from "@/lib/words";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
@@ -114,7 +114,7 @@ export function BotDetailPage() {
       <header className="page-header">
         <div>
           <h1>{spec?.displayName || b.name}</h1>
-          <p className="page-desc">{spec?.goal || "No goal set."}</p>
+          <p className="page-desc">{spec?.goal || "No job set."}</p>
           <p className="small muted">
             <code>{b.name}</code> · owned by {personName(b.owner)}
           </p>
@@ -312,7 +312,7 @@ export function BotDetailPage() {
             ) : (
               <p className="small">No tools granted.</p>
             )}
-            <p className="small muted">No merge, approve or deploy tools</p>
+            <p className="small muted">{BOTS_NEVER}</p>
           </section>
         </aside>
       </div>
@@ -379,7 +379,7 @@ export function BotDetailPage() {
                   <th scope="col">Started</th>
                   <th scope="col">Woken by</th>
                   <th scope="col">What happened</th>
-                  <th scope="col">Outcome</th>
+                  <th scope="col">Result</th>
                   <th scope="col" className="num">
                     Cost
                   </th>
@@ -413,7 +413,7 @@ export function BotDetailPage() {
   );
 }
 
-const LEVEL_TITLE: Record<Autonomy, string> = { suggest: "Suggest", draft: "Draft", ready: "Ready" };
+const LEVEL_TITLE = AUTONOMY_TITLE;
 
 /**
  * "How far it goes on its own": the dial as three tiles, within the crew's
@@ -499,7 +499,7 @@ function AutonomyCard({
           id: d.id,
           title: d.title,
           description: d.description,
-          disabledReason: rank(d.id) > rank(ceiling) ? "Above the crew's ceiling: a crew maintainer raises it" : undefined,
+          disabledReason: rank(d.id) > rank(ceiling) ? "Above the most this crew lets a bot do. A crew maintainer can raise it." : undefined,
         }))}
       />
       {change && (
@@ -545,7 +545,7 @@ function AutonomyCard({
           </div>
         </div>
       )}
-      <p className="muted small">Merging, approving and production deploys are never on this dial. People do those.</p>
+      <p className="muted small">{BOTS_NEVER}</p>
       {!canChange && <p className="muted small">Only the bot's owner or a platform engineer can move it.</p>}
     </section>
   );
@@ -802,7 +802,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
     >
       {error && <ErrorBanner message={error} />}
       <Field label="Name people see">{(id) => <TextInput id={id} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />}</Field>
-      <Field label="Goal">{(id) => <TextArea id={id} rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} />}</Field>
+      <Field label="Job" hint="The one job this bot does, in a sentence or two.">{(id) => <TextArea id={id} rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} />}</Field>
       <div className="form-row">
         <ModelField value={model} onChange={setModel} models={models.data} error={models.error} loading={models.loading} />
         <Field label="Remembers">
@@ -827,7 +827,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
           }}
         />
       ) : (
-        <Field label="Tools" hint="One MCP server per line: server: tool_a, tool_b. Merge, approve, deploy, access and delete tools are refused.">
+        <Field label="Tools" hint={`One connector per line: connector: tool_a, tool_b. ${BOTS_NEVER}`}>
           {(id, hintId) => (
             <TextArea id={id} rows={4} value={grantsText} onChange={(e) => setGrantsText(e.target.value)} aria-describedby={hintId} className="mono" spellCheck={false} />
           )}

@@ -29,19 +29,19 @@ export function CrewPolicy({ crewId, canEdit }: { crewId: string; canEdit: boole
   return (
     <section aria-labelledby="ceiling-title" className="section">
       <div className="section-head">
-        <h2 id="ceiling-title">Policy ceiling</h2>
+        <h2 id="ceiling-title">Approval rules</h2>
         {canEdit && c && (
           <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
-            Edit ceiling
+            Edit approval rules
           </Button>
         )}
       </div>
       <div className="banner banner-info">
         <ShieldCheck size={18} aria-hidden />
         <span>
-          A ceiling can only make the organisation's approval policy <strong>stricter</strong> for this crew's bots: block tools, make more calls ask
-          first, or narrow who may approve. It can never let anyone approve something the organisation's policy wouldn't, and Workbench refuses a
-          ceiling that tries.
+          These rules can only make the organisation's approval policy <strong>stricter</strong> for this crew's bots: block tools, make more calls ask
+          first, or narrow who may approve. It can never let anyone approve something the organisation's policy wouldn't, and Workbench refuses
+          rules that try.
         </span>
       </div>
       {ceiling.error && <ErrorBanner message={ceiling.error} onRetry={ceiling.reload} />}
@@ -49,7 +49,7 @@ export function CrewPolicy({ crewId, canEdit }: { crewId: string; canEdit: boole
       {c && (
         <div className="card ceiling">
           {empty ? (
-            <p className="muted">No ceiling: the crew's bots follow the organisation's policy as it is.</p>
+            <p className="muted">No extra rules: the crew's bots follow the organisation's policy as it is.</p>
           ) : (
             <dl className="ceiling-list">
               {c.askEveryCall && (
@@ -193,7 +193,7 @@ export function CeilingDialog({
             })),
         },
       });
-      toast("Policy ceiling saved.", "success");
+      toast("Approval rules saved.", "success");
       onSaved(response.ceiling!);
     } catch (err) {
       setError(friendlyError(err));
@@ -208,7 +208,7 @@ export function CeilingDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Edit policy ceiling"
+      title="Edit approval rules"
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
