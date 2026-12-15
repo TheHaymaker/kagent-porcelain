@@ -21,6 +21,7 @@ import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
 import { DetailPending, ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { CrewBudgetDialog } from "@/usage/CrewBudget";
 import { AddIntegrationDialog } from "../integrations/AddIntegrationDialog";
 import { CrewContents } from "./CrewContents";
 import { CrewPolicy } from "./CrewPolicy";
@@ -37,7 +38,6 @@ export function CrewDetailPage() {
   const confirm = useConfirm();
   const platform = isPlatform(me);
   const detail = useRpc(async (signal) => api.crews.getCrew({ id: crewId }, { signal }), [crewId]);
-  const [budgetOpen, setBudgetOpen] = useState(false);
   const [grantsOpen, setGrantsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
@@ -141,7 +141,7 @@ export function CrewDetailPage() {
         onAddIntegration={() => setAddIntegrationOpen(true)}
       />
 
-      <BudgetSection crew={crew} platform={platform} onChange={() => setBudgetOpen(true)} />
+      <BudgetSection crew={crew} onChanged={detail.reload} />
 
       <section aria-labelledby="members-title" className="section">
         <div className="section-head">
@@ -206,7 +206,6 @@ export function CrewDetailPage() {
         </details>
       </section>
 
-      <BudgetDialog crew={crew} open={budgetOpen} onClose={() => setBudgetOpen(false)} onSaved={detail.reload} />
       <GrantsDialog crewId={crew.id} grants={detail.data.grants} open={grantsOpen} onClose={() => setGrantsOpen(false)} onSaved={detail.reload} />
       <AddMemberDialog crewId={crew.id} open={addOpen} onClose={() => setAddOpen(false)} onSaved={detail.reload} />
       {newBotOpen && (
@@ -231,15 +230,22 @@ export function CrewDetailPage() {
   );
 }
 
-function BudgetSection({ crew, platform, onChange }: { crew: Crew; platform: boolean; onChange: () => void }) {
+/**
+ * The crew's budget. Change budget opens the same dialog as the Usage page
+ * (T5-32), for whoever the server says may change it.
+ */
+function BudgetSection({ crew, onChanged }: { crew: Crew; onChanged: () => void }) {
   const budget = Number(crew.monthlyBudgetCents);
   const spent = Number(crew.spentCentsMtd);
+  const editor = useRpc(async (signal) => (await api.usage.getCrewBudget({ crewId: crew.id }, { signal })).budget, [crew.id], { enabled: !crew.archived });
+  const [changing, setChanging] = useState(false);
+  const canChange = !crew.archived && !!editor.data?.canChange;
   return (
     <section aria-labelledby="budget-title" className="section">
       <div className="section-head">
         <h2 id="budget-title">Budget</h2>
-        {platform && !crew.archived && (
-          <Button size="sm" variant="ghost" onClick={onChange}>
+        {canChange && (
+          <Button size="sm" variant="ghost" onClick={() => setChanging(true)}>
             Change budget
           </Button>
         )}
@@ -264,6 +270,18 @@ function BudgetSection({ crew, platform, onChange }: { crew: Crew; platform: boo
         )}
       </div>
       <BotSpendList crewId={crew.id} />
+      {canChange && editor.data && (
+        <CrewBudgetDialog
+          budget={editor.data}
+          mode="change"
+          open={changing}
+          onClose={() => setChanging(false)}
+          onChanged={(next) => {
+            editor.setData(next);
+            onChanged();
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -405,49 +423,6 @@ function GrantsSection({ grants, platform, onChange }: { grants: CrewToolGrant[]
         </ul>
       )}
     </section>
-  );
-}
-
-function BudgetDialog({ crew, open, onClose, onSaved }: { crew: Crew; open: boolean; onClose: () => void; onSaved: () => void }) {
-  const [value, setValue] = useState(() => (Number(crew.monthlyBudgetCents) / 100).toString());
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const save = async () => {
-    const dollars = Number(value);
-    if (!Number.isFinite(dollars) || dollars < 0) return setError("Enter an amount, or 0 for no crew budget.");
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api.crews.setCrewBudget({ crewId: crew.id, monthlyCents: BigInt(Math.round(dollars * 100)) });
-      onClose();
-      onSaved();
-    } catch (err) {
-      setError(friendlyError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="Crew budget"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" busy={busy} onClick={() => void save()}>
-            Save budget
-          </Button>
-        </>
-      }
-    >
-      {error && <ErrorBanner message={error} />}
-      <Field label="Monthly budget (USD)" hint={`Spent so far this month: ${money(crew.spentCentsMtd)}. 0 means no crew budget.`}>
-        {(id, hintId) => <TextInput id={id} aria-describedby={hintId} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />}
-      </Field>
-    </Dialog>
   );
 }
 

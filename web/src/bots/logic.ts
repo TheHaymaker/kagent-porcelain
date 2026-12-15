@@ -141,6 +141,7 @@ function agentName(agent: string): string {
  * "Instructions". Keyed by template name, which is also its Agent's name.
  */
 export const TEMPLATE_SUMMARY: Record<string, string> = {
+  "agent-builder": "Helps people in the crew make a bot of their own, and checks it fits the crew before they import it.",
   analyst: "Answers questions about company data with read-only queries, as tables and charts.",
   "approval-reviewer": "Takes a first look at the crew's approval requests and passes the risky ones to a person.",
   "ci-watcher": "Explains a failed pipeline to the people who own the change, and suggests a fix.",

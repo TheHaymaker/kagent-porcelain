@@ -11,12 +11,12 @@ export function parseDollars(text: string): bigint | undefined {
 
 /** How a usage row's surface reads on the screen. */
 export const SURFACE_LABEL: Record<string, string> = {
-  web: "web",
-  chat: "chat",
-  mcp: "/mcp",
-  wb: "wb",
-  bot: "bot",
-  webhook: "webhook",
+  web: "Web app",
+  chat: "Chat",
+  mcp: "Editor",
+  wb: "Command line",
+  bot: "Bot",
+  webhook: "Webhook",
 };
 
 export function surfaceLabel(surface: string): string {

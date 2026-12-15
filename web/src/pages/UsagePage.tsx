@@ -38,7 +38,7 @@ export function UsagePage() {
     <div className="page">
       <PageHeader
         title="Usage & budgets"
-        description="All model calls go through the model gateway. Bots stop at their crew's budget or their own cap, and say why."
+        description="What your work has cost and the limits that apply. A bot stops when it reaches a limit and says so."
       />
       {crewId && <CrewBudgetSection crewId={crewId} />}
       <section className="section" aria-labelledby="limits-title">
