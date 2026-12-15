@@ -193,7 +193,7 @@ func TestDirectOneItem(t *testing.T) {
 		t.Fatalf("no bot: %v", err)
 	}
 	if _, err := f.c.Direct(ctx, f.member, one.ID, Action{Kind: DirectStart, Bot: "fixer"}); !errors.Is(err, ErrInvalid) ||
-		!strings.Contains(err.Error(), "activate it first") {
+		!strings.Contains(err.Error(), "turn it on first") {
 		t.Fatalf("draft bot: %v", err)
 	}
 	if _, err := f.c.Direct(ctx, f.member, one.ID, Action{Kind: DirectStart, Bot: "elsewhere"}); !errors.Is(err, ErrInvalid) {
@@ -272,7 +272,7 @@ func TestDirectUsesTheDefaultBot(t *testing.T) {
 	if it.Status != store.WorkUnrouted {
 		t.Fatalf("draft default routed %+v", it)
 	}
-	if _, err := f.c.Direct(ctx, f.member, it.ID, Action{Kind: DirectStart}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "activate it first") {
+	if _, err := f.c.Direct(ctx, f.member, it.ID, Action{Kind: DirectStart}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "turn it on first") {
 		t.Fatalf("start with a draft default: %v", err)
 	}
 	b, _ := f.s.FindBot(ctx, f.crew, "fixer")

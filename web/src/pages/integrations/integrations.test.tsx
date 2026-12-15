@@ -343,7 +343,7 @@ describe("default bot (ADR 0020 build step 2)", () => {
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const dialog = screen.getByRole("dialog", { name: "Edit finance/invoice-reminders", hidden: true });
-    const paused = await within(dialog).findByRole("option", { name: "Ticket triager (paused: activate it first)", hidden: true });
+    const paused = await within(dialog).findByRole("option", { name: "Ticket triager (paused: turn it on first)", hidden: true });
     expect(paused).toBeDisabled();
     expect(within(dialog).getByRole("option", { name: "Dependency maintainer (active)", hidden: true })).not.toBeDisabled();
     // Ava owns ticket-triager, so she may activate it from here.
@@ -358,7 +358,7 @@ describe("default bot (ADR 0020 build step 2)", () => {
     renderPage("/integrations/int_fin_gitlab");
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
     await expect(api.integrations.updateIntegration({ id: "int_fin_gitlab", updateMask: ["default_bot"], defaultBot: "ticket-triager" })).rejects.toThrow(
-      /activate it first/,
+      /turn it on first/,
     );
   });
 

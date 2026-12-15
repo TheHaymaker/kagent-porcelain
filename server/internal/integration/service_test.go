@@ -460,7 +460,7 @@ func TestDefaultBotMustBeActive(t *testing.T) {
 	}
 	url := "https://gitlab.example.com/platform/api"
 	_, _, err := f.svc.Create(ctx, maint, NewIntegration{Kind: KindGitLab, URL: url, CrewID: f.crew, DefaultBot: "drafty"})
-	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "the bot drafty is draft: activate it first") {
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "the bot drafty is draft: turn it on first") {
 		t.Fatalf("draft default bot: %v", err)
 	}
 	v, _, err := f.svc.Create(ctx, maint, NewIntegration{Kind: KindGitLab, URL: url, CrewID: f.crew, DefaultBot: "triage"})
@@ -468,7 +468,7 @@ func TestDefaultBotMustBeActive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := f.svc.Update(ctx, maint, v.ID, []string{"default_bot"}, Update{DefaultBot: "napping"}); !errors.Is(err, ErrInvalid) ||
-		!strings.Contains(err.Error(), "the bot napping is paused: activate it first") {
+		!strings.Contains(err.Error(), "the bot napping is paused: turn it on first") {
 		t.Fatalf("paused default bot: %v", err)
 	}
 	// A default bot paused after it was chosen does not block other edits;

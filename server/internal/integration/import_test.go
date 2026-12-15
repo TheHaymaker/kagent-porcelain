@@ -288,7 +288,7 @@ func TestImportWarnsWhenItemsWillWait(t *testing.T) {
 	}
 	gl.addIssues(1)
 	r, _, err = f.svc.ImportOpenIssues(ctx, maint, v.ID)
-	want := "This issue will wait on Work items: the default bot triage is paused. Activate it, then start the waiting items, or start them by hand."
+	want := "This issue will wait on Work items: the default bot triage is paused. Turn it on, then start the waiting items, or start them by hand."
 	if err != nil || r.Warning != want {
 		t.Fatalf("paused default bot: %q %v", r.Warning, err)
 	}
