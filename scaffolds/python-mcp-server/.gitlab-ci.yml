@@ -4,17 +4,25 @@
 # crew's namespace, a test copy first and the real one only after an approval.
 # CI never holds deploy rights.
 #
-# Required group-level CI/CD variables (set once on the workbench-apps group):
-#   GCP_PROJECT_ID   project holding Artifact Registry and Cloud Build
-#   GCP_REGION       e.g. europe-west1
-#   AR_REPOSITORY    Docker repository for protected refs, e.g. workbench-apps
-#   AR_MR_REPOSITORY Docker repository for merge requests and other unprotected
-#                    refs, with a short cleanup policy, e.g. workbench-apps-mr
-#   CLOUDBUILD_MR_SERVICE_ACCOUNT (optional) the service account that
-#                    unprotected refs' Cloud Builds run as (IAM.md)
+# CI/CD variables, set on the workbench-apps group by `up.sh connector-ci`
+# (deploy/gitlab/connector_ci.py). Each CONNECTOR_* name is read first, then
+# the plain name, so connectors and apps can share a group: the app
+# scaffolds read the plain names, with their own values.
+#   CONNECTOR_GCP_PROJECT_ID   project holding Artifact Registry and Cloud Build
+#   CONNECTOR_GCP_REGION       e.g. us-central1
+#   CONNECTOR_AR_REPOSITORY    Docker repository for reviewed builds (protected
+#                              refs), e.g. connectors
+#   CONNECTOR_AR_MR_REPOSITORY Docker repository for merge requests and other
+#                              unprotected refs, with a short cleanup policy,
+#                              e.g. connectors-mr
+#   CONNECTOR_CLOUDBUILD_SERVICE_ACCOUNT, CONNECTOR_CLOUDBUILD_MR_SERVICE_ACCOUNT
+#                              (optional) the service accounts each kind of
+#                              build runs as (IAM.md)
+#   CONNECTOR_BUILD_BUCKET, CONNECTOR_MR_BUILD_BUCKET
+#                              (optional) each kind of build's source and log
+#                              bucket, so one kind can't touch the other's
 # and the group's Google Cloud IAM integration (Workload Identity Federation),
-# so `identity: google_cloud` gives jobs short-lived credentials for the CI
-# service account described in IAM.md. No JSON keys.
+# so `identity: google_cloud` gives jobs short-lived credentials. No JSON keys.
 
 stages: [test, build]
 
@@ -56,17 +64,32 @@ build-image:
     # can't change that: IAM.md grants unprotected refs' identity no access
     # to AR_REPOSITORY.
     - |
+      for v in GCP_PROJECT_ID GCP_REGION AR_REPOSITORY AR_MR_REPOSITORY \
+        CLOUDBUILD_SERVICE_ACCOUNT CLOUDBUILD_MR_SERVICE_ACCOUNT BUILD_BUCKET MR_BUILD_BUCKET; do
+        eval "c=\${CONNECTOR_$v:-}"
+        if [ -n "$c" ]; then export "$v=$c"; fi
+      done
+      if [ -z "${GCP_PROJECT_ID:-}" ] || [ -z "${GCP_REGION:-}" ] || [ -z "${AR_REPOSITORY:-}" ]; then
+        echo "ERROR: CONNECTOR_GCP_PROJECT_ID, CONNECTOR_GCP_REGION and CONNECTOR_AR_REPOSITORY are not set (up.sh connector-ci)"
+        exit 1
+      fi
       BUILD_ARGS=""
+      SA="" BUCKET=""
       if [ "$CI_COMMIT_REF_PROTECTED" = "true" ] && [ "$CI_PIPELINE_SOURCE" != "merge_request_event" ]; then
         REPO="$AR_REPOSITORY"
+        SA="${CLOUDBUILD_SERVICE_ACCOUNT:-}" BUCKET="${BUILD_BUCKET:-}"
       elif [ -n "${AR_MR_REPOSITORY:-}" ]; then
         REPO="$AR_MR_REPOSITORY"
-        if [ -n "${CLOUDBUILD_MR_SERVICE_ACCOUNT:-}" ]; then
-          BUILD_ARGS="--service-account=projects/$GCP_PROJECT_ID/serviceAccounts/$CLOUDBUILD_MR_SERVICE_ACCOUNT"
-        fi
+        SA="${CLOUDBUILD_MR_SERVICE_ACCOUNT:-}" BUCKET="${MR_BUILD_BUCKET:-}"
       else
         echo "WARNING: AR_MR_REPOSITORY is not set, so this unreviewed build pushes to $AR_REPOSITORY (IAM.md)"
         REPO="$AR_REPOSITORY"
+      fi
+      if [ -n "$SA" ]; then
+        BUILD_ARGS="--service-account=projects/$GCP_PROJECT_ID/serviceAccounts/$SA"
+      fi
+      if [ -n "$BUCKET" ]; then
+        BUILD_ARGS="$BUILD_ARGS --gcs-source-staging-dir=gs://$BUCKET/source --gcs-log-dir=gs://$BUCKET/logs"
       fi
       IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${REPO}/${CI_PROJECT_NAME}"
     # Cloud Build builds the Dockerfile remotely and pushes to Artifact

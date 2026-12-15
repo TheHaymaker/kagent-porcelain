@@ -37,6 +37,10 @@
 #                    python-fastapi-cloudrun scaffold) with a backlog of
 #                    about twenty issues, for trying GitLab integration and
 #                    ingestion; GITLAB_SAMPLE_NAME=workbench-sample (needs gitlab-setup)
+#   up.sh connector-ci  connector projects' CI pushes: Workload Identity pool for
+#                    <GITLAB_GROUP>/apps, build accounts and buckets, the GitLab
+#                    Google Cloud IAM integration and CONNECTOR_* variables
+#                    (needs workbench and gitlab-setup; then gitlab-republish)
 #   up.sh tools      builds repo, buckets, service accounts and the builder's
 #                    tool servers, browser-mcp for the Verifier, and jira-mcp
 #                    with JIRA_BASE_URL/JIRA_USER/JIRA_TOKEN/JIRA_ALLOWED_PROJECTS
@@ -2769,6 +2773,118 @@ phase_gitlab_sample() {
     --name "${GITLAB_SAMPLE_NAME:-workbench-sample}"
 }
 
+# phase_connector_ci lets connector projects' GitLab CI build and push their
+# images (scaffolds/python-mcp-server/IAM.md), with no keys. In Google Cloud:
+# a Workload Identity pool whose provider trusts only GitLab's tokens for
+# <GITLAB_GROUP>/apps, and two kinds of build kept apart by IAM, whatever a
+# project's .gitlab-ci.yml says:
+#   reviewed       a protected branch or tag, not a merge request: may push to
+#                  CONNECTOR_REPOSITORY, runs as connector-builds
+#   merge request  everything else: may push only to CONNECTOR_MR_REPOSITORY,
+#                  runs as connector-mr-builds
+# Each kind has its own source and log bucket (7-day lifecycle) and may act
+# as only its own build service account. Then deploy/gitlab/connector_ci.py
+# turns on GitLab's Google Cloud IAM integration for <GITLAB_GROUP>/apps and
+# sets the CONNECTOR_* CI variables there. Run after workbench (it makes the
+# repositories) and gitlab-setup; then gitlab-republish, so new connector
+# projects get the scaffold's CI that reads those variables.
+CONNECTOR_CI_POOL=${CONNECTOR_CI_POOL:-gitlab-connectors}
+CONNECTOR_CI_PROVIDER=${CONNECTOR_CI_PROVIDER:-gitlab}
+phase_connector_ci() {
+  [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set (the deploy environment's GITLAB_TOKEN secret)"
+  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+  [[ -n ${CONNECTOR_REPOSITORY:-} && -n ${CONNECTOR_MR_REPOSITORY:-} ]] ||
+    die "CONNECTOR_REPOSITORY and CONNECTOR_MR_REPOSITORY are not set"
+  [[ $CONNECTOR_MR_REPOSITORY != "$CONNECTOR_REPOSITORY" ]] ||
+    die "CONNECTOR_MR_REPOSITORY and CONNECTOR_REPOSITORY must differ: unreviewed builds go only to the first"
+  local repo
+  for repo in "$CONNECTOR_REPOSITORY" "$CONNECTOR_MR_REPOSITORY"; do
+    gc artifacts repositories describe "$repo" --location "$REGION" >/dev/null 2>&1 ||
+      die "Artifact Registry repository $repo is missing: run the workbench phase first"
+  done
+  local top=${GITLAB_GROUP%%/*} apps="$GITLAB_GROUP/apps" number
+  number=$(gc projects describe "$PROJECT_ID" --format 'value(projectNumber)')
+  local set="principalSet://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/$CONNECTOR_CI_POOL"
+  local sa_reviewed="connector-builds@$PROJECT_ID.iam.gserviceaccount.com"
+  local sa_mr="connector-mr-builds@$PROJECT_ID.iam.gserviceaccount.com"
+  local bucket_reviewed="$PROJECT_ID-connector-builds" bucket_mr="$PROJECT_ID-connector-mr-builds"
+
+  say "Workload Identity for GitLab CI in $apps"
+  gc services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+    cloudbuild.googleapis.com artifactregistry.googleapis.com logging.googleapis.com >/dev/null
+  gc iam workload-identity-pools describe "$CONNECTOR_CI_POOL" --location global >/dev/null 2>&1 ||
+    gc iam workload-identity-pools create "$CONNECTOR_CI_POOL" --location global \
+      --display-name "GitLab CI (Workbench connectors)" >/dev/null
+  # GitLab's tokens for Google Cloud come from an issuer per top-level group.
+  # Only tokens for projects directly in the apps group are accepted, and
+  # "reviewed" is decided here from the token, not from the CI file.
+  local issuer="https://auth.gcp.gitlab.com/oidc/$top"
+  local condition="assertion.namespace_path == \"$apps\""
+  local mapping='google.subject="project_id:" + assertion.project_id + ":job_id:" + assertion.job_id'
+  mapping+=',attribute.project_path=assertion.project_path,attribute.namespace_path=assertion.namespace_path'
+  mapping+=',attribute.reviewed=(assertion.ref_protected == "true" && assertion.pipeline_source != "merge_request_event") ? "true" : "false"'
+  local verb=create-oidc
+  gc iam workload-identity-pools providers describe "$CONNECTOR_CI_PROVIDER" --location global \
+    --workload-identity-pool "$CONNECTOR_CI_POOL" >/dev/null 2>&1 && verb=update-oidc
+  retry gc iam workload-identity-pools providers "$verb" "$CONNECTOR_CI_PROVIDER" --location global \
+    --workload-identity-pool "$CONNECTOR_CI_POOL" --display-name "GitLab ($top)" \
+    --issuer-uri "$issuer" --attribute-mapping "$mapping" --attribute-condition "$condition" >/dev/null
+  echo "  pool $CONNECTOR_CI_POOL, provider $CONNECTOR_CI_PROVIDER: $issuer, $apps only"
+
+  say "Connector build accounts and buckets"
+  local sa
+  for sa in connector-builds:"Workbench connector builds (reviewed)" \
+    connector-mr-builds:"Workbench connector builds (merge requests)"; do
+    gc iam service-accounts describe "${sa%%:*}@$PROJECT_ID.iam.gserviceaccount.com" >/dev/null 2>&1 ||
+      gc iam service-accounts create "${sa%%:*}" --display-name "${sa#*:}" >/dev/null
+  done
+  local bucket
+  echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":7}}]}' > "$STATE/connector-lifecycle.json"
+  for bucket in "$bucket_reviewed" "$bucket_mr"; do
+    gcloud storage buckets describe "gs://$bucket" >/dev/null 2>&1 ||
+      gcloud storage buckets create "gs://$bucket" --project "$PROJECT_ID" --location "$REGION" \
+        --uniform-bucket-level-access --public-access-prevention >/dev/null
+    gcloud storage buckets update "gs://$bucket" --lifecycle-file "$STATE/connector-lifecycle.json" >/dev/null
+  done
+  rm -f "$STATE/connector-lifecycle.json"
+
+  say "Roles: who may build and push where"
+  # Starting a build is a project-level role; what a build can then touch
+  # is its service account's, and each kind may act as only its own.
+  retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "$set/*" \
+    --role roles/cloudbuild.builds.editor --condition None --format none
+  local kind member sa_email bucket_name repo_name
+  for kind in "true:$sa_reviewed:$bucket_reviewed:$CONNECTOR_REPOSITORY" \
+    "false:$sa_mr:$bucket_mr:$CONNECTOR_MR_REPOSITORY"; do
+    IFS=: read -r member sa_email bucket_name repo_name <<<"$kind"
+    member="$set/attribute.reviewed/$member"
+    retry gc iam service-accounts add-iam-policy-binding "$sa_email" --member "$member" \
+      --role roles/iam.serviceAccountUser --format none
+    retry gcloud storage buckets add-iam-policy-binding "gs://$bucket_name" --member "$member" \
+      --role roles/storage.admin --format none
+    retry gcloud storage buckets add-iam-policy-binding "gs://$bucket_name" --member "serviceAccount:$sa_email" \
+      --role roles/storage.objectAdmin --format none
+    retry gc artifacts repositories add-iam-policy-binding "$repo_name" --location "$REGION" \
+      --member "serviceAccount:$sa_email" --role roles/artifactregistry.writer --format none
+    # The pipeline reads the pushed image's digest.
+    retry gc artifacts repositories add-iam-policy-binding "$repo_name" --location "$REGION" \
+      --member "$member" --role roles/artifactregistry.reader --format none
+    retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$sa_email" \
+      --role roles/logging.logWriter --condition None --format none
+  done
+  echo "  reviewed builds: $sa_reviewed -> $CONNECTOR_REPOSITORY, gs://$bucket_reviewed"
+  echo "  merge requests:  $sa_mr -> $CONNECTOR_MR_REPOSITORY, gs://$bucket_mr"
+
+  say "GitLab: Google Cloud IAM integration and CI variables on $apps"
+  GITLAB_BASE_URL=$GITLAB_BASE_URL python3 "$ROOT/deploy/gitlab/connector_ci.py" --group "$GITLAB_GROUP" \
+    --gcp-project "$PROJECT_ID" --gcp-project-number "$number" --region "$REGION" \
+    --pool "$CONNECTOR_CI_POOL" --provider "$CONNECTOR_CI_PROVIDER" \
+    --repository "$CONNECTOR_REPOSITORY" --mr-repository "$CONNECTOR_MR_REPOSITORY" \
+    --build-sa "$sa_reviewed" --mr-build-sa "$sa_mr" \
+    --build-bucket "$bucket_reviewed" --mr-build-bucket "$bucket_mr"
+  echo "  next: gitlab-republish, so new connector projects get the scaffold's CI that reads these"
+}
+
 # phase_tools creates the Google Cloud resources the builder's tools use and
 # deploys the tool servers (gitlab, build, cloudrun, artifactregistry, browser
 # and, when configured, jira) with their RemoteMCPServers in the agents'
@@ -3958,6 +4074,7 @@ case ${1:-} in
   gitlab-setup) phase_gitlab_setup ;;
   gitlab-republish) GITLAB_REPUBLISH=1 phase_gitlab_setup ;;
   gitlab-sample) phase_gitlab_sample ;;
+  connector-ci) phase_check >/dev/null; phase_connector_ci ;;
   integration-access) phase_check >/dev/null; phase_integration_access ;;
   vertex-models) phase_check >/dev/null; phase_vertex_models ;;
   tools) phase_check; phase_tools ;;
@@ -3987,5 +4104,5 @@ case ${1:-} in
   status) phase_status ;;
   backup) phase_backup ;;
   down) phase_down ;;
-  *) sed -n '2,76p' "$0"; exit 2 ;;
+  *) sed -n '2,80p' "$0"; exit 2 ;;
 esac
