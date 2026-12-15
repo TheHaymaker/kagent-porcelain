@@ -216,7 +216,11 @@ export function BotDetailPage() {
             {sources.length === 0 && handsOn.length === 0 && (
               <>
                 <p className="small muted">Nothing sends this bot work yet.</p>
-                {!retired && <MakeDefaultBot bot={b} onDone={loaded.reload} />}
+                {b.status === BotStatus.ACTIVE ? (
+                  <MakeDefaultBot bot={b} onDone={loaded.reload} />
+                ) : (
+                  !retired && <p className="small muted">Turn it on first. Only a bot that's on can be an integration's default bot.</p>
+                )}
               </>
             )}
             <p className="small muted">

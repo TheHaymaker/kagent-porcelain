@@ -11,7 +11,7 @@ import type { ReactElement } from "react";
 import { api } from "@/api/clients";
 import { setApiTransport } from "@/api/transport";
 import { StaticAuthProvider } from "@/auth/AuthContext";
-import { ListBotModelsResponseSchema } from "@/gen/workbench/v1/bots_pb";
+import { BotStatus, ListBotModelsResponseSchema } from "@/gen/workbench/v1/bots_pb";
 import { CrewToolGrantSchema } from "@/gen/workbench/v1/crews_pb";
 import { GetMeResponseSchema } from "@/gen/workbench/v1/identity_pb";
 import { createMockTransport } from "@/mock/transport";
@@ -109,6 +109,14 @@ describe("bot detail", () => {
     expect(req.updateMask?.paths).toEqual(["tool_grants"]);
     expect(req.spec?.toolGrants?.map((g) => g.server)).toEqual(["gitlab-mcp"]);
     expect(req.spec?.triggers ?? []).toEqual([]);
+  });
+
+  it("asks to turn a switched-off bot on before it can be an integration's default bot", async () => {
+    renderAt("/bots/bot_notes", "/bots/:botId", <BotDetailPage />, (world) => {
+      world.ops.bots.find((x) => x.id === "bot_notes")!.status = BotStatus.DRAFT;
+    });
+    expect(await screen.findByText(/Only a bot that's on can be an integration's default bot/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Make it the default bot/ })).toBeNull();
   });
 });
 

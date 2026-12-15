@@ -109,7 +109,7 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
           triggers: [],
         },
       });
-      toast("Bot created and switched off. Next, give it work: make it an integration's default bot, then turn it on.", "success");
+      toast("Bot created and switched off. Next, turn it on, then give it work by making it an integration's default bot.", "success");
       close();
       if (res.bot) navigate(`/bots/${res.bot.id}`);
     } catch (err) {
@@ -143,7 +143,7 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
         </>
       }
     >
-      <p className="muted small">Pick a template. You can change its name, tools and how far it goes on its own later. It arrives switched off.</p>
+      <p className="muted small">Pick a template. You can change its name, tools and how far it goes on its own later. It arrives switched off: turn it on before an integration can send it work.</p>
       {templates.error && <ErrorBanner message={templates.error} onRetry={templates.reload} />}
       {templates.loading && !templates.data && <Skeleton lines={3} />}
       {templates.data && (
