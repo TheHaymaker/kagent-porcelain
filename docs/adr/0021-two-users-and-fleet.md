@@ -1,8 +1,12 @@
 # ADR 0021: Two users, one goal, one fleet
 
 Status: accepted by Brett, 11 Dec 2026. All 18 decisions below are agreed.
-Design only; nothing here is built yet. The build plan is
-[docs/plan/two-users-build.md](../plan/two-users-build.md).
+Phases 0 to 6 of the build plan,
+[docs/plan/two-users-build.md](../plan/two-users-build.md), were built and
+deployed to the test project between 11 and 15 Dec 2026; what is built and
+what is still open is in [docs/status.md](../status.md). That plan's own
+status column has not been kept up and still reads "todo" for most of
+what is built.
 
 Workbench should have one spine, the goal, with two front doors: chat for
 people who aren't engineers (makers), and the issue tracker, IDE and CLI
