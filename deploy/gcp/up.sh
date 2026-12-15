@@ -3137,6 +3137,7 @@ phase_builder() {
   # questions and screen reviews to them.
   apply_analyst
   apply_designer
+  apply_agent_builder
   apply_concierge
   apply_connector_builder
   load_exposure
@@ -3299,6 +3300,26 @@ apply_designer() {
     kubectl -n "$NAMESPACE" get agent workbench-designer -o jsonpath='{.status}' >&2; echo >&2
     echo "--- agenttemplate/workbench-designer" >&2
     kubectl -n "$NAMESPACE" get agenttemplate workbench-designer -o jsonpath='{.status}' >&2 || true; echo >&2
+    return 1
+  fi
+}
+
+# apply_agent_builder deploys the agent builder
+# (deploy/agents/agent-builder-gemini.yaml.tmpl) on the builder's gateway
+# ModelConfig, before the Concierge, which hands "make me a bot" to it. It
+# saves new bots as drafts the person owns in their crew (bot_draft), and
+# turns nothing on.
+apply_agent_builder() {
+  say "Agent builder (Gemini, through the gateway)"
+  prompt_with_skills "$STATE/agent-builder.md" "$ROOT/deploy/agents/agent-builder-gemini.md" building-bots explaining-in-plain-words
+  kubectl -n "$NAMESPACE" create configmap workbench-agent-builder-prompt --from-file="agent-builder.md=$STATE/agent-builder.md" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/agent-builder-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-agent-builder --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-agent-builder -o jsonpath='{.status}' >&2; echo >&2
+    echo "--- agenttemplate/workbench-agent-builder" >&2
+    kubectl -n "$NAMESPACE" get agenttemplate workbench-agent-builder -o jsonpath='{.status}' >&2 || true; echo >&2
     return 1
   fi
 }

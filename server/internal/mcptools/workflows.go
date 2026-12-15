@@ -136,6 +136,12 @@ func (t *Tools) requester(ctx context.Context, c identity.Caller) identity.Calle
 // named, else the crew of the bot running this conversation, else the
 // person's only crew. The person must belong to it.
 func (t *Tools) workflowCrew(ctx context.Context, c identity.Caller, ref string) (store.Crew, error) {
+	return t.crewFor(ctx, c, ref, "a workflow")
+}
+
+// crewFor is workflowCrew for anything that belongs to one crew; what
+// names it ("a workflow", "a bot") in what the model is told.
+func (t *Tools) crewFor(ctx context.Context, c identity.Caller, ref, what string) (store.Crew, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" && t.Bots != nil {
 		if b, err := t.Bots.ForSession(ctx, c.RuntimeSessionID); err == nil && b.CrewID != "" {
@@ -156,7 +162,7 @@ func (t *Tools) workflowCrew(ctx context.Context, c identity.Caller, ref string)
 		}
 		switch len(ids) {
 		case 0:
-			return store.Crew{}, errors.New("the person is not in a crew, and a workflow belongs to one")
+			return store.Crew{}, fmt.Errorf("the person is not in a crew, and %s belongs to one", what)
 		case 1:
 			ref = ids[0]
 		default:
@@ -167,7 +173,7 @@ func (t *Tools) workflowCrew(ctx context.Context, c identity.Caller, ref string)
 				}
 			}
 			slices.Sort(names)
-			return store.Crew{}, fmt.Errorf("the person is in several crews (%s): ask which one the workflow is for, then pass it as crew", strings.Join(names, ", "))
+			return store.Crew{}, fmt.Errorf("the person is in several crews (%s): ask which one %s is for, then pass it as crew", strings.Join(names, ", "), what)
 		}
 	}
 	cr, err := t.Store.GetCrew(ctx, ref)
