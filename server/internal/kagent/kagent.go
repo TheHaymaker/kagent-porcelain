@@ -7,6 +7,7 @@ package kagent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -21,6 +22,10 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
 )
+
+// ErrTaskNotFound is returned by Task when kagent has no such task (or the
+// caller may not see it): a decision for it can never be delivered.
+var ErrTaskNotFound = errors.New("task not found")
 
 // Minter issues delegation tokens. identity.Authenticator implements it.
 type Minter interface {
@@ -182,6 +187,9 @@ func (l *Loopback) Task(ctx context.Context, as, agent, taskID string) (Task, er
 	ctx = context.WithValue(ctx, tokenKey{}, l.minter.Mint(as, "", "read-task"))
 	zero := 0
 	t, err := c.GetTask(ctx, &a2a.GetTaskRequest{ID: a2a.TaskID(taskID), HistoryLength: &zero})
+	if errors.Is(err, a2a.ErrTaskNotFound) {
+		return Task{}, fmt.Errorf("%w: %w", ErrTaskNotFound, err)
+	}
 	if err != nil {
 		return Task{}, err
 	}
