@@ -41,7 +41,7 @@ import { useBoard, type BoardScope, type BoardState } from "./useBoard";
 import { StaleNotice } from "./StaleNotice";
 import { useConfirm } from "@/ui/useConfirm";
 import { InfoHint } from "@/ui/Tooltip";
-import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT } from "./logic";
+import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT, phaseLabel } from "./logic";
 import { GoalPlanner } from "./GoalPlanner";
 import { mayAddTasks } from "./goalPlanner";
 
@@ -281,7 +281,7 @@ export function TaskCard({
   return (
     <article className={`card task-card task-${TaskStatus[task.status].toLowerCase()}`} aria-labelledby={`task-${task.id}`}>
       <div className="task-head">
-        {task.phase && <span className="task-phase">{task.phase}</span>}
+        {task.phase && <span className="task-phase">{phaseLabel(task.phase)}</span>}
         {task.attempts > 0 && (
           <span className="muted small task-attempts">
             Attempt {task.attempts}

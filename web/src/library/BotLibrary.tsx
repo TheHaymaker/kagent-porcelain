@@ -105,7 +105,7 @@ function UsedFrom({ origin: o, bot, canManage, onPinned }: { origin: BotLibraryO
           </>
         )}
       </p>
-      <p className="small muted">A new version changes its goal, model and schedules. It keeps this crew's autonomy, run cap and tools: a new version never adds a tool.</p>
+      <p className="small muted">A new version changes its job, model and schedules. It keeps this crew's autonomy, run cap and tools: a new version never adds a tool.</p>
       {canManage && versions.data && versions.data.length > 0 && (
         <div className="lesson-actions">
           <Field label="Pin to a version">
@@ -198,7 +198,7 @@ function PublishDialog({ bot, onClose, onDone }: { bot: Bot; onClose: () => void
       }
     >
       <p>
-        The Library gets {bot.spec?.displayName || bot.name}'s definition: its goal, model, schedules, triggers and tools. Its lessons and this crew's agent namespace stay
+        The Library gets {bot.spec?.displayName || bot.name}'s definition: its job, model, schedules, triggers and tools. Its lessons and this crew's agent namespace stay
         here. A reviewer approves each version before anyone can use it.
       </p>
       {error && <ErrorBanner message={error} />}
@@ -260,7 +260,7 @@ export function UseBotDialog({ entry, version, crews, onClose }: { entry: Librar
         </>
       }
     >
-      <p>The bot starts as a draft. It runs at the crew's own autonomy, never above the crew's ceiling, with only the tools the crew may use.</p>
+      <p>The bot starts as a draft. It runs at the crew's own autonomy, never above the most the crew lets a bot do, with only the tools the crew may use.</p>
       {error && <ErrorBanner message={error} />}
       {crews.length === 0 ? (
         <p className="muted">You don't maintain a crew to add it to.</p>

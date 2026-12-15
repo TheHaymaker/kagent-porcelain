@@ -28,7 +28,7 @@ describe("Settings, the crew", () => {
     useMockWorld();
     renderSettings();
     expect(await screen.findByRole("heading", { name: "Crew: Finance Systems" })).toBeInTheDocument();
-    const dial = await screen.findByRole("radiogroup", { name: "Autonomy ceiling" });
+    const dial = await screen.findByRole("radiogroup", { name: "Most a bot may do" });
     expect(within(dial).getByRole("radio", { name: /Draft/ })).toHaveAttribute("aria-checked", "true");
     const rules = screen.getByRole("list", { name: "Rules nobody can change" });
     for (const t of ["People merge", "People put apps into production", "People change access and delete data", "People change bots"])
@@ -52,11 +52,11 @@ describe("Settings, the crew", () => {
   it("asks before lowering the ceiling below bots set higher", async () => {
     useMockWorld();
     renderSettings();
-    const dial = await screen.findByRole("radiogroup", { name: "Autonomy ceiling" });
+    const dial = await screen.findByRole("radiogroup", { name: "Most a bot may do" });
     await userEvent.click(within(dial).getByRole("radio", { name: /Ready/ }));
     await waitFor(() => expect(within(dial).getByRole("radio", { name: /Ready/ })).toHaveAttribute("aria-checked", "true"));
     await userEvent.click(within(dial).getByRole("radio", { name: /Suggest/ }));
-    expect(await screen.findByText("Lower the autonomy ceiling?")).toBeInTheDocument();
+    expect(await screen.findByText("Lower the most a bot may do?")).toBeInTheDocument();
     expect(screen.getByText(/set higher will keep that setting/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Lower it" }));
     await waitFor(() => expect(within(dial).getByRole("radio", { name: /Suggest/ })).toHaveAttribute("aria-checked", "true"));
@@ -112,7 +112,7 @@ describe("Settings, a crew the person only belongs to", () => {
     renderSettings("crew_data");
     expect(await screen.findByRole("heading", { name: "Crew: Data Platform" })).toBeInTheDocument();
     expect(await screen.findByLabelText("On one work item")).toBeDisabled();
-    expect(screen.getByRole("radiogroup", { name: "Autonomy ceiling" })).toHaveAttribute("aria-readonly", "true");
+    expect(screen.getByRole("radiogroup", { name: "Most a bot may do" })).toHaveAttribute("aria-readonly", "true");
     expect(screen.getAllByText(/Only a crew maintainer changes it/)).toHaveLength(2);
     expect(within(screen.getByRole("list", { name: "Models bots may use" })).getByRole("checkbox", { name: /gpt-oss-120b/ })).toBeDisabled();
     expect(screen.getByText("Not metered")).toBeInTheDocument();

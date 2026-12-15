@@ -55,7 +55,7 @@ describe("routing wording", () => {
 
     const ci = create(RoutingTargetSchema, { found: true, botDisplayName: "CI watcher", status: "active", autonomy: "draft", maxRunsPerMergeRequest: 2 });
     expect(targetText(create(RoutingRuleSchema, { action: "route", bot: "ci-watcher", target: ci }))).toBe("CI watcher");
-    expect(limitText(ci)).toBe("At most 2 runs per merge request · Draft merge requests, never merges");
+    expect(limitText(ci)).toBe("At most 2 runs per merge request · Opens draft merge requests on its own branch");
     expect(limitText(create(RoutingTargetSchema, { found: true, handoff: true, autonomy: "suggest" }))).toBe("1 hop to a bot or a person · Comments only");
     expect(targetText(create(RoutingRuleSchema, { action: "route", bot: "triage", crew: "ops", target: {} }))).toBe(
       "triage in ops, which doesn't exist yet: the item waits with Create",

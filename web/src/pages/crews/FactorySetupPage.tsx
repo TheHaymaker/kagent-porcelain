@@ -7,7 +7,7 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import { nameFromProject } from "@/apps/LinkProjectDialog";
-import { AUTONOMY_LABEL } from "@/bots/logic";
+import { AUTONOMY_TITLE, AUTONOMY_WHAT } from "@/bots/logic";
 import { currentStep, FACTORY_PRESET, FACTORY_STEPS, factoryProjects, presetApplied, presetBots, type FactoryStep } from "@/crews/factory";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { type ImportOpenIssuesResponse, type Integration } from "@/gen/workbench/v1/integrations_pb";
@@ -96,7 +96,7 @@ export function FactorySetupPage() {
     act("preset", async () => {
       const res = await api.crews.applyCrewTemplate({ crewId, template: FACTORY_PRESET });
       setApplied(true);
-      toast(res.bots.length ? `Added ${res.bots.join(", ")}.` : "The crew already had every bot of the preset.", "success");
+      toast(res.bots.length ? `Added ${res.bots.join(", ")}.` : "The crew already had every bot of the crew template.", "success");
       data.reload();
     });
   const start = (withImport: boolean) =>
@@ -200,19 +200,19 @@ export function FactorySetupPage() {
 
       <Step n={2} id="preset" title="Add the bots" state={state("preset")}>
         {!preset ? (
-          <p className="muted">This deployment has no Software factory preset.</p>
+          <p className="muted">This Workbench has no Software factory crew template.</p>
         ) : (
           <>
             <p>
               <strong>{preset.title}.</strong> {preset.description}
             </p>
-            <ul className="factory-bots" aria-label={`Bots in the ${preset.title} preset`}>
+            <ul className="factory-bots" aria-label={`Bots in the ${preset.title} crew template`}>
               {presetList.map((b) => (
                 <li key={b.name} className="factory-bot">
                   <div className="factory-bot-head">
                     <strong>{b.displayName}</strong>
-                    <span className="type-chip" title={AUTONOMY_LABEL[b.autonomy]}>
-                      {b.autonomy}
+                    <span className="type-chip" title={AUTONOMY_WHAT[b.autonomy]}>
+                      {AUTONOMY_TITLE[b.autonomy]}
                     </span>
                     {b.exists ? <Badge tone="success">In the crew</Badge> : b.ifAlertSource ? <Badge>Only with an alert source</Badge> : <Badge tone="info">Will be added</Badge>}
                   </div>
@@ -226,7 +226,7 @@ export function FactorySetupPage() {
               ceiling, and the crew can turn any dial down later.
             </p>
             {done.preset ? (
-              <p>The crew has every bot of the preset.</p>
+              <p>The crew has every bot of the crew template.</p>
             ) : platform ? (
               <Button variant="primary" busy={busy === "preset"} disabled={crew.archived} onClick={() => void apply()}>
                 Add the bots

@@ -69,7 +69,7 @@ describe("the palette", () => {
     const bots = palette.find((g) => g.id === "bots")!;
     expect(bots.blocks.map((b) => [b.title, b.sub])).toEqual([
       ["Triage", "Suggest"],
-      ["Implementer", "Draft · not active"],
+      ["Implementer", "Draft · not turned on"],
     ]);
     const rest = palette.find((g) => g.id === "connectors")!;
     expect(rest.title).toBe("Connectors & Data");
@@ -261,7 +261,7 @@ describe("layout, badge and dial", () => {
       ["ready", false],
     ]);
     expect(dialLevels("draft")[2]!.why).toBe("The bot is set to Draft, and a step cannot raise that. Change the bot on its page first.");
-    expect(dialLevels("ready", "draft")[2]!.why).toMatch(/crew's ceiling is Draft/);
+    expect(dialLevels("ready", "draft")[2]!.why).toMatch(/most this crew lets a bot do is Draft/);
     expect(dialLevels("").filter((d) => d.allowed).map((d) => d.level)).toEqual(["suggest"]);
   });
 });

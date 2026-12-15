@@ -38,7 +38,7 @@ export function assigneeChoices(defaultAgent: string, goal: Goal | undefined, bo
   if (ns && defaultAgent.includes("/")) {
     out.push(
       { value: `agent:${ns}/workbench-builder`, label: "The builder", hint: "Makes an app, or changes one of yours, and puts up a test version." },
-      { value: `agent:${ns}/workbench-connector-builder`, label: "The connector builder", hint: "Makes a connector (an MCP server) that agents use to reach a system or data source." },
+      { value: `agent:${ns}/workbench-connector-builder`, label: "The connector builder", hint: "Makes a connector that agents use to reach a system or data source." },
     );
   }
   if (goal?.crewId) {
