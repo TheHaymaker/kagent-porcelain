@@ -16,6 +16,8 @@ export function readTheme(storage: Pick<Storage, "getItem"> = window.localStorag
 export function applyTheme(theme: Theme, root: HTMLElement = document.documentElement): void {
   if (theme === "dark") root.dataset.theme = "dark";
   else delete root.dataset.theme;
+  // The page's own scrollbars and form controls follow the theme too.
+  root.ownerDocument.querySelector('meta[name="color-scheme"]')?.setAttribute("content", theme);
 }
 
 export function setTheme(theme: Theme, storage: Pick<Storage, "setItem"> = window.localStorage): void {

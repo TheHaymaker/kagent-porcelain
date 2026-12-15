@@ -21,12 +21,14 @@ import { NotSetUp } from "./IntegrationsPage";
 import { RoutingSection } from "./RoutingSection";
 import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
 
 export function IntegrationDetailPage() {
   const { integrationId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const loaded = useRpc(
     async (signal) => {
@@ -80,9 +82,12 @@ export function IntegrationDetailPage() {
       if (res.setup) setSetup({ setup: res.setup, rotated: false });
       return undefined;
     });
-  const rotate = () => {
-    if (!window.confirm(`Rotate the webhook secret of ${i.name}? The current address and secret stop working at once.${i.webhookMode === WebhookMode.AUTOMATIC ? ` Workbench updates the webhook it added in ${source}.` : ` You'll need to paste the new ones in ${source}.`}`))
-      return;
+  const rotate = async () => {
+    const yes = await confirm(
+      `Rotate the webhook secret of ${i.name}? The current address and secret stop working at once.${i.webhookMode === WebhookMode.AUTOMATIC ? ` Workbench updates the webhook it added in ${source}.` : ` You'll need to paste the new ones in ${source}.`}`,
+      { confirmLabel: "Rotate secret", tone: "danger" },
+    );
+    if (!yes) return;
     void act("rotate", () => api.integrations.rotateWebhookSecret({ id: i.id }), (res) => {
       if (res.integration) update(res.integration);
       if (res.setup) setSetup({ setup: res.setup, rotated: true });
@@ -100,20 +105,23 @@ export function IntegrationDetailPage() {
       if (res.integration) update(res.integration);
       return enabled ? "Turned on." : "Turned off. Deliveries are refused until you turn it back on.";
     });
-  const forget = () => {
-    if (!window.confirm(`Forget the credential for ${i.name}? Workbench stops checking access${i.kind === IntegrationKind.JIRA ? " and looking for missed events" : ""}. The webhook keeps working.`)) return;
+  const forget = async () => {
+    const yes = await confirm(
+      `Forget the credential for ${i.name}? Workbench stops checking access${i.kind === IntegrationKind.JIRA ? " and looking for missed events" : ""}. The webhook keeps working.`,
+      { confirmLabel: "Forget credential", tone: "danger" },
+    );
+    if (!yes) return;
     void act("forget", () => api.integrations.updateIntegration({ id: i.id, updateMask: ["credential"], credential: { username: "", token: "" } }), (res) => {
       if (res.integration) update(res.integration);
       return "Credential forgotten.";
     });
   };
-  const remove = () => {
-    if (
-      !window.confirm(
-        `Delete ${i.name}? Its deliveries stop being accepted${i.webhookMode === WebhookMode.AUTOMATIC ? `, Workbench removes the webhook it added in ${source}` : ""} and the credential is forgotten. Work items it brought in stay.`,
-      )
-    )
-      return;
+  const remove = async () => {
+    const yes = await confirm(
+      `Delete ${i.name}? Its deliveries stop being accepted${i.webhookMode === WebhookMode.AUTOMATIC ? `, Workbench removes the webhook it added in ${source}` : ""} and the credential is forgotten. Items it brought in stay.`,
+      { confirmLabel: "Delete integration", tone: "danger" },
+    );
+    if (!yes) return;
     void act("delete", () => api.integrations.deleteIntegration({ id: i.id }), () => {
       navigate("/integrations");
       return `Deleted ${i.name}.`;
@@ -154,7 +162,7 @@ export function IntegrationDetailPage() {
                   Turn off
                 </Button>
               )}
-              <Button variant="ghost" icon={<Trash2 size={16} />} busy={busy === "delete"} onClick={remove}>
+              <Button variant="ghost" icon={<Trash2 size={16} />} busy={busy === "delete"} onClick={() => void remove()}>
                 Delete
               </Button>
             </>
@@ -266,7 +274,7 @@ export function IntegrationDetailPage() {
                   {i.hasCredential ? "Replace credential" : "Add credential"}
                 </Button>
                 {i.hasCredential && (
-                  <Button size="sm" variant="ghost" busy={busy === "forget"} onClick={forget}>
+                  <Button size="sm" variant="ghost" busy={busy === "forget"} onClick={() => void forget()}>
                     Forget credential
                   </Button>
                 )}
@@ -289,7 +297,7 @@ export function IntegrationDetailPage() {
             <Button size="sm" icon={<Eye size={16} />} busy={busy === "setup"} onClick={() => void showSetup()}>
               Show webhook setup
             </Button>
-            <Button size="sm" icon={<RotateCw size={16} />} busy={busy === "rotate"} onClick={rotate}>
+            <Button size="sm" icon={<RotateCw size={16} />} busy={busy === "rotate"} onClick={() => void rotate()}>
               Rotate secret
             </Button>
             <Button size="sm" icon={<Send size={16} />} busy={busy === "test"} onClick={() => void runTest()}>

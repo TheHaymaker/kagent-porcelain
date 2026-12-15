@@ -15,6 +15,7 @@ import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { CrewSettingsSection } from "@/settings/CrewSettings";
 import { useWorkspace } from "@/layout/Workspace";
+import { useConfirm } from "@/ui/useConfirm";
 
 const KINDS: { kind: NotificationKind; label: string }[] = [
   { kind: NotificationKind.APPROVAL_NEEDED, label: "Someone needs my approval" },
@@ -61,6 +62,7 @@ export function SettingsPage() {
 function Identities() {
   const list = useRpc(async (signal) => (await api.identity.listLinkedIdentities({}, { signal })).identities, []);
   const toast = useToast();
+  const confirm = useConfirm();
   return (
     <section className="section card" aria-labelledby="ids-title">
       <h2 id="ids-title">Linked accounts</h2>
@@ -85,9 +87,16 @@ function Identities() {
                   size="sm"
                   variant="ghost"
                   icon={<Trash2 size={16} />}
+                  aria-label={`Unlink ${id.displayHint || id.issuer}`}
                   onClick={async () => {
+                    const yes = await confirm(`Unlink ${id.displayHint || id.issuer}? You can no longer sign in to Workbench with it. You can link it again later.`, {
+                      confirmLabel: "Unlink",
+                      tone: "danger",
+                    });
+                    if (!yes) return;
                     try {
                       await api.identity.unlinkIdentity({ issuer: id.issuer, subject: id.subject });
+                      toast(`Unlinked ${id.displayHint || id.issuer}.`, "success");
                       list.reload();
                     } catch (err) {
                       toast(friendlyError(err), "danger");
@@ -134,9 +143,11 @@ function Remembered() {
                 <Button
                   size="sm"
                   variant="ghost"
+                  aria-label={`Forget the answer for “${humanToolName(a.toolName)}”`}
                   onClick={async () => {
                     try {
                       await api.approvals.forgetRememberedAnswer({ id: a.id });
+                      toast("Forgotten. Workbench asks again next time.", "success");
                       list.reload();
                     } catch (err) {
                       toast(friendlyError(err), "danger");

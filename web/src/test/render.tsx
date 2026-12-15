@@ -8,6 +8,7 @@ import { normaliseConfig, setConfig, type WorkbenchConfig } from "@/config";
 import { createMockTransport } from "@/mock/transport";
 import { resetMockWorld, type World } from "@/mock/world";
 import { ToastProvider } from "@/ui/Toast";
+import { ConfirmProvider } from "@/ui/useConfirm";
 
 export function renderWithRouter(ui: ReactElement) {
   return render(<MemoryRouter>{ui}</MemoryRouter>);
@@ -34,11 +35,13 @@ export function renderMockPage(ui: ReactElement, path: string, pattern = path) {
   return render(
     <AuthProvider>
       <ToastProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path={pattern} element={ui} />
-          </Routes>
-        </MemoryRouter>
+        <ConfirmProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route path={pattern} element={ui} />
+            </Routes>
+          </MemoryRouter>
+        </ConfirmProvider>
       </ToastProvider>
     </AuthProvider>,
   );

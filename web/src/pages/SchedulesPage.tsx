@@ -288,8 +288,9 @@ function JobRow({ job, onChange }: { job: Job; onChange: () => void }) {
           tone="danger"
           onCancel={() => setDeleting(false)}
           onConfirm={async () => {
-            setDeleting(false);
+            // The dialog stays up, busy, until the delete is done.
             await act("delete", () => api.scheduleChanges.deleteSchedule({ scheduleId: run.id }));
+            setDeleting(false);
           }}
         >
           It won't run again{report ? ", and the saved report goes with it" : ""}. What it already sent stays.
