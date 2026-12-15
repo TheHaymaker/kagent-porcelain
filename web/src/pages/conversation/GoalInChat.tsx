@@ -125,12 +125,12 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
           <h2 id="goal-board-title">This goal's board</h2>
           <p className="muted small">
             {lanes.length > 0
-              ? `${lanes.length === 1 ? "1 deliverable" : `${lanes.length} deliverables`} for this goal only. Each finishes only when an independent check passes.`
-              : "This goal only. Each step finishes only when an independent check passes."}
+              ? "What this goal makes. A part counts as done only after a separate check passes, such as tests or a reviewer."
+              : "This goal only. A part counts as done only after a separate check passes, such as tests or a reviewer."}
           </p>
         </div>
         <Link to={crewBoard} className="small goal-board-all">
-          See every goal on the crew Board
+          See all goals
         </Link>
       </div>
       <StaleNotice state={goal.board} />

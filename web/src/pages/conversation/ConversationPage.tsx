@@ -22,6 +22,7 @@ import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { ActivityPanel, StatusIcon } from "./ActivityPanel";
 import { collapseRuns, newestRuns, targetOf } from "@/conversation/toolRuns";
+import { clearComposerHint, useComposerHint } from "@/conversation/composerHint";
 import { peekFirstMessage, takeFirstMessage } from "./firstMessage";
 import { QuestionCard } from "./QuestionCard";
 import { agentLabel, lastUserText, ReplyFailed, ReplyStopped, ReplyWorking, useReplyAnnouncement, type AgentLabel, type ReplyOutcome } from "./Reply";
@@ -215,10 +216,14 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const retryText = failed || canceled ? lastUserText(state) : undefined;
   const workingOn = tools.filter((t) => t.status === "running").at(-1);
 
+  // What a card's button asked the person to say here (Adjust, Ask for a change), until they send or leave.
+  const composerHint = useComposerHint();
+  useEffect(() => clearComposerHint, []);
   const submit = () => {
     if (!draft.trim() || busy || blockedReason) return;
     const text = draft;
     setDraft("");
+    clearComposerHint();
     setStopped(false);
     atBottom.current = true;
     void convo.send(text);
@@ -442,9 +447,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
               placeholder={
                 blockedReason
                   ? `Type now, send when the ${who.concierge ? "Concierge" : "builder"} is ready`
-                  : who.concierge
-                    ? "Ask to adjust the goal or answer in your own words…"
-                    : "Ask for a change, or tell the builder more…"
+                  : (composerHint ?? (who.concierge ? "Ask to adjust the goal or answer in your own words…" : "Ask for a change, or tell the builder more…"))
               }
               value={draft}
               onChange={(e) => setDraft(e.target.value)}

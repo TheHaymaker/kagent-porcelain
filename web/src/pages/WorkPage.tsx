@@ -8,11 +8,12 @@ import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
 import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { Expandable } from "@/ui/Expandable";
 import { PageHeader } from "@/ui/PageHeader";
 import { ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
-import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
+import { boardApps, COLUMN_HINT, COLUMNS, GOAL_STATUS_LABEL, TASK_STATUS_LABEL } from "@/work/logic";
 import { NewGoalDialog } from "@/work/NewGoal";
 import type { BoardScope } from "@/work/useBoard";
 
@@ -80,7 +81,7 @@ export function WorkPage() {
         description={
           mode === "maker"
             ? "Each goal is split into tasks. A task is done when a check passes or you say it works."
-            : "Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+            : "Each goal is split into tasks. An agent or bot does each task, and a separate check decides when it's done: tests, a reviewer, the Verifier or you. Press Start on a ready task to begin."
         }
         actions={
           <>
@@ -100,6 +101,17 @@ export function WorkPage() {
         }
       />
       <NewGoalDialog open={creating} onClose={() => setCreating(false)} onCreated={created} scope={formScope} apps={apps.data ?? []} crews={crews.data ?? []} />
+      {/* The columns, each in one line (T1-5); the same lines sit under each column's heading. */}
+      <Expandable summary="How the board works" className="board-how">
+        <dl className="board-how-list">
+          {COLUMNS.map((s) => (
+            <div key={s}>
+              <dt>{TASK_STATUS_LABEL[s]}</dt>
+              <dd>{COLUMN_HINT[s]}</dd>
+            </div>
+          ))}
+        </dl>
+      </Expandable>
       <div className="filters" role="search" aria-label="Choose a board">
         <Field label="Board for">
           {(fid) => (
