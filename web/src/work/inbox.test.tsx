@@ -310,7 +310,7 @@ describe("Bot detail", () => {
     renderAs("requester", "/bots/bot_fin_impl", "/bots/:botId", <BotDetailPage />);
     const dial = await screen.findByRole("radiogroup", { name: "Autonomy" });
     expect(within(dial).getByRole("radio", { name: /Draft/ })).toHaveAttribute("aria-checked", "true");
-    await waitFor(() => expect(screen.getByText(/Crew ceiling: Draft/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/This crew allows up to Draft/)).toBeInTheDocument());
     const ready = within(dial).getByRole("radio", { name: /Ready/ });
     await waitFor(() => expect(ready).toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(ready);

@@ -313,9 +313,10 @@ export function BotDetailPage() {
           <h2 id="goal-title">How it runs</h2>
           <dl className="kv">
             <div>
-              <dt>Agent</dt>
+              <dt>Runs on</dt>
               <dd>
                 <code>{spec?.agent || "—"}</code>
+                <span className="field-hint">The agent program that does the thinking. Bots made from the same template share one.</span>
               </dd>
             </div>
             <div>
@@ -474,8 +475,7 @@ function AutonomyCard({
       <div className="bot-card-head">
         <h2 id="dial-title">How far it goes on its own</h2>
         <span className="muted small">
-          Crew ceiling: {LEVEL_TITLE[ceiling]}
-          {!crew.data?.ceiling && crew.data && " (the default)"}
+          This crew allows up to {LEVEL_TITLE[ceiling]}. A maintainer can change it on the <Link to={`/crews/${bot.crewId}#bot-limits-title`}>crew page</Link>.
         </span>
       </div>
       <RadioTiles

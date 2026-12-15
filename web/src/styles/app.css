@@ -145,6 +145,7 @@ kbd { font-family: var(--font-mono); font-size: var(--text-xs); }
 .field { display: grid; gap: 6px; margin-bottom: var(--space-4); min-width: 0; }
 .field-label { font-size: var(--text-sm); font-weight: 600; }
 .field-hint { font-size: var(--text-xs); color: var(--text-muted); }
+.kv dd .field-hint { display: block; margin-top: 2px; font-weight: 400; }
 .input {
   width: 100%; min-height: 40px; padding: 8px 12px; border-radius: var(--radius);
   background: var(--surface); border: 1px solid var(--border-input); color: var(--text);

@@ -23,13 +23,13 @@ const NAME = /^[a-z][a-z0-9-]{1,38}[a-z0-9]$/;
  * CreateBot, as a draft, running as the template's Agent in the crew's
  * namespace.
  */
-export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose: () => void; crews: Crew[] }) {
+export function NewBotDialog({ open, onClose, crews, crewId: initialCrewId }: { open: boolean; onClose: () => void; crews: Crew[]; crewId?: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const templates = useRpc(async (signal) => api.bots.listBotTemplates({}, { signal }), [], { enabled: open });
   const [picked, setPicked] = useState<BotTemplate>();
   const [name, setName] = useState("");
-  const [crewId, setCrewId] = useState("");
+  const [crewId, setCrewId] = useState(initialCrewId ?? "");
   const [autonomy, setAutonomy] = useState("suggest");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [added, setAdded] = useState<Grant[]>([]);

@@ -34,6 +34,23 @@ export function CrewSettingsSection() {
   );
 }
 
+/**
+ * The same limits on the crew's own page, as "Bot limits" (T5-4), for the
+ * crew the page shows rather than the one the rail has chosen.
+ */
+export function CrewBotLimits({ crewId }: { crewId: string }) {
+  const rpc = useRpc(async (signal) => (await api.settings.getCrewSettings({ crewId }, { signal })).settings, [crewId]);
+  return (
+    <section className="section" aria-labelledby="bot-limits-title">
+      <h2 id="bot-limits-title">Bot limits</h2>
+      <p className="muted small">The most the crew's bots may do on their own, who may start them and the models they may use.</p>
+      <States rpc={rpc} loading={<Skeleton lines={4} label="Loading bot limits" />} errorTitle="Bot limits didn't load">
+        {(s) => (s ? <CrewSettingsBody key={s.crewId} settings={s} reload={rpc.reload} /> : null)}
+      </States>
+    </section>
+  );
+}
+
 function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSettings; reload: () => void }) {
   const [s, setS] = useState(initial);
   const [lowering, setLowering] = useState<string>();
