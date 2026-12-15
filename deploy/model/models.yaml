@@ -14,7 +14,9 @@
 # An alias joins the list only once `up.sh vertex-models` shows it answering
 # with a price (plan P0.9). Waiting on Brett's steps: claude-sonnet-5-5 and
 # claude-haiku-5-5 (Vertex AI quota), kimi-k2-thinking-maas (Model Garden
-# terms), and gemini-nano-banana-3 for the Designer (billed per image).
+# terms). gemini-nano-banana-3 is served for the platform Designer only,
+# behind the image-spend team's $20 monthly cap (plan P0.14), and is never
+# on this list, which every crew's bots are offered.
 models:
   - name: gemini-3.8-flash
     family: gemini

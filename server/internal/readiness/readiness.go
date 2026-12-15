@@ -363,7 +363,7 @@ func (s *Service) crew(ctx context.Context, id string) ([]Check, error) {
 			l.add(CrewPrerequisitesMissing, Optional, "Workbench could not check the namespace just now: "+err.Error()+".", Fix{})
 		case len(missing) > 0:
 			l.add(CrewPrerequisitesMissing, NeedsYou, "The namespace "+c.Namespace+" lacks what the bot pack needs: "+strings.Join(missing, ", ")+
-				". A platform engineer deploys them (up.sh bots).", Fix{Label: "Ask a platform engineer"})
+				". A platform engineer needs to set them up.", Fix{Label: "Ask a platform engineer"})
 		default:
 			l.add(CrewPrerequisitesMissing, Ready, "The namespace has the bot pack's Harness and tool servers.", Fix{})
 		}
@@ -460,7 +460,7 @@ func (s *Service) botChecks(ctx context.Context, b store.Bot) ([]Check, error) {
 	l := &list{kind: KindBot, id: b.ID, name: b.Name}
 	switch b.Status {
 	case store.BotDraft:
-		l.add(BotDraft, NeedsYou, "A draft: it starts nothing until it is activated.", l.here("Activate"))
+		l.add(BotDraft, NeedsYou, "A draft: it starts nothing until you turn it on.", l.here("Turn on"))
 	case store.BotPaused:
 		l.add(BotPaused, NeedsYou, "Paused: it starts no new work.", l.here("Resume"))
 	case store.BotRetired:
@@ -511,7 +511,7 @@ func (s *Service) botChecks(ctx context.Context, b store.Bot) ([]Check, error) {
 func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 	ns, name, ok := strings.Cut(b.AgentRef, "/")
 	if !ok || ns == "" || name == "" {
-		l.add(BotAgentMissing, NeedsYou, "It names no kagent Agent to run as.", l.here("Choose its Agent"))
+		l.add(BotAgentMissing, NeedsYou, "This bot isn't linked to an agent. Pick one, or ask a platform engineer.", l.here("Choose its agent"))
 		return nil
 	}
 	if s.Cluster == nil {
@@ -523,11 +523,11 @@ func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 		l.add(BotAgentMissing, Optional, "Workbench could not look up its Agent "+b.AgentRef+" just now: "+err.Error()+".", Fix{})
 		return nil
 	case !st.Found:
-		l.add(BotAgentMissing, NeedsYou, "Its Agent "+b.AgentRef+" does not exist. A platform engineer deploys the bot pack to the crew's namespace (up.sh bots), or pick another Agent.",
-			l.here("Choose its Agent"))
+		l.add(BotAgentMissing, NeedsYou, "Its agent "+b.AgentRef+" does not exist in the crew yet. Pick another agent, or ask a platform engineer to set it up.",
+			l.here("Choose its agent"))
 		return nil
 	case !st.Ready:
-		l.add(BotAgentNotReady, NeedsYou, "Its Agent "+b.AgentRef+" is not ready: "+st.Reason+".", Fix{Label: "Ask a platform engineer"})
+		l.add(BotAgentNotReady, NeedsYou, agentNotReady(b.AgentRef, st.Reason), Fix{Label: "Ask a platform engineer"})
 	default:
 		l.add(BotAgentMissing, Ready, "Its Agent "+b.AgentRef+" is ready.", Fix{})
 	}
@@ -540,12 +540,26 @@ func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 	case err != nil:
 		l.add(BotPrerequisitesMissing, Optional, "Workbench could not check the namespace "+ns+" just now: "+err.Error()+".", Fix{})
 	case len(missing) > 0:
-		l.add(BotPrerequisitesMissing, NeedsYou, "The namespace "+ns+" lacks "+strings.Join(missing, ", ")+", which it needs. A platform engineer deploys them (up.sh bots).",
+		l.add(BotPrerequisitesMissing, NeedsYou, "The namespace "+ns+" lacks "+strings.Join(missing, ", ")+", which it needs. A platform engineer needs to set them up.",
 			Fix{Label: "Ask a platform engineer"})
 	default:
 		l.add(BotPrerequisitesMissing, Ready, "Its namespace has the Harness and tool servers it uses.", Fix{})
 	}
 	return nil
+}
+
+// agentNotReady says why a bot's agent isn't ready in plain words. While
+// kagent is still preparing the agent's runtime its condition names its own
+// machinery (an ActorTemplate, its golden snapshot, the bootstrap bundle),
+// which tells a bot's owner nothing, so that case gets one plain sentence.
+func agentNotReady(ref, reason string) string {
+	r := strings.ToLower(reason)
+	for _, w := range []string{"actortemplate", "golden", "snapshot", "bootstrap"} {
+		if strings.Contains(r, w) {
+			return "Its agent " + ref + " is still being prepared. This usually takes a minute or two after the bot is turned on."
+		}
+	}
+	return "Its agent " + ref + " is not ready: " + reason + "."
 }
 
 func statusWord(s string) string {
@@ -559,7 +573,7 @@ func activateLabel(s string) string {
 	if s == store.BotPaused {
 		return "Resume the bot"
 	}
-	return "Activate the bot"
+	return "Turn the bot on"
 }
 
 func (s *Service) hasTemplate(name string) bool {

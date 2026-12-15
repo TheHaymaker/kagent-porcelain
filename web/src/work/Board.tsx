@@ -4,7 +4,7 @@
  * check passes, so each card shows who is doing it, which check finishes it
  * and what that check found, with its evidence.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Bot as BotIcon, CheckCircle2, Circle, Cpu, ExternalLink, Image, Link2, MessageSquare, Play, RotateCcw, ShieldCheck, Square, XCircle } from "lucide-react";
 import type { JsonObject } from "@bufbuild/protobuf";
@@ -25,6 +25,7 @@ import {
   actorLabel,
   assigneeLabel,
   CHECK_LABEL,
+  checkLabel,
   COLUMNS,
   GOAL_STATUS_LABEL,
   GOAL_STATUS_TONE,
@@ -37,10 +38,18 @@ import {
 } from "./logic";
 import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
+import { StaleNotice } from "./StaleNotice";
 import { useConfirm } from "@/ui/useConfirm";
+import { InfoHint } from "@/ui/Tooltip";
+import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT, phaseLabel } from "./logic";
+import { GoalPlanner } from "./GoalPlanner";
+import { TaskError } from "./TaskError";
+import { retryLine, retryPending } from "./taskError";
+import { mayAddTasks } from "./goalPlanner";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
-  const { board, error, loading, applyTask, reconnect } = useBoard(scope);
+  const live = useBoard(scope);
+  const { board, error, loading, applyTask, reconnect } = live;
   const { me } = useAuth();
   const actor: TaskActor = { personId: me?.person?.id ?? "", platform: abilities(me).platform };
   const hasBots = !!board?.columns.some((c) => c.tasks.some((t) => t.assigneeKind === AssigneeKind.BOT));
@@ -57,7 +66,20 @@ export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardS
       </EmptyState>
     );
   }
-  return <BoardView board={board} actor={actor} botIds={botIds} compact={compact} onTask={applyTask} stale={error} />;
+  // On one goal's own board, the people who may plan it can add to it here.
+  const goal = scope.goalId && !compact ? board.goals.find((g) => g.id === scope.goalId) : undefined;
+  const planner = goal && mayAddTasks(goal, actor) ? goal : undefined;
+  return (
+    <BoardView
+      board={board}
+      actor={actor}
+      botIds={botIds}
+      compact={compact}
+      onTask={applyTask}
+      live={live}
+      planner={planner ? (hasTasks) => <GoalPlanner goal={planner} hasTasks={hasTasks} onTask={applyTask} /> : undefined}
+    />
+  );
 }
 
 /**
@@ -76,7 +98,7 @@ export function AppBoardCard({ appId, appName, state }: { appId: string; appName
           Full board
         </Link>
       </div>
-      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} stale={state.error} />
+      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} live={state} />
     </section>
   );
 }
@@ -87,15 +109,18 @@ export function BoardView({
   botIds = new Map(),
   compact = false,
   onTask,
-  stale,
+  live,
+  planner,
 }: {
   board: Board;
   actor: TaskActor;
   botIds?: Map<string, string>;
   compact?: boolean;
   onTask: (task: WorkTask) => void;
-  /** Why live updates stopped, while the last board is still shown. */
-  stale?: string;
+  /** The watch behind the board, to say when it stopped updating. */
+  live?: BoardState;
+  /** Ways to add tasks, shown above the columns; told whether there are any yet. */
+  planner?: (hasTasks: boolean) => ReactNode;
 }) {
   const goals = useMemo(() => new Map(board.goals.map((g) => [g.id, g])), [board.goals]);
   const titles = useMemo(() => new Map(board.columns.flatMap((c) => c.tasks.map((t) => [t.id, t.title] as const))), [board.columns]);
@@ -107,17 +132,18 @@ export function BoardView({
   const done = all.filter((t) => t.status === TaskStatus.DONE).length;
   return (
     <div className={`board ${compact ? "board-compact" : ""}`}>
-      {stale && <p className="small muted" role="status">Live updates paused: {stale}</p>}
+      {live && <StaleNotice state={live} />}
       <ul className="goal-list" aria-label="Goals on this board">
         {board.goals.map((g) => (
           <GoalRow key={g.id} goal={g} />
         ))}
       </ul>
       <p className="small muted" aria-live="polite">
-        {done} of {total} tasks done
-        {board.version && ` · updated ${relativeTime(board.version)}`}
+        {total === 0 ? "No tasks yet" : `${done} of ${total} tasks done`}
+        {total > 0 && board.version && ` · last change ${relativeTime(board.version)}`}
       </p>
-      {compact ? (
+      {planner?.(total > 0)}
+      {planner && total === 0 ? null : compact ? (
         <ul className="task-rows" aria-label="Tasks">
           {ATTENTION.flatMap((status) => board.columns.find((c) => c.status === status)?.tasks ?? []).map((t) => (
             <TaskRow key={t.id} task={t} goal={goals.get(t.goalId)} actor={actor} botId={botIds.get(t.assignee)} onTask={onTask} />
@@ -171,17 +197,27 @@ function BoardColumns({
   botIds: Map<string, string>;
   onTask: (task: WorkTask) => void;
 }) {
-  const columns = COLUMNS.map((status) => ({ status, tasks: tasks.filter((t) => t.status === status) }));
+  // Failed and Cancelled only show once something is in them.
+  const columns = boardColumns(tasks);
   return (
     <div className="board-columns" role="list" aria-label="Tasks by status">
       {columns.map((col) => (
-        <section key={col.status} className="board-column" role="listitem" aria-labelledby={`col-${id}-${col.status}`}>
+        <section
+          key={col.status}
+          className="board-column"
+          role="listitem"
+          aria-labelledby={`col-${id}-${col.status}`}
+          aria-describedby={`col-${id}-${col.status}-hint`}
+        >
           <h3 id={`col-${id}-${col.status}`} className="board-column-head">
             <span>{TASK_STATUS_LABEL[col.status]}</span>
             <span className="board-count">{col.tasks.length}</span>
           </h3>
+          <p id={`col-${id}-${col.status}-hint`} className="board-column-hint small muted">
+            {COLUMN_HINT[col.status]}
+          </p>
           {col.tasks.length === 0 ? (
-            <p className="board-empty small muted">Nothing here</p>
+            <p className="board-empty small muted">None</p>
           ) : (
             <ul className="board-tasks">
               {col.tasks.map((t) => (
@@ -247,7 +283,7 @@ export function TaskCard({
   return (
     <article className={`card task-card task-${TaskStatus[task.status].toLowerCase()}`} aria-labelledby={`task-${task.id}`}>
       <div className="task-head">
-        {task.phase && <span className="task-phase">{task.phase}</span>}
+        {task.phase && <span className="task-phase">{phaseLabel(task.phase)}</span>}
         {task.attempts > 0 && (
           <span className="muted small task-attempts">
             Attempt {task.attempts}
@@ -264,10 +300,15 @@ export function TaskCard({
       </p>
       <p className="task-line small">
         <ShieldCheck size={14} aria-hidden />
-        <span className="task-line-text">{verifiesTitle ? `${CHECK_LABEL[task.verificationKind]} for “${verifiesTitle}”` : CHECK_LABEL[task.verificationKind]}</span>
-        {!task.verifiesTaskId && <OutcomeBadge outcome={outcome} status={task.status} />}
+        <span className="task-line-text">{verifiesTitle ? `${checkLabel(task.verificationKind, goal, actor.personId)} for “${verifiesTitle}”` : checkLabel(task.verificationKind, goal, actor.personId)}</span>
+        {!task.verifiesTaskId && !retryPending(task) && <OutcomeBadge outcome={outcome} status={task.status} />}
       </p>
-      {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED) && <p className="task-error small">{task.lastError}</p>}
+      {retryPending(task) && (
+        <p className="small task-retry" role="status">
+          {retryLine(task)}
+        </p>
+      )}
+      {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED || retryPending(task)) && <TaskError error={task.lastError} />}
       {(checks.length > 0 || report || task.instructions) && (
         <details className="task-more">
           <summary className="small">Details{checks.length > 0 ? ` · ${checks.length === 1 ? "1 check" : `${checks.length} checks`}` : ""}</summary>
@@ -291,7 +332,7 @@ export function TaskCard({
       <div className="task-foot">
         {task.sessionId && (
           <Link to={`/c/${task.sessionId}`} className="lift small">
-            <MessageSquare size={14} aria-hidden /> Open session
+            <MessageSquare size={14} aria-hidden /> Open conversation
           </Link>
         )}
         <TaskActionBar task={task} goal={goal} actor={actor} onTask={onTask} />
@@ -308,6 +349,7 @@ function Assignee({ task, botId }: { task: WorkTask; botId?: string }) {
       <span className="sr-only">{bot ? "Bot:" : "Agent:"}</span>
       {bot && botId ? <Link to={`/bots/${botId}`}>{assigneeLabel(task)}</Link> : <span>{assigneeLabel(task)}</span>}
       <span className="muted">{bot ? "bot" : task.assignee ? "agent" : ""}</span>
+      {(bot || task.assignee) && <InfoHint align="start" label="What agents and bots are" text={AGENT_OR_BOT_HINT} />}
     </>
   );
 }
@@ -371,7 +413,7 @@ function TaskActionBar({
           busy={busy === "cancel"}
           aria-label={`Cancel “${task.title}”`}
           onClick={async () => {
-            const yes = await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its session stops." : ""}`, {
+            const yes = await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its conversation stops." : ""}`, {
               confirmLabel: "Cancel task",
               cancelLabel: "Keep task",
               tone: "danger",
@@ -414,20 +456,21 @@ function TaskRow({ task, goal, actor, botId, onTask }: { task: WorkTask; goal: G
   const outcome = task.verification?.outcome ?? VerificationOutcome.UNSPECIFIED;
   return (
     <li className={`task-row task-${TaskStatus[task.status].toLowerCase()}`}>
-      <Badge tone={TASK_STATUS_TONE[task.status]}>{TASK_STATUS_LABEL[task.status]}</Badge>
+      {retryPending(task) ? <Badge tone="warning">Will try again</Badge> : <Badge tone={TASK_STATUS_TONE[task.status]}>{TASK_STATUS_LABEL[task.status]}</Badge>}
       <div className="task-row-main">
         <span className="task-title">{task.title}</span>
         <span className="task-line small muted">
           <Assignee task={task} botId={botId} />
           <span aria-hidden>·</span>
-          <span>{CHECK_LABEL[task.verificationKind]}</span>
-          {!task.verifiesTaskId && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
+          <span>{checkLabel(task.verificationKind, goal, actor.personId)}</span>
+          {!task.verifiesTaskId && !retryPending(task) && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
         </span>
-        {task.status === TaskStatus.FAILED && task.lastError && <span className="task-error small">{task.lastError}</span>}
+        {retryPending(task) && <span className="small task-retry">{retryLine(task)}</span>}
+        {(task.status === TaskStatus.FAILED || retryPending(task)) && task.lastError && <TaskError error={task.lastError} />}
       </div>
       <div className="task-row-side">
         {task.sessionId && (
-          <Link to={`/c/${task.sessionId}`} className="small" aria-label={`Open the session for “${task.title}”`}>
+          <Link to={`/c/${task.sessionId}`} className="small" aria-label={`Open conversation for “${task.title}”`}>
             Session
           </Link>
         )}
@@ -454,7 +497,7 @@ export function CheckView({ check }: { check: Check }) {
           {CHECK_LABEL[check.kind]} {check.passed ? "passed" : "failed"}
         </strong>
       </p>
-      <p className="small muted">{[check.recordedBy && actorLabel(check.recordedBy), check.at && fullTime(check.at)].filter(Boolean).join(" · ")}</p>
+      <p className="small muted">{[check.recordedBy && actorLabel(check.recordedBy, true), check.at && fullTime(check.at)].filter(Boolean).join(" · ")}</p>
       {check.summary && <p className="small">{check.summary}</p>}
       {ev.buildId && (
         <p className="small muted">
@@ -468,7 +511,7 @@ export function CheckView({ check }: { check: Check }) {
               {s.result === "pass" ? <CheckCircle2 size={13} aria-hidden className="tone-success" /> : <XCircle size={13} aria-hidden className="tone-danger" />}
               <span>
                 {s.step}
-                {s.observed && <span className="muted"> — {s.observed}</span>}
+                {s.observed && <span className="muted">: {s.observed}</span>}
               </span>
             </li>
           ))}

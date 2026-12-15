@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// ImageService serves the images the platform Designer made in a
+// conversation (plan P0.14). Images are kept in Workbench's database, never
+// at a public URL, and only the person the conversation is for may read
+// one; for anyone else an image is NotFound.
+service ImageService {
+  rpc GetImage(GetImageRequest) returns (GetImageResponse);
+}
+
+message GetImageRequest {
+  // The ID the Designer's design_make_image tool returned.
+  string image_id = 1;
+}
+
+message GetImageResponse {
+  string image_id = 1;
+  // image/png or image/jpeg.
+  string content_type = 2;
+  // The image itself.
+  bytes data = 3;
+  // What the Designer asked for, for the image's alt text.
+  string prompt = 4;
+  google.protobuf.Timestamp created_at = 5;
+}

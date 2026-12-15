@@ -14,8 +14,9 @@ import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { BotLibraryCard } from "@/library/BotLibrary";
-import { DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
+import { AUTONOMY_TITLE, DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
 import { ToolPicker } from "@/bots/ToolPicker";
+import { MakeDefaultBot } from "@/bots/MakeDefaultBot";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -42,6 +43,7 @@ import { describeCron } from "./SchedulesPage";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { BOTS_NEVER, NONE } from "@/lib/words";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
@@ -112,7 +114,7 @@ export function BotDetailPage() {
       <header className="page-header">
         <div>
           <h1>{spec?.displayName || b.name}</h1>
-          <p className="page-desc">{spec?.goal || "No goal set."}</p>
+          <p className="page-desc">{spec?.goal || "No job set."}</p>
           <p className="small muted">
             <code>{b.name}</code> · owned by {personName(b.owner)}
           </p>
@@ -136,9 +138,9 @@ export function BotDetailPage() {
                   variant="primary"
                   icon={<Play size={16} />}
                   busy={busy === "resume"}
-                  onClick={() => void act("resume", () => api.bots.resumeBot({ id: b.id }), b.status === BotStatus.DRAFT ? "Activated." : "Resumed.")}
+                  onClick={() => void act("resume", () => api.bots.resumeBot({ id: b.id }), b.status === BotStatus.DRAFT ? "Turned on." : "Resumed.")}
                 >
-                  {b.status === BotStatus.DRAFT ? "Activate" : "Resume"}
+                  {b.status === BotStatus.DRAFT ? "Turn on" : "Resume"}
                 </Button>
               )}
               <Button
@@ -213,7 +215,14 @@ export function BotDetailPage() {
               <li>Anyone on the crew pressing Start with bot on an item in the Inbox</li>
             </ul>
             {sources.length === 0 && handsOn.length === 0 && (
-              <p className="small muted">No integration, routing rule or Triage sends it work. Make it an integration's default bot, or name it in a routing rule.</p>
+              <>
+                <p className="small muted">Nothing sends this bot work yet.</p>
+                {b.status === BotStatus.ACTIVE ? (
+                  <MakeDefaultBot bot={b} onDone={loaded.reload} />
+                ) : (
+                  !retired && <p className="small muted">Turn it on first. Only a bot that's on can be an integration's default bot.</p>
+                )}
+              </>
             )}
             <p className="small muted">
               {spec?.handoff
@@ -231,7 +240,7 @@ export function BotDetailPage() {
                 {spec.heartbeat && (
                   <div className="small">
                     <p>
-                      Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))} and starts a session only when something
+                      Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))}, and only starts work when something
                       changed. Last checked {b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : "never"}.
                     </p>
                     {spec.heartbeat.config && Object.keys(spec.heartbeat.config).length > 0 && (
@@ -249,7 +258,7 @@ export function BotDetailPage() {
           <section aria-labelledby="recent-title" className="card bot-card">
             <h2 id="recent-title">Recent work</h2>
             {runs.error && <ErrorBanner message={runs.error} onRetry={runs.reload} />}
-            {runs.data && runs.data.length === 0 && <p className="muted small">No runs yet. They appear here when work, a schedule or the heartbeat wakes it.</p>}
+            {runs.data && runs.data.length === 0 && <p className="muted small">No runs yet. They appear here when work, a schedule or a check wakes it.</p>}
             {runs.data && runs.data.length > 0 && (
               <ul className="recent-work" aria-label="Recent work">
                 {runs.data.slice(0, 5).map((r) => (
@@ -262,7 +271,7 @@ export function BotDetailPage() {
                         {r.sessionId && (
                           <>
                             {" · "}
-                            <Link to={`/c/${r.sessionId}`}>Session</Link>
+                            <Link to={`/c/${r.sessionId}`}>Open conversation</Link>
                           </>
                         )}
                       </span>
@@ -303,7 +312,7 @@ export function BotDetailPage() {
             ) : (
               <p className="small">No tools granted.</p>
             )}
-            <p className="small muted">No merge, approve or deploy tools</p>
+            <p className="small muted">{BOTS_NEVER}</p>
           </section>
         </aside>
       </div>
@@ -313,9 +322,10 @@ export function BotDetailPage() {
           <h2 id="goal-title">How it runs</h2>
           <dl className="kv">
             <div>
-              <dt>Agent</dt>
+              <dt>Runs on</dt>
               <dd>
-                <code>{spec?.agent || "—"}</code>
+                <code>{spec?.agent || NONE}</code>
+                <span className="field-hint">The agent program that does the thinking. Bots made from the same template share one.</span>
               </dd>
             </div>
             <div>
@@ -360,7 +370,7 @@ export function BotDetailPage() {
           <h2 id="runs-title">Run history</h2>
           {runs.data && runs.data.length > 0 && <span className="muted small">{money(totalCents)} across these runs</span>}
         </div>
-        {runs.data && runs.data.length === 0 && <EmptyState title="No runs yet">Runs appear here when work, a schedule or the heartbeat wakes the bot.</EmptyState>}
+        {runs.data && runs.data.length === 0 && <EmptyState title="No runs yet">Runs appear here when work, a schedule or a check wakes the bot.</EmptyState>}
         {runs.data && runs.data.length > 0 && (
           <div className="table-wrap">
             <table className="table">
@@ -369,11 +379,11 @@ export function BotDetailPage() {
                   <th scope="col">Started</th>
                   <th scope="col">Woken by</th>
                   <th scope="col">What happened</th>
-                  <th scope="col">Outcome</th>
+                  <th scope="col">Result</th>
                   <th scope="col" className="num">
                     Cost
                   </th>
-                  <th scope="col">Session</th>
+                  <th scope="col">Conversation</th>
                 </tr>
               </thead>
               <tbody>
@@ -384,12 +394,12 @@ export function BotDetailPage() {
                       {RUN_TRIGGER_LABEL[r.trigger]}
                       {r.triggerRef && <span className="muted small table-sub">{r.triggerRef}</span>}
                     </td>
-                    <td>{r.summary || <span className="muted">—</span>}</td>
+                    <td>{r.summary || <span className="muted">{NONE}</span>}</td>
                     <td>
                       <Badge tone={RUN_OUTCOME_TONE[r.outcome]}>{RUN_OUTCOME_LABEL[r.outcome]}</Badge>
                     </td>
                     <td className="num">{money(r.costCents)}</td>
-                    <td>{r.sessionId ? <Link to={`/c/${r.sessionId}`}>Open</Link> : <span className="muted">—</span>}</td>
+                    <td>{r.sessionId ? <Link to={`/c/${r.sessionId}`}>Open</Link> : <span className="muted">{NONE}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -403,7 +413,7 @@ export function BotDetailPage() {
   );
 }
 
-const LEVEL_TITLE: Record<Autonomy, string> = { suggest: "Suggest", draft: "Draft", ready: "Ready" };
+const LEVEL_TITLE = AUTONOMY_TITLE;
 
 /**
  * "How far it goes on its own": the dial as three tiles, within the crew's
@@ -461,7 +471,7 @@ function AutonomyCard({
       });
       if (res.bot) onSaved(res.bot);
       setPicked(undefined);
-      toast(`Now ${LEVEL_TITLE[change.level]}. The change is in the audit trail.`, "success");
+      toast(`Now ${LEVEL_TITLE[change.level]}. You can see the change in Activity.`, "success");
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -474,8 +484,7 @@ function AutonomyCard({
       <div className="bot-card-head">
         <h2 id="dial-title">How far it goes on its own</h2>
         <span className="muted small">
-          Crew ceiling: {LEVEL_TITLE[ceiling]}
-          {!crew.data?.ceiling && crew.data && " (the default)"}
+          This crew allows up to {LEVEL_TITLE[ceiling]}. A maintainer can change it on the <Link to={`/crews/${bot.crewId}#bot-limits-title`}>crew page</Link>.
         </span>
       </div>
       <RadioTiles
@@ -490,7 +499,7 @@ function AutonomyCard({
           id: d.id,
           title: d.title,
           description: d.description,
-          disabledReason: rank(d.id) > rank(ceiling) ? "Above the crew's ceiling: a crew maintainer raises it" : undefined,
+          disabledReason: rank(d.id) > rank(ceiling) ? "Above the most this crew lets a bot do. A crew maintainer can raise it." : undefined,
         }))}
       />
       {change && (
@@ -536,7 +545,7 @@ function AutonomyCard({
           </div>
         </div>
       )}
-      <p className="muted small">Merging, approving and production deploys are never on this dial. People do those.</p>
+      <p className="muted small">{BOTS_NEVER}</p>
       {!canChange && <p className="muted small">Only the bot's owner or a platform engineer can move it.</p>}
     </section>
   );
@@ -625,7 +634,7 @@ function SpendCard({ bot, runs, crew, model, canSetCap }: { bot: Bot; runs?: Bot
           <>
             <Meter value={Number(spent)} max={Number(budget)} label={`${crew.name} crew budget used`} />
             <p className="small">
-              {crew.name} crew: {money(spent)} of {money(budget)}
+              {crew.name} budget, shared by all its bots and members: {money(spent)} of {money(budget)}
             </p>
           </>
         ) : (
@@ -664,7 +673,7 @@ function SpendCard({ bot, runs, crew, model, canSetCap }: { bot: Bot; runs?: Bot
   );
 }
 
-/** The lessons it works under, as chips: the skills a bot's record names. */
+/** The lessons it works under, as chips. Its skills come with its agent, so they're in the Library, not here. */
 function SkillsCard({ lessons }: { lessons: string[] }) {
   const loaded = useRpc(
     async (signal) =>
@@ -675,9 +684,9 @@ function SkillsCard({ lessons }: { lessons: string[] }) {
   const shown = loaded.data ?? lessons.map((id) => ({ id, text: id }));
   return (
     <section aria-labelledby="skills-title" className="card bot-card">
-      <h2 id="skills-title">Skills it uses</h2>
+      <h2 id="skills-title">Lessons it follows</h2>
       {shown.length > 0 ? (
-        <ul className="chips" aria-label="Skills it uses">
+        <ul className="chips" aria-label="Lessons it follows">
           {shown.map((l) => (
             <li key={l.id}>
               <Link className="tag-chip" to="/lessons" title={l.text}>
@@ -687,9 +696,11 @@ function SkillsCard({ lessons }: { lessons: string[] }) {
           ))}
         </ul>
       ) : (
-        <p className="small">No lessons bound to it; its agent's own skills come with the agent.</p>
+        <p className="small">No lessons yet. Lessons come from review comments on the crew's merge requests.</p>
       )}
-      <p className="muted small">Crew conventions grow from lessons in review comments.</p>
+      <p className="muted small">
+        Skills come with its agent. Find them in the <Link to="/library">Library</Link>.
+      </p>
     </section>
   );
 }
@@ -703,7 +714,7 @@ function memoryLabel(scope: string): string {
     case "none":
       return "Nothing between runs";
     default:
-      return scope || "—";
+      return scope || NONE;
   }
 }
 
@@ -764,7 +775,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
         updateMask: { paths },
       });
       if (res.bot) onSaved(res.bot);
-      toast("Saved. The change is in the audit trail.", "success");
+      toast("Saved. You can see the change in Activity.", "success");
       onClose();
     } catch (err) {
       setError(friendlyError(err));
@@ -791,7 +802,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
     >
       {error && <ErrorBanner message={error} />}
       <Field label="Name people see">{(id) => <TextInput id={id} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />}</Field>
-      <Field label="Goal">{(id) => <TextArea id={id} rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} />}</Field>
+      <Field label="Job" hint="The one job this bot does, in a sentence or two.">{(id) => <TextArea id={id} rows={3} value={goal} onChange={(e) => setGoal(e.target.value)} />}</Field>
       <div className="form-row">
         <ModelField value={model} onChange={setModel} models={models.data} error={models.error} loading={models.loading} />
         <Field label="Remembers">
@@ -816,7 +827,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
           }}
         />
       ) : (
-        <Field label="Tools" hint="One MCP server per line: server: tool_a, tool_b. Merge, approve, deploy, access and delete tools are refused.">
+        <Field label="Tools" hint={`One connector per line: connector: tool_a, tool_b. ${BOTS_NEVER}`}>
           {(id, hintId) => (
             <TextArea id={id} rows={4} value={grantsText} onChange={(e) => setGrantsText(e.target.value)} aria-describedby={hintId} className="mono" spellCheck={false} />
           )}

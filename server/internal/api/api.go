@@ -28,6 +28,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/images"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
@@ -83,6 +84,7 @@ type Server struct {
 	wb.UnimplementedWorkflowServiceServer
 	wb.UnimplementedEstimateServiceServer
 	wb.UnimplementedAccessServiceServer
+	wb.UnimplementedImageServiceServer
 
 	Store      *store.Store
 	Authz      *authz.Authorizer
@@ -150,6 +152,9 @@ type Server struct {
 	// Previews makes links to apps' test versions on the preview proxy
 	// (requirement 32); nil answers GetPreviewLink with FailedPrecondition.
 	Previews *preview.Linker
+	// Images are the Designer's images (plan P0.14); nil answers GetImage
+	// with Unavailable.
+	Images *images.Service
 	// PersonTools are the tools on /mcp a person may call, for the CLI and
 	// /mcp screen.
 	PersonTools []mcptools.PersonTool
@@ -186,6 +191,7 @@ func (s *Server) Register(r grpc.ServiceRegistrar) {
 	wb.RegisterEvidenceServiceServer(r, s)
 	wb.RegisterWorkflowServiceServer(r, s)
 	wb.RegisterEstimateServiceServer(r, s)
+	wb.RegisterImageServiceServer(r, s)
 }
 
 // MethodPolicies declares access for every method Register adds. kagent's
@@ -198,7 +204,8 @@ func MethodPolicies() map[string]auth.AccessMode {
 		wb.AuditService_ServiceDesc, wb.NotificationService_ServiceDesc, wb.UsageService_ServiceDesc, wb.ComponentService_ServiceDesc,
 		wb.CrewService_ServiceDesc, wb.WorkService_ServiceDesc, wb.WorkItemService_ServiceDesc, wb.LibraryService_ServiceDesc, wb.LessonService_ServiceDesc, wb.BotService_ServiceDesc,
 		wb.IntegrationService_ServiceDesc, wb.ScheduleService_ServiceDesc, wb.ReadinessService_ServiceDesc, wb.PreferenceService_ServiceDesc, wb.SearchService_ServiceDesc, wb.FleetGraphService_ServiceDesc, wb.CrewSecretService_ServiceDesc,
-		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc, wb.WorkflowService_ServiceDesc, wb.EstimateService_ServiceDesc, wb.AccessService_ServiceDesc} {
+		wb.SettingsService_ServiceDesc, wb.EvidenceService_ServiceDesc, wb.WorkflowService_ServiceDesc, wb.EstimateService_ServiceDesc, wb.AccessService_ServiceDesc,
+		wb.ImageService_ServiceDesc} {
 		for _, m := range sd.Methods {
 			out["/"+sd.ServiceName+"/"+m.MethodName] = accessFor(m.MethodName)
 		}

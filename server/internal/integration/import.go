@@ -186,7 +186,7 @@ func (s *Service) waitWarning(ctx context.Context, i store.Integration, n int) (
 	case err != nil:
 		return "", err
 	case b.Status != store.BotActive:
-		return fmt.Sprintf("%s will wait on Work items: the default bot %s is %s. Activate it, then start the waiting items, or start them by hand.",
+		return fmt.Sprintf("%s will wait on Work items: the default bot %s is %s. Turn it on, then start the waiting items, or start them by hand.",
 			these, b.Name, b.Status), nil
 	}
 	return "", nil

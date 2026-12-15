@@ -9,7 +9,8 @@ import {
   ReviewStatus,
   type Approval,
 } from "@/gen/workbench/v1/approvals_pb";
-import { personName } from "@/lib/format";
+import { KIND_LABEL, personName } from "@/lib/format";
+import { helperName } from "@/work/helperName";
 
 /** Buttons appear only for a pending approval the server says the caller may decide. */
 export function canDecide(approval: Approval): boolean {
@@ -61,7 +62,7 @@ export function whyNotDecider(
   const isRequester = !!myId && approval.requester?.id === myId;
   if (isRequester && !approval.requesterMayDecide) {
     return approval.kind === ActionKind.PRODUCTION_DEPLOY
-      ? "Production deploys need a second pair of eyes, so someone other than you approves this."
+      ? "Going live needs a second pair of eyes, so someone other than you approves this."
       : "Steps like this need someone other than the requester to approve.";
   }
   return undefined;
@@ -80,7 +81,7 @@ const ACTIONS: Record<string, string> = {
   bigquery_create_dataset: "Create a dataset",
 };
 
-function describeCall(name: string, args: unknown): string {
+export function describeCall(name: string, args: unknown): string {
   const action =
     ACTIONS[name] ??
     name
@@ -103,6 +104,35 @@ export function approvalTitle(approval: Approval): string {
   if (!calls.length) return "Approval needed";
   const parts = calls.map((c) => describeCall(c.name, c.args));
   return `${parts.join("; ")}?`;
+}
+
+/**
+ * What an approval's badge says in Maker mode: what the step does, not the
+ * kind of change an engineer would file it under.
+ */
+export const MAKER_KIND_LABEL: Record<ActionKind, string> = {
+  ...KIND_LABEL,
+  [ActionKind.PRODUCTION_DEPLOY]: "Goes live",
+  [ActionKind.IAM_CHANGE]: "Changes who can get in",
+  [ActionKind.DATA_DELETION]: "Deletes data",
+  [ActionKind.NEW_SPEND]: "Costs money",
+  [ActionKind.DATA_SHARING]: "Shares data",
+  [ActionKind.LIBRARY_PUBLISH]: "Shares with everyone",
+  [ActionKind.CONNECTOR_DEPLOY]: "Goes live",
+  [ActionKind.WORKFLOW_PUBLISH]: "Goes live",
+  [ActionKind.BOT_CHANGE]: "Changes a bot",
+  [ActionKind.WORKFLOW_CHANGE]: "Changes a workflow",
+};
+
+/** The badge for an approval's kind: plain words in Maker mode, the engineer's label otherwise. */
+export function kindLabel(kind: ActionKind, maker: boolean): string {
+  return (maker ? MAKER_KIND_LABEL : KIND_LABEL)[kind];
+}
+
+/** "Requested by Dana, from a conversation with the Concierge", with no raw agent id. */
+export function requestedBy(approval: Approval): string {
+  const who = `Requested by ${personName(approval.requester)}`;
+  return approval.agent ? `${who}, from a conversation with ${helperName(approval.agent)}` : who;
 }
 
 /** Plain words for the review rule that made a request routine or risky. */

@@ -34,6 +34,23 @@ export function CrewSettingsSection() {
   );
 }
 
+/**
+ * The same limits on the crew's own page, as "Bot limits" (T5-4), for the
+ * crew the page shows rather than the one the rail has chosen.
+ */
+export function CrewBotLimits({ crewId }: { crewId: string }) {
+  const rpc = useRpc(async (signal) => (await api.settings.getCrewSettings({ crewId }, { signal })).settings, [crewId]);
+  return (
+    <section className="section" aria-labelledby="bot-limits-title">
+      <h2 id="bot-limits-title">Bot limits</h2>
+      <p className="muted small">The most the crew's bots may do on their own, who may start them and the models they may use.</p>
+      <States rpc={rpc} loading={<Skeleton lines={4} label="Loading bot limits" />} errorTitle="Bot limits didn't load">
+        {(s) => (s ? <CrewSettingsBody key={s.crewId} settings={s} reload={rpc.reload} /> : null)}
+      </States>
+    </section>
+  );
+}
+
 function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSettings; reload: () => void }) {
   const [s, setS] = useState(initial);
   const [lowering, setLowering] = useState<string>();
@@ -46,7 +63,7 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
     try {
       const res = await api.settings.setCrewAutonomyCeiling({ crewId: s.crewId, maxAutonomy: level });
       if (res.settings) setS(res.settings);
-      toast("Autonomy ceiling saved.", "success");
+      toast("Saved the most a bot may do.", "success");
     } catch (err) {
       toast(friendlyError(err), "danger");
       reload();
@@ -91,9 +108,9 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
   return (
     <>
       <h3>How far bots may go on their own</h3>
-      <p className="muted">The highest autonomy any of the crew's bots may be set to.{readOnly && " Only the crew's maintainers change it."}</p>
+      <p className="muted">The furthest any of the crew's bots may be set to go.{readOnly && " Only a crew maintainer changes it."}</p>
       <RadioTiles
-        label="Autonomy ceiling"
+        label="Most a bot may do"
         value={s.maxAutonomy}
         readOnly={readOnly}
         onChange={pickCeiling}
@@ -144,7 +161,7 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
           <h3 id="crew-models-title">Models bots may use</h3>
           <p className="muted">
             The organisation's model list. Untick a model to keep this crew's bots off it; the model gateway then refuses it for the crew's key too.
-            {readOnly && " Only the crew's maintainers change it."}
+            {readOnly && " Only a crew maintainer changes it."}
           </p>
           <ul className="list compact" aria-labelledby="crew-models-title">
             {s.models.map((m) => (
@@ -199,7 +216,7 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
 
       <ConfirmDialog
         open={!!lowering}
-        title="Lower the autonomy ceiling?"
+        title="Lower the most a bot may do?"
         confirmLabel="Lower it"
         tone="danger"
         onConfirm={() => (lowering ? setCeiling(lowering) : undefined)}

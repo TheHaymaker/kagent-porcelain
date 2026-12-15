@@ -112,7 +112,7 @@ svc/kagent-controller 8083` and `--server http://localhost:8083`).
 
 Some clients cannot sign in with a browser: a pipeline, or an MCP client
 with no headers helper. Make them a token, in the web app under
-**CLI and /mcp** or here:
+**Editor and terminal** or here:
 
 ```sh
 wb tokens create --name laptop                          # acts as you, read only
@@ -173,7 +173,7 @@ Other clients (Cursor, VS Code, Gemini CLI) take the same URL and header in
 their HTTP MCP server settings.
 
 What you get: Workbench's tools for people, `list_work_items`, `read_board`,
-`start_bot`, `create_goal` and `workbench_whoami` (the **CLI and /mcp**
+`start_bot`, `create_goal` and `workbench_whoami` (the **Editor and terminal**
 screen lists them with the scope each needs), and, when signed in rather
 than holding a token, kagent's tools, `list_agents`, `invoke_agent` (send work to a
 crew agent and read its answer) and `list_sessions`, plus sandboxes, each

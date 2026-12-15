@@ -1,16 +1,18 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { Archive, Copy, KeyRound, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
+import { Archive, ChevronDown, Copy, KeyRound, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
+import { NewBotDialog } from "@/bots/NewBotDialog";
 import { DuplicateCrewDialog } from "@/crews/DuplicateCrewDialog";
 import { CREW_ROLE_LABEL, memberName, PROVISION_LABEL, PROVISION_TONE } from "@/crews/labels";
 import { CrewMemberKind, CrewProvisionState, CrewRole, type Crew, type CrewMember, type CrewToolGrant } from "@/gen/workbench/v1/crews_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
+import { CrewBotLimits } from "@/settings/CrewSettings";
 import { fullTime, money, personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button, IconButton, ButtonLink } from "@/ui/Button";
@@ -19,12 +21,16 @@ import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
 import { DetailPending, ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { CrewBudgetDialog } from "@/usage/CrewBudget";
+import { AddIntegrationDialog } from "../integrations/AddIntegrationDialog";
+import { CrewContents } from "./CrewContents";
 import { CrewPolicy } from "./CrewPolicy";
 import { CrewSessions } from "./CrewSessions";
 import { CrewFlow } from "./CrewFlow";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 export function CrewDetailPage() {
   const { crewId = "" } = useParams();
@@ -33,10 +39,12 @@ export function CrewDetailPage() {
   const confirm = useConfirm();
   const platform = isPlatform(me);
   const detail = useRpc(async (signal) => api.crews.getCrew({ id: crewId }, { signal }), [crewId]);
-  const [budgetOpen, setBudgetOpen] = useState(false);
   const [grantsOpen, setGrantsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [newBotOpen, setNewBotOpen] = useState(false);
+  const [addIntegrationOpen, setAddIntegrationOpen] = useState(false);
+  const [added, setAdded] = useState(0);
   const [busy, setBusy] = useState<string>();
 
   if (!detail.data?.crew) return <DetailPending crumbs={[{ label: "Crews", to: "/crews" }, { label: "Crew" }]} what="crew" error={detail.error} onRetry={detail.reload} />;
@@ -124,34 +132,17 @@ export function CrewDetailPage() {
       {platform && <DuplicateCrewDialog crew={crew} open={duplicateOpen} onClose={() => setDuplicateOpen(false)} />}
       <ReadinessPanel kind={ReadinessKind.CREW} id={crew.id} here={`/crews/${crew.id}`} />
 
-      <div className="detail-grid">
-        <section aria-labelledby="about-title" className="section">
-          <h2 id="about-title">About</h2>
-          <dl className="kv">
-            <div>
-              <dt>Namespace</dt>
-              <dd>
-                <code>{crew.namespace}</code>
-              </dd>
-            </div>
-            <div>
-              <dt>Service account</dt>
-              <dd className="wrap">{crew.gcpServiceAccount ? <code>{crew.gcpServiceAccount}</code> : "—"}</dd>
-            </div>
-            <div>
-              <dt>Model key kept in</dt>
-              <dd>{crew.litellmKeyRef ? <code>{crew.litellmKeyRef}</code> : "—"}</dd>
-            </div>
-            <div>
-              <dt>Created</dt>
-              <dd>
-                {fullTime(crew.createdAt)} by {personName(crew.createdBy)}
-              </dd>
-            </div>
-          </dl>
-        </section>
-        <BudgetSection crew={crew} platform={platform} onChange={() => setBudgetOpen(true)} />
-      </div>
+      <CrewContents
+        crew={crew}
+        grants={detail.data.grants}
+        member={member}
+        maintainer={maintainer}
+        refresh={added}
+        onNewBot={() => setNewBotOpen(true)}
+        onAddIntegration={() => setAddIntegrationOpen(true)}
+      />
+
+      <BudgetSection crew={crew} onChanged={detail.reload} />
 
       <section aria-labelledby="members-title" className="section">
         <div className="section-head">
@@ -171,28 +162,91 @@ export function CrewDetailPage() {
 
       <GrantsSection grants={detail.data.grants} platform={platform && !crew.archived} onChange={() => setGrantsOpen(true)} />
 
-      <CrewFlow crewId={crew.id} />
+      <CrewFlow
+        crewId={crew.id}
+        onAddIntegration={maintainer && !crew.archived ? () => setAddIntegrationOpen(true) : undefined}
+        onNewBot={member && !crew.archived ? () => setNewBotOpen(true) : undefined}
+      />
+
+      <CrewBotLimits crewId={crew.id} />
 
       <CrewPolicy crewId={crew.id} canEdit={maintainer && !crew.archived} />
 
       <CrewSessions crew={crew} maintainer={maintainer} />
 
-      <BudgetDialog crew={crew} open={budgetOpen} onClose={() => setBudgetOpen(false)} onSaved={detail.reload} />
+      <section aria-labelledby="about-title" className="section">
+        <details className="version-detail">
+          <summary>
+            <h2 id="about-title" className="inline-h">
+              Technical details
+            </h2>{" "}
+            <ChevronDown size={14} className="chev" aria-hidden />
+          </summary>
+          <dl className="kv">
+            <div>
+              <dt>Namespace</dt>
+              <dd>
+                <code>{crew.namespace}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>Service account</dt>
+              <dd className="wrap">{crew.gcpServiceAccount ? <code>{crew.gcpServiceAccount}</code> : NONE}</dd>
+            </div>
+            <div>
+              <dt>Model key kept in</dt>
+              <dd>{crew.litellmKeyRef ? <code>{crew.litellmKeyRef}</code> : NONE}</dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>
+                {fullTime(crew.createdAt)} by {personName(crew.createdBy)}
+              </dd>
+            </div>
+          </dl>
+        </details>
+      </section>
+
       <GrantsDialog crewId={crew.id} grants={detail.data.grants} open={grantsOpen} onClose={() => setGrantsOpen(false)} onSaved={detail.reload} />
       <AddMemberDialog crewId={crew.id} open={addOpen} onClose={() => setAddOpen(false)} onSaved={detail.reload} />
+      {newBotOpen && (
+        <NewBotDialog
+          open
+          onClose={() => {
+            setNewBotOpen(false);
+            setAdded((n) => n + 1);
+          }}
+          crews={[crew]}
+          crewId={crew.id}
+        />
+      )}
+      <AddIntegrationDialog
+        open={addIntegrationOpen}
+        onClose={() => setAddIntegrationOpen(false)}
+        platform={platform}
+        crewId={crew.id}
+        onAdded={() => setAdded((n) => n + 1)}
+      />
     </div>
   );
 }
 
-function BudgetSection({ crew, platform, onChange }: { crew: Crew; platform: boolean; onChange: () => void }) {
+/**
+ * The crew's budget. Change budget opens the same dialog as the Usage page
+ * (T5-32), for whoever the server says may change it.
+ */
+function BudgetSection({ crew, onChanged }: { crew: Crew; onChanged: () => void }) {
   const budget = Number(crew.monthlyBudgetCents);
   const spent = Number(crew.spentCentsMtd);
+  const editor = useRpc(async (signal) => (await api.usage.getCrewBudget({ crewId: crew.id }, { signal })).budget, [crew.id], { enabled: !crew.archived });
+  const [changing, setChanging] = useState(false);
+  const canChange = !crew.archived && !!editor.data?.canChange;
   return (
     <section aria-labelledby="budget-title" className="section">
       <div className="section-head">
         <h2 id="budget-title">Budget</h2>
-        {platform && !crew.archived && (
-          <Button size="sm" variant="ghost" onClick={onChange}>
+        {canChange && (
+          <Button size="sm" variant="ghost" onClick={() => setChanging(true)}>
             Change budget
           </Button>
         )}
@@ -217,6 +271,18 @@ function BudgetSection({ crew, platform, onChange }: { crew: Crew; platform: boo
         )}
       </div>
       <BotSpendList crewId={crew.id} />
+      {canChange && editor.data && (
+        <CrewBudgetDialog
+          budget={editor.data}
+          mode="change"
+          open={changing}
+          onClose={() => setChanging(false)}
+          onChanged={(next) => {
+            editor.setData(next);
+            onChanged();
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -336,7 +402,7 @@ function GrantsSection({ grants, platform, onChange }: { grants: CrewToolGrant[]
         )}
       </div>
       {grants.length === 0 ? (
-        <p className="muted">No tools granted yet. A platform engineer grants tool servers to crews.</p>
+        <p className="muted">No tools yet. A platform engineer adds tools on the crew's page. Installing a connector from the Library doesn't add its tools.</p>
       ) : (
         <ul className="grant-list">
           {[...byServer.entries()].map(([server, tools]) => (
@@ -358,49 +424,6 @@ function GrantsSection({ grants, platform, onChange }: { grants: CrewToolGrant[]
         </ul>
       )}
     </section>
-  );
-}
-
-function BudgetDialog({ crew, open, onClose, onSaved }: { crew: Crew; open: boolean; onClose: () => void; onSaved: () => void }) {
-  const [value, setValue] = useState(() => (Number(crew.monthlyBudgetCents) / 100).toString());
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const save = async () => {
-    const dollars = Number(value);
-    if (!Number.isFinite(dollars) || dollars < 0) return setError("Enter an amount, or 0 for no crew budget.");
-    setBusy(true);
-    setError(undefined);
-    try {
-      await api.crews.setCrewBudget({ crewId: crew.id, monthlyCents: BigInt(Math.round(dollars * 100)) });
-      onClose();
-      onSaved();
-    } catch (err) {
-      setError(friendlyError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title="Crew budget"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button variant="primary" busy={busy} onClick={() => void save()}>
-            Save budget
-          </Button>
-        </>
-      }
-    >
-      {error && <ErrorBanner message={error} />}
-      <Field label="Monthly budget (USD)" hint={`Spent so far this month: ${money(crew.spentCentsMtd)}. 0 means no crew budget.`}>
-        {(id, hintId) => <TextInput id={id} aria-describedby={hintId} inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />}
-      </Field>
-    </Dialog>
   );
 }
 
@@ -445,9 +468,9 @@ function GrantsDialog({ crewId, grants, open, onClose, onSaved }: { crewId: stri
         </>
       }
     >
-      <p className="muted small">Granting tools widens what the crew's bots can do. Calls still go through the approval policy and the crew's ceiling.</p>
+      <p className="muted small">Granting tools widens what the crew's bots can do. Calls still go through the approval policy and the crew's approval rules.</p>
       {error && <ErrorBanner message={error} />}
-      <Field label="One per line: server/tool" hint="server/* grants every tool the server exposes.">
+      <Field label="Tools" hint="One per line: connector/tool. Use connector/* for all its tools.">
         {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={6} className="mono" value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
     </Dialog>
@@ -503,7 +526,10 @@ function AddMemberDialog({ crewId, open, onClose, onSaved }: { crewId: string; o
       <Field label={kind === CrewMemberKind.GROUP ? "Group name" : "Their Workbench ID or email"}>
         {(id) => <TextInput id={id} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={kind === CrewMemberKind.GROUP ? "finance-engineering" : "sam.ortiz@example.com"} />}
       </Field>
-      <Field label="Role" hint="Maintainers manage members and the crew's policy ceiling.">
+      <Field
+        label="Role"
+        hint="Maintainers add people, integrations and bots, set the crew's limits and approve connector deploys. Members use the crew's bots and conversations."
+      >
         {(id, hintId) => (
           <Select id={id} aria-describedby={hintId} value={role} onChange={(e) => setRole(Number(e.target.value) as CrewRole)}>
             <option value={CrewRole.MEMBER}>Member</option>

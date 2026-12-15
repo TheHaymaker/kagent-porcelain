@@ -334,10 +334,12 @@ var (
 // forbiddenTools are what a bot may never be granted, whoever asks: bots
 // comment and open merge requests, but never merge, approve, deploy, change
 // access or delete. Production stays behind Workbench's approved promotion.
+// Nor do they make images: each one is paid for, from a monthly budget the
+// platform Designer alone draws on (plan P0.14).
 var forbiddenTools = []string{
 	"*merge_request_merge*", "*_merge", "*merge_merge_request*", "*accept_merge_request*", "gitlab_merge*",
 	"*approve*", "*promot*", "*deploy*", "*iam*", "*_grant_*", "*_revoke_*", "*set_policy*",
-	"*delete*", "*drop*", "*truncate*",
+	"*delete*", "*drop*", "*truncate*", "*make_image*",
 }
 
 // ReviewTools are the approval reviewer's own tools (P3.10): only a bot
@@ -356,8 +358,10 @@ func Forbidden(tool string) bool {
 // reading and commenting are open to every level.
 var (
 	// draftTools change code on the bot's own branch and open draft merge
-	// requests, or create a project from a scaffold template for it.
-	draftTools = []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_restore_from_template", "gitlab_create_draft_merge_request", "gitlab_create_project"}
+	// requests, or create a project from a scaffold template for it, or run
+	// a connector's test copy apart from the crew's real tools (P4.5).
+	draftTools = []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_restore_from_template", "gitlab_create_draft_merge_request", "gitlab_create_project",
+		"connector_test_copy"}
 	// readyTools mark the bot's own merge request ready for review.
 	readyTools = []string{"gitlab_mark_merge_request_ready"}
 	// nonDraftTools could open a merge request that is not a draft. A bot

@@ -7,7 +7,7 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import { nameFromProject } from "@/apps/LinkProjectDialog";
-import { AUTONOMY_LABEL } from "@/bots/logic";
+import { AUTONOMY_TITLE, AUTONOMY_WHAT } from "@/bots/logic";
 import { currentStep, FACTORY_PRESET, FACTORY_STEPS, factoryProjects, presetApplied, presetBots, type FactoryStep } from "@/crews/factory";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { type ImportOpenIssuesResponse, type Integration } from "@/gen/workbench/v1/integrations_pb";
@@ -21,6 +21,7 @@ import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { AddIntegrationDialog } from "../integrations/AddIntegrationDialog";
 
 /**
  * "Set up a software factory" (P5.7, PR #9 step 13): a crew becomes a
@@ -55,6 +56,7 @@ export function FactorySetupPage() {
   const [imported, setImported] = useState<ImportOpenIssuesResponse>();
   const [started, setStarted] = useState(false);
   const [checked, setChecked] = useState(0);
+  const [addOpen, setAddOpen] = useState(false);
 
   const projects = data.data ? factoryProjects(data.data.integrations, crewId) : [];
   const project = projects.find((p) => p.id === chosen) ?? projects[0];
@@ -94,7 +96,7 @@ export function FactorySetupPage() {
     act("preset", async () => {
       const res = await api.crews.applyCrewTemplate({ crewId, template: FACTORY_PRESET });
       setApplied(true);
-      toast(res.bots.length ? `Added ${res.bots.join(", ")}.` : "The crew already had every bot of the preset.", "success");
+      toast(res.bots.length ? `Added ${res.bots.join(", ")}.` : "The crew already had every bot of the crew template.", "success");
       data.reload();
     });
   const start = (withImport: boolean) =>
@@ -115,8 +117,8 @@ export function FactorySetupPage() {
         <div>
           <h1>Set up a software factory</h1>
           <p className="page-desc">
-            Four steps turn {crew.name} into a crew whose bots take a project's issues through to draft merge requests. Nothing merges or deploys without a
-            person.
+            A software factory is a crew whose bots turn a GitLab project's issues into draft merge requests for people to review. Nothing merges or deploys
+            without a person.
           </p>
         </div>
       </header>
@@ -139,17 +141,22 @@ export function FactorySetupPage() {
 
       {!maintainer && (
         <div className="banner banner-info" role="status">
-          Only the crew's maintainers and platform engineers set up its factory. You can read where it stands.
+          Only a crew maintainer or a platform engineer sets up its factory. You can read where it stands.
         </div>
       )}
       {error && <ErrorBanner message={error} />}
 
       <Step n={1} id="link" title="Link a project" state={state("link")}>
         {projects.length === 0 ? (
-          <p>
-            {crew.name} has no GitLab project connected yet. Connect one under <Link to="/integrations">Integrations</Link> and give it this crew; it then
-            shows up here.
-          </p>
+          <>
+            <p>{crew.name} has no GitLab project connected yet. Add it as an integration of this crew, and it shows up here.</p>
+            {maintainer && !crew.archived && (
+              <Button variant="primary" onClick={() => setAddOpen(true)}>
+                Add integration
+              </Button>
+            )}
+            <AddIntegrationDialog open={addOpen} onClose={() => setAddOpen(false)} platform={platform} crewId={crewId} onAdded={data.reload} />
+          </>
         ) : (
           <>
             {projects.length > 1 && (
@@ -191,21 +198,21 @@ export function FactorySetupPage() {
         )}
       </Step>
 
-      <Step n={2} id="preset" title="Pick a preset" state={state("preset")}>
+      <Step n={2} id="preset" title="Add the bots" state={state("preset")}>
         {!preset ? (
-          <p className="muted">This deployment has no Software factory preset.</p>
+          <p className="muted">This Workbench has no Software factory crew template.</p>
         ) : (
           <>
             <p>
               <strong>{preset.title}.</strong> {preset.description}
             </p>
-            <ul className="factory-bots" aria-label={`Bots in the ${preset.title} preset`}>
+            <ul className="factory-bots" aria-label={`Bots in the ${preset.title} crew template`}>
               {presetList.map((b) => (
                 <li key={b.name} className="factory-bot">
                   <div className="factory-bot-head">
                     <strong>{b.displayName}</strong>
-                    <span className="type-chip" title={AUTONOMY_LABEL[b.autonomy]}>
-                      {b.autonomy}
+                    <span className="type-chip" title={AUTONOMY_WHAT[b.autonomy]}>
+                      {AUTONOMY_TITLE[b.autonomy]}
                     </span>
                     {b.exists ? <Badge tone="success">In the crew</Badge> : b.ifAlertSource ? <Badge>Only with an alert source</Badge> : <Badge tone="info">Will be added</Badge>}
                   </div>
@@ -219,13 +226,13 @@ export function FactorySetupPage() {
               ceiling, and the crew can turn any dial down later.
             </p>
             {done.preset ? (
-              <p>The crew has every bot of the preset.</p>
+              <p>The crew has every bot of the crew template.</p>
             ) : platform ? (
               <Button variant="primary" busy={busy === "preset"} disabled={crew.archived} onClick={() => void apply()}>
-                Apply the {preset.title} preset
+                Add the bots
               </Button>
             ) : (
-              <p>Applying a preset grants tools, so a platform engineer does it. Ask one to open this page and apply it.</p>
+              <p>Adding the bots also gives them tools, and a platform engineer adds tools on the crew's page. Ask one to open this page and add the bots.</p>
             )}
           </>
         )}
@@ -239,13 +246,13 @@ export function FactorySetupPage() {
             <ReadinessPanel key={`${project.id}:${checked}:${String(applied)}`} kind={ReadinessKind.INTEGRATION} id={project.id} here={`/crews/${crewId}/factory`} />
             <dl className="kv">
               <div>
-                <dt>Write-back token</dt>
+                <dt>Access token</dt>
                 <dd>
                   {project.hasCredential ? (
                     <>Stored{project.credentialHint ? ` (${project.credentialHint})` : ""}. Bots comment and open merge requests with it.</>
                   ) : (
                     <>
-                      None stored, so bots can't comment or open merge requests on the project. <Link to={`/integrations/${project.id}`}>Add a token</Link>
+                      None stored, so bots can't comment or open merge requests on the project. <Link to={`/integrations/${project.id}`}>Add an access token</Link>
                     </>
                   )}
                 </dd>

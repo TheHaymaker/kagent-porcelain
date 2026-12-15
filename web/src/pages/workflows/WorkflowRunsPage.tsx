@@ -99,7 +99,7 @@ export function WorkflowRunsPage() {
   const crumbs = [
     { label: "Crews", to: "/crews" },
     { label: crew.data?.crew?.name ?? "Crew", to: `/crews/${crewId}` },
-    { label: "Routing & control flow", to: `/crews/${crewId}/workflows` },
+    { label: "Workflows", to: `/crews/${crewId}/workflows` },
     { label: workflow?.name ?? "Workflow", to: `/crews/${crewId}/workflows/${workflowId}` },
     { label: "Runs" },
   ];
@@ -273,7 +273,7 @@ export function WorkflowRunsPage() {
                 )}
                 {selected.task?.sessionId && !selected.carrierNodeId && (
                   <p className="small">
-                    <Link to={`/c/${selected.task.sessionId}`}>Open the bot's session</Link>
+                    <Link to={`/c/${selected.task.sessionId}`}>Open conversation</Link>
                   </p>
                 )}
                 {(selected.canStop || selected.canRetry) && (
@@ -310,7 +310,7 @@ export function WorkflowRunsPage() {
         {run && (
           <>
             {" "}
-            · <Link to={`/board?goal=${run.goalId}`}>Open this run's board</Link>
+            · <Link to={`/board?goal=${run.goalId}`}>Open the board</Link>
           </>
         )}
       </p>
@@ -322,7 +322,7 @@ export function WorkflowRunsPage() {
         tone="danger"
         reason="optional"
         reasonLabel="Why (optional)"
-        reasonHint="Shown on the step and kept in the audit trail."
+        reasonHint="Shown on the step and saved to Activity."
         onCancel={() => setStopping(undefined)}
         onConfirm={async (reason) => {
           if (!run || !stopping) return;

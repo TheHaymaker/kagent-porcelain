@@ -186,9 +186,62 @@ Full detail: `deploy/teams/README.md`.
    from Workbench's Settings; linking from the web page itself is not built
    yet (the API exists).
 
-## 9. Housekeeping
+## 9. Connectors: CI pushes and network rules
+
+The `deploy` workflow names the connector image repositories `connectors`
+(reviewed default-branch builds) and `connectors-mr` (merge requests'
+unreviewed builds, deleted after 7 days); the variables
+`CONNECTOR_REPOSITORY` and `CONNECTOR_MR_REPOSITORY` override the names.
+The `workbench` phase creates both, lets the node pools' service accounts
+pull from them, and turns on connector test copies. Two things are left:
+
+- **CI pushes:** run the `connector-ci` phase, then `gitlab-republish`.
+  `connector-ci` makes a Workload Identity pool (`gitlab-connectors`)
+  whose provider accepts only GitLab's tokens for projects directly in
+  `thehaymaker-workbench/apps`, two build service accounts and two
+  build buckets, and the grants: a reviewed build (a protected branch or
+  tag, not a merge request) may push only to `connectors`, anything else
+  only to `connectors-mr`, each running as its own account. Then it
+  turns on GitLab's Google Cloud IAM integration for the apps group and
+  sets the `CONNECTOR_*` CI variables there; the app scaffolds read
+  other names, so they're unaffected. It needs a GitLab token with the
+  Owner or Maintainer role on the apps group. `gitlab-republish` gives
+  new connector projects the scaffold CI that reads those variables;
+  a connector project made before then needs that CI file copied in.
+  Until both have run, a test copy reports that the image isn't there.
+  Connector pipelines may only start builds and read their status, not
+  list, cancel or retry other builds. A build started without a service
+  account runs as the project's default build account, so the phase
+  first checks that no connector pipeline could use it, and stops before
+  granting anything if one could: when that default, or an account a
+  pipeline could name, is the legacy Cloud Build account. Getting past
+  that stop means moving Workbench's own image builds to their own
+  account and making every build name its account, which changes how
+  Workbench's images are built, so decide that before going on.
+- **Network rules:** test copies and deployed connectors each get a
+  NetworkPolicy, enforced only once the cluster has network policy on
+  (Calico). Turning it on recreates the nodes, so do it in a quiet window.
+- **Check:** after the first approved connector deploy merges and syncs,
+  `kubectl -n crew-<slug> get remotemcpserver` lists the connector's
+  tools, which shows kagent sent the Secret-backed `Authorization` header.
+
+## 10. Housekeeping
 
 - Pin `LITELLM_IMAGE` (GitHub variable) to the digest now running:
   `ghcr.io/berriai/litellm-non_root@sha256:c626bac46847bc539118c252a63c430728088e1cd0707ca39ff4ed5f7868057a`.
 - `WORKBENCH_CLI_CLIENT_ID` / `WORKBENCH_CLI_CLIENT_SECRET` (a "TVs and
   Limited Input" OAuth client) for `wb login`, then `expose`.
+
+## 10. Spending limits and spend that doesn't show
+
+The Usage page sends platform engineers here when no limit is set, or when
+agents ran and no spend shows.
+
+- **A person's or a team's monthly limit:** a platform engineer sets it with
+  the Usage API (`SetLimit`). A crew's budget is set on the crew's page. People
+  are told when they reach their limit.
+- **Spend that doesn't show:** an agent whose `ModelConfig` calls the provider
+  directly is not metered. `up.sh features-check` fails and names each one
+  that does. Run `up.sh model` to point the platform agents at the gateway; a
+  crew's agents are pointed there by the server once
+  `crews.liteLLM.agentModel` is set.

@@ -114,7 +114,7 @@ describe("integrations list", () => {
       }),
     );
     renderPage("/integrations", "platform", false);
-    expect(await screen.findByText("Integrations aren't set up on this deployment")).toBeInTheDocument();
+    expect(await screen.findByText("Integrations aren't turned on here yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add integration" })).toBeNull();
   });
 });
@@ -250,7 +250,7 @@ describe("integration detail", () => {
   it("offers a crew maintainer every action", async () => {
     renderPage("/integrations/int_fin_gitlab");
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
-    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Replace credential", "Forget credential"])
+    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate webhook secret", "Test", "Send a sample event", "Replace access token", "Forget access token"])
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Test" }));
@@ -262,8 +262,8 @@ describe("integration detail", () => {
     expect(screen.getByText("[Sample] Test issue in acme/finance/invoice-reminders from Workbench")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/inbox?source=gitlab");
 
-    fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
-    await answerConfirm("Rotate the webhook secret of finance/invoice-reminders?", "Rotate secret");
+    fireEvent.click(screen.getByRole("button", { name: "Rotate webhook secret" }));
+    await answerConfirm("Rotate the webhook secret of finance/invoice-reminders?", "Rotate webhook secret");
     expect(await screen.findByText(/\/hooks\/ingest\/gitlab\/int_fin_gitlab\.2/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
@@ -274,8 +274,8 @@ describe("integration detail", () => {
   it("shows a crew member a read-only view", async () => {
     renderPage("/integrations/int_data_gitlab");
     expect(await screen.findByRole("heading", { name: "data/pipelines" })).toBeInTheDocument();
-    expect(screen.getByText(/maintainers and platform engineers change it/)).toBeInTheDocument();
-    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate secret", "Test", "Send a sample event", "Import open issues", "Add credential"])
+    expect(screen.getByText(/A crew maintainer or a platform engineer can change it/)).toBeInTheDocument();
+    for (const name of ["Edit", "Turn off", "Delete", "Show webhook setup", "Rotate webhook secret", "Test", "Send a sample event", "Import open issues", "Add access token"])
       expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
@@ -333,7 +333,7 @@ describe("integration detail", () => {
       }),
     );
     renderPage("/integrations/int_x", "requester", false);
-    expect(await screen.findByText("Integrations aren't set up on this deployment")).toBeInTheDocument();
+    expect(await screen.findByText("Integrations aren't turned on here yet")).toBeInTheDocument();
   });
 });
 
@@ -343,11 +343,11 @@ describe("default bot (ADR 0020 build step 2)", () => {
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     const dialog = screen.getByRole("dialog", { name: "Edit finance/invoice-reminders", hidden: true });
-    const paused = await within(dialog).findByRole("option", { name: "Ticket triager (paused: activate it first)", hidden: true });
+    const paused = await within(dialog).findByRole("option", { name: "Ticket triager (paused: turn it on first)", hidden: true });
     expect(paused).toBeDisabled();
     expect(within(dialog).getByRole("option", { name: "Dependency maintainer (active)", hidden: true })).not.toBeDisabled();
     // Ava owns ticket-triager, so she may activate it from here.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Activate ticket-triager", hidden: true }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Turn on ticket-triager", hidden: true }));
     await waitFor(() => expect(within(dialog).getByLabelText("Default bot (optional)")).toHaveValue("ticket-triager"));
     expect(await within(dialog).findByRole("option", { name: "Ticket triager (active)", hidden: true })).not.toBeDisabled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save", hidden: true }));
@@ -358,7 +358,7 @@ describe("default bot (ADR 0020 build step 2)", () => {
     renderPage("/integrations/int_fin_gitlab");
     expect(await screen.findByRole("heading", { name: "finance/invoice-reminders" })).toBeInTheDocument();
     await expect(api.integrations.updateIntegration({ id: "int_fin_gitlab", updateMask: ["default_bot"], defaultBot: "ticket-triager" })).rejects.toThrow(
-      /activate it first/,
+      /turn it on first/,
     );
   });
 

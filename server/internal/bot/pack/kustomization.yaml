@@ -66,6 +66,7 @@ configMapGenerator:
       - review-panel.md=prompts/review-panel.md
       - designer.md=prompts/designer.md
       - connector-builder.md=prompts/connector-builder.md
+      - agent-builder.md=prompts/agent-builder.md
     options:
       # systemPromptFrom names the ConfigMap literally.
       disableNameSuffixHash: true

@@ -14,6 +14,7 @@ import { ExternalLink } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { useWorkspace } from "@/layout/Workspace";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { usePreviewLink } from "@/preview/usePreviewLink";
@@ -32,7 +33,10 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
   const proxied = environment === "preview" && link.target.kind === "framed";
   const frameUrl = proxied ? link.url : url;
   const name = app?.name || title || appId;
-  const where = environment === "production" ? "Production" : "Preview";
+  const where = environment === "production" ? "Live version" : "Test version";
+  // Maker mode leaves the version hash off the card.
+  const maker = useWorkspace().mode === "maker";
+  const revision = maker ? "" : env?.revision;
 
   if (!app) {
     if (rpc.error) return <ErrorBanner message={`Couldn't load the ${where.toLowerCase()} of ${title || "this app"}. ${rpc.error}`} onRetry={rpc.reload} />;
@@ -59,11 +63,11 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
           />
         ) : url && proxied ? (
           <p className="a2-preview-empty muted small" role={link.error ? undefined : "status"}>
-            {link.error ? "The preview can't be drawn here. Open it instead." : "Opening the preview…"}
+            {link.error ? "The test version can't be drawn here. Open it instead." : "Opening the test version…"}
           </p>
         ) : (
           <p className="a2-preview-empty muted small">
-            {environment === "production" ? "Not live yet." : "No preview yet. It shows here once the app is deployed."}
+            {environment === "production" ? "Not live yet." : "No test version yet. It shows here once the builder puts one up."}
           </p>
         )}
       </div>
@@ -75,16 +79,16 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
           <Badge tone={environment === "production" ? "warning" : "info"}>{where}</Badge>
           <Badge tone={APP_STATUS_TONE[app.status]}>{APP_STATUS_LABEL[app.status]}</Badge>
         </div>
-        {env && (env.revision || env.updatedAt) && (
+        {env && (revision || env.updatedAt) && (
           <p className="muted small">
-            {env.revision && <>Version {env.revision}</>}
-            {env.revision && env.updatedAt && " · "}
+            {revision && <>Version {revision}</>}
+            {revision && env.updatedAt && " · "}
             {env.updatedAt && <>updated {relativeTime(env.updatedAt)}</>}
           </p>
         )}
         {url && (
           <a className="btn btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer">
-            <span>Open {where.toLowerCase()}</span>
+            <span>{environment === "production" ? "Open the live version" : "Open the test version"}</span>
             <ExternalLink size={14} aria-hidden />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>

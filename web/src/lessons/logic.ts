@@ -20,7 +20,7 @@ export interface LessonViewer {
 
 export const SCOPE_LABEL: Record<LessonScope, string> = {
   [LessonScope.UNSPECIFIED]: "Any scope",
-  [LessonScope.PERSON]: "Personal",
+  [LessonScope.PERSON]: "Just me",
   [LessonScope.APP]: "App",
   [LessonScope.REPOSITORY]: "Repository",
   [LessonScope.CREW]: "Crew",
@@ -30,7 +30,7 @@ export const SCOPE_LABEL: Record<LessonScope, string> = {
 export const STATUS_LABEL: Record<LessonStatus, string> = {
   [LessonStatus.UNSPECIFIED]: "Any status",
   [LessonStatus.PROPOSED]: "Proposed",
-  [LessonStatus.ACTIVE]: "Active",
+  [LessonStatus.ACTIVE]: "In use",
   [LessonStatus.RETIRED]: "Retired",
 };
 
@@ -65,7 +65,7 @@ export function whyNotEditable(lesson: Lesson, v: LessonViewer): string | undefi
     case LessonScope.CREW:
       return v.crewIds.includes(lesson.scopeId) ? undefined : "Only the crew's members change its lessons.";
     case LessonScope.ORGANISATION:
-      return "Organisation-wide lessons are reviewed by the platform team.";
+      return "Organisation-wide lessons are reviewed by a platform engineer.";
     default:
       return "This lesson can't be changed here.";
   }

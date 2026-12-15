@@ -12,10 +12,13 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
+import { PiecesGuide } from "@/ui/PiecesGuide";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { NewBotDialog } from "@/bots/NewBotDialog";
+import { templateSummary } from "@/bots/logic";
 import { BOT_STATUS_LABEL, BOT_STATUS_TONE } from "@/work/logic";
+import { NONE } from "@/lib/words";
 
 const STATUSES = [BotStatus.ACTIVE, BotStatus.PAUSED, BotStatus.DRAFT, BotStatus.RETIRED];
 
@@ -30,12 +33,18 @@ export function BotsPage() {
     pollMs: 30000,
   });
   const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? id;
+  const filtered = status !== BotStatus.UNSPECIFIED || !!crew || mine;
+  const clearFilters = () => {
+    setStatus(BotStatus.UNSPECIFIED);
+    setCrew("");
+    setMine(false);
+  };
 
   return (
     <div className="page">
       <PageHeader
         title="Bots"
-        description="Bots own a responsibility over time: they watch for work, run on a schedule or heartbeat, and ask before changing their own goal, tools, model or schedule."
+        description="A bot is a helper with one job, like sorting new issues. It works for a crew, uses only the tools the crew allows, and asks before it changes its own setup."
         actions={
           <>
             <Button variant="primary" icon={<Plus size={16} />} onClick={() => setNewOpen(true)}>
@@ -47,6 +56,7 @@ export function BotsPage() {
           </>
         }
       />
+      <PiecesGuide />
       <div className="filters" role="search" aria-label="Filter bots">
         <Field label="Status">
           {(id) => (
@@ -82,9 +92,29 @@ export function BotsPage() {
         errorTitle="Bots didn't load"
         isEmpty={(items) => items.length === 0}
         empty={
-          <EmptyState icon={<BotIcon size={22} />} title="No bots match">
-            Make one from a template, import an exported definition, or change the filters.
-          </EmptyState>
+          filtered ? (
+            <EmptyState
+              icon={<BotIcon size={22} />}
+              title="No bots match these filters"
+              action={
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={<BotIcon size={22} />}
+              title="No bots yet"
+              action={
+                <Button variant="primary" icon={<Plus size={16} />} onClick={() => setNewOpen(true)}>
+                  New bot
+                </Button>
+              }
+            >
+              Start from a template. Bots arrive turned off, so nothing runs until you turn them on.
+            </EmptyState>
+          )
         }
       >
         {(items) => (
@@ -95,7 +125,7 @@ export function BotsPage() {
                   <th scope="col">Bot</th>
                   <th scope="col">Status</th>
                   <th scope="col">Crew</th>
-                  <th scope="col">Last heartbeat</th>
+                  <th scope="col">Last check</th>
                   <th scope="col">Last run</th>
                   <th scope="col">Owner</th>
                 </tr>
@@ -107,13 +137,13 @@ export function BotsPage() {
                       <Link to={`/bots/${b.id}`} className="table-title">
                         {b.spec?.displayName || b.name}
                       </Link>
-                      <span className="muted small table-sub">{b.spec?.goal}</span>
+                      <span className="muted small table-sub">{templateSummary(b.spec?.agent ?? "") ?? b.spec?.goal}</span>
                     </td>
                     <td>
                       <Badge tone={BOT_STATUS_TONE[b.status]}>{BOT_STATUS_LABEL[b.status]}</Badge>
                     </td>
-                    <td>{b.crewId ? crewName(b.crewId) : <span className="muted">—</span>}</td>
-                    <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "No heartbeat"}</span>}</td>
+                    <td>{b.crewId ? crewName(b.crewId) : <span className="muted">{NONE}</span>}</td>
+                    <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "Doesn't check"}</span>}</td>
                     <td>{b.lastRunAt ? relativeTime(b.lastRunAt) : <span className="muted">Never</span>}</td>
                     <td>{personName(b.owner)}</td>
                   </tr>

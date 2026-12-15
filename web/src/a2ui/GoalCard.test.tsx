@@ -1,17 +1,26 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { setApiTransport } from "@/api/transport";
+import { clearComposerHint, useComposerHint } from "@/conversation/composerHint";
 import { ReadinessKind, ReadinessService, ReadinessStatus } from "@/gen/workbench/v1/readiness_pb";
 import { DeliverableEstimateSchema, EstimateService } from "@/gen/workbench/v1/estimates_pb";
 import { DeliverableKind, GoalSchema, GoalStatus, TaskStatus, WorkService, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
 import { renderWithRouter, useServices } from "@/test/render";
 import { A2uiSurface } from "./Renderer";
-import { goalStart, goalSteps } from "./GoalCard";
+import { goalStart, goalSteps, START_HINT } from "./GoalCard";
 import { SurfaceStore } from "./store";
 
-afterEach(() => setApiTransport(undefined));
+afterEach(() => {
+  setApiTransport(undefined);
+  act(() => clearComposerHint());
+});
+
+/** What the message box would show as its placeholder. */
+function ComposerHint() {
+  return <p data-testid="composer-hint">{useComposerHint()}</p>;
+}
 
 const goal = (init: object = {}) => create(GoalSchema, { id: "g_1", title: "Supplier issues", description: "Log supplier issues.", crewId: "crew_1", status: GoalStatus.OPEN, ...init });
 const task = (init: object) => create(WorkTaskSchema, { goalId: "g_1", status: TaskStatus.PENDING, ...init });
@@ -56,18 +65,23 @@ describe("GoalCard", () => {
     expect(screen.getByText("Log supplier issues.")).toBeInTheDocument();
     const steps = screen.getByRole("list", { name: "Steps" });
     expect([...steps.querySelectorAll(".a2-goal-step")].map((s) => s.textContent)).toEqual(["Plan it", "Build it"]);
-    expect(screen.getByRole("link", { name: "Open on the board" })).toHaveAttribute("href", "/board?goal=g_1");
+    expect(screen.getByRole("link", { name: "Open the board" })).toHaveAttribute("href", "/board?goal=g_1");
   });
 
   it("starts the goal's ready tasks with one click, without a dialog", async () => {
     const startTask = vi.fn(async () => ({}));
     useGoalServices({ startTask });
     card();
-    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+    const startButton = await screen.findByRole("button", { name: "Start" });
+    // Beside Start: what it does, that it can be stopped and that going live still needs an approval.
+    expect(startButton).toHaveAccessibleDescription(START_HINT);
+    expect(screen.getByText(START_HINT)).toBeInTheDocument();
+    fireEvent.click(startButton);
     await waitFor(() => expect(startTask).toHaveBeenCalledTimes(1));
     expect((startTask.mock.calls[0] as unknown as [{ taskId: string }])[0].taskId).toBe("t1");
-    expect(await screen.findByRole("status")).toHaveTextContent("Started");
+    expect(await screen.findByRole("status")).toHaveTextContent("Started. You'll see each part here as it's built and checked.");
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(START_HINT)).toBeNull();
   });
 
   it("shows readiness reasons and holds Start while the crew needs something", async () => {
@@ -154,7 +168,7 @@ describe("GoalCard plan (P2.14)", () => {
     expect(screen.getByText("Needs an approval").nextElementSibling).toHaveTextContent("deploying the connector.");
     const cost = await screen.findByText("Estimated cost");
     expect(cost.nextElementSibling).toHaveTextContent("$1.10 to $1.50 or more");
-    expect(cost.nextElementSibling).toHaveTextContent(/An estimate from 3 finished pieces of work like this, not a quote\. It leaves out 1 deliverable/);
+    expect(cost.nextElementSibling).toHaveTextContent(/An estimate from 3 finished pieces of work like this, not a quote\. It doesn't include 1 part, because nothing like it has been made here yet/);
     expect(screen.queryByText("What you'll get")).toBeNull();
     expect(screen.getByRole("button", { name: "Adjust" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
@@ -171,14 +185,16 @@ describe("GoalCard plan (P2.14)", () => {
     expect(screen.queryByText("Ready to start")).toBeNull();
   });
 
-  it("Adjust goes back to the conversation's message box", async () => {
+  it("Adjust goes back to the conversation's message box and says what to type there", async () => {
     usePlan();
     const { container } = card();
     const box = document.createElement("textarea");
     box.id = "composer-input";
     container.appendChild(box);
+    render(<ComposerHint />);
     fireEvent.click(await screen.findByRole("button", { name: "Adjust" }));
     expect(box).toHaveFocus();
+    expect(screen.getByTestId("composer-hint")).toHaveTextContent("Say what to change, for example: only my team should see it.");
   });
 });
 

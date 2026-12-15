@@ -65,8 +65,8 @@ export function LessonsPage() {
   return (
     <div className="page lessons-page">
       <PageHeader
-        title="Lessons & conventions"
-        description="What agents learned from corrections, review comments and failed tasks. Every lesson that applies to you is here: reword it, put it into use, retire it, or promote a crew's lesson into its conventions. Each change is recorded in the activity log."
+        title="Lessons"
+        description="Rules your agents and bots learned from corrections, reviews and failed tasks. They follow the ones in use."
         actions={
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
             Add a lesson
@@ -205,9 +205,15 @@ export function LessonCard({
     }
   };
 
-  const where = scopeName(lesson, ctx.names);
+  // "Just me" already says whose it is, so "You" isn't repeated beside it.
+  const named = scopeName(lesson, ctx.names);
+  const where = lesson.scope === LessonScope.PERSON && named === "You" ? "" : named;
   return (
-    <article ref={ref} className={`card lesson ${focused ? "is-focused" : ""} lesson-${STATUS_LABEL[lesson.status].toLowerCase()}`} aria-label={`Lesson: ${lesson.text}`}>
+    <article
+      ref={ref}
+      className={`card lesson ${focused ? "is-focused" : ""} lesson-${String(LessonStatus[lesson.status]).toLowerCase()}`}
+      aria-label={`Lesson: ${lesson.text}`}
+    >
       <div className="lesson-badges">
         <Badge tone={STATUS_TONE[lesson.status]}>{STATUS_LABEL[lesson.status]}</Badge>
         <Badge>
@@ -284,7 +290,7 @@ export function LessonCard({
           )}
           {actions.activate && (
             <Button size="sm" icon={<Power size={14} />} busy={busy === "activate"} onClick={() => void run("activate", () => api.lessons.activateLesson({ id: lesson.id }), "The lesson is in use.")}>
-              {lesson.status === LessonStatus.RETIRED ? "Use again" : "Put into use"}
+              {lesson.status === LessonStatus.RETIRED ? "Use again" : "Use it"}
             </Button>
           )}
           {actions.retire && (
@@ -439,7 +445,7 @@ function SkillCandidates({ ctx }: { ctx: Ctx }) {
         >
           {(c) => (
             <>
-              <p className="muted small">Active lessons seen in at least {c.threshold} conversations, not drafted yet. The next consolidation run drafts them.</p>
+              <p className="muted small">Lessons in use that came up in at least {c.threshold} conversations and aren't drafted yet. Workbench drafts them into skills soon, and sends each draft to the Library for review.</p>
               {c.lessons.length === 0 ? (
                 <p className="muted small">None right now.</p>
               ) : (
@@ -504,7 +510,7 @@ function AddLessonDialog({ ctx, open, onClose, onAdded }: { ctx: Ctx; open: bool
       <Field label="The rule, in a sentence" hint="Say what to do, e.g. “Show money with the currency symbol and two decimals.”">
         {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={3} value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
-      <Field label="Applies to" hint={reviewed ? (scope === LessonScope.ORGANISATION ? "The platform team reviews organisation-wide lessons." : "A crew member reviews it first.") : "Applies straight away."}>
+      <Field label="Applies to" hint={reviewed ? (scope === LessonScope.ORGANISATION ? "A platform engineer reviews organisation-wide lessons." : "A crew member reviews it first.") : "Applies straight away."}>
         {(id, hintId) => (
           <Select id={id} aria-describedby={hintId} value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="person:">Just me</option>

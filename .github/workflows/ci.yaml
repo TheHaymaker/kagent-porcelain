@@ -151,13 +151,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # The image guard's tests read litellm-config.yaml.
+      - run: pip install pyyaml
       - run: python3 -m unittest -v
       - name: The gateway serves the models Workbench's configuration names
         # lessons.gateway's embedding and chat models (ADR 0011) and every
         # model up.sh may pick for the agents' ModelConfig (GEMINI_CANDIDATES)
         # must be in LiteLLM's model_list.
         run: |
-          pip install pyyaml
           python3 - <<'PY'
           import re, yaml
           names = {m["model_name"] for m in yaml.safe_load(open("litellm-config.yaml"))["model_list"]}
@@ -239,6 +240,7 @@ jobs:
                        "waker": {"enabled": True, "image": "waker:ci"}},
                "ingest": {"enabled": True, "image": "workbench-ingest:ci", "gke": {"securityPolicy": "workbench-ingest"}},
                "crews": {"rbac": True}, "messaging": {"enabled": True},
+               "connectors": {"drafts": {"enabled": True}},
                "preview": {"enabled": True, "host": "preview.workbench.example.com"}}
           v["web"]["host"] = "workbench.example.com"
           v["config"]["preview"] = {"origin": "https://preview.workbench.example.com"}
@@ -275,6 +277,6 @@ jobs:
           bash -n deploy/gcp/up.sh
           bash deploy/gcp/test_secret_missing.sh
           bash -n deploy/teams/package.sh
-          python3 -m py_compile deploy/gitlab/setup.py deploy/gitlab/sample.py deploy/teams/icons.py
+          python3 -m py_compile deploy/gitlab/setup.py deploy/gitlab/sample.py deploy/gitlab/connector_ci.py deploy/teams/icons.py
           python3 -m unittest discover -s deploy/gitlab
           python3 -c "import yaml; [list(yaml.safe_load_all(open(f))) for f in ['deploy/gcp/cloudbuild.yaml', 'deploy/routing/rules.yaml']]"

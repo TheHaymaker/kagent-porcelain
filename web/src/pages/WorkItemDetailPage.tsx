@@ -14,7 +14,8 @@ import { JsonView } from "@/ui/JsonView";
 import { DetailPending, ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { ItemGoals } from "@/work/ItemGoals";
-import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
+import { capitalize, sourceLabel } from "@/work/logic";
+import { INBOX_STATE_TONE, inboxState, stateLabel } from "@/work/inbox";
 import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/handoff";
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
 import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
@@ -22,6 +23,7 @@ import { ReviewPanelSection } from "./ReviewPanelSection";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
@@ -45,6 +47,7 @@ export function WorkItemDetailPage() {
   const decisions = [...got.data.decisions].sort((a, b) => Number(b.decidedAt?.seconds ?? 0n) - Number(a.decidedAt?.seconds ?? 0n));
   const crewName = crews.data?.find((c) => c.id === w.crewId)?.name ?? w.crewId;
   const botId = (name: string) => bots.data?.find((b) => b.name === name)?.id;
+  const botName = (name: string) => (name ? bots.data?.find((b) => b.name === name)?.spec?.displayName || name : "a bot");
   const links = w.links.map((l) => safeHttpsUrl(l)).filter((l): l is string => !!l);
   // Any member of the item's crew may act on it, and platform engineers (ADR 0021 decision 7).
   const role = crews.data?.find((c) => c.id === w.crewId)?.callerRole ?? CrewRole.UNSPECIFIED;
@@ -89,7 +92,8 @@ export function WorkItemDetailPage() {
           </p>
         </div>
         <div className="page-actions">
-          <Badge tone={workItemStatusTone(w.status)}>{w.startQueued ? "Waiting for a slot" : capitalize(w.status)}</Badge>
+          {/* The list's words, so an item reads the same in both places. */}
+          <Badge tone={INBOX_STATE_TONE[inboxState(w)]}>{stateLabel(w, botName)}</Badge>
           {canAct && w.status === "ignored" && bots.data && <WorkItemActions item={w} bots={bots.data} defaultBot={defaultBot} onDone={acted} />}
           {platform && (
             <Button icon={<RotateCcw size={16} />} busy={busy} onClick={() => void replay()}>
@@ -187,11 +191,11 @@ export function WorkItemDetailPage() {
           <dl className="kv">
             <div>
               <dt>Crew</dt>
-              <dd>{crewName || "—"}</dd>
+              <dd>{crewName || NONE}</dd>
             </div>
             <div>
               <dt>Bot</dt>
-              <dd>{w.bot ? botId(w.bot) ? <Link to={`/bots/${botId(w.bot)}`}>{w.bot}</Link> : w.bot : "—"}</dd>
+              <dd>{w.bot ? botId(w.bot) ? <Link to={`/bots/${botId(w.bot)}`}>{w.bot}</Link> : w.bot : NONE}</dd>
             </div>
             {w.integrationId && (
               <div>
@@ -209,10 +213,10 @@ export function WorkItemDetailPage() {
           </dl>
           {w.sessionId ? (
             <Link to={`/c/${w.sessionId}`} className="lift">
-              <MessageSquare size={16} aria-hidden /> Open the session it started
+              <MessageSquare size={16} aria-hidden /> Open conversation
             </Link>
           ) : (
-            <p className="muted small">No session started.</p>
+            <p className="muted small">No conversation yet.</p>
           )}
         </section>
       </div>

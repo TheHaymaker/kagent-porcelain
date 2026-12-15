@@ -42,6 +42,7 @@ import { serveSearch } from "./search";
 import { serveFleetGraph } from "./graph";
 import { serveEstimates } from "./estimates";
 import { serveSettings } from "./settings";
+import { serveImages } from "./images";
 import { attachPreviewVerifier } from "./work";
 import { opsServices } from "./opsTransport";
 import { serveReadiness } from "./readiness";
@@ -847,6 +848,7 @@ export function createMockTransport(world: World = mockWorld(), options: { inter
     serveFleetGraph(router, () => self);
     serveEstimates(router, world);
     serveSettings(router, world);
+    serveImages(router);
   }, { transport: { interceptors: options.interceptors ?? [] } });
   return self;
 }

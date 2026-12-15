@@ -287,7 +287,7 @@ export function graphProblems(g: WorkflowGraph): GraphIssue[] {
     const names = cycle.map((id) => nodeName(byId.get(id)!));
     whole(
       "cycle",
-      `${names.join(" → ")} lead back round to ${names[0]}, so the work would never finish. To send work back for another try, make the returning edge a retry with a limit`,
+      `These steps go round in a loop: ${names.join(", then ")}, then back to ${names[0]}. The work would never finish. To send work back for another try, make the returning edge a retry with a limit`,
       cycle[0],
     );
     return out;

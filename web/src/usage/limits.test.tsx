@@ -18,7 +18,7 @@ describe("limit labels", () => {
     expect(limitLabel(limit(LimitSubject.CREW, "afpjmbqlmaxt7l72gv3a"), "u-me")).toBe("Crew budget");
     expect(limitLabel(limit(LimitSubject.BOT, "bot_deps", "dependency-maintainer"), "u-me")).toBe("dependency-maintainer cap");
     expect(limitLabel(limit(LimitSubject.BOT, "bot_deps"), "u-me")).toBe("Bot cap");
-    expect(limitLabel(limit(LimitSubject.MAKER, "crew_finance", "Finance Systems"), "u-me")).toBe("Finance Systems maker budget");
+    expect(limitLabel(limit(LimitSubject.MAKER, "crew_finance", "Finance Systems"), "u-me")).toBe("Your limit in Finance Systems");
     expect(limitLabel(limit(LimitSubject.TEAM, "finance-team", "finance-team"), "u-me")).toBe("Finance team limit");
     expect(limitLabel(limit(LimitSubject.PERSON, "u-me", "Me"), "u-me")).toBe("Your monthly limit");
     expect(limitLabel(limit(LimitSubject.PERSON, "u-sam", "Sam Okafor"), "u-me")).toBe("Sam Okafor's limit");

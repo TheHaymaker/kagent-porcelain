@@ -1,11 +1,10 @@
 import { CheckCircle2, ChevronDown, CircleSlash, Clock, Loader2, XCircle } from "lucide-react";
 import type { ToolActivity } from "@/conversation/state";
-import { argSummary, CATEGORY_LABEL, humanToolName, plainStep, toolCategory, type ToolCategory } from "@/lib/tools";
+import { argSummary, CATEGORY_LABEL, humanToolName, plainStepText, STEP_STATUS_LABEL, stepLabel, toolCategory } from "@/lib/tools";
 import { JsonView } from "@/ui/JsonView";
 import { EmptyState } from "@/ui/States";
 import { RelativeTime } from "@/ui/RelativeTime";
 
-const STATUS_LABEL = { running: "Running", waiting: "Waiting for approval", done: "Done", failed: "Failed", not_run: "Not run" } as const;
 
 export function StatusIcon({ status }: { status: ToolActivity["status"] }) {
   if (status === "running") return <Loader2 size={16} className="spin tone-info" aria-label="Running" />;
@@ -21,18 +20,23 @@ export function StatusIcon({ status }: { status: ToolActivity["status"] }) {
  * paths and arguments wait under Technical details.
  */
 export function ActivityPanel({ tools, plain = false }: { tools: ToolActivity[]; plain?: boolean }) {
-  const counts = new Map<ToolCategory, number>();
-  for (const t of tools) counts.set(toolCategory(t.name), (counts.get(toolCategory(t.name)) ?? 0) + 1);
+  // Only finished steps count as "1 deployed"; the rest count by where
+  // they stand ("1 waiting for approval").
+  const counts = new Map<string, number>();
+  for (const t of tools) {
+    const key = t.status === "done" ? CATEGORY_LABEL[toolCategory(t.name)] : STEP_STATUS_LABEL[t.status];
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
   return (
     <div className="activity">
       {tools.length === 0 ? (
-        <EmptyState title="Nothing yet">Each step the agent takes — files it reads and saves, things it runs — appears here.</EmptyState>
+        <EmptyState title="Nothing yet">Each thing the builder does shows here as it happens.</EmptyState>
       ) : (
         <>
           <ul className="activity-summary" aria-label="Summary">
-            {[...counts.entries()].map(([cat, n]) => (
-              <li key={cat}>
-                <strong>{n}</strong> {CATEGORY_LABEL[cat].toLowerCase()}
+            {[...counts.entries()].map(([label, n]) => (
+              <li key={label}>
+                <strong>{n}</strong> {label.toLowerCase()}
               </li>
             ))}
           </ul>
@@ -47,15 +51,15 @@ export function ActivityPanel({ tools, plain = false }: { tools: ToolActivity[];
                       <StatusIcon status={tool.status} />
                       <span className="activity-text">
                         {plain ? (
-                          <span className="activity-title">{plainStep(tool.name, tool.args).done}</span>
+                          <span className="activity-title">{plainStepText(tool.name, tool.args, tool.status)}</span>
                         ) : (
                           <span className="activity-title">
-                            <span className={`cat cat-${cat}`}>{CATEGORY_LABEL[cat]}</span> {humanToolName(tool.name)}
+                            <span className={`cat cat-${tool.status === "done" ? cat : tool.status}`}>{stepLabel(tool.name, tool.status)}</span> {humanToolName(tool.name)}
                           </span>
                         )}
                         {summary && !plain && <code className="activity-arg">{summary}</code>}
                       </span>
-                      <span className="sr-only">, {STATUS_LABEL[tool.status]}</span>
+                      <span className="sr-only">, {STEP_STATUS_LABEL[tool.status]}</span>
                       <span className="activity-time"><RelativeTime at={tool.at} /></span>
                       <ChevronDown size={16} className="chev" aria-hidden />
                     </summary>

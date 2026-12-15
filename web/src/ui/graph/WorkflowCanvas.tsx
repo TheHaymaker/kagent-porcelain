@@ -300,7 +300,12 @@ export function WorkflowCanvas({
     const key = e.dataTransfer.getData(BLOCK_MIME);
     if (!key || readOnly) return;
     e.preventDefault();
-    const at = flow.current?.screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    // Before React Flow's onInit the viewport is still the default (no pan, zoom 1), so
+    // the position on the canvas element is the flow position.
+    const box = flow.current ? undefined : wrapper.current?.getBoundingClientRect();
+    const at = flow.current
+      ? flow.current.screenToFlowPosition({ x: e.clientX, y: e.clientY })
+      : box && { x: e.clientX - box.left, y: e.clientY - box.top };
     // Where the pointer is becomes the node's middle. Without a position the page finds a free spot.
     onDropBlock?.(key, at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { x: at.x - NODE_WIDTH / 2, y: at.y - NODE_HEIGHT / 2 } : undefined);
   };

@@ -45,7 +45,7 @@ describe("PreviewCard", () => {
     expect(frame).toHaveAttribute("src", "https://preview.example.com/");
     expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-same-origin");
     expect(frame).toHaveAttribute("tabindex", "-1");
-    expect(screen.getByRole("link", { name: /Open preview/ })).toHaveAttribute("href", "https://preview.example.com/");
+    expect(screen.getByRole("link", { name: /Open the test version/ })).toHaveAttribute("href", "https://preview.example.com/");
     expect(screen.getByText(/Version r7 · updated/)).toBeInTheDocument();
   });
 
@@ -65,7 +65,7 @@ describe("PreviewCard", () => {
     await waitFor(() => expect(document.querySelector("iframe")).toHaveAttribute("src", "https://supplier-issues.preview.example.com/_workbench/preview/open?t=abc"));
     expect(asked).toBe("app_1");
     // Open still goes to the test version itself.
-    expect(screen.getByRole("link", { name: /Open preview/ })).toHaveAttribute("href", "https://wb-preview-x.a.run.app/");
+    expect(screen.getByRole("link", { name: /Open the test version/ })).toHaveAttribute("href", "https://wb-preview-x.a.run.app/");
     setConfig(normaliseConfig({}));
   });
 
@@ -73,15 +73,15 @@ describe("PreviewCard", () => {
     useServices((r) => r.service(AppService, { getApp: async () => app([{ name: EnvironmentName.PREVIEW, url: "https://preview.example.com/" }]) }));
     surface({ component: "PreviewCard", appId: "app_1", environment: "production" });
     expect(await screen.findByText("Not live yet.")).toBeInTheDocument();
-    expect(screen.getByText("Production")).toBeInTheDocument();
+    expect(screen.getByText("Live version")).toBeInTheDocument();
     expect(document.querySelector("iframe")).toBeNull();
-    expect(screen.queryByRole("link", { name: /Open production/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open the live version/ })).toBeNull();
   });
 
   it("never frames an address that isn't https", async () => {
     useServices((r) => r.service(AppService, { getApp: async () => app([{ name: EnvironmentName.PREVIEW, url: "javascript:alert(1)" }]) }));
     surface({ component: "PreviewCard", appId: "app_1" });
-    expect(await screen.findByText(/No preview yet/)).toBeInTheDocument();
+    expect(await screen.findByText(/No test version yet/)).toBeInTheDocument();
     expect(document.querySelector("iframe")).toBeNull();
   });
 
@@ -98,7 +98,7 @@ describe("PreviewCard", () => {
     );
     surface({ component: "PreviewCard", appId: "app_1", title: "Supplier issues" });
     fireEvent.click(await screen.findByRole("button", { name: /Try again/ }));
-    expect(await screen.findByRole("link", { name: /Open preview/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Open the test version/ })).toBeInTheDocument();
   });
 
   it("falls back quietly without an app", () => {

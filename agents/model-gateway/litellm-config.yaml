@@ -73,8 +73,8 @@ model_list:
   # Vertex AI models this project can call and LiteLLM can price (up.sh
   # vertex-models, 12 Dec 2026: each answered a one-token call and has a
   # LiteLLM price, so budgets stop it). Global endpoint. Claude (no Vertex
-  # quota yet), Kimi and the other open models (not enabled) and image
-  # models (billed per image) wait for Brett's steps (plan P0.9, P0.10).
+  # quota yet), Kimi and the other open models (not enabled) wait for
+  # Brett's steps (plan P0.9, P0.10); the image model is at the end.
   - model_name: gemini-3.8-flash
     litellm_params:
       model: vertex_ai/gemini-3.8-flash
@@ -137,6 +137,32 @@ model_list:
       input_cost_per_token: 9.0e-08
       output_cost_per_token: 3.6e-07
 
+  # Images (plan P0.14, Brett, 15 Dec 2026): Nano Banana 3 for the platform
+  # Designer, behind a hard $20 monthly cap. workbench_images.py refuses it
+  # to every key that is not under the LiteLLM team image-spend (max_budget
+  # 20, budget_duration 1mo, kept in the gateway's PostgreSQL by up.sh
+  # image-spend), allows only /v1/images/generations with one image per
+  # call, and refuses a call that would take the team past its budget.
+  # There is deliberately no max_budget here: a model-level budget counts in
+  # memory without Redis and resets when the gateway restarts. Not on
+  # deploy/model/models.yaml, which every crew's bots are offered.
+  - model_name: gemini-nano-banana-3
+    litellm_params:
+      model: vertex_ai/gemini-nano-banana-3
+      vertex_project: os.environ/VERTEX_PROJECT
+      vertex_location: os.environ/VERTEX_LOCATION
+    model_info:
+      mode: image_generation
+      # $0.034 per image, LiteLLM's price as up.sh vertex-models read it on
+      # 12 Dec 2026 (plan P0.9). Pinned so it never meters at $0. The token
+      # prices are set so a path that counts tokens instead still meters an
+      # image at no less than that: a 1024px image is about 1,120 to 1,290
+      # output image tokens, and $0.034 / 1,120 = $3.04e-05 a token.
+      output_cost_per_image: 0.034
+      output_cost_per_image_token: 3.04e-05
+      input_cost_per_token: 3.0e-07
+      output_cost_per_token: 2.5e-06
+
 litellm_settings:
   # Long agent turns stream for minutes.
   request_timeout: 900
@@ -144,9 +170,10 @@ litellm_settings:
   # Do not log prompts or completions; the builder sees requesters' data.
   turn_off_message_logging: true
   json_logs: true
-  # Report each call's usage to Workbench (POST /hooks/usage, HMAC-signed).
-  # workbench_usage.py is mounted beside this file; see its docstring.
-  callbacks: workbench_usage.usage_reporter
+  # Report each call's usage to Workbench (POST /hooks/usage, HMAC-signed),
+  # and keep image aliases to the image-spend team and its budget. Both
+  # modules are mounted beside this file; see their docstrings.
+  callbacks: [workbench_usage.usage_reporter, workbench_images.image_guard]
 
 general_settings:
   # Admin key, used only by platform operators to mint virtual keys.

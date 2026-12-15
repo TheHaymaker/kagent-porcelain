@@ -2,13 +2,15 @@
  * The "Try it" card (P2.10): a phase ready to try. The agent gives the
  * phase's "You can try" steps; the preview address comes from the AppService
  * and the checks chip from the WorkService, so neither can be made up. Ask for
- * a change goes back to the conversation as the ask_for_change action.
+ * a change goes back to the conversation as the ask_for_change action and
+ * takes the person to the message box to say what should change.
  */
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed, ExternalLink, MessageSquarePlus } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
+import { askInComposer } from "@/conversation/composerHint";
 import { EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import type { WorkTask } from "@/gen/workbench/v1/work_pb";
 import { safeHttpsUrl } from "@/lib/format";
@@ -17,6 +19,9 @@ import { Button } from "@/ui/Button";
 import "./tryit.css";
 
 export const MAX_TRY_STEPS = 8;
+
+/** What the message box asks for after Ask for a change. */
+export const ASK_FOR_CHANGE_HINT = "What should change?";
 
 export interface TryChecks {
   passed: number;
@@ -81,7 +86,7 @@ export function TryItCardView({
     [goalId, taskId],
     { pollMs: goalId && taskId ? 15000 : undefined },
   );
-  const [ask, setAsk] = useState<"idle" | "busy" | "sent" | "error">("idle");
+  const [ask, setAsk] = useState<"idle" | "busy" | "error">("idle");
   const [askError, setAskError] = useState<string>();
 
   const app = appRpc.data;
@@ -110,7 +115,7 @@ export function TryItCardView({
       <div className="a2-tryit-actions">
         {url ? (
           <a className="btn btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer">
-            <span>Open the preview</span>
+            <span>Open the test version</span>
             <ExternalLink size={14} aria-hidden />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -118,7 +123,7 @@ export function TryItCardView({
           <span className="muted small">The preview isn't up yet.</span>
         ) : appRpc.error ? (
           <span className="muted small">
-            Couldn't get the preview's address.{" "}
+            Couldn't get the test version's address.{" "}
             <Button variant="ghost" size="sm" onClick={appRpc.reload}>
               Try again
             </Button>
@@ -131,20 +136,21 @@ export function TryItCardView({
           size="sm"
           icon={<MessageSquarePlus size={16} aria-hidden />}
           busy={ask === "busy"}
-          disabled={ask === "busy" || ask === "sent"}
+          disabled={ask === "busy"}
           onClick={async () => {
             setAsk("busy");
             setAskError(undefined);
             try {
               await onAskForChange();
-              setAsk("sent");
+              setAsk("idle");
+              askInComposer(ASK_FOR_CHANGE_HINT);
             } catch (err) {
               setAskError(friendlyError(err));
               setAsk("error");
             }
           }}
         >
-          {ask === "sent" ? "Asked for a change ✓" : "Ask for a change"}
+          Ask for a change
         </Button>
       </div>
       {askError && (

@@ -26,7 +26,7 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     expect(parseDollars("250")).toBe(25_000n);
     expect(parseDollars("$1,250.50")).toBe(125_050n);
     expect(parseDollars("ten")).toBeUndefined();
-    expect(surfaceLabel("mcp")).toBe("/mcp");
+    expect(surfaceLabel("mcp")).toBe("Editor");
     expect(surfaceLabel("")).toBe("not reported");
   });
 
@@ -38,7 +38,7 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     fireEvent.click(within(banner).getByRole("button", { name: "Raise budget" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Raise the monthly budget" });
-    fireEvent.change(within(dialog).getByLabelText("New monthly cap (USD)"), { target: { value: "2000" } });
+    fireEvent.change(within(dialog).getByLabelText("New monthly budget (USD)"), { target: { value: "2000" } });
     const confirm = within(dialog).getByRole("button", { name: "Raise budget" });
     expect(confirm).toBeDisabled(); // a reason is required
     fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Month-end reconciliation" } });
@@ -68,7 +68,7 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
     fireEvent.click(await screen.findByRole("button", { name: "Change budget" }));
     const dialog = await screen.findByRole("dialog", { name: "Change the monthly budget" });
-    fireEvent.change(within(dialog).getByLabelText("New monthly cap (USD)"), { target: { value: "500" } });
+    fireEvent.change(within(dialog).getByLabelText("New monthly budget (USD)"), { target: { value: "500" } });
     expect(within(dialog).getByRole("status")).toHaveTextContent(/pause as soon as you save/);
     fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Quarter-end savings" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Lower budget" }));
@@ -96,15 +96,47 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     });
   });
 
-  it("lists spend per bot and the crew's sessions with their surface", async () => {
+  it("lists spend per bot and this month's spend by conversation, with where each started", async () => {
     const world = useMockWorld();
-    world.ops.runs.push(create(BotRunSchema, { id: "run_s", botId: "bot_deps", sessionId: "sess_42", startedAt: timestampNow(), costCents: 75n }));
+    const convo = world.addSession("Bump lodash in the ledger service");
+    world.ops.runs.push(create(BotRunSchema, { id: "run_s", botId: "bot_deps", sessionId: convo.id, startedAt: timestampNow(), costCents: 75n }));
     renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
     const bars = await screen.findByRole("list", { name: "Spend per bot in Finance Systems" });
     expect(within(bars).getByRole("link", { name: "dependency-maintainer" })).toHaveAttribute("href", "/bots/bot_deps");
-    const table = await screen.findByRole("table", { name: "Finance Systems gateway sessions" });
-    const row = within(table).getByText("sess_42").closest("tr")!;
-    expect(within(row).getByText("bot")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Finance Systems spend by conversation" });
+    expect(within(table).getByRole("columnheader", { name: "Who" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Started from" })).toBeInTheDocument();
+    const title = await within(table).findByRole("link", { name: "Bump lodash in the ledger service" });
+    expect(title).toHaveAttribute("href", `/c/${encodeURIComponent(convo.id)}`);
+    const row = title.closest("tr")!;
+    expect(within(row).getByText("Bot")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "dependency-maintainer" })).toBeInTheDocument();
+  });
+  it("says how much of the crew's spend no bot or conversation accounts for, instead of saying nothing was spent", async () => {
+    const world = useMockWorld();
+    world.ops.runs.length = 0;
+    crewState(world).crews.get("crew_finance")!.spentCentsMtd = 470n;
+    renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
+    expect(await screen.findByText("No conversations to list")).toBeInTheDocument();
+    expect(screen.queryByText("No usage yet")).not.toBeInTheDocument();
+    expect(screen.getByText(/Finance Systems spent \$4\.70 this month/)).toBeInTheDocument();
+    expect(screen.getByText(/\$4\.70 of the crew\u2019s spend isn\u2019t matched to a bot/)).toBeInTheDocument();
+  });
+
+  it("says No limit for your own spend when the crew sets no limit for each person", async () => {
+    useMockWorld();
+    renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
+    expect(await screen.findByText("Your spend in this crew")).toBeInTheDocument();
+    expect(screen.queryByText("Your limit in this crew")).not.toBeInTheDocument();
+    expect(screen.getByText(/^No limit/)).toBeInTheDocument();
+  });
+
+  it("shows no usage yet when the crew spent nothing", async () => {
+    const world = useMockWorld();
+    world.ops.runs.length = 0;
+    crewState(world).crews.get("crew_finance")!.spentCentsMtd = 0n;
+    renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
+    expect(await screen.findByText("No usage yet")).toBeInTheDocument();
+    expect(screen.queryByText(/isn\u2019t matched/)).not.toBeInTheDocument();
   });
 });

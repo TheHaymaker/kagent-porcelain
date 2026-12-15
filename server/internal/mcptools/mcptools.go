@@ -17,7 +17,9 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/connector"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/images"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
@@ -58,8 +60,12 @@ type Tools struct {
 	Workflows *workflow.Service
 	// Lessons, when set, adds lesson_propose and memory_recall.
 	Lessons *lesson.Service
-	// Bots, if set, adds the bot tools (bots.go).
+	// Bots, if set, adds the bot tools (bots.go) and bot_options and
+	// bot_draft (botdraft.go).
 	Bots *bot.Service
+	// BotModels, when set, gives the models a crew's bots may run on (nil
+	// for any) and the default, for bot_options.
+	BotModels func(ctx context.Context, crewID string) (models []string, defaultModel string, err error)
 	// WriteBack, with Bots, adds workbench_reply_to_work_item (workitems.go).
 	WriteBack *writeback.Writer
 	// Ingest adds work_item_start and work_item_ignore for the requester
@@ -67,6 +73,12 @@ type Tools struct {
 	Ingest *ingest.Consumer
 	// Reports, when set, adds report_schedule (reports.go).
 	Reports *schedule.Service
+	// Images, when set, adds design_make_image for the platform Designer
+	// (images.go, plan P0.14).
+	Images *images.Service
+	// Connectors, when set, adds the connector test copy tools
+	// (connectors.go).
+	Connectors *connector.Service
 	// IsPlatform says whether groups make a platform engineer, who may act
 	// on every crew's work items, as in the web app. Nil means nobody.
 	IsPlatform func(groups []string) bool
@@ -111,10 +123,13 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerWorkflows(s)
 	t.registerLessons(s)
 	t.registerBots(s)
+	t.registerBotDrafts(s)
 	t.registerReview(s)
 	t.registerWorkItems(s)
 	t.registerHandoff(s)
 	t.registerReports(s)
+	t.registerImages(s)
+	t.registerConnectors(s)
 	t.registerPerson(s)
 	return nil
 }

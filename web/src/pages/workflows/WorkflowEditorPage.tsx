@@ -253,7 +253,7 @@ export function WorkflowEditorPage() {
   const crumbs = [
     { label: "Crews", to: "/crews" },
     { label: crew.data?.crew?.name ?? "Crew", to: `/crews/${crewId}` },
-    { label: "Routing & control flow", to: `/crews/${crewId}/workflows` },
+    { label: "Workflows", to: `/crews/${crewId}/workflows` },
     { label: saved?.name ?? "Workflow" },
   ];
 
@@ -276,7 +276,7 @@ export function WorkflowEditorPage() {
         <div className="wf-header-main">
           <Breadcrumbs items={crumbs} />
           <div className="wf-title">
-            <h1>Workflow graph</h1>
+            <h1>{saved.name}</h1>
             <span className={`badge badge-${badge.tone} wf-badge`} role="status" aria-label={`Checks: ${badge.text}`}>
               <BadgeIcon size={14} aria-hidden />
               {badge.text}
@@ -284,10 +284,7 @@ export function WorkflowEditorPage() {
             <Badge tone={STATUS_TONE[saved.status]}>{STATUS_LABEL[saved.status]}</Badge>
             {dirty && <Badge tone="warning">Unsaved changes</Badge>}
           </div>
-          <p className="muted small">
-            <span className="mono">{saved.name}</span>
-            {estimate && <span> · {estimate}</span>}
-          </p>
+          {estimate && <p className="muted small">{estimate}</p>}
         </div>
         <div className="page-actions">
           <Button size="sm" icon={<Network size={16} />} onClick={() => edit(autoLayout(graph))} disabled={graph.nodes.length === 0}>
@@ -322,7 +319,7 @@ export function WorkflowEditorPage() {
           )}
         </div>
       )}
-      {sideError && <ErrorBanner message={`The crew's building blocks didn't all load: ${sideError}`} onRetry={() => { crew.reload(); bots.reload(); integrations.reload(); }} />}
+      {sideError && <ErrorBanner message={`Some of the crew's steps didn't load: ${sideError}`} onRetry={() => { crew.reload(); bots.reload(); integrations.reload(); }} />}
       {checkError && <ErrorBanner message={`The checks couldn't run: ${checkError} Problems with the drawing's shape still show.`} />}
       <PublishPanel workflow={saved} engineer={engineer} onChanged={(w) => adopt(w, true)} />
       {badge.problems.length > 1 && (
@@ -356,12 +353,12 @@ export function WorkflowEditorPage() {
         <Palette groups={palette} onAdd={(b) => add(b)} />
         <section aria-label="Workflow graph canvas" className="wf-stage">
           <p className="wf-hint">
-            <MousePointerClick size={14} aria-hidden /> Drag nodes to move · Click two ports to connect
+            <MousePointerClick size={14} aria-hidden /> Drag steps to move them. Join two steps by clicking the dot on each.
           </p>
           {graph.nodes.length === 0 && (
             <div className="wf-empty">
               <EmptyState icon={<WorkflowIcon size={22} />} title="Nothing drawn yet">
-                Add a source from the building blocks, then a bot, and connect them. A workflow starts at one source.
+                Add a source from Steps, then a bot, and join them. A workflow starts at one source.
               </EmptyState>
             </div>
           )}

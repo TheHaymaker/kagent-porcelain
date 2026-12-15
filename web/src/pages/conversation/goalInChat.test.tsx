@@ -65,24 +65,24 @@ describe("a goal in chat", () => {
     expect(within(crumbs).getByRole("link", { name: "Board" })).toHaveAttribute("href", "/board");
     expect(within(crumbs).getByText("Fill tomorrow's schedule gaps")).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("In progress · 1 of 3 done")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Open on the Board" })[0]).toHaveAttribute("href", `/board?goal=${GOAL}`);
+    expect(screen.getAllByRole("link", { name: "Open the board" })[0]).toHaveAttribute("href", `/board?goal=${GOAL}`);
   });
 
   it("shows this goal's board above the chat: a lane per deliverable with its state, checks and what it waits for", async () => {
     await open({ component: "GoalCard", goalId: GOAL, title: "agent title" });
     const board = await screen.findByRole("region", { name: "This goal's board" });
-    expect(within(board).getByText(/3 deliverables for this goal only\./)).toBeInTheDocument();
-    expect(within(board).getByRole("link", { name: "See every goal on the crew Board" })).toHaveAttribute("href", "/board?crew=crew_finance");
+    expect(within(board).getByText("What this goal makes. A part counts as done only after a separate check passes, such as tests or a reviewer.")).toBeInTheDocument();
+    expect(within(board).getByRole("link", { name: "See all goals" })).toHaveAttribute("href", "/board?crew=crew_finance");
     const lanes = within(within(board).getByRole("list", { name: "Deliverables" })).getAllByRole("listitem");
     // What a lane waits for arrives a moment after the board does.
     await waitFor(() => expect(lanes[2]).toHaveTextContent(/Waiting for .+ to approve a step\./));
     expect(lanes.map((l) => l.getAttribute("aria-label"))).toEqual([
       "Connector: Booking system, read-only, Done",
-      "App: Tomorrow's gaps page, Checking",
+      "App: Tomorrow's gaps page, Being checked",
       "Report: No-shows by office, Waiting",
     ]);
     expect(within(lanes[0]!).getByText("2/2 checks passed")).toBeInTheDocument();
-    expect(within(lanes[1]!).getByText("workbench-verifier is checking it.")).toBeInTheDocument();
+    expect(within(lanes[1]!).getByText("The Verifier is checking it.")).toBeInTheDocument();
     expect(within(lanes[1]!).getByText("No checks yet")).toBeInTheDocument();
     expect(within(lanes[2]!).getByRole("link", { name: "See the approval" })).toHaveAttribute("href", "/approvals/apr_report");
     // A check task is part of its deliverable's lane, not a lane of its own.
@@ -114,6 +114,6 @@ describe("a goal in chat", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "A page for tomorrow's gaps" })).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "This goal's board" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Open on the Board" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the board" })).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ import {
   type LibraryToolCheck,
   type LibraryVersion,
 } from "@/gen/workbench/v1/library_pb";
+import type { Agent } from "@/gen/kagent/api/v1/agents_pb";
 import type { Tone } from "@/lib/format";
 
 /** The Library's sections, as a trail names them: Library › Connectors › connector (P2.25). */
@@ -33,7 +34,7 @@ export const KIND_LABEL: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.UNSPECIFIED]: "Any kind",
   [LibraryEntryKind.AGENT]: "Agent",
   [LibraryEntryKind.SKILL]: "Skill",
-  [LibraryEntryKind.MCP_SERVER]: "MCP server",
+  [LibraryEntryKind.MCP_SERVER]: "Connector",
   [LibraryEntryKind.WORKFLOW]: "Workflow",
   [LibraryEntryKind.APP_VIEW]: "App view",
   [LibraryEntryKind.BOT]: "Bot",
@@ -44,17 +45,28 @@ export const INSTALLS_AS: Record<LibraryEntryKind, string> = {
   [LibraryEntryKind.UNSPECIFIED]: "",
   [LibraryEntryKind.AGENT]: "An agent in the crew's namespace",
   [LibraryEntryKind.SKILL]: "A skill added to one of the crew's agents",
-  [LibraryEntryKind.MCP_SERVER]: "A tool server and its policy entries",
+  [LibraryEntryKind.MCP_SERVER]: "A connector, and which of its tools need approval. A platform engineer then adds its tools on the crew's page.",
   [LibraryEntryKind.WORKFLOW]: "A bot and its routing rules",
   [LibraryEntryKind.APP_VIEW]: "A tab in the web app",
   [LibraryEntryKind.BOT]: "A bot a crew uses or copies in, from the bot's page",
 };
 
+/** What a version of each kind holds, in one line, for the version editor (T5-22). */
+export const VERSION_HOLDS: Record<LibraryEntryKind, string> = {
+  [LibraryEntryKind.UNSPECIFIED]: "",
+  [LibraryEntryKind.AGENT]: "An agent version holds its instructions, the model it uses and the connectors it may call.",
+  [LibraryEntryKind.SKILL]: "A skill version holds a SKILL.md file: when to use the skill, then what to do.",
+  [LibraryEntryKind.MCP_SERVER]: "A connector version holds its address and the tools it offers, and which of them need approval.",
+  [LibraryEntryKind.WORKFLOW]: "A workflow version holds what starts it, the steps its bot takes and where the result goes.",
+  [LibraryEntryKind.APP_VIEW]: "An app view version holds the tab's title, the data it reads and how it's laid out.",
+  [LibraryEntryKind.BOT]: "A bot version is published from the bot's own page.",
+};
+
 export const LIB_SCOPE_LABEL: Record<LibraryScope, string> = {
   [LibraryScope.UNSPECIFIED]: "Any scope",
-  [LibraryScope.PERSONAL]: "Personal",
-  [LibraryScope.CREW]: "Crew",
-  [LibraryScope.ORGANISATION]: "Organisation",
+  [LibraryScope.PERSONAL]: "Just me",
+  [LibraryScope.CREW]: "A crew",
+  [LibraryScope.ORGANISATION]: "Everyone",
 };
 
 export const VERSION_STATUS_LABEL: Record<LibraryVersionStatus, string> = {
@@ -156,6 +168,24 @@ export function starterManifest(kind: LibraryEntryKind, name: string): JsonObjec
   }
 }
 
+/**
+ * The agent templates behind a crew's agents, sorted, for "Which agent gets
+ * this skill" (T5-21). A skill install patches the AgentTemplate
+ * (server/internal/library/render.go), so agents that share a template are
+ * one choice. An Agent names its template at spec.template.ref.name.
+ */
+export function agentTemplates(agents: Agent[]): string[] {
+  const names = new Set<string>();
+  for (const a of agents) {
+    const spec = a.resource?.value?.spec;
+    const template = spec && typeof spec === "object" && !Array.isArray(spec) ? spec.template : undefined;
+    const ref = template && typeof template === "object" && !Array.isArray(template) ? template.ref : undefined;
+    const name = ref && typeof ref === "object" && !Array.isArray(ref) ? ref.name : undefined;
+    if (typeof name === "string" && name) names.add(name);
+  }
+  return [...names].sort();
+}
+
 /** The SKILL.md a skill bundle starts from. */
 export function starterSkillFile(name: string): string {
   return `---\nname: ${name}\ndescription: When to use this skill, in one sentence.\n---\n\n# ${name}\n\nWhat to do, step by step.\n`;
@@ -202,18 +232,70 @@ export const TOOL_CHECK_TONE: Record<LibraryToolCheckOutcome, Tone> = {
   [LibraryToolCheckOutcome.SECRET_REJECTED]: "warning",
 };
 
-/** Who may use a connector in each scope, in the words the listing uses. */
+/**
+ * Whether a call to a connector's tool needs a person's approval, and why.
+ * The values are the server's policy kinds (server/internal/policy); every
+ * kind but ordinary always asks.
+ */
+export const NEEDS_APPROVAL: { value: string; label: string }[] = [
+  { value: "ordinary", label: "No" },
+  { value: "production_deploy", label: "Yes, it puts apps live" },
+  { value: "iam_change", label: "Yes, it changes who has access" },
+  { value: "data_deletion", label: "Yes, it deletes data" },
+  { value: "new_spend", label: "Yes, it spends money" },
+];
+
+export interface ConnectorToolForm {
+  name: string;
+  description: string;
+  policyClass: string;
+}
+
+/** The fields a connector version's form edits; the rest of its manifest is kept as it was. */
+export interface ConnectorForm {
+  description: string;
+  url: string;
+  tools: ConnectorToolForm[];
+}
+
+/** Reads a connector manifest into the form's fields. */
+export function connectorForm(manifest: JsonObject): ConnectorForm {
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const tools: ConnectorToolForm[] = [];
+  if (Array.isArray(manifest.tools)) {
+    for (const t of manifest.tools) {
+      if (!t || typeof t !== "object" || Array.isArray(t)) continue;
+      tools.push({ name: text(t.name), description: text(t.description), policyClass: text(t.policyClass) || "ordinary" });
+    }
+  }
+  if (tools.length === 0) tools.push({ name: "", description: "", policyClass: "ordinary" });
+  return { description: text(manifest.description), url: text(manifest.url), tools };
+}
+
+/** Writes the form's fields back over a connector manifest, keeping its other keys; tools with no name are left out. */
+export function connectorManifest(base: JsonObject, form: ConnectorForm): JsonObject {
+  const tools: JsonObject[] = form.tools
+    .filter((t) => t.name.trim())
+    .map((t) => {
+      const tool: JsonObject = { name: t.name.trim(), policyClass: t.policyClass || "ordinary" };
+      if (t.description.trim()) tool.description = t.description.trim();
+      return tool;
+    });
+  return { ...base, description: form.description.trim(), url: form.url.trim(), tools };
+}
+
+/** Who may use a Library entry in each scope: "Just me", the crew's name, or "Everyone" (T3-13). */
 export function whoMayUse(scope: LibraryScope, crewName?: string): { label: string; detail: string } {
   switch (scope) {
     case LibraryScope.PERSONAL:
-      return { label: "Only my chats", detail: "Just the person who made it, in their own conversations." };
+      return { label: "Just me", detail: "Only you, in your own conversations." };
     case LibraryScope.CREW:
       return {
-        label: crewName ? `${crewName}'s bots and people` : "A crew's bots and people",
+        label: crewName || "A crew",
         detail: "Everyone in the crew and the bots the crew runs. The crew stores the secret once.",
       };
     case LibraryScope.ORGANISATION:
-      return { label: "Everyone, after platform review", detail: "Any crew can install it once the platform team has reviewed it. Each crew stores its own secret." };
+      return { label: "Everyone", detail: "Any crew can install it once a platform engineer has reviewed it. Each crew stores its own secret." };
     default:
       return { label: "Not chosen", detail: "" };
   }

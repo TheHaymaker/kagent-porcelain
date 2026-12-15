@@ -12,6 +12,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
@@ -74,6 +75,68 @@ type Service struct {
 	// CallbackURL is where kagent posts push notifications for watched tasks.
 	CallbackURL string
 	Log         *slog.Logger
+
+	// failing holds a deliveryFailure for each decision whose last attempt
+	// failed, by approval ID: when to try it next, and the reason last
+	// recorded in Activity (recorded again only when it changes).
+	failing sync.Map
+	now     func() time.Time
+	// timeout bounds one delivery attempt; zero means deliverTimeout.
+	timeout time.Duration
+}
+
+// deliveryFailure is a decision's failed delivery, kept between retries.
+type deliveryFailure struct {
+	reason   string
+	attempts int
+	next     time.Time
+	// missingSince is when kagent first said it had no such task, in an
+	// unbroken run of such answers. Zero when the last answer was something
+	// else.
+	missingSince time.Time
+}
+
+const (
+	// deliverTimeout bounds one delivery attempt, so a task that does not
+	// answer cannot hold up the decisions behind it.
+	deliverTimeout = 30 * time.Second
+	// recordTimeout bounds the Activity entry and queue update after an
+	// attempt. They run on their own deadline, so an attempt that ran out
+	// of time still leaves a record.
+	recordTimeout = 10 * time.Second
+	// missingTaskGrace is how long kagent must keep saying it has no such
+	// task before a decision is set aside. kagent gives the same answer
+	// when the caller may not see the task, so a passing sign-in or
+	// permission fault must not drop a decision on the first try. A
+	// restart starts the wait again, which only makes it longer.
+	missingTaskGrace = time.Hour
+	// A decision that keeps failing is retried less often, up to
+	// maxRetryWait apart, so a few that never arrive cannot crowd out a
+	// new one.
+	firstRetryWait = 5 * time.Second
+	maxRetryWait   = 5 * time.Minute
+)
+
+func (s *Service) clock() time.Time {
+	if s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+// retryWait is how long to wait after the nth failed attempt.
+func retryWait(attempts int) time.Duration {
+	d := firstRetryWait
+	for i := 1; i < attempts && d < maxRetryWait; i++ {
+		d *= 2
+	}
+	return min(d, maxRetryWait)
+}
+
+// dueForRetry reports whether a decision's next delivery attempt is due.
+func (s *Service) dueForRetry(id string) bool {
+	v, ok := s.failing.Load(id)
+	return !ok || !s.clock().Before(v.(deliveryFailure).next)
 }
 
 func (s *Service) log() *slog.Logger {
@@ -424,6 +487,12 @@ func (s *Service) session(ctx context.Context, as, sessionID string) (store.Watc
 	return ws, s.Store.WatchSession(ctx, ws)
 }
 
+// Session returns the agent and requester of a session, learning it from
+// kagent and recording it the first time.
+func (s *Service) Session(ctx context.Context, sessionID string) (store.WatchedSession, error) {
+	return s.session(ctx, "", sessionID)
+}
+
 // Sync reads a task from kagent and observes it. Clients call this
 // indirectly (through ListSessionApprovals), so an approval exists the moment
 // anyone looks, even if a push notification is late or was never registered.
@@ -596,7 +665,9 @@ func (s *Service) Decide(ctx context.Context, c identity.Caller, d Decision) (st
 			Title: fmt.Sprintf("%s: %s", verdict(approved), describe(a)), Body: reasonOr(reason, approved),
 			Link: "/c/" + a.SessionID, SessionID: a.SessionID, ApprovalID: a.ID, DedupeKey: "decided:" + a.ID})
 	}
-	s.deliver(ctx, decided)
+	// The first attempt must not end with the decider's request: a browser
+	// that closes, or a proxy deadline, would otherwise cancel the send.
+	s.deliver(context.WithoutCancel(ctx), decided)
 	return s.Store.GetApproval(ctx, a.ID)
 }
 
@@ -632,15 +703,69 @@ func buildDecisions(a store.Approval, d Decision, reason string) ([]hitl.Decisio
 
 // deliver sends a decision into its paused task, if it has one and the task
 // is still paused there. Failures are retried by Redeliver.
-func (s *Service) deliver(ctx context.Context, a store.Approval) {
-	if err := s.tryDeliver(ctx, a); err != nil {
-		s.log().WarnContext(ctx, "decision not yet delivered; will retry", "approval", a.ID, "error", err)
+func (s *Service) deliver(parent context.Context, a store.Approval) {
+	timeout := s.timeout
+	if timeout == 0 {
+		timeout = deliverTimeout
 	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+	// Activity and the queue are written on their own deadline: a stuck
+	// attempt is the case that most needs a record.
+	rec, cancelRec := context.WithTimeout(context.WithoutCancel(parent), recordTimeout)
+	defer cancelRec()
+	err := s.tryDeliver(ctx, rec, a)
+	if err == nil {
+		s.failing.Delete(a.ID)
+		return
+	}
+	now := s.clock()
+	f := deliveryFailure{}
+	if v, ok := s.failing.Load(a.ID); ok {
+		f = v.(deliveryFailure)
+	}
+	missing := errors.Is(err, kagent.ErrTaskNotFound)
+	if !missing {
+		f.missingSince = time.Time{}
+	} else if f.missingSince.IsZero() {
+		f.missingSince = now
+	}
+	if missing && now.Sub(f.missingSince) >= missingTaskGrace {
+		// Still no such task after the grace period: its agent or session
+		// was most likely removed, and retrying would keep it queued.
+		s.Audit.Record(rec, store.AuditEvent{Type: audit.ApprovalDeliveryStale, ActorID: a.DecidedByID, OnBehalfOfID: a.RequesterID,
+			SessionID: a.SessionID, TaskID: a.TaskID, ApprovalID: a.ID,
+			Summary: "Workbench stopped trying: for an hour it could not find the task this decision was for, or was not allowed to see it",
+			Detail:  map[string]any{"error": err.Error(), "since": f.missingSince}})
+		s.failing.Delete(a.ID)
+		if merr := s.Store.MarkDelivered(rec, a.ID); merr != nil {
+			s.log().ErrorContext(rec, "mark undeliverable decision", "approval", a.ID, "error", merr)
+		}
+		return
+	}
+	s.log().WarnContext(rec, "decision not yet delivered; will retry", "approval", a.ID, "error", err)
+	f.attempts++
+	f.next = now.Add(retryWait(f.attempts))
+	seen := f.reason == err.Error()
+	f.reason = err.Error()
+	s.failing.Store(a.ID, f)
+	if seen {
+		return
+	}
+	summary := "The decision has not reached the agent yet; Workbench keeps trying"
+	if missing {
+		summary = "Workbench cannot find the task this decision is for, or is not allowed to see it; it keeps trying for an hour"
+	}
+	s.Audit.Record(rec, store.AuditEvent{Type: audit.ApprovalDeliveryFailed, ActorID: a.DecidedByID, OnBehalfOfID: a.RequesterID,
+		SessionID: a.SessionID, TaskID: a.TaskID, ApprovalID: a.ID,
+		Summary: summary, Detail: map[string]any{"error": err.Error()}})
 }
 
-func (s *Service) tryDeliver(ctx context.Context, a store.Approval) error {
+// tryDeliver makes one attempt: ctx bounds the calls to kagent, rec the
+// Activity entries and queue updates around them.
+func (s *Service) tryDeliver(ctx, rec context.Context, a store.Approval) error {
 	if a.TaskID == "" {
-		return s.Store.MarkDelivered(ctx, a.ID)
+		return s.Store.MarkDelivered(rec, a.ID)
 	}
 	t, err := s.Kagent.Task(ctx, a.RequesterID, a.Agent, a.TaskID)
 	if err != nil {
@@ -648,9 +773,9 @@ func (s *Service) tryDeliver(ctx context.Context, a store.Approval) error {
 	}
 	current, ok := hitl.ReadRequest(t.ID, a.SessionID, t.Message)
 	if t.State != hitl.StateInputRequired || !ok || current.Fingerprint() != a.Fingerprint {
-		s.Audit.Record(ctx, store.AuditEvent{Type: audit.ApprovalDeliveryStale, SessionID: a.SessionID, TaskID: a.TaskID,
+		s.Audit.Record(rec, store.AuditEvent{Type: audit.ApprovalDeliveryStale, SessionID: a.SessionID, TaskID: a.TaskID,
 			ApprovalID: a.ID, Summary: "The task was no longer waiting for this decision", Detail: map[string]any{"state": t.State}})
-		return s.Store.MarkDelivered(ctx, a.ID)
+		return s.Store.MarkDelivered(rec, a.ID)
 	}
 	msg, err := hitl.ToolApprovalResponse(current, a.Decisions, "wb-"+a.ID)
 	if err != nil {
@@ -659,9 +784,9 @@ func (s *Service) tryDeliver(ctx context.Context, a store.Approval) error {
 	if err := s.Kagent.Send(ctx, a.RequesterID, a.DecidedByID, a.Agent, msg); err != nil {
 		return err
 	}
-	s.Audit.Record(ctx, store.AuditEvent{Type: audit.ApprovalDelivered, ActorID: a.DecidedByID, OnBehalfOfID: a.RequesterID,
+	s.Audit.Record(rec, store.AuditEvent{Type: audit.ApprovalDelivered, ActorID: a.DecidedByID, OnBehalfOfID: a.RequesterID,
 		SessionID: a.SessionID, TaskID: a.TaskID, ApprovalID: a.ID, Summary: "Decision delivered to the agent"})
-	return s.Store.MarkDelivered(ctx, a.ID)
+	return s.Store.MarkDelivered(rec, a.ID)
 }
 
 // Redeliver retries decisions that have not reached their task. It runs as a
@@ -685,16 +810,37 @@ func (r Redeliver) Start(ctx context.Context) error {
 			return nil
 		case <-t.C:
 		}
-		pending, err := r.Service.Store.ListUndelivered(ctx, 50)
-		if err != nil {
-			r.Service.log().ErrorContext(ctx, "list undelivered decisions", "error", err)
-			continue
-		}
-		for _, a := range pending {
-			r.Service.deliver(ctx, a)
-		}
+		r.Service.redeliver(ctx)
 	}
 }
+
+// redeliver retries every undelivered decision that is due, newest first.
+func (s *Service) redeliver(ctx context.Context) {
+	pending, err := s.Store.ListUndelivered(ctx, maxUndelivered)
+	if err != nil {
+		s.log().ErrorContext(ctx, "list undelivered decisions", "error", err)
+		return
+	}
+	tried := 0
+	for _, a := range pending {
+		if tried == maxRetriesPerRound || ctx.Err() != nil {
+			return
+		}
+		if !s.dueForRetry(a.ID) {
+			continue
+		}
+		tried++
+		s.deliver(ctx, a)
+	}
+}
+
+const (
+	// maxUndelivered is how many undelivered decisions one round reads.
+	maxUndelivered = 500
+	// maxRetriesPerRound bounds one round's attempts (each up to
+	// deliverTimeout), so a round ends and newer decisions get their turn.
+	maxRetriesPerRound = 20
+)
 
 // NeedLeaderElection keeps one redeliverer across replicas.
 func (Redeliver) NeedLeaderElection() bool { return true }

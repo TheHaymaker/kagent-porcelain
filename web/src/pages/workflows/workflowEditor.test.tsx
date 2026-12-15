@@ -68,17 +68,17 @@ describe("the workflow editor's screen", () => {
   it("draws the saved workflow with its checks, estimate, palette and inspector", async () => {
     useMockWorld();
     const canvas = await openSeeded();
-    expect(screen.getByRole("heading", { level: 1, name: "Workflow graph" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "issue-to-change" })).toBeInTheDocument();
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Finance Systems" })).toHaveAttribute("href", "/crews/crew_finance");
-    expect(within(crumbs).getByRole("link", { name: "Routing & control flow" })).toHaveAttribute("href", "/crews/crew_finance/workflows");
+    expect(within(crumbs).getByRole("link", { name: "Workflows" })).toHaveAttribute("href", "/crews/crew_finance/workflows");
     expect(screen.getByText(/About \$[\d.]+ a run · at most \$[\d.]+/)).toBeInTheDocument();
-    expect(screen.getByText("Drag nodes to move · Click two ports to connect")).toBeInTheDocument();
+    expect(screen.getByText("Drag steps to move them. Join two steps by clicking the dot on each.")).toBeInTheDocument();
     for (const name of ["Auto-layout", "Reset", "Save workflow", "Dry run", "Publish"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save workflow" })).toBeDisabled();
 
     // The palette is built from the crew's own bots, integrations and connectors.
-    const palette = screen.getByRole("complementary", { name: "Node palette" });
+    const palette = screen.getByRole("complementary", { name: "Steps" });
     for (const group of ["Ingestion sources", "Bots", "Connectors & Data"]) expect(within(palette).getByRole("heading", { name: group })).toBeInTheDocument();
     for (const block of ["finance/invoice-reminders", "Schedule", "Started by hand", "Triage", "Implementer", "jira-mcp", "Human Approval", "Report card"]) {
       expect(within(palette).getByRole("button", { name: `Add ${block}` })).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe("the workflow editor's screen", () => {
     expect(within(canvas).getByRole("group", { name: "Connection from Human approval to Implementer, retry ×2 · changes asked for" })).toBeInTheDocument();
     expect(within(canvas).getByText("yes")).toBeInTheDocument();
 
-    const inspector = screen.getByRole("complementary", { name: "Node inspector" });
+    const inspector = screen.getByRole("complementary", { name: "Selected step" });
     expect(within(inspector).getByLabelText("What it does")).toHaveValue(
       "Triage each new issue; small changes get a draft merge request a maintainer signs off, the rest get a docs suggestion.",
     );
@@ -100,8 +100,8 @@ describe("the workflow editor's screen", () => {
     const user = userEvent.setup();
     await openSeeded();
     fireEvent.click(nodeOnCanvas("Bot, Implementer"));
-    const inspector = screen.getByRole("complementary", { name: "Node inspector" });
-    expect(within(inspector).getByLabelText("Node name")).toHaveValue("Implementer");
+    const inspector = screen.getByRole("complementary", { name: "Selected step" });
+    expect(within(inspector).getByLabelText("Step name")).toHaveValue("Implementer");
     expect(within(inspector).getByRole("group", { name: "Role & rule" })).toBeInTheDocument();
     expect(within(inspector).getByLabelText("Bot")).toHaveValue("implementer");
     expect(within(inspector).getByText("2 incoming · 1 outgoing")).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe("the workflow editor's screen", () => {
     const user = userEvent.setup();
     await openSeeded();
     fireEvent.click(nodeOnCanvas("Bot, Triage"));
-    const inspector = screen.getByRole("complementary", { name: "Node inspector" });
+    const inspector = screen.getByRole("complementary", { name: "Selected step" });
     await user.selectOptions(within(inspector).getByLabelText("Bot"), "");
     // The shape check answers at once; the server's check then says the same.
     await checked("Triage: choose which of the crew's bots does this step.");
@@ -156,7 +156,7 @@ describe("drawing", () => {
     fireEvent(canvas, drop);
     expect(await within(canvas).findByRole("group", { name: "Comes in from, Started by hand" })).toBeInTheDocument();
     // The inspector opens on what was just added.
-    expect(screen.getByLabelText("Node name")).toHaveValue("Started by hand");
+    expect(screen.getByLabelText("Step name")).toHaveValue("Started by hand");
 
     // Something dragged that is not a block is left alone.
     fireEvent.drop(canvas, { dataTransfer: { types: ["text/plain"], getData: () => "" } });
@@ -188,7 +188,7 @@ describe("drawing", () => {
     await user.click(within(canvas).getByRole("button", { name: "Connect into Triage" }));
     expect(await within(canvas).findByRole("group", { name: "Connection from Started by hand to Triage" })).toBeInTheDocument();
     // The new connection is selected, so its options are in the inspector.
-    const inspector = screen.getByRole("complementary", { name: "Node inspector" });
+    const inspector = screen.getByRole("complementary", { name: "Selected step" });
     expect(within(inspector).getByRole("button", { name: "Remove connection" })).toBeInTheDocument();
     await checked(/^Valid · 1 bot step/);
   });
@@ -202,7 +202,7 @@ describe("drawing", () => {
 
     // Into the source.
     fireEvent.click(nodeOnCanvas("Bot, Triage"));
-    const inspector = screen.getByRole("complementary", { name: "Node inspector" });
+    const inspector = screen.getByRole("complementary", { name: "Selected step" });
     await user.selectOptions(within(inspector).getByLabelText("Connect to…"), "issues");
     await user.click(within(inspector).getByRole("button", { name: "Connect" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Not connected. GitLab issues is where work comes in, so nothing can lead into it.");
@@ -213,7 +213,7 @@ describe("drawing", () => {
     await user.click(within(canvas).getByRole("button", { name: "Connect into Triage" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(
-      "Not connected. Triage → Small change? → Docs writer lead back round to Triage, so the work would never finish. To send work back for another try, make the returning edge a retry with a limit.",
+      "Not connected. These steps go round in a loop: Triage, then Small change?, then Docs writer, then back to Triage. The work would never finish. To send work back for another try, make the returning edge a retry with a limit.",
     );
     expect(edges()).toBe(7);
     await user.click(within(alert).getByRole("button", { name: "Connect as a retry" }));
@@ -234,7 +234,7 @@ describe("drawing", () => {
     const user = userEvent.setup();
     const canvas = await openSeeded();
     fireEvent.click(nodeOnCanvas("Decision, Small change?"));
-    const inspector = screen.getByRole("complementary", { name: "Node inspector" });
+    const inspector = screen.getByRole("complementary", { name: "Selected step" });
     await user.click(within(inspector).getByRole("button", { name: /^To Docs writer/ }));
     const answer = within(inspector).getByLabelText("For which answer");
     expect(answer).toHaveValue("no");
@@ -261,7 +261,7 @@ describe("drawing", () => {
     await user.click(within(inspector).getByRole("button", { name: "Remove connection" }));
     expect(within(canvas).queryByRole("group", { name: /^Connection from Human approval to Implementer/ })).not.toBeInTheDocument();
     // Back on the node it left.
-    expect(within(inspector).getByLabelText("Node name")).toHaveValue("Human approval");
+    expect(within(inspector).getByLabelText("Step name")).toHaveValue("Human approval");
   });
 
   it("lays the graph out again and goes back to the last saved draft", async () => {
@@ -287,7 +287,7 @@ describe("editing with the keyboard alone", () => {
     useMockWorld();
     const user = userEvent.setup();
     const id = await openEmpty();
-    const inspector = screen.getByRole("complementary", { name: "Node inspector" });
+    const inspector = screen.getByRole("complementary", { name: "Selected step" });
     const press = async (name: string | RegExp, key = "{Enter}") => {
       const button = screen.getByRole("button", { name });
       button.focus();
@@ -307,7 +307,7 @@ describe("editing with the keyboard alone", () => {
     const selected = within(inspector).getByLabelText("Selected");
     selected.focus();
     await user.selectOptions(selected, "triage");
-    const name = within(inspector).getByLabelText("Node name");
+    const name = within(inspector).getByLabelText("Step name");
     name.focus();
     await user.keyboard("{Control>}a{/Control}First look");
     expect(nodeOnCanvas(/^Bot, First look/)).toBeInTheDocument();
@@ -367,7 +367,7 @@ describe("saving and publishing", () => {
     const user = userEvent.setup();
     await openSeeded();
     fireEvent.click(nodeOnCanvas("Bot, Triage"));
-    const name = screen.getByLabelText("Node name");
+    const name = screen.getByLabelText("Step name");
     await user.clear(name);
     await user.type(name, "Sort");
     await user.click(screen.getByRole("button", { name: "Save workflow" }));
@@ -379,7 +379,7 @@ describe("saving and publishing", () => {
 
     // Someone else saves; this page still holds version 2.
     await api.workflows.saveWorkflow({ id: SEEDED, version: 2, manifest: { ...first.manifest!, description: "Theirs." } });
-    await user.type(screen.getByLabelText("Node name"), "ing");
+    await user.type(screen.getByLabelText("Step name"), "ing");
     await user.click(screen.getByRole("button", { name: "Save workflow" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("someone else saved this workflow since you opened it; reload and try again");

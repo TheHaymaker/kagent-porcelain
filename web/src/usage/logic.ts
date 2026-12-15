@@ -11,12 +11,12 @@ export function parseDollars(text: string): bigint | undefined {
 
 /** How a usage row's surface reads on the screen. */
 export const SURFACE_LABEL: Record<string, string> = {
-  web: "web",
-  chat: "chat",
-  mcp: "/mcp",
-  wb: "wb",
-  bot: "bot",
-  webhook: "webhook",
+  web: "Web app",
+  chat: "Chat",
+  mcp: "Editor",
+  wb: "Command line",
+  bot: "Bot",
+  webhook: "Webhook",
 };
 
 export function surfaceLabel(surface: string): string {
@@ -45,7 +45,7 @@ export function limitLabel(l: Limit, myId: string | undefined): string {
     case LimitSubject.BOT:
       return name ? `${name} cap` : "Bot cap";
     case LimitSubject.MAKER:
-      return name ? `${name} maker budget` : "Maker budget";
+      return name ? `Your limit in ${name}` : "Your limit in this crew";
     default:
       return name ? `${name} limit` : "Limit";
   }

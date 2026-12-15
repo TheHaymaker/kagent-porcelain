@@ -244,7 +244,7 @@ func TestIntegrationDefaultBotInactive(t *testing.T) {
 	checks := integration(t, s)
 	c := find(t, checks, IntegrationDefaultBotInactive)
 	wantStatus(t, c, NeedsYou, "triage is a draft")
-	if c.Fix.Link != "/bots/b1" || c.Fix.Label != "Activate the bot" {
+	if c.Fix.Link != "/bots/b1" || c.Fix.Label != "Turn the bot on" {
 		t.Fatal(c.Fix)
 	}
 	// Said once, by the integration, not again as the bot's own check.
@@ -349,7 +349,7 @@ func TestBotDraft(t *testing.T) {
 	fs.bots["b1"] = b
 	c := find(t, botChecks(t, s), BotDraft)
 	wantStatus(t, c, NeedsYou, "draft")
-	if c.Fix.Label != "Activate" || c.Fix.Link != "/bots/b1" {
+	if c.Fix.Label != "Turn on" || c.Fix.Link != "/bots/b1" {
 		t.Fatal(c.Fix)
 	}
 }
@@ -384,7 +384,7 @@ func TestBotAgentMissing(t *testing.T) {
 	b := fs.bots["b1"]
 	b.AgentRef = ""
 	fs.bots["b1"] = b
-	wantStatus(t, find(t, botChecks(t, s), BotAgentMissing), NeedsYou, "names no kagent Agent")
+	wantStatus(t, find(t, botChecks(t, s), BotAgentMissing), NeedsYou, "isn't linked to an agent")
 }
 
 func TestBotAgentNotReady(t *testing.T) {
@@ -545,5 +545,15 @@ func TestIntegrationDefaultBotMissingOffersCreate(t *testing.T) {
 	wantStatus(t, c, NeedsYou, "does not exist in the crew")
 	if c.Create == nil || c.Create.Crew != "c1" || c.Create.Bot != "triage" {
 		t.Fatalf("%+v", c)
+	}
+}
+
+func TestAgentNotReadyIsPlain(t *testing.T) {
+	got := agentNotReady("e2e/docs-writer", "waiting for the ActorTemplate golden snapshot")
+	if strings.Contains(got, "ActorTemplate") || strings.Contains(got, "golden") || !strings.Contains(got, "still being prepared") {
+		t.Fatalf("snapshot wait: %q", got)
+	}
+	if got := agentNotReady("e2e/docs-writer", "image pull failed"); got != "Its agent e2e/docs-writer is not ready: image pull failed." {
+		t.Fatalf("other reason: %q", got)
 	}
 }

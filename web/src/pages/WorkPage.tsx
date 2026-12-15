@@ -4,15 +4,17 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { useWorkspace } from "@/layout/Workspace";
+import { AppOrigin } from "@/gen/workbench/v1/apps_pb";
 import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
 import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { Expandable } from "@/ui/Expandable";
 import { PageHeader } from "@/ui/PageHeader";
 import { ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
-import { boardApps, GOAL_STATUS_LABEL } from "@/work/logic";
+import { boardApps, COLUMN_HINT, COLUMNS, GOAL_STATUS_LABEL, TASK_STATUS_LABEL } from "@/work/logic";
 import { NewGoalDialog } from "@/work/NewGoal";
 import type { BoardScope } from "@/work/useBoard";
 
@@ -25,7 +27,7 @@ const KINDS: { value: ScopeKind; label: string }[] = [
 
 /**
  * The Board, one per goal, app or crew, chosen in the address (?app=, ?crew=,
- * ?goal=). With one goal chosen it is "This goal's board", under a
+ * ?goal=). With one goal chosen it is headed by the goal's own title, under a
  * Board › goal trail (P2.25).
  */
 export function WorkPage() {
@@ -41,14 +43,13 @@ export function WorkPage() {
   const apps = useRpc(async (signal) => (await api.apps.listApps({}, { signal })).apps, []);
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
 
-  // With nothing chosen, open the board of the app with the newest open goal.
+  // With nothing chosen, open the most recently changed open goal (the list
+  // comes newest first), or the newest goal when none is open. Goals for one
+  // person alone count too, so "No work here yet" shows only when there are none.
+  const landing = !id ? (goals.data?.find((g) => g.status === GoalStatus.OPEN) ?? goals.data?.[0]) : undefined;
   useEffect(() => {
-    if (id || !goals.data) return;
-    const open = goals.data.find((g) => g.status === GoalStatus.OPEN && g.appId) ?? goals.data.find((g) => g.appId);
-    const crewGoal = goals.data.find((g) => g.crewId);
-    if (open) setSearch({ app: open.appId }, { replace: true });
-    else if (crewGoal) setSearch({ crew: crewGoal.crewId }, { replace: true });
-  }, [id, goals.data, setSearch]);
+    if (landing) setSearch({ goal: landing.id }, { replace: true });
+  }, [landing, setSearch]);
 
   const appChoices = boardApps(apps.data ?? [], goals.data ?? [], me?.person?.id);
   const choices =
@@ -65,6 +66,20 @@ export function WorkPage() {
   // A goal opened on its own board still belongs to an app or a crew.
   const formScope: BoardScope = goal ? { appId: goal.appId, crewId: goal.crewId } : scope;
 
+  // The same crew's Inbox, or a linked project's own (P5.3). Maker mode has
+  // no Inbox, and an app Workbench built has no Inbox tab.
+  const boardApp = kind === "app" && id ? apps.data?.find((a) => a.id === id) : undefined;
+  const inbox =
+    mode === "maker"
+      ? undefined
+      : kind === "crew" && id
+        ? `/inbox?crew=${id}`
+        : kind === "app" && id
+          ? boardApp?.origin === AppOrigin.LINKED
+            ? `/made/${id}?tab=inbox`
+            : undefined
+          : "/inbox";
+
   // Show the board the new goal is on: its app's, its crew's, or its own.
   const created = (g: Goal) => {
     setCreating(false);
@@ -77,30 +92,43 @@ export function WorkPage() {
     <div className="page page-wide">
       {goal && <Breadcrumbs items={[{ label: "Board", to: "/board" }, { label: goal.title }]} />}
       <PageHeader
-        title={goal ? "This goal's board" : "Board"}
+        eyebrow={goal ? "Goal" : undefined}
+        title={goal ? goal.title : "Board"}
         description={
           mode === "maker"
             ? "Each goal is split into tasks. A task is done when a check passes or you say it works."
-            : "Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+            : "Each goal is split into tasks. An agent or bot does each task, and a separate check decides when it's done: tests, a reviewer, the Verifier or you. Press Start on a ready task to begin."
         }
         actions={
           <>
-            {/* The same crew's Inbox, or the app's own (P5.3). */}
-            <ButtonLink to={kind === "crew" && id ? `/inbox?crew=${id}` : kind === "app" && id ? `/made/${id}?tab=inbox` : "/inbox"} variant="secondary">
-              Inbox
-            </ButtonLink>
+            {inbox && (
+              <ButtonLink to={inbox} variant="secondary">
+                Inbox
+              </ButtonLink>
+            )}
             {goal && (
               <ButtonLink to={`/board/goals/${goal.id}/dependencies`} variant="secondary">
-                Dependencies
+                What this goal needs
               </ButtonLink>
             )}
             <Button variant="primary" onClick={() => setCreating(true)}>
-              New goal
+              Add a goal
             </Button>
           </>
         }
       />
       <NewGoalDialog open={creating} onClose={() => setCreating(false)} onCreated={created} scope={formScope} apps={apps.data ?? []} crews={crews.data ?? []} />
+      {/* The columns, each in one line (T1-5); the same lines sit under each column's heading. */}
+      <Expandable summary="How the board works" className="board-how">
+        <dl className="board-how-list">
+          {COLUMNS.map((s) => (
+            <div key={s}>
+              <dt>{TASK_STATUS_LABEL[s]}</dt>
+              <dd>{COLUMN_HINT[s]}</dd>
+            </div>
+          ))}
+        </dl>
+      </Expandable>
       <div className="filters" role="search" aria-label="Choose a board">
         <Field label="Board for">
           {(fid) => (
@@ -140,7 +168,7 @@ export function WorkPage() {
       {id ? (
         <WorkBoard key={`${kind}:${id}`} scope={scope} />
       ) : (
-        goals.data && (
+        goals.data?.length === 0 && (
           <WorkBoard
             scope={{}}
             emptyHint="When you ask for an app, or a bot picks up a ticket, the plan's tasks show up here."

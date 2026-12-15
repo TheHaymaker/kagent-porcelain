@@ -39,14 +39,14 @@ function SampleItemForm() {
   if (list.data.notSetUp)
     return (
       <p>
-        Integrations aren't set up on this deployment, so there is no integration to send a sample through. A platform engineer turns them on in Workbench's configuration.
+        Integrations aren't turned on here yet, so there is no integration to send a sample through. Ask a platform engineer to turn them on.
       </p>
     );
   const integrations = list.data.integrations;
   if (integrations.length === 0)
     return (
       <p>
-        A sample goes through an integration, and you don't manage one that's on. A crew's maintainers and platform engineers send samples from{" "}
+        A sample goes through an integration, and you don't manage one that's on. A crew maintainer or a platform engineer sends samples from{" "}
         <Link to="/integrations">Integrations</Link>, on the integration's page.
       </p>
     );
@@ -55,7 +55,7 @@ function SampleItemForm() {
     <div className="stack">
       <p className="small">
         The sample is marked as one in its title and payload, goes through the integration's address check, the routing rules and its default bot like a real
-        delivery, and is recorded in the activity log. Nothing is sent to the source.
+        delivery, and is saved to Activity. Nothing is sent to the source.
       </p>
       <Field label="Integration">
         {(id) => (

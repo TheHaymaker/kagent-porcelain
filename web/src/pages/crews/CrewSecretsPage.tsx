@@ -64,7 +64,9 @@ export function CrewSecretsPage() {
         <div>
           <h1>Secrets</h1>
           <p className="page-desc">
-            Passwords and keys {crewName}&rsquo;s connectors use to reach other systems. Workbench keeps them encrypted and never shows them again.
+            Passwords and keys {crewName}&rsquo;s connectors use to reach other systems. Workbench keeps them
+            encrypted and never shows them again. Integration access tokens are kept on each integration&rsquo;s
+            page, not here.
           </p>
         </div>
         <div className="page-actions">
@@ -90,7 +92,7 @@ export function CrewSecretsPage() {
           {mayAdd ? (
             <p>A connector&rsquo;s setup tells you which secret it needs and what to call it. Add it here when the other system&rsquo;s owner gives you one.</p>
           ) : (
-            <p>This Workbench isn&rsquo;t set up to keep secrets yet. A platform engineer needs to give it a credential key.</p>
+            <p>This Workbench isn&rsquo;t set up to keep secrets yet. A platform engineer needs to give it an encryption key.</p>
           )}
         </EmptyState>
       ) : (

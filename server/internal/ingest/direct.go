@@ -373,7 +373,7 @@ func (c *Consumer) chooseBot(ctx context.Context, rec store.WorkItem, name strin
 		return b, err
 	}
 	if b.Status != store.BotActive {
-		return b, invalidf("the bot %s is %s: activate it first", name, b.Status)
+		return b, invalidf("the bot %s is %s: turn it on first", name, b.Status)
 	}
 	return b, nil
 }

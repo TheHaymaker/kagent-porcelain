@@ -7,6 +7,7 @@ import type { AppRouting } from "@/gen/workbench/v1/apps_pb";
 import { relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Button } from "@/ui/Button";
 import { ErrorBanner, Loading } from "@/ui/States";
+import { NONE } from "@/lib/words";
 
 const short = (commit: string) => commit.slice(0, 8);
 
@@ -96,7 +97,7 @@ export function RoutingSection({ appId }: { appId: string }) {
                     ))}
                     <tr>
                       <td className="muted">Anything else</td>
-                      <td className="muted">—</td>
+                      <td className="muted">{NONE}</td>
                       <td>{defaultText(r.default)}</td>
                     </tr>
                   </tbody>

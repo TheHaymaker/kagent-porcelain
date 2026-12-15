@@ -37,6 +37,10 @@
 #                    python-fastapi-cloudrun scaffold) with a backlog of
 #                    about twenty issues, for trying GitLab integration and
 #                    ingestion; GITLAB_SAMPLE_NAME=workbench-sample (needs gitlab-setup)
+#   up.sh connector-ci  connector projects' CI pushes: Workload Identity pool for
+#                    <GITLAB_GROUP>/apps, build accounts and buckets, the GitLab
+#                    Google Cloud IAM integration and CONNECTOR_* variables
+#                    (needs workbench and gitlab-setup; then gitlab-republish)
 #   up.sh tools      builds repo, buckets, service accounts and the builder's
 #                    tool servers, browser-mcp for the Verifier, and jira-mcp
 #                    with JIRA_BASE_URL/JIRA_USER/JIRA_TOKEN/JIRA_ALLOWED_PROJECTS
@@ -49,6 +53,10 @@
 #   up.sh gateway    the model gateway (LiteLLM) for crews' keys and lessons'
 #                    embeddings; run workbench afterwards
 #   up.sh gateway-check  why the model gateway is not Ready (read-only)
+#   up.sh image-spend  the image-spend team (IMAGE_SPEND_USD=20 a month) and the
+#                    Designer's image key under it (plan P0.14; after gateway)
+#   up.sh image-spend-check  the team's cap, and a key outside it refused (no images)
+#   up.sh image-spend-proof  two paid images ($0.068) proving the cap; then workbench
 #   up.sh db-check   kagent's bundled PostgreSQL: pods, events, logs (read-only)
 #   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
@@ -89,6 +97,14 @@
 #   CREW_PROJECT=<PROJECT_ID>, where crews' service accounts live
 #   BUNDLED_POSTGRES_IMAGE (pgvector; default: workbench-postgres, built by images),
 #   LITELLM_IMAGE (pin by digest)
+#   CONNECTOR_MR_REPOSITORY and CONNECTOR_REPOSITORY: the Artifact Registry
+#   repositories (in PROJECT_ID and REGION) connector projects' CI pushes
+#   merge requests' and reviewed builds to (their AR_MR_REPOSITORY and
+#   AR_REPOSITORY). With both set, the workbench phase turns on connector
+#   test copies (P4.5) in their own namespace, workbench-connector-drafts.
+#   The workbench phase creates both repositories if missing (the merge
+#   requests' one deletes images after CONNECTOR_MR_KEEP_DAYS=7) and lets
+#   the node pools' service accounts pull from them.
 #   Model gateway budgets (US dollars a calendar month, or "none"; ADR 0019
 #   phase 0): AGENTS_BUDGET_USD=100 for the platform agents' key (builder,
 #   helpers, check agent), CREW_DEFAULT_BUDGET_USD=20 for a crew with no
@@ -454,6 +470,7 @@ phase_workbench() {
   else
     echo "  live preview: off (it needs expose and platform); test versions open in a new tab"
   fi
+  connector_registry
   # Check the access lists here: a bad entry inside the generated values
   # below would otherwise only be reported, not stop the run.
   access_list "${WORKBENCH_ADMINS:-}" >/dev/null
@@ -1079,12 +1096,17 @@ carry_secret() {
 platform_secrets() {
   local secrets="$STATE/secrets"
   SECRET_ARGS=()
-  HAVE_GATEWAY='' HAVE_LESSONS_KEY='' HAVE_GITOPS='' HAVE_TEAMS_PASSWORD='' HAVE_JIRA_POLL=''
+  HAVE_GATEWAY='' HAVE_LESSONS_KEY='' HAVE_IMAGE_KEY='' HAVE_GITOPS='' HAVE_TEAMS_PASSWORD='' HAVE_JIRA_POLL=''
   if [[ -s $secrets/litellm-master-key ]]; then
     SECRET_ARGS+=(--from-file=litellm-master-key="$secrets/litellm-master-key"); HAVE_GATEWAY=1
   fi
   if [[ -s $secrets/gateway-key ]]; then
     SECRET_ARGS+=(--from-file=gateway-key="$secrets/gateway-key"); HAVE_LESSONS_KEY=1
+  fi
+  # The Designer's image key (plan P0.14), under the gateway's image-spend
+  # team; written by up.sh image-spend, so images stay off until it runs.
+  if [[ -s $secrets/image-key ]]; then
+    SECRET_ARGS+=(--from-file=image-key="$secrets/image-key"); HAVE_IMAGE_KEY=1
   fi
   if [[ -n $PLATFORM && -n ${GITLAB_GITOPS_PROJECT:-} ]] && carry_secret gitops-token GITLAB_TOKEN; then
     SECRET_ARGS+=(--from-file=gitops-token="$CARRY/gitops-token"); HAVE_GITOPS=1
@@ -1138,6 +1160,57 @@ crews: {rbac: true}
 W
   fi
   [[ -z $TEAMS ]] || printf 'messaging: {enabled: true}\n'
+  [[ -z $(connector_repos) ]] || printf 'connectors: {drafts: {enabled: true}}\n'
+}
+
+# connector_repos is set when connector test copies are on: both
+# repositories named and crews on.
+connector_repos() {
+  [[ -n $PLATFORM && -n ${CONNECTOR_MR_REPOSITORY:-} && -n ${CONNECTOR_REPOSITORY:-} ]] && echo on
+  return 0
+}
+
+# connector_registry makes the two connector repositories test copies and
+# deploys run from, when connector test copies are on: CONNECTOR_REPOSITORY
+# for default-branch builds, CONNECTOR_MR_REPOSITORY for merge requests'
+# unreviewed builds, which are deleted after CONNECTOR_MR_KEEP_DAYS (7).
+# The cluster's nodes pull the images, so each node pool's service account
+# gets read access to both repositories and nothing else. Who may push is
+# not set here: that is the connector projects' CI (scaffolds' IAM.md).
+CONNECTOR_MR_KEEP_DAYS=${CONNECTOR_MR_KEEP_DAYS:-7}
+connector_registry() {
+  [[ -n $(connector_repos) ]] || return 0
+  [[ $CONNECTOR_MR_REPOSITORY != "$CONNECTOR_REPOSITORY" ]] ||
+    die "CONNECTOR_MR_REPOSITORY and CONNECTOR_REPOSITORY must differ: unreviewed builds go only to the first"
+  [[ $CONNECTOR_MR_KEEP_DAYS =~ ^[1-9][0-9]*$ ]] || die "CONNECTOR_MR_KEEP_DAYS must be a whole number of days"
+  say "Connector image repositories ($CONNECTOR_REPOSITORY, $CONNECTOR_MR_REPOSITORY)"
+  gc services enable artifactregistry.googleapis.com >/dev/null
+  local repo
+  for repo in "$CONNECTOR_REPOSITORY:Connector images from reviewed default-branch builds" \
+    "$CONNECTOR_MR_REPOSITORY:Connector images from unreviewed merge-request builds (kept $CONNECTOR_MR_KEEP_DAYS days)"; do
+    gc artifacts repositories describe "${repo%%:*}" --location "$REGION" >/dev/null 2>&1 ||
+      gc artifacts repositories create "${repo%%:*}" --location "$REGION" --repository-format docker \
+        --description "${repo#*:}" >/dev/null
+  done
+  printf '[{"name":"delete-unreviewed","action":{"type":"Delete"},"condition":{"tagState":"any","olderThan":"%sd"}}]\n' \
+    "$CONNECTOR_MR_KEEP_DAYS" > "$STATE/connector-mr-cleanup.json"
+  gc artifacts repositories set-cleanup-policies "$CONNECTOR_MR_REPOSITORY" --location "$REGION" \
+    --policy "$STATE/connector-mr-cleanup.json" --no-dry-run >/dev/null
+  rm -f "$STATE/connector-mr-cleanup.json"
+  local number sa sas=()
+  number=$(gc projects describe "$PROJECT_ID" --format 'value(projectNumber)')
+  while IFS= read -r sa; do
+    [[ -z $sa || $sa == default ]] && sa="$number-compute@developer.gserviceaccount.com"
+    [[ " ${sas[*]-} " == *" $sa "* ]] || sas+=("$sa")
+  done < <(gc container node-pools list --cluster "$CLUSTER" --zone "$ZONE" --format 'value(config.serviceAccount)')
+  [[ ${#sas[@]} -gt 0 ]] || die "no node pools found in $CLUSTER to let pull connector images"
+  for sa in "${sas[@]}"; do
+    for repo in "$CONNECTOR_REPOSITORY" "$CONNECTOR_MR_REPOSITORY"; do
+      retry gc artifacts repositories add-iam-policy-binding "$repo" --location "$REGION" \
+        --member "serviceAccount:$sa" --role roles/artifactregistry.reader --format none >/dev/null
+    done
+  done
+  echo "  both repositories ready; unreviewed images deleted after $CONNECTOR_MR_KEEP_DAYS days; nodes may pull: ${sas[*]}"
 }
 
 # teams_issuer adds the linked Microsoft issuer Teams users present
@@ -1255,6 +1328,35 @@ W
       apiKeyFile: /var/run/secrets/workbench/gateway-key
       embeddingModel: $LESSONS_EMBEDDING_MODEL
       chatModel: $LESSONS_CHAT_MODEL
+W
+  fi
+  if [[ -n $HAVE_IMAGE_KEY ]]; then
+    cat <<W
+  # Designer images (plan P0.14): the key is under the gateway's
+  # image-spend team, whose monthly budget is the cap.
+  images:
+    gateway: $GATEWAY_URL/v1
+    apiKeyFile: /var/run/secrets/workbench/image-key
+    model: gemini-nano-banana-3
+    priceUsd: 0.034
+    agents: ["$NAMESPACE/workbench-designer", "$NAMESPACE/workbench-concierge"]
+W
+  fi
+  if [[ -n $(connector_repos) ]]; then
+    cat <<W
+  # Connector test copies (P4.5): run apart from crews' real tools, from
+  # the connector projects' own CI builds only, called only by the server.
+  connectors:
+    draftNamespace: workbench-connector-drafts
+    testImagePrefixes:
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_MR_REPOSITORY/
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_REPOSITORY/
+    deployImagePrefixes:
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_REPOSITORY/
+    callerNamespace: $NAMESPACE
+    callerPodLabels:
+      app.kubernetes.io/name: kagent
+      app.kubernetes.io/component: controller
 W
   fi
   if [[ -n $TEAMS ]]; then
@@ -1603,6 +1705,27 @@ for k in keys:
     | grep -oE 'workbench usage[^"]*' | cut -c1-200 | sort | uniq -c | sort -rn | head -5 || true
   kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=24h 2>&1 | grep -oE 'usage report (skipped|refused)|record usage' \
     | sort | uniq -c || true
+  say "Image spend (plan P0.14: $IMAGE_MODEL, team $IMAGE_SPEND_TEAM)"
+  if image_gateway_served; then
+    echo "  the gateway serves $IMAGE_MODEL at \$$IMAGE_PRICE_USD an image, behind the image guard"
+    kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
+import json, os, sys, urllib.error, urllib.parse, urllib.request
+req = urllib.request.Request("http://127.0.0.1:4000/team/info?" + urllib.parse.urlencode({"team_id": sys.argv[1]}),
+    headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]})
+try:
+    with urllib.request.urlopen(req, timeout=30) as r:
+        out = json.load(r)
+except urllib.error.HTTPError:
+    print("  no team %s yet, so no key may make an image (up.sh image-spend makes it)" % sys.argv[1])
+    sys.exit(0)
+t = out.get("team_info") or out
+print("  team %s: $%.3f spent of $%s (%s), resets %s, models %s" % (sys.argv[1], t.get("spend") or 0,
+      t.get("max_budget"), t.get("budget_duration"), (t.get("budget_reset_at") or "never")[:10],
+      ",".join(t.get("models") or [])))
+' "$IMAGE_SPEND_TEAM" 2>&1 | cut -c1-200 || true
+  else
+    echo "  the gateway does not serve $IMAGE_MODEL (no image calls possible)"
+  fi
   say "Bot pack (agents/bots) in crew namespaces"
   local expected bns bname bpack
   bpack=$(mktemp)
@@ -1824,6 +1947,262 @@ with urllib.request.urlopen(req, timeout=60) as r:
     echo "Next: up.sh workbench if the server does not use the gateway for crews' keys and lessons yet."
   fi
   [[ -n $(agents_model) ]] || echo "Then up.sh model and builder, so the agents' model calls go through the gateway."
+}
+
+# --- Image spend (plan P0.14) ------------------------------------------------
+# Image models bill per image, so they sit behind a hard monthly cap: the
+# LiteLLM team IMAGE_SPEND_TEAM, with a budget of IMAGE_SPEND_USD a month,
+# kept in the gateway's PostgreSQL so a restart does not reset it. The
+# gateway's image guard (agents/model-gateway/workbench_images.py) refuses
+# the image alias for every key outside the team, and refuses an image that
+# would take the team past its budget, before the call reaches Vertex AI.
+# The platform Designer's key (IMAGE_KEY_ALIAS) is the only key under the
+# team. Nothing here runs from gateway or all: image-spend is run by hand,
+# once the cap is confirmed.
+IMAGE_SPEND_TEAM=image-spend
+IMAGE_SPEND_PROOF_TEAM=image-spend-proof
+IMAGE_SPEND_USD=${IMAGE_SPEND_USD:-20}
+IMAGE_MODEL=gemini-nano-banana-3
+IMAGE_PRICE_USD=0.034
+IMAGE_KEY_ALIAS=workbench:designer-images
+
+# IMAGE_SPEND_PY runs inside the gateway's pod with its master key, like
+# GATEWAY_KEY_PY. It reads a request on stdin and, by its "do":
+#   ensure: creates the team, or sets its budget, reset period and models,
+#           then keeps the key it names if the gateway knows it under the
+#           team, or issues a new one under the alias (revoking any other
+#           with it). Prints the team line, then "kept", or "new" and the key.
+#   check:  free checks: the team's settings, and that a key outside the
+#           team is refused the image model with no call made.
+#   proof:  paid checks (two images, $0.068): a $0.05 team makes one image
+#           and is refused its second with budget_exceeded, then is deleted;
+#           the Designer's key (on stdin's "key") makes one image, and its
+#           price is recorded against the team.
+IMAGE_SPEND_PY='
+import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+req = json.load(sys.stdin)
+MASTER = os.environ["LITELLM_MASTER_KEY"]
+def call(path, body=None, key=MASTER, timeout=30):
+    data = None if body is None else json.dumps(body).encode()
+    r = urllib.request.Request("http://127.0.0.1:4000" + path, data, method="GET" if body is None else "POST",
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=timeout) as resp:
+        return json.load(resp)
+def team_info(team):
+    try:
+        out = call("/team/info?" + urllib.parse.urlencode({"team_id": team}))
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 404):
+            return None
+        sys.exit("cannot read team %s: HTTP %d" % (team, e.code))
+    return out.get("team_info") or out
+def ensure_team(team, budget, models):
+    fields = {"team_id": team, "max_budget": budget, "budget_duration": "1mo", "models": models}
+    if team_info(team) is None:
+        call("/team/new", dict(fields, team_alias=team))
+        return "created"
+    call("/team/update", fields)
+    return "kept"
+def key_team(key):
+    try:
+        out = call("/key/info?" + urllib.parse.urlencode({"key": key}))
+    except urllib.error.HTTPError:
+        return None
+    return (out.get("info") or {}).get("team_id")
+def new_key(alias, team, models, meta, budget):
+    try:
+        call("/key/delete", {"key_aliases": [alias]})
+    except urllib.error.HTTPError:
+        pass
+    return call("/key/generate", {"key_alias": alias, "team_id": team, "models": models, "metadata": meta,
+                                  "max_budget": budget, "budget_duration": "1mo"})["key"]
+def image(key, model, tag):
+    body = {"model": model, "prompt": "A small flat icon of a paper plane on a plain white background",
+            "n": 1, "tags": [tag]}
+    try:
+        out = call("/v1/images/generations", body, key=key, timeout=120)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")[:300]
+    got = (out.get("data") or [{}])[0]
+    return 200, "an image (%d bytes of base64)" % len(got.get("b64_json") or "") if got.get("b64_json") else got.get("url", "no image data")
+do = req["do"]
+team, model = req["team"], req["model"]
+if do == "ensure":
+    state = ensure_team(team, req["budget"], [model])
+    t = team_info(team) or {}
+    print("team %s %s: $%s a month (%s), spent $%.3f, models %s" % (team, state, t.get("max_budget"),
+          t.get("budget_duration"), t.get("spend") or 0, ",".join(t.get("models") or [])))
+    if req["key"] and not req["rotate"] and key_team(req["key"]) == team:
+        call("/key/update", {"key": req["key"], "models": [model], "metadata": req["metadata"],
+                             "max_budget": req["budget"], "budget_duration": "1mo"})
+        print("kept")
+    else:
+        print("new")
+        print(new_key(req["alias"], team, [model], req["metadata"], req["budget"]))
+    sys.exit(0)
+if do == "check":
+    t = team_info(team)
+    if t is None:
+        sys.exit("team %s does not exist: run up.sh image-spend" % team)
+    print("  team %s: $%s a month (%s), spent $%.3f, models %s" % (team, t.get("max_budget"), t.get("budget_duration"),
+          t.get("spend") or 0, ",".join(t.get("models") or [])))
+    bad = []
+    if float(t.get("max_budget") or -1) != float(req["budget"]):
+        bad.append("budget is not $%s" % req["budget"])
+    if t.get("budget_duration") != "1mo":
+        bad.append("budget does not reset monthly")
+    if (t.get("models") or []) != [model]:
+        bad.append("models are not just %s" % model)
+    # A key with no team and no models list may call every alias in LiteLLM:
+    # the guard must refuse it with 403 before any call to Vertex AI.
+    outsider = call("/key/generate", {"key_alias": "workbench:image-spend-outsider", "max_budget": 0.01,
+                                      "metadata": req["metadata"]})["key"]
+    try:
+        code, said = image(outsider, model, "workbench:image-spend-check")
+    finally:
+        call("/key/delete", {"keys": [outsider]})
+    print("  a key outside the team: HTTP %d" % code)
+    if code != 403:
+        bad.append("a key outside the team was not refused (HTTP %d)" % code)
+    if bad:
+        sys.exit("image spend check failed: " + "; ".join(bad))
+    print("  ok")
+    sys.exit(0)
+if do == "proof":
+    proof = req["proof_team"]
+    try:
+        call("/team/delete", {"team_ids": [proof]})
+    except urllib.error.HTTPError:
+        pass
+    call("/team/new", {"team_id": proof, "team_alias": proof, "max_budget": 0.05, "budget_duration": "1mo",
+                       "models": [model]})
+    bad = []
+    try:
+        pk = call("/key/generate", {"key_alias": "workbench:image-spend-proof", "team_id": proof,
+                                    "models": [model], "metadata": req["metadata"]})["key"]
+        code1, said1 = image(pk, model, "workbench:image-spend-proof")
+        print("  $0.05 proof team, first image: HTTP %d, %s" % (code1, said1))
+        code2, said2 = image(pk, model, "workbench:image-spend-proof")
+        print("  $0.05 proof team, second image: HTTP %d, %s" % (code2, said2))
+        if code1 != 200:
+            bad.append("the proof team could not make its first image")
+        if code2 == 200 or "budget_exceeded" not in said2:
+            bad.append("the proof team was not refused its second image with budget_exceeded")
+    finally:
+        try:
+            call("/key/delete", {"key_aliases": ["workbench:image-spend-proof"]})
+        except urllib.error.HTTPError:
+            pass
+        call("/team/delete", {"team_ids": [proof]})
+        print("  deleted the proof team")
+    before = float((team_info(team) or {}).get("spend") or 0)
+    code, said = image(req["key"], model, "workbench:image-spend-proof")
+    print("  the Designer key: HTTP %d, %s" % (code, said))
+    if code != 200:
+        bad.append("the Designer key could not make an image")
+    else:
+        # Spend reaches the database in batches: wait for it.
+        after = before
+        for _ in range(24):
+            after = float((team_info(team) or {}).get("spend") or 0)
+            if after - before >= req["price"] - 1e-6:
+                break
+            time.sleep(5)
+        print("  team %s spend: $%.3f before, $%.3f after" % (team, before, after))
+        if abs(after - before - req["price"]) > 0.001:
+            bad.append("the image did not record $%.3f against %s" % (req["price"], team))
+    if bad:
+        sys.exit("image spend proof failed: " + "; ".join(bad))
+    print("  ok")
+    sys.exit(0)
+sys.exit("unknown request " + do)
+'
+
+# image_spend_run DO [KEYFILE] sends IMAGE_SPEND_PY a request in the
+# gateway's pod; the key, if any, goes on stdin, never on a command line.
+image_spend_run() {
+  local do=$1 keyfile=${2:-} req
+  req=$(mktemp "$STATE/carry.XXXXXX"); chmod 600 "$req"
+  python3 -c '
+import json, sys
+do, team, proof, budget, model, price, alias, principal, rotate, keyfile = sys.argv[1:]
+try:
+    key = open(keyfile).read().strip() if keyfile else ""
+except OSError:
+    key = ""
+json.dump({"do": do, "team": team, "proof_team": proof, "budget": float(budget), "model": model,
+           "price": float(price), "alias": alias, "key": key, "rotate": bool(rotate),
+           "metadata": {"person_id": principal, "workbench": "designer-images"}}, sys.stdout)' \
+    "$do" "$IMAGE_SPEND_TEAM" "$IMAGE_SPEND_PROOF_TEAM" "$IMAGE_SPEND_USD" "$IMAGE_MODEL" "$IMAGE_PRICE_USD" \
+    "$IMAGE_KEY_ALIAS" "$WORKBENCH_PRINCIPAL" "$ROTATE_GATEWAY_KEYS" "$keyfile" > "$req"
+  gateway_ready
+  local rc=0
+  kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c "$IMAGE_SPEND_PY" < "$req" || rc=$?
+  rm -f "$req"
+  return $rc
+}
+
+# image_gateway_served fails unless the running gateway serves the image
+# alias with the guard loaded (a gateway deploy from this commit).
+image_gateway_served() {
+  kubectl -n workbench-system exec deploy/model-gateway -c litellm -- \
+    sh -c 'grep -q "workbench_images.image_guard" /etc/litellm/config.yaml && grep -q "model_name: '"$IMAGE_MODEL"'" /etc/litellm/config.yaml' 2>/dev/null
+}
+
+# phase_image_spend creates or updates the team and the Designer's key, and
+# writes the key to the state directory for the workbench phase.
+phase_image_spend() {
+  kubeconfig
+  deploy_hold
+  usd_budget IMAGE_SPEND_USD "$IMAGE_SPEND_USD"
+  [[ $IMAGE_SPEND_USD != none ]] || die "IMAGE_SPEND_USD must be a dollar amount: image calls always have a cap"
+  gateway_running || die "the model gateway is not running: run up.sh gateway first"
+  image_gateway_served || die "the running gateway does not serve $IMAGE_MODEL behind the image guard: run up.sh gateway first"
+  local secrets="$STATE/secrets" out state
+  say "Image spend: team $IMAGE_SPEND_TEAM, \$$IMAGE_SPEND_USD a month (plan P0.14)"
+  [[ -s $secrets/image-key ]] && mask "$(<"$secrets/image-key")"
+  out=$(mktemp "$STATE/carry.XXXXXX"); chmod 600 "$out"
+  if ! image_spend_run ensure "$secrets/image-key" > "$out"; then
+    rm -f "$out"; die "the model gateway did not set up team $IMAGE_SPEND_TEAM (error above)"
+  fi
+  echo "  $(sed -n 1p "$out")"
+  state=$(sed -n 2p "$out")
+  case $state in
+    kept) echo "  $IMAGE_KEY_ALIAS: kept; models: $IMAGE_MODEL" ;;
+    new)
+      (umask 077; sed -n 3p "$out" | tr -d '\n' > "$secrets/image-key")
+      mask "$(<"$secrets/image-key")"
+      echo "  $IMAGE_KEY_ALIAS: issued a new key under $IMAGE_SPEND_TEAM; models: $IMAGE_MODEL" ;;
+    *) rm -f "$out"; die "unexpected answer from the gateway for team $IMAGE_SPEND_TEAM" ;;
+  esac
+  rm -f "$out"
+  echo "Next: up.sh image-spend-check (free), then image-spend-proof (two images, \$0.068), then workbench."
+}
+
+# phase_image_spend_check checks the team's settings and that a key outside
+# it is refused the image model; it makes no image. Read-only but for a
+# throwaway key it deletes.
+phase_image_spend_check() {
+  kubeconfig
+  deploy_hold
+  gateway_running || die "the model gateway is not running"
+  image_gateway_served || die "the running gateway does not serve $IMAGE_MODEL behind the image guard"
+  say "Image spend check (no images made)"
+  image_spend_run check || die "the image spend check failed (above)"
+}
+
+# phase_image_spend_proof makes two paid images ($0.068) to prove the cap:
+# see IMAGE_SPEND_PY's proof.
+phase_image_spend_proof() {
+  kubeconfig
+  deploy_hold
+  local secrets="$STATE/secrets"
+  [[ -s $secrets/image-key ]] || die "no Designer image key yet: run up.sh image-spend first"
+  gateway_running || die "the model gateway is not running"
+  image_gateway_served || die "the running gateway does not serve $IMAGE_MODEL behind the image guard"
+  mask "$(<"$secrets/image-key")"
+  say "Image spend proof (two images, \$0.068)"
+  image_spend_run proof "$secrets/image-key" || die "the image spend proof failed (above)"
 }
 
 # --- Public exposure (ADR 0005) -------------------------------------------
@@ -2418,6 +2797,178 @@ phase_gitlab_sample() {
     --name "${GITLAB_SAMPLE_NAME:-workbench-sample}"
 }
 
+# phase_connector_ci lets connector projects' GitLab CI build and push their
+# images (scaffolds/python-mcp-server/IAM.md), with no keys. In Google Cloud:
+# a Workload Identity pool whose provider trusts only GitLab's tokens for
+# <GITLAB_GROUP>/apps, and two kinds of build kept apart by IAM, whatever a
+# project's .gitlab-ci.yml says:
+#   reviewed       a protected branch or tag, not a merge request: may push to
+#                  CONNECTOR_REPOSITORY, runs as connector-builds
+#   merge request  everything else: may push only to CONNECTOR_MR_REPOSITORY,
+#                  runs as connector-mr-builds
+# Each kind has its own source and log bucket (7-day lifecycle) and may act
+# as only its own build service account. Then deploy/gitlab/connector_ci.py
+# turns on GitLab's Google Cloud IAM integration for <GITLAB_GROUP>/apps and
+# sets the CONNECTOR_* CI variables there. Run after workbench (it makes the
+# repositories) and gitlab-setup; then gitlab-republish, so new connector
+# projects get the scaffold's CI that reads those variables.
+CONNECTOR_CI_POOL=${CONNECTOR_CI_POOL:-gitlab-connectors}
+CONNECTOR_CI_PROVIDER=${CONNECTOR_CI_PROVIDER:-gitlab}
+CONNECTOR_CI_ROLE=${CONNECTOR_CI_ROLE:-workbenchConnectorBuilds}
+
+# connector_ci_default_build_check stops connector-ci before any grant when a
+# connector pipeline could start a build as the project's default build
+# account rather than its own. A build submitted with no --service-account
+# runs as that default. The legacy Cloud Build account
+# (NUMBER@cloudbuild.gserviceaccount.com) needs no actAs from the caller and
+# can usually push anywhere in the project, so an unreviewed merge request
+# could use it to write into the reviewed repository. Any other default
+# (the Compute Engine default account, or none) needs actAs on it, so the
+# check makes sure the pool holds no project-wide role and no role on that
+# account that could give it actAs.
+connector_ci_default_build_check() {
+  local number=$1 set=$2 default
+  say "Default build account"
+  default=$(gc builds get-default-service-account --region "$REGION" \
+    --format 'value(serviceAccountEmail)' 2>/dev/null) ||
+    die "couldn't read the project's default build account (gcloud builds get-default-service-account)"
+  default=${default##*/}
+  if [[ $default == "$number@cloudbuild.gserviceaccount.com" ]]; then
+    die "the default build account is the legacy Cloud Build account $default: a merge-request pipeline could start a build as it and push into $CONNECTOR_REPOSITORY. Not granting anything. To go on, make builds name their account (docs/setup-checklist.md section 9)"
+  fi
+  # Starting a build as the legacy account needs no actAs even when it isn't
+  # the default, so a pipeline could name it outright. Stop if it holds roles.
+  local legacy
+  legacy=$(gc projects get-iam-policy "$PROJECT_ID" --flatten 'bindings[].members' \
+    --format 'value(bindings.role)' \
+    --filter "bindings.members=serviceAccount:$number@cloudbuild.gserviceaccount.com" | sort -u)
+  [[ -z $legacy ]] || die "the legacy Cloud Build account $number@cloudbuild.gserviceaccount.com holds project roles ($(echo $legacy)): any pipeline that can start a build could run as it and push into $CONNECTOR_REPOSITORY. Not granting anything (docs/setup-checklist.md section 9)"
+  local pool_prefix="${set%/workloadIdentityPools/*}/workloadIdentityPools/$CONNECTOR_CI_POOL/"
+  local principal_prefix="principal://${pool_prefix#principalSet://}"
+  local roles
+  roles=$(gc projects get-iam-policy "$PROJECT_ID" --flatten 'bindings[].members' \
+    --format 'value(bindings.role,bindings.members)' |
+    awk -v a="$pool_prefix" -v b="$principal_prefix" -v ok="projects/$PROJECT_ID/roles/$CONNECTOR_CI_ROLE" \
+      'index($2, a) == 1 || index($2, b) == 1 { if ($1 != ok) print $1 }' | sort -u)
+  [[ -z $roles ]] || die "the $CONNECTOR_CI_POOL pool already holds project roles other than $CONNECTOR_CI_ROLE ($(echo $roles)); remove them first"
+  if [[ -n $default ]]; then
+    roles=$(gc iam service-accounts get-iam-policy "$default" --flatten 'bindings[].members' \
+      --format 'value(bindings.role,bindings.members)' |
+      awk -v a="$pool_prefix" -v b="$principal_prefix" 'index($2, a) == 1 || index($2, b) == 1 { print $1 }' | sort -u)
+    [[ -z $roles ]] || die "the $CONNECTOR_CI_POOL pool holds roles on the default build account $default ($(echo $roles)); remove them first"
+  fi
+  echo "  default build account: ${default:-none}; connector pipelines can't act as it"
+}
+
+phase_connector_ci() {
+  [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set (the deploy environment's GITLAB_TOKEN secret)"
+  [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
+  [[ -n ${CONNECTOR_REPOSITORY:-} && -n ${CONNECTOR_MR_REPOSITORY:-} ]] ||
+    die "CONNECTOR_REPOSITORY and CONNECTOR_MR_REPOSITORY are not set"
+  [[ $CONNECTOR_MR_REPOSITORY != "$CONNECTOR_REPOSITORY" ]] ||
+    die "CONNECTOR_MR_REPOSITORY and CONNECTOR_REPOSITORY must differ: unreviewed builds go only to the first"
+  local repo
+  for repo in "$CONNECTOR_REPOSITORY" "$CONNECTOR_MR_REPOSITORY"; do
+    gc artifacts repositories describe "$repo" --location "$REGION" >/dev/null 2>&1 ||
+      die "Artifact Registry repository $repo is missing: run the workbench phase first"
+  done
+  local top=${GITLAB_GROUP%%/*} apps="$GITLAB_GROUP/apps" number
+  number=$(gc projects describe "$PROJECT_ID" --format 'value(projectNumber)')
+  local set="principalSet://iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/$CONNECTOR_CI_POOL"
+  local sa_reviewed="connector-builds@$PROJECT_ID.iam.gserviceaccount.com"
+  local sa_mr="connector-mr-builds@$PROJECT_ID.iam.gserviceaccount.com"
+  local bucket_reviewed="$PROJECT_ID-connector-builds" bucket_mr="$PROJECT_ID-connector-mr-builds"
+
+  connector_ci_default_build_check "$number" "$set"
+
+  say "Workload Identity for GitLab CI in $apps"
+  gc services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+    cloudbuild.googleapis.com artifactregistry.googleapis.com logging.googleapis.com >/dev/null
+  gc iam workload-identity-pools describe "$CONNECTOR_CI_POOL" --location global >/dev/null 2>&1 ||
+    gc iam workload-identity-pools create "$CONNECTOR_CI_POOL" --location global \
+      --display-name "GitLab CI (Workbench connectors)" >/dev/null
+  # GitLab's tokens for Google Cloud come from an issuer per top-level group.
+  # Only tokens for projects directly in the apps group are accepted, and
+  # "reviewed" is decided here from the token, not from the CI file.
+  local issuer="https://auth.gcp.gitlab.com/oidc/$top"
+  local condition="assertion.namespace_path == \"$apps\""
+  local mapping='google.subject="project_id:" + assertion.project_id + ":job_id:" + assertion.job_id'
+  mapping+=',attribute.project_path=assertion.project_path,attribute.namespace_path=assertion.namespace_path'
+  mapping+=',attribute.reviewed=(assertion.ref_protected == "true" && assertion.pipeline_source != "merge_request_event") ? "true" : "false"'
+  local verb=create-oidc
+  gc iam workload-identity-pools providers describe "$CONNECTOR_CI_PROVIDER" --location global \
+    --workload-identity-pool "$CONNECTOR_CI_POOL" >/dev/null 2>&1 && verb=update-oidc
+  retry gc iam workload-identity-pools providers "$verb" "$CONNECTOR_CI_PROVIDER" --location global \
+    --workload-identity-pool "$CONNECTOR_CI_POOL" --display-name "GitLab ($top)" \
+    --issuer-uri "$issuer" --attribute-mapping "$mapping" --attribute-condition "$condition" >/dev/null
+  echo "  pool $CONNECTOR_CI_POOL, provider $CONNECTOR_CI_PROVIDER: $issuer, $apps only"
+
+  say "Connector build accounts and buckets"
+  local sa
+  for sa in connector-builds:"Workbench connector builds (reviewed)" \
+    connector-mr-builds:"Workbench connector builds (merge requests)"; do
+    gc iam service-accounts describe "${sa%%:*}@$PROJECT_ID.iam.gserviceaccount.com" >/dev/null 2>&1 ||
+      gc iam service-accounts create "${sa%%:*}" --display-name "${sa#*:}" >/dev/null
+  done
+  local bucket
+  echo '{"rule":[{"action":{"type":"Delete"},"condition":{"age":7}}]}' > "$STATE/connector-lifecycle.json"
+  for bucket in "$bucket_reviewed" "$bucket_mr"; do
+    gcloud storage buckets describe "gs://$bucket" >/dev/null 2>&1 ||
+      gcloud storage buckets create "gs://$bucket" --project "$PROJECT_ID" --location "$REGION" \
+        --uniform-bucket-level-access --public-access-prevention >/dev/null
+    gcloud storage buckets update "gs://$bucket" --lifecycle-file "$STATE/connector-lifecycle.json" >/dev/null
+  done
+  rm -f "$STATE/connector-lifecycle.json"
+
+  say "Roles: who may build and push where"
+  # Starting a build is a project-level permission; what a build can then
+  # touch is its service account's, and each kind may act as only its own.
+  # The role holds only create and get (get is how gcloud waits for the
+  # build), so a connector pipeline can't list, cancel or retry other builds.
+  local role="projects/$PROJECT_ID/roles/$CONNECTOR_CI_ROLE"
+  if gc iam roles describe "$CONNECTOR_CI_ROLE" --project "$PROJECT_ID" >/dev/null 2>&1; then
+    gc iam roles update "$CONNECTOR_CI_ROLE" --project "$PROJECT_ID" \
+      --permissions cloudbuild.builds.create,cloudbuild.builds.get >/dev/null
+  else
+    gc iam roles create "$CONNECTOR_CI_ROLE" --project "$PROJECT_ID" --stage GA \
+      --title "Workbench connector builds" \
+      --description "GitLab CI in the connector projects: start a build and wait for it" \
+      --permissions cloudbuild.builds.create,cloudbuild.builds.get >/dev/null
+  fi
+  retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "$set/*" \
+    --role "$role" --condition None --format none
+  local kind member sa_email bucket_name repo_name
+  for kind in "true:$sa_reviewed:$bucket_reviewed:$CONNECTOR_REPOSITORY" \
+    "false:$sa_mr:$bucket_mr:$CONNECTOR_MR_REPOSITORY"; do
+    IFS=: read -r member sa_email bucket_name repo_name <<<"$kind"
+    member="$set/attribute.reviewed/$member"
+    retry gc iam service-accounts add-iam-policy-binding "$sa_email" --member "$member" \
+      --role roles/iam.serviceAccountUser --format none
+    retry gcloud storage buckets add-iam-policy-binding "gs://$bucket_name" --member "$member" \
+      --role roles/storage.admin --format none
+    retry gcloud storage buckets add-iam-policy-binding "gs://$bucket_name" --member "serviceAccount:$sa_email" \
+      --role roles/storage.objectAdmin --format none
+    retry gc artifacts repositories add-iam-policy-binding "$repo_name" --location "$REGION" \
+      --member "serviceAccount:$sa_email" --role roles/artifactregistry.writer --format none
+    # The pipeline reads the pushed image's digest.
+    retry gc artifacts repositories add-iam-policy-binding "$repo_name" --location "$REGION" \
+      --member "$member" --role roles/artifactregistry.reader --format none
+    retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "serviceAccount:$sa_email" \
+      --role roles/logging.logWriter --condition None --format none
+  done
+  echo "  reviewed builds: $sa_reviewed -> $CONNECTOR_REPOSITORY, gs://$bucket_reviewed"
+  echo "  merge requests:  $sa_mr -> $CONNECTOR_MR_REPOSITORY, gs://$bucket_mr"
+
+  say "GitLab: Google Cloud IAM integration and CI variables on $apps"
+  GITLAB_BASE_URL=$GITLAB_BASE_URL python3 "$ROOT/deploy/gitlab/connector_ci.py" --group "$GITLAB_GROUP" \
+    --gcp-project "$PROJECT_ID" --gcp-project-number "$number" --region "$REGION" \
+    --pool "$CONNECTOR_CI_POOL" --provider "$CONNECTOR_CI_PROVIDER" \
+    --repository "$CONNECTOR_REPOSITORY" --mr-repository "$CONNECTOR_MR_REPOSITORY" \
+    --build-sa "$sa_reviewed" --mr-build-sa "$sa_mr" \
+    --build-bucket "$bucket_reviewed" --mr-build-bucket "$bucket_mr"
+  echo "  next: gitlab-republish, so new connector projects get the scaffold's CI that reads these"
+}
+
 # phase_tools creates the Google Cloud resources the builder's tools use and
 # deploys the tool servers (gitlab, build, cloudrun, artifactregistry, browser
 # and, when configured, jira) with their RemoteMCPServers in the agents'
@@ -2610,6 +3161,7 @@ phase_builder() {
   # questions and screen reviews to them.
   apply_analyst
   apply_designer
+  apply_agent_builder
   apply_concierge
   apply_connector_builder
   load_exposure
@@ -2772,6 +3324,26 @@ apply_designer() {
     kubectl -n "$NAMESPACE" get agent workbench-designer -o jsonpath='{.status}' >&2; echo >&2
     echo "--- agenttemplate/workbench-designer" >&2
     kubectl -n "$NAMESPACE" get agenttemplate workbench-designer -o jsonpath='{.status}' >&2 || true; echo >&2
+    return 1
+  fi
+}
+
+# apply_agent_builder deploys the agent builder
+# (deploy/agents/agent-builder-gemini.yaml.tmpl) on the builder's gateway
+# ModelConfig, before the Concierge, which hands "make me a bot" to it. It
+# saves new bots as drafts the person owns in their crew (bot_draft), and
+# turns nothing on.
+apply_agent_builder() {
+  say "Agent builder (Gemini, through the gateway)"
+  prompt_with_skills "$STATE/agent-builder.md" "$ROOT/deploy/agents/agent-builder-gemini.md" building-bots explaining-in-plain-words
+  kubectl -n "$NAMESPACE" create configmap workbench-agent-builder-prompt --from-file="agent-builder.md=$STATE/agent-builder.md" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
+    < "$ROOT/deploy/agents/agent-builder-gemini.yaml.tmpl" | kubectl apply -f -
+  if ! kubectl -n "$NAMESPACE" wait agent/workbench-agent-builder --for=condition=Ready --timeout 5m; then
+    kubectl -n "$NAMESPACE" get agent workbench-agent-builder -o jsonpath='{.status}' >&2; echo >&2
+    echo "--- agenttemplate/workbench-agent-builder" >&2
+    kubectl -n "$NAMESPACE" get agenttemplate workbench-agent-builder -o jsonpath='{.status}' >&2 || true; echo >&2
     return 1
   fi
 }
@@ -3607,6 +4179,7 @@ case ${1:-} in
   gitlab-setup) phase_gitlab_setup ;;
   gitlab-republish) GITLAB_REPUBLISH=1 phase_gitlab_setup ;;
   gitlab-sample) phase_gitlab_sample ;;
+  connector-ci) phase_check >/dev/null; phase_connector_ci ;;
   integration-access) phase_check >/dev/null; phase_integration_access ;;
   vertex-models) phase_check >/dev/null; phase_vertex_models ;;
   tools) phase_check; phase_tools ;;
@@ -3614,6 +4187,9 @@ case ${1:-} in
   gateway) phase_check; phase_gateway ;;
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
   gateway-models) phase_check >/dev/null; phase_gateway_models ;;
+  image-spend) phase_check; phase_image_spend ;;
+  image-spend-check) phase_check >/dev/null; phase_image_spend_check ;;
+  image-spend-proof) phase_check >/dev/null; phase_image_spend_proof ;;
   db-check) phase_check >/dev/null; phase_db_check ;;
   controller-check) phase_check >/dev/null; phase_controller_check ;;
   features-check) phase_check >/dev/null; phase_features_check ;;
@@ -3633,5 +4209,5 @@ case ${1:-} in
   status) phase_status ;;
   backup) phase_backup ;;
   down) phase_down ;;
-  *) sed -n '2,72p' "$0"; exit 2 ;;
+  *) sed -n '2,80p' "$0"; exit 2 ;;
 esac

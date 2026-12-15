@@ -18,6 +18,7 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/connector"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
@@ -116,6 +117,9 @@ type Config struct {
 	// Lessons configures the learning loop (ADR 0011). Omitted, lessons
 	// still work, recalled by text search and never merged by a model.
 	Lessons Lessons `json:"lessons,omitempty"`
+	// Images lets the Designer make pictures through the gateway's paid
+	// image model (plan P0.14). Omitted, no agent can make images.
+	Images *Images `json:"images,omitempty"`
 	// Bots configures bot runs (ADR 0010). Omitted, bots can be defined
 	// through BotService but none of them runs.
 	Bots *BotsConfig `json:"bots,omitempty"`
@@ -123,6 +127,9 @@ type Config struct {
 	// inside the app (ADR 0017). Omitted, IntegrationService answers
 	// Unimplemented. It needs ingest.integrationKeyFile.
 	Integrations *IntegrationsConfig `json:"integrations,omitempty"`
+	// Connectors runs test copies of the connectors crews build (P4.5).
+	// Omitted, the connector tools are left out.
+	Connectors *connector.Config `json:"connectors,omitempty"`
 }
 
 // IntegrationsConfig configures integrations.
@@ -422,6 +429,26 @@ type Lessons struct {
 	Similarity float64 `json:"similarity,omitempty"`
 }
 
+// Images configures the Designer's image tool. The monthly spend cap lives
+// in the gateway (the image-spend team's budget), not here: the key named
+// here belongs to that team, and the gateway refuses every image call
+// once the team's budget for the month is spent.
+type Images struct {
+	// Gateway is the model gateway's OpenAI-compatible API root, e.g.
+	// http://model-gateway.workbench-system:4000/v1.
+	Gateway string `json:"gateway"`
+	// APIKeyFile holds the image-spend team's virtual key.
+	APIKeyFile string `json:"apiKeyFile"`
+	// Model is the gateway alias of the image model.
+	Model string `json:"model"`
+	// PriceUSD is what one image costs, shown to the requester.
+	PriceUSD float64 `json:"priceUsd"`
+	// Agents are the "namespace/name" agents whose sessions may make
+	// images. The Designer runs inside the Concierge's sessions, so both
+	// are listed there.
+	Agents []string `json:"agents"`
+}
+
 // BotsConfig turns on bot runs and gives heartbeat watchers the read-only
 // credentials they need. Credentials live here, never in a bot definition.
 type BotsConfig struct {
@@ -655,6 +682,14 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.WriteBack.Validate()...)
 	c.validateMessaging(add)
 	c.validatePreview(add)
+	if c.Connectors != nil {
+		if err := c.Connectors.Validate(); err != nil {
+			errs = append(errs, err.Error())
+		}
+		if !c.Crews.Kubernetes {
+			add("connectors needs crews.kubernetes: test copies run in the cluster")
+		}
+	}
 	if c.Library != nil {
 		errs = append(errs, c.Library.Validate()...)
 	}
@@ -664,6 +699,25 @@ func (c *Config) Validate() error {
 		}
 		if g.EmbeddingModel == "" && g.ChatModel == "" {
 			add("lessons.gateway needs embeddingModel, chatModel or both")
+		}
+	}
+	if im := c.Images; im != nil {
+		if u, err := url.Parse(im.Gateway); err != nil || u.Scheme == "" || u.Host == "" {
+			add("images.gateway must be an absolute URL")
+		}
+		if im.APIKeyFile == "" || im.Model == "" {
+			add("images needs apiKeyFile and model")
+		}
+		if im.PriceUSD <= 0 || im.PriceUSD > 1 {
+			add("images.priceUsd must be above 0 and at most 1")
+		}
+		if len(im.Agents) == 0 {
+			add("images.agents must name at least one agent")
+		}
+		for _, a := range im.Agents {
+			if ns, name, ok := strings.Cut(a, "/"); !ok || ns == "" || name == "" {
+				add("images.agents: %q must be namespace/name", a)
+			}
 		}
 	}
 	if c.Lessons.PromoteAfter < 0 || c.Lessons.Similarity < 0 || c.Lessons.Similarity > 1 {

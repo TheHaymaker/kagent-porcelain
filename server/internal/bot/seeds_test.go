@@ -84,6 +84,7 @@ var seedAutonomy = map[string]string{
 	"review-panel-oss":      store.AutonomySuggest,
 	"designer":              store.AutonomySuggest,
 	"connector-builder":     store.AutonomyDraft,
+	"agent-builder":         store.AutonomySuggest,
 }
 
 // The seeds are valid bot records, and each bot's kagent template binds

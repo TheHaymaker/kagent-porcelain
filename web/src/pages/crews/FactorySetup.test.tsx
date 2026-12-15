@@ -56,24 +56,24 @@ describe("Set up a software factory (P5.7)", () => {
     open();
     expect(await screen.findByRole("heading", { level: 1, name: "Set up a software factory" })).toBeInTheDocument();
     const steps = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
-    expect(steps.map((s) => s.textContent?.replace(/ \(.*\)$/, ""))).toEqual(["1. Link a project", "2. Pick a preset", "3. Check readiness", "4. Start"]);
+    expect(steps.map((s) => s.textContent?.replace(/ \(.*\)$/, ""))).toEqual(["1. Link a project", "2. Add the bots", "3. Check readiness", "4. Start"]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
 
-    const bots = within(screen.getByRole("list", { name: "Bots in the Software factory preset" })).getAllByRole("listitem");
+    const bots = within(screen.getByRole("list", { name: "Bots in the Software factory crew template" })).getAllByRole("listitem");
     expect(bots.length).toBeGreaterThanOrEqual(6);
     expect(within(bots[0]!).getByText("Takes work from: the linked project's issues, as its default bot")).toBeInTheDocument();
     expect(within(bots[1]!).getByText(/^Takes work from: what .* or a person hands it/)).toBeInTheDocument();
-    expect(within(bots[1]!).getByText(/^(suggest|draft|ready)$/)).toBeInTheDocument();
+    expect(within(bots[1]!).getByText(/^(Suggest|Draft|Ready)$/)).toBeInTheDocument();
 
-    expect(within(step("3. Check readiness")).getByText("Write-back token")).toBeInTheDocument();
+    expect(within(step("3. Check readiness")).getByText("Access token")).toBeInTheDocument();
     expect(within(step("3. Check readiness")).getByLabelText("Label filter")).toBeInTheDocument();
     expect(within(step("4. Start")).getByText(/5 at a time; the rest wait for a free slot/)).toBeInTheDocument();
     // Nothing starts before the earlier steps are done.
     expect(within(step("4. Start")).getByRole("button", { name: "Start the factory" })).toBeDisabled();
     expect(within(step("4. Start")).getByRole("button", { name: "Start without importing" })).toBeDisabled();
     // A maintainer who is not a platform engineer is told who applies the preset.
-    expect(within(step("2. Pick a preset")).queryByRole("button", { name: /Apply/ })).toBeNull();
-    expect(within(step("2. Pick a preset")).getByText(/a platform engineer does it/)).toBeInTheDocument();
+    expect(within(step("2. Add the bots")).queryByRole("button", { name: "Add the bots" })).toBeNull();
+    expect(within(step("2. Add the bots")).getByText(/a platform engineer adds tools on the crew's page/)).toBeInTheDocument();
   });
 
   it("takes a crew from a connected project to a running factory in one sitting", async () => {
@@ -90,8 +90,8 @@ describe("Set up a software factory (P5.7)", () => {
     const app = [...world.apps.values()].find((a) => a.crewId === "crew_finance");
     expect(app).toBeDefined();
 
-    await userEvent.click(within(step("2. Pick a preset")).getByRole("button", { name: "Apply the Software factory preset" }));
-    expect(await within(step("2. Pick a preset")).findByText("The crew has every bot of the preset.")).toBeInTheDocument();
+    await userEvent.click(within(step("2. Add the bots")).getByRole("button", { name: "Add the bots" }));
+    expect(await within(step("2. Add the bots")).findByText("The crew has every bot of the crew template.")).toBeInTheDocument();
 
     // The label filter is saved on the integration.
     const filter = within(step("3. Check readiness")).getByLabelText("Label filter");
@@ -117,7 +117,7 @@ describe("Set up a software factory (P5.7)", () => {
     await userEvent.type(await screen.findByLabelText("App name (optional)"), "reminders-repo");
     await userEvent.click(screen.getByRole("button", { name: "Link acme/finance/invoice-reminders" }));
     await within(step("1. Link a project")).findByRole("link", { name: "Open the app" });
-    await userEvent.click(await within(step("2. Pick a preset")).findByRole("button", { name: "Apply the Software factory preset" }));
+    await userEvent.click(await within(step("2. Add the bots")).findByRole("button", { name: "Add the bots" }));
     const before = world.ops.items.length;
     const start = within(step("4. Start")).getByRole("button", { name: "Start without importing" });
     await expect.poll(() => (start as HTMLButtonElement).disabled).toBe(false);

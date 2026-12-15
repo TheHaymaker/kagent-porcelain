@@ -70,8 +70,8 @@ describe("CrewDetailPage", () => {
     expect(await screen.findByRole("heading", { name: "Finance Systems" })).toBeInTheDocument();
     expect(screen.getByText("$612.40")).toBeInTheDocument();
     expect(await screen.findByText(/Nightly ledger reconciliation fails on FX rows/)).toBeInTheDocument();
-    // Budgets and tool grants are the platform team's.
-    expect(screen.queryByRole("button", { name: "Change budget" })).toBeNull();
+    // Tool grants are the platform team's; a maintainer changes the budget, as on Usage.
+    expect(await screen.findByRole("button", { name: "Change budget" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change tools" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Add member" }));
@@ -88,9 +88,9 @@ describe("CrewDetailPage", () => {
     useMockWorld();
     renderMockPage(<CrewDetailPage />, "/crews/crew_data", "/crews/:crewId");
     expect(await screen.findByRole("heading", { name: "Data Platform" })).toBeInTheDocument();
-    await screen.findByRole("heading", { name: "Policy ceiling" });
+    await screen.findByRole("heading", { name: "Approval rules" });
     expect(screen.queryByRole("button", { name: "Add member" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit ceiling" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit approval rules" })).toBeNull();
     await expect(api.crews.addCrewMember({ crewId: "crew_data", member: { kind: CrewMemberKind.PERSON, subject: "x", role: CrewRole.MEMBER } })).rejects.toThrow(/maintainers/);
   });
 

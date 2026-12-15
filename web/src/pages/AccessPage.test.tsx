@@ -1,4 +1,4 @@
-/** The "CLI and /mcp" screen (P5.14): tokens are shown once, revoked at once, and CI keys belong to crews you maintain. */
+/** The "Editor and terminal" screen (P5.14): tokens are shown once, revoked at once, and CI keys belong to crews you maintain. */
 import { afterEach, describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -20,13 +20,13 @@ describe("client settings", () => {
   });
 });
 
-describe("the CLI and /mcp screen", () => {
+describe("the Editor and terminal screen", () => {
   it("shows the endpoint, the tools and your tokens", async () => {
     useMockWorld();
     renderMockPage(<AccessPage />, "/access");
-    expect(await screen.findByRole("heading", { name: "CLI and /mcp" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Use Workbench from your editor" })).toBeInTheDocument();
     expect(screen.getByLabelText("The /mcp address")).toHaveTextContent(/\/mcp$/);
-    const tools = await screen.findByRole("table", { name: /Tools/ });
+    const tools = await screen.findByRole("table", { name: /What your editor can do here/ });
     expect(within(tools).getByText("workbench_whoami")).toBeInTheDocument();
     const tokens = await screen.findByRole("table", { name: /Tokens/ });
     expect(within(tokens).getByText("laptop")).toBeInTheDocument();

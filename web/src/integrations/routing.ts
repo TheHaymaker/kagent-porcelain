@@ -9,6 +9,7 @@ import type {
   RoutingTarget,
 } from "@/gen/workbench/v1/ingest_pb";
 import { sourceLabel } from "@/work/logic";
+import { AUTONOMY_WHAT, type Autonomy } from "@/bots/logic";
 
 const or = (values: readonly string[]) => values.join(" or ");
 
@@ -50,13 +51,7 @@ export function limitText(target?: RoutingTarget): string {
   if (target.maxRunsPerMergeRequest > 0)
     out.push(`At most ${target.maxRunsPerMergeRequest} runs per merge request`);
   if (target.handoff) out.push("1 hop to a bot or a person");
-  out.push(
-    {
-      suggest: "Comments only",
-      draft: "Draft merge requests, never merges",
-      ready: "Can mark merge requests ready, never merges",
-    }[target.autonomy] ?? "",
-  );
+  out.push(AUTONOMY_WHAT[target.autonomy as Autonomy] ?? "");
   return out.filter(Boolean).join(" · ");
 }
 

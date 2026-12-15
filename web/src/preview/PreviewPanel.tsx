@@ -4,10 +4,12 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { config } from "@/config";
 import { EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
+import { useWorkspace } from "@/layout/Workspace";
 import { relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { IconButton } from "@/ui/Button";
 import { EmptyState } from "@/ui/States";
+import { Tooltip } from "@/ui/Tooltip";
 import { DEVICE_WIDTH, PREVIEW_SANDBOX, type DeviceWidth } from "./previewUrl";
 import { usePreviewLink } from "./usePreviewLink";
 import { latestVerifierRun, type VerifierRun, type VerifierStep } from "./verifier";
@@ -68,7 +70,7 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (w:
       className="resize-handle"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize the preview"
+      aria-label="Resize the test version"
       aria-valuenow={width}
       aria-valuemin={PREVIEW_MIN}
       tabIndex={0}
@@ -80,6 +82,9 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (w:
     />
   );
 }
+
+/** Who the Verifier is, beside the button that shows its run. */
+export const VERIFIER_HINT = "The Verifier is an agent that tries the app like a person would and records what it saw.";
 
 const DEVICES: { key: DeviceWidth; label: string; icon: typeof Monitor }[] = [
   { key: "desktop", label: "Full width", icon: Monitor },
@@ -103,6 +108,8 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
   const [showVerifier, setShowVerifier] = useState(true);
   const [selected, setSelected] = useState<number>();
   const [follow, setFollow] = useState(true);
+  // Maker mode says the test version opens in a new tab, and keeps the reason under Technical details.
+  const maker = useWorkspace().mode === "maker";
 
   // Mock mode without a preview origin frames a stand-in page, inline and
   // without scripts: there is no real test version to show.
@@ -147,7 +154,7 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
         <span className="preview-address" title={newTab}>
           <Laptop size={14} aria-hidden /> {newTab ? newTab.replace(/^https?:\/\//, "").replace(/\/$/, "") : "No test version yet"}
         </span>
-        <IconButton label="Reload the preview" onClick={() => (target.kind === "framed" ? link.reload() : setReloads((n) => n + 1))} disabled={target.kind !== "framed" && !demo}>
+        <IconButton label="Reload the test version" onClick={() => (target.kind === "framed" ? link.reload() : setReloads((n) => n + 1))} disabled={target.kind !== "framed" && !demo}>
           <RotateCw size={16} />
         </IconButton>
         {newTab && (
@@ -156,12 +163,23 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
           </a>
         )}
         {run && (
-          <IconButton label={showVerifier ? "Hide the Verifier" : "Show the Verifier"} aria-pressed={showVerifier} onClick={() => setShowVerifier((v) => !v)}>
-            <ScanEye size={16} />
-          </IconButton>
+          // Says who the Verifier is; it sits at the panel's right, so the tooltip runs leftward.
+          <Tooltip below align="end" text={VERIFIER_HINT}>
+            {(hint) => (
+              <IconButton
+                label={showVerifier ? "Hide the Verifier" : "Show the Verifier"}
+                title={undefined}
+                aria-describedby={hint}
+                aria-pressed={showVerifier}
+                onClick={() => setShowVerifier((v) => !v)}
+              >
+                <ScanEye size={16} />
+              </IconButton>
+            )}
+          </Tooltip>
         )}
         {onClose && (
-          <IconButton label="Close the preview" onClick={onClose}>
+          <IconButton label="Close the test version" onClick={onClose}>
             <X size={16} />
           </IconButton>
         )}
@@ -171,13 +189,13 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
         <div className={`preview-device device-${device}`} style={width ? { width } : undefined}>
           {!env ? (
             <EmptyState icon={<Eye size={22} />} title="No test version yet">
-              The preview appears here once the builder deploys one.
+              The test version appears here once the builder puts one up.
             </EmptyState>
           ) : target.kind === "framed" && link.url ? (
             // Keyed by the link: each one opens once, and a new one (Reload, a new deploy) starts the frame again.
             <iframe key={link.url} className="preview-frame" title={`Test version of ${app.name}`} src={link.url} sandbox={PREVIEW_SANDBOX} referrerPolicy="no-referrer" allow="" />
           ) : target.kind === "framed" && link.error ? (
-            <EmptyState icon={<Eye size={22} />} title="This preview can't be shown here">
+            <EmptyState icon={<Eye size={22} />} title="This test version can't be shown here">
               {link.error}
               {newTab && (
                 <>
@@ -194,12 +212,14 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
             </div>
           ) : mockDemo && demo ? (
             <iframe key={reloads} className="preview-frame" title={`Test version of ${app.name}`} srcDoc={demo} sandbox="" referrerPolicy="no-referrer" />
+          ) : maker && (target.kind === "refused" || !mockDemo) ? (
+            <CantOpenHere newTab={newTab} reason={target.kind === "refused" ? target.reason : "Showing test versions here isn't set up on this Workbench. Ask a platform engineer to set up the preview proxy."} />
           ) : target.kind === "refused" ? (
-            <EmptyState icon={<Eye size={22} />} title="This preview can't be shown here">
+            <EmptyState icon={<Eye size={22} />} title="This test version can't be shown here">
               {target.reason}
             </EmptyState>
           ) : mockDemo ? null : (
-            <EmptyState icon={<Eye size={22} />} title="Live preview isn't set up on this Workbench">
+            <EmptyState icon={<Eye size={22} />} title="Showing test versions here isn't set up on this Workbench">
               {newTab ? (
                 <>
                   The test version opens in a new tab instead.{" "}
@@ -230,8 +250,27 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
           }}
         />
       )}
-      {showVerifier && !run && board.data && env && <p className="preview-note muted small">The Verifier hasn't tried this version yet.</p>}
+      {showVerifier && !run && board.data && env && <p className="preview-note muted small">The Verifier hasn't tried this version yet. It does once the build passes its tests.</p>}
     </div>
+  );
+}
+
+/** Maker mode's one message when the test version can't be framed: open it in a new tab, with the reason underneath. */
+function CantOpenHere({ newTab, reason }: { newTab?: string; reason: string }) {
+  return (
+    <EmptyState icon={<Eye size={22} />} title="The test version can't open inside Workbench.">
+      {newTab && (
+        <p>
+          <a href={newTab} target="_blank" rel="noopener noreferrer">
+            Open it in a new tab.
+          </a>
+        </p>
+      )}
+      <details>
+        <summary>Technical details</summary>
+        <p className="muted small">{reason}</p>
+      </details>
+    </EmptyState>
   );
 }
 
@@ -255,7 +294,7 @@ function ShotOverlay({ step, live, onClose }: { step: VerifierStep; live: boolea
       <img src={shot.image} alt={shot.caption || step.step} />
       <figcaption>
         <strong>{step.step}</strong>
-        {step.observed && <> — {step.observed}</>}
+        {step.observed && <>: {step.observed}</>}
       </figcaption>
     </figure>
   );

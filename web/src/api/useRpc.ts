@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { friendlyError, isAbort } from "./errors";
+import { sameValue } from "./sameValue";
 
 export interface RpcState<T> {
   data: T | undefined;
@@ -38,7 +39,11 @@ export function useRpc<T>(
       try {
         const result = await loadRef.current(controller.signal);
         if (controller.signal.aborted) return;
-        setData(result);
+        // A poll that brings back the same content keeps the old object, so
+        // nothing re-renders between real changes. A first load or a reload
+        // always sets it, for callers that reset local state on new data.
+        if (first) setData(result);
+        else setData((prev) => (sameValue(prev, result) ? prev : result));
         setError(undefined);
       } catch (err) {
         if (controller.signal.aborted || isAbort(err)) return;

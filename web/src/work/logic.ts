@@ -7,7 +7,8 @@ import type { JsonObject, JsonValue } from "@bufbuild/protobuf";
 import { AppStatus, type App } from "@/gen/workbench/v1/apps_pb";
 import { BotRunOutcome, BotRunTrigger, BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, VerificationOutcome, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
-import { safeHttpsUrl, type Tone } from "@/lib/format";
+import { personName, safeHttpsUrl, type Tone } from "@/lib/format";
+import { helperName } from "./helperName";
 
 /**
  * The apps the work board offers: every app in the catalogue the person can
@@ -48,6 +49,30 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   [TaskStatus.CANCELLED]: "Cancelled",
 };
 
+/** One line under each board column's heading, saying what a task there is waiting on. */
+export const COLUMN_HINT: Record<TaskStatus, string> = {
+  [TaskStatus.UNSPECIFIED]: "",
+  [TaskStatus.PENDING]: "Waits for an earlier task",
+  [TaskStatus.READY]: "Can start. Press Start.",
+  [TaskStatus.RUNNING]: "An agent or bot is on it",
+  [TaskStatus.AWAITING_VERIFICATION]: "Finished, now being checked",
+  [TaskStatus.DONE]: "Passed its check",
+  [TaskStatus.FAILED]: "Didn't pass. Retry or cancel it.",
+  [TaskStatus.CANCELLED]: "Stopped by someone",
+};
+
+/** Said beside who is doing a task, since a card names an agent or a bot. */
+export const AGENT_OR_BOT_HINT =
+  "Agents are Workbench's own helpers: planner, builder, tester, reviewer and Verifier. Bots belong to your crew and do one job each.";
+
+/** Columns left off the board while nothing is in them. */
+export const HIDDEN_WHEN_EMPTY: ReadonlySet<TaskStatus> = new Set([TaskStatus.FAILED, TaskStatus.CANCELLED]);
+
+/** The columns a set of tasks shows, each with its tasks: every column but Failed and Cancelled while they are empty. */
+export function boardColumns<T extends { status: TaskStatus }>(tasks: readonly T[]): { status: TaskStatus; tasks: T[] }[] {
+  return COLUMNS.map((status) => ({ status, tasks: tasks.filter((t) => t.status === status) })).filter((c) => c.tasks.length > 0 || !HIDDEN_WHEN_EMPTY.has(c.status));
+}
+
 export const TASK_STATUS_TONE: Record<TaskStatus, Tone> = {
   [TaskStatus.UNSPECIFIED]: "neutral",
   [TaskStatus.PENDING]: "neutral",
@@ -77,11 +102,21 @@ export const GOAL_STATUS_TONE: Record<GoalStatus, Tone> = {
 
 export const CHECK_LABEL: Record<VerificationKind, string> = {
   [VerificationKind.UNSPECIFIED]: "Check",
-  [VerificationKind.CHECKS]: "Build checks",
+  [VerificationKind.CHECKS]: "Tests",
   [VerificationKind.REVIEWER]: "Reviewer",
   [VerificationKind.VERIFIER]: "Verifier",
-  [VerificationKind.NONE]: "Your sign-off",
+  [VerificationKind.NONE]: "Sign-off",
 };
+
+/**
+ * A task's check as its viewer reads it. A task with no agent check waits on
+ * the person who asked for the goal: "Your sign-off" to them, "Sign-off by
+ * Dana" to anyone else.
+ */
+export function checkLabel(kind: VerificationKind, goal: Goal | undefined, myId: string): string {
+  if (kind !== VerificationKind.NONE || !goal?.requester) return CHECK_LABEL[kind];
+  return myId && goal.requester.id === myId ? "Your sign-off" : `Sign-off by ${personName(goal.requester)}`;
+}
 
 export const OUTCOME_LABEL: Record<VerificationOutcome, string> = {
   [VerificationOutcome.UNSPECIFIED]: "Not checked yet",
@@ -91,7 +126,7 @@ export const OUTCOME_LABEL: Record<VerificationOutcome, string> = {
 
 export const BOT_STATUS_LABEL: Record<BotStatus, string> = {
   [BotStatus.UNSPECIFIED]: "Unknown",
-  [BotStatus.DRAFT]: "Draft",
+  [BotStatus.DRAFT]: "Not turned on",
   [BotStatus.ACTIVE]: "Active",
   [BotStatus.PAUSED]: "Paused",
   [BotStatus.RETIRED]: "Retired",
@@ -159,16 +194,37 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 export const sourceLabel = (source: string): string => SOURCE_LABEL[source] ?? source;
 
+/**
+ * What ignoring leaves alone, named after where the items came from (T5-39):
+ * an alert or a Teams message is not an issue that stays open.
+ */
+export function nothingChanges(sources: readonly string[]): string {
+  const unique = [...new Set(sources.filter(Boolean))];
+  return unique.length === 1 ? `Nothing changes in ${sourceLabel(unique[0]!)}.` : "Nothing changes where they came from.";
+}
+
+/** What the list and the item page both say after an ignore and after its undo. */
+export const IGNORED_MESSAGE = "Ignored. You can undo it.";
+export const UNDONE_MESSAGE = "Taken back: it waits for a person.";
+
 export function capitalize(text: string): string {
   return text ? text[0]!.toUpperCase() + text.slice(1) : text;
 }
 
-/** "bot:ci-watcher" or "agent:workbench/tester" or a person ID, for people. */
-export function actorLabel(id: string): string {
-  if (id.startsWith("bot:")) return `${id.slice(4)} (bot)`;
-  if (id.startsWith("agent:")) return `${id.slice(6)} (agent)`;
-  if (id.startsWith("system:")) return "Workbench";
-  return id;
+/**
+ * "bot:ci-watcher", "agent:workbench/planner" or a person ID, for people.
+ * Workbench's helpers read as "the planner", and nothing shows a namespace.
+ * `start` capitalizes it for the start of a line.
+ */
+export function actorLabel(id: string, start = false): string {
+  const label = id.startsWith("bot:")
+    ? `${id.slice(4).split("/").pop()} (bot)`
+    : id.startsWith("agent:")
+      ? helperName(id.slice(6))
+      : id.startsWith("system:")
+        ? "Workbench"
+        : id;
+  return start ? capitalize(label) : label;
 }
 
 export function assigneeLabel(task: WorkTask): string {
@@ -305,7 +361,7 @@ export function isBotChangeFor(call: { name: string; args?: JsonObject }, botId:
 
 /**
  * A goal's board in chat (the Board card, P2.6): the goal's own steps in
- * five lanes, with Needs attention first so a failure is
+ * five lanes, with Failed or cancelled first so a failure is
  * never out of sight. Check tasks are not steps; their results show
  * as the checked step's check counts.
  */
@@ -329,16 +385,16 @@ const LANE_OF: Record<TaskStatus, LaneKey> = {
 };
 
 export const LANE_LABEL: Record<LaneKey, string> = {
-  todo: "To do",
-  doing: "Doing",
+  todo: "Waiting or ready",
+  doing: "Running",
   checking: "Being checked",
   done: "Done",
-  attention: "Needs attention",
+  attention: "Failed or cancelled",
 };
 
 const LANE_ORDER: LaneKey[] = ["attention", "todo", "doing", "checking", "done"];
 
-/** The goal's steps by lane, in plan order; "Needs attention" only when something is in it. */
+/** The goal's steps by lane, in plan order; "Failed or cancelled" only when something is in it. */
 export function goalLanes(tasks: readonly WorkTask[], goalId: string): Lane[] {
   const steps = tasks.filter((t) => t.goalId === goalId && !t.verifiesTaskId).sort((a, b) => a.position - b.position);
   return LANE_ORDER.map((key) => ({ key, label: LANE_LABEL[key], tasks: steps.filter((t) => LANE_OF[t.status] === key) })).filter(
@@ -350,4 +406,15 @@ export function goalLanes(tasks: readonly WorkTask[], goalId: string): Lane[] {
 export function checkCounts(task: WorkTask): { passed: number; total: number } {
   const checks = task.verification?.checks ?? [];
   return { passed: checks.filter((c) => c.passed).length, total: checks.length };
+}
+
+const ROLE_LABEL: Record<string, string> = { planner: "Planner", builder: "Builder", tester: "Tester", reviewer: "Reviewer", verifier: "Verifier" };
+
+/** A task's role chip: the agent role it belongs to, or its stage ("phase-2" reads as "Stage 2"). */
+export function phaseLabel(phase: string): string {
+  const p = phase.trim();
+  const role = ROLE_LABEL[p.toLowerCase()];
+  if (role) return role;
+  const n = p.match(/^phase[\s_-]*(\d+)$/i);
+  return n ? `Stage ${n[1]}` : p;
 }

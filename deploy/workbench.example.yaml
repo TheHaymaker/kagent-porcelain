@@ -238,6 +238,26 @@ library:
     pathTemplate: "crews/{crew}"
   reconcileInterval: 30s
 
+# Connector test copies (P4.5, ADR 0018). The connector builder runs each
+# connector it builds here, apart from the crew's real tools, and tries its
+# tools so the person sees real results in chat. Images come only from the
+# connector projects' own CI builds: merge requests' (the -mr repository)
+# and reviewed code's. A real deploy takes reviewed code's only. Needs
+# crews.kubernetes, and the chart's connectors.drafts for the namespace and
+# the server's Role there. Omit to leave the connector tools out.
+connectors:
+  draftNamespace: workbench-connector-drafts
+  testImagePrefixes:
+    - europe-west1-docker.pkg.dev/acme-platform/workbench-apps-mr/
+    - europe-west1-docker.pkg.dev/acme-platform/workbench-apps/
+  deployImagePrefixes:
+    - europe-west1-docker.pkg.dev/acme-platform/workbench-apps/
+  # Only the Workbench server (kagent's controller) may call a test copy.
+  callerNamespace: kagent
+  callerPodLabels:
+    app.kubernetes.io/name: kagent
+    app.kubernetes.io/component: controller
+
 # The learning loop (ADR 0011). Omit gateway to recall lessons by text search
 # with no model; the models named must be served by the model gateway.
 lessons:
@@ -248,6 +268,16 @@ lessons:
     chatModel: gemini-3.5-flash-lite
   consolidateInterval: 1h
   promoteAfter: 3
+
+# The Designer's images (plan P0.14). Omit and no agent can make images. The
+# key is under the model gateway's image-spend team, whose monthly budget is
+# the cap; the gateway refuses an image that would go past it.
+images:
+  gateway: http://model-gateway.workbench-system.svc.cluster.local:4000/v1
+  apiKeyFile: /var/run/secrets/workbench/image-key
+  model: gemini-nano-banana-3
+  priceUsd: 0.034
+  agents: [kagent/workbench-designer, kagent/workbench-concierge]
 
 # Bots (ADR 0010). Omit to define bots without running them. Heartbeat
 # watchers read GitLab and Jira with these read-only credentials; bot

@@ -3,9 +3,11 @@ package approval
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hitl"
@@ -25,8 +27,14 @@ type sent struct {
 // fakeKagent holds the paused task state and records what was sent.
 type fakeKagent struct {
 	tasks map[string]kagent.Task
+	gone  map[string]bool
 	sent  []sent
 	fail  error
+	// failTasks fails sends into these tasks only.
+	failTasks map[string]bool
+	// hang makes sends into these tasks wait until the attempt runs out
+	// of time.
+	hang map[string]bool
 
 	sessionReads []string
 }
@@ -44,11 +52,21 @@ func (f *fakeKagent) Task(_ context.Context, as, agent, id string) (kagent.Task,
 	if as != "alice" {
 		return kagent.Task{}, errors.New("tasks must be read as their owner")
 	}
+	if f.gone[id] {
+		return kagent.Task{}, fmt.Errorf("%w: %s", kagent.ErrTaskNotFound, id)
+	}
 	return f.tasks[id], nil
 }
-func (f *fakeKagent) Send(_ context.Context, as, actor, agent string, msg hitl.Message) error {
+func (f *fakeKagent) Send(ctx context.Context, as, actor, agent string, msg hitl.Message) error {
+	if f.hang[msg.TaskID] {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	if f.fail != nil {
 		return f.fail
+	}
+	if f.failTasks[msg.TaskID] {
+		return errors.New("agent runtime unavailable")
 	}
 	f.sent = append(f.sent, sent{as, actor, agent, msg})
 	return nil
@@ -268,6 +286,167 @@ func TestStaleDeliveryAndRetry(t *testing.T) {
 	}
 	if e.audit.Types()[len(e.audit.Events)-1] != audit.ApprovalDeliveryStale {
 		t.Fatal("stale delivery must be recorded")
+	}
+}
+
+// A decision that cannot reach its task yet says so in Activity, once per
+// reason, and is retried less often while it keeps failing (walkthrough:
+// an approved deploy never reached the builder and nothing showed why).
+func TestFailedDeliveryShowsInActivityOnce(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 15, 20, 15, 0, 0, time.UTC)
+	e.svc.now = func() time.Time { return now }
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "a", Name: "deploy_preview"}))
+	e.k.fail = errors.New("agent runtime unavailable")
+	if _, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	failed := func() int {
+		n := 0
+		for _, ev := range e.audit.Events {
+			if ev.Type == audit.ApprovalDeliveryFailed && ev.ApprovalID == a.ID {
+				n++
+			}
+		}
+		return n
+	}
+	if failed() != 1 {
+		t.Fatalf("a failed delivery must be recorded once, got %d: %v", failed(), e.audit.Types())
+	}
+	// Not due yet: the next round skips it.
+	e.svc.redeliver(ctx)
+	if failed() != 1 {
+		t.Fatal("a decision must wait before its next attempt")
+	}
+	now = now.Add(time.Minute)
+	e.svc.redeliver(ctx)
+	if failed() != 1 {
+		t.Fatal("the same reason must not be recorded again")
+	}
+	e.k.fail = errors.New("connection refused")
+	now = now.Add(time.Hour)
+	e.svc.redeliver(ctx)
+	if failed() != 2 {
+		t.Fatal("a new reason must be recorded")
+	}
+	e.k.fail = nil
+	now = now.Add(time.Hour)
+	e.svc.redeliver(ctx)
+	got, _ := e.s.GetApproval(ctx, a.ID)
+	if !got.Delivered || len(e.k.sent) != 1 || e.audit.Types()[len(e.audit.Events)-1] != audit.ApprovalDelivered {
+		t.Fatalf("a retry must deliver once the task answers: %+v %v", got, e.audit.Types())
+	}
+}
+
+// A decision for a task that stays missing is set aside, not retried for
+// ever, but one not-found answer is not enough.
+func TestDecisionForMissingTaskIsSetAsideAfterGrace(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 15, 20, 15, 0, 0, time.UTC)
+	e.svc.now = func() time.Time { return now }
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "a", Name: "x"}))
+	e.k.gone = map[string]bool{"t1": true}
+	got, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Delivered || e.audit.Types()[len(e.audit.Events)-1] != audit.ApprovalDeliveryFailed {
+		t.Fatalf("one not-found answer must not set a decision aside: %+v %v", got, e.audit.Types())
+	}
+	now = now.Add(missingTaskGrace / 2)
+	e.svc.redeliver(ctx)
+	if got, _ = e.s.GetApproval(ctx, a.ID); got.Delivered {
+		t.Fatal("a decision must keep trying through the grace period")
+	}
+	now = now.Add(missingTaskGrace)
+	e.svc.redeliver(ctx)
+	got, _ = e.s.GetApproval(ctx, a.ID)
+	if !got.Delivered || len(e.k.sent) != 0 || e.audit.Types()[len(e.audit.Events)-1] != audit.ApprovalDeliveryStale {
+		t.Fatalf("a task still missing after the grace period must be set aside as stale: %+v %v", got, e.audit.Types())
+	}
+}
+
+// kagent says "not found" when the caller may not see a task: once that
+// clears, the decision must still arrive.
+func TestDecisionArrivesWhenTaskComesBack(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 15, 20, 15, 0, 0, time.UTC)
+	e.svc.now = func() time.Time { return now }
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "a", Name: "x"}))
+	e.k.gone = map[string]bool{"t1": true}
+	if _, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	delete(e.k.gone, "t1")
+	now = now.Add(time.Minute)
+	e.svc.redeliver(ctx)
+	got, _ := e.s.GetApproval(ctx, a.ID)
+	if !got.Delivered || len(e.k.sent) != 1 || e.audit.Types()[len(e.audit.Events)-1] != audit.ApprovalDelivered {
+		t.Fatalf("a decision must arrive once its task can be seen again: %+v %v", got, e.audit.Types())
+	}
+}
+
+// ctxAudit drops events whose context is done, as the audit table's writer
+// does.
+type ctxAudit struct{ *audit.Memory }
+
+func (c ctxAudit) Record(ctx context.Context, ev store.AuditEvent) {
+	if ctx.Err() == nil {
+		c.Memory.Record(ctx, ev)
+	}
+}
+
+func TestTimedOutAttemptIsStillRecorded(t *testing.T) {
+	e := setup(t)
+	e.svc.Audit = ctxAudit{e.audit}
+	e.svc.timeout = 20 * time.Millisecond
+	ctx := context.Background()
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "a", Name: "deploy_preview"}))
+	e.k.hang = map[string]bool{"t1": true}
+	if _, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	if e.audit.Types()[len(e.audit.Events)-1] != audit.ApprovalDeliveryFailed {
+		t.Fatalf("an attempt that ran out of time must show in Activity: %v", e.audit.Types())
+	}
+}
+
+// Old decisions that keep failing must not keep a new one waiting.
+func TestNewDecisionIsNotStarvedByOldFailures(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	e.svc.now = func() time.Time { return now }
+	e.k.failTasks = map[string]bool{"new": true}
+	for i := range maxRetriesPerRound + 5 {
+		id := fmt.Sprintf("old%d", i)
+		e.k.failTasks[id] = true
+		a := e.observe(t, id, pause(id, hitl.Tool{ID: "a", Name: "x"}))
+		if _, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(time.Second)
+	}
+	fresh := e.observe(t, "new", pause("new", hitl.Tool{ID: "a", Name: "x"}))
+	if _, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: fresh.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	// Only the new decision's task answers now.
+	delete(e.k.failTasks, "new")
+	now = now.Add(time.Minute)
+	e.svc.redeliver(ctx)
+	got, _ := e.s.GetApproval(ctx, fresh.ID)
+	if !got.Delivered {
+		t.Fatal("the newest decision must be tried in the first round")
+	}
+}
+
+func TestRetryWaitGrowsToACap(t *testing.T) {
+	if retryWait(1) != firstRetryWait || retryWait(2) != 2*firstRetryWait || retryWait(50) != maxRetryWait {
+		t.Fatal(retryWait(1), retryWait(2), retryWait(50))
 	}
 }
 

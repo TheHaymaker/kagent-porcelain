@@ -7,15 +7,21 @@
 import { Link as RouterLink } from "react-router";
 import { CheckCircle2, CircleDashed } from "lucide-react";
 import { GoalStatus } from "@/gen/workbench/v1/work_pb";
-import { assigneeLabel, checkCounts, GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalLanes } from "@/work/logic";
+import { taskHelper } from "@/conversation/goal";
+import { checkCounts, GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalLanes } from "@/work/logic";
 import { useBoard } from "@/work/useBoard";
 import { Badge } from "@/ui/Badge";
+import { StaleNotice } from "@/work/StaleNotice";
 import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
+import { askWhatHappened, fillComposer } from "@/conversation/composer";
+import { useWorkspace } from "@/layout/Workspace";
+import { TaskError } from "@/work/TaskError";
 import "./board.css";
 
 export function BoardCardView({ goalId, title }: { goalId: string; title: string }) {
-  const { board, error, loading, reconnect } = useBoard({ goalId });
+  const live = useBoard({ goalId });
+  const { board, error, loading, reconnect } = live;
   const goal = board?.goals.find((g) => g.id === goalId);
   const tasks = board?.columns.flatMap((c) => c.tasks) ?? [];
   const lanes = goalLanes(tasks, goalId);
@@ -23,6 +29,8 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
   const done = lanes.find((l) => l.key === "done")?.tasks.length ?? 0;
   const name = goal?.title || title || "This goal";
   const link = `/board?goal=${encodeURIComponent(goalId)}`;
+  // The step's own error is for engineers; a maker gets the way to ask about it.
+  const engineer = useWorkspace().mode === "engineer";
 
   return (
     <section className="a2-board" aria-label={`Board: ${name}`}>
@@ -32,7 +40,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
         </RouterLink>
         {goal && goal.status !== GoalStatus.OPEN && <Badge tone={GOAL_STATUS_TONE[goal.status]}>{GOAL_STATUS_LABEL[goal.status]}</Badge>}
         <RouterLink to={link} className="a2-link a2-board-open">
-          Open on the board
+          Open the board
         </RouterLink>
       </div>
       {steps > 0 && (
@@ -43,11 +51,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
           </span>
         </div>
       )}
-      {error && board && (
-        <p className="muted small" role="status">
-          Live updates paused: {error}
-        </p>
-      )}
+      <StaleNotice state={live} />
       {board && steps === 0 && <p className="muted small">No steps planned yet.</p>}
       {steps > 0 && (
         <div className="a2-lanes" role="list" aria-label="Lanes">
@@ -63,13 +67,20 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
                   return (
                     <li key={t.id} className="a2-step">
                       <span className="a2-step-title">{t.title}</span>
-                      <span className="muted small">{assigneeLabel(t)}</span>
+                      <span className="muted small">{taskHelper(t)}</span>
                       {checks.total > 0 && (
                         <span className={`a2-step-checks small${checks.passed === checks.total ? " all-passed" : ""}`}>
                           <CheckCircle2 size={12} aria-hidden /> {checks.passed} of {checks.total} {checks.total === 1 ? "check" : "checks"} passed
                         </span>
                       )}
-                      {lane.key === "attention" && t.lastError && <span className="a2-error small">{t.lastError}</span>}
+                      {lane.key === "attention" && (
+                        <>
+                          <TaskError error={t.lastError} showRaw={engineer} fallback="This part stopped before it finished." />
+                          <Button variant="link" size="sm" onClick={() => fillComposer(askWhatHappened(t.title))}>
+                            Ask the builder what happened
+                          </Button>
+                        </>
+                      )}
                     </li>
                   );
                 })}
@@ -80,7 +91,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
       )}
       {!board && error && (
         <p className="muted small">
-          Couldn't load the board. {error}{" "}
+          The board didn't load. {error}{" "}
           <Button variant="ghost" size="sm" onClick={reconnect}>
             Try again
           </Button>

@@ -133,7 +133,7 @@ describe("goal dependency logic", () => {
       "Report: No-shows by office. Waiting. Needs Tomorrow's gaps and bigquery-mcp (optional). Unblocks Sign-off: No-shows by office.",
     );
     expect(label("gate:approval:app:production_deploy")).toBe(
-      "Human gate: Approval: production deploy. Waiting for Dana, Blocked. Needs Tomorrow's gaps (holding it up). Unblocks nothing.",
+      "Sign-off: Approval: production deploy. Waiting for Dana, Blocked. Needs Tomorrow's gaps (holding it up). Unblocks nothing.",
     );
     expect(label("tool:bigquery-mcp")).toBe("Connector: bigquery-mcp. Needs bigquery-mcp package. Unblocks No-shows by office (optional).");
   });
@@ -141,7 +141,7 @@ describe("goal dependency logic", () => {
   it("links a step to where it opens, and only to https", () => {
     const link = (id: string) => nodeLink(g.nodes.find((n) => n.id === id)!);
     expect(link("gate:approval:app:production_deploy")).toEqual({ label: "Open the approval", to: "/approvals/apr_1" });
-    expect(link("deliverable:app")).toEqual({ label: "Open its session", to: "/c/s-app" });
+    expect(link("deliverable:app")).toEqual({ label: "Open conversation", to: "/c/s-app" });
     expect(link("package:lib1")).toEqual({ label: "Open the merge request", to: "https://gitlab.example/mr/24", external: true });
     expect(link("tool:bigquery-mcp")).toBeUndefined();
     expect(nodeLink(create(GetGoalGraphResponseSchema, { nodes: [{ kind: GoalNodeKind.PACKAGE, url: "javascript:alert(1)" }] }).nodes[0]!)).toBeUndefined();
@@ -169,15 +169,16 @@ describe("GoalDependenciesPage", () => {
     const trail = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(trail).getByRole("link", { name: "Board (Clinic)" })).toHaveAttribute("href", "/board?crew=c1");
     expect(within(trail).getByRole("link", { name: "Fill tomorrow's gaps" })).toHaveAttribute("href", "/board?goal=g1");
-    expect(within(trail).getByText("Dependencies")).toHaveAttribute("aria-current", "page");
+    expect(within(trail).getByText("What this goal needs")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("heading", { level: 1, name: "What this goal needs" })).toBeInTheDocument();
 
-    for (const title of ["1 · Sources & packages", "2 · Shared connector", "3 · Deliverables", "4 · Launch gates"]) expect(screen.getByText(title)).toBeInTheDocument();
+    for (const title of ["Data and packages", "Connectors", "What you get", "Sign-offs"]) expect(screen.getByText(title)).toBeInTheDocument();
     const graph = screen.getByRole("group", { name: "What blocks what" });
     expect(within(graph).getAllByRole("button")).toHaveLength(7);
     expect(await step(/^App: Tomorrow's gaps\. Checking\./)).toHaveAttribute("aria-pressed", "false");
     expect(await step(/^Report: No-shows by office/)).toBeInTheDocument();
     // A blocked step says so in words, not only in colour.
-    const gate = await step(/^Human gate: Approval: production deploy\. Waiting for Dana, Blocked\./);
+    const gate = await step(/^Sign-off: Approval: production deploy\. Waiting for Dana, Blocked\./);
     expect(gate).toHaveClass("dep-node-blocked");
     expect(within(gate).getByText("Waiting for Dana")).toBeInTheDocument();
 
@@ -199,8 +200,11 @@ describe("GoalDependenciesPage", () => {
     expect(screen.getByText("Keep live apps on supported, patched dependencies.")).toBeInTheDocument();
     expect(screen.getByText(/Report only: it opens no branch and no merge request\./)).toBeInTheDocument();
     expect(screen.getByText(/2 apps reported/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the run" })).toHaveAttribute("href", "/c/s-weekly");
+    expect(screen.getByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/c/s-weekly");
     expect(screen.getByRole("link", { name: "Open the bot" })).toHaveAttribute("href", "/bots/bot_dm");
+    // The maintainer works for the crew, not this goal, and says so.
+    expect(screen.getByText(/It keeps packages up to date for the whole crew, not only this goal\./)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See Clinic" })).toHaveAttribute("href", "/crews/c1");
   });
 
   it("highlights a step's upstream and downstream on hover", async () => {
@@ -221,7 +225,7 @@ describe("GoalDependenciesPage", () => {
 
   it("traces on keyboard focus, keeps the path when selected and clears it with Escape", async () => {
     renderPage(goalGraph());
-    const gate = await step(/^Human gate: Approval: production deploy/);
+    const gate = await step(/^Sign-off: Approval: production deploy/);
     // Every step is a button, so Tab reaches it.
     expect(gate.tagName).toBe("BUTTON");
     act(() => gate.focus());
@@ -238,7 +242,7 @@ describe("GoalDependenciesPage", () => {
     expect(screen.getByText(/^Tracing Approval: production deploy: .* Press Escape to clear\.$/)).toBeInTheDocument();
     expect(dimmed()).toHaveLength(4);
     const selected = screen.getByTestId("dep-selected");
-    expect(selected).toHaveTextContent("Human gate: Approval: production deploy · Waiting for Dana");
+    expect(selected).toHaveTextContent("Sign-off: Approval: production deploy · Waiting for Dana");
     expect(within(selected).getByRole("link", { name: "Open the approval" })).toHaveAttribute("href", "/approvals/apr_1");
 
     // Focusing another step traces that one; leaving it returns to the selected one.
@@ -255,12 +259,12 @@ describe("GoalDependenciesPage", () => {
     expect(screen.getByText(TRACE_HINT)).toBeInTheDocument();
   });
 
-  it("says so when the goal has no deliverables and when there is no maintainer to show", async () => {
+  it("says so when the goal has no deliverables, and shows no maintainer when there is none", async () => {
     renderPage({ goal: { id: "g1", title: "Tidy up" } });
     expect(await screen.findByText("This goal has no deliverables yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the goal's board" })).toHaveAttribute("href", "/board?goal=g1");
+    expect(screen.getByRole("link", { name: "Open the board" })).toHaveAttribute("href", "/board?goal=g1");
     expect(screen.queryByRole("group", { name: "What blocks what" })).not.toBeInTheDocument();
-    expect(screen.getByText("This goal belongs to no crew, so no crew's Dependency maintainer is shown for it.")).toBeInTheDocument();
+    expect(screen.queryByText(/Dependency maintainer/)).not.toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Board" })).toHaveAttribute("href", "/board");
   });
 
@@ -270,7 +274,7 @@ describe("GoalDependenciesPage", () => {
     expect(await screen.findByText("No data source or package is recorded for this goal.")).toBeInTheDocument();
     expect(screen.getByText("No connector is recorded for this goal.")).toBeInTheDocument();
     expect(screen.getByText("Nobody has to sign off or approve anything yet.")).toBeInTheDocument();
-    expect(screen.getByText(/this goal's crew has no Dependency maintainer, or its bots are not yours to see/)).toBeInTheDocument();
+    expect(screen.queryByText(/Dependency maintainer/)).not.toBeInTheDocument();
   });
 
   it("shows why the graph did not load", async () => {
@@ -289,6 +293,6 @@ describe("GoalDependenciesPage", () => {
   it("is linked from the goal's own board", async () => {
     useMockWorld();
     renderMockPage(<WorkPage />, "/board?goal=goal_invoice_summary", "/board");
-    expect(await screen.findByRole("link", { name: "Dependencies" })).toHaveAttribute("href", "/board/goals/goal_invoice_summary/dependencies");
+    expect(await screen.findByRole("link", { name: "What this goal needs" })).toHaveAttribute("href", "/board/goals/goal_invoice_summary/dependencies");
   });
 });

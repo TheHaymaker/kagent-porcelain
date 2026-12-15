@@ -101,7 +101,7 @@ export function DefaultBotField({
               return (
                 <option key={b.id} value={b.name} disabled={off && b.name !== kept}>
                   {b.spec?.displayName || b.name}
-                  {off ? ` (${statusWord(b)}: activate it first)` : " (active)"}
+                  {off ? ` (${statusWord(b)}: turn it on first)` : " (active)"}
                 </option>
               );
             })}
@@ -118,7 +118,7 @@ export function DefaultBotField({
         <div className="link-row">
           {inactive.map((b) => (
             <Button key={b.id} size="sm" busy={activating === b.id} onClick={() => void activate(b)}>
-              Activate {b.name}
+              Turn on {b.name}
             </Button>
           ))}
         </div>
@@ -164,15 +164,28 @@ function useParse(url: string, kind: IntegrationKind, enabled: boolean) {
   return { result, error, parsing };
 }
 
-export function AddIntegrationDialog({ open, onClose, platform, onAdded }: { open: boolean; onClose: () => void; platform: boolean; onAdded: () => void }) {
+/** `crewId` starts the dialog on that crew, as from a crew's own page. */
+export function AddIntegrationDialog({
+  open,
+  onClose,
+  platform,
+  onAdded,
+  crewId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  platform: boolean;
+  onAdded: () => void;
+  crewId?: string;
+}) {
   return (
     <Dialog open={open} onClose={onClose} title="Add integration">
-      {open && <AddIntegrationFlow onClose={onClose} platform={platform} onAdded={onAdded} />}
+      {open && <AddIntegrationFlow onClose={onClose} platform={platform} onAdded={onAdded} initialCrewId={crewId} />}
     </Dialog>
   );
 }
 
-function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => void; platform: boolean; onAdded: () => void }) {
+function AddIntegrationFlow({ onClose, platform, onAdded, initialCrewId }: { onClose: () => void; platform: boolean; onAdded: () => void; initialCrewId?: string }) {
   const [step, setStep] = useState<Step>(1);
   const [source, setSource] = useState<Source>("url");
   const [url, setUrl] = useState("");
@@ -180,7 +193,7 @@ function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => voi
   const parse = useParse(url, chosenKind, source === "url");
   const [name, setName] = useState("");
   const [nameTouched, setNameTouched] = useState(false);
-  const [crewId, setCrewId] = useState("");
+  const [crewId, setCrewId] = useState(initialCrewId ?? "");
   const [defaultBot, setDefaultBot] = useState("");
   const [credential, setCredential] = useState({ username: "", token: "" });
   const [addWebhook, setAddWebhook] = useState(true);
@@ -331,7 +344,7 @@ function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => voi
           </Field>
           {crews.error && <ErrorBanner message={crews.error} onRetry={crews.reload} />}
           {crews.data && crews.data.length === 0 && !platform ? (
-            <p className="banner banner-info">You don't maintain a crew. A crew's maintainers or a platform engineer add its integrations.</p>
+            <p className="banner banner-info">You don't maintain a crew. A crew maintainer or a platform engineer adds a crew's integrations.</p>
           ) : (
             <Field label="Crew" hint={platform ? undefined : "The crews you maintain."}>
               {(id, hintId) => (

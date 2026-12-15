@@ -29,10 +29,10 @@ describe("board naming", () => {
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).not.toBeInTheDocument();
   });
 
-  it("calls one goal's page This goal's board, under Board › goal", async () => {
+  it("heads one goal's page with the goal's own title, under Board › goal", async () => {
     applyPersona(useMockWorld(), "platform");
     renderMockPage(<WorkPage />, "/board?goal=goal_invoice_summary", "/board");
-    expect(await screen.findByRole("heading", { level: 1, name: "This goal's board" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Weekly overdue summary for invoice-reminders" })).toBeInTheDocument();
     expect(trail().getByRole("link", { name: "Board" })).toHaveAttribute("href", "/board");
     expect(trail().getByText("Weekly overdue summary for invoice-reminders")).toHaveAttribute("aria-current", "page");
   });

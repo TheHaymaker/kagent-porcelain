@@ -1,15 +1,16 @@
 /** Connector listings in the Library (P4.7): sections, scope chips, tool tests, the crew secret, who may use it. */
 import { describe, expect, it } from "vitest";
-import { create } from "@bufbuild/protobuf";
+import { create, type JsonObject } from "@bufbuild/protobuf";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/api/clients";
+import { AgentSchema } from "@/gen/kagent/api/v1/agents_pb";
 import { LibraryToolCheckOutcome, LibraryToolCheckSchema, LibraryVersionSchema, LibraryConnectorSecretSchema } from "@/gen/workbench/v1/library_pb";
 import { AppsPage } from "@/pages/AppsPage";
 import { LibraryEntryPage } from "@/pages/library/LibraryEntryPage";
 import { LibraryPage } from "@/pages/library/LibraryPage";
 import { renderMockPage, useMockWorld } from "@/test/render";
-import { listedVersion, secretLink, toolRows, toolSummary } from "./logic";
+import { agentTemplates, connectorForm, connectorManifest, listedVersion, secretLink, toolRows, toolSummary } from "./logic";
 
 const openEntry = (id: string) => renderMockPage(<LibraryEntryPage />, `/library/${id}`, "/library/:entryId");
 
@@ -23,7 +24,7 @@ describe("the Library's sections and scope chips", () => {
     expect(screen.getByRole("link", { name: "jira-mcp" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "invoice-triage" })).toBeNull();
     // A connector's badge says who may use it.
-    expect(screen.getByText("Data Platform's bots and people")).toBeInTheDocument();
+    expect(screen.getAllByText("Data Platform")[0]).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Everyone" }));
     expect(screen.getByRole("button", { name: "Everyone" })).toHaveAttribute("aria-pressed", "true");
@@ -34,8 +35,21 @@ describe("the Library's sections and scope chips", () => {
     expect(await screen.findByRole("link", { name: "crm-lookup" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("link", { name: "jira-mcp" })).toBeNull());
 
-    await user.click(screen.getByRole("button", { name: "Mine" }));
+    await user.click(screen.getByRole("button", { name: "Just me" }));
     expect(await screen.findByText("Nothing here yet")).toBeInTheDocument();
+  });
+});
+
+describe("the Library's Bots section", () => {
+  it("lists published bots, and points people from Agents to Bots", async () => {
+    useMockWorld();
+    const user = userEvent.setup();
+    renderMockPage(<LibraryPage />, "/library", "/library");
+    await user.click(await screen.findByRole("tab", { name: "Agents" }));
+    expect(screen.getByText(/Agents are the programs bots run on/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Bots" }));
+    expect(screen.getByRole("tab", { name: "Bots" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("link", { name: "docs-writer" })).toBeInTheDocument();
   });
 });
 
@@ -90,14 +104,14 @@ describe("a connector's listing", () => {
     openEntry("lib_crm_lookup");
     const who = await screen.findByRole("group", { name: "Who may use crm-lookup" });
     const save = screen.getByRole("button", { name: "Save who may use it" });
-    expect(within(who).getByRole("radio", { name: /Data Platform's bots and people/ })).toBeChecked();
-    expect(within(who).getByRole("radio", { name: /Everyone, after platform review/ })).toBeInTheDocument();
+    expect(within(who).getByRole("radio", { name: /^Data Platform/ })).toBeChecked();
+    expect(within(who).getByRole("radio", { name: /^Everyone/ })).toBeInTheDocument();
     expect(save).toBeDisabled();
 
-    await user.click(within(who).getByRole("radio", { name: /Only my chats/ }));
+    await user.click(within(who).getByRole("radio", { name: /^Just me/ }));
     await user.click(save);
-    expect(await screen.findByText(/crm-lookup is now for: Only my chats/)).toBeInTheDocument();
-    await waitFor(() => expect(within(screen.getByRole("group", { name: "Who may use crm-lookup" })).getByRole("radio", { name: /Only my chats/ })).toBeChecked());
+    expect(await screen.findByText(/crm-lookup is now for: Just me/)).toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByRole("group", { name: "Who may use crm-lookup" })).getByRole("radio", { name: /^Just me/ })).toBeChecked());
     // A personal connector has no crew store: each crew stores its own when it installs.
     const secret = screen.getByRole("article", { name: "Secret crm-lookup-upstream" });
     expect(within(secret).queryByRole("link")).toBeNull();
@@ -108,7 +122,7 @@ describe("a connector's listing", () => {
     openEntry("lib_jira_mcp");
     const who = await screen.findByRole("group", { name: "Who may use jira-mcp" });
     expect(within(who).getAllByRole("radio")).toHaveLength(1);
-    expect(within(who).getByRole("radio", { name: /Everyone, after platform review/ })).toBeDisabled();
+    expect(within(who).getByRole("radio", { name: /^Everyone/ })).toBeDisabled();
     expect(screen.getByText(/a review is for one audience/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save who may use it" })).toBeNull();
     expect(screen.getByText(/None of the \d+ tools have been tested yet/)).toBeInTheDocument();
@@ -149,6 +163,28 @@ describe("connector logic", () => {
   it("links a crew's secret to its store and nothing else", () => {
     expect(secretLink(create(LibraryConnectorSecretSchema, { name: "x", crewId: "c 1" }), "my conn")).toBe("/crews/c%201/secrets?name=x&for=my%20conn");
     expect(secretLink(create(LibraryConnectorSecretSchema, { name: "x" }), "c")).toBeUndefined();
+  });
+
+  it("reads a connector's form from its manifest and writes it back, keeping the rest", () => {
+    const base: JsonObject = {
+      description: "CRM",
+      url: "https://crm.example.com/mcp",
+      protocol: "SSE",
+      tools: [{ name: "find", policyClass: "ordinary" }, { name: "drop", description: "Deletes", policyClass: "data_deletion" }],
+    };
+    const form = connectorForm(base);
+    expect(form.tools.map((t) => [t.name, t.policyClass])).toEqual([
+      ["find", "ordinary"],
+      ["drop", "data_deletion"],
+    ]);
+    const tools = [...form.tools, { name: " ", description: "", policyClass: "ordinary" }];
+    expect(connectorManifest(base, { ...form, url: " https://crm.example.com/v2 ", tools })).toEqual({ ...base, url: "https://crm.example.com/v2" });
+    expect(connectorForm({}).tools).toEqual([{ name: "", description: "", policyClass: "ordinary" }]);
+  });
+
+  it("offers each of the crew's agent templates once", () => {
+    const agent = (template: string) => create(AgentSchema, { resource: { value: { spec: { template: { ref: { name: template } } } } } });
+    expect(agentTemplates([agent("triage"), agent("engineer"), agent("triage"), create(AgentSchema, {})])).toEqual(["engineer", "triage"]);
   });
 
   it("lists the published version, else the newest that isn't retired", () => {
