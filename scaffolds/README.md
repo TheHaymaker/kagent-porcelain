@@ -3,8 +3,8 @@
 Three complete, minimal app templates the Workbench builder starts every app
 from, and one for connectors (MCP servers). Each is runnable and tested as-is, and each carries the same platform
 contract so every app built from it is deployable, observable and reviewable
-the same way. The builder image bakes this directory in at
-`/opt/workbench/scaffolds` (see `../agents/image/Dockerfile`).
+the same way. `deploy/gcp/up.sh gitlab-setup` publishes them as templates in
+GitLab, and the builder creates each app's project from one of them.
 
 ## Which one
 

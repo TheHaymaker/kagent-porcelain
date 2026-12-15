@@ -6,7 +6,8 @@
 #   docker buildx build -f agents/image/skills.Dockerfile \
 #     -t europe-docker.pkg.dev/workbench-platform/workbench/builder-skills:$(git rev-parse --short HEAD) --push agents/skills
 #
-# then pin the digest in agents/agenttemplates.yaml.
+# No agent binds it today (agents/README.md, "Skills"): pin its digest in
+# the AgentTemplate that does, once one can.
 FROM scratch
 COPY plugin.json /plugin.json
 COPY skills/ /skills/

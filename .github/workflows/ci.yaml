@@ -253,7 +253,7 @@ jobs:
           PY
       - name: Kustomizations render
         run: |
-          for k in agents agents/model-gateway agents/bots tools/deploy deploy/gateway; do
+          for k in agents/model-gateway agents/bots tools/deploy deploy/gateway; do
             echo "== $k"; kubectl kustomize "$k" > /dev/null
           done
       - name: Deploy scripts parse

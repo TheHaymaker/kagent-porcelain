@@ -319,8 +319,9 @@ account IAP access on each preview (`CLOUDRUN_VERIFIER_SERVICE_ACCOUNT`).
 | `browser_close_session` | close the browser and its profile | no | no | yes | no | no |
 
 `browser-mcp -run steps.json -out DIR` runs the same actions from a script
-and writes `results.json` and the screenshots, for the Verifier's
-SandboxTemplate (`agents/sandboxtemplate.yaml`).
+and writes `results.json` and the screenshots, for scripted checks. The
+SandboxTemplate that ran it for the Claude-harness Verifier was retired with
+that pack on 15 Dec 2026 (`agents/README.md`).
 
 | Flag | Env | Default | |
 | --- | --- | --- | --- |
