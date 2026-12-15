@@ -12,8 +12,8 @@ import { resetMockWorld, type World } from "@/mock/world";
 
 export type RpcFate = "hang" | "fail" | "empty";
 
-/** The message a failed call carries, as friendlyError shows it. */
-export const DOWN = "We couldn't reach Workbench. Check your connection and try again.";
+/** The message a failed call carries (Unavailable from the server), as friendlyError shows it. */
+export const DOWN = "Something went wrong on our side. Try again in a moment.";
 
 export function useMockWorldWhere(fates: Record<string, RpcFate>): World {
   setConfig(normaliseConfig({ mock: true }));

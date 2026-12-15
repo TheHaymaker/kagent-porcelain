@@ -1,18 +1,20 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router";
-import { LogOut, Menu, Moon, Plus, Sun, X } from "lucide-react";
+import { Link, NavLink, useLocation } from "react-router";
+import { HelpCircle, LogOut, Menu, Moon, Plus, Sun, X } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { InboxView } from "@/gen/workbench/v1/approvals_pb";
 import { personName } from "@/lib/format";
+import { setHowItWorks } from "@/lib/howItWorks";
 import { readTheme, setTheme, type Theme } from "@/lib/theme";
 import { IconButton } from "@/ui/Button";
 import { CommandBar } from "./CommandBar";
 import { NotificationsBell } from "./NotificationsBell";
-import { useWorkspace, WorkspaceProvider, type Mode } from "./Workspace";
+import { MODE_HINT, useWorkspace, WorkspaceProvider, type Mode } from "./Workspace";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { Tooltip } from "@/ui/Tooltip";
 
 /**
  * Who sees an entry: everyone, or crew members, platform engineers and
@@ -86,26 +88,35 @@ function WorkspaceControls() {
   return (
     <div className="rail-workspace">
       {crews.length > 0 && (
-        <>
-          <label className="sr-only" htmlFor="crew-switcher">
-            Crew you're working in
+        <div className="rail-crew-field">
+          <label className="rail-label" htmlFor="crew-switcher">
+            Crew
           </label>
-          <select id="crew-switcher" className="input select rail-crew" value={crewId} onChange={(e) => setCrew(e.target.value)}>
-            {crews.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </>
+          {/* Tooltips here open above their control: the rail scrolls, and what is below gets clicked next. */}
+          <Tooltip block text="The team whose bots, budget and approvers you're using.">
+            {(hint) => (
+              <select id="crew-switcher" className="input select rail-crew" aria-label="Crew you're working in" value={crewId} aria-describedby={hint} onChange={(e) => setCrew(e.target.value)}>
+                {crews.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Tooltip>
+        </div>
       )}
-      <div className="mode-toggle" role="group" aria-label="Mode">
-        {(["maker", "engineer"] as Mode[]).map((m) => (
-          <button key={m} type="button" className="mode-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
-            {m === "maker" ? "Maker" : "Engineer"}
-          </button>
-        ))}
-      </div>
+      <Tooltip block text={MODE_HINT}>
+        {(hint) => (
+          <div className="mode-toggle" role="group" aria-label="Mode">
+            {(["maker", "engineer"] as Mode[]).map((m) => (
+              <button key={m} type="button" className="mode-btn" aria-pressed={mode === m} aria-describedby={hint} onClick={() => setMode(m)}>
+                {m === "maker" ? "Maker" : "Engineer"}
+              </button>
+            ))}
+          </div>
+        )}
+      </Tooltip>
     </div>
   );
 }
@@ -243,6 +254,22 @@ function Shell({ children }: { children: ReactNode }) {
     </nav>
   );
 
+  // Opens the four steps on New goal again, even after the person hid them there.
+  const help = (
+    <Link
+      to="/"
+      state={{ howItWorks: true }}
+      className="rail-help"
+      onClick={() => {
+        setHowItWorks("shown");
+        setMenuOpen(false);
+      }}
+    >
+      <HelpCircle size={16} aria-hidden />
+      How Workbench works
+    </Link>
+  );
+
   const account = (
     <div className="rail-account">
       <div className="me" title={me?.person?.email}>
@@ -285,6 +312,7 @@ function Shell({ children }: { children: ReactNode }) {
           <CommandBar pages={pages} />
           {nav}
           <div className="rail-foot">
+            {help}
             <NotificationsBell />
             {account}
           </div>
@@ -303,7 +331,10 @@ function Shell({ children }: { children: ReactNode }) {
             </div>
             <WorkspaceControls />
             {nav}
-            <div className="rail-foot">{account}</div>
+            <div className="rail-foot">
+              {help}
+              {account}
+            </div>
           </div>
         </div>
       )}

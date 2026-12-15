@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api } from "@/api/clients";
-import { friendlyError } from "@/api/errors";
+import { friendlyError, isBuilderNotSetUp } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
@@ -50,6 +50,9 @@ export function NewGoalDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [tried, setTried] = useState(false);
+  // Learnt from the server's answer, and kept while the page is open, so the
+  // next opening doesn't offer a plan that can't be made.
+  const [builderOff, setBuilderOff] = useState(false);
 
   const fromTitle = from?.title ?? "";
   const fromDescription = from?.description ?? "";
@@ -60,11 +63,13 @@ export function NewGoalDialog({
     setTitle(fromTitle);
     setDescription(fromDescription);
     setGoalFor(prefill);
-    setPlan("builder");
+    setPlan(builderOff ? "empty" : "builder");
     setBot("");
     setAutoStart(false);
     setError(undefined);
     setTried(false);
+    // builderOff only picks the first choice of the next opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, prefill, fromTitle, fromDescription]);
 
   const crewId = choices.find((c) => c.value === goalFor)?.crewId ?? "";
@@ -73,8 +78,8 @@ export function NewGoalDialog({
   const noBots = !crewId ? "Choose one of your crews first" : !bots.loading && bots.data && crewBots.length === 0 ? "This crew has no active bots" : undefined;
   // A bot task only makes sense while its crew and bot can still be chosen.
   useEffect(() => {
-    if (plan === "bot" && noBots) setPlan("builder");
-  }, [plan, noBots]);
+    if (plan === "bot" && noBots) setPlan(builderOff ? "empty" : "builder");
+  }, [plan, noBots, builderOff]);
   useEffect(() => {
     if (!crewBots.some((b) => b.name === bot)) setBot(crewBots[0]?.name ?? "");
   }, [crewBots, bot]);
@@ -82,8 +87,10 @@ export function NewGoalDialog({
   const tiles: Tile<GoalPlan>[] = [
     { id: "builder", title: "Plan it with the builder", description: "A planner agrees a plan with you. Then a builder, tester, reviewer and Verifier each take a task." },
     { id: "bot", title: "One task for a bot", description: "One of the crew's active bots takes the goal as a single task, and you sign it off.", disabledReason: noBots },
-    { id: "empty", title: "Start empty", description: "Only the goal, with no tasks yet. Tasks are added to it later, from chat or by a bot." },
+    { id: "empty", title: "Start empty", description: "Only the goal, with no tasks yet. Its board then lets you add tasks or plan them in chat." },
   ];
+  // Once the server has said the builder isn't set up, its tile says so and can't be chosen.
+  const offered = tiles.map((t) => (t.id === "builder" && builderOff ? { ...t, disabledReason: "Not set up in this Workbench yet" } : t));
 
   const draft = { title, description, goalFor, crewId, plan, bot, autoStart, sourceWorkItemId: from?.workItemId };
   const problem = goalProblem(draft);
@@ -98,7 +105,11 @@ export function NewGoalDialog({
       const { goal } = await api.work.createGoal(goalRequest(draft));
       if (goal) onCreated(goal);
     } catch (err) {
-      setError(friendlyError(err));
+      if (isBuilderNotSetUp(err)) {
+        setBuilderOff(true);
+        if (plan === "builder") setPlan("empty");
+        setError("Planning with the builder isn't set up in this Workbench yet. Choose another way to start, or ask a platform engineer to set it up.");
+      } else setError(friendlyError(err));
     } finally {
       setBusy(false);
     }
@@ -138,7 +149,7 @@ export function NewGoalDialog({
             </Select>
           )}
         </Field>
-        <RadioTiles label="How it starts" tiles={tiles} value={plan} onChange={setPlan} />
+        <RadioTiles label="How it starts" tiles={offered} value={plan} onChange={setPlan} />
         {plan === "bot" && (
           <Field label="Bot">
             {(id) => (

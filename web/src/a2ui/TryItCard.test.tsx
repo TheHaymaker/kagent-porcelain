@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { setApiTransport } from "@/api/transport";
+import { clearComposerHint, useComposerHint } from "@/conversation/composerHint";
 import { AppService, AppStatus, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { TaskStatus, VerificationKind, WorkService, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
 import { renderWithRouter, useServices } from "@/test/render";
@@ -10,7 +11,15 @@ import { A2uiSurface, type ActionEvent } from "./Renderer";
 import { SurfaceStore } from "./store";
 import { tryChecks } from "./TryItCard";
 
-afterEach(() => setApiTransport(undefined));
+afterEach(() => {
+  setApiTransport(undefined);
+  act(() => clearComposerHint());
+});
+
+/** What the message box would show as its placeholder. */
+function ComposerHint() {
+  return <p data-testid="composer-hint">{useComposerHint()}</p>;
+}
 
 const task = (init: object) => create(WorkTaskSchema, { goalId: "g_1", status: TaskStatus.DONE, ...init });
 const check = (passed: boolean) => ({ kind: VerificationKind.VERIFIER, passed, summary: "" });
@@ -84,14 +93,21 @@ describe("TryItCard", () => {
     expect(await screen.findByText("1 of 2 checks passed so far")).toBeInTheDocument();
   });
 
-  it("sends ask_for_change to the conversation", async () => {
+  it("sends ask_for_change to the conversation and takes the person to the message box", async () => {
     useTryServices({ url: "https://preview.example.com/" });
     const sendAction = vi.fn(async () => {});
-    card({ appId: "app_1", taskId: "t1", steps: ["Add an issue"] }, sendAction);
+    const { container } = card({ appId: "app_1", taskId: "t1", steps: ["Add an issue"] }, sendAction);
+    const box = document.createElement("textarea");
+    box.id = "composer-input";
+    container.appendChild(box);
+    render(<ComposerHint />);
     fireEvent.click(screen.getByRole("button", { name: "Ask for a change" }));
     await waitFor(() => expect(sendAction).toHaveBeenCalledTimes(1));
     expect(sendAction).toHaveBeenCalledWith({ surfaceId: "s", name: "ask_for_change", sourceComponentId: "root", context: { appId: "app_1", taskId: "t1" } });
-    expect(await screen.findByRole("button", { name: /Asked for a change/ })).toBeDisabled();
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(screen.getByTestId("composer-hint")).toHaveTextContent("What should change?");
+    expect(screen.getByRole("button", { name: "Ask for a change" })).toBeEnabled();
+    expect(screen.queryByText(/Asked for a change/)).toBeNull();
   });
 
   it("shows why Ask for a change failed", async () => {

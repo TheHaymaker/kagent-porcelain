@@ -57,6 +57,11 @@ var (
 // boardPoll is how often WatchBoard looks for changes.
 var boardPoll = 2 * time.Second
 
+// boardKeepalive is the longest WatchBoard stays silent. A proxy or load
+// balancer cuts a stream that sends nothing for a while, and a goal whose
+// board never changes would otherwise send nothing after its first board.
+var boardKeepalive = 25 * time.Second
+
 // workStatus maps the conductor's errors, then the store's.
 func workStatus(err error) error {
 	switch {
@@ -329,6 +334,8 @@ func (s *Server) GetBoard(ctx context.Context, req *wb.GetBoardRequest) (*wb.Get
 
 // WatchBoard implements WorkService: the board now, then again whenever its
 // version moves. Polling the version is one indexed query per interval.
+// When nothing has been sent for boardKeepalive, it sends a response with no
+// board, which keeps the stream open; clients keep the board they have.
 func (s *Server) WatchBoard(req *wb.WatchBoardRequest, stream grpc.ServerStreamingServer[wb.WatchBoardResponse]) error {
 	ctx := stream.Context()
 	c, err := s.caller(ctx)
@@ -343,7 +350,7 @@ func (s *Server) WatchBoard(req *wb.WatchBoardRequest, stream grpc.ServerStreami
 	if err != nil {
 		return err
 	}
-	var sent time.Time
+	var sent, last time.Time
 	first := true
 	tick := time.NewTicker(boardPoll)
 	defer tick.Stop()
@@ -360,7 +367,12 @@ func (s *Server) WatchBoard(req *wb.WatchBoardRequest, stream grpc.ServerStreami
 			if err := stream.Send(&wb.WatchBoardResponse{Board: s.boardOut(ctx, b)}); err != nil {
 				return err
 			}
-			sent, first = v, false
+			sent, first, last = v, false, time.Now()
+		} else if time.Since(last) >= boardKeepalive {
+			if err := stream.Send(&wb.WatchBoardResponse{}); err != nil {
+				return err
+			}
+			last = time.Now()
 		}
 		select {
 		case <-ctx.Done():
@@ -368,6 +380,26 @@ func (s *Server) WatchBoard(req *wb.WatchBoardRequest, stream grpc.ServerStreami
 		case <-tick.C:
 		}
 	}
+}
+
+// AddTasks implements WorkService: tasks added to a goal from its board.
+func (s *Server) AddTasks(ctx context.Context, req *wb.AddTasksRequest) (*wb.AddTasksResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	w, err := s.work()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.visibleGoal(ctx, c, req.GetGoalId()); err != nil {
+		return nil, err
+	}
+	tasks, err := w.AddTasks(ctx, s.workActor(c), req.GetGoalId(), specsFromProto(req.GetTasks()))
+	if err != nil {
+		return nil, workStatus(err)
+	}
+	return &wb.AddTasksResponse{Tasks: tasksOut(tasks)}, nil
 }
 
 // StartTask implements WorkService.

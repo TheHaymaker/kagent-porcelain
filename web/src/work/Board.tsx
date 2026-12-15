@@ -4,7 +4,7 @@
  * check passes, so each card shows who is doing it, which check finishes it
  * and what that check found, with its evidence.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Bot as BotIcon, CheckCircle2, Circle, Cpu, ExternalLink, Image, Link2, MessageSquare, Play, RotateCcw, ShieldCheck, Square, XCircle } from "lucide-react";
 import type { JsonObject } from "@bufbuild/protobuf";
@@ -37,10 +37,16 @@ import {
 } from "./logic";
 import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
+import { StaleNotice } from "./StaleNotice";
 import { useConfirm } from "@/ui/useConfirm";
+import { InfoHint } from "@/ui/Tooltip";
+import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT } from "./logic";
+import { GoalPlanner } from "./GoalPlanner";
+import { mayAddTasks } from "./goalPlanner";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
-  const { board, error, loading, applyTask, reconnect } = useBoard(scope);
+  const live = useBoard(scope);
+  const { board, error, loading, applyTask, reconnect } = live;
   const { me } = useAuth();
   const actor: TaskActor = { personId: me?.person?.id ?? "", platform: abilities(me).platform };
   const hasBots = !!board?.columns.some((c) => c.tasks.some((t) => t.assigneeKind === AssigneeKind.BOT));
@@ -57,7 +63,20 @@ export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardS
       </EmptyState>
     );
   }
-  return <BoardView board={board} actor={actor} botIds={botIds} compact={compact} onTask={applyTask} stale={error} />;
+  // On one goal's own board, the people who may plan it can add to it here.
+  const goal = scope.goalId && !compact ? board.goals.find((g) => g.id === scope.goalId) : undefined;
+  const planner = goal && mayAddTasks(goal, actor) ? goal : undefined;
+  return (
+    <BoardView
+      board={board}
+      actor={actor}
+      botIds={botIds}
+      compact={compact}
+      onTask={applyTask}
+      live={live}
+      planner={planner ? (hasTasks) => <GoalPlanner goal={planner} hasTasks={hasTasks} onTask={applyTask} /> : undefined}
+    />
+  );
 }
 
 /**
@@ -76,7 +95,7 @@ export function AppBoardCard({ appId, appName, state }: { appId: string; appName
           Full board
         </Link>
       </div>
-      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} stale={state.error} />
+      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} live={state} />
     </section>
   );
 }
@@ -87,15 +106,18 @@ export function BoardView({
   botIds = new Map(),
   compact = false,
   onTask,
-  stale,
+  live,
+  planner,
 }: {
   board: Board;
   actor: TaskActor;
   botIds?: Map<string, string>;
   compact?: boolean;
   onTask: (task: WorkTask) => void;
-  /** Why live updates stopped, while the last board is still shown. */
-  stale?: string;
+  /** The watch behind the board, to say when it stopped updating. */
+  live?: BoardState;
+  /** Ways to add tasks, shown above the columns; told whether there are any yet. */
+  planner?: (hasTasks: boolean) => ReactNode;
 }) {
   const goals = useMemo(() => new Map(board.goals.map((g) => [g.id, g])), [board.goals]);
   const titles = useMemo(() => new Map(board.columns.flatMap((c) => c.tasks.map((t) => [t.id, t.title] as const))), [board.columns]);
@@ -107,17 +129,18 @@ export function BoardView({
   const done = all.filter((t) => t.status === TaskStatus.DONE).length;
   return (
     <div className={`board ${compact ? "board-compact" : ""}`}>
-      {stale && <p className="small muted" role="status">Live updates paused: {stale}</p>}
+      {live && <StaleNotice state={live} />}
       <ul className="goal-list" aria-label="Goals on this board">
         {board.goals.map((g) => (
           <GoalRow key={g.id} goal={g} />
         ))}
       </ul>
       <p className="small muted" aria-live="polite">
-        {done} of {total} tasks done
-        {board.version && ` · updated ${relativeTime(board.version)}`}
+        {total === 0 ? "No tasks yet" : `${done} of ${total} tasks done`}
+        {total > 0 && board.version && ` · last change ${relativeTime(board.version)}`}
       </p>
-      {compact ? (
+      {planner?.(total > 0)}
+      {planner && total === 0 ? null : compact ? (
         <ul className="task-rows" aria-label="Tasks">
           {ATTENTION.flatMap((status) => board.columns.find((c) => c.status === status)?.tasks ?? []).map((t) => (
             <TaskRow key={t.id} task={t} goal={goals.get(t.goalId)} actor={actor} botId={botIds.get(t.assignee)} onTask={onTask} />
@@ -171,17 +194,27 @@ function BoardColumns({
   botIds: Map<string, string>;
   onTask: (task: WorkTask) => void;
 }) {
-  const columns = COLUMNS.map((status) => ({ status, tasks: tasks.filter((t) => t.status === status) }));
+  // Failed and Cancelled only show once something is in them.
+  const columns = boardColumns(tasks);
   return (
     <div className="board-columns" role="list" aria-label="Tasks by status">
       {columns.map((col) => (
-        <section key={col.status} className="board-column" role="listitem" aria-labelledby={`col-${id}-${col.status}`}>
+        <section
+          key={col.status}
+          className="board-column"
+          role="listitem"
+          aria-labelledby={`col-${id}-${col.status}`}
+          aria-describedby={`col-${id}-${col.status}-hint`}
+        >
           <h3 id={`col-${id}-${col.status}`} className="board-column-head">
             <span>{TASK_STATUS_LABEL[col.status]}</span>
             <span className="board-count">{col.tasks.length}</span>
           </h3>
+          <p id={`col-${id}-${col.status}-hint`} className="board-column-hint small muted">
+            {COLUMN_HINT[col.status]}
+          </p>
           {col.tasks.length === 0 ? (
-            <p className="board-empty small muted">Nothing here</p>
+            <p className="board-empty small muted">None</p>
           ) : (
             <ul className="board-tasks">
               {col.tasks.map((t) => (
@@ -308,6 +341,7 @@ function Assignee({ task, botId }: { task: WorkTask; botId?: string }) {
       <span className="sr-only">{bot ? "Bot:" : "Agent:"}</span>
       {bot && botId ? <Link to={`/bots/${botId}`}>{assigneeLabel(task)}</Link> : <span>{assigneeLabel(task)}</span>}
       <span className="muted">{bot ? "bot" : task.assignee ? "agent" : ""}</span>
+      {(bot || task.assignee) && <InfoHint align="start" label="What agents and bots are" text={AGENT_OR_BOT_HINT} />}
     </>
   );
 }

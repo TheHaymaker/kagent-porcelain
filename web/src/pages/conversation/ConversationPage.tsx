@@ -11,6 +11,7 @@ import type { ChatMessage, ChatPart } from "@/api/chat/types";
 import { friendlyError } from "@/api/errors";
 import { activeTurn, completedTurnEnds, type Entry, type ToolActivity } from "@/conversation/state";
 import { useConversation } from "@/conversation/useConversation";
+import { onFillComposer } from "@/conversation/composer";
 import { Markdown } from "@/a2ui/markdown";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { CATEGORY_LABEL, humanToolName, plainStep, toolCategory } from "@/lib/tools";
@@ -21,6 +22,7 @@ import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { ActivityPanel, StatusIcon } from "./ActivityPanel";
 import { collapseRuns, newestRuns, targetOf } from "@/conversation/toolRuns";
+import { clearComposerHint, useComposerHint } from "@/conversation/composerHint";
 import { peekFirstMessage, takeFirstMessage } from "./firstMessage";
 import { QuestionCard } from "./QuestionCard";
 import { agentLabel, lastUserText, ReplyFailed, ReplyStopped, ReplyWorking, useReplyAnnouncement, type AgentLabel, type ReplyOutcome } from "./Reply";
@@ -88,6 +90,15 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const { me } = useAuth();
   const [forking, setForking] = useState<string>();
   const [draft, setDraft] = useState("");
+  // A card's "Ask the builder what happened" puts its question here, for the person to send.
+  useEffect(
+    () =>
+      onFillComposer((text) => {
+        setDraft(text);
+        document.getElementById("composer-input")?.focus();
+      }),
+    [],
+  );
   // The person pressed Stop on the reply now ending.
   const [stopped, setStopped] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -170,6 +181,8 @@ function Conversation({ sessionId }: { sessionId: string }) {
       ? Object.values(convo.approvals).find((a) => a.taskId === awaiting.taskId && a.state === ApprovalState.PENDING)
       : undefined;
 
+  // Who the conversation is with.
+  const who = useMemo(() => agentLabel(convo.agent), [convo.agent]);
   const busy = convo.streaming || turn?.state === "working" || turn?.state === "submitted";
   const blockedReason =
     awaiting?.kind === "ask_user"
@@ -181,12 +194,11 @@ function Conversation({ sessionId }: { sessionId: string }) {
             : `Waiting on ${waitingOn(pendingApproval)} to approve the step above.`
           : "Waiting for an approval."
         : awaiting?.kind === "unknown"
-          ? "The agent is waiting for something this app can't show. You can stop the turn and try again."
+          ? `The ${who.concierge ? "Concierge" : "builder"} needs something this page can't show. Stop it and ask again.`
           : undefined;
 
-  // Who the conversation is with, and how its latest reply ended: said
-  // once to screen readers when the agent stops (P2.14), never per token.
-  const who = useMemo(() => agentLabel(convo.agent), [convo.agent]);
+  // How its latest reply ended: said once to screen readers when the agent
+  // stops (P2.14), never per token.
   const lastTurn = state.turns[state.turnOrder.at(-1) ?? ""];
   const failed = !busy && !awaiting && (convo.replyFailed || lastTurn === "failed");
   // Stopped here, in another tab or by the server: said either way, with the request offered again.
@@ -204,10 +216,14 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const retryText = failed || canceled ? lastUserText(state) : undefined;
   const workingOn = tools.filter((t) => t.status === "running").at(-1);
 
+  // What a card's button asked the person to say here (Adjust, Ask for a change), until they send or leave.
+  const composerHint = useComposerHint();
+  useEffect(() => clearComposerHint, []);
   const submit = () => {
     if (!draft.trim() || busy || blockedReason) return;
     const text = draft;
     setDraft("");
+    clearComposerHint();
     setStopped(false);
     atBottom.current = true;
     void convo.send(text);
@@ -348,8 +364,15 @@ function Conversation({ sessionId }: { sessionId: string }) {
                   {index === handoffGroup && handedTo}
                   {end && !busy && (
                     <div className="turn-end">
-                      <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} busy={forking === end} onClick={() => void tryAgain(end)}>
-                        Try again from here
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<RotateCcw size={14} />}
+                        busy={forking === end}
+                        title="Opens a new conversation that continues from this point. This one stays as it is."
+                        onClick={() => void tryAgain(end)}
+                      >
+                        Start over from here
                       </Button>
                     </div>
                   )}
@@ -370,10 +393,24 @@ function Conversation({ sessionId }: { sessionId: string }) {
             )}
             {failed && <ReplyFailed who={who} detail={convo.replyFailed ? convo.error : undefined} onRetry={retryText ? retry : undefined} />}
             {canceled && <ReplyStopped who={who} byYou={stopped} onRetry={retryText ? retry : undefined} />}
+            {/* The one place that says so, with the way out beside it; the composer stays quiet. */}
             {awaiting?.kind === "unknown" && (
               <div className="banner banner-info" role="status">
                 <Clock size={18} aria-hidden />
-                <span>{state.awaitingText || "The agent is waiting for input this app can't show."}</span>
+                <span>
+                  {blockedReason}
+                  {!maker && state.awaitingText && <span className="muted small"> It said: {state.awaitingText}</span>}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setStopped(true);
+                    void convo.stop();
+                  }}
+                >
+                  Stop
+                </Button>
               </div>
             )}
           </div>
@@ -388,7 +425,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
               <ErrorBanner message={convo.error} onRetry={() => void convo.retryError()} />
             </div>
           )}
-          {blockedReason && (
+          {blockedReason && awaiting?.kind !== "unknown" && (
             <p className="composer-note" role="status">
               <Clock size={14} aria-hidden /> {blockedReason}
             </p>
@@ -410,9 +447,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
               placeholder={
                 blockedReason
                   ? `Type now, send when the ${who.concierge ? "Concierge" : "builder"} is ready`
-                  : who.concierge
-                    ? "Ask to adjust the goal or answer in your own words…"
-                    : "Ask for a change, or tell the builder more…"
+                  : (composerHint ?? (who.concierge ? "Ask to adjust the goal or answer in your own words…" : "Ask for a change, or tell the builder more…"))
               }
               value={draft}
               onChange={(e) => setDraft(e.target.value)}

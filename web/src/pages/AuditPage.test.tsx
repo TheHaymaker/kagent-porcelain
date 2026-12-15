@@ -47,7 +47,7 @@ describe("the Activity screen", () => {
     expect(screen.getByText(/called list_work_items/)).toBeInTheDocument();
 
     await user.click(within(pills).getByRole("button", { name: "Mobile" }));
-    expect(await screen.findByText(/Nothing came from Mobile/)).toBeInTheDocument();
+    expect(await screen.findByText(/Filtered by .*Mobile\./)).toBeInTheDocument();
 
     await user.click(within(pills).getByRole("button", { name: "All" }));
     await waitFor(() => expect(rows().length).toBe(all.length));

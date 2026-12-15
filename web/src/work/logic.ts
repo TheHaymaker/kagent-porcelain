@@ -48,6 +48,30 @@ export const TASK_STATUS_LABEL: Record<TaskStatus, string> = {
   [TaskStatus.CANCELLED]: "Cancelled",
 };
 
+/** One line under each board column's heading, saying what a task there is waiting on. */
+export const COLUMN_HINT: Record<TaskStatus, string> = {
+  [TaskStatus.UNSPECIFIED]: "",
+  [TaskStatus.PENDING]: "Waits for an earlier task",
+  [TaskStatus.READY]: "Can start. Press Start.",
+  [TaskStatus.RUNNING]: "An agent or bot is on it",
+  [TaskStatus.AWAITING_VERIFICATION]: "Finished, now being checked",
+  [TaskStatus.DONE]: "Passed its check",
+  [TaskStatus.FAILED]: "Didn't pass. Retry or cancel it.",
+  [TaskStatus.CANCELLED]: "Stopped by someone",
+};
+
+/** Said beside who is doing a task, since a card names an agent or a bot. */
+export const AGENT_OR_BOT_HINT =
+  "Agents are Workbench's own helpers: planner, builder, tester, reviewer and Verifier. Bots belong to your crew and do one job each.";
+
+/** Columns left off the board while nothing is in them. */
+export const HIDDEN_WHEN_EMPTY: ReadonlySet<TaskStatus> = new Set([TaskStatus.FAILED, TaskStatus.CANCELLED]);
+
+/** The columns a set of tasks shows, each with its tasks: every column but Failed and Cancelled while they are empty. */
+export function boardColumns<T extends { status: TaskStatus }>(tasks: readonly T[]): { status: TaskStatus; tasks: T[] }[] {
+  return COLUMNS.map((status) => ({ status, tasks: tasks.filter((t) => t.status === status) })).filter((c) => c.tasks.length > 0 || !HIDDEN_WHEN_EMPTY.has(c.status));
+}
+
 export const TASK_STATUS_TONE: Record<TaskStatus, Tone> = {
   [TaskStatus.UNSPECIFIED]: "neutral",
   [TaskStatus.PENDING]: "neutral",

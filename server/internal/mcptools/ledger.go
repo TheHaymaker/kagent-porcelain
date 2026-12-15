@@ -32,7 +32,8 @@ func (t *Tools) registerWork(s *mcp.Server) {
 			"and is done only when an independent check passes (checks = build_run_checks, reviewer, verifier, or none = the requester signs it off). " +
 			"This is how a person's request becomes a goal: without goalId, it creates a goal for the requester, " +
 			"for one of their apps (appId takes the app's name or ID) or for a crew they belong to (crewId takes the crew's ID, slug or name; " +
-			"the crew's bots take the tasks). With goalId, adds to a goal your own task belongs to. " +
+			"the crew's bots take the tasks). With goalId, adds to a goal your own task belongs to, or to one of the requester's own open goals " +
+			"that waits for Start, when they ask you to plan it. " +
 			"phases adds build phases (builder, tester, reviewer and Verifier tasks); tasks adds individual tasks, which name each other by key.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, OpenWorldHint: no}}, t.workPlan)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolWorkReport, Title: "Report your task",
@@ -182,10 +183,8 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 		}
 		return nil, planOut(g.ID, tasks), nil
 	}
-	// Only a session working on the goal (its planner, say) may extend it.
-	own, err := t.Store.TaskBySession(ctx, c.RuntimeSessionID)
-	if err != nil || own.GoalID != in.GoalID {
-		return nil, PlanOutput{}, fmt.Errorf("goal %s is not one this conversation is working on", in.GoalID)
+	if !t.mayExtendGoal(ctx, c, in.GoalID) {
+		return nil, PlanOutput{}, fmt.Errorf("goal %s is not one this conversation is working on, nor an open goal of the requester's that waits for Start", in.GoalID)
 	}
 	existing, err := t.Store.ListTasks(ctx, in.GoalID)
 	if err != nil {
@@ -213,6 +212,32 @@ func (t *Tools) workPlan(ctx context.Context, _ *mcp.CallToolRequest, in PlanInp
 		return nil, PlanOutput{}, err
 	}
 	return nil, planOut(in.GoalID, tasks), nil
+}
+
+// mayExtendGoal reports whether a conversation may add tasks to a goal:
+// a session working on one of the goal's tasks (its planner, say), or the
+// requester's own chat planning their goal with them, as the board's Plan
+// it in chat does. That chat is not a bot's (a bot works from tickets
+// other people write), is not a task session of another goal, and the goal
+// waits for Start, so a plan made in chat never starts spending by itself.
+func (t *Tools) mayExtendGoal(ctx context.Context, c identity.Caller, goalID string) bool {
+	own, err := t.Store.TaskBySession(ctx, c.RuntimeSessionID)
+	switch {
+	case err == nil:
+		return own.GoalID == goalID
+	case !errors.Is(err, store.ErrNotFound):
+		return false
+	}
+	if t.Bots != nil {
+		if _, err := t.Bots.ForSession(ctx, c.RuntimeSessionID); err == nil {
+			return false
+		}
+	}
+	g, err := t.Store.GetGoal(ctx, goalID)
+	if err != nil || g.Status != store.GoalOpen || g.AutoStart {
+		return false
+	}
+	return c.CreatorID != "" && (g.RequesterID == c.CreatorID || g.CreatedBy == c.CreatorID)
 }
 
 // phaseSpecs expands phases into the template's tasks, each phase after the
