@@ -209,11 +209,15 @@ pull from them, and turns on connector test copies. Two things are left:
   new connector projects the scaffold CI that reads those variables;
   a connector project made before then needs that CI file copied in.
   Until both have run, a test copy reports that the image isn't there.
-  One gap stays: any project in the apps group may start Cloud Builds,
-  and a build started without a service account runs as the project's
-  default build account, which may push anywhere. Narrowing that means
-  changing the project's default Cloud Build service account, which
-  would also change Workbench's own image builds.
+  Connector pipelines may only start builds and read their status, not
+  list, cancel or retry other builds. A build started without a service
+  account runs as the project's default build account, so the phase
+  first checks that no connector pipeline could use it, and stops before
+  granting anything if one could: when that default, or an account a
+  pipeline could name, is the legacy Cloud Build account. Getting past
+  that stop means moving Workbench's own image builds to their own
+  account and making every build name its account, which changes how
+  Workbench's images are built, so decide that before going on.
 - **Network rules:** test copies and deployed connectors each get a
   NetworkPolicy, enforced only once the cluster has network policy on
   (Calico). Turning it on recreates the nodes, so do it in a quiet window.

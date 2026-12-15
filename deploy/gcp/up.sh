@@ -2790,6 +2790,52 @@ phase_gitlab_sample() {
 # projects get the scaffold's CI that reads those variables.
 CONNECTOR_CI_POOL=${CONNECTOR_CI_POOL:-gitlab-connectors}
 CONNECTOR_CI_PROVIDER=${CONNECTOR_CI_PROVIDER:-gitlab}
+CONNECTOR_CI_ROLE=${CONNECTOR_CI_ROLE:-workbenchConnectorBuilds}
+
+# connector_ci_default_build_check stops connector-ci before any grant when a
+# connector pipeline could start a build as the project's default build
+# account rather than its own. A build submitted with no --service-account
+# runs as that default. The legacy Cloud Build account
+# (NUMBER@cloudbuild.gserviceaccount.com) needs no actAs from the caller and
+# can usually push anywhere in the project, so an unreviewed merge request
+# could use it to write into the reviewed repository. Any other default
+# (the Compute Engine default account, or none) needs actAs on it, so the
+# check makes sure the pool holds no project-wide role and no role on that
+# account that could give it actAs.
+connector_ci_default_build_check() {
+  local number=$1 set=$2 default
+  say "Default build account"
+  default=$(gc builds get-default-service-account --region "$REGION" \
+    --format 'value(serviceAccountEmail)' 2>/dev/null) ||
+    die "couldn't read the project's default build account (gcloud builds get-default-service-account)"
+  default=${default##*/}
+  if [[ $default == "$number@cloudbuild.gserviceaccount.com" ]]; then
+    die "the default build account is the legacy Cloud Build account $default: a merge-request pipeline could start a build as it and push into $CONNECTOR_REPOSITORY. Not granting anything. To go on, make builds name their account (docs/setup-checklist.md section 9)"
+  fi
+  # Starting a build as the legacy account needs no actAs even when it isn't
+  # the default, so a pipeline could name it outright. Stop if it holds roles.
+  local legacy
+  legacy=$(gc projects get-iam-policy "$PROJECT_ID" --flatten 'bindings[].members' \
+    --format 'value(bindings.role)' \
+    --filter "bindings.members=serviceAccount:$number@cloudbuild.gserviceaccount.com" | sort -u)
+  [[ -z $legacy ]] || die "the legacy Cloud Build account $number@cloudbuild.gserviceaccount.com holds project roles ($(echo $legacy)): any pipeline that can start a build could run as it and push into $CONNECTOR_REPOSITORY. Not granting anything (docs/setup-checklist.md section 9)"
+  local pool_prefix="${set%/workloadIdentityPools/*}/workloadIdentityPools/$CONNECTOR_CI_POOL/"
+  local principal_prefix="principal://${pool_prefix#principalSet://}"
+  local roles
+  roles=$(gc projects get-iam-policy "$PROJECT_ID" --flatten 'bindings[].members' \
+    --format 'value(bindings.role,bindings.members)' |
+    awk -v a="$pool_prefix" -v b="$principal_prefix" -v ok="projects/$PROJECT_ID/roles/$CONNECTOR_CI_ROLE" \
+      'index($2, a) == 1 || index($2, b) == 1 { if ($1 != ok) print $1 }' | sort -u)
+  [[ -z $roles ]] || die "the $CONNECTOR_CI_POOL pool already holds project roles other than $CONNECTOR_CI_ROLE ($(echo $roles)); remove them first"
+  if [[ -n $default ]]; then
+    roles=$(gc iam service-accounts get-iam-policy "$default" --flatten 'bindings[].members' \
+      --format 'value(bindings.role,bindings.members)' |
+      awk -v a="$pool_prefix" -v b="$principal_prefix" 'index($2, a) == 1 || index($2, b) == 1 { print $1 }' | sort -u)
+    [[ -z $roles ]] || die "the $CONNECTOR_CI_POOL pool holds roles on the default build account $default ($(echo $roles)); remove them first"
+  fi
+  echo "  default build account: ${default:-none}; connector pipelines can't act as it"
+}
+
 phase_connector_ci() {
   [[ -n ${GITLAB_TOKEN:-} ]] || die "GITLAB_TOKEN is not set (the deploy environment's GITLAB_TOKEN secret)"
   [[ -n ${GITHUB_ACTIONS:-} ]] && echo "::add-mask::$GITLAB_TOKEN"
@@ -2808,6 +2854,8 @@ phase_connector_ci() {
   local sa_reviewed="connector-builds@$PROJECT_ID.iam.gserviceaccount.com"
   local sa_mr="connector-mr-builds@$PROJECT_ID.iam.gserviceaccount.com"
   local bucket_reviewed="$PROJECT_ID-connector-builds" bucket_mr="$PROJECT_ID-connector-mr-builds"
+
+  connector_ci_default_build_check "$number" "$set"
 
   say "Workload Identity for GitLab CI in $apps"
   gc services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
@@ -2849,10 +2897,22 @@ phase_connector_ci() {
   rm -f "$STATE/connector-lifecycle.json"
 
   say "Roles: who may build and push where"
-  # Starting a build is a project-level role; what a build can then touch
-  # is its service account's, and each kind may act as only its own.
+  # Starting a build is a project-level permission; what a build can then
+  # touch is its service account's, and each kind may act as only its own.
+  # The role holds only create and get (get is how gcloud waits for the
+  # build), so a connector pipeline can't list, cancel or retry other builds.
+  local role="projects/$PROJECT_ID/roles/$CONNECTOR_CI_ROLE"
+  if gc iam roles describe "$CONNECTOR_CI_ROLE" --project "$PROJECT_ID" >/dev/null 2>&1; then
+    gc iam roles update "$CONNECTOR_CI_ROLE" --project "$PROJECT_ID" \
+      --permissions cloudbuild.builds.create,cloudbuild.builds.get >/dev/null
+  else
+    gc iam roles create "$CONNECTOR_CI_ROLE" --project "$PROJECT_ID" --stage GA \
+      --title "Workbench connector builds" \
+      --description "GitLab CI in the connector projects: start a build and wait for it" \
+      --permissions cloudbuild.builds.create,cloudbuild.builds.get >/dev/null
+  fi
   retry gc projects add-iam-policy-binding "$PROJECT_ID" --member "$set/*" \
-    --role roles/cloudbuild.builds.editor --condition None --format none
+    --role "$role" --condition None --format none
   local kind member sa_email bucket_name repo_name
   for kind in "true:$sa_reviewed:$bucket_reviewed:$CONNECTOR_REPOSITORY" \
     "false:$sa_mr:$bucket_mr:$CONNECTOR_MR_REPOSITORY"; do

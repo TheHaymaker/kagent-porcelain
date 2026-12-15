@@ -63,7 +63,7 @@ Agents call it; people never do, so there is no sign-in page.
 
 | Identity | Can | Roles |
 | --- | --- | --- |
-| GitLab CI via Workload Identity Federation (`up.sh connector-ci`) | start builds and read its images | `roles/cloudbuild.builds.editor` on the build project; on its own kind's build bucket, `roles/storage.admin`; act as its own kind's build service account only |
+| GitLab CI via Workload Identity Federation (`up.sh connector-ci`) | start builds and read its images | a custom role on the build project with only `cloudbuild.builds.create` and `cloudbuild.builds.get`; on its own kind's build bucket, `roles/storage.admin`; act as its own kind's build service account only |
 | `connector-builds@` (reviewed builds) | push images | `roles/artifactregistry.writer` on the `connectors` repository |
 | `connector-mr-builds@` (merge-request builds) | push images | `roles/artifactregistry.writer` on the `connectors-mr` repository |
 | Workbench | deploy a **test copy**, kept apart from the crew's real tools | write access to draft targets only |
@@ -88,9 +88,13 @@ edit `.gitlab-ci.yml` itself. So what limits it is IAM, not the CI file:
   prefix); production deploys only images from `AR_REPOSITORY`.
 - Each kind has its own source and log bucket, so an unreviewed pipeline
   can't change a reviewed build's source while it waits to run.
-- Any project in the apps group may still start a build as the project's
-  default Cloud Build account, which can push anywhere. Changing the
-  project's default build account closes that.
+- A build started with no service account runs as the project's default
+  build account. `up.sh connector-ci` stops before granting anything if
+  that default is the legacy Cloud Build account, if the legacy account
+  holds project roles (starting a build as it needs no actAs), or if the
+  pool holds any project role other than its own or any role on the
+  default account. Otherwise starting a build as the default needs actAs
+  on it, which no connector pipeline has.
 
 Until `AR_MR_REPOSITORY` is set, merge-request builds still push to
 `AR_REPOSITORY` and the pipeline prints a warning.
