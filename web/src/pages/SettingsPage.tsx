@@ -14,7 +14,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { CrewSettingsSection } from "@/settings/CrewSettings";
-import { useWorkspace } from "@/layout/Workspace";
+import { MODE_HINT, useWorkspace } from "@/layout/Workspace";
 import { useConfirm } from "@/ui/useConfirm";
 
 const KINDS: { kind: NotificationKind; label: string }[] = [
@@ -49,6 +49,9 @@ export function SettingsPage() {
             <Badge key={g}>{humanGroup(g)}</Badge>
           ))}
         </div>
+        <p className="muted small">
+          You're in {mode === "maker" ? "Maker" : "Engineer"} mode. {MODE_HINT} Switch at the top of the menu.
+        </p>
       </section>
       {/* How far a crew's bots may go is an engineer's setting; Maker mode keeps this page to the person's own choices. */}
       {mode === "engineer" && <CrewSettingsSection />}

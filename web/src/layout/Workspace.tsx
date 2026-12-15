@@ -14,6 +14,9 @@ import { useToast } from "@/ui/Toast";
  */
 export type Mode = "maker" | "engineer";
 
+/** What each mode is for, said beside the switch and in Settings. */
+export const MODE_HINT = "Maker: make apps, reports and connectors. Engineer: also run the bots, crews and integrations behind them.";
+
 export interface Workspace {
   /** The crew the person is working in, or "" for none. */
   crewId: string;

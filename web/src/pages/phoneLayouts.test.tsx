@@ -85,6 +85,8 @@ describe("New goal on a phone", () => {
     const box = screen.getByRole("textbox", { name: "Tell the Concierge what you want to get done" });
     expect(box).toHaveAttribute("placeholder", "Say it in your own words");
     expect(box).toHaveAccessibleDescription("Nothing starts until you say so.");
+    // The one line that teaches is kept on a phone, shorter.
+    expect(screen.getByText("I'll turn it into a plan you can check first.")).toBeInTheDocument();
     const send = screen.getByRole("button", { name: "Send to the Concierge" });
     expect(send).toBeDisabled();
     fireEvent.change(box, { target: { value: "a report of no-shows" } });
