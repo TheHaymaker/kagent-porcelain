@@ -14,7 +14,7 @@ import { useConversation } from "@/conversation/useConversation";
 import { onFillComposer } from "@/conversation/composer";
 import { Markdown } from "@/a2ui/markdown";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
-import { CATEGORY_LABEL, humanToolName, plainStep, toolCategory } from "@/lib/tools";
+import { humanToolName, plainStep, plainStepText, stepLabel, toolCategory } from "@/lib/tools";
 import { useWorkspace } from "@/layout/Workspace";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -614,10 +614,10 @@ function ToolSummary({ tools, onOpen, plain }: { tools: ToolActivity[]; onOpen: 
           <li key={t.id}>
             <StatusIcon status={t.status} />
             {plain ? (
-              <span>{t.status === "waiting" ? `Waiting for approval: ${plainStep(t.name, t.args).doing}` : plainStep(t.name, t.args).done}</span>
+              <span>{plainStepText(t.name, t.args, t.status)}</span>
             ) : (
               <span>
-                <span className="muted">{t.status === "waiting" ? "Waiting for approval to" : CATEGORY_LABEL[toolCategory(t.name)]}</span>{" "}
+                <span className="muted">{t.status === "waiting" ? "Waiting for approval to" : stepLabel(t.name, t.status)}</span>{" "}
                 {humanToolName(t.name).toLowerCase()}
                 {targetOf(t.args) && <code>{targetOf(t.args)}</code>}
               </span>
