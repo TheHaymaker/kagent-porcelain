@@ -800,6 +800,15 @@ print(out["key"])
 # KEYFILE (empty or missing: none yet) in line, or writes a new one there.
 # MODELS is a space- or comma-separated list of gateway aliases the key may
 # call (empty: any). Sets GATEWAY_KEY_STATE to kept or new.
+# gateway_ready waits for the model gateway's pod to be running before a
+# kubectl exec into it: after deploy_hold wakes a paused cluster the nodes are
+# Ready a little before the gateway's container has started ("container not
+# found"). Returns at once when it is already up.
+gateway_ready() {
+  kubectl -n workbench-system rollout status deploy/model-gateway --timeout 10m >/dev/null ||
+    die "the model gateway is not running (up.sh gateway-check shows why)"
+}
+
 gateway_key() {
   local alias=$1 budget=$2 meta=$3 models=$4 keyfile=$5 req out shown
   usd_budget "the budget for $alias" "$budget"
@@ -820,6 +829,7 @@ json.dump({"alias": alias, "key": key, "rotate": bool(rotate), "metadata": json.
            "budget": None if budget == "none" else float(budget),
            "models": sorted({m for m in re.split(r"[\s,]+", models) if m})}, sys.stdout)' \
     "$alias" "$budget" "$meta" "$models" "$ROTATE_GATEWAY_KEYS" "$keyfile" > "$req"
+  gateway_ready
   if ! kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c "$GATEWAY_KEY_PY" < "$req" > "$out"; then
     rm -f "$req" "$out"
     die "the model gateway did not keep or issue key $alias (error above)"
@@ -871,6 +881,7 @@ gateway_answers() {
   local f rc=0
   f=$(mktemp "$STATE/carry.XXXXXX"); chmod 600 "$f"
   read_key_secret "$NAMESPACE" "$AGENTS_KEY_SECRET" api-key "$f"
+  gateway_ready
   kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
 import json, sys, urllib.error, urllib.request
 key = sys.stdin.read().strip()
@@ -1548,6 +1559,7 @@ print("  every ModelConfig in use is metered")
 PY
   rm -f "$mcs" "$tpls"
   say "Model gateway keys (spend this period and budget, as the gateway enforces them)"
+  gateway_ready
   kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
 import json, os, urllib.request
 req = urllib.request.Request("http://127.0.0.1:4000/key/list?return_full_object=true&size=100",
@@ -1687,6 +1699,7 @@ phase_gateway_models() {
   kubeconfig
   deploy_hold
   say "The gateway's chat models: one capped call each"
+  gateway_ready
   kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
 import json, os, urllib.request
 m = os.environ["LITELLM_MASTER_KEY"]
@@ -1777,6 +1790,7 @@ req = urllib.request.Request("http://127.0.0.1:4000/v1/embeddings",
     headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
 with urllib.request.urlopen(req, timeout=60) as r:
     print("  %s: %d dimensions" % (sys.argv[1], len(json.load(r)["data"][0]["embedding"])))'
+  gateway_ready
   kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c "$check" "$LESSONS_EMBEDDING_MODEL" \
     < "$secrets/gateway-key" ||
     echo "  warning: the embedding check failed; lessons fall back to text search until it works" >&2
@@ -2348,6 +2362,7 @@ phase_vertex_models() {
   kubeconfig
   deploy_hold
   say "Vertex AI models this project can call (through the gateway's identity)"
+  gateway_ready
   kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- \
     python3 - ${VERTEX_FAMILIES:-} < "$ROOT/deploy/model/vertex_models.py"
 }
