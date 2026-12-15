@@ -70,8 +70,8 @@ describe("CrewDetailPage", () => {
     expect(await screen.findByRole("heading", { name: "Finance Systems" })).toBeInTheDocument();
     expect(screen.getByText("$612.40")).toBeInTheDocument();
     expect(await screen.findByText(/Nightly ledger reconciliation fails on FX rows/)).toBeInTheDocument();
-    // Budgets and tool grants are the platform team's.
-    expect(screen.queryByRole("button", { name: "Change budget" })).toBeNull();
+    // Tool grants are the platform team's; a maintainer changes the budget, as on Usage.
+    expect(await screen.findByRole("button", { name: "Change budget" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change tools" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Add member" }));
