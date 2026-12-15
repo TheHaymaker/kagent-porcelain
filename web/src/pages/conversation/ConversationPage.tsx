@@ -13,7 +13,8 @@ import { activeTurn, completedTurnEnds, type Entry, type ToolActivity } from "@/
 import { useConversation } from "@/conversation/useConversation";
 import { Markdown } from "@/a2ui/markdown";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
-import { CATEGORY_LABEL, humanToolName, toolCategory } from "@/lib/tools";
+import { CATEGORY_LABEL, humanToolName, plainStep, toolCategory } from "@/lib/tools";
+import { useWorkspace } from "@/layout/Workspace";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { ErrorBanner, Loading } from "@/ui/States";
@@ -72,7 +73,11 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const isNarrow = useMediaQuery("(max-width: 1023px)");
-  const [activityOpen, setActivityOpen] = useState(true);
+  // Maker mode keeps the Steps panel closed until it is asked for; Engineer mode opens it.
+  const { mode } = useWorkspace();
+  const maker = mode === "maker";
+  const [activityChoice, setActivityOpen] = useState<boolean>();
+  const activityOpen = activityChoice ?? !maker;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -281,10 +286,10 @@ function Conversation({ sessionId }: { sessionId: string }) {
                 if (showPreview) {
                   setPreviewOpen(false);
                   setActivityOpen(true);
-                } else setActivityOpen((o) => !o);
+                } else setActivityOpen(!activityOpen);
               }}
             >
-              Activity{runningCount > 0 ? ` (${runningCount})` : ""}
+              Steps{runningCount > 0 ? ` (${runningCount})` : ""}
             </Button>
           </div>
         </header>
@@ -334,6 +339,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
                       convo.onApprovalSettled(approval);
                     },
                     openActivity: () => (isNarrow ? setDrawerOpen(true) : setActivityOpen(true)),
+                    plain: maker,
                     boardCard,
                     boardSurface,
                   })}
@@ -353,7 +359,7 @@ function Conversation({ sessionId }: { sessionId: string }) {
             {busy && !awaiting && (
               <ReplyWorking
                 who={who}
-                detail={workingOn ? humanToolName(workingOn.name).toLowerCase() : undefined}
+                detail={workingOn ? (maker ? plainStep(workingOn.name, workingOn.args).doing : humanToolName(workingOn.name).toLowerCase()) : undefined}
                 onStop={() => {
                   setStopped(true);
                   void convo.stop();
@@ -418,11 +424,11 @@ function Conversation({ sessionId }: { sessionId: string }) {
       </div>
 
       {showPanel && (
-        <aside id="activity-panel" className="activity-panel" aria-label="Activity">
+        <aside id="activity-panel" className="activity-panel" aria-label="Steps">
           <div className="panel-head">
-            <h2>Activity</h2>
+            <h2>Steps</h2>
           </div>
-          <ActivityPanel tools={tools} />
+          <ActivityPanel tools={tools} plain={maker} />
         </aside>
       )}
       {showPreview && previewApp && (
@@ -432,8 +438,8 @@ function Conversation({ sessionId }: { sessionId: string }) {
         </aside>
       )}
       {isNarrow && (
-        <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Activity" variant="drawer">
-          <ActivityPanel tools={tools} />
+        <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Steps" variant="drawer">
+          <ActivityPanel tools={tools} plain={maker} />
         </Dialog>
       )}
       {isNarrow && previewApp && (
@@ -485,6 +491,8 @@ interface RenderCtx {
   onAnswer: ReturnType<typeof useConversation>["answer"];
   onApprovalSettled: ReturnType<typeof useConversation>["onApprovalSettled"];
   openActivity: () => void;
+  /** Maker mode: steps in plain words, without tool names or paths. */
+  plain: boolean;
   /** The app's work board, when it has one. */
   boardCard?: ReactNode;
   /** The surface whose progress card the board takes the place of. */
@@ -505,7 +513,7 @@ function renderGroup(group: Group, ctx: RenderCtx) {
   if (group.type === "tools") {
     const tools = group.ids.map((id) => ctx.state.tools[id]).filter((t): t is ToolActivity => !!t && toolCategory(t.name) !== "showed");
     if (tools.length === 0) return null;
-    return <ToolSummary tools={tools} onOpen={ctx.openActivity} />;
+    return <ToolSummary tools={tools} onOpen={ctx.openActivity} plain={ctx.plain} />;
   }
   const entry = group.entry;
   switch (entry.kind) {
@@ -537,14 +545,14 @@ function renderGroup(group: Group, ctx: RenderCtx) {
   }
 }
 
-/** Rows shown in a step summary; earlier ones are counted and live in Activity. */
+/** Rows shown in a step summary; earlier ones are counted and live in Steps. */
 const SUMMARY_ROWS = 4;
 
-function ToolSummary({ tools, onOpen }: { tools: ToolActivity[]; onOpen: () => void }) {
+function ToolSummary({ tools, onOpen, plain }: { tools: ToolActivity[]; onOpen: () => void; plain: boolean }) {
   const { shown, hidden } = newestRuns(collapseRuns(tools), SUMMARY_ROWS);
   return (
     <button type="button" className="tool-summary" onClick={onOpen}>
-      <span className="sr-only">{tools.length === 1 ? "1 step" : `${tools.length} steps`}, show details in Activity: </span>
+      <span className="sr-only">{tools.length === 1 ? "1 step" : `${tools.length} steps`}, show details in Steps: </span>
       {hidden > 0 && (
         <span className="tool-summary-more">
           {hidden === 1 ? "1 earlier step" : `${hidden} earlier steps`}
@@ -554,11 +562,15 @@ function ToolSummary({ tools, onOpen }: { tools: ToolActivity[]; onOpen: () => v
         {shown.map(({ latest: t, count, earlierFailures }) => (
           <li key={t.id}>
             <StatusIcon status={t.status} />
-            <span>
-              <span className="muted">{t.status === "waiting" ? "Waiting for approval to" : CATEGORY_LABEL[toolCategory(t.name)]}</span>{" "}
-              {humanToolName(t.name).toLowerCase()}
-              {targetOf(t.args) && <code>{targetOf(t.args)}</code>}
-            </span>
+            {plain ? (
+              <span>{t.status === "waiting" ? `Waiting for approval: ${plainStep(t.name, t.args).doing}` : plainStep(t.name, t.args).done}</span>
+            ) : (
+              <span>
+                <span className="muted">{t.status === "waiting" ? "Waiting for approval to" : CATEGORY_LABEL[toolCategory(t.name)]}</span>{" "}
+                {humanToolName(t.name).toLowerCase()}
+                {targetOf(t.args) && <code>{targetOf(t.args)}</code>}
+              </span>
+            )}
             {count > 1 && (
               <span className="tool-count" title={earlierFailures ? `${earlierFailures} of the earlier tries failed` : undefined}>
                 ×{count}
