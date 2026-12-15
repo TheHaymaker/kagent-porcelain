@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { friendlyError, plain } from "./errors";
+import { BUILDER_NOT_SET_UP, friendlyError, isBuilderNotSetUp, NETWORK_ERROR, plain, SERVER_ERROR } from "./errors";
 
 describe("friendlyError", () => {
   it("keeps the server's own sentence about who may do something", () => {
@@ -13,7 +13,29 @@ describe("friendlyError", () => {
   it("does not call a switched-off feature a connection problem", () => {
     for (const message of ["bots are not enabled on this server", "lessons are not configured", "the work ledger is not running on this server"])
       expect(friendlyError(new ConnectError(message, Code.Unavailable))).toMatch(/isn't turned on/);
-    expect(friendlyError(new ConnectError("HTTP 503", Code.Unavailable))).toMatch(/couldn't reach/);
+    expect(friendlyError(new ConnectError("HTTP 503", Code.Unavailable))).toBe(SERVER_ERROR);
+  });
+
+  it("keeps the connection sentence for real network failures only", () => {
+    for (const raw of ["Failed to fetch", "NetworkError when attempting to fetch resource.", "Load failed"]) {
+      expect(friendlyError(new ConnectError(raw, Code.Unknown))).toBe(NETWORK_ERROR);
+      expect(friendlyError(new TypeError(raw))).toBe(NETWORK_ERROR);
+    }
+    expect(friendlyError(new ConnectError("runtime error: invalid memory address", Code.Unknown))).toBe(SERVER_ERROR);
+    expect(friendlyError(new ConnectError("", Code.Internal))).toBe(SERVER_ERROR);
+    expect(friendlyError(new TypeError("Cannot read properties of undefined (reading 'id')"))).toBe(SERVER_ERROR);
+    expect(friendlyError("boom")).toBe(SERVER_ERROR);
+  });
+
+  it("never shows the builder's configuration key", () => {
+    const raw = "invalid: the builder phase template needs work.phaseAgents.planner and builder in the server configuration";
+    expect(isBuilderNotSetUp(new ConnectError(raw, Code.InvalidArgument))).toBe(true);
+    expect(friendlyError(new ConnectError(raw, Code.InvalidArgument))).toBe(BUILDER_NOT_SET_UP);
+    expect(friendlyError(new ConnectError("invalid: the builder phase template needs work.phaseAgents.builder", Code.InvalidArgument))).not.toMatch(/phaseAgents/);
+  });
+
+  it("keeps a sentence the app wrote for a person", () => {
+    expect(friendlyError(new Error("Type an amount above $0, such as 200 or 250.50."))).toBe("Type an amount above $0, such as 200 or 250.50.");
   });
 
   it("never shows database wording", () => {

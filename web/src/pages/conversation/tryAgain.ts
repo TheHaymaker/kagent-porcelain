@@ -1,5 +1,5 @@
 /**
- * "Try again from here": fork the conversation at the checkpoint whose head is
+ * "Start over from here": fork the conversation at the checkpoint whose head is
  * the chosen turn (CheckpointService), creating one first when the turn is the
  * conversation's latest, then open the fork.
  */

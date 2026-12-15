@@ -1,15 +1,16 @@
 /** Connector listings in the Library (P4.7): sections, scope chips, tool tests, the crew secret, who may use it. */
 import { describe, expect, it } from "vitest";
-import { create } from "@bufbuild/protobuf";
+import { create, type JsonObject } from "@bufbuild/protobuf";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { api } from "@/api/clients";
+import { AgentSchema } from "@/gen/kagent/api/v1/agents_pb";
 import { LibraryToolCheckOutcome, LibraryToolCheckSchema, LibraryVersionSchema, LibraryConnectorSecretSchema } from "@/gen/workbench/v1/library_pb";
 import { AppsPage } from "@/pages/AppsPage";
 import { LibraryEntryPage } from "@/pages/library/LibraryEntryPage";
 import { LibraryPage } from "@/pages/library/LibraryPage";
 import { renderMockPage, useMockWorld } from "@/test/render";
-import { listedVersion, secretLink, toolRows, toolSummary } from "./logic";
+import { agentTemplates, connectorForm, connectorManifest, listedVersion, secretLink, toolRows, toolSummary } from "./logic";
 
 const openEntry = (id: string) => renderMockPage(<LibraryEntryPage />, `/library/${id}`, "/library/:entryId");
 
@@ -36,6 +37,19 @@ describe("the Library's sections and scope chips", () => {
 
     await user.click(screen.getByRole("button", { name: "Mine" }));
     expect(await screen.findByText("Nothing here yet")).toBeInTheDocument();
+  });
+});
+
+describe("the Library's Bots section", () => {
+  it("lists published bots, and points people from Agents to Bots", async () => {
+    useMockWorld();
+    const user = userEvent.setup();
+    renderMockPage(<LibraryPage />, "/library", "/library");
+    await user.click(await screen.findByRole("tab", { name: "Agents" }));
+    expect(screen.getByText(/Agents are the programs bots run on/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Bots" }));
+    expect(screen.getByRole("tab", { name: "Bots" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("link", { name: "docs-writer" })).toBeInTheDocument();
   });
 });
 
@@ -149,6 +163,28 @@ describe("connector logic", () => {
   it("links a crew's secret to its store and nothing else", () => {
     expect(secretLink(create(LibraryConnectorSecretSchema, { name: "x", crewId: "c 1" }), "my conn")).toBe("/crews/c%201/secrets?name=x&for=my%20conn");
     expect(secretLink(create(LibraryConnectorSecretSchema, { name: "x" }), "c")).toBeUndefined();
+  });
+
+  it("reads a connector's form from its manifest and writes it back, keeping the rest", () => {
+    const base: JsonObject = {
+      description: "CRM",
+      url: "https://crm.example.com/mcp",
+      protocol: "SSE",
+      tools: [{ name: "find", policyClass: "ordinary" }, { name: "drop", description: "Deletes", policyClass: "data_deletion" }],
+    };
+    const form = connectorForm(base);
+    expect(form.tools.map((t) => [t.name, t.policyClass])).toEqual([
+      ["find", "ordinary"],
+      ["drop", "data_deletion"],
+    ]);
+    const tools = [...form.tools, { name: " ", description: "", policyClass: "ordinary" }];
+    expect(connectorManifest(base, { ...form, url: " https://crm.example.com/v2 ", tools })).toEqual({ ...base, url: "https://crm.example.com/v2" });
+    expect(connectorForm({}).tools).toEqual([{ name: "", description: "", policyClass: "ordinary" }]);
+  });
+
+  it("offers each of the crew's agent templates once", () => {
+    const agent = (template: string) => create(AgentSchema, { resource: { value: { spec: { template: { ref: { name: template } } } } } });
+    expect(agentTemplates([agent("triage"), agent("engineer"), agent("triage"), create(AgentSchema, {})])).toEqual(["engineer", "triage"]);
   });
 
   it("lists the published version, else the newest that isn't retired", () => {

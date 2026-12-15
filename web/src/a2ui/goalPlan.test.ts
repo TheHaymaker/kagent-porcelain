@@ -49,7 +49,7 @@ describe("the estimated cost", () => {
   it("says what it leaves out when a deliverable has nothing to go on", () => {
     const words = estimateWords(estimate([{ low: 80n, high: 120n, runs: 2 }, { low: 0n, high: 0n, runs: 0 }]))!;
     expect(words.value).toBe("$0.80 to $1.20 or more");
-    expect(words.note).toMatch(/It leaves out 1 deliverable/);
+    expect(words.note).toMatch(/It doesn't include 1 part, because nothing like it has been made here yet\./);
   });
 
   it("says there is none yet, and nothing for a goal with no deliverable", () => {

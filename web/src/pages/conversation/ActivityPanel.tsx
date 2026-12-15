@@ -26,7 +26,7 @@ export function ActivityPanel({ tools, plain = false }: { tools: ToolActivity[];
   return (
     <div className="activity">
       {tools.length === 0 ? (
-        <EmptyState title="Nothing yet">Each step the agent takes — files it reads and saves, things it runs — appears here.</EmptyState>
+        <EmptyState title="Nothing yet">Each thing the builder does shows here as it happens.</EmptyState>
       ) : (
         <>
           <ul className="activity-summary" aria-label="Summary">

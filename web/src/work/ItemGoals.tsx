@@ -58,7 +58,7 @@ export function ItemGoals({ item, appId, crews }: { item: WorkItem; /** The link
           Plan as a goal
         </Button>
       </div>
-      <p className="muted small">For work that needs building: a goal splits it into tasks with independent checks, tracked on the Board. Starting a bot on the item does not make a goal.</p>
+      <p className="muted small">Need more than one bot run? Plan it as a goal: it's split into checked tasks and tracked on the Board. Starting a bot doesn't create a goal.</p>
       {goals.error && <ErrorBanner message={goals.error} onRetry={goals.reload} />}
       {goals.data && goals.data.length === 0 && <p className="muted">No goal has been planned from this item.</p>}
       {goals.data && goals.data.length > 0 && (

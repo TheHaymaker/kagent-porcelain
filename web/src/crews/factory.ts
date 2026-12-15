@@ -13,7 +13,7 @@ export const FACTORY_PRESET = "factory";
 export type FactoryStep = "link" | "preset" | "ready" | "start";
 export const FACTORY_STEPS: { id: FactoryStep; title: string }[] = [
   { id: "link", title: "Link a project" },
-  { id: "preset", title: "Pick a preset" },
+  { id: "preset", title: "Add the bots" },
   { id: "ready", title: "Check readiness" },
   { id: "start", title: "Start" },
 ];

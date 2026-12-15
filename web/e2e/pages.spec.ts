@@ -16,7 +16,7 @@ const ENGINEER = [
   "Schedules",
   "Activity",
   "Usage",
-  "CLI and /mcp",
+  "Editor and terminal",
   "Settings",
 ];
 /** Wide tables scroll inside their own container on small screens, not the page. */

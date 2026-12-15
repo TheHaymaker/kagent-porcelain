@@ -97,8 +97,11 @@ const CREW_LINK_SECONDS = 30n * 24n * 3600n;
 
 /**
  * Shares the conversation with a crew the person belongs to: every member can
- * then see it and steer it. Only the person who started it may (the server
- * checks). A read link lets members read the transcript through kagent.
+ * then find it on the crew's page and send messages into it. Only the person
+ * who started it may (the server checks). Reading it is separate: kagent keeps
+ * a conversation to its creator, so members read it only through a read link
+ * (a kagent share token) the creator includes. Without one they can send
+ * messages but can't read the conversation.
  */
 function CrewShare({ sessionId, open }: { sessionId: string; open: boolean }) {
   const crews = useRpc(async (signal) => (await api.crews.listCrews({ mine: true }, { signal })).crews, [], { enabled: open });
@@ -109,10 +112,16 @@ function CrewShare({ sessionId, open }: { sessionId: string; open: boolean }) {
       <h3 id="crew-share-title" className="subhead">
         Share with a crew
       </h3>
-      <p className="muted small">Members of the crew can open this conversation and steer it. The agent still acts as you, and the activity log records who steered.</p>
+      <p className="muted small">
+        Crew members find this conversation on the crew's page and can send messages into it. The agent still acts as you, and Activity records who sent
+        each message.
+      </p>
       <label className="radio">
-        <input type="checkbox" checked={withLink} onChange={(e) => setWithLink(e.target.checked)} /> Include a 30-day read link so members can read the whole conversation
+        <input type="checkbox" checked={withLink} onChange={(e) => setWithLink(e.target.checked)} /> Also let members read it, with a read link that lasts 30 days
       </label>
+      <p className="muted small">
+        Without the link, members can send messages but can't read the conversation. When the link ends, stop sharing and share again to make a new one.
+      </p>
       <ul className="list compact">
         {crews.data.map((crew) => (
           <CrewShareRow key={crew.id} crewId={crew.id} name={crew.name} sessionId={sessionId} withLink={withLink} />

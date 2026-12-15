@@ -15,6 +15,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
 import { PageHeader } from "@/ui/PageHeader";
+import { PiecesGuide } from "@/ui/PiecesGuide";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 
@@ -29,7 +30,7 @@ export function CrewsPage() {
     <div className="page">
       <PageHeader
         title="Crews"
-        description="Shared workspaces: members give the crew's bots work, correct them, and take over each other's conversations. Approvals still go to approvers, never to the whole crew."
+        description="A crew is a team of people and the bots that work for them. Each crew has its own secrets, tools and budget, and its bots can only use what the crew has been given."
         actions={
           platform && (
             <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
@@ -38,6 +39,7 @@ export function CrewsPage() {
           )
         }
       />
+      <PiecesGuide />
       {platform && (
         <Tabs
           label="Which crews"
@@ -58,7 +60,7 @@ export function CrewsPage() {
           isEmpty={(list) => list.length === 0}
           empty={
             <EmptyState icon={<Users size={22} />} title="You're not in a crew yet">
-              A platform engineer adds people to crews, by directory group or one by one.
+              Ask a platform engineer to add you or your directory group.
             </EmptyState>
           }
         >
@@ -170,7 +172,8 @@ function CreateCrewDialog({ open, onClose }: { open: boolean; onClose: () => voi
       }
     >
       <p className="muted small">
-        Workbench sets up the crew's namespace, its Google Cloud service account and its model gateway key. You're added as a maintainer.
+        Workbench gives the crew its own space to run bots, its own cloud account and its own model key, so its spend is tracked.
+        You'll be its first maintainer.
       </p>
       {error && <ErrorBanner message={error} />}
       <Field label="Name">{(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Finance Systems" />}</Field>

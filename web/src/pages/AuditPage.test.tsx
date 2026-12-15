@@ -26,13 +26,13 @@ describe("surfaces", () => {
 
 describe("the Activity screen", () => {
   const rows = () => screen.getAllByRole("listitem");
-  const surfacesShown = () => rows().map((li) => li.querySelector(".audit-surface")?.textContent?.replace("Surface: ", ""));
+  const surfacesShown = () => rows().map((li) => li.querySelector(".audit-surface")?.textContent?.replace("Started from: ", ""));
 
   it("shows each event's surface, and filters by a surface pill", async () => {
     useMockWorld();
     const user = userEvent.setup();
     renderMockPage(<AuditPage />, "/audit");
-    const pills = await screen.findByRole("group", { name: "Surface" });
+    const pills = await screen.findByRole("group", { name: "Started from" });
     expect(within(pills).getAllByRole("button").map((b) => b.textContent)).toEqual(["All", ...SURFACES.map((s) => s.label)]);
     expect(within(pills).getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
 
@@ -47,7 +47,7 @@ describe("the Activity screen", () => {
     expect(screen.getByText(/called list_work_items/)).toBeInTheDocument();
 
     await user.click(within(pills).getByRole("button", { name: "Mobile" }));
-    expect(await screen.findByText(/Nothing came from Mobile/)).toBeInTheDocument();
+    expect(await screen.findByText(/Filtered by .*Mobile\./)).toBeInTheDocument();
 
     await user.click(within(pills).getByRole("button", { name: "All" }));
     await waitFor(() => expect(rows().length).toBe(all.length));
