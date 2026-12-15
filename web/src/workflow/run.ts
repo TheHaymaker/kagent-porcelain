@@ -38,7 +38,7 @@ const TASK_STATE: Record<number, { label: string; tone: RunTone }> = {
   [TaskStatus.AWAITING_VERIFICATION]: { label: "Being checked", tone: "info" },
   [TaskStatus.DONE]: { label: "Done", tone: "success" },
   [TaskStatus.FAILED]: { label: "Failed", tone: "danger" },
-  [TaskStatus.CANCELLED]: { label: "Stopped", tone: "warning" },
+  [TaskStatus.CANCELLED]: { label: "Cancelled", tone: "warning" },
 };
 
 function approverWords(approver: string): string {
@@ -79,14 +79,14 @@ export function runNodes(run: WorkflowRun): Map<string, RunNodeView> {
 /** The whole run in a few words. */
 export function runState(run: WorkflowRun): { label: string; tone: RunTone } {
   const status = run.goal?.status;
-  if (status === GoalStatus.DONE) return { label: "Finished", tone: "success" };
-  if (status === GoalStatus.CANCELLED) return { label: "Stopped", tone: "warning" };
+  if (status === GoalStatus.DONE) return { label: "Done", tone: "success" };
+  if (status === GoalStatus.CANCELLED) return { label: "Cancelled", tone: "warning" };
   const has = (s: TaskStatus) => run.tasks.some((t) => t.status === s);
   if (status === GoalStatus.FAILED || has(TaskStatus.FAILED)) return { label: "Failed", tone: "danger" };
   if (run.nodes.some((n) => n.awaitingPerson)) return { label: "Waiting for a person", tone: "warning" };
   if (has(TaskStatus.RUNNING) || has(TaskStatus.AWAITING_VERIFICATION)) return { label: "Running", tone: "info" };
-  if (has(TaskStatus.CANCELLED)) return { label: "Stopped", tone: "warning" };
-  if (run.tasks.length > 0 && run.tasks.every((t) => t.status === TaskStatus.DONE)) return { label: "Finished", tone: "success" };
+  if (has(TaskStatus.CANCELLED)) return { label: "Cancelled", tone: "warning" };
+  if (run.tasks.length > 0 && run.tasks.every((t) => t.status === TaskStatus.DONE)) return { label: "Done", tone: "success" };
   return { label: "Waiting", tone: "neutral" };
 }
 

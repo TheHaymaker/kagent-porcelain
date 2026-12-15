@@ -77,10 +77,10 @@ export interface JobState {
   reason?: string;
 }
 
-/** Held (a report waiting for a check) wins over paused, which wins over active. */
+/** On hold (a report waiting for a check) wins over paused, which wins over active. */
 export function jobState(job: Job): JobState {
   const hold = job.report?.holdReason;
-  if (hold) return { label: "Waiting", tone: "warning", reason: hold };
+  if (hold) return { label: "On hold", tone: "warning", reason: hold };
   if (job.run.config?.paused) return { label: "Paused", tone: "neutral" };
   return { label: "Active", tone: "success" };
 }

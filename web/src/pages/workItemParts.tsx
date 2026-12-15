@@ -67,7 +67,7 @@ export function WhyWaiting({
       break;
     case "integration.default_bot_inactive": {
       const bot = integration && bots.find((b) => b.crewId === integration.crewId && b.name === integration.defaultBot);
-      fix = bot ? { to: `/bots/${bot.id}`, label: `Activate ${bot.name}` } : integrationLink ? { to: integrationLink, label: "Pick another default bot" } : undefined;
+      fix = bot ? { to: `/bots/${bot.id}`, label: `Turn on ${bot.name}` } : integrationLink ? { to: integrationLink, label: "Pick another default bot" } : undefined;
       break;
     }
   }
@@ -156,7 +156,7 @@ export function WorkItemActions({
       <h2 id="wi-act">Set a bot to work</h2>
       {error && <ErrorBanner message={error} />}
       {active.length === 0 ? (
-        <p className="muted small">The crew has no active bot. Activate one on its page first.</p>
+        <p className="muted small">The crew has no bot that's turned on. Turn one on from its page first.</p>
       ) : (
         <div className="filters">
           <Field label="Bot">

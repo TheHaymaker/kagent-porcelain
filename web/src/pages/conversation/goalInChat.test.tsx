@@ -78,7 +78,7 @@ describe("a goal in chat", () => {
     await waitFor(() => expect(lanes[2]).toHaveTextContent(/Waiting for .+ to approve a step\./));
     expect(lanes.map((l) => l.getAttribute("aria-label"))).toEqual([
       "Connector: Booking system, read-only, Done",
-      "App: Tomorrow's gaps page, Checking",
+      "App: Tomorrow's gaps page, Being checked",
       "Report: No-shows by office, Waiting",
     ]);
     expect(within(lanes[0]!).getByText("2/2 checks passed")).toBeInTheDocument();

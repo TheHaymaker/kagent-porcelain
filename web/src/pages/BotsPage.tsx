@@ -112,7 +112,7 @@ export function BotsPage() {
                 </Button>
               }
             >
-              Start from a template. Bots arrive switched off, so nothing runs until you turn them on.
+              Start from a template. Bots arrive turned off, so nothing runs until you turn them on.
             </EmptyState>
           )
         }

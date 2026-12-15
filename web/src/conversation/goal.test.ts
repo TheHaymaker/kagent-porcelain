@@ -71,9 +71,9 @@ describe("laneState", () => {
     expect(laneChecks(lane(tasks, "con"))).toEqual({ passed: 2, total: 2, label: "2/2 checks passed" });
   });
 
-  it("is Checking while its check runs, and names who checks", () => {
+  it("is Being checked while its check runs, and names who checks", () => {
     const tasks = plan();
-    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "checking", label: "Checking", detail: "The Verifier is checking it." });
+    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "checking", label: "Being checked", detail: "The Verifier is checking it." });
     expect(laneChecks(lane(tasks, "app"))).toBeUndefined();
   });
 
@@ -83,7 +83,7 @@ describe("laneState", () => {
     expect(state).toMatchObject({ key: "waiting", label: "Waiting", tone: "warning", detail: "Waiting for a data steward to approve a step." });
     expect(state.waitingTask?.id).toBe("rep");
     // Without the approval it is just in progress.
-    expect(laneState(lane(tasks, "rep"), tasks)).toMatchObject({ key: "doing", label: "In progress", detail: "The Analyst is working on it." });
+    expect(laneState(lane(tasks, "rep"), tasks)).toMatchObject({ key: "doing", label: "Running", detail: "The Analyst is working on it." });
   });
 
   it("says what a lane that hasn't started waits for", () => {
@@ -91,7 +91,7 @@ describe("laneState", () => {
       task({ id: "con", title: "Booking system", position: 1, deliverable: DeliverableKind.CONNECTOR, status: TaskStatus.READY }),
       task({ id: "app", title: "Gaps page", position: 2, deliverable: DeliverableKind.APP, dependsOn: ["con"] }),
     ];
-    expect(laneState(lane(tasks, "con"), tasks)).toMatchObject({ key: "ready", label: "Ready to start" });
+    expect(laneState(lane(tasks, "con"), tasks)).toMatchObject({ key: "ready", label: "Ready" });
     expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "queued", label: "Waiting", detail: "Starts once Booking system is done." });
     const two = [...tasks, task({ id: "rep", title: "Report", position: 3, deliverable: DeliverableKind.REPORT, dependsOn: ["con", "app"] })];
     expect(laneState(lane(two, "rep"), two)).toMatchObject({ key: "queued", detail: "Starts once Booking system and Gaps page are done." });

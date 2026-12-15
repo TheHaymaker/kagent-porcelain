@@ -34,7 +34,7 @@ describe("recurring jobs", () => {
     expect(jobState(jobs[0]!)).toEqual({ label: "Active", tone: "success" });
     expect(jobState(jobs[2]!)).toEqual({ label: "Paused", tone: "neutral" });
     const held = { ...jobs[0]!, report: create(ReportScheduleSchema, { ...report, holdReason: "Waiting for the Data steward to check the new office column." }) };
-    expect(jobState(held)).toEqual({ label: "Waiting", tone: "warning", reason: "Waiting for the Data steward to check the new office column." });
+    expect(jobState(held)).toEqual({ label: "On hold", tone: "warning", reason: "Waiting for the Data steward to check the new office column." });
   });
 
   it("puts a last run's outcome in words", () => {

@@ -89,7 +89,7 @@ describe("Empty pages blame filters only when filters are set", () => {
     useMockWorldWhere({ ListBots: "empty" });
     renderMockPage(<BotsPage />, "/bots");
     expect(await screen.findByText("No bots yet")).toBeInTheDocument();
-    expect(screen.getByText(/Bots arrive switched off/)).toBeInTheDocument();
+    expect(screen.getByText(/Bots arrive turned off/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: /Only bots I own/ }));
     expect(await screen.findByText("No bots match these filters")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
