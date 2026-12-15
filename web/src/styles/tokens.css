@@ -51,6 +51,7 @@
   --surface-3: #e8ebf0;       /* surface-container-high */
   --border: #dde1e7;          /* outline-variant: hairlines */
   --border-strong: #c3c9d2;   /* outline */
+  --border-input: #878f9c;    /* a field's edge: 3:1 against the page and cards, so a field can be found */
   --text: #1b1f27;            /* on-surface */
   --text-nav: #3b4250;        /* on-surface-secondary: nav labels */
   --text-muted: #5a6372;      /* on-surface-variant: metadata, wait reasons */
@@ -108,6 +109,7 @@
   --surface-3: #272d38;
   --border: #2b323d;
   --border-strong: #3c4553;
+  --border-input: #6f7887;
   --text: #e7eaf0;
   --text-nav: #c4cad5;
   --text-muted: #a3acba;
