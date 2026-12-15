@@ -9,5 +9,6 @@ configMapGenerator:
       - config.yaml=litellm-config.yaml
       # LiteLLM imports custom callbacks from the config file's directory.
       - workbench_usage.py
+      - workbench_images.py
     # Hash suffix kept: kustomize rewrites the Deployment's reference, so a
     # config change rolls the pods.
