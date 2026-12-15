@@ -13,6 +13,7 @@ import type { Approval } from "@/gen/workbench/v1/approvals_pb";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import { LibraryEntryKind, LibraryScope, type LibraryEntry, type LibraryInstall, type LibraryVersion } from "@/gen/workbench/v1/library_pb";
 import {
+  agentTemplates,
   INSTALL_STATUS_LABEL,
   INSTALL_STATUS_TONE,
   INSTALLS_AS,
@@ -109,7 +110,7 @@ export function LibraryEntryPage() {
       {submitted && (
         <section aria-labelledby="review-title" className="section">
           <h2 id="review-title">Sent for review</h2>
-          <p className="muted small">The version is pushed and pinned by digest. It's published when a reviewer approves it.</p>
+          <p className="muted small">It's published once a reviewer approves it.</p>
           <ApprovalPanel approvalId={submitted.id} initial={submitted} variant="detail" onSettled={() => entry.reload()} />
         </section>
       )}
@@ -223,11 +224,6 @@ function VersionCard({ entry, version, viewer, onAction }: { entry: LibraryEntry
           {version.publishedBy && <> · published by {personName(version.publishedBy)}</>}
         </span>
       </div>
-      {version.ociRef && (
-        <p className="small version-ref">
-          <span className="muted">Pinned as</span> <code title={version.ociRef}>{version.ociRef}</code>
-        </p>
-      )}
       {version.reviewNote && (
         <p className="small lesson-note">
           <TriangleAlert size={14} aria-hidden /> {version.reviewNote}
@@ -240,8 +236,14 @@ function VersionCard({ entry, version, viewer, onAction }: { entry: LibraryEntry
       )}
       <details className="version-detail">
         <summary>
-          Manifest{files.length > 0 ? ` and ${files.length === 1 ? "1 file" : `${files.length} files`}` : ""} <ChevronDown size={14} className="chev" aria-hidden />
+          Technical details <ChevronDown size={14} className="chev" aria-hidden />
         </summary>
+        {version.ociRef && (
+          <p className="small version-ref">
+            <span className="muted">Reference</span> <code title={version.ociRef}>{version.ociRef}</code>
+          </p>
+        )}
+        <p className="detail-label">Manifest{files.length > 0 ? ` and ${files.length === 1 ? "1 file" : `${files.length} files`}` : ""}</p>
         <JsonView value={version.manifest ?? {}} label={`Manifest of ${version.semver}`} />
         {files.map(([path, content]) => (
           <div key={path} className="version-file">
@@ -333,7 +335,7 @@ function ActionDialog({
 }: {
   entry: LibraryEntry;
   pending: Pending;
-  crews: { id: string; name: string }[];
+  crews: { id: string; name: string; namespace?: string }[];
   onClose: () => void;
   onDone: (r: { approval?: Approval; install?: LibraryInstall }) => void;
 }) {
@@ -344,6 +346,16 @@ function ActionDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const v = pending.version;
+  // A skill joins one of the crew's agents: offer the agents running in the
+  // crew's namespace, by the template a skill install patches (T5-21). If
+  // they can't be listed, the name is typed instead.
+  const namespace = crews.find((c) => c.id === (crewId || crews[0]?.id))?.namespace ?? "";
+  const skillInstall = pending.kind === "install" && entry.kind === LibraryEntryKind.SKILL;
+  const agents = useRpc(async (signal) => agentTemplates((await api.agents.listAgents({ namespace }, { signal })).agents), [namespace], {
+    enabled: skillInstall && !!namespace,
+  });
+  const choices = agents.error ? [] : (agents.data ?? []);
+  const agentTarget = (choices.length > 0 && !choices.includes(target) ? choices[0] : target) ?? "";
 
   const go = async () => {
     setBusy(true);
@@ -356,7 +368,7 @@ function ActionDialog({
           break;
         }
         case "install": {
-          const r = await api.library.installLibraryVersion({ versionId: v.id, crewId: crewId || crews[0]?.id || "", target: target.trim() });
+          const r = await api.library.installLibraryVersion({ versionId: v.id, crewId: crewId || crews[0]?.id || "", target: agentTarget.trim() });
           onDone({ install: r.install });
           break;
         }
@@ -396,8 +408,8 @@ function ActionDialog({
     >
       {pending.kind === "submit" && (
         <p>
-          {entry.name} {v.semver} is pushed to the Library's registry and pinned by its digest. Then{" "}
-          {entry.scope === LibraryScope.ORGANISATION ? "the platform team reviews it" : "a reviewer approves it"} before anyone can install it.
+          {entry.name} {v.semver} goes to {entry.scope === LibraryScope.ORGANISATION ? "a platform engineer" : "a reviewer"} for review. It's published once they approve it,
+          and then crews can install it.
         </p>
       )}
       {pending.kind === "install" && (
@@ -425,11 +437,24 @@ function ActionDialog({
               )}
             </Field>
           )}
-          {entry.kind === LibraryEntryKind.SKILL && (
-            <Field label="Agent that gains the skill" hint="The name of the crew's agent template, e.g. engineer.">
-              {(id, hintId) => <TextInput id={id} aria-describedby={hintId} value={target} onChange={(e) => setTarget(e.target.value)} />}
-            </Field>
-          )}
+          {entry.kind === LibraryEntryKind.SKILL &&
+            (choices.length > 0 ? (
+              <Field label="Which agent gets this skill" hint="Every bot that runs on this agent can use it.">
+                {(id, hintId) => (
+                  <Select id={id} aria-describedby={hintId} value={agentTarget} onChange={(e) => setTarget(e.target.value)}>
+                    {choices.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            ) : (
+              <Field label="Which agent gets this skill" hint="Its name in the crew, for example engineer. Every bot that runs on this agent can use it.">
+                {(id, hintId) => <TextInput id={id} aria-describedby={hintId} value={target} onChange={(e) => setTarget(e.target.value)} />}
+              </Field>
+            ))}
         </>
       ) : (
         <Field label={pending.kind === "submit" ? "Note for the reviewer (optional)" : "Why (optional)"}>

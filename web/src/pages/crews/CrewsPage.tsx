@@ -15,6 +15,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
 import { PageHeader } from "@/ui/PageHeader";
+import { PiecesGuide } from "@/ui/PiecesGuide";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 
@@ -38,6 +39,7 @@ export function CrewsPage() {
           )
         }
       />
+      <PiecesGuide />
       {platform && (
         <Tabs
           label="Which crews"

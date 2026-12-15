@@ -953,6 +953,21 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .version-file { display: grid; gap: 4px; }
 .manifest-input { min-height: 240px; }
 .manifest-error { align-items: flex-start; }
+/* "How the pieces fit" (T5-1): the shared definitions under a page header. */
+.pieces-guide { margin: calc(-1 * var(--space-2)) 0 var(--space-4); }
+.pieces-guide summary { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: var(--text-sm); font-weight: 600; color: var(--accent-text); list-style: none; }
+.pieces-guide summary::-webkit-details-marker { display: none; }
+.pieces-guide[open] .chev { transform: rotate(180deg); }
+.pieces-guide[open] { display: grid; gap: var(--space-2); }
+.pieces-list { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; }
+.pieces-list > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--space-3); }
+.pieces-list dt { font-weight: 600; }
+.pieces-list dd { margin: 0; }
+@media (max-width: 760px) { .pieces-list > div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+/* A connector version's form (T5-2): one row per tool. */
+.connector-tools { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.connector-tool { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
+@media (max-width: 760px) { .connector-tool { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Preview panel ---------- */
 .convo.with-preview { grid-template-columns: minmax(0, 1fr) var(--preview-w, 600px); }
