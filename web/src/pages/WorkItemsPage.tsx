@@ -35,7 +35,7 @@ import {
   type InboxFilter,
   type InboxState,
 } from "@/work/inbox";
-import { capitalize, sourceLabel, WORK_ITEM_SOURCES, WORK_ITEM_STATUSES } from "@/work/logic";
+import { capitalize, IGNORED_MESSAGE, nothingChanges, sourceLabel, UNDONE_MESSAGE, WORK_ITEM_SOURCES, WORK_ITEM_STATUSES } from "@/work/logic";
 import { MergeRequestLine, SESSIONS_AT_A_TIME } from "./workItemParts";
 import { useAskReason, useConfirm } from "@/ui/useConfirm";
 
@@ -169,7 +169,7 @@ export function WorkItemsPage() {
   };
   const bulkIgnore = async () => {
     const reason = (
-      await askReason(`Ignore ${chosen.length === 1 ? "this item" : `these ${chosen.length} items`}? The issues stay open at their source.`, {
+      await askReason(`Ignore ${chosen.length === 1 ? "this item" : `these ${chosen.length} items`}? ${nothingChanges(chosen.map((w) => w.source))}`, {
         confirmLabel: "Next",
         reasonLabel: "Why ignore?",
         reasonHint: "Saved with each item.",
@@ -180,7 +180,7 @@ export function WorkItemsPage() {
     return confirmThen(
       "ignore",
       () => api.workItems.bulkWorkItems({ ...req, confirmCount: 0 }),
-      (n) => `Ignore ${plural(n)} in Workbench? The issues stay open at their source.`,
+      (n) => `Ignore ${plural(n)} in Workbench? ${nothingChanges(chosen.map((w) => w.source))}`,
       "Ignore",
       (n) => api.workItems.bulkWorkItems({ ...req, confirmCount: n }),
       (r) => `${plural(r.done)} ignored.${problems(r)}`,
@@ -211,13 +211,13 @@ export function WorkItemsPage() {
   };
   const ignoreOne = async (w: WorkItem) => {
     const reason = (
-      await askReason(`Ignore “${w.title || w.externalId}”? The issue stays open at its source.`, {
+      await askReason(`Ignore “${w.title || w.externalId}”? ${nothingChanges([w.source])}`, {
         confirmLabel: "Ignore",
         reasonLabel: "Why ignore?",
         reasonHint: "Saved with the item.",
       })
     )?.trim();
-    if (reason) void act(`ignore:${w.id}`, () => api.workItems.ignoreWorkItem({ id: w.id, reason }), "Ignored. Undo is on the row.");
+    if (reason) void act(`ignore:${w.id}`, () => api.workItems.ignoreWorkItem({ id: w.id, reason }), IGNORED_MESSAGE);
   };
 
   // The newest handoff in view, for the preview of Triage's comment.
@@ -238,7 +238,7 @@ export function WorkItemsPage() {
     <div className="page">
       <PageHeader
         title="Inbox"
-        description={`${ig ? `Issues from ${ig.name}. ` : ""}Every item says who has it, or why it's waiting.`}
+        description={`${ig ? `Work from ${ig.name}.` : "Work that arrives from your connected tools: issues, merge requests, alerts and Teams mentions."} Each one shows who has it, or why it's waiting.`}
         actions={
           <>
             {/* The same crew's board when the Inbox is filtered to one (P5.3). */}
@@ -450,7 +450,7 @@ export function WorkItemsPage() {
                   onStart={(name) => void act(`start:${w.id}`, () => api.workItems.startWorkItem({ id: w.id, bot: name }), `${label(name)} started on “${w.title || w.externalId}”.`)}
                   onAssign={(name) => void act(`assign:${w.id}`, () => api.workItems.assignWorkItem({ id: w.id, bot: name }), `Assigned to ${label(name)}; start it when you are ready.`)}
                   onIgnore={() => void ignoreOne(w)}
-                  onUndo={() => void act(`undo:${w.id}`, () => api.workItems.undoIgnoreWorkItem({ id: w.id }), "Taken back: it waits for a person.")}
+                  onUndo={() => void act(`undo:${w.id}`, () => api.workItems.undoIgnoreWorkItem({ id: w.id }), UNDONE_MESSAGE)}
                 />
               ))}
             </ul>
