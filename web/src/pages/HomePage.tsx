@@ -10,8 +10,8 @@
  * the page's heading, the budget pill moves into the top bar and Send is
  * an icon.
  */
-import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { ArrowRight, ArrowUp, BarChart3, Headset, LayoutTemplate, MessageSquare, Share2, Wallet } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
@@ -19,11 +19,15 @@ import { useRpc } from "@/api/useRpc";
 import { chatClient } from "@/api/chat/a2aChatClient";
 import { agentRef, config } from "@/config";
 import type { Session } from "@/gen/kagent/api/v1/sessions_pb";
+import { AppStatus } from "@/gen/workbench/v1/apps_pb";
+import { setHowItWorks, useHowItWorks } from "@/lib/howItWorks";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, newRequestId, monthName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { TopbarSlot, usePhone } from "@/layout/TopbarSlot";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { useToast } from "@/ui/Toast";
+import { InfoHint, Tooltip } from "@/ui/Tooltip";
 import { resetDay, useMakerBudget, whoToAsk, type MakerBudget } from "@/usage/makerBudget";
 import { queueFirstMessage } from "./conversation/firstMessage";
 import "./home.css";
@@ -31,9 +35,17 @@ import { RelativeTime } from "@/ui/RelativeTime";
 
 /** The kinds of thing a goal can deliver; each starts the sentence for the person to finish. */
 const STARTERS = [
-  { label: "An app", icon: LayoutTemplate, text: "I want an app that " },
-  { label: "A report", icon: BarChart3, text: "I want a report of " },
-  { label: "A connector", icon: Share2, text: "I want a connector to " },
+  { label: "An app", icon: LayoutTemplate, text: "I want an app that ", hint: "A tool people use in the browser" },
+  { label: "A report", icon: BarChart3, text: "I want a report of ", hint: "Figures from your data, once or every week" },
+  { label: "A connector", icon: Share2, text: "I want a connector to ", hint: "Lets bots read or update another system" },
+] as const;
+
+/** How Workbench works, in four steps, under the starters. */
+export const HOW_IT_WORKS = [
+  "Say what you want.",
+  "Check the plan, then press Start.",
+  "Bots build it, and each part is checked before it counts as done.",
+  "Try the test version, then ask to make it live.",
 ] as const;
 
 /** How many recent conversations Home shows before See all. */
@@ -87,6 +99,12 @@ export function HomePage() {
   const [allRecent, setAllRecent] = useState(false);
   const recent = allRecent ? sessions.data : sessions.data?.slice(0, RECENT);
   const apps = useRpc(async (signal) => (await api.apps.listApps({ mine: true }, { signal })).apps, []);
+  // The four steps show until the person has an app that is live, their first finished goal this page can see.
+  // Hide keeps them away after that; the rail's How Workbench works brings them back.
+  const howChoice = useHowItWorks();
+  const hasLive = apps.data?.some((a) => a.status === AppStatus.LIVE) ?? false;
+  // Waits for the apps, so the steps don't show and then vanish for someone who has one live.
+  const showHow = howChoice === "shown" || (howChoice === undefined && (apps.data !== undefined || !!apps.error) && !hasLive);
 
   const start = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -117,6 +135,20 @@ export function HomePage() {
     }
   };
 
+  // The rail's How Workbench works brings the person here to read the steps.
+  const location = useLocation();
+  const howRef = useRef<HTMLElement>(null);
+  const toast = useToast();
+  const askedForHow = (location.state as { howItWorks?: boolean } | null)?.howItWorks === true;
+  useEffect(() => {
+    if (askedForHow) howRef.current?.focus();
+  }, [askedForHow, location.key]);
+  const hideHow = () => {
+    setHowItWorks("hidden");
+    toast("Hidden. To see it again, use How Workbench works at the bottom of the menu.");
+    input.current?.focus();
+  };
+
   const startWith = (text: string) => {
     setPrompt(text);
     const el = input.current;
@@ -139,6 +171,7 @@ export function HomePage() {
             <span className="home-concierge">
               <Headset size={15} aria-hidden />
               Concierge
+              <InfoHint below label="About the Concierge" text="The Concierge turns your request into a plan. Builders do the work after you press Start." />
             </span>
           </div>
           <BudgetPill budget={budget} />
@@ -148,7 +181,8 @@ export function HomePage() {
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-words">
           <Question id="hero-title">What do you want to get done?</Question>
-          {!phone && <p className="muted">Say it in your own words. I'll turn it into a goal you can check before anything starts.</p>}
+          {/* A phone has room for less, but still says that the plan is checked first. */}
+          <p className="muted">{phone ? "I'll turn it into a plan you can check first." : "Say it in your own words. I'll turn it into a goal you can check before anything starts."}</p>
         </div>
         <form className="prompt-form" onSubmit={start}>
           <label htmlFor="prompt" className="sr-only">
@@ -197,14 +231,39 @@ export function HomePage() {
         ) : (
           <div className="starters" role="group" aria-label="Start from a kind of thing">
             {STARTERS.map((s) => (
-              <button key={s.label} type="button" className="chip starter" onClick={() => startWith(s.text)}>
-                <s.icon size={16} aria-hidden />
-                {s.label}
-              </button>
+              <Tooltip key={s.label} align="start" text={s.hint}>
+                {(hint) => (
+                  <button type="button" className="chip starter" aria-describedby={hint} onClick={() => startWith(s.text)}>
+                    <s.icon size={16} aria-hidden />
+                    {s.label}
+                  </button>
+                )}
+              </Tooltip>
             ))}
           </div>
         )}
       </section>
+
+      {showHow && (
+        <section className="how-it-works" aria-labelledby="how-title" ref={howRef} tabIndex={-1}>
+          <div className="how-head">
+            <h2 id="how-title">How Workbench works</h2>
+            <Button size="sm" variant="ghost" aria-label="Hide How Workbench works" onClick={hideHow}>
+              Hide
+            </Button>
+          </div>
+          <ol className="how-steps">
+            {HOW_IT_WORKS.map((step, i) => (
+              <li key={step}>
+                <span className="how-num" aria-hidden>
+                  {i + 1}
+                </span>
+                <span>{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <div className="home-grid">
         <section aria-labelledby="recent-title" className="home-section">

@@ -73,6 +73,16 @@ describe("the rail", () => {
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
   });
 
+  it("links to How Workbench works from its foot, which opens the steps on New goal again", async () => {
+    applyPersona(useMockWorld(), "platform");
+    window.localStorage.setItem("workbench.howItWorks", "hidden");
+    renderShell("/board");
+    await userEvent.click(await screen.findByRole("link", { name: "How Workbench works" }));
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/$/);
+    expect(window.localStorage.getItem("workbench.howItWorks")).toBe("shown");
+    window.localStorage.removeItem("workbench.howItWorks");
+  });
+
   it("opens notifications over the page, not inside the rail, and closes on Escape or a click elsewhere", async () => {
     applyPersona(useMockWorld(), "platform");
     renderShell();
@@ -197,6 +207,18 @@ describe("crew and mode (P2.22)", () => {
       expect(p.crewId).toBe(second);
       expect(p.mode).toBe(WorkspaceMode.MAKER);
     });
+  });
+
+  it("labels the crew picker and says what the crew and each mode are for", async () => {
+    applyPersona(useMockWorld(), "platform");
+    renderWithLinks();
+    const crew = await screen.findByRole("combobox", { name: "Crew you're working in" });
+    // "Crew" is drawn; the rest of the name is for screen readers.
+    expect(screen.getByText("Crew", { selector: "label" })).toBeInTheDocument();
+    expect(crew).toHaveAccessibleDescription("The team whose bots, budget and approvers you're using.");
+    const hint = "Maker: make apps, reports and connectors. Engineer: also run the bots, crews and integrations behind them.";
+    expect(screen.getByRole("button", { name: "Maker" })).toHaveAccessibleDescription(hint);
+    expect(screen.getByRole("button", { name: "Engineer" })).toHaveAccessibleDescription(hint);
   });
 
   it("hides engineer pages in Maker mode without blocking them", async () => {
