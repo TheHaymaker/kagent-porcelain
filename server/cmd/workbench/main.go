@@ -48,6 +48,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/botlib"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/connector"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
@@ -378,6 +379,21 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	tools.Images, server.Images = imageSvc, imageSvc
+	if cfg.Connectors != nil {
+		// Connector test copies (P4.5) run in their own namespace, apart from
+		// the crews' real tools; they need the cluster crews use.
+		kube, ok := provisionerKube(provisioner)
+		if !ok {
+			return errors.New("connectors needs crews.kubernetes: test copies run in the cluster")
+		}
+		tools.Connectors = &connector.Service{Store: db, Cluster: connector.Kube{Client: kube.Client}, Caller: connector.MCPCaller{},
+			Config: *cfg.Connectors, Audit: recorder, Log: log, SecretValue: server.CrewSecretValue,
+			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) },
+			Role: func(ctx context.Context, personID string, groups []string, crewID string) (string, error) {
+				r, err := crews.RoleOf(ctx, personID, groups, crewID)
+				return string(r), err
+			}}
+	}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err

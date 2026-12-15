@@ -4,10 +4,11 @@
 #
 # Builds a connector, an MCP server with one tool per described action, from
 # the python-mcp-server template in GitLab, with tests, read-only unless a
-# write was asked for by name. It stops at a tested, reviewed project: it has
-# no tool that builds an image, deploys, registers or grants anything, and
-# none that reads or stores a credential. Trying it against a test copy,
-# the credential form and the approved deploy are P4.4 to P4.6.
+# write was asked for by name, then tries each tool on a test copy that
+# Workbench runs apart from the crews' real tools, with writes off (P4.5),
+# so the requester sees real results in chat. It has no tool that deploys,
+# registers or grants anything, and none that reads or stores a
+# credential: the approved deploy is P4.6.
 #
 # Default harness, workbench-gemini through the gateway. Its prompt ends with
 # the building-mcp-servers skill (agents/skills), appended by up.sh until
@@ -42,8 +43,8 @@ metadata:
 spec:
   description: >-
     Builds connectors: small servers that give agents named tools over
-    another system, read-only unless asked. Stops at a tested project; it
-    deploys nothing and never sees a credential.
+    another system, read-only unless asked, and tries each tool on a test
+    copy. It deploys nothing and never sees a credential.
   modelConfig: {name: workbench-gemini}
   systemPromptFrom:
     name: workbench-connector-builder-prompt
@@ -52,13 +53,17 @@ spec:
     # Only what building and checking a project needs, and the default
     # harness enforces these lists. No merge request, image build, Cloud Run
     # or app registration tool: a connector is not an app and is not
-    # deployed from here.
+    # deployed from here. CI builds its image; the test copy tools only run
+    # that build apart from the crews' real tools.
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
         tools:
           - work_report
           - memory_recall
           - lesson_propose
+          - connector_test_copy
+          - connector_try_tool
+          - connector_status
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools:
@@ -69,6 +74,7 @@ spec:
           - gitlab_get_file
           - gitlab_commit_files
           - gitlab_restore_from_template
+          - gitlab_get_pipeline_status
     - mcp:
         server: {kind: RemoteMCPServer, name: build-mcp}
         tools: [build_run_checks, build_get_status]

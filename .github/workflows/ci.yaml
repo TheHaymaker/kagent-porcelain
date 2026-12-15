@@ -240,6 +240,7 @@ jobs:
                        "waker": {"enabled": True, "image": "waker:ci"}},
                "ingest": {"enabled": True, "image": "workbench-ingest:ci", "gke": {"securityPolicy": "workbench-ingest"}},
                "crews": {"rbac": True}, "messaging": {"enabled": True},
+               "connectors": {"drafts": {"enabled": True}},
                "preview": {"enabled": True, "host": "preview.workbench.example.com"}}
           v["web"]["host"] = "workbench.example.com"
           v["config"]["preview"] = {"origin": "https://preview.workbench.example.com"}
