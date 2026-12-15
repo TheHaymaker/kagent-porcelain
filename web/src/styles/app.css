@@ -306,6 +306,40 @@ legend { padding: 0; }
 .mobile-nav-panel > * { flex-shrink: 0; }
 .mobile-nav-head { display: flex; align-items: center; justify-content: space-between; }
 
+/* Tooltips and (i) hints (ui/Tooltip.tsx): shown on hover, on keyboard focus
+   and on a tap of an (i), kept while the pointer is on them, hidden with Escape.
+   Hidden ones take no room, so one near an edge never makes the page scroll sideways. */
+.tip-wrap { position: relative; display: inline-flex; }
+.tip-wrap.tip-block { display: block; }
+.tip {
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); z-index: 50;
+  width: max-content; max-width: min(280px, 80vw); padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm); background: var(--text); color: var(--bg); box-shadow: var(--shadow-lg);
+  font-size: var(--text-xs); line-height: 18px; font-weight: 500; text-align: left; white-space: normal; text-wrap: pretty;
+  display: none;
+}
+.tip-below > .tip { top: calc(100% + 6px); bottom: auto; }
+.tip-block > .tip { left: 0; right: 0; transform: none; width: auto; max-width: none; }
+.tip-start > .tip { left: 0; transform: none; }
+.tip-end > .tip { left: auto; right: 0; transform: none; }
+.tip-wrap.tip-on > .tip { display: block; }
+/* A tap on a touch screen leaves :hover behind, so only a real pointer shows it on hover. */
+@media (hover: hover) {
+  .tip-wrap:hover > .tip { display: block; }
+}
+/* Keyboard focus only: after a click the pointer decides. Its own rule, since a browser without :has() drops the whole rule. */
+.tip-wrap:has(:focus-visible) > .tip { display: block; }
+.tip-wrap.tip-off > .tip { display: none; }
+.info-hint {
+  display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: none; color: var(--text-muted); cursor: help; vertical-align: middle;
+}
+.info-hint:hover { color: var(--text); background: var(--surface-2); }
+.info-hint:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (pointer: coarse) {
+  .info-hint { width: 32px; height: 32px; }
+}
+
 /* Notifications */
 .bell { position: relative; }
 .bell-dot {
@@ -765,7 +799,15 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .board-column { display: grid; gap: var(--space-2); align-content: start; background: var(--surface-2); border-radius: var(--radius-lg); padding: var(--space-3); min-height: 120px; scroll-snap-align: start; }
 .board-column-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--text-sm); font-weight: 650; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .board-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--surface-3); display: inline-grid; place-items: center; font-size: var(--text-xs); }
+/* What a column's tasks wait on (T1-4), under its heading. */
+.board-column-hint { margin-top: calc(-1 * var(--space-1)); text-wrap: pretty; }
 .board-empty { padding: var(--space-2) 0; }
+/* How the board works (T1-5): each column and its line, under the page's intro. */
+.board-how { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.board-how-list { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--text-sm); }
+.board-how-list > div { display: contents; }
+.board-how-list dt { font-weight: 600; }
+.board-how-list dd { margin: 0; color: var(--text-muted); }
 .board-tasks { list-style: none; display: grid; gap: var(--space-2); }
 .board-compact .board-columns { grid-auto-columns: minmax(240px, 1fr); }
 /* One lane per deliverable (P2.3): a heading over that deliverable's columns. */

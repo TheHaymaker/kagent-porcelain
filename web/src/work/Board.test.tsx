@@ -133,3 +133,35 @@ describe("WorkBoard", () => {
     expect(screen.getByRole("button", { name: "Record check" })).toBeInTheDocument();
   });
 });
+
+describe("teaching the board (T1-4, T1-6)", () => {
+  it("says under each column what its tasks wait on, and leaves Failed and Cancelled out while empty", async () => {
+    useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: board(ready) }; } }));
+    renderBoard([Role.REQUESTER]);
+    await screen.findByRole("article", { name: "Post to Teams" });
+    const waiting = screen.getByRole("listitem", { name: /^Waiting/ });
+    expect(waiting).toHaveAccessibleDescription("Waits for an earlier task");
+    expect(within(waiting).getByText("None")).toBeInTheDocument();
+    expect(screen.getByRole("listitem", { name: /^Ready/ })).toHaveAccessibleDescription("Can start. Press Start.");
+    expect(screen.getByRole("listitem", { name: /^Being checked/ })).toHaveAccessibleDescription("Finished, now being checked");
+    expect(screen.queryByRole("listitem", { name: /^Failed/ })).toBeNull();
+    expect(screen.queryByRole("listitem", { name: /^Cancelled/ })).toBeNull();
+    expect(screen.queryByText("Nothing here")).toBeNull();
+  });
+
+  it("shows Failed once a task is in it, with what to do", async () => {
+    useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: board(failed) }; } }));
+    renderBoard([Role.REQUESTER]);
+    expect(await screen.findByRole("listitem", { name: /^Failed/ })).toHaveAccessibleDescription("Didn't pass. Retry or cancel it.");
+    expect(screen.queryByRole("listitem", { name: /^Cancelled/ })).toBeNull();
+  });
+
+  it("explains agents and bots beside who is doing a task", async () => {
+    useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: board(ready) }; } }));
+    renderBoard([Role.REQUESTER]);
+    const card = await screen.findByRole("article", { name: "Post to Teams" });
+    expect(within(card).getByRole("button", { name: "What agents and bots are" })).toHaveAccessibleDescription(
+      "Agents are Workbench's own helpers: planner, builder, tester, reviewer and Verifier. Bots belong to your crew and do one job each.",
+    );
+  });
+});

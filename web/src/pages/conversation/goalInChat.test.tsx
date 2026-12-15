@@ -71,8 +71,8 @@ describe("a goal in chat", () => {
   it("shows this goal's board above the chat: a lane per deliverable with its state, checks and what it waits for", async () => {
     await open({ component: "GoalCard", goalId: GOAL, title: "agent title" });
     const board = await screen.findByRole("region", { name: "This goal's board" });
-    expect(within(board).getByText(/3 deliverables for this goal only\./)).toBeInTheDocument();
-    expect(within(board).getByRole("link", { name: "See every goal on the crew Board" })).toHaveAttribute("href", "/board?crew=crew_finance");
+    expect(within(board).getByText("What this goal makes. A part counts as done only after a separate check passes, such as tests or a reviewer.")).toBeInTheDocument();
+    expect(within(board).getByRole("link", { name: "See all goals" })).toHaveAttribute("href", "/board?crew=crew_finance");
     const lanes = within(within(board).getByRole("list", { name: "Deliverables" })).getAllByRole("listitem");
     // What a lane waits for arrives a moment after the board does.
     await waitFor(() => expect(lanes[2]).toHaveTextContent(/Waiting for .+ to approve a step\./));

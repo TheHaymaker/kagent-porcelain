@@ -38,6 +38,8 @@ import {
 import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
 import { useConfirm } from "@/ui/useConfirm";
+import { InfoHint } from "@/ui/Tooltip";
+import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT } from "./logic";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
   const { board, error, loading, applyTask, reconnect } = useBoard(scope);
@@ -171,17 +173,27 @@ function BoardColumns({
   botIds: Map<string, string>;
   onTask: (task: WorkTask) => void;
 }) {
-  const columns = COLUMNS.map((status) => ({ status, tasks: tasks.filter((t) => t.status === status) }));
+  // Failed and Cancelled only show once something is in them.
+  const columns = boardColumns(tasks);
   return (
     <div className="board-columns" role="list" aria-label="Tasks by status">
       {columns.map((col) => (
-        <section key={col.status} className="board-column" role="listitem" aria-labelledby={`col-${id}-${col.status}`}>
+        <section
+          key={col.status}
+          className="board-column"
+          role="listitem"
+          aria-labelledby={`col-${id}-${col.status}`}
+          aria-describedby={`col-${id}-${col.status}-hint`}
+        >
           <h3 id={`col-${id}-${col.status}`} className="board-column-head">
             <span>{TASK_STATUS_LABEL[col.status]}</span>
             <span className="board-count">{col.tasks.length}</span>
           </h3>
+          <p id={`col-${id}-${col.status}-hint`} className="board-column-hint small muted">
+            {COLUMN_HINT[col.status]}
+          </p>
           {col.tasks.length === 0 ? (
-            <p className="board-empty small muted">Nothing here</p>
+            <p className="board-empty small muted">None</p>
           ) : (
             <ul className="board-tasks">
               {col.tasks.map((t) => (
@@ -308,6 +320,7 @@ function Assignee({ task, botId }: { task: WorkTask; botId?: string }) {
       <span className="sr-only">{bot ? "Bot:" : "Agent:"}</span>
       {bot && botId ? <Link to={`/bots/${botId}`}>{assigneeLabel(task)}</Link> : <span>{assigneeLabel(task)}</span>}
       <span className="muted">{bot ? "bot" : task.assignee ? "agent" : ""}</span>
+      {(bot || task.assignee) && <InfoHint align="start" label="What agents and bots are" text={AGENT_OR_BOT_HINT} />}
     </>
   );
 }
