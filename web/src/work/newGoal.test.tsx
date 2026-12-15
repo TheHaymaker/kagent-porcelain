@@ -185,7 +185,7 @@ describe("New goal on the Board", () => {
     fireEvent.click(form.getByRole("button", { name: "Create goal" }));
     expect(await form.findByText(/Planning with the builder isn't set up in this Workbench yet/)).toBeInTheDocument();
     expect(dialog).not.toHaveTextContent("phaseAgents");
-    const builder = form.getByRole("radio", { name: /Plan it with the builder/ });
+    const builder = form.getByRole("radio", { name: /Plan it first/ });
     expect(builder).toHaveAttribute("aria-disabled", "true");
     expect(builder).toHaveTextContent("Not set up in this Workbench yet");
     expect(form.getByRole("radio", { name: /Start empty/ })).toHaveAttribute("aria-checked", "true");
