@@ -1,8 +1,8 @@
 # The Workbench Verifier (requirement 31, ADR 0016) on Gemini, for the GKE
 # test cluster. Rendered by deploy/gcp/up.sh (apply_verifier): ${NAMESPACE}.
 #
-# agents/verifier.yaml is the same agent for the Claude-harness pack. This
-# one runs on kagent's default harness with the workbench-gemini ModelConfig,
+# The Claude-harness copy (agents/verifier.yaml) was retired with that pack
+# on 15 Dec 2026. This one runs on kagent's default harness with the workbench-gemini ModelConfig,
 # which up.sh model routes through the model gateway, so its calls are
 # metered on the platform agents' key. Its prompt is agents/prompts/verifier.md,
 # in the builder's prompt ConfigMap.

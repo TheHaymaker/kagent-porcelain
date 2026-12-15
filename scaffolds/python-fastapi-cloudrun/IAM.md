@@ -30,9 +30,11 @@ The service is deployed with IAP enabled and without unauthenticated access:
   group (Workbench sets this from the app's audience when it registers access).
 - The IAP service agent `service-<project-number>@gcp-sa-iap.iam.gserviceaccount.com`
   gets `roles/run.invoker` on the service.
-- Set `IAP_AUDIENCE` (`/projects/<project-number>/locations/<region>/services/<service>`)
-  so the app verifies the signed `X-Goog-IAP-JWT-Assertion` instead of trusting
-  the plain email header.
+- On Cloud Run the app always verifies the signed `X-Goog-IAP-JWT-Assertion`
+  and ignores the plain email header. The audience is `IAP_AUDIENCE` when set,
+  otherwise the service's own
+  `/projects/<project-number>/locations/<region>/services/<service>`, read from
+  the metadata server. If it can find neither, it refuses every request.
 
 ## 3. Deployers
 
@@ -43,6 +45,26 @@ The service is deployed with IAP enabled and without unauthenticated access:
 | Workbench promotion (after approval) | deploy **production** | `roles/run.developer` on the production project; `roles/iam.serviceAccountUser` on each app runtime account |
 
 The builder agent itself has no Google identity at all.
+
+### Merge-request builds
+
+A merge request's pipeline runs code nobody has reviewed yet, and it can
+edit `.gitlab-ci.yml` itself. So what limits it is IAM, not the CI file:
+
+- In the Workload Identity pool's provider, map
+  `attribute.protected_ref` to `assertion.ref_protected=="true"`.
+- Grant `roles/artifactregistry.writer` on `AR_REPOSITORY` only to
+  `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/attribute.protected_ref/true`.
+- Give every other ref writer access only on `AR_MR_REPOSITORY`, a separate
+  repository with a cleanup policy that deletes images after a few days.
+  The preview tool can deploy from it (its image prefix); production
+  deploys only images from `AR_REPOSITORY`.
+- Cloud Builds from unprotected refs run as `CLOUDBUILD_MR_SERVICE_ACCOUNT`,
+  a service account that can write to `AR_MR_REPOSITORY` and nothing else,
+  so a `RUN` step in an unreviewed Dockerfile gets no wider access.
+
+Until `AR_MR_REPOSITORY` is set, merge-request builds still push to
+`AR_REPOSITORY` and the pipeline prints a warning.
 
 ## Required APIs
 

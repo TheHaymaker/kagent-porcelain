@@ -1,12 +1,13 @@
+// The shared styles load first, so a page's own stylesheet can refine them.
+import "./styles/fonts.css";
+import "./styles/tokens.css";
+import "./styles/app.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { loadConfig } from "./config";
 import { setApiBaseUrl, setApiTransport } from "./api/transport";
 import { App } from "./App";
 import { applyTheme, readTheme } from "./lib/theme";
-import "./styles/fonts.css";
-import "./styles/tokens.css";
-import "./styles/app.css";
 
 async function boot() {
   applyTheme(readTheme());

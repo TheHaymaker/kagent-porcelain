@@ -122,12 +122,12 @@ function DailyBars({ lines, total }: { lines: UsageLine[]; total: number }) {
       <p className="chart-total">
         {money(total)} <span className="muted small">in 14 days</span>
       </p>
-      <div className="bars" role="img" aria-label={`Daily spend over 14 days, ${money(total)} in total. A table follows.`}>
+      <div className="bars" role="list" aria-label={`Daily spend over 14 days, ${money(total)} in total. A table follows.`}>
         {lines.map((l) => {
           const cents = Number(l.costCents);
           return (
-            <div key={l.key} className="bar-col" tabIndex={0} aria-label={`${day(l.key)}: ${money(cents)}`}>
-              <span className="bar-tip" role="tooltip">
+            <div key={l.key} className="bar-col" role="listitem" tabIndex={0} aria-label={`${day(l.key)}: ${money(cents)}`}>
+              <span className="bar-tip" aria-hidden>
                 {day(l.key)}
                 <strong>{money(cents)}</strong>
               </span>

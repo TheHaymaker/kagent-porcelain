@@ -7,6 +7,7 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strconv"
 
 	"github.com/kagent-dev/kagent/go/core/pkg/auth"
@@ -261,6 +262,9 @@ func toStatus(err error) error {
 	case errors.Is(err, context.Canceled):
 		return status.Error(codes.Canceled, "canceled")
 	}
+	// The caller is told only that something broke; the cause goes to the log,
+	// or nobody can find out what it was.
+	slog.Error("request failed with an unmapped error", "error", err)
 	return status.Error(codes.Internal, "internal error")
 }
 

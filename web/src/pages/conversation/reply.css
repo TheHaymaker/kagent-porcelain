@@ -42,3 +42,5 @@
 .question-own .input { flex: 1; min-width: 180px; }
 .question-answers { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 @media (max-width: 760px) { .reply-working, .reply-failed, .reply-stopped { margin-left: 0; } }
+
+@media (pointer: coarse) { .question-choice { min-height: 44px; } }

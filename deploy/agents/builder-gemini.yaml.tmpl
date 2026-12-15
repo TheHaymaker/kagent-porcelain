@@ -1,8 +1,8 @@
 # The Workbench builder on Gemini (deploy/agents/builder-gemini.md), for the
 # GKE test cluster. Rendered by deploy/gcp/up.sh: ${NAMESPACE}.
 #
-# The full builder pack in agents/ targets kagent's Claude harness with a
-# shell, skills and a reviewer subagent. This one runs on kagent's default
+# The only builder: the Claude-harness pack that used to live in agents/ was
+# retired on 15 Dec 2026 (agents/README.md). This one runs on kagent's default
 # harness with the workbench-gemini model and works only through tools:
 # Workbench's own, GitLab (files and projects in the apps group), build
 # (Cloud Build), Cloud Run previews (changes need approval) and the

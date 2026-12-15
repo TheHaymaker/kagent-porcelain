@@ -39,6 +39,8 @@ export function Dialog({
     }
   }, [open]);
   return (
+    // A click on the backdrop closes it as a pointer shortcut; Escape (onCancel) does the same from the keyboard.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={ref}
       className={`dialog dialog-${variant}`}

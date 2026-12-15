@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
 import { LogOut, Menu, Moon, Plus, Sun, X } from "lucide-react";
 import { api } from "@/api/clients";
@@ -12,6 +12,7 @@ import { IconButton } from "@/ui/Button";
 import { CommandBar } from "./CommandBar";
 import { NotificationsBell } from "./NotificationsBell";
 import { useWorkspace, WorkspaceProvider, type Mode } from "./Workspace";
+import { ErrorBoundary } from "@/ui/ErrorBoundary";
 
 /**
  * Who sees an entry: everyone, or crew members, platform engineers and
@@ -139,6 +140,71 @@ function Shell({ children }: { children: ReactNode }) {
 
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
+  // Each page names the tab after its heading, and moving between pages puts
+  // the keyboard and screen reader at the top of the new one.
+  const mainRef = useRef<HTMLElement>(null);
+  const firstPage = useRef(true);
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    const name = () => {
+      const heading = main.querySelector("h1")?.textContent?.trim();
+      document.title = heading ? `${heading} · Workbench` : "Workbench";
+    };
+    name();
+    // Detail pages get their heading once their data arrives.
+    const observer = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(name);
+    observer?.observe(main, { childList: true, subtree: true, characterData: true });
+    if (firstPage.current) firstPage.current = false;
+    else {
+      // Leave focus alone when the control just used is still on the page
+      // (a tab, a list row that opens a detail beside it).
+      const active = document.activeElement;
+      if (!active || active === document.body || !main.contains(active)) main.focus({ preventScroll: true });
+    }
+    return () => observer?.disconnect();
+  }, [location.pathname]);
+
+  // The phone menu is a modal: Escape closes it, Tab stays inside it, and
+  // focus goes back to the button that opened it.
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const drawerOpen = phone && menuOpen;
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const opener = document.querySelector<HTMLElement>(".menu-btn");
+    const openedOn = window.location.pathname;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMenuOpen(false);
+        return;
+      }
+      if (e.key !== "Tab" || !drawerRef.current) return;
+      const stops = [...drawerRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), select, input, [tabindex]:not([tabindex='-1'])")].filter(
+        (el) => el.offsetParent !== null || el === document.activeElement,
+      );
+      const first = stops[0];
+      const last = stops.at(-1);
+      if (!first || !last) return;
+      const inside = drawerRef.current.contains(document.activeElement);
+      if (e.shiftKey && (document.activeElement === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      // Closed without going anywhere: back to the button. Went to another
+      // page: to the top of that page.
+      if (window.location.pathname === openedOn) opener?.focus();
+      else document.getElementById("main")?.focus({ preventScroll: true });
+    };
+  }, [drawerOpen]);
+
   const brand = (
     <NavLink to="/" className="brand" aria-label="Workbench home">
       <span className="brand-mark" aria-hidden>
@@ -163,8 +229,9 @@ function Shell({ children }: { children: ReactNode }) {
                 <NavLink to={item.to} className="nav-link">
                   <span>{item.label}</span>
                   {item.badge && waiting > 0 && (
-                    <span className="nav-badge" aria-label={`${waiting} waiting for you`}>
-                      {waiting}
+                    <span className="nav-badge">
+                      <span aria-hidden>{waiting}</span>
+                      <span className="sr-only">, {waiting} waiting for you</span>
                     </span>
                   )}
                 </NavLink>
@@ -225,8 +292,9 @@ function Shell({ children }: { children: ReactNode }) {
       )}
       {phone && menuOpen && (
         <div className="mobile-nav" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="mobile-nav-backdrop" onClick={() => setMenuOpen(false)} />
-          <div className="mobile-nav-panel">
+          {/* A pointer shortcut only: the keyboard closes the menu with Escape or the Close button. */}
+          <div className="mobile-nav-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} />
+          <div className="mobile-nav-panel" ref={drawerRef}>
             <div className="mobile-nav-head">
               <span className="brand-name">Workbench</span>
               <IconButton label="Close menu" onClick={() => setMenuOpen(false)} autoFocus>
@@ -239,8 +307,9 @@ function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-      <main id="main" className="main" tabIndex={-1}>
-        {children}
+      <main id="main" className="main" tabIndex={-1} ref={mainRef}>
+        {/* A page that breaks leaves the rail in place, and resets when the person moves on. */}
+        <ErrorBoundary resetKey={location.pathname}>{children}</ErrorBoundary>
       </main>
     </div>
   );

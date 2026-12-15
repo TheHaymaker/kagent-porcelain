@@ -103,7 +103,7 @@ function UsedUpBanner({ budget: b, onRaise }: { budget: CrewBudget; onRaise: () 
   const goals = groupWaiting(b.waiting);
   const who = b.maintainers.map(maintainerLabel).join(", ") || "none listed";
   return (
-    <section className="banner banner-warning used-up" role="region" aria-label={`${b.crewName} used its monthly budget`}>
+    <section className="banner banner-warning used-up" aria-label={`${b.crewName} used its monthly budget`}>
       <PauseCircle size={20} aria-hidden />
       <div>
         <h2>{b.crewName} used its monthly budget</h2>
