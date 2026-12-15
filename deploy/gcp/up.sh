@@ -331,6 +331,29 @@ CFG
   fi
 }
 
+# bash_off_check stops a deploy whose kagent controller would give agents
+# kagent's built-in bash. bash runs with no approval, and from it an agent
+# could call the model gateway or an MCP server it is bound to directly, with
+# Substrate adding the credentials, stepping around its tool list. Code a
+# skill needs to run is an MCP tool bound with requireApproval instead
+# (agents/README.md, Skills). It reads the configuration kagent's chart
+# rendered, so an override that turns bash back on fails here too.
+bash_off_check() {
+  local cfg
+  cfg=$(kubectl -n "$NAMESPACE" get configmap kagent-controller -o jsonpath='{.data.controller\.yaml}') \
+    || die "cannot read kagent's controller configuration (ConfigMap kagent-controller)"
+  # The chart writes the file with toYaml: runtimeDefaults at the top level,
+  # builtinTools two spaces in, disableBash four.
+  if ! awk '
+    /^[^ #]/ { rd = ($0 ~ /^runtimeDefaults:/); bt = 0; next }
+    rd && /^  [^ #]/ { bt = ($0 ~ /^  builtinTools:/); next }
+    rd && bt && /^    disableBash:[ ]*true[ ]*$/ { found = 1 }
+    END { exit !found }' <<<"$cfg"; then
+    die "kagent's controller configuration does not turn off agents' built-in bash (runtimeDefaults.builtinTools.disableBash must be true; see deploy/helm/values-workbench.yaml)"
+  fi
+  echo "  Agents' built-in bash is off"
+}
+
 phase_kagent() {
   kubeconfig
   deploy_hold
@@ -501,6 +524,7 @@ config:
 ui: {externalUrl: ""}
 V
   kagent_install "$ROOT/deploy/helm/values-workbench.yaml,$STATE/kagent-workbench.yaml"
+  bash_off_check
   # kagent install puts Substrate's credential policy back to kagent alone;
   # crews' bots need theirs to call the model gateway.
   say "Crews' credential access (Substrate's credential provider)"

@@ -69,6 +69,19 @@ config:
     allowHttp: true
     allowPrivateNetworks: true
     issuer: https://workbench.example.com
+  runtimeDefaults:
+    builtinTools:
+      # No agent gets kagent's built-in bash (Brett, 15 Dec 2026). kagent's
+      # default (ADK) harness gives every agent bash, with skills or without,
+      # and it runs with no approval: from it an agent could call the model
+      # gateway or any MCP server it is bound to directly, with Substrate
+      # adding the credentials, and so step around its tool list. Code a
+      # skill needs to run is an MCP tool bound with requireApproval, which
+      # pauses for a person in chat. up.sh's workbench phase refuses a
+      # controller whose configuration turns bash back on. The file tools
+      # (read_file, write_file, edit_file) stay: they work only in the
+      # agent's own workspace and reach no network.
+      disableBash: true
 
 ui:
   # Platform engineers keep kagent's own UI for agents, models and tool
