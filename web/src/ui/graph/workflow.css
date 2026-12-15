@@ -106,10 +106,9 @@
   border-radius: var(--radius-pill);
   font-size: var(--text-2xs);
   font-weight: 700;
-  color: #fff;
 }
-.wf-node-flag-danger { background: var(--danger); }
-.wf-node-flag-warning { background: var(--warning); }
+.wf-node-flag-danger { background: var(--danger); color: var(--on-danger); }
+.wf-node-flag-warning { background: var(--warning); color: var(--on-warning); }
 .wf-node-state { position: absolute; bottom: -10px; right: 8px; font-size: var(--text-2xs); }
 
 .wf-canvas .react-flow__handle.wf-port {

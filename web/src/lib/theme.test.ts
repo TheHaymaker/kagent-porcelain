@@ -39,4 +39,16 @@ describe("theme", () => {
     setTheme("light", s);
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
+
+  it("tells the browser which scheme to draw its own controls in", () => {
+    const meta = document.createElement("meta");
+    meta.name = "color-scheme";
+    meta.content = "light";
+    document.head.append(meta);
+    applyTheme("dark");
+    expect(meta.content).toBe("dark");
+    applyTheme("light");
+    expect(meta.content).toBe("light");
+    meta.remove();
+  });
 });

@@ -66,9 +66,11 @@
   --success-soft: #e6f4ec;
   --success-text: #1f7a4d;
   --warning: #8a5300;
+  --on-warning: #ffffff;      /* text on a solid warning fill */
   --warning-soft: #fff3dc;
   --warning-text: #8a5300;
   --danger: #ba1a1a;          /* error */
+  --on-danger: #ffffff;       /* text on a solid danger fill */
   --danger-soft: #ffdad6;     /* error-container */
   --danger-text: #93000a;     /* on-error-container */
   --info: #1d5fa8;
@@ -81,6 +83,8 @@
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --scrim: rgba(10, 14, 22, 0.45);   /* behind dialogs and the phone menu */
+  --device-bezel: #1b1f27;           /* the frame drawn around a phone preview */
 
   /* Motion. */
   --dur-state: 120ms;
@@ -118,13 +122,17 @@
   --success-soft: #15301f;
   --success-text: #5cc98f;
   --warning: #f0b453;
+  --on-warning: #1f1400;
   --warning-soft: #33270f;
   --warning-text: #f0b453;
   --danger: #f2877d;
+  --on-danger: #2b0906;
   --danger-soft: #3a1714;
   --danger-text: #f6a59d;
   --info: #79b0ef;
   --info-soft: #14263b;
   --info-text: #79b0ef;
   --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --device-bezel: #3a414d;
 }
