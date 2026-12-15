@@ -42,7 +42,8 @@ export function ToolPicker({
               const k = key(s.server, t.tool);
               const on = selected.has(k);
               const tooHigh = !!t.needs && rank(t.needs) > rank(autonomy);
-              const why = !t.granted ? "not granted to the crew" : tooHigh ? `needs ${t.needs}` : "";
+              const needs = t.needs ?? "";
+              const why = !t.granted ? "not granted to the crew" : tooHigh ? `needs the ${needs.charAt(0).toUpperCase()}${needs.slice(1)} level` : "";
               return (
                 <label key={k} title={why || undefined}>
                   <input type="checkbox" checked={on} disabled={!on && (!t.granted || tooHigh)} onChange={(e) => toggle(k, e.target.checked)} />

@@ -16,6 +16,7 @@ import { PiecesGuide } from "@/ui/PiecesGuide";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { NewBotDialog } from "@/bots/NewBotDialog";
+import { templateSummary } from "@/bots/logic";
 import { BOT_STATUS_LABEL, BOT_STATUS_TONE } from "@/work/logic";
 
 const STATUSES = [BotStatus.ACTIVE, BotStatus.PAUSED, BotStatus.DRAFT, BotStatus.RETIRED];
@@ -42,7 +43,7 @@ export function BotsPage() {
     <div className="page">
       <PageHeader
         title="Bots"
-        description="Bots own a responsibility over time: they watch for work, run on a schedule or heartbeat, and ask before changing their own goal, tools, model or schedule."
+        description="A bot is a helper with one job, like sorting new issues. It works for a crew, uses only the tools the crew allows, and asks before it changes its own setup."
         actions={
           <>
             <Button variant="primary" icon={<Plus size={16} />} onClick={() => setNewOpen(true)}>
@@ -123,7 +124,7 @@ export function BotsPage() {
                   <th scope="col">Bot</th>
                   <th scope="col">Status</th>
                   <th scope="col">Crew</th>
-                  <th scope="col">Last heartbeat</th>
+                  <th scope="col">Last check</th>
                   <th scope="col">Last run</th>
                   <th scope="col">Owner</th>
                 </tr>
@@ -135,13 +136,13 @@ export function BotsPage() {
                       <Link to={`/bots/${b.id}`} className="table-title">
                         {b.spec?.displayName || b.name}
                       </Link>
-                      <span className="muted small table-sub">{b.spec?.goal}</span>
+                      <span className="muted small table-sub">{templateSummary(b.spec?.agent ?? "") ?? b.spec?.goal}</span>
                     </td>
                     <td>
                       <Badge tone={BOT_STATUS_TONE[b.status]}>{BOT_STATUS_LABEL[b.status]}</Badge>
                     </td>
                     <td>{b.crewId ? crewName(b.crewId) : <span className="muted">—</span>}</td>
-                    <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "No heartbeat"}</span>}</td>
+                    <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "Doesn't check"}</span>}</td>
                     <td>{b.lastRunAt ? relativeTime(b.lastRunAt) : <span className="muted">Never</span>}</td>
                     <td>{personName(b.owner)}</td>
                   </tr>
