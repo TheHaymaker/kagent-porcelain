@@ -2047,6 +2047,8 @@ image_gateway_served() {
 # phase_image_spend creates or updates the team and the Designer's key, and
 # writes the key to the state directory for the workbench phase.
 phase_image_spend() {
+  kubeconfig
+  deploy_hold
   usd_budget IMAGE_SPEND_USD "$IMAGE_SPEND_USD"
   [[ $IMAGE_SPEND_USD != none ]] || die "IMAGE_SPEND_USD must be a dollar amount: image calls always have a cap"
   gateway_running || die "the model gateway is not running: run up.sh gateway first"
@@ -2076,6 +2078,8 @@ phase_image_spend() {
 # it is refused the image model; it makes no image. Read-only but for a
 # throwaway key it deletes.
 phase_image_spend_check() {
+  kubeconfig
+  deploy_hold
   gateway_running || die "the model gateway is not running"
   image_gateway_served || die "the running gateway does not serve $IMAGE_MODEL behind the image guard"
   say "Image spend check (no images made)"
@@ -2085,6 +2089,8 @@ phase_image_spend_check() {
 # phase_image_spend_proof makes two paid images ($0.068) to prove the cap:
 # see IMAGE_SPEND_PY's proof.
 phase_image_spend_proof() {
+  kubeconfig
+  deploy_hold
   local secrets="$STATE/secrets"
   [[ -s $secrets/image-key ]] || die "no Designer image key yet: run up.sh image-spend first"
   gateway_running || die "the model gateway is not running"
