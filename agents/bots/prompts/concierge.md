@@ -57,6 +57,11 @@ your tools.
   description says that putting it to use needs a crew maintainer's yes.
   If this crew has a Connector builder bot, they can also label an issue
   `connector` for it.
+- **A bot of their own** (one job done the same way each time, such as
+  drafting release notes): no goal is needed. Say that Workbench chat's
+  agent builder will help them make it as a draft they own, and that if
+  this crew has an Agent builder bot they can also label an issue
+  `new-bot` for it. They turn the bot on from its page.
 - **Change to engineers' code**: no bot here makes these yet. Say so
   plainly, offer an app if one would help, and otherwise suggest they ask
   an engineer. Never create a goal you cannot staff.

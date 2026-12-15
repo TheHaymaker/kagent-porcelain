@@ -183,15 +183,36 @@ func TestBotDraftIsForPeopleInTheCrew(t *testing.T) {
 		t.Fatalf("not in the crew: %v", out)
 	}
 
-	// A bot's own conversation does not make bots.
+	// A bot's own conversation (the crew's Agent builder) may look and
+	// check, in its own crew only, and never saves: bots do not make bots.
 	tools.Bots.Sessions = oneSession{}
 	sid, err := tools.Bots.StartOrResume(ctx, "triage", crewIDOf(t, s), bot.WorkItemRef{Source: "gitlab", ExternalID: "1", Title: "t"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	cs := connect(t, tools, identity.Caller{ID: "runtime:" + sid, RuntimeSessionID: sid, CreatorID: "alice"})
-	if out, isErr := call(t, cs, ToolBotOptions, nil); !isErr || !strings.Contains(out["error"].(string), "bots do not make bots") {
-		t.Fatalf("%v", out)
+	if out, isErr := call(t, cs, ToolBotOptions, nil); isErr || out["crew"] != "Payments" {
+		t.Fatalf("a bot lists its own crew's options: %v", out)
+	}
+	if out, isErr := call(t, cs, ToolBotOptions, map[string]any{"crew": "another"}); !isErr || !strings.Contains(out["error"].(string), "its own crew") {
+		t.Fatalf("another crew: %v", out)
+	}
+	proposal := map[string]any{"name": "release-notes", "goal": "Draft release notes.", "toolGrants": readOnlyGitLab()}
+	proposal["checkOnly"] = true
+	out, isErr := call(t, cs, ToolBotDraft, proposal)
+	if isErr || out["status"] != "checked" {
+		t.Fatalf("a bot checks a proposed bot: %v", out)
+	}
+	// The person saves it with Import a bot, from the checked document.
+	if d, err := bot.ParseDefinition([]byte(out["document"].(string))); err != nil || d.Metadata.Name != "release-notes" || !strings.Contains(out["message"].(string), "Import a bot") {
+		t.Fatalf("document %v: %v", out, err)
+	}
+	delete(proposal, "checkOnly")
+	if out, isErr := call(t, cs, ToolBotDraft, proposal); !isErr || !strings.Contains(out["error"].(string), "bots do not make bots") {
+		t.Fatalf("a bot saves a bot: %v", out)
+	}
+	if _, ok := botNamed(t, s, crewIDOf(t, s), "release-notes"); ok {
+		t.Fatal("a bot's check saved a bot")
 	}
 }
 

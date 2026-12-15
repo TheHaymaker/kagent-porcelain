@@ -99,6 +99,9 @@ type BotDraftOutput struct {
 	Valid    bool     `json:"valid"`
 	Problems []string `json:"problems"`
 	Message  string   `json:"message"`
+	// Document is a checked bot as Import a bot on the Bots page takes it,
+	// so a person can save what a bot checked for them.
+	Document string `json:"document,omitempty"`
 }
 
 func (t *Tools) registerBotDrafts(s *mcp.Server) {
@@ -108,32 +111,49 @@ func (t *Tools) registerBotDrafts(s *mcp.Server) {
 	no := new(false)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolBotOptions, Title: "What a new bot can use",
 		Description: "List what a new bot in one of the person's crews can be made of: the templates it can start from, the tools the crew may use, " +
-			"the models it may run on, the crew's autonomy ceiling and the names its bots already have. Call it before bot_draft.",
+			"the models it may run on, the crew's autonomy ceiling and the names its bots already have. Call it before bot_draft. In a bot's own conversation it lists the bot's crew.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.botOptions)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolBotDraft, Title: "Draft a bot",
 		Description: "Check a new bot (checkOnly true), save it as a draft the person owns in their crew, or change a draft saved earlier (botId). " +
 			"It never turns a bot on: nothing runs until the person activates it on its page. It grants only tools the crew may already use; " +
 			"a problem naming a tool the crew may not use means a crew maintainer must add it in the Library first. " +
+			"In a bot's own conversation only checkOnly works: a bot checks a proposed bot, and the person who asked saves it. " +
 			"Returns problems to fix, every one at once, and where to open the bot.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, OpenWorldHint: no}}, t.botDraft)
 }
 
-// draftCrew is the crew a bot drafting call is for, refused in a bot's own
-// conversation: bots do not make bots.
-func (t *Tools) draftCrew(ctx context.Context, ref string) (store.Crew, string, error) {
+// draftCrew is the crew a bot drafting call is for. In a bot's own
+// conversation (the crew's Agent builder bot) it is the bot's crew and no
+// other, and only when looking is allowed: bots do not make bots, so a bot
+// may list options and check a definition, and a person saves it.
+func (t *Tools) draftCrew(ctx context.Context, ref string, botMayLook bool) (store.Crew, string, error) {
 	c, err := t.runtime(ctx)
 	if err != nil {
 		return store.Crew{}, "", err
 	}
 	if t.isBotSession(ctx) {
-		return store.Crew{}, "", errors.New("this is a bot's conversation, and bots do not make bots; a person drafts a new bot")
+		if !botMayLook {
+			return store.Crew{}, "", errors.New("this is a bot's conversation, and bots do not make bots: check the bot with checkOnly, and the person who asked saves it")
+		}
+		b, err := t.Bots.ForSession(ctx, c.RuntimeSessionID)
+		if err != nil || b.CrewID == "" {
+			return store.Crew{}, "", errors.New("this bot is not in a crew")
+		}
+		cr, err := t.Store.GetCrew(ctx, b.CrewID)
+		if err != nil || cr.Archived {
+			return store.Crew{}, "", errors.New("this bot's crew could not be read just now")
+		}
+		if ref = strings.TrimSpace(ref); ref != "" && ref != cr.ID && ref != cr.Slug {
+			return store.Crew{}, "", errors.New("a bot works only in its own crew; leave crew out")
+		}
+		return cr, c.CreatorID, nil
 	}
 	cr, err := t.crewFor(ctx, c, ref, "a bot")
 	return cr, c.CreatorID, err
 }
 
 func (t *Tools) botOptions(ctx context.Context, _ *mcp.CallToolRequest, in BotOptionsInput) (*mcp.CallToolResult, BotOptionsOutput, error) {
-	cr, _, err := t.draftCrew(ctx, in.Crew)
+	cr, _, err := t.draftCrew(ctx, in.Crew, true)
 	if err != nil {
 		return nil, BotOptionsOutput{}, err
 	}
@@ -190,7 +210,7 @@ func nonNil(g []store.ToolGrant) []store.ToolGrant {
 }
 
 func (t *Tools) botDraft(ctx context.Context, _ *mcp.CallToolRequest, in BotDraftInput) (*mcp.CallToolResult, BotDraftOutput, error) {
-	cr, personID, err := t.draftCrew(ctx, in.Crew)
+	cr, personID, err := t.draftCrew(ctx, in.Crew, in.CheckOnly && in.BotID == "")
 	if err != nil {
 		return nil, BotDraftOutput{}, err
 	}
@@ -217,6 +237,12 @@ func (t *Tools) botDraft(ctx context.Context, _ *mcp.CallToolRequest, in BotDraf
 	if in.CheckOnly {
 		out.Status = "checked"
 		out.Message = "It passes every check. Nothing was saved: call again without checkOnly to save it as a draft."
+		if doc, err := d.Marshal(); err == nil {
+			out.Document = string(doc)
+		}
+		if t.isBotSession(ctx) {
+			out.Message = "It passes every check. Nothing was saved: the person saves it with Import a bot on the Bots page, pasting document."
+		}
 		return nil, out, nil
 	}
 	b, err := t.Bots.Create(ctx, p, cr.ID, d)
