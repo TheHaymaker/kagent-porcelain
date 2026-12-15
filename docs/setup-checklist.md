@@ -186,9 +186,48 @@ Full detail: `deploy/teams/README.md`.
    from Workbench's Settings; linking from the web page itself is not built
    yet (the API exists).
 
-## 9. Housekeeping
+## 9. Connectors: CI pushes and network rules
+
+The `deploy` workflow names the connector image repositories `connectors`
+(reviewed default-branch builds) and `connectors-mr` (merge requests'
+unreviewed builds, deleted after 7 days); the variables
+`CONNECTOR_REPOSITORY` and `CONNECTOR_MR_REPOSITORY` override the names.
+The `workbench` phase creates both, lets the node pools' service accounts
+pull from them, and turns on connector test copies. Two things are left:
+
+- **CI pushes:** a connector project's pipeline builds its image with
+  Cloud Build and pushes it there, so its GitLab project needs the CI/CD
+  variables `GCP_PROJECT_ID`, `GCP_REGION` (`us-central1`),
+  `AR_REPOSITORY=connectors` and `AR_MR_REPOSITORY=connectors-mr`, and
+  GitLab's Google Cloud IAM integration with the writer grants in
+  `scaffolds/python-mcp-server/IAM.md` (only protected refs may write to
+  `connectors`). Set the variables on the projects or on a group that
+  holds only connectors: the app scaffolds read the same names. Until
+  then a test copy reports that the image isn't there.
+- **Network rules:** test copies and deployed connectors each get a
+  NetworkPolicy, enforced only once the cluster has network policy on
+  (Calico). Turning it on recreates the nodes, so do it in a quiet window.
+- **Check:** after the first approved connector deploy merges and syncs,
+  `kubectl -n crew-<slug> get remotemcpserver` lists the connector's
+  tools, which shows kagent sent the Secret-backed `Authorization` header.
+
+## 10. Housekeeping
 
 - Pin `LITELLM_IMAGE` (GitHub variable) to the digest now running:
   `ghcr.io/berriai/litellm-non_root@sha256:c626bac46847bc539118c252a63c430728088e1cd0707ca39ff4ed5f7868057a`.
 - `WORKBENCH_CLI_CLIENT_ID` / `WORKBENCH_CLI_CLIENT_SECRET` (a "TVs and
   Limited Input" OAuth client) for `wb login`, then `expose`.
+
+## 10. Spending limits and spend that doesn't show
+
+The Usage page sends platform engineers here when no limit is set, or when
+agents ran and no spend shows.
+
+- **A person's or a team's monthly limit:** a platform engineer sets it with
+  the Usage API (`SetLimit`). A crew's budget is set on the crew's page. People
+  are told when they reach their limit.
+- **Spend that doesn't show:** an agent whose `ModelConfig` calls the provider
+  directly is not metered. `up.sh features-check` fails and names each one
+  that does. Run `up.sh model` to point the platform agents at the gateway; a
+  crew's agents are pointed there by the server once
+  `crews.liteLLM.agentModel` is set.

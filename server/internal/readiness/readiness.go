@@ -363,7 +363,7 @@ func (s *Service) crew(ctx context.Context, id string) ([]Check, error) {
 			l.add(CrewPrerequisitesMissing, Optional, "Workbench could not check the namespace just now: "+err.Error()+".", Fix{})
 		case len(missing) > 0:
 			l.add(CrewPrerequisitesMissing, NeedsYou, "The namespace "+c.Namespace+" lacks what the bot pack needs: "+strings.Join(missing, ", ")+
-				". A platform engineer deploys them (up.sh bots).", Fix{Label: "Ask a platform engineer"})
+				". A platform engineer needs to set them up.", Fix{Label: "Ask a platform engineer"})
 		default:
 			l.add(CrewPrerequisitesMissing, Ready, "The namespace has the bot pack's Harness and tool servers.", Fix{})
 		}
@@ -511,7 +511,7 @@ func (s *Service) botChecks(ctx context.Context, b store.Bot) ([]Check, error) {
 func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 	ns, name, ok := strings.Cut(b.AgentRef, "/")
 	if !ok || ns == "" || name == "" {
-		l.add(BotAgentMissing, NeedsYou, "It names no kagent Agent to run as.", l.here("Choose its Agent"))
+		l.add(BotAgentMissing, NeedsYou, "This bot isn't linked to an agent. Pick one, or ask a platform engineer.", l.here("Choose its agent"))
 		return nil
 	}
 	if s.Cluster == nil {
@@ -523,8 +523,8 @@ func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 		l.add(BotAgentMissing, Optional, "Workbench could not look up its Agent "+b.AgentRef+" just now: "+err.Error()+".", Fix{})
 		return nil
 	case !st.Found:
-		l.add(BotAgentMissing, NeedsYou, "Its Agent "+b.AgentRef+" does not exist. A platform engineer deploys the bot pack to the crew's namespace (up.sh bots), or pick another Agent.",
-			l.here("Choose its Agent"))
+		l.add(BotAgentMissing, NeedsYou, "Its agent "+b.AgentRef+" does not exist in the crew yet. Pick another agent, or ask a platform engineer to set it up.",
+			l.here("Choose its agent"))
 		return nil
 	case !st.Ready:
 		l.add(BotAgentNotReady, NeedsYou, "Its Agent "+b.AgentRef+" is not ready: "+st.Reason+".", Fix{Label: "Ask a platform engineer"})
@@ -540,7 +540,7 @@ func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 	case err != nil:
 		l.add(BotPrerequisitesMissing, Optional, "Workbench could not check the namespace "+ns+" just now: "+err.Error()+".", Fix{})
 	case len(missing) > 0:
-		l.add(BotPrerequisitesMissing, NeedsYou, "The namespace "+ns+" lacks "+strings.Join(missing, ", ")+", which it needs. A platform engineer deploys them (up.sh bots).",
+		l.add(BotPrerequisitesMissing, NeedsYou, "The namespace "+ns+" lacks "+strings.Join(missing, ", ")+", which it needs. A platform engineer needs to set them up.",
 			Fix{Label: "Ask a platform engineer"})
 	default:
 		l.add(BotPrerequisitesMissing, Ready, "Its namespace has the Harness and tool servers it uses.", Fix{})

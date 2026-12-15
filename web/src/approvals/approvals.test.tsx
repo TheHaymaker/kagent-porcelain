@@ -65,6 +65,8 @@ describe("ApprovalPanel", () => {
     const onSettled = vi.fn();
     renderWithRouter(<ApprovalPanel approvalId="apr_1" onSettled={onSettled} />);
     fireEvent.change(await screen.findByLabelText(/Reason/), { target: { value: "fine" } });
+    // The remember choices say where to undo them.
+    expect(screen.getByRole("group", { name: "Remember this answer" })).toHaveAccessibleDescription("You can change this later in Settings, under Remembered answers.");
     fireEvent.click(screen.getByLabelText("For the rest of this conversation"));
     fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(decide).toHaveBeenCalled());

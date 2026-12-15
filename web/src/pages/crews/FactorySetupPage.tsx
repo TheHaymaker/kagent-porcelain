@@ -21,6 +21,7 @@ import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { AddIntegrationDialog } from "../integrations/AddIntegrationDialog";
 
 /**
  * "Set up a software factory" (P5.7, PR #9 step 13): a crew becomes a
@@ -55,6 +56,7 @@ export function FactorySetupPage() {
   const [imported, setImported] = useState<ImportOpenIssuesResponse>();
   const [started, setStarted] = useState(false);
   const [checked, setChecked] = useState(0);
+  const [addOpen, setAddOpen] = useState(false);
 
   const projects = data.data ? factoryProjects(data.data.integrations, crewId) : [];
   const project = projects.find((p) => p.id === chosen) ?? projects[0];
@@ -115,8 +117,8 @@ export function FactorySetupPage() {
         <div>
           <h1>Set up a software factory</h1>
           <p className="page-desc">
-            Four steps turn {crew.name} into a crew whose bots take a project's issues through to draft merge requests. Nothing merges or deploys without a
-            person.
+            A software factory is a crew whose bots turn a GitLab project's issues into draft merge requests for people to review. Nothing merges or deploys
+            without a person.
           </p>
         </div>
       </header>
@@ -146,10 +148,15 @@ export function FactorySetupPage() {
 
       <Step n={1} id="link" title="Link a project" state={state("link")}>
         {projects.length === 0 ? (
-          <p>
-            {crew.name} has no GitLab project connected yet. Connect one under <Link to="/integrations">Integrations</Link> and give it this crew; it then
-            shows up here.
-          </p>
+          <>
+            <p>{crew.name} has no GitLab project connected yet. Add it as an integration of this crew, and it shows up here.</p>
+            {maintainer && !crew.archived && (
+              <Button variant="primary" onClick={() => setAddOpen(true)}>
+                Add integration
+              </Button>
+            )}
+            <AddIntegrationDialog open={addOpen} onClose={() => setAddOpen(false)} platform={platform} crewId={crewId} onAdded={data.reload} />
+          </>
         ) : (
           <>
             {projects.length > 1 && (
@@ -191,7 +198,7 @@ export function FactorySetupPage() {
         )}
       </Step>
 
-      <Step n={2} id="preset" title="Pick a preset" state={state("preset")}>
+      <Step n={2} id="preset" title="Add the bots" state={state("preset")}>
         {!preset ? (
           <p className="muted">This deployment has no Software factory preset.</p>
         ) : (
@@ -222,10 +229,10 @@ export function FactorySetupPage() {
               <p>The crew has every bot of the preset.</p>
             ) : platform ? (
               <Button variant="primary" busy={busy === "preset"} disabled={crew.archived} onClick={() => void apply()}>
-                Apply the {preset.title} preset
+                Add the bots
               </Button>
             ) : (
-              <p>Applying a preset grants tools, so a platform engineer does it. Ask one to open this page and apply it.</p>
+              <p>Adding the bots also gives them tools, and a platform engineer adds tools on the crew's page. Ask one to open this page and add the bots.</p>
             )}
           </>
         )}

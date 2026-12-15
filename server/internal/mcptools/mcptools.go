@@ -17,6 +17,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/connector"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/images"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
@@ -75,6 +76,9 @@ type Tools struct {
 	// Images, when set, adds design_make_image for the platform Designer
 	// (images.go, plan P0.14).
 	Images *images.Service
+	// Connectors, when set, adds the connector test copy tools
+	// (connectors.go).
+	Connectors *connector.Service
 	// IsPlatform says whether groups make a platform engineer, who may act
 	// on every crew's work items, as in the web app. Nil means nobody.
 	IsPlatform func(groups []string) bool
@@ -125,6 +129,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerHandoff(s)
 	t.registerReports(s)
 	t.registerImages(s)
+	t.registerConnectors(s)
 	t.registerPerson(s)
 	return nil
 }

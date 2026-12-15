@@ -8,6 +8,7 @@ import { LinkProjectDialog } from "@/apps/LinkProjectDialog";
 import { changeTarget, filterMade, filterReports, MADE_FILTERS, MADE_TYPE_LABEL, madeCounts, madeStatus, madeType, withReports, type MadeFilter } from "@/apps/made";
 import { useConversationOpens } from "@/apps/useConversationOpens";
 import { useMyId } from "@/auth/AuthContext";
+import { useWorkspace } from "@/layout/Workspace";
 import { AppOrigin, EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
 import { LibraryEntryKind, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
 import type { ReportSchedule } from "@/gen/workbench/v1/schedules_pb";
@@ -27,8 +28,8 @@ import { useToast } from "@/ui/Toast";
 import { RelativeTime } from "@/ui/RelativeTime";
 
 const EMPTY_FILTER: Record<Exclude<MadeFilter, "all">, string> = {
-  app: "Nothing here is an app Workbench built.",
-  report: "No reports yet. Ask the Analyst a question, then press Send every Monday on its report.",
+  app: "Nothing made yet.",
+  report: "No reports yet. Start a new goal and ask a question about your data.",
   connector: "Connectors made in Workbench will be listed here. None are yet.",
   linked: "No linked repositories here. Link a project to bring one in.",
 };
@@ -45,6 +46,8 @@ export function AppsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const myId = useMyId();
+  // Maker mode hides linking projects and the Library, which makers can't open (T4-3).
+  const maker = useWorkspace().mode === "maker";
   const apps = useRpc(
     async (signal) => (await api.apps.listApps({ mine: scope === "mine", query: query.trim() }, { signal })).apps,
     [scope, query],
@@ -65,14 +68,20 @@ export function AppsPage() {
       <PageHeader
         title="Made"
         description={
-          <>
-            What you and your crews made with Workbench, and the repositories your crews linked. Things shared for everyone to reuse are in the <Link to="/library">Library</Link>.
-          </>
+          maker ? (
+            "Everything you and your crews made with Workbench."
+          ) : (
+            <>
+              What you and your crews made with Workbench, and the repositories your crews linked. Things shared for everyone to reuse are in the <Link to="/library">Library</Link>.
+            </>
+          )
         }
         actions={
-          <Button icon={<Link2 size={16} />} onClick={() => setLinking(true)}>
-            Link a project
-          </Button>
+          maker ? undefined : (
+            <Button icon={<Link2 size={16} />} onClick={() => setLinking(true)}>
+              Link a project
+            </Button>
+          )
         }
       />
       <div className="toolbar">
@@ -102,8 +111,8 @@ export function AppsPage() {
           errorTitle="Apps didn't load"
           isEmpty={(list) => list.length === 0}
           empty={
-            <EmptyState icon={<AppWindow size={22} />} title={query ? "No apps match" : "No apps yet"}>
-              {query ? "Try a different search." : "Start a conversation on the home page to build one."}
+            <EmptyState icon={<AppWindow size={22} />} title={query ? "No apps match" : "Nothing made yet"} action={query ? undefined : <NewGoalButton />}>
+              {query ? "Try a different search." : undefined}
             </EmptyState>
           }
         >
@@ -112,7 +121,11 @@ export function AppsPage() {
             if (rows.length === 0 && filter === "report" && myReports.length > 0) return null;
             if (rows.length === 0 && filter !== "all") {
               return (
-                <EmptyState icon={<AppWindow size={22} />} title={`No ${MADE_FILTERS.find((f) => f.id === filter)!.label.toLowerCase()}`}>
+                <EmptyState
+                  icon={<AppWindow size={22} />}
+                  title={`No ${MADE_FILTERS.find((f) => f.id === filter)!.label.toLowerCase()}`}
+                  action={filter === "app" || filter === "report" ? <NewGoalButton /> : undefined}
+                >
                   {EMPTY_FILTER[filter]}
                 </EmptyState>
               );
@@ -125,7 +138,7 @@ export function AppsPage() {
                     <tr>
                       <th scope="col">Type</th>
                       {thumbs && <th scope="col">Preview</th>}
-                      <th scope="col">Name and users</th>
+                      <th scope="col">Name and owner</th>
                       <th scope="col">Status</th>
                       <th scope="col">Cost this month</th>
                       <th scope="col">
@@ -198,7 +211,7 @@ function MyConnectors({ query, hidden }: { query: string; hidden: boolean }) {
   return (
     <section aria-labelledby="made-connectors" className="section made-connectors">
       <h2 id="made-connectors">Connectors</h2>
-      <p className="muted small">Tools you made for agents to reach other systems. Each one's Library listing shows its tests, its secret and who may use it.</p>
+      <p className="muted small">Tools you made that let bots reach other systems.</p>
       {list.error ? (
         <ErrorBanner message={list.error} onRetry={list.reload} />
       ) : (
@@ -219,7 +232,7 @@ function MyReports({ reports, error, onRetry }: { reports: ReportSchedule[]; err
   return (
     <section aria-labelledby="made-reports" className="section made-reports">
       <h2 id="made-reports">Reports</h2>
-      <p className="muted small">Questions the Analyst answers for you on a schedule, each from one saved read-only query. Pause, change or delete one under Schedules.</p>
+      <p className="muted small">Questions the Analyst answers for you on a schedule, each from one saved read-only query. To pause or change one, open it.</p>
       {error ? (
         <ErrorBanner message={error} onRetry={onRetry} />
       ) : (
@@ -241,8 +254,8 @@ function MyReports({ reports, error, onRetry }: { reports: ReportSchedule[]; err
                   </div>
                   {r.holdReason ? <Badge tone="warning">Waiting</Badge> : <Badge tone="success">Scheduled</Badge>}
                 </div>
-                <p className="muted small">{r.holdReason || r.question || `Read-only query of ${r.source}`}</p>
-                {r.source && <p className="muted small">Reads {r.source}</p>}
+                {(r.holdReason || r.question) && <p className="muted small">{r.holdReason || r.question}</p>}
+                {r.source && <p className="muted small">Reads from {r.source}. Changes nothing.</p>}
               </article>
             </li>
           ))}
@@ -357,6 +370,15 @@ function MadeRow({
         )}
       </td>
     </tr>
+  );
+}
+
+/** New goal starts where the rail's New goal does: a conversation on the home page. */
+function NewGoalButton() {
+  return (
+    <ButtonLink to="/" variant="primary" size="sm">
+      New goal
+    </ButtonLink>
   );
 }
 

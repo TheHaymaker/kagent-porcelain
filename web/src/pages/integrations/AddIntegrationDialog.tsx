@@ -164,15 +164,28 @@ function useParse(url: string, kind: IntegrationKind, enabled: boolean) {
   return { result, error, parsing };
 }
 
-export function AddIntegrationDialog({ open, onClose, platform, onAdded }: { open: boolean; onClose: () => void; platform: boolean; onAdded: () => void }) {
+/** `crewId` starts the dialog on that crew, as from a crew's own page. */
+export function AddIntegrationDialog({
+  open,
+  onClose,
+  platform,
+  onAdded,
+  crewId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  platform: boolean;
+  onAdded: () => void;
+  crewId?: string;
+}) {
   return (
     <Dialog open={open} onClose={onClose} title="Add integration">
-      {open && <AddIntegrationFlow onClose={onClose} platform={platform} onAdded={onAdded} />}
+      {open && <AddIntegrationFlow onClose={onClose} platform={platform} onAdded={onAdded} initialCrewId={crewId} />}
     </Dialog>
   );
 }
 
-function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => void; platform: boolean; onAdded: () => void }) {
+function AddIntegrationFlow({ onClose, platform, onAdded, initialCrewId }: { onClose: () => void; platform: boolean; onAdded: () => void; initialCrewId?: string }) {
   const [step, setStep] = useState<Step>(1);
   const [source, setSource] = useState<Source>("url");
   const [url, setUrl] = useState("");
@@ -180,7 +193,7 @@ function AddIntegrationFlow({ onClose, platform, onAdded }: { onClose: () => voi
   const parse = useParse(url, chosenKind, source === "url");
   const [name, setName] = useState("");
   const [nameTouched, setNameTouched] = useState(false);
-  const [crewId, setCrewId] = useState("");
+  const [crewId, setCrewId] = useState(initialCrewId ?? "");
   const [defaultBot, setDefaultBot] = useState("");
   const [credential, setCredential] = useState({ username: "", token: "" });
   const [addWebhook, setAddWebhook] = useState(true);

@@ -15,6 +15,20 @@ export const READINESS_STATUS_TONE: Record<ReadinessStatus, Tone> = {
   [ReadinessStatus.OPTIONAL]: "neutral",
 };
 
+/**
+ * Whether only a platform engineer can fix a check: one that stops work
+ * and whose fix is to ask one. The server marks those by the fix's label
+ * (readiness.go), so "Needs you" isn't shown for something you can't do.
+ */
+export function needsPlatformEngineer(c: ReadinessCheck): boolean {
+  return c.status === ReadinessStatus.NEEDS_YOU && /^ask a platform engineer/i.test(c.fix?.label ?? "");
+}
+
+/** A check's status in words: "Needs a platform engineer" where only one can fix it. */
+export function checkStatusLabel(c: ReadinessCheck): string {
+  return needsPlatformEngineer(c) ? "Needs a platform engineer" : READINESS_STATUS_LABEL[c.status];
+}
+
 const SUBJECT_LABEL: Record<ReadinessKind, string> = {
   [ReadinessKind.UNSPECIFIED]: "",
   [ReadinessKind.INTEGRATION]: "Integration",
@@ -51,5 +65,9 @@ export function groupChecks(checks: ReadinessCheck[]): ReadinessGroup[] {
 export function readinessSummary(checks: ReadinessCheck[]): string {
   const needs = checks.filter((c) => c.status === ReadinessStatus.NEEDS_YOU).length;
   if (needs === 0) return "Ready for work.";
-  return needs === 1 ? "1 thing stops work." : `${needs} things stop work.`;
+  const stops = needs === 1 ? "1 thing stops work." : `${needs} things stop work.`;
+  const engineer = checks.filter(needsPlatformEngineer).length;
+  if (engineer === 0) return stops;
+  if (engineer === needs) return `${stops} A platform engineer needs to fix ${needs === 1 ? "it" : "them"}.`;
+  return `${stops} A platform engineer needs to fix ${engineer} of them.`;
 }

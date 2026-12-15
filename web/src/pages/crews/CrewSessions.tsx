@@ -28,7 +28,7 @@ export function CrewSessions({ crew, maintainer }: { crew: Crew; maintainer: boo
     <section aria-labelledby="sessions-title" className="section">
       <h2 id="sessions-title">Shared conversations</h2>
       <p className="muted small">
-        Conversations members shared with the crew. Anyone in the crew can open one and steer it; the agent still acts as the person who started it,
+        Conversations members shared with the crew. Anyone in the crew can open one and steer it; the builder still acts as the person who started it,
         and the activity log records who steered.
       </p>
       {sessions.error && <ErrorBanner message={sessions.error} onRetry={sessions.reload} />}
@@ -102,7 +102,7 @@ function SteerDialog({ crew, session, onClose }: { crew: Crew; session: CrewSess
     setError(undefined);
     try {
       await api.crews.steerCrewSession({ crewId: crew.id, sessionId: session.sessionId, text: text.trim() });
-      toast("Sent to the agent. It's in the conversation now.", "success");
+      toast("Sent to the builder. It's in the conversation now.", "success");
       onClose();
     } catch (err) {
       setError(friendlyError(err));
@@ -127,11 +127,11 @@ function SteerDialog({ crew, session, onClose }: { crew: Crew; session: CrewSess
       }
     >
       <p className="muted small">
-        Your message goes into {personName(session.creator)}'s conversation as a new turn. The agent acts as {personName(session.creator)}; Workbench
+        Your message goes into {personName(session.creator)}'s conversation as a new turn. The builder acts as {personName(session.creator)}; Workbench
         records that you sent it for the {crew.name} crew.
       </p>
       {error && <ErrorBanner message={error} />}
-      <Field label="What should the agent do?">
+      <Field label="What should the builder do next?">
         {(id) => <TextArea id={id} rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Also add a test for refunds in a foreign currency." autoFocus />}
       </Field>
     </Dialog>

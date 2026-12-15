@@ -73,6 +73,6 @@ export function estimateWords(e: GetGoalEstimateResponse | undefined): EstimateW
   const missing = e.deliverables.length - known.length;
   return {
     value: `${costRange(e.lowCents, e.highCents)} or more`,
-    note: `${basis} It leaves out ${missing === 1 ? "1 deliverable" : `${missing} deliverables`} nothing like which has finished here yet.`,
+    note: `${basis} It doesn't include ${missing === 1 ? "1 part, because nothing like it has" : `${missing} parts, because nothing like them has`} been made here yet.`,
   };
 }

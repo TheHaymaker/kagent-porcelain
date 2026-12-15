@@ -85,6 +85,14 @@ crews:
     configMap: k8s-credential-provider-namespace-policy
     deployment: k8s-credential-provider
 
+# Connector test copies (P4.5): a namespace of their own and a Role there
+# for the server (templates/connector-drafts.yaml). Match config.connectors:
+# draftNamespace is the same name.
+connectors:
+  drafts:
+    enabled: false
+    namespace: workbench-connector-drafts
+
 web:
   enabled: true
   replicas: 2

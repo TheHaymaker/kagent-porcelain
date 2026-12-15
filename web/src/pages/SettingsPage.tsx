@@ -4,7 +4,7 @@ import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
-import { REMEMBER_LABEL, humanGroup } from "@/approvals/logic";
+import { REMEMBER_LABEL, describeCall, humanGroup } from "@/approvals/logic";
 import { Channel, NotificationKind, type Preference } from "@/gen/workbench/v1/notifications_pb";
 import { fullTime, personName } from "@/lib/format";
 import { humanToolName } from "@/lib/tools";
@@ -14,15 +14,15 @@ import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { CrewSettingsSection } from "@/settings/CrewSettings";
-import { useWorkspace } from "@/layout/Workspace";
+import { MODE_HINT, useWorkspace } from "@/layout/Workspace";
 import { useConfirm } from "@/ui/useConfirm";
 
 const KINDS: { kind: NotificationKind; label: string }[] = [
   { kind: NotificationKind.APPROVAL_NEEDED, label: "Someone needs my approval" },
-  { kind: NotificationKind.INPUT_NEEDED, label: "The builder has a question" },
+  { kind: NotificationKind.INPUT_NEEDED, label: "Someone in a conversation has a question" },
   { kind: NotificationKind.APPROVAL_DECIDED, label: "My request was approved or refused" },
-  { kind: NotificationKind.TASK_FINISHED, label: "A request finished" },
-  { kind: NotificationKind.TASK_FAILED, label: "A request failed" },
+  { kind: NotificationKind.TASK_FINISHED, label: "A goal finished" },
+  { kind: NotificationKind.TASK_FAILED, label: "A goal stopped with a problem" },
   { kind: NotificationKind.APP_PROMOTED, label: "An app went live" },
   { kind: NotificationKind.LIMIT_REACHED, label: "I'm near a spending limit" },
 ];
@@ -49,6 +49,9 @@ export function SettingsPage() {
             <Badge key={g}>{humanGroup(g)}</Badge>
           ))}
         </div>
+        <p className="muted small">
+          You're in {mode === "maker" ? "Maker" : "Engineer"} mode. {MODE_HINT} Switch at the top of the menu.
+        </p>
       </section>
       {/* How far a crew's bots may go is an engineer's setting; Maker mode keeps this page to the person's own choices. */}
       {mode === "engineer" && <CrewSettingsSection />}
@@ -117,10 +120,13 @@ function Identities() {
 function Remembered() {
   const list = useRpc(async (signal) => (await api.approvals.listRememberedAnswers({}, { signal })).answers, []);
   const toast = useToast();
+  // Maker mode names each step in plain words, not by its tool.
+  const maker = useWorkspace().mode === "maker";
+  const stepName = (tool: string) => (maker ? describeCall(tool, undefined) : humanToolName(tool));
   return (
     <section className="section card" aria-labelledby="rem-title">
       <h2 id="rem-title">Remembered answers</h2>
-      <p className="muted">When you tell an agent “don't ask again”, it's kept here. Forget one and you'll be asked next time.</p>
+      <p className="muted">When you choose “Always” on an approval, it's kept here. Forget one to be asked again.</p>
       <States
         rpc={list}
         loading={<Skeleton lines={2} label="Loading remembered answers" />}
@@ -134,7 +140,7 @@ function Remembered() {
               <li key={a.id} className="list-row static">
                 <span className="list-main">
                   <span className="list-title">
-                    {a.approved ? "Allow" : "Refuse"} “{humanToolName(a.toolName)}”
+                    {a.approved ? "Allow" : "Refuse"} “{stepName(a.toolName)}”
                   </span>
                   <span className="list-sub">
                     {REMEMBER_LABEL[a.scope]} · {fullTime(a.createdAt)}
@@ -143,7 +149,7 @@ function Remembered() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  aria-label={`Forget the answer for “${humanToolName(a.toolName)}”`}
+                  aria-label={`Forget the answer for “${stepName(a.toolName)}”`}
                   onClick={async () => {
                     try {
                       await api.approvals.forgetRememberedAnswer({ id: a.id });
