@@ -4,7 +4,7 @@
  * check passes, so each card shows who is doing it, which check finishes it
  * and what that check found, with its evidence.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Bot as BotIcon, CheckCircle2, Circle, Cpu, ExternalLink, Image, Link2, MessageSquare, Play, RotateCcw, ShieldCheck, Square, XCircle } from "lucide-react";
 import type { JsonObject } from "@bufbuild/protobuf";
@@ -38,6 +38,8 @@ import {
 import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
 import { useConfirm } from "@/ui/useConfirm";
+import { GoalPlanner } from "./GoalPlanner";
+import { mayAddTasks } from "./goalPlanner";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
   const { board, error, loading, applyTask, reconnect } = useBoard(scope);
@@ -57,7 +59,21 @@ export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardS
       </EmptyState>
     );
   }
-  return <BoardView board={board} actor={actor} botIds={botIds} compact={compact} onTask={applyTask} stale={error} />;
+  // On one goal's own board, the people who may plan it can add to it here.
+  const goal = scope.goalId && !compact ? board.goals.find((g) => g.id === scope.goalId) : undefined;
+  const planner = goal && mayAddTasks(goal, actor) ? goal : undefined;
+  return (
+    <BoardView
+      board={board}
+      actor={actor}
+      botIds={botIds}
+      compact={compact}
+      onTask={applyTask}
+      stale={error}
+      onReconnect={reconnect}
+      planner={planner ? (hasTasks) => <GoalPlanner goal={planner} hasTasks={hasTasks} onTask={applyTask} /> : undefined}
+    />
+  );
 }
 
 /**
@@ -88,6 +104,8 @@ export function BoardView({
   compact = false,
   onTask,
   stale,
+  onReconnect,
+  planner,
 }: {
   board: Board;
   actor: TaskActor;
@@ -96,6 +114,9 @@ export function BoardView({
   onTask: (task: WorkTask) => void;
   /** Why live updates stopped, while the last board is still shown. */
   stale?: string;
+  onReconnect?: () => void;
+  /** Ways to add tasks, shown above the columns; told whether there are any yet. */
+  planner?: (hasTasks: boolean) => ReactNode;
 }) {
   const goals = useMemo(() => new Map(board.goals.map((g) => [g.id, g])), [board.goals]);
   const titles = useMemo(() => new Map(board.columns.flatMap((c) => c.tasks.map((t) => [t.id, t.title] as const))), [board.columns]);
@@ -107,7 +128,16 @@ export function BoardView({
   const done = all.filter((t) => t.status === TaskStatus.DONE).length;
   return (
     <div className={`board ${compact ? "board-compact" : ""}`}>
-      {stale && <p className="small muted" role="status">Live updates paused: {stale}</p>}
+      {stale && (
+        <p className="small muted board-stale" role="status">
+          Live updates paused, trying again: {stale}
+          {onReconnect && (
+            <Button size="sm" variant="ghost" onClick={onReconnect}>
+              Try now
+            </Button>
+          )}
+        </p>
+      )}
       <ul className="goal-list" aria-label="Goals on this board">
         {board.goals.map((g) => (
           <GoalRow key={g.id} goal={g} />
@@ -117,7 +147,8 @@ export function BoardView({
         {total === 0 ? "No tasks yet" : `${done} of ${total} tasks done`}
         {total > 0 && board.version && ` · last change ${relativeTime(board.version)}`}
       </p>
-      {compact ? (
+      {planner?.(total > 0)}
+      {planner && total === 0 ? null : compact ? (
         <ul className="task-rows" aria-label="Tasks">
           {ATTENTION.flatMap((status) => board.columns.find((c) => c.status === status)?.tasks ?? []).map((t) => (
             <TaskRow key={t.id} task={t} goal={goals.get(t.goalId)} actor={actor} botId={botIds.get(t.assignee)} onTask={onTask} />

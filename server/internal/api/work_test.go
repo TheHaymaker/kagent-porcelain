@@ -129,3 +129,57 @@ func TestWorkOverAPI(t *testing.T) {
 		t.Fatalf("watch %+v", stream.got)
 	}
 }
+
+// A goal started empty gets its tasks on its board: from the person it is
+// for (or a platform engineer), under the planner's own checks.
+func TestAddTasksOverAPI(t *testing.T) {
+	srv, s, as := newServer(t)
+	ctx := context.Background()
+	srv.Work = &ledger.Conductor{Store: s, Sessions: &workSessions{}, Audit: &audit.Memory{}}
+	if MethodPolicies()["/workbench.v1.WorkService/AddTasks"] != auth.AccessUpdate {
+		t.Fatal("AddTasks changes a goal")
+	}
+
+	*as = identity.Caller{ID: "alice"}
+	created, err := srv.CreateGoal(ctx, &wb.CreateGoalRequest{Title: "Census connector"})
+	if err != nil || len(created.Tasks) != 0 {
+		t.Fatalf("an empty goal: %v %+v", err, created)
+	}
+	goalID := created.Goal.Id
+	task := &wb.TaskSpec{Title: "Build the connector", Instructions: "US Census Bureau data", Assignee: "workbench/workbench-connector-builder",
+		VerificationKind: wb.VerificationKind_VERIFICATION_KIND_NONE, Deliverable: wb.DeliverableKind_DELIVERABLE_KIND_CONNECTOR}
+
+	*as = identity.Caller{ID: "bob"}
+	if _, err := srv.AddTasks(ctx, &wb.AddTasksRequest{GoalId: goalID, Tasks: []*wb.TaskSpec{task}}); code(err) != codes.NotFound {
+		t.Fatalf("bob cannot see alice's goal: %v", err)
+	}
+
+	*as = identity.Caller{ID: "alice"}
+	if _, err := srv.AddTasks(ctx, &wb.AddTasksRequest{GoalId: goalID}); code(err) != codes.InvalidArgument {
+		t.Fatalf("no tasks: %v", err)
+	}
+	bot := &wb.TaskSpec{Title: "Ask a bot", AssigneeKind: wb.AssigneeKind_ASSIGNEE_KIND_BOT, Assignee: "triage"}
+	if _, err := srv.AddTasks(ctx, &wb.AddTasksRequest{GoalId: goalID, Tasks: []*wb.TaskSpec{bot}}); code(err) != codes.PermissionDenied {
+		t.Fatalf("a personal goal hands no tasks to bots: %v", err)
+	}
+	added, err := srv.AddTasks(ctx, &wb.AddTasksRequest{GoalId: goalID, Tasks: []*wb.TaskSpec{task}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(added.Tasks) != 1 || added.Tasks[0].Status != wb.TaskStatus_TASK_STATUS_READY || added.Tasks[0].SessionId != "" ||
+		added.Tasks[0].Deliverable != wb.DeliverableKind_DELIVERABLE_KIND_CONNECTOR {
+		t.Fatalf("the task waits for Start: %+v", added.Tasks)
+	}
+
+	// A platform engineer may add to anyone's goal; a closed goal takes none.
+	*as = identity.Caller{ID: "carol", Groups: []string{"platform"}}
+	if _, err := srv.AddTasks(ctx, &wb.AddTasksRequest{GoalId: goalID, Tasks: []*wb.TaskSpec{{Title: "Write the docs", Assignee: "workbench/builder"}}}); err != nil {
+		t.Fatalf("platform engineer: %v", err)
+	}
+	if err := s.SetGoalStatus(ctx, goalID, store.GoalCancelled); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.AddTasks(ctx, &wb.AddTasksRequest{GoalId: goalID, Tasks: []*wb.TaskSpec{task}}); code(err) != codes.InvalidArgument {
+		t.Fatalf("a closed goal takes no tasks: %v", err)
+	}
+}

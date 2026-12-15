@@ -309,9 +309,18 @@ legend { padding: 0; }
 
 /* Notifications */
 .bell { position: relative; }
+/* The count: a 16px dot, a pill past one digit. The ring is a shadow, not a border, so the whole dot
+   is the box the count is centered in, and line-height is the font size so the line can't overflow it
+   (the page's 21px line in a 14px box put the count off-center). */
 .bell-dot {
-  position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
-  background: var(--danger); color: var(--on-danger); font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--surface);
+  position: absolute; top: 3px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--surface); background: var(--danger); color: var(--on-danger);
+  font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0;
+  display: inline-flex; align-items: center; justify-content: center; pointer-events: none;
+}
+/* Where the browser can, center on the digits themselves rather than the font's line. */
+@supports (text-box: trim-both cap alphabetic) {
+  .bell-dot { text-box: trim-both cap alphabetic; }
 }
 /* Drawn on <body>, over the page, at a place the bell works out (NotificationsBell):
    inside the rail it was cut to the rail's width, since the rail scrolls. */
@@ -762,6 +771,11 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .goal-list { list-style: none; display: grid; gap: var(--space-2); }
 .goal-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .goal-title { font-weight: 600; }
+.board-stale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.goal-planner { display: grid; gap: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); }
+.goal-planner-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.goal-planner-title { font-size: var(--text-md); font-weight: 600; margin: 0; }
+.goal-planner-form { display: grid; gap: var(--space-3); max-width: 640px; }
 .board-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(244px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); scroll-snap-type: x proximity; align-items: start; }
 .board-column { display: grid; gap: var(--space-2); align-content: start; background: var(--surface-2); border-radius: var(--radius-lg); padding: var(--space-3); min-height: 120px; scroll-snap-align: start; }
 .board-column-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--text-sm); font-weight: 650; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }

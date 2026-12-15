@@ -10,7 +10,7 @@ describe("starting", () => {
     expect(isStartingError(startingError())).toBe(true);
     expect(isStartingError(new ConnectError("HTTP 503", Code.Unavailable))).toBe(false);
     expect(friendlyError(startingError())).toMatch(/starting up/);
-    expect(friendlyError(new ConnectError("HTTP 503", Code.Unavailable))).toMatch(/couldn't reach/);
+    expect(friendlyError(new ConnectError("HTTP 503", Code.Unavailable))).toMatch(/on our side/);
   });
 
   it("tells listeners once", () => {
