@@ -29,6 +29,7 @@ import { SettingsService } from "@/gen/workbench/v1/settings_pb";
 import { CrewSecretService } from "@/gen/workbench/v1/secrets_pb";
 import { WorkflowService } from "@/gen/workbench/v1/workflows_pb";
 import { AccessService } from "@/gen/workbench/v1/access_pb";
+import { ImageService } from "@/gen/workbench/v1/images_pb";
 
 export const api = {
   get a2a() { return serviceClient(A2AService); },
@@ -71,4 +72,6 @@ export const api = {
   get workflows() { return serviceClient(WorkflowService); },
   /** /mcp for a person: its tools, and personal tokens and CI keys (P5.14). */
   get access() { return serviceClient(AccessService); },
+  /** The images the Designer made in a conversation, loaded behind sign-in (P0.14). */
+  get images() { return serviceClient(ImageService); },
 };
