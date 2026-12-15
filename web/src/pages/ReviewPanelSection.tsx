@@ -5,12 +5,13 @@ import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import type { ReviewPanelOffer, ReviewPanelRun } from "@/gen/workbench/v1/ingest_pb";
-import { money, relativeTime } from "@/lib/format";
+import { money } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 /** Micros of a dollar as money: about $0.30. */
 export function panelCost(micros: bigint | number): string {
@@ -116,7 +117,7 @@ function PanelRun({ run }: { run: ReviewPanelRun }) {
   const via = run.via === "comment" ? "with a /review-panel comment" : "from Workbench";
   return (
     <li>
-      <Badge tone={st.tone}>{st.label}</Badge> Asked by {run.requestedByName || run.requestedBy} {via} {relativeTime(run.createdAt)} ·{" "}
+      <Badge tone={st.tone}>{st.label}</Badge> Asked by {run.requestedByName || run.requestedBy} {via} <RelativeTime at={run.createdAt} /> ·{" "}
       <Link to={`/board?goal=${run.goalId}`}>its reviews</Link>
       {run.status === "failed" && run.detail && <ErrorBanner message={run.detail} />}
       {run.comment && (

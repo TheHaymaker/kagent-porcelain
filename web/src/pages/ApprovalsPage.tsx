@@ -13,12 +13,13 @@ import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { approvalTitle, canDecide } from "@/approvals/logic";
 import { ActionKind, InboxView, RememberScope, type Approval } from "@/gen/workbench/v1/approvals_pb";
 import { TopbarSlot, usePhone } from "@/layout/TopbarSlot";
-import { APPROVAL_STATE_LABEL, APPROVAL_STATE_TONE, KIND_LABEL, KIND_TONE, personName, relativeTime } from "@/lib/format";
+import { APPROVAL_STATE_LABEL, APPROVAL_STATE_TONE, KIND_LABEL, KIND_TONE, personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 type TabKey = "decide" | "mine" | "decided";
 const VIEW: Record<TabKey, InboxView> = {
@@ -155,7 +156,7 @@ function InboxRow({ approval, selected, tab }: { approval: Approval; selected: b
         </span>
         <span className="list-title">{approvalTitle(approval)}</span>
         <span className="list-sub">
-          {personName(approval.requester)} · {relativeTime(approval.createdAt)}
+          {personName(approval.requester)} · <RelativeTime at={approval.createdAt} />
         </span>
       </span>
       <ChevronRight size={16} className="muted" aria-hidden />
@@ -199,7 +200,7 @@ function ApprovalCard({ approval, tab, onDecided }: { approval: Approval; tab: T
       <p className="approval-card-meta">
         <span>{KIND_LABEL[approval.kind]}</span>
         {tab !== "decide" && <Badge tone={APPROVAL_STATE_TONE[approval.state]}>{APPROVAL_STATE_LABEL[approval.state]}</Badge>}
-        <span className="muted approval-card-when">{relativeTime(approval.createdAt)}</span>
+        <span className="muted approval-card-when"><RelativeTime at={approval.createdAt} /></span>
       </p>
       <div className="approval-card-words">
         <h2 id={titleId}>

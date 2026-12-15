@@ -6,12 +6,13 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import type { Crew, CrewSession } from "@/gen/workbench/v1/crews_pb";
-import { personName, relativeTime } from "@/lib/format";
+import { personName } from "@/lib/format";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, TextArea } from "@/ui/Field";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 /** Where a crew session opens: with its read link when the creator minted one. */
 export function crewSessionLink(s: CrewSession): string {
@@ -47,7 +48,7 @@ export function CrewSessions({ crew, maintainer }: { crew: Crew; maintainer: boo
               <span className="list-main">
                 <SessionTitle session={s} />
                 <span className="list-sub">
-                  Started by {mine ? "you" : personName(s.creator)} · shared {relativeTime(s.addedAt)}
+                  Started by {mine ? "you" : personName(s.creator)} · shared <RelativeTime at={s.addedAt} />
                   {s.addedBy && s.addedBy.id !== s.creator?.id ? ` by ${personName(s.addedBy)}` : ""}
                 </span>
               </span>

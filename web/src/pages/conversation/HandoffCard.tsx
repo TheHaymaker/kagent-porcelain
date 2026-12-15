@@ -5,8 +5,9 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { botLabel, handoffLive, handoffState, handoffTarget, inboxLink, STATE_LABEL, STATE_TONE } from "@/conversation/handoff";
 import type { GetSessionHandoffsResponse, SessionHandoff } from "@/gen/workbench/v1/ingest_pb";
-import { fullTime, relativeTime } from "@/lib/format";
+import { fullTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 /** How often the card looks again while the next session starts or runs. */
 export const HANDOFF_POLL_MS = 5000;
@@ -49,7 +50,7 @@ export function HandedToCard({ handoff, workItemId }: { handoff: SessionHandoff;
         </div>
         {handoff.note && <p className="handoff-note">{handoff.note}</p>}
         <p className="muted small">
-          {botLabel(handoff.fromBot, handoff.fromBotDisplayName)} left it <time title={fullTime(handoff.at)}>{relativeTime(handoff.at)}</time>. The
+          {botLabel(handoff.fromBot, handoff.fromBotDisplayName)} left it <time title={fullTime(handoff.at)}><RelativeTime at={handoff.at} /></time>. The
           crew's maintainers were told.
         </p>
         <Link to={target.to} className="lift handoff-link">
@@ -69,7 +70,7 @@ export function HandedToCard({ handoff, workItemId }: { handoff: SessionHandoff;
       </div>
       {handoff.note && <p className="handoff-note">{handoff.note}</p>}
       <p className="muted small">
-        Handed over <time title={fullTime(handoff.at)}>{relativeTime(handoff.at)}</time>
+        Handed over <time title={fullTime(handoff.at)}><RelativeTime at={handoff.at} /></time>
       </p>
       {target.note && (
         <p className="small" role="status">
@@ -95,7 +96,7 @@ export function HandedOverCard({ handoff, workItemId }: { handoff: SessionHandof
       </div>
       {handoff.note && <p className="handoff-note">{handoff.note}</p>}
       <p className="muted small">
-        <time title={fullTime(handoff.at)}>{relativeTime(handoff.at)}</time>
+        <time title={fullTime(handoff.at)}><RelativeTime at={handoff.at} /></time>
         {" · "}
         <Link to={inboxLink(handoff.workItemId || workItemId)}>the work item</Link>
       </p>

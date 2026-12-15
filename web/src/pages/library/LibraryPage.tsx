@@ -7,7 +7,7 @@ import { useRpc } from "@/api/useRpc";
 import { useMyCrews } from "@/crews/labels";
 import { LibraryEntryKind, LibraryScope, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
 import { KIND_LABEL, KIND_SECTION, LIB_SCOPE_LABEL, VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
-import { personName, relativeTime } from "@/lib/format";
+import { personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -15,6 +15,7 @@ import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { TabPanel, Tabs } from "@/ui/Tabs";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const KINDS = [LibraryEntryKind.AGENT, LibraryEntryKind.SKILL, LibraryEntryKind.MCP_SERVER, LibraryEntryKind.WORKFLOW, LibraryEntryKind.APP_VIEW];
 // The sections, with the two people open most first (P4.7).
@@ -134,7 +135,7 @@ function EntryTile({ entry, crewName }: { entry: LibraryEntry; crewName?: string
             </Link>
           </h2>
           <span className="muted small">
-            {KIND_LABEL[entry.kind]} · {personName(entry.author)} · updated {relativeTime(entry.updatedAt)}
+            {KIND_LABEL[entry.kind]} · {personName(entry.author)} · updated <RelativeTime at={entry.updatedAt} />
           </span>
         </div>
       </div>

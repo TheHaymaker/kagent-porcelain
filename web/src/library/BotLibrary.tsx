@@ -12,7 +12,6 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { BotLibraryMode, BotStatus, type Bot, type BotLibraryOrigin, type PublishBotResponse } from "@/gen/workbench/v1/bots_pb";
 import { LibraryScope, type LibraryEntry, type LibraryVersion } from "@/gen/workbench/v1/library_pb";
-import { relativeTime } from "@/lib/format";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
@@ -20,6 +19,7 @@ import { RadioTiles } from "@/ui/RadioTiles";
 import { ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { SEMVER } from "./logic";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 /** The Library card on a bot's page. */
 export function BotLibraryCard({ bot, canManage, onBot }: { bot: Bot; canManage: boolean; onBot: (b: Bot) => void }) {
@@ -138,7 +138,7 @@ function UsedFrom({ origin: o, bot, canManage, onPinned }: { origin: BotLibraryO
               <li key={v.versionId} className="small">
                 <strong>{v.semver}</strong>
                 {v.versionId === o.versionId && " (this bot)"}
-                {v.publishedAt && <span className="muted"> · {relativeTime(v.publishedAt)}</span>}
+                {v.publishedAt && <span className="muted"> · <RelativeTime at={v.publishedAt} /></span>}
                 <ul>
                   {v.changes.map((c) => (
                     <li key={c}>{c}</li>

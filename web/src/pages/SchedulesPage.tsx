@@ -7,7 +7,7 @@ import { useRpc, type RpcState } from "@/api/useRpc";
 import { useMyId } from "@/auth/AuthContext";
 import { agentRef, config } from "@/config";
 import type { Bot } from "@/gen/workbench/v1/bots_pb";
-import { fullTime, newRequestId, relativeTime } from "@/lib/format";
+import { fullTime, newRequestId } from "@/lib/format";
 import { executionOutcome, filterJobs, handovers, JOB_FILTERS, JOB_KIND_LABEL, jobCounts, jobName, jobRunner, jobState, toJobs, writesHandovers, type Job, type JobFilter } from "@/schedules/logic";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -19,6 +19,7 @@ import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, ErrorState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const FREQUENCIES = [
   { value: "daily", label: "Every day" },
@@ -332,7 +333,7 @@ function Handovers({ bots }: { bots: RpcState<Bot[]> }) {
                   <ol className="handover-notes">
                     {notes.map((m) => (
                       <li key={m.id}>
-                        <strong>{m.title}</strong> <span className="muted small">{relativeTime(m.updatedAt)}</span>
+                        <strong>{m.title}</strong> <span className="muted small"><RelativeTime at={m.updatedAt} /></span>
                         <p>{m.note || "No notes were written for this shift."}</p>
                       </li>
                     ))}

@@ -11,7 +11,7 @@ import { CREW_ROLE_LABEL, memberName, PROVISION_LABEL, PROVISION_TONE } from "@/
 import { CrewMemberKind, CrewProvisionState, CrewRole, type Crew, type CrewMember, type CrewToolGrant } from "@/gen/workbench/v1/crews_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
-import { fullTime, money, personName, relativeTime } from "@/lib/format";
+import { fullTime, money, personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button, IconButton } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
@@ -22,6 +22,7 @@ import { useToast } from "@/ui/Toast";
 import { CrewPolicy } from "./CrewPolicy";
 import { CrewSessions } from "./CrewSessions";
 import { CrewFlow } from "./CrewFlow";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 export function CrewDetailPage() {
   const { crewId = "" } = useParams();
@@ -281,7 +282,7 @@ function MemberList({
             <span className="list-main">
               <span className="list-title">{memberName(m)}</span>
               <span className="list-sub">
-                {m.kind === CrewMemberKind.PERSON && m.person?.email ? `${m.person.email} · ` : ""}added {relativeTime(m.addedAt)} by {personName(m.addedBy)}
+                {m.kind === CrewMemberKind.PERSON && m.person?.email ? `${m.person.email} · ` : ""}added <RelativeTime at={m.addedAt} /> by {personName(m.addedBy)}
               </span>
             </span>
             <Badge tone={m.role === CrewRole.MAINTAINER ? "info" : "neutral"}>{CREW_ROLE_LABEL[m.role]}</Badge>

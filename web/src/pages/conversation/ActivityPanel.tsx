@@ -1,9 +1,9 @@
 import { CheckCircle2, ChevronDown, CircleSlash, Clock, Loader2, XCircle } from "lucide-react";
 import type { ToolActivity } from "@/conversation/state";
 import { argSummary, CATEGORY_LABEL, humanToolName, toolCategory, type ToolCategory } from "@/lib/tools";
-import { relativeTime } from "@/lib/format";
 import { JsonView } from "@/ui/JsonView";
 import { EmptyState } from "@/ui/States";
+import { RelativeTime } from "@/ui/RelativeTime";
 
 const STATUS_LABEL = { running: "Running", waiting: "Waiting for approval", done: "Done", failed: "Failed", not_run: "Not run" } as const;
 
@@ -48,7 +48,7 @@ export function ActivityPanel({ tools }: { tools: ToolActivity[] }) {
                         {summary && <code className="activity-arg">{summary}</code>}
                       </span>
                       <span className="sr-only">, {STATUS_LABEL[tool.status]}</span>
-                      <span className="activity-time">{relativeTime(tool.at)}</span>
+                      <span className="activity-time"><RelativeTime at={tool.at} /></span>
                       <ChevronDown size={16} className="chev" aria-hidden />
                     </summary>
                     <div className="activity-detail">
