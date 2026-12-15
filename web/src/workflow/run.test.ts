@@ -50,8 +50,8 @@ describe("a run on the canvas", () => {
 
   it("sums up the run", () => {
     expect(runState(run({ triage: TaskStatus.RUNNING, fix: TaskStatus.PENDING })).label).toBe("Running");
-    expect(runState(run({ triage: TaskStatus.CANCELLED, fix: TaskStatus.CANCELLED })).label).toBe("Stopped");
-    expect(runState(run({ triage: TaskStatus.DONE, fix: TaskStatus.DONE })).label).toBe("Finished");
+    expect(runState(run({ triage: TaskStatus.CANCELLED, fix: TaskStatus.CANCELLED })).label).toBe("Cancelled");
+    expect(runState(run({ triage: TaskStatus.DONE, fix: TaskStatus.DONE })).label).toBe("Done");
     expect(runTrigger(run({ triage: TaskStatus.DONE, fix: TaskStatus.DONE }))).toBe("Started by Checkout fails");
   });
 

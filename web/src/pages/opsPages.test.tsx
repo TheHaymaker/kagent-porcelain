@@ -284,7 +284,7 @@ describe("work item actions (ADR 0020 section 2)", () => {
     renderAs("requester", "/work-items/wi_fin_240", "/work-items/:itemId", <WorkItemDetailPage />);
     const why = (await screen.findByRole("heading", { name: "Why it is waiting" })).closest("section")!;
     expect(why).toHaveTextContent("No rule matched, and default bot ticket-triager of integration FIN board is not active (it is paused).");
-    expect(await within(why).findByRole("link", { name: "Activate ticket-triager" })).toHaveAttribute("href", "/bots/bot_triage");
+    expect(await within(why).findByRole("link", { name: "Turn on ticket-triager" })).toHaveAttribute("href", "/bots/bot_triage");
     // Only active bots of the item's crew are offered.
     const bot = await screen.findByLabelText("Bot");
     const offered = within(bot).getAllByRole("option").map((o) => o.textContent);

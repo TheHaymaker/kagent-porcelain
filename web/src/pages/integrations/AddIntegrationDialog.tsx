@@ -118,7 +118,7 @@ export function DefaultBotField({
         <div className="link-row">
           {inactive.map((b) => (
             <Button key={b.id} size="sm" busy={activating === b.id} onClick={() => void activate(b)}>
-              Activate {b.name}
+              Turn on {b.name}
             </Button>
           ))}
         </div>

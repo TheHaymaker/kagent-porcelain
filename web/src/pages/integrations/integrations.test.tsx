@@ -347,7 +347,7 @@ describe("default bot (ADR 0020 build step 2)", () => {
     expect(paused).toBeDisabled();
     expect(within(dialog).getByRole("option", { name: "Dependency maintainer (active)", hidden: true })).not.toBeDisabled();
     // Ava owns ticket-triager, so she may activate it from here.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Activate ticket-triager", hidden: true }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Turn on ticket-triager", hidden: true }));
     await waitFor(() => expect(within(dialog).getByLabelText("Default bot (optional)")).toHaveValue("ticket-triager"));
     expect(await within(dialog).findByRole("option", { name: "Ticket triager (active)", hidden: true })).not.toBeDisabled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save", hidden: true }));

@@ -86,9 +86,9 @@ describe("a workflow's runs on the canvas", () => {
     const dialog = await screen.findByRole("dialog");
     await user.type(within(dialog).getByRole("textbox"), "Wrong issue");
     await user.click(within(dialog).getByRole("button", { name: "Stop the step" }));
-    await waitFor(() => expect(node(/^Bot, Implementer/)).toHaveAccessibleName(/Stopped/));
+    await waitFor(() => expect(node(/^Bot, Implementer/)).toHaveAccessibleName(/Cancelled/));
     expect(within(panel).getByText("Wrong issue")).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "This run: Stopped" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "This run: Cancelled" })).toBeInTheDocument();
     expect(within(panel).queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
 
     // Retry it: it runs again and has spent for two attempts.

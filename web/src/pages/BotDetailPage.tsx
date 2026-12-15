@@ -138,9 +138,9 @@ export function BotDetailPage() {
                   variant="primary"
                   icon={<Play size={16} />}
                   busy={busy === "resume"}
-                  onClick={() => void act("resume", () => api.bots.resumeBot({ id: b.id }), b.status === BotStatus.DRAFT ? "Activated." : "Resumed.")}
+                  onClick={() => void act("resume", () => api.bots.resumeBot({ id: b.id }), b.status === BotStatus.DRAFT ? "Turned on." : "Resumed.")}
                 >
-                  {b.status === BotStatus.DRAFT ? "Activate" : "Resume"}
+                  {b.status === BotStatus.DRAFT ? "Turn on" : "Resume"}
                 </Button>
               )}
               <Button
