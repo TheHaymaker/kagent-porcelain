@@ -1059,12 +1059,17 @@ carry_secret() {
 platform_secrets() {
   local secrets="$STATE/secrets"
   SECRET_ARGS=()
-  HAVE_GATEWAY='' HAVE_LESSONS_KEY='' HAVE_GITOPS='' HAVE_TEAMS_PASSWORD='' HAVE_JIRA_POLL=''
+  HAVE_GATEWAY='' HAVE_LESSONS_KEY='' HAVE_IMAGE_KEY='' HAVE_GITOPS='' HAVE_TEAMS_PASSWORD='' HAVE_JIRA_POLL=''
   if [[ -s $secrets/litellm-master-key ]]; then
     SECRET_ARGS+=(--from-file=litellm-master-key="$secrets/litellm-master-key"); HAVE_GATEWAY=1
   fi
   if [[ -s $secrets/gateway-key ]]; then
     SECRET_ARGS+=(--from-file=gateway-key="$secrets/gateway-key"); HAVE_LESSONS_KEY=1
+  fi
+  # The Designer's image key (plan P0.14), under the gateway's image-spend
+  # team; written by up.sh image-spend, so images stay off until it runs.
+  if [[ -s $secrets/image-key ]]; then
+    SECRET_ARGS+=(--from-file=image-key="$secrets/image-key"); HAVE_IMAGE_KEY=1
   fi
   if [[ -n $PLATFORM && -n ${GITLAB_GITOPS_PROJECT:-} ]] && carry_secret gitops-token GITLAB_TOKEN; then
     SECRET_ARGS+=(--from-file=gitops-token="$CARRY/gitops-token"); HAVE_GITOPS=1
@@ -1235,6 +1240,18 @@ W
       apiKeyFile: /var/run/secrets/workbench/gateway-key
       embeddingModel: $LESSONS_EMBEDDING_MODEL
       chatModel: $LESSONS_CHAT_MODEL
+W
+  fi
+  if [[ -n $HAVE_IMAGE_KEY ]]; then
+    cat <<W
+  # Designer images (plan P0.14): the key is under the gateway's
+  # image-spend team, whose monthly budget is the cap.
+  images:
+    gateway: $GATEWAY_URL/v1
+    apiKeyFile: /var/run/secrets/workbench/image-key
+    model: gemini-nano-banana-3
+    priceUsd: 0.034
+    agents: ["$NAMESPACE/workbench-designer", "$NAMESPACE/workbench-concierge"]
 W
   fi
   if [[ -n $TEAMS ]]; then

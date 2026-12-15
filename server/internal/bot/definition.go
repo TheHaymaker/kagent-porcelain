@@ -334,10 +334,12 @@ var (
 // forbiddenTools are what a bot may never be granted, whoever asks: bots
 // comment and open merge requests, but never merge, approve, deploy, change
 // access or delete. Production stays behind Workbench's approved promotion.
+// Nor do they make images: each one is paid for, from a monthly budget the
+// platform Designer alone draws on (plan P0.14).
 var forbiddenTools = []string{
 	"*merge_request_merge*", "*_merge", "*merge_merge_request*", "*accept_merge_request*", "gitlab_merge*",
 	"*approve*", "*promot*", "*deploy*", "*iam*", "*_grant_*", "*_revoke_*", "*set_policy*",
-	"*delete*", "*drop*", "*truncate*",
+	"*delete*", "*drop*", "*truncate*", "*make_image*",
 }
 
 // ReviewTools are the approval reviewer's own tools (P3.10): only a bot

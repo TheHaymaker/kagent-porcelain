@@ -18,6 +18,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/images"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
@@ -67,6 +68,9 @@ type Tools struct {
 	Ingest *ingest.Consumer
 	// Reports, when set, adds report_schedule (reports.go).
 	Reports *schedule.Service
+	// Images, when set, adds design_make_image for the platform Designer
+	// (images.go, plan P0.14).
+	Images *images.Service
 	// IsPlatform says whether groups make a platform engineer, who may act
 	// on every crew's work items, as in the web app. Nil means nobody.
 	IsPlatform func(groups []string) bool
@@ -115,6 +119,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerWorkItems(s)
 	t.registerHandoff(s)
 	t.registerReports(s)
+	t.registerImages(s)
 	t.registerPerson(s)
 	return nil
 }

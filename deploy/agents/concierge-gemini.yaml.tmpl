@@ -64,7 +64,8 @@ spec:
           trends and lists from data, asked for now.
         templateRef: {name: workbench-analyst}
     # Questions about how an app looks or reads go to the Designer, which
-    # reviews the test version and comments; it changes nothing.
+    # reviews the test version and comments; it changes nothing. It also
+    # makes images on request (plan P0.14).
     - subAgent:
         name: designer
         description: >-
@@ -74,6 +75,9 @@ spec:
           Also designs reports: offers two or three ways to lay out and word
           a table or chart, and checks a built one reads plainly. Use when
           they ask how a report should look or to make one easier to read.
+          Also makes an image (a mock-up, an illustration, an icon) when
+          they ask for one, shown in the chat; images come from a monthly
+          budget, so only when they ask.
         templateRef: {name: workbench-designer}
 ---
 apiVersion: api.kagent.dev/v1alpha3
