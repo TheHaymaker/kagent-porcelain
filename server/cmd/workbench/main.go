@@ -409,6 +409,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.BotLibrary = &botlib.Service{Store: db, Bots: bots, Library: lib, Crews: crews, Audit: recorder,
 			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 		lib.Published = append(lib.Published, server.BotLibrary.Follow)
+		if tools.Connectors != nil {
+			// Connector deploys (P4.6): approved, a merge request in the
+			// crew's GitOps project, like a Library install.
+			tools.Connectors.Approvals, tools.Connectors.GitOps = approvals, lib.GitOps
+			tools.Connectors.GitOpsCrews = library.DirectoryCrews{Records: crews, PathTemplate: cfg.Library.GitOps.PathTemplate}
+			approvals.Appliers[policy.ConnectorDeploy] = tools.Connectors
+		}
 	}
 	// Crew workflows (P6.2): a published workflow is a routing rule, tool
 	// grants and a goal template, and each of its runs is a goal.

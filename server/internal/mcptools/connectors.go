@@ -24,6 +24,9 @@ const (
 	ToolConnectorTryTool = "connector_try_tool"
 	// ToolConnectorStatus reads a connector and its checks.
 	ToolConnectorStatus = "connector_status"
+	// ToolConnectorRequestDeploy asks for a tested connector to be deployed
+	// into its crew (P4.6).
+	ToolConnectorRequestDeploy = "connector_request_deploy"
 )
 
 // ConnectorTestCopyInput is connector_test_copy's input.
@@ -48,6 +51,11 @@ type ConnectorStatusInput struct {
 	ConnectorID string `json:"connectorId" jsonschema:"from connector_test_copy"`
 }
 
+// ConnectorRequestDeployInput is connector_request_deploy's input.
+type ConnectorRequestDeployInput struct {
+	ConnectorID string `json:"connectorId" jsonschema:"from connector_test_copy; every read-only tool must have passed on it"`
+}
+
 func (t *Tools) registerConnectors(s *mcp.Server) {
 	if t.Connectors == nil {
 		return
@@ -68,6 +76,13 @@ func (t *Tools) registerConnectors(s *mcp.Server) {
 	mcp.AddTool(s, &mcp.Tool{Name: ToolConnectorStatus, Title: "Read a connector",
 		Description: "Read a connector: its status, whether its test copy is running, and each tool's last result against the current image.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: no}}, t.connectorStatus)
+	mcp.AddTool(s, &mcp.Tool{Name: ToolConnectorRequestDeploy, Title: "Ask to deploy a connector into the crew",
+		Description: "Ask for a tested connector to be deployed into its crew, once the person has seen every tool's result and wants it. " +
+			"Every read-only tool must have passed on the test copy's current image, and that image must be a build of the project's default branch (connector_test_copy with build default_branch). " +
+			"This only asks: the crew's approval reviewer looks first and sends anything risky, such as a new data source, to a crew maintainer who isn't the person asking. " +
+			"Once approved, Workbench opens a merge request in the crew's GitOps project, and merging it is the deploy. Writes stay off. " +
+			"Tell the person who decides next and that the deploy happens only after the merge request is merged; never say it is deployed. Read connector_status later for the merge request.",
+		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, OpenWorldHint: no}}, t.connectorRequestDeploy)
 }
 
 // connectorErr keeps the service's own words for what the agent should fix.
@@ -121,4 +136,18 @@ func (t *Tools) connectorStatus(ctx context.Context, _ *mcp.CallToolRequest, in 
 	}
 	v, err := t.Connectors.Get(ctx, t.requester(ctx, c), in.ConnectorID)
 	return nil, v, connectorErr(err, "reading the connector")
+}
+
+func (t *Tools) connectorRequestDeploy(ctx context.Context, _ *mcp.CallToolRequest, in ConnectorRequestDeployInput) (*mcp.CallToolResult, connector.View, error) {
+	c, err := t.runtime(ctx)
+	if err != nil {
+		return nil, connector.View{}, err
+	}
+	var agent string
+	if ws, err := t.sessionOf(ctx, c.RuntimeSessionID); err == nil {
+		agent = ws.Agent
+	}
+	v, err := t.Connectors.RequestDeploy(ctx, t.requester(ctx, c), connector.DeployInput{ConnectorID: in.ConnectorID,
+		SessionID: c.RuntimeSessionID, Agent: agent})
+	return nil, v, connectorErr(err, "asking to deploy the connector")
 }

@@ -110,8 +110,11 @@ connector's own project, on your own branch, in a draft merge request.
     for a credential), and what is still needed before agents can use it:
     a person reviews and merges it; for a private system, its owner
     enters a credential with only the access the tools need through
-    Workbench's secure form, never in a comment; and a crew maintainer
-    approves the deploy. Say plainly these steps are not yours. Record
+    Workbench's secure form, never in a comment; then a person asks the
+    Workbench connector builder in chat to deploy it, once the default
+    branch's build has passed on a test copy, and the crew's approval
+    reviewer or a maintainer other than them approves it. Say plainly these
+    steps are not yours. Record
     progress with `bot_milestone`.
 11. **Review.** When woken for a review of your merge request, read it
     with `gitlab_get_merge_request`, fix what is asked on the same branch,

@@ -70,6 +70,11 @@ func TestConnectorTestCopyInChat(t *testing.T) {
 		t.Fatalf("status: %v", st)
 	}
 
+	// Deploys need the GitOps project; without it the tool says so.
+	if msg, isErr := call(t, cs, ToolConnectorRequestDeploy, map[string]any{"connectorId": id}); !isErr || !strings.Contains(msg["error"].(string), "isn't set up") {
+		t.Fatalf("deploy without GitOps: %v", msg)
+	}
+
 	// Someone outside the crew learns nothing of it.
 	other := connect(t, tools, identity.Caller{ID: "runtime:x", RuntimeSessionID: "x", CreatorID: "mallory"})
 	if msg, isErr := call(t, other, ToolConnectorStatus, map[string]any{"connectorId": id}); !isErr || strings.Contains(msg["error"].(string), "census") {
