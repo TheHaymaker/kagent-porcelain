@@ -21,6 +21,7 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { CopyButton } from "@/ui/CopyButton";
 import { Field, TextInput } from "@/ui/Field";
+import { useConfirm } from "@/ui/useConfirm";
 
 export function KindIcon({ kind, size = 18 }: { kind: IntegrationKind; size?: number }) {
   const Icon = kind === IntegrationKind.GITLAB ? GitBranch : kind === IntegrationKind.JIRA ? Ticket : kind === IntegrationKind.CLOUD_MONITORING ? Siren : BellRing;
@@ -209,13 +210,15 @@ export function ImportIssues({ integration, size = "sm" }: { integration: Integr
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<ImportOpenIssuesResponse>();
   const [error, setError] = useState<string>();
+  const confirm = useConfirm();
   const off = integration.status === IntegrationStatus.DISABLED;
   const run = async () => {
     if (
       integration.defaultBot &&
-      !window.confirm(
+      !(await confirm(
         `Import the open issues of ${integration.target}? Each one Workbench doesn't have yet goes to ${integration.defaultBot}, unless a routing rule claims it, and the bot starts on them ${SESSIONS_AT_A_TIME} at a time.`,
-      )
+        { confirmLabel: "Import issues" },
+      ))
     )
       return;
     setBusy(true);

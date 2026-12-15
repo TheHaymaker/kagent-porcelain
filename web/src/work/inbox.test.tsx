@@ -24,6 +24,8 @@ import { BotDetailPage } from "@/pages/BotDetailPage";
 import { WorkItemsPage } from "@/pages/WorkItemsPage";
 import { dialChange } from "@/bots/logic";
 import { handoffComment, inboxCounts, inboxState, mrLabel, mrRunLines, reasonLine, triageTarget } from "./inbox";
+import { ConfirmProvider } from "@/ui/useConfirm";
+import { answerConfirm } from "@/test/confirm";
 
 afterEach(() => {
   setApiTransport(undefined);
@@ -37,11 +39,13 @@ function renderAs(persona: "requester" | "platform", path: string, route: string
   const me = create(GetMeResponseSchema, { person: world.me, roles: world.roles });
   return render(
     <StaticAuthProvider me={me}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path={route} element={page} />
-        </Routes>
-      </MemoryRouter>
+      <ConfirmProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path={route} element={page} />
+          </Routes>
+        </MemoryRouter>
+      </ConfirmProvider>
     </StaticAuthProvider>,
   );
 }
@@ -187,7 +191,6 @@ describe("Inbox", () => {
   });
 
   it("selects items and sends them to Triage, count first, five at a time", async () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     open();
     const bulk = vi.spyOn(api.workItems, "bulkWorkItems");
     const bar = await screen.findByRole("region", { name: "Bulk actions" });
@@ -197,7 +200,7 @@ describe("Inbox", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Overdue reminders skip customers with a credit note" }));
     expect(within(bar).getByText("2 selected")).toBeInTheDocument();
     fireEvent.click(within(bar).getByRole("button", { name: "Send to Triage" }));
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Send 2 items to Triage\? At most 5 sessions run at a time/)));
+    expect(await answerConfirm("Send 2 items to Triage?", "Send")).toContain("At most 5 sessions run at a time");
     expect(await screen.findByText("2 items sent to Triage, 5 at a time.")).toBeInTheDocument();
     // First the count, with nothing changed; then the confirmed count.
     expect(bulk.mock.calls.map((c) => [c[0].confirmCount, c[0].bot])).toEqual([
@@ -210,11 +213,11 @@ describe("Inbox", () => {
   });
 
   it("does nothing when the person cancels at the count", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
     open();
     const bulk = vi.spyOn(api.workItems, "bulkWorkItems");
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select Should reminders pause over public holidays?" }));
     fireEvent.click(within(screen.getByRole("region", { name: "Bulk actions" })).getByRole("button", { name: "Send to Triage" }));
+    await answerConfirm("Send 1 item to Triage?", "Cancel");
     await waitFor(() => expect(bulk).toHaveBeenCalledTimes(1));
     expect(bulk.mock.calls[0]![0].confirmCount).toBe(0);
   });

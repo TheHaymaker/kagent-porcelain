@@ -40,12 +40,14 @@ import {
 } from "@/work/logic";
 import { describeCron } from "./SchedulesPage";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
+import { useConfirm } from "@/ui/useConfirm";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
   const { botId = "" } = useParams();
   const { me } = useAuth();
   const toast = useToast();
+  const confirm = useConfirm();
   const loaded = useRpc(async (signal) => api.bots.getBot({ id: botId }, { signal }), [botId], { pollMs: 20000 });
   const runs = useRpc(async (signal) => (await api.bots.listBotRuns({ botId, page: { pageSize: 50 } }, { signal })).runs, [botId], { pollMs: 20000 });
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
@@ -142,9 +144,12 @@ export function BotDetailPage() {
                 variant="ghost"
                 icon={<Archive size={16} />}
                 busy={busy === "retire"}
-                onClick={() => {
-                  if (window.confirm(`Retire ${b.name}? This is final: its schedules stop and the name becomes free for a new bot.`))
-                    void act("retire", () => api.bots.retireBot({ id: b.id }), "Retired.");
+                onClick={async () => {
+                  const yes = await confirm(`Retire ${b.name}? This is final: its schedules stop and the name becomes free for a new bot.`, {
+                    confirmLabel: "Retire bot",
+                    tone: "danger",
+                  });
+                  if (yes) void act("retire", () => api.bots.retireBot({ id: b.id }), "Retired.");
                 }}
               >
                 Retire

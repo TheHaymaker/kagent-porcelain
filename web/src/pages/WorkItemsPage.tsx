@@ -36,6 +36,7 @@ import {
 } from "@/work/inbox";
 import { capitalize, sourceLabel, WORK_ITEM_SOURCES, WORK_ITEM_STATUSES } from "@/work/logic";
 import { MergeRequestLine, SESSIONS_AT_A_TIME } from "./workItemParts";
+import { useAskReason, useConfirm } from "@/ui/useConfirm";
 
 const STATE_TONE: Record<InboxState, Tone> = { bot: "accent", person: "warning", ignored: "neutral", routing: "info" };
 
@@ -93,6 +94,8 @@ export function WorkItemsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string>();
   const [notice, setNotice] = useState<{ tone: "success" | "danger" | "info"; text: string }>();
+  const confirm = useConfirm();
+  const askReason = useAskReason();
 
   const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? id;
   const botOf = (name: string, crewId: string) => allBots.find((b) => b.name === name && b.crewId === crewId) ?? allBots.find((b) => b.name === name);
@@ -125,6 +128,7 @@ export function WorkItemsPage() {
     what: string,
     preview: () => Promise<R>,
     question: (count: number) => string,
+    confirmLabel: string,
     apply: (count: number) => Promise<R>,
     done: (r: R) => string,
   ) => {
@@ -136,7 +140,7 @@ export function WorkItemsPage() {
         setNotice({ tone: "info", text: "Nothing to do: no item matches." });
         return;
       }
-      if (!window.confirm(question(pre.count))) return;
+      if (!(await confirm(question(pre.count), { confirmLabel }))) return;
       const r = await apply(pre.count);
       setNotice({ tone: "success", text: done(r) });
       setSelected(new Set());
@@ -157,18 +161,26 @@ export function WorkItemsPage() {
       "triage",
       () => api.workItems.bulkWorkItems({ ...req, confirmCount: 0 }),
       (n) => `Send ${plural(n)} to ${target.label}? ${slots}`,
+      "Send",
       (n) => api.workItems.bulkWorkItems({ ...req, confirmCount: n }),
       (r) => `${plural(r.queued)} sent to ${target.label}, ${SESSIONS_AT_A_TIME} at a time.${problems(r)}`,
     );
   };
-  const bulkIgnore = () => {
-    const reason = window.prompt(`Why ignore ${chosen.length === 1 ? "this item" : `these ${chosen.length} items`}? Kept with each item.`)?.trim();
+  const bulkIgnore = async () => {
+    const reason = (
+      await askReason(`Ignore ${chosen.length === 1 ? "this item" : `these ${chosen.length} items`}? The issues stay open at their source.`, {
+        confirmLabel: "Next",
+        reasonLabel: "Why ignore?",
+        reasonHint: "Saved with each item.",
+      })
+    )?.trim();
     if (!reason) return;
     const req = { ids: chosen.map((w) => w.id), action: WorkItemAction.IGNORE, reason };
     return confirmThen(
       "ignore",
       () => api.workItems.bulkWorkItems({ ...req, confirmCount: 0 }),
       (n) => `Ignore ${plural(n)} in Workbench? The issues stay open at their source.`,
+      "Ignore",
       (n) => api.workItems.bulkWorkItems({ ...req, confirmCount: n }),
       (r) => `${plural(r.done)} ignored.${problems(r)}`,
     );
@@ -178,6 +190,7 @@ export function WorkItemsPage() {
       "waiting",
       () => api.workItems.startWaitingWorkItems({ integrationId: integration, confirmCount: 0 }),
       (n) => `Start ${ig?.defaultBot || "the default bot"} on ${n === 1 ? "the 1 waiting item" : `all ${n} waiting items`} from ${ig?.name ?? "this integration"}? ${slots}`,
+      "Start",
       (n) => api.workItems.startWaitingWorkItems({ integrationId: integration, confirmCount: n }),
       (r) => `${plural(r.queued)} queued to start, ${SESSIONS_AT_A_TIME} at a time.${problems(r)}`,
     );
@@ -195,8 +208,14 @@ export function WorkItemsPage() {
       setBusy(undefined);
     }
   };
-  const ignoreOne = (w: WorkItem) => {
-    const reason = window.prompt(`Why ignore “${w.title || w.externalId}”? Kept with the item; the issue stays open at its source.`)?.trim();
+  const ignoreOne = async (w: WorkItem) => {
+    const reason = (
+      await askReason(`Ignore “${w.title || w.externalId}”? The issue stays open at its source.`, {
+        confirmLabel: "Ignore",
+        reasonLabel: "Why ignore?",
+        reasonHint: "Saved with the item.",
+      })
+    )?.trim();
     if (reason) void act(`ignore:${w.id}`, () => api.workItems.ignoreWorkItem({ id: w.id, reason }), "Ignored. Undo is on the row.");
   };
 
@@ -398,7 +417,7 @@ export function WorkItemsPage() {
                   busy={busy}
                   onStart={(name) => void act(`start:${w.id}`, () => api.workItems.startWorkItem({ id: w.id, bot: name }), `${label(name)} started on “${w.title || w.externalId}”.`)}
                   onAssign={(name) => void act(`assign:${w.id}`, () => api.workItems.assignWorkItem({ id: w.id, bot: name }), `Assigned to ${label(name)}; start it when you are ready.`)}
-                  onIgnore={() => ignoreOne(w)}
+                  onIgnore={() => void ignoreOne(w)}
                   onUndo={() => void act(`undo:${w.id}`, () => api.workItems.undoIgnoreWorkItem({ id: w.id }), "Taken back: it waits for a person.")}
                 />
               ))}

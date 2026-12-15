@@ -21,6 +21,8 @@ export interface ConfirmDialogProps {
   reason?: "required" | "optional";
   reasonLabel?: string;
   reasonHint?: string;
+  /** The label of the button that backs out. Defaults to "Cancel"; give another when the action itself is a cancel. */
+  cancelLabel?: string;
   /** Does the action. The dialog stays open and shows the error if it throws. */
   onConfirm: (reason: string) => void | Promise<void>;
   onCancel: () => void;
@@ -36,6 +38,7 @@ export function ConfirmDialog({
   reason,
   reasonLabel = "Reason",
   reasonHint = "Saved with the action in Activity.",
+  cancelLabel = "Cancel",
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -77,7 +80,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="ghost" onClick={onCancel} disabled={busy}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button variant={tone} onClick={() => void confirm()} disabled={missingReason} busy={busy}>
             {confirmLabel}

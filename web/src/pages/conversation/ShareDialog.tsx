@@ -8,6 +8,7 @@ import { Button } from "@/ui/Button";
 import { CopyButton } from "@/ui/CopyButton";
 import { Dialog } from "@/ui/Dialog";
 import { ErrorBanner, Skeleton } from "@/ui/States";
+import { useToast } from "@/ui/Toast";
 
 const WEEK_SECONDS = 7n * 24n * 3600n;
 
@@ -17,6 +18,7 @@ export function shareLink(sessionId: string, token: string): string {
 }
 
 export function ShareDialog({ sessionId, open, onClose, canShareWithCrew = false }: { sessionId: string; open: boolean; onClose: () => void; canShareWithCrew?: boolean }) {
+  const toast = useToast();
   const shares = useRpc(async (signal) => (await api.sessions.listSessionShares({ sessionId }, { signal })).shares, [sessionId], {
     enabled: open,
   });
@@ -71,9 +73,11 @@ export function ShareDialog({ sessionId, open, onClose, canShareWithCrew = false
               size="sm"
               variant="ghost"
               icon={<Trash2 size={16} />}
+              aria-label={`Revoke the link created ${fullTime(share.createdAt)}`}
               onClick={async () => {
                 try {
                   await api.sessions.revokeSessionShare({ shareId: share.id });
+                  toast("Link revoked. It no longer opens the conversation.", "success");
                   shares.reload();
                 } catch (err) {
                   setError(friendlyError(err));
