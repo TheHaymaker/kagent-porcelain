@@ -157,6 +157,7 @@ export function GoalDependencyGraph({ nodes, edges, labelledBy }: { nodes: GoalN
         {traceStatus(tracing, nodes, Boolean(pinned))}
       </p>
       {/* The steps are a group of buttons; Escape, bubbling up from one, clears the pinned path. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <div className="dep-graph" ref={graphRef} role="group" aria-labelledby={labelledBy} aria-describedby={statusId} onKeyDown={onKeyDown}>
         <svg className="dep-edges" width={size.width} height={size.height} viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden focusable="false">
           <defs>

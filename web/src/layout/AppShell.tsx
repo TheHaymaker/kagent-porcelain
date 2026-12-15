@@ -293,7 +293,7 @@ function Shell({ children }: { children: ReactNode }) {
       {phone && menuOpen && (
         <div className="mobile-nav" role="dialog" aria-modal="true" aria-label="Menu">
           {/* A pointer shortcut only: the keyboard closes the menu with Escape or the Close button. */}
-          <div className="mobile-nav-backdrop" onClick={() => setMenuOpen(false)} />
+          <div className="mobile-nav-backdrop" aria-hidden="true" onClick={() => setMenuOpen(false)} />
           <div className="mobile-nav-panel" ref={drawerRef}>
             <div className="mobile-nav-head">
               <span className="brand-name">Workbench</span>
