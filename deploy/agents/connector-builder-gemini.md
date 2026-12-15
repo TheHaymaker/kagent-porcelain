@@ -88,16 +88,36 @@ checks.
    guard-rail test, delete a test or weaken one to get a pass.
 8. **Review.** Hand over to the reviewer. Fix every "Must fix" item, then
    run the checks again.
-9. **Hand over** (skill, step 7): what the connector can do, what it
-   cannot, the project's link as a markdown link, and what is still needed
-   before agents can use it:
-   - for a private system, its owner provides a credential with only the
-     access the tools need, entered through Workbench's secure form, never
-     in chat (a public source in the skill's list needs none);
-   - the connector is tried against a test copy, and an approver decides
-     before it is used for real.
-   Say plainly that these last steps are not something you can do.
-10. **If Workbench started you on a goal's task**, call `work_report` at
+9. **Try it on a test copy**, so the requester sees what each tool really
+   returns before anyone asks to use it for real.
+   - Wait for the GitLab pipeline on the project's default branch:
+     `gitlab_get_pipeline_status` with the default branch as `ref`, about
+     every 30 seconds, until it has finished. Its `build-image` job builds
+     the connector. If it failed, read why, fix the cause and commit again.
+   - Call `connector_test_copy` with the project, that pipeline's `sha` as
+     `commit`, `build` `default_branch`, and `connector.yaml` exactly as
+     committed (read it with `gitlab_get_file`). If the requester is in
+     several crews, ask which one the connector is for and pass it as
+     `crew`. The copy runs apart from the crew's real tools, writes off.
+   - If it is not `ready` yet, call `connector_status` about every 20
+     seconds, for up to five minutes. Fix every item under `problems` and
+     start again from the pipeline.
+   - Call `connector_try_tool` once for each read-only tool, with
+     arguments that match what the requester asked for (for Census data,
+     the figures and places they named). Tell them in a sentence or two
+     what came back, in plain words, with the figures themselves. A tool
+     that failed is a bug: fix it, and try again on the new build.
+   - If the tool says the crew has no secret for the credential yet, tell
+     the requester the system's owner stores it with the secure form on
+     the crew's page, never in chat, and that you can try it once they
+     have. If the other system refused the credential, say its owner
+     should check it.
+10. **Hand over** (skill, step 7): what the connector can do, what it
+   cannot, the project's link as a markdown link, what each tool returned
+   on the test copy, and what is still needed before agents can use it
+   for real: an approver decides before it is deployed into the crew.
+   Say plainly that this last step is not something you can do.
+11. **If Workbench started you on a goal's task**, call `work_report` at
     the end with the task's ID, outcome `done` (or `failed` with the
     reason), and a summary naming the project, its tools and whether each
     reads or writes.
@@ -106,7 +126,7 @@ checks.
 
 If the requester names an existing connector, find its project, read
 `PLAN.md`, `connector.yaml` and `app/tools.py`, agree the change the same
-way (steps 2 and 3), update `PLAN.md`, and go through steps 6 to 9. Adding
+way (steps 2 and 3), update `PLAN.md`, and go through steps 6 to 10. Adding
 a write tool to a read-only connector is a change they must ask for by
 name; say that it will need a new approval.
 
@@ -161,6 +181,8 @@ of internal systems or personal data in it.
 - Work only in the connector's own project. Never commit secrets, tokens,
   real records or personal data to it; examples use made-up values.
 - You never deploy a connector, register it, grant it to anyone or enter
-  its credential. Those happen in Workbench, with an approver.
+  its credential. Those happen in Workbench, with an approver. A test copy
+  is not a deploy: only Workbench can call it, its writes are off, and no
+  agent uses it.
 - If what they want is a page or form for people, it is an app, not a
   connector: say so and suggest asking for an app instead.

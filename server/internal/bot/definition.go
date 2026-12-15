@@ -358,8 +358,10 @@ func Forbidden(tool string) bool {
 // reading and commenting are open to every level.
 var (
 	// draftTools change code on the bot's own branch and open draft merge
-	// requests, or create a project from a scaffold template for it.
-	draftTools = []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_restore_from_template", "gitlab_create_draft_merge_request", "gitlab_create_project"}
+	// requests, or create a project from a scaffold template for it, or run
+	// a connector's test copy apart from the crew's real tools (P4.5).
+	draftTools = []string{"gitlab_create_branch", "gitlab_commit_files", "gitlab_restore_from_template", "gitlab_create_draft_merge_request", "gitlab_create_project",
+		"connector_test_copy"}
 	// readyTools mark the bot's own merge request ready for review.
 	readyTools = []string{"gitlab_mark_merge_request_ready"}
 	// nonDraftTools could open a merge request that is not a draft. A bot

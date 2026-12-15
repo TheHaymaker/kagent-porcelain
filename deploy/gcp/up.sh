@@ -93,6 +93,11 @@
 #   CREW_PROJECT=<PROJECT_ID>, where crews' service accounts live
 #   BUNDLED_POSTGRES_IMAGE (pgvector; default: workbench-postgres, built by images),
 #   LITELLM_IMAGE (pin by digest)
+#   CONNECTOR_MR_REPOSITORY and CONNECTOR_REPOSITORY: the Artifact Registry
+#   repositories (in PROJECT_ID and REGION) connector projects' CI pushes
+#   merge requests' and reviewed builds to (their AR_MR_REPOSITORY and
+#   AR_REPOSITORY). With both set, the workbench phase turns on connector
+#   test copies (P4.5) in their own namespace, workbench-connector-drafts.
 #   Model gateway budgets (US dollars a calendar month, or "none"; ADR 0019
 #   phase 0): AGENTS_BUDGET_USD=100 for the platform agents' key (builder,
 #   helpers, check agent), CREW_DEFAULT_BUDGET_USD=20 for a crew with no
@@ -1123,6 +1128,14 @@ crews: {rbac: true}
 W
   fi
   [[ -z $TEAMS ]] || printf 'messaging: {enabled: true}\n'
+  [[ -z $(connector_repos) ]] || printf 'connectors: {drafts: {enabled: true}}\n'
+}
+
+# connector_repos is set when connector test copies are on: both
+# repositories named and crews on.
+connector_repos() {
+  [[ -n $PLATFORM && -n ${CONNECTOR_MR_REPOSITORY:-} && -n ${CONNECTOR_REPOSITORY:-} ]] && echo on
+  return 0
 }
 
 # teams_issuer adds the linked Microsoft issuer Teams users present
@@ -1252,6 +1265,23 @@ W
     model: gemini-nano-banana-3
     priceUsd: 0.034
     agents: ["$NAMESPACE/workbench-designer", "$NAMESPACE/workbench-concierge"]
+W
+  fi
+  if [[ -n $(connector_repos) ]]; then
+    cat <<W
+  # Connector test copies (P4.5): run apart from crews' real tools, from
+  # the connector projects' own CI builds only, called only by the server.
+  connectors:
+    draftNamespace: workbench-connector-drafts
+    testImagePrefixes:
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_MR_REPOSITORY/
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_REPOSITORY/
+    deployImagePrefixes:
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_REPOSITORY/
+    callerNamespace: $NAMESPACE
+    callerPodLabels:
+      app.kubernetes.io/name: kagent
+      app.kubernetes.io/component: controller
 W
   fi
   if [[ -n $TEAMS ]]; then
