@@ -12,6 +12,8 @@ import { useBoard } from "@/work/useBoard";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
+import { askWhatHappened, fillComposer } from "@/conversation/composer";
+import { useWorkspace } from "@/layout/Workspace";
 import "./board.css";
 
 export function BoardCardView({ goalId, title }: { goalId: string; title: string }) {
@@ -23,6 +25,8 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
   const done = lanes.find((l) => l.key === "done")?.tasks.length ?? 0;
   const name = goal?.title || title || "This goal";
   const link = `/board?goal=${encodeURIComponent(goalId)}`;
+  // The step's own error is for engineers; a maker gets the way to ask about it.
+  const engineer = useWorkspace().mode === "engineer";
 
   return (
     <section className="a2-board" aria-label={`Board: ${name}`}>
@@ -69,7 +73,15 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
                           <CheckCircle2 size={12} aria-hidden /> {checks.passed} of {checks.total} {checks.total === 1 ? "check" : "checks"} passed
                         </span>
                       )}
-                      {lane.key === "attention" && t.lastError && <span className="a2-error small">{t.lastError}</span>}
+                      {lane.key === "attention" && (
+                        <>
+                          <span className="a2-error small">This part stopped before it finished.</span>
+                          {engineer && t.lastError && <span className="muted small">{t.lastError}</span>}
+                          <Button variant="link" size="sm" onClick={() => fillComposer(askWhatHappened(t.title))}>
+                            Ask the builder what happened
+                          </Button>
+                        </>
+                      )}
                     </li>
                   );
                 })}

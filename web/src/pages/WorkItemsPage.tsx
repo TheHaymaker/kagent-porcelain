@@ -31,6 +31,7 @@ import {
   reasonLine,
   stateLabel,
   triageTarget,
+  WORK_ITEM_STATUS_LABEL,
   type InboxFilter,
   type InboxState,
 } from "@/work/inbox";
@@ -344,7 +345,7 @@ export function WorkItemsPage() {
                   <option value="">Any status</option>
                   {WORK_ITEM_STATUSES.map((s) => (
                     <option key={s} value={s}>
-                      {capitalize(s)}
+                      {WORK_ITEM_STATUS_LABEL[s] ?? capitalize(s)}
                     </option>
                   ))}
                 </Select>
@@ -546,7 +547,7 @@ function InboxRow({
             {rowBot ? (
               <>
                 <Button size="sm" variant="primary" busy={busy === `start:${w.id}`} title={`Starts ${label(rowBot)}`} onClick={() => onStart(rowBot)}>
-                  Start with bot
+                  Start
                 </Button>
                 <Button size="sm" busy={busy === `assign:${w.id}`} title={`Assigns it to ${label(rowBot)} without starting`} onClick={() => onAssign(rowBot)}>
                   Assign
@@ -554,12 +555,9 @@ function InboxRow({
               </>
             ) : (
               <>
-                {/* No obvious bot: the item's page offers every active bot of the crew. */}
+                {/* No obvious bot: the item's page offers every active bot of the crew, to start or assign. */}
                 <ButtonLink to={`/inbox/${w.id}`} variant="primary" size="sm">
-                  Start with bot
-                </ButtonLink>
-                <ButtonLink to={`/inbox/${w.id}`} variant="secondary" size="sm">
-                  Assign
+                  Choose a bot
                 </ButtonLink>
               </>
             )}

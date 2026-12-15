@@ -97,6 +97,11 @@ describe("laneState", () => {
 
   it("needs attention when a step failed, with the reason", () => {
     const tasks = [task({ id: "app", title: "Gaps page", deliverable: DeliverableKind.APP, status: TaskStatus.FAILED, lastError: "The build ran out of attempts." })];
-    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "attention", tone: "danger", detail: "The build ran out of attempts." });
+    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({
+      key: "attention",
+      tone: "danger",
+      detail: "This part stopped before it finished.",
+      error: "The build ran out of attempts.",
+    });
   });
 });
