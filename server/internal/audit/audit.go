@@ -18,6 +18,9 @@ const (
 	ApprovalDelivered     = "approval.delivered"
 	ApprovalSuperseded    = "approval.superseded"
 	ApprovalDeliveryStale = "approval.delivery_stale"
+	// A decision that could not be sent into its task yet. Recorded once
+	// per reason; delivery keeps retrying until ApprovalDelivered.
+	ApprovalDeliveryFailed = "approval.delivery_failed"
 	// The approval reviewer bot (P3.10): a request handed to it, its
 	// escalation to a maintainer, and a maintainer reversing its approval.
 	// The bot's approval itself is an ApprovalDecided by "bot:<id>".

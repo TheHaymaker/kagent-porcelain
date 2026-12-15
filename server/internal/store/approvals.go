@@ -260,10 +260,12 @@ func (s *Store) ListDecidedBy(ctx context.Context, personID string, page Page) (
 		ORDER BY decided_at DESC LIMIT $2 OFFSET $3`, personID, page.limit(), page.Offset))
 }
 
-// ListUndelivered returns decided approvals whose answer has not yet reached the task.
+// ListUndelivered returns decided approvals whose answer has not yet reached
+// the task, newest first: a backlog of old ones that cannot be delivered must
+// not keep a new decision waiting.
 func (s *Store) ListUndelivered(ctx context.Context, limit int) ([]Approval, error) {
 	return collectApprovals(s.pool.Query(ctx, `SELECT `+approvalColumns+` FROM approval
-		WHERE state IN ('approved', 'rejected') AND NOT delivered ORDER BY decided_at LIMIT $1`, limit))
+		WHERE state IN ('approved', 'rejected') AND NOT delivered ORDER BY decided_at DESC LIMIT $1`, limit))
 }
 
 // Decide records a decision on a pending approval. It fails with ErrConflict
