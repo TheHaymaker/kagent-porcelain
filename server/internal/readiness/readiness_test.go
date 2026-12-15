@@ -384,7 +384,7 @@ func TestBotAgentMissing(t *testing.T) {
 	b := fs.bots["b1"]
 	b.AgentRef = ""
 	fs.bots["b1"] = b
-	wantStatus(t, find(t, botChecks(t, s), BotAgentMissing), NeedsYou, "names no kagent Agent")
+	wantStatus(t, find(t, botChecks(t, s), BotAgentMissing), NeedsYou, "isn't linked to an agent")
 }
 
 func TestBotAgentNotReady(t *testing.T) {

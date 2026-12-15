@@ -30,7 +30,7 @@ export function ToolPicker({
   return (
     <fieldset className="tool-picker">
       <legend>Tools</legend>
-      {options.length === 0 && <p className="muted small">The crew has no tools granted, so its bots may use none. A crew maintainer grants them on the crew's page.</p>}
+      {options.length === 0 && <p className="muted small">The crew has no tools granted, so its bots may use none. A platform engineer adds tools on the crew's page.</p>}
       {options.map((s) => (
         <div key={s.server} className="tool-picker-server">
           <p className="grant-server">
