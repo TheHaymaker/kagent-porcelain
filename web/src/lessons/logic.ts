@@ -20,7 +20,7 @@ export interface LessonViewer {
 
 export const SCOPE_LABEL: Record<LessonScope, string> = {
   [LessonScope.UNSPECIFIED]: "Any scope",
-  [LessonScope.PERSON]: "Personal",
+  [LessonScope.PERSON]: "Just me",
   [LessonScope.APP]: "App",
   [LessonScope.REPOSITORY]: "Repository",
   [LessonScope.CREW]: "Crew",
@@ -30,7 +30,7 @@ export const SCOPE_LABEL: Record<LessonScope, string> = {
 export const STATUS_LABEL: Record<LessonStatus, string> = {
   [LessonStatus.UNSPECIFIED]: "Any status",
   [LessonStatus.PROPOSED]: "Proposed",
-  [LessonStatus.ACTIVE]: "Active",
+  [LessonStatus.ACTIVE]: "In use",
   [LessonStatus.RETIRED]: "Retired",
 };
 

@@ -91,7 +91,7 @@ describe("LessonsPage", () => {
     applyPersona(world, "platform");
     renderMockPage(<LessonsPage />, "/lessons");
     const card = await screen.findByRole("article", { name: /Lesson: Start forms and trackers/ });
-    fireEvent.click(within(card).getByRole("button", { name: "Put into use" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Use it" }));
     await waitFor(async () => expect((await api.lessons.getLesson({ id: "les_template" })).lesson!.status).toBe(LessonStatus.ACTIVE));
   });
 });
@@ -99,7 +99,7 @@ describe("LessonsPage", () => {
 /** The conventions tab, on the crew that has lessons (the first crew listed has none). */
 async function openFinanceConventions() {
   renderMockPage(<LessonsPage />, "/lessons?view=conventions", "/lessons");
-  expect(await screen.findByText("No lessons yet")).toBeInTheDocument();
+  expect(await screen.findByText("No conventions yet")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Crew"), { target: { value: "crew_finance" } });
 }
 
@@ -121,23 +121,23 @@ describe("crew conventions", () => {
     expect(again.lesson!.conventionAt).toEqual(first.conventionAt);
   });
 
-  it("shows how many merge requests a rule was applied in, searches, and deletes after a confirm", async () => {
+  it("shows how many merge requests a rule was applied in, searches, and removes it after a confirm", async () => {
     useMockWorld();
     await openFinanceConventions();
     const rule = await screen.findByRole("button", { name: /Run build_run_checks before marking/ });
     expect(rule).toHaveTextContent("Applied in 11 MRs");
-    expect(screen.getByRole("heading", { name: /Active in .*-conventions/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Active rules" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Search conventions"), { target: { value: "zebra" } });
     expect(await screen.findByText("No conventions match")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
 
     fireEvent.click(await screen.findByRole("button", { name: /Run build_run_checks before marking/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete rule" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete this rule?" });
+    fireEvent.click(screen.getByRole("button", { name: "Remove from conventions" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove this rule from the conventions?" });
     // Deleting a rule needs no reason (design v2.1).
     expect(within(dialog).queryByRole("textbox")).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete rule" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove from conventions" }));
     await waitFor(async () => expect((await api.lessons.getLesson({ id: "les_checks" })).lesson!.status).toBe(LessonStatus.RETIRED));
     await waitFor(() => expect(screen.queryByRole("button", { name: /Run build_run_checks before marking/ })).toBeNull());
   });

@@ -46,8 +46,9 @@ pull a plugin anonymously, and binding any skill also gives the agent
 Instead `deploy/gcp/up.sh` (`prompt_with_skills`) appends an agent's skills to
 its prompt: `building-reports` to the Analyst's, `designing-screens` and
 `explaining-in-plain-words` to the Designer's, `shaping-a-goal` and
-`explaining-in-plain-words` to the Concierge's, and `building-mcp-servers` to
-the connector builder's. The builder's prompt (`deploy/agents/builder-gemini.md`)
+`explaining-in-plain-words` to the Concierge's, `building-mcp-servers` to
+the connector builder's, and `building-bots` and `explaining-in-plain-words`
+to the agent builder's. The builder's prompt (`deploy/agents/builder-gemini.md`)
 carries its own version of the rest, so the skills below that only the retired
 pack selected reach no agent as written; keep the two in step when you change
 either.
@@ -66,6 +67,7 @@ either.
 | `shaping-a-goal` | The Concierge's: turning a request into a goal. It tells its reader to plan and never build |
 | `designing-screens` | The Designer's: reviewing a test version's screens against the standard `designing-app-screens` builds to, and suggesting changes |
 | `building-mcp-servers` | The connector builder's: connectors from the `python-mcp-server` scaffold, one tool per described action, read-only unless a write was asked for, the credential never in chat |
+| `building-bots` | The agent builder's: pinning down one bot's job, fitting it to the crew's own tools, models and autonomy ceiling, a template or a bot of its own, a goal written as instructions, `bot_draft` with `checkOnly` before saving a draft the person activates themselves |
 
 ## Model gateway
 

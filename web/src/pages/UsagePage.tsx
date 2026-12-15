@@ -17,6 +17,9 @@ import { limitLabel } from "@/usage/logic";
 // toward the crew's budget but is not in these charts.
 const SCOPE = "These charts count only spend tied to you. Crew spend that isn't tied to a person, such as its bots' runs, counts toward the crew's budget but not here.";
 
+/** Where setting limits, and spend that doesn't show, are explained for platform engineers. */
+const LIMITS_DOCS_URL = "https://github.com/thehaymaker/kagent-porcelain/blob/main/docs/setup-checklist.md#10-spending-limits-and-spend-that-doesnt-show";
+
 function since(days: number) {
   return timestampFromDate(new Date(Date.now() - days * 86400_000));
 }
@@ -35,7 +38,7 @@ export function UsagePage() {
     <div className="page">
       <PageHeader
         title="Usage & budgets"
-        description="All model calls go through the model gateway. Bots stop at their crew's budget or their own cap, and say why."
+        description="What your work has cost and the limits that apply. A bot stops when it reaches a limit and says so."
       />
       {crewId && <CrewBudgetSection crewId={crewId} />}
       <section className="section" aria-labelledby="limits-title">
@@ -46,10 +49,15 @@ export function UsagePage() {
           errorTitle="Limits didn't load"
           isEmpty={(items) => items.length === 0}
           empty={
-            <EmptyState title={platform ? "No spending limits are set" : "No spending limit applies to you"}>
-              {platform
-                ? "Platform engineers set a monthly limit for a person or a team with the Usage API (SetLimit); a crew's budget is set on the crew's page. People are told when they reach their limit."
-                : "Your spending is not capped. A platform engineer can set a monthly limit for you or your team; you will see it here, and be told when you reach it."}
+            <EmptyState title={platform ? "No spending limits are set yet" : "No spending limit applies to you"}>
+              {platform ? (
+                <a href={LIMITS_DOCS_URL} target="_blank" rel="noreferrer">
+                  How to set a limit
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : (
+                "Your spending is not capped. A platform engineer can set a monthly limit for you or your team; you will see it here, and be told when you reach it."
+              )}
             </EmptyState>
           }
         >
@@ -86,9 +94,17 @@ export function UsagePage() {
           empty={
             <p className="muted small">
               Nothing recorded for you yet. Your spend is counted for model calls made for you through Workbench's model gateway.
-              {platform &&
-                " If agents ran but nothing shows, their ModelConfig may call the provider directly: up.sh features-check fails and names each one that does." +
-                  " Run up.sh model to point the platform agents' at the gateway; a crew's is pointed there by the server once crews.liteLLM.agentModel is set."}
+              {platform && (
+                <>
+                  {" "}
+                  If agents ran but nothing shows,{" "}
+                  <a href={LIMITS_DOCS_URL} target="_blank" rel="noreferrer">
+                    the setup docs say what to check
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                  .
+                </>
+              )}
             </p>
           }
         >

@@ -1,4 +1,4 @@
-/** Routing and control flow (P5.11): an empty, a one-crew and a many-crew graph. */
+/** How work reaches a crew (P5.11): an empty, a one-crew and a many-crew graph. */
 import { afterEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";

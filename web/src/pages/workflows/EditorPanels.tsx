@@ -21,6 +21,7 @@ import {
 import { Badge } from "@/ui/Badge";
 import { Button, IconButton } from "@/ui/Button";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
+import { CronPicker } from "@/schedules/CronPicker";
 import type { CanvasSelection } from "@/ui/graph/WorkflowCanvas";
 import {
   BLOCK_MIME,
@@ -50,13 +51,13 @@ const KIND_ICON: Record<string, LucideIcon> = {
   output: FileOutput,
 };
 
-/** The building blocks: drag one onto the canvas, or press it to add it. */
+/** The steps to add: drag one onto the canvas, or press it to add it. */
 export function Palette({ groups, onAdd }: { groups: PaletteGroup[]; onAdd: (block: Block) => void }) {
   return (
-    <aside aria-label="Node palette" className="wf-panel wf-palette">
+    <aside aria-label="Steps" className="wf-panel wf-palette">
       <div className="wf-panel-head">
-        <h2>Building blocks</h2>
-        <p className="muted small">Drag onto the canvas or click to add. Connect ports to set control flow.</p>
+        <h2>Steps</h2>
+        <p className="muted small">Drag onto the canvas or click to add. Join two steps by clicking the dot on each.</p>
       </div>
       {groups.map((g) => (
         <section key={g.id} aria-labelledby={`wf-palette-${g.id}`} className="wf-palette-group">
@@ -131,15 +132,15 @@ function Problems({ problems }: { problems: GraphIssue[] }) {
   );
 }
 
-/** The inspector: the whole workflow, one node, or one connection. */
+/** The selected step: the whole workflow, one step, or one connection. */
 export function Inspector(props: InspectorProps) {
   const { graph, selection, onSelect } = props;
   const node = selection && "node" in selection ? graph.nodes.find((n) => n.id === selection.node) : undefined;
   const edge = selection && "edge" in selection ? findEdge(graph, selection.edge.from, selection.edge.to) : undefined;
   return (
-    <aside aria-label="Node inspector" className="wf-panel wf-inspector">
+    <aside aria-label="Selected step" className="wf-panel wf-inspector">
       <div className="wf-panel-head wf-inspector-head">
-        <h2>Inspector</h2>
+        <h2>Selected step</h2>
         <Badge tone="info">{node ? kindLabel(node.kind) : edge ? "Connection" : "Workflow"}</Badge>
       </div>
       <Field label="Selected">
@@ -171,7 +172,7 @@ function WorkflowFields({ graph, description, issues, onDescription, onSelect }:
       <div className="wf-inspector-group">
         <span className="field-label">Steps</span>
         {graph.nodes.length === 0 ? (
-          <p className="muted small">Nothing yet. Add a source and a bot from the building blocks.</p>
+          <p className="muted small">Nothing yet. Add a source and a bot from Steps.</p>
         ) : (
           <ul className="wf-outline">
             {graph.nodes.map((n) => (
@@ -200,7 +201,7 @@ function NodeFields({ node: n, graph, issues, sources, engineer, onNode, onRemov
   const names = new Map(graph.nodes.map((x) => [x.id, nodeName(x)]));
   return (
     <>
-      <Field label="Node name">{(id) => <TextInput id={id} value={n.label ?? ""} maxLength={80} onChange={(e) => set({ label: e.target.value })} />}</Field>
+      <Field label="Step name">{(id) => <TextInput id={id} value={n.label ?? ""} maxLength={80} onChange={(e) => set({ label: e.target.value })} />}</Field>
       {engineer && (
         <p className="muted small">
           ID <code>{n.id}</code>
@@ -208,7 +209,7 @@ function NodeFields({ node: n, graph, issues, sources, engineer, onNode, onRemov
       )}
       <fieldset className="wf-fieldset">
         <legend className="field-label">Role &amp; rule</legend>
-        {n.kind === "source" && <SourceFields node={n} set={set} />}
+        {n.kind === "source" && <SourceFields node={n} set={set} engineer={engineer} />}
         {n.kind === "bot" && (
           <>
             <Field label="Bot">
@@ -368,7 +369,7 @@ function NodeFields({ node: n, graph, issues, sources, engineer, onNode, onRemov
   );
 }
 
-function SourceFields({ node: n, set }: { node: WorkflowNode; set: (patch: Partial<Omit<WorkflowNode, "id" | "kind">>) => void }) {
+function SourceFields({ node: n, set, engineer }: { node: WorkflowNode; set: (patch: Partial<Omit<WorkflowNode, "id" | "kind">>) => void; engineer: boolean }) {
   const source = n.trigger?.source ?? "";
   const match = n.match ?? {};
   const unused = MATCH_KEYS.filter((k) => !(k in match));
@@ -394,11 +395,8 @@ function SourceFields({ node: n, set }: { node: WorkflowNode; set: (patch: Parti
         )}
       </Field>
       {source === "schedule" && (
-        <Field label="When" hint="Five fields: minute, hour, day of month, month, day of week. 0 9 * * 1 is Mondays at 09:00.">
-          {(id, hintId) => (
-            <TextInput id={id} aria-describedby={hintId} className="mono" value={n.trigger?.schedule ?? ""} onChange={(e) => set({ trigger: { ...n.trigger!, schedule: e.target.value } })} />
-          )}
-        </Field>
+        // The same plain picker as New schedule (T5-33); published workflows run on UTC.
+        <CronPicker value={n.trigger?.schedule ?? ""} onChange={(cron) => set({ trigger: { ...n.trigger!, schedule: cron } })} timeZone="UTC" allowCustom={engineer} />
       )}
       {source !== "schedule" && source !== "manual" && (
         <div className="wf-inspector-group">

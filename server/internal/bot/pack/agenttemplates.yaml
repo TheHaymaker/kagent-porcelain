@@ -382,14 +382,14 @@ spec:
     Builds connectors for the crew: a new GitLab project from the
     python-mcp-server template with one tool per agreed action, read-only
     unless a write was asked for, on its own branch as a draft merge request
-    with its checks run. Never merges, approves, deploys or registers one,
-    and never sees its credential.
+    with its checks run and its tools tried on a test copy. Never merges,
+    approves, deploys or registers one, and never sees its credential.
   modelConfig: {name: workbench-gemini}
   systemPromptFrom: {name: workbench-bot-prompts, key: connector-builder.md}
   tools:
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
-        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item]
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item, connector_test_copy, connector_try_tool, connector_status]
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools:
@@ -408,3 +408,22 @@ spec:
     - mcp:
         server: {kind: RemoteMCPServer, name: build-mcp}
         tools: [build_run_checks, build_get_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: agent-builder
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: agent-builder}
+spec:
+  description: >-
+    Helps people in the crew make a bot of their own: answers new-bot items
+    with one proposed bot checked against the crew's tools, models and
+    autonomy ceiling, for the person who asked to import as a draft. Saves,
+    activates and grants nothing, and never merges, approves or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: agent-builder.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item, bot_options, bot_draft]

@@ -48,12 +48,11 @@ describe("usage page", () => {
 
   it("tells platform engineers how to set limits and where to look when nothing is metered", async () => {
     renderUsage([Role.REQUESTER, Role.PLATFORM_ENGINEER]);
-    expect(await screen.findByText("No spending limits are set")).toBeInTheDocument();
-    expect(screen.getByText(/SetLimit/)).toBeInTheDocument();
-    const hint = await screen.findByText(/features-check/);
-    expect(hint).toHaveTextContent("fails and names each one that does");
-    expect(hint).toHaveTextContent("Run up.sh model");
-    expect(hint).toHaveTextContent("crews.liteLLM.agentModel");
+    expect(await screen.findByText("No spending limits are set yet")).toBeInTheDocument();
+    // The setup steps are in the docs, not on the page.
+    expect(screen.getByRole("link", { name: /How to set a limit/ })).toHaveAttribute("href", expect.stringContaining("setup-checklist.md#10-spending-limits"));
+    expect(await screen.findByRole("link", { name: /the setup docs say what to check/ })).toHaveAttribute("href", expect.stringContaining("setup-checklist.md#10-spending-limits"));
+    expect(screen.queryByText(/SetLimit|features-check|crews\.liteLLM\.agentModel/)).toBeNull();
   });
 
   it("names usage outside any app", async () => {

@@ -48,6 +48,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/botlib"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/components"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/config"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/connector"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
@@ -372,12 +373,32 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	authn.Tokens, server.Tokens = tokens, tokens
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
 		Reports:    server.Schedules,
-		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
+		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) },
+		// The agent builder offers a new bot only the models its crew allows.
+		BotModels: func(ctx context.Context, crewID string) ([]string, string, error) {
+			m, err := crews.AllowedModels(ctx, crewID)
+			return m, crews.DefaultModel, err
+		}}
 	imageSvc, err := newImages(cfg.Images, db)
 	if err != nil {
 		return err
 	}
 	tools.Images, server.Images = imageSvc, imageSvc
+	if cfg.Connectors != nil {
+		// Connector test copies (P4.5) run in their own namespace, apart from
+		// the crews' real tools; they need the cluster crews use.
+		kube, ok := provisionerKube(provisioner)
+		if !ok {
+			return errors.New("connectors needs crews.kubernetes: test copies run in the cluster")
+		}
+		tools.Connectors = &connector.Service{Store: db, Cluster: connector.Kube{Client: kube.Client}, Caller: connector.MCPCaller{},
+			Config: *cfg.Connectors, Audit: recorder, Log: log, SecretValue: server.CrewSecretValue,
+			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) },
+			Role: func(ctx context.Context, personID string, groups []string, crewID string) (string, error) {
+				r, err := crews.RoleOf(ctx, personID, groups, crewID)
+				return string(r), err
+			}}
+	}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err
@@ -396,6 +417,13 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		server.BotLibrary = &botlib.Service{Store: db, Bots: bots, Library: lib, Crews: crews, Audit: recorder,
 			IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
 		lib.Published = append(lib.Published, server.BotLibrary.Follow)
+		if tools.Connectors != nil {
+			// Connector deploys (P4.6): approved, a merge request in the
+			// crew's GitOps project, like a Library install.
+			tools.Connectors.Approvals, tools.Connectors.GitOps = approvals, lib.GitOps
+			tools.Connectors.GitOpsCrews = library.DirectoryCrews{Records: crews, PathTemplate: cfg.Library.GitOps.PathTemplate}
+			approvals.Appliers[policy.ConnectorDeploy] = tools.Connectors
+		}
 	}
 	// Crew workflows (P6.2): a published workflow is a routing rule, tool
 	// grants and a goal template, and each of its runs is a goal.

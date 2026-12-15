@@ -18,6 +18,8 @@
 .a2-goal-blockers ul { list-style: none; display: grid; gap: var(--space-1); }
 .a2-goal-blockers li { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .a2-goal-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+/* What Start does, beside it: takes the rest of the row and wraps under the buttons when narrow. */
+.a2-goal-start-hint { flex: 1 1 220px; min-width: 0; text-wrap: pretty; }
 /* The plan the card confirms (P2.14): deliverables in order, who sees it,
    the data it touches, approvals and the estimated cost. */
 .a2-goal-head { align-items: flex-start; }

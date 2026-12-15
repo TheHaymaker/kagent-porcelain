@@ -1,6 +1,6 @@
 /** Maker mode reads in plain words: no event codes, tool names or crew settings (review plan U2-2). */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ToolActivity } from "@/conversation/state";
 import { WorkspaceProvider } from "@/layout/Workspace";
 import { renderMockPage, useMockWorld } from "@/test/render";
@@ -27,6 +27,10 @@ describe("Maker mode", () => {
     );
     await screen.findByText("Approved deleting 1,204 test rows");
     expect(document.querySelector(".audit-type")).toBeNull();
+    // The technical places an act can start from are left out of the filter.
+    const pills = screen.getByRole("group", { name: "Started from" });
+    expect(within(pills).queryByRole("button", { name: "/mcp" })).toBeNull();
+    expect(within(pills).getByRole("button", { name: "Web" })).toBeInTheDocument();
   });
 
   it("shows the event code in Engineer mode", async () => {

@@ -31,10 +31,11 @@ import {
   reasonLine,
   stateLabel,
   triageTarget,
+  WORK_ITEM_STATUS_LABEL,
   type InboxFilter,
   type InboxState,
 } from "@/work/inbox";
-import { capitalize, sourceLabel, WORK_ITEM_SOURCES, WORK_ITEM_STATUSES } from "@/work/logic";
+import { capitalize, IGNORED_MESSAGE, nothingChanges, sourceLabel, UNDONE_MESSAGE, WORK_ITEM_SOURCES, WORK_ITEM_STATUSES } from "@/work/logic";
 import { MergeRequestLine, SESSIONS_AT_A_TIME } from "./workItemParts";
 import { useAskReason, useConfirm } from "@/ui/useConfirm";
 
@@ -168,7 +169,7 @@ export function WorkItemsPage() {
   };
   const bulkIgnore = async () => {
     const reason = (
-      await askReason(`Ignore ${chosen.length === 1 ? "this item" : `these ${chosen.length} items`}? The issues stay open at their source.`, {
+      await askReason(`Ignore ${chosen.length === 1 ? "this item" : `these ${chosen.length} items`}? ${nothingChanges(chosen.map((w) => w.source))}`, {
         confirmLabel: "Next",
         reasonLabel: "Why ignore?",
         reasonHint: "Saved with each item.",
@@ -179,7 +180,7 @@ export function WorkItemsPage() {
     return confirmThen(
       "ignore",
       () => api.workItems.bulkWorkItems({ ...req, confirmCount: 0 }),
-      (n) => `Ignore ${plural(n)} in Workbench? The issues stay open at their source.`,
+      (n) => `Ignore ${plural(n)} in Workbench? ${nothingChanges(chosen.map((w) => w.source))}`,
       "Ignore",
       (n) => api.workItems.bulkWorkItems({ ...req, confirmCount: n }),
       (r) => `${plural(r.done)} ignored.${problems(r)}`,
@@ -210,13 +211,13 @@ export function WorkItemsPage() {
   };
   const ignoreOne = async (w: WorkItem) => {
     const reason = (
-      await askReason(`Ignore “${w.title || w.externalId}”? The issue stays open at its source.`, {
+      await askReason(`Ignore “${w.title || w.externalId}”? ${nothingChanges([w.source])}`, {
         confirmLabel: "Ignore",
         reasonLabel: "Why ignore?",
         reasonHint: "Saved with the item.",
       })
     )?.trim();
-    if (reason) void act(`ignore:${w.id}`, () => api.workItems.ignoreWorkItem({ id: w.id, reason }), "Ignored. Undo is on the row.");
+    if (reason) void act(`ignore:${w.id}`, () => api.workItems.ignoreWorkItem({ id: w.id, reason }), IGNORED_MESSAGE);
   };
 
   // The newest handoff in view, for the preview of Triage's comment.
@@ -226,11 +227,18 @@ export function WorkItemsPage() {
     .sort((a, b) => Number(b.h.decidedAt?.seconds ?? 0n) - Number(a.h.decidedAt?.seconds ?? 0n))[0];
 
   const filtersSet = !!(source || status || crew || bot);
+  // Nothing narrows the list: an empty Inbox then means nothing has arrived.
+  const unfiltered = !filtersSet && !integration;
+  const clearFilters = () => {
+    const next = new URLSearchParams(search);
+    for (const key of ["source", "status", "crew", "bot", "integration", "show"]) next.delete(key);
+    setSearch(next, { replace: true });
+  };
   return (
     <div className="page">
       <PageHeader
         title="Inbox"
-        description={`${ig ? `Issues from ${ig.name}. ` : ""}Every item says who has it, or why it's waiting.`}
+        description={`${ig ? `Work from ${ig.name}.` : "Work that arrives from your connected tools: issues, merge requests, alerts and Teams mentions."} Each one shows who has it, or why it's waiting.`}
         actions={
           <>
             {/* The same crew's board when the Inbox is filtered to one (P5.3). */}
@@ -344,7 +352,7 @@ export function WorkItemsPage() {
                   <option value="">Any status</option>
                   {WORK_ITEM_STATUSES.map((s) => (
                     <option key={s} value={s}>
-                      {capitalize(s)}
+                      {WORK_ITEM_STATUS_LABEL[s] ?? capitalize(s)}
                     </option>
                   ))}
                 </Select>
@@ -386,16 +394,40 @@ export function WorkItemsPage() {
           errorTitle="The Inbox didn't load"
           isEmpty={() => shown.length === 0}
           empty={
-            <EmptyState icon={<Inbox size={22} />} title={!items?.length ? "No work items match" : "Nothing here"}>
-              {!items?.length ? (
-                <>
-                  Try another filter. Items show up here as soon as a source sends them. To try the path without a real source, use <strong>Send a sample item</strong>{" "}
-                  under More filters, or <strong>Send a sample event</strong> on an integration's page.
-                </>
-              ) : (
-                "No item is in this state. Choose All to see the rest."
-              )}
-            </EmptyState>
+            items?.length ? (
+              <EmptyState icon={<Inbox size={22} />} title="Nothing here">
+                No item is in this state. Choose All to see the rest.
+              </EmptyState>
+            ) : unfiltered ? (
+              <EmptyState
+                icon={<Inbox size={22} />}
+                title="Nothing has arrived yet"
+                action={
+                  <div className="empty-actions">
+                    <ButtonLink to="/integrations" variant="primary">
+                      Connect GitLab or Jira
+                    </ButtonLink>
+                    <Button variant="secondary" icon={<FlaskConical size={16} />} onClick={() => setSampleOpen(true)}>
+                      Send a sample item
+                    </Button>
+                  </div>
+                }
+              >
+                The Inbox collects issues, merge requests, alerts and Teams mentions from tools you connect.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon={<Inbox size={22} />}
+                title="No items match these filters"
+                action={
+                  <Button variant="secondary" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                }
+              >
+                Items show up here as soon as a tool you connect sends them.
+              </EmptyState>
+            )
           }
         >
           {() => (
@@ -418,7 +450,7 @@ export function WorkItemsPage() {
                   onStart={(name) => void act(`start:${w.id}`, () => api.workItems.startWorkItem({ id: w.id, bot: name }), `${label(name)} started on “${w.title || w.externalId}”.`)}
                   onAssign={(name) => void act(`assign:${w.id}`, () => api.workItems.assignWorkItem({ id: w.id, bot: name }), `Assigned to ${label(name)}; start it when you are ready.`)}
                   onIgnore={() => void ignoreOne(w)}
-                  onUndo={() => void act(`undo:${w.id}`, () => api.workItems.undoIgnoreWorkItem({ id: w.id }), "Taken back: it waits for a person.")}
+                  onUndo={() => void act(`undo:${w.id}`, () => api.workItems.undoIgnoreWorkItem({ id: w.id }), UNDONE_MESSAGE)}
                 />
               ))}
             </ul>
@@ -546,7 +578,7 @@ function InboxRow({
             {rowBot ? (
               <>
                 <Button size="sm" variant="primary" busy={busy === `start:${w.id}`} title={`Starts ${label(rowBot)}`} onClick={() => onStart(rowBot)}>
-                  Start with bot
+                  Start
                 </Button>
                 <Button size="sm" busy={busy === `assign:${w.id}`} title={`Assigns it to ${label(rowBot)} without starting`} onClick={() => onAssign(rowBot)}>
                   Assign
@@ -554,12 +586,9 @@ function InboxRow({
               </>
             ) : (
               <>
-                {/* No obvious bot: the item's page offers every active bot of the crew. */}
+                {/* No obvious bot: the item's page offers every active bot of the crew, to start or assign. */}
                 <ButtonLink to={`/inbox/${w.id}`} variant="primary" size="sm">
-                  Start with bot
-                </ButtonLink>
-                <ButtonLink to={`/inbox/${w.id}`} variant="secondary" size="sm">
-                  Assign
+                  Choose a bot
                 </ButtonLink>
               </>
             )}
