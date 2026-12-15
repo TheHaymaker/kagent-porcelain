@@ -151,7 +151,7 @@ describe("New goal on the Board", () => {
     const form = within(await screen.findByRole("dialog", { name: "New goal" }));
     expect(form.getByLabelText("For")).toHaveValue("");
     expect(form.getByRole("radio", { name: /One task for a bot/ })).toHaveAttribute("aria-disabled", "true");
-    expect(form.getByRole("radio", { name: /Plan it with the builder/ })).toHaveAttribute("aria-checked", "true");
+    expect(form.getByRole("radio", { name: /Plan it first/ })).toHaveAttribute("aria-checked", "true");
     fireEvent.change(form.getByLabelText("Title"), { target: { value: "A holiday planner" } });
     fireEvent.click(form.getByRole("button", { name: "Create goal" }));
     await waitFor(() => expect(sent).toHaveLength(1));
