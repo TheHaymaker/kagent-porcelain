@@ -100,6 +100,9 @@ type Service struct {
 	// implements it. Nil starts runs whatever
 	// the crew has spent.
 	Budget Budget
+	// Skills resolves the Library skills bots pin (plan P2.26, option A);
+	// *library.Service implements it. Nil refuses a bot with skills.
+	Skills SkillSource
 	Now    func() time.Time
 	Log    *slog.Logger
 }
@@ -273,6 +276,9 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 	if err := s.checkModel(ctx, b); err != nil {
 		return b, err
 	}
+	if err := s.checkSkills(ctx, &b); err != nil {
+		return b, err
+	}
 	b, err = s.Store.CreateBot(ctx, b)
 	if errors.Is(err, store.ErrConflict) {
 		return b, fmt.Errorf("%w: this crew already has a bot called %s", ErrConflict, d.Metadata.Name)
@@ -406,6 +412,11 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 	}
 	if c.Model != nil {
 		if err := s.checkModel(ctx, next); err != nil {
+			return b, err
+		}
+	}
+	if c.Skills != nil {
+		if err := s.checkSkills(ctx, &next); err != nil {
 			return b, err
 		}
 	}

@@ -63,6 +63,11 @@ type Spec struct {
 	ToolGrants  []store.ToolGrant `json:"toolGrants,omitempty"`
 	// Lessons are references (IDs) into the lesson store, not lesson text.
 	Lessons []string `json:"lessons,omitempty"`
+	// Skills are Library skills the bot works with, each pinned to one
+	// published version by entry, version and the digest that was reviewed
+	// (plan P2.26, option A). Their text is added to the bot's prompt; a
+	// skill grants no tool.
+	Skills []store.SkillPin `json:"skills,omitempty"`
 	// Autonomy is how far the bot takes a change on its own: suggest
 	// (comments only, the default), draft (its own branch and draft merge
 	// requests) or ready (also marks its own merge request ready once checks
@@ -265,7 +270,7 @@ func (d Definition) Marshal() ([]byte, error) { return yaml.Marshal(d) }
 func DefinitionOf(b store.Bot) Definition {
 	d := Definition{APIVersion: APIVersion, Kind: KindBot, Metadata: Metadata{Name: b.Name, DisplayName: b.DisplayName},
 		Spec: Spec{Goal: b.Goal, Agent: b.AgentRef, Model: b.Model, Triggers: slices.Clone(b.Triggers), MemoryScope: b.MemoryScope,
-			Lessons: slices.Clone(b.LessonRefs), Autonomy: b.Autonomy, Handoff: b.Handoff, MaxRunsPerMergeRequest: b.MaxRunsPerMergeRequest}}
+			Lessons: slices.Clone(b.LessonRefs), Skills: slices.Clone(b.Skills), Autonomy: b.Autonomy, Handoff: b.Handoff, MaxRunsPerMergeRequest: b.MaxRunsPerMergeRequest}}
 	for _, s := range b.Schedules {
 		d.Spec.Schedules = append(d.Spec.Schedules, Schedule{Name: s.Name, Cron: s.Cron, TimeZone: s.TimeZone, Prompt: s.Prompt})
 	}
@@ -310,6 +315,7 @@ func (d Definition) apply(b *store.Bot) {
 	b.MemoryScope = d.Spec.MemoryScope
 	b.ToolGrants = d.Spec.ToolGrants
 	b.LessonRefs = d.Spec.Lessons
+	b.Skills = d.Spec.Skills
 	b.Autonomy = d.Spec.Autonomy
 	if b.Autonomy == "" {
 		b.Autonomy = store.AutonomySuggest
@@ -369,6 +375,19 @@ var (
 
 // MaxRunsPerMergeRequestLimit bounds spec.maxRunsPerMergeRequest.
 const MaxRunsPerMergeRequestLimit = 20
+
+// MaxSkills is how many Library skills one bot may have, and MaxSkillText
+// how much of its prompt they may take together, in bytes. Every pinned
+// skill is in every run's prompt, so both stay small.
+const (
+	MaxSkills    = 8
+	MaxSkillText = 24 << 10
+)
+
+var (
+	skillVersionRE = regexp.MustCompile(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`)
+	digestRE       = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+)
 
 // autonomyOf is the bot's level; a record without one only suggests.
 func autonomyOf(b store.Bot) string {
@@ -483,6 +502,22 @@ func problemsOf(b store.Bot) []string {
 	}
 	if b.MaxRunsPerMergeRequest < 0 || b.MaxRunsPerMergeRequest > MaxRunsPerMergeRequestLimit {
 		add("spec.maxRunsPerMergeRequest: must be 0 (no limit) to %d", MaxRunsPerMergeRequestLimit)
+	}
+	if len(b.Skills) > MaxSkills {
+		add("spec.skills: at most %d skills", MaxSkills)
+	}
+	entries := map[string]bool{}
+	for i, p := range b.Skills {
+		if p.Entry == "" || entries[p.Entry] {
+			add("spec.skills[%d].entry: every skill needs the ID of its own Library entry", i)
+		}
+		entries[p.Entry] = true
+		if !skillVersionRE.MatchString(p.Version) {
+			add("spec.skills[%d].version: %q must be the skill's published version, like 1.2.0", i, p.Version)
+		}
+		if p.Digest != "" && !digestRE.MatchString(p.Digest) {
+			add("spec.skills[%d].digest: %q must be a sha256 digest (sha256: and 64 hex digits)", i, p.Digest)
+		}
 	}
 	servers := map[string]bool{}
 	for i, g := range b.ToolGrants {

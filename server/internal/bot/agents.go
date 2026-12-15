@@ -434,6 +434,16 @@ func (s *Service) applyAgent(ctx context.Context, b store.Bot) error {
 		}
 	}
 	objs := RenderAgent(p, b, ns, model, cmpOr(s.Agents.Harness, crew.DefaultBotHarness))
+	// Each pin is checked again here, digest and all, so a skill that was
+	// changed, retired or moved out of the crew's reach never reaches the
+	// prompt; the bot's Agent keeps what it had and AgentError says why.
+	skills, err := s.resolveSkills(ctx, b)
+	if err != nil {
+		return err
+	}
+	if err := WithSkills(&objs, skills); err != nil {
+		return err
+	}
 	var missing []string
 	for _, need := range objs.Needs {
 		kind, n, _ := strings.Cut(need, " ")

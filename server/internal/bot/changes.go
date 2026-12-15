@@ -28,6 +28,7 @@ type Change struct {
 	DisplayName *string               `json:"displayName,omitempty"`
 	MemoryScope *string               `json:"memoryScope,omitempty"`
 	Lessons     *[]string             `json:"lessons,omitempty"`
+	Skills      *[]store.SkillPin     `json:"skills,omitempty"`
 	Milestones  *[]store.BotMilestone `json:"milestones,omitempty"`
 	// The autonomy dial, handoff and the run cap are a person's call too:
 	// a bot never raises its own autonomy.
@@ -54,6 +55,7 @@ func (c Change) Fields() []string {
 	add(c.DisplayName != nil, "display_name")
 	add(c.MemoryScope != nil, "memory_scope")
 	add(c.Lessons != nil, "lessons")
+	add(c.Skills != nil, "skills")
 	add(c.Milestones != nil, "milestones")
 	add(c.Autonomy != nil, "autonomy")
 	add(c.Handoff != nil, "handoff")
@@ -120,6 +122,9 @@ func (c Change) applyTo(b store.Bot) store.Bot {
 		}
 		b.Milestones = ms
 	}
+	if c.Skills != nil {
+		b.Skills = slices.Clone(*c.Skills)
+	}
 	if c.Autonomy != nil {
 		b.Autonomy = *c.Autonomy
 	}
@@ -136,7 +141,7 @@ func (c Change) applyTo(b store.Bot) store.Bot {
 func (c Change) pick(b store.Bot) map[string]any {
 	all := map[string]any{"goal": b.Goal, "model": b.Model, "tool_grants": b.ToolGrants, "schedules": b.Schedules,
 		"triggers": b.Triggers, "heartbeat": b.Heartbeat, "agent": b.AgentRef, "display_name": b.DisplayName,
-		"memory_scope": b.MemoryScope, "lessons": b.LessonRefs, "milestones": b.Milestones, "autonomy": b.Autonomy,
+		"memory_scope": b.MemoryScope, "lessons": b.LessonRefs, "skills": b.Skills, "milestones": b.Milestones, "autonomy": b.Autonomy,
 		"handoff": b.Handoff, "max_runs_per_merge_request": b.MaxRunsPerMergeRequest}
 	out := map[string]any{}
 	for _, f := range c.Fields() {

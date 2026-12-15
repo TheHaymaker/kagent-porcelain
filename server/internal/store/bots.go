@@ -103,6 +103,16 @@ type ToolGrant struct {
 	Tools  []string `json:"tools"`
 }
 
+// SkillPin pins a bot to one published version of a Library skill (plan
+// P2.26, option A). Digest is the reviewed artifact's digest; the server
+// checks it again before the skill's text reaches the bot's prompt.
+type SkillPin struct {
+	Entry   string `json:"entry"`
+	Name    string `json:"name,omitempty"`
+	Version string `json:"version"`
+	Digest  string `json:"digest,omitempty"`
+}
+
 // Bot is a bot record.
 type Bot struct {
 	ID          string
@@ -119,8 +129,10 @@ type Bot struct {
 	MemoryScope string
 	ToolGrants  []ToolGrant
 	LessonRefs  []string
-	Autonomy    string
-	Handoff     bool
+	// Skills are the Library skills the bot works with, pinned.
+	Skills   []SkillPin
+	Autonomy string
+	Handoff  bool
 	// MaxRunsPerMergeRequest caps the bot's work-item runs on one merge
 	// request; 0 is no cap.
 	MaxRunsPerMergeRequest int
@@ -139,14 +151,14 @@ type Bot struct {
 }
 
 const botColumns = `id, name, crew_id, display_name, goal, agent_ref, model, triggers, schedules, heartbeat, milestones,
-	memory_scope, tool_grants, lesson_refs, autonomy, handoff, max_runs_per_merge_request, agent_error, status, owner_id, heartbeat_state,
+	memory_scope, tool_grants, lesson_refs, skills, autonomy, handoff, max_runs_per_merge_request, agent_error, status, owner_id, heartbeat_state,
 	version, last_heartbeat_at, last_run_at, last_change_at, created_at, updated_at`
 
 func scanBot(row pgx.Row) (Bot, error) {
 	var b Bot
-	var schedules, heartbeat, milestones, grants, state []byte
+	var schedules, heartbeat, milestones, grants, skills, state []byte
 	err := row.Scan(&b.ID, &b.Name, &b.CrewID, &b.DisplayName, &b.Goal, &b.AgentRef, &b.Model, &b.Triggers, &schedules,
-		&heartbeat, &milestones, &b.MemoryScope, &grants, &b.LessonRefs, &b.Autonomy, &b.Handoff, &b.MaxRunsPerMergeRequest,
+		&heartbeat, &milestones, &b.MemoryScope, &grants, &b.LessonRefs, &skills, &b.Autonomy, &b.Handoff, &b.MaxRunsPerMergeRequest,
 		&b.AgentError, &b.Status, &b.OwnerID, &state, &b.Version,
 		&b.LastHeartbeatAt, &b.LastRunAt, &b.LastChangeAt, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
@@ -155,7 +167,7 @@ func scanBot(row pgx.Row) (Bot, error) {
 	for _, f := range []struct {
 		raw []byte
 		v   any
-	}{{schedules, &b.Schedules}, {milestones, &b.Milestones}, {grants, &b.ToolGrants}} {
+	}{{schedules, &b.Schedules}, {milestones, &b.Milestones}, {grants, &b.ToolGrants}, {skills, &b.Skills}} {
 		if err := json.Unmarshal(f.raw, f.v); err != nil {
 			return b, fmt.Errorf("bot %s: %w", b.ID, err)
 		}
@@ -187,7 +199,13 @@ func collectBots(rows pgx.Rows, err error) ([]Bot, error) {
 }
 
 // botDefinition returns the JSON columns of a bot's definition.
-func botDefinition(b Bot) (schedules, heartbeat, milestones, grants []byte, err error) {
+func botDefinition(b Bot) (schedules, heartbeat, milestones, grants, skills []byte, err error) {
+	if b.Skills == nil {
+		b.Skills = []SkillPin{}
+	}
+	if skills, err = json.Marshal(b.Skills); err != nil {
+		return
+	}
 	if b.Schedules == nil {
 		b.Schedules = []BotSchedule{}
 	}
@@ -231,18 +249,18 @@ func (s *Store) CreateBot(ctx context.Context, b Bot) (Bot, error) {
 	if b.ID == "" {
 		b.ID = NewID("bot")
 	}
-	schedules, heartbeat, milestones, grants, err := botDefinition(b)
+	schedules, heartbeat, milestones, grants, skills, err := botDefinition(b)
 	if err != nil {
 		return b, err
 	}
 	return scanBot(s.pool.QueryRow(ctx, `
 		INSERT INTO bot (id, name, crew_id, display_name, goal, agent_ref, model, triggers, schedules, heartbeat, milestones,
-			memory_scope, tool_grants, lesson_refs, autonomy, handoff, max_runs_per_merge_request, status, owner_id, last_change_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, now())
+			memory_scope, tool_grants, lesson_refs, autonomy, handoff, max_runs_per_merge_request, status, owner_id, skills, last_change_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, now())
 		RETURNING `+botColumns,
 		b.ID, b.Name, b.CrewID, b.DisplayName, b.Goal, b.AgentRef, b.Model, orEmpty(b.Triggers), schedules, heartbeat,
 		milestones, b.MemoryScope, grants, orEmpty(b.LessonRefs), autonomyOrSuggest(b.Autonomy), b.Handoff, b.MaxRunsPerMergeRequest,
-		b.Status, b.OwnerID))
+		b.Status, b.OwnerID, skills))
 }
 
 // GetBot returns a bot by ID.
@@ -290,18 +308,18 @@ func (s *Store) ListHeartbeatBots(ctx context.Context) ([]Bot, error) {
 // the caller read, and bumps the version. ErrConflict means someone else
 // changed it first.
 func (s *Store) UpdateBotDefinition(ctx context.Context, b Bot) (Bot, error) {
-	schedules, heartbeat, milestones, grants, err := botDefinition(b)
+	schedules, heartbeat, milestones, grants, skills, err := botDefinition(b)
 	if err != nil {
 		return b, err
 	}
 	out, err := scanBot(s.pool.QueryRow(ctx, `
 		UPDATE bot SET display_name = $3, goal = $4, agent_ref = $5, model = $6, triggers = $7, schedules = $8, heartbeat = $9,
 			milestones = $10, memory_scope = $11, tool_grants = $12, lesson_refs = $13, autonomy = $14, handoff = $15,
-			max_runs_per_merge_request = $16, version = version + 1, last_change_at = now(), updated_at = now()
+			max_runs_per_merge_request = $16, skills = $17, version = version + 1, last_change_at = now(), updated_at = now()
 		WHERE id = $1 AND version = $2 AND status <> 'retired'
 		RETURNING `+botColumns,
 		b.ID, b.Version, b.DisplayName, b.Goal, b.AgentRef, b.Model, orEmpty(b.Triggers), schedules, heartbeat, milestones,
-		b.MemoryScope, grants, orEmpty(b.LessonRefs), autonomyOrSuggest(b.Autonomy), b.Handoff, b.MaxRunsPerMergeRequest))
+		b.MemoryScope, grants, orEmpty(b.LessonRefs), autonomyOrSuggest(b.Autonomy), b.Handoff, b.MaxRunsPerMergeRequest, skills))
 	if err == ErrNotFound {
 		return out, fmt.Errorf("%w: bot %s changed since it was read, or is retired", ErrConflict, b.ID)
 	}
