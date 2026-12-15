@@ -7,7 +7,8 @@ import type { JsonObject, JsonValue } from "@bufbuild/protobuf";
 import { AppStatus, type App } from "@/gen/workbench/v1/apps_pb";
 import { BotRunOutcome, BotRunTrigger, BotStatus } from "@/gen/workbench/v1/bots_pb";
 import { AssigneeKind, GoalStatus, TaskStatus, VerificationKind, VerificationOutcome, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
-import { safeHttpsUrl, type Tone } from "@/lib/format";
+import { personName, safeHttpsUrl, type Tone } from "@/lib/format";
+import { helperName } from "./helperName";
 
 /**
  * The apps the work board offers: every app in the catalogue the person can
@@ -77,11 +78,21 @@ export const GOAL_STATUS_TONE: Record<GoalStatus, Tone> = {
 
 export const CHECK_LABEL: Record<VerificationKind, string> = {
   [VerificationKind.UNSPECIFIED]: "Check",
-  [VerificationKind.CHECKS]: "Build checks",
+  [VerificationKind.CHECKS]: "Tests",
   [VerificationKind.REVIEWER]: "Reviewer",
   [VerificationKind.VERIFIER]: "Verifier",
-  [VerificationKind.NONE]: "Your sign-off",
+  [VerificationKind.NONE]: "Sign-off",
 };
+
+/**
+ * A task's check as its viewer reads it. A task with no agent check waits on
+ * the person who asked for the goal: "Your sign-off" to them, "Sign-off by
+ * Dana" to anyone else.
+ */
+export function checkLabel(kind: VerificationKind, goal: Goal | undefined, myId: string): string {
+  if (kind !== VerificationKind.NONE || !goal?.requester) return CHECK_LABEL[kind];
+  return myId && goal.requester.id === myId ? "Your sign-off" : `Sign-off by ${personName(goal.requester)}`;
+}
 
 export const OUTCOME_LABEL: Record<VerificationOutcome, string> = {
   [VerificationOutcome.UNSPECIFIED]: "Not checked yet",
@@ -163,12 +174,20 @@ export function capitalize(text: string): string {
   return text ? text[0]!.toUpperCase() + text.slice(1) : text;
 }
 
-/** "bot:ci-watcher" or "agent:workbench/tester" or a person ID, for people. */
-export function actorLabel(id: string): string {
-  if (id.startsWith("bot:")) return `${id.slice(4)} (bot)`;
-  if (id.startsWith("agent:")) return `${id.slice(6)} (agent)`;
-  if (id.startsWith("system:")) return "Workbench";
-  return id;
+/**
+ * "bot:ci-watcher", "agent:workbench/planner" or a person ID, for people.
+ * Workbench's helpers read as "the planner", and nothing shows a namespace.
+ * `start` capitalizes it for the start of a line.
+ */
+export function actorLabel(id: string, start = false): string {
+  const label = id.startsWith("bot:")
+    ? `${id.slice(4).split("/").pop()} (bot)`
+    : id.startsWith("agent:")
+      ? helperName(id.slice(6))
+      : id.startsWith("system:")
+        ? "Workbench"
+        : id;
+  return start ? capitalize(label) : label;
 }
 
 export function assigneeLabel(task: WorkTask): string {

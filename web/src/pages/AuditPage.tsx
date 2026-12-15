@@ -9,7 +9,7 @@ import { abilities } from "@/auth/roles";
 import { useWorkspace } from "@/layout/Workspace";
 import { VerifyChain } from "./VerifyChain";
 import { fullTime, personName } from "@/lib/format";
-import { SURFACES, surfaceHint, surfaceLabel, type SurfaceId } from "@/audit/surfaces";
+import { surfaceChoices, surfaceHint, surfaceLabel, type SurfaceId } from "@/audit/surfaces";
 import { Badge } from "@/ui/Badge";
 import { Field, Select } from "@/ui/Field";
 import { FilterPills } from "@/ui/FilterPills";
@@ -23,7 +23,7 @@ const TYPES = [
   { value: "app.", label: "Apps and deploys" },
   { value: "conversation.", label: "Conversations" },
   { value: "schedule.", label: "Schedules" },
-  { value: "work.", label: "Work board" },
+  { value: "work.", label: "Board" },
   { value: "bot.", label: "Bots" },
 ];
 const RANGES = [
@@ -32,7 +32,11 @@ const RANGES = [
   { value: "30", label: "Last 30 days" },
   { value: "", label: "Any time" },
 ];
-const SURFACE_PILLS: { id: SurfaceId | "all"; label: string }[] = [{ id: "all", label: "All" }, ...SURFACES.map((s) => ({ id: s.id, label: s.label }))];
+/** Where an act started, as filter pills; Maker mode leaves out the technical ones. */
+const surfacePills = (maker: boolean): { id: SurfaceId | "all"; label: string }[] => [
+  { id: "all", label: "All" },
+  ...surfaceChoices(maker).map((s) => ({ id: s.id, label: s.label })),
+];
 
 export function AuditPage() {
   const { me } = useAuth();
@@ -104,7 +108,7 @@ export function AuditPage() {
           )}
         </Field>
       </div>
-      <FilterPills label="Surface" options={SURFACE_PILLS} value={surface} onChange={setSurface} />
+      <FilterPills label="Started from" options={surfacePills(mode === "maker")} value={surface} onChange={setSurface} />
       <States
         rpc={events}
         loading={<Skeleton shape="rows" count={6} label="Loading activity" />}
@@ -143,7 +147,7 @@ export function AuditPage() {
                 <div className="audit-surface" title={surfaceHint(e.surface) || undefined}>
                   {e.surface && (
                     <>
-                      <span className="sr-only">Surface: </span>
+                      <span className="sr-only">Started from: </span>
                       <Badge>{surfaceLabel(e.surface)}</Badge>
                     </>
                   )}

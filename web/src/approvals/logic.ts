@@ -80,7 +80,7 @@ const ACTIONS: Record<string, string> = {
   bigquery_create_dataset: "Create a dataset",
 };
 
-function describeCall(name: string, args: unknown): string {
+export function describeCall(name: string, args: unknown): string {
   const action =
     ACTIONS[name] ??
     name

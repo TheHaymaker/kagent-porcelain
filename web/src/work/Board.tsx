@@ -25,6 +25,7 @@ import {
   actorLabel,
   assigneeLabel,
   CHECK_LABEL,
+  checkLabel,
   COLUMNS,
   GOAL_STATUS_LABEL,
   GOAL_STATUS_TONE,
@@ -264,7 +265,7 @@ export function TaskCard({
       </p>
       <p className="task-line small">
         <ShieldCheck size={14} aria-hidden />
-        <span className="task-line-text">{verifiesTitle ? `${CHECK_LABEL[task.verificationKind]} for “${verifiesTitle}”` : CHECK_LABEL[task.verificationKind]}</span>
+        <span className="task-line-text">{verifiesTitle ? `${checkLabel(task.verificationKind, goal, actor.personId)} for “${verifiesTitle}”` : checkLabel(task.verificationKind, goal, actor.personId)}</span>
         {!task.verifiesTaskId && <OutcomeBadge outcome={outcome} status={task.status} />}
       </p>
       {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED) && <p className="task-error small">{task.lastError}</p>}
@@ -420,7 +421,7 @@ function TaskRow({ task, goal, actor, botId, onTask }: { task: WorkTask; goal: G
         <span className="task-line small muted">
           <Assignee task={task} botId={botId} />
           <span aria-hidden>·</span>
-          <span>{CHECK_LABEL[task.verificationKind]}</span>
+          <span>{checkLabel(task.verificationKind, goal, actor.personId)}</span>
           {!task.verifiesTaskId && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
         </span>
         {task.status === TaskStatus.FAILED && task.lastError && <span className="task-error small">{task.lastError}</span>}
@@ -454,7 +455,7 @@ export function CheckView({ check }: { check: Check }) {
           {CHECK_LABEL[check.kind]} {check.passed ? "passed" : "failed"}
         </strong>
       </p>
-      <p className="small muted">{[check.recordedBy && actorLabel(check.recordedBy), check.at && fullTime(check.at)].filter(Boolean).join(" · ")}</p>
+      <p className="small muted">{[check.recordedBy && actorLabel(check.recordedBy, true), check.at && fullTime(check.at)].filter(Boolean).join(" · ")}</p>
       {check.summary && <p className="small">{check.summary}</p>}
       {ev.buildId && (
         <p className="small muted">

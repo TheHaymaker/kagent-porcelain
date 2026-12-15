@@ -192,3 +192,17 @@ Full detail: `deploy/teams/README.md`.
   `ghcr.io/berriai/litellm-non_root@sha256:c626bac46847bc539118c252a63c430728088e1cd0707ca39ff4ed5f7868057a`.
 - `WORKBENCH_CLI_CLIENT_ID` / `WORKBENCH_CLI_CLIENT_SECRET` (a "TVs and
   Limited Input" OAuth client) for `wb login`, then `expose`.
+
+## 10. Spending limits and spend that doesn't show
+
+The Usage page sends platform engineers here when no limit is set, or when
+agents ran and no spend shows.
+
+- **A person's or a team's monthly limit:** a platform engineer sets it with
+  the Usage API (`SetLimit`). A crew's budget is set on the crew's page. People
+  are told when they reach their limit.
+- **Spend that doesn't show:** an agent whose `ModelConfig` calls the provider
+  directly is not metered. `up.sh features-check` fails and names each one
+  that does. Run `up.sh model` to point the platform agents at the gateway; a
+  crew's agents are pointed there by the server once
+  `crews.liteLLM.agentModel` is set.
