@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import { MessageSquare, Navigation, Unlink } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
@@ -7,7 +6,7 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import type { Crew, CrewSession } from "@/gen/workbench/v1/crews_pb";
 import { personName, relativeTime } from "@/lib/format";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, TextArea } from "@/ui/Field";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
@@ -52,9 +51,9 @@ export function CrewSessions({ crew, maintainer }: { crew: Crew; maintainer: boo
                 </span>
               </span>
               <span className="row-actions">
-                <Link to={crewSessionLink(s)} className="btn btn-secondary btn-sm">
+                <ButtonLink to={crewSessionLink(s)} variant="secondary" size="sm">
                   Open
-                </Link>
+                </ButtonLink>
                 <Button size="sm" icon={<Navigation size={14} />} onClick={() => setSteering(s)}>
                   Steer
                 </Button>
@@ -117,9 +116,9 @@ function SteerDialog({ crew, session, onClose }: { crew: Crew; session: CrewSess
       title="Steer this conversation"
       footer={
         <>
-          <Link to={crewSessionLink(session)} className="btn btn-ghost btn-md">
+          <ButtonLink to={crewSessionLink(session)} variant="ghost">
             Open it instead
-          </Link>
+          </ButtonLink>
           <Button variant="primary" busy={busy} disabled={!text.trim()} onClick={() => void send()}>
             Send
           </Button>

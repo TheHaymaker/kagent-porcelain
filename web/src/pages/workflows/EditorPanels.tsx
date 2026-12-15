@@ -493,14 +493,14 @@ function EdgeFields({ edge: e, graph, issues, onEdge, onRemoveEdge, onSelect }: 
   return (
     <>
       <p className="wf-edge-ends">
-        <button type="button" className="link" onClick={() => onSelect({ node: e.from })}>
+        <Button variant="link" onClick={() => onSelect({ node: e.from })}>
           {from ? nodeName(from) : e.from}
-        </button>{" "}
+        </Button>{" "}
         <span aria-hidden>→</span>
         <span className="sr-only">to</span>{" "}
-        <button type="button" className="link" onClick={() => onSelect({ node: e.to })}>
+        <Button variant="link" onClick={() => onSelect({ node: e.to })}>
           {to ? nodeName(to) : e.to}
-        </button>
+        </Button>
       </p>
       {from?.kind === "condition" && (
         <Field label="For which answer" hint={from.question ? `The question is: ${from.question}` : undefined}>

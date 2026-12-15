@@ -13,7 +13,7 @@ import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
-import { Button, IconButton } from "@/ui/Button";
+import { Button, IconButton, ButtonLink } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
@@ -75,15 +75,15 @@ export function CrewDetailPage() {
           <Badge tone={PROVISION_TONE[crew.provisionState]}>{PROVISION_LABEL[crew.provisionState]}</Badge>
           {crew.archived && <Badge>Archived</Badge>}
           {member && !crew.archived && (
-            <Link className="btn btn-ghost" to={`/crews/${crew.id}/secrets`}>
+            <ButtonLink to={`/crews/${crew.id}/secrets`} variant="ghost">
               <KeyRound size={16} aria-hidden />
               <span>Secrets</span>
-            </Link>
+            </ButtonLink>
           )}
           {maintainer && !crew.archived && (
-            <Link to={`/crews/${crew.id}/factory`} className="btn btn-secondary">
+            <ButtonLink to={`/crews/${crew.id}/factory`} variant="secondary">
               Set up a software factory
-            </Link>
+            </ButtonLink>
           )}
           {platform && !crew.archived && (
             <>

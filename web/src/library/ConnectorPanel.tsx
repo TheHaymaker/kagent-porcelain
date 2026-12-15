@@ -4,14 +4,13 @@
  * store (P4.4); this screen links there and never shows or takes a value.
  */
 import { useState } from "react";
-import { Link } from "react-router";
 import { CircleCheck, KeyRound, Lock, TriangleAlert } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { LibraryScope, LibraryToolCheckOutcome, type LibraryConnectorSecret, type LibraryEntry, type LibraryVersion } from "@/gen/workbench/v1/library_pb";
 import { personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { originHost, secretLink, TOOL_CHECK_LABEL, TOOL_CHECK_TONE, toolRows, toolSummary, VERSION_STATUS_LABEL, whoMayUse } from "./logic";
@@ -234,9 +233,9 @@ function SecretRow({ secret, entry, crewName }: { secret: LibraryConnectorSecret
         )}
       </div>
       {link && (
-        <Link to={link} className={`btn btn-sm ${state === "stored" ? "btn-secondary" : "btn-primary"}`}>
+        <ButtonLink to={link} size="sm" variant={state === "stored" ? "secondary" : "primary"}>
           {state === "refused" ? "Reconnect" : state === "missing" ? "Add secret" : "Update secret"}
-        </Link>
+        </ButtonLink>
       )}
     </article>
   );

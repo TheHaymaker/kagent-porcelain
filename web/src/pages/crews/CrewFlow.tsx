@@ -1,10 +1,10 @@
 import { lazy, Suspense } from "react";
-import { Link } from "react-router";
 import { Workflow } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { FleetNodeKind } from "@/gen/workbench/v1/graph_pb";
 import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { ButtonLink } from "@/ui/Button";
 
 const FleetGraphCanvas = lazy(() => import("@/ui/graph/FleetGraphCanvas"));
 
@@ -22,10 +22,10 @@ export function CrewFlow({ crewId }: { crewId: string }) {
     <section aria-labelledby="flow-title" className="section">
       <div className="section-head">
         <h2 id="flow-title">Routing and control flow</h2>
-        <Link className="btn btn-ghost btn-sm" to={`/crews/${crewId}/workflows`}>
+        <ButtonLink to={`/crews/${crewId}/workflows`} variant="ghost" size="sm">
           <Workflow size={16} aria-hidden />
           <span>Workflows</span>
-        </Link>
+        </ButtonLink>
       </div>
       <p className="muted small">
         Where the crew's work comes in, the rules that route it, the bots that take it and what they write back. Counts are work items from the last{" "}
