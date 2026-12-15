@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, ExternalLink, GitBranch, MessageSquare, Rocket } from "lucide-react";
+import { ExternalLink, GitBranch, MessageSquare, Rocket } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -16,10 +16,11 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, TextArea } from "@/ui/Field";
-import { EmptyState, ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, EmptyState, ErrorBanner } from "@/ui/States";
 import { TabPanel, Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 
 export function AppDetailPage() {
   const { appId = "" } = useParams();
@@ -37,8 +38,7 @@ export function AppDetailPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  if (app.error && !app.data) return <div className="page"><ErrorBanner message={app.error} onRetry={app.reload} /></div>;
-  if (!app.data) return <div className="page"><Loading label="Loading app" /></div>;
+  if (!app.data) return <DetailPending crumbs={[{ label: "Made", to: "/made" }, { label: "App" }]} what="app" error={app.error} onRetry={app.reload} />;
   const a = app.data;
   const preview = a.environments.find((e) => e.name === EnvironmentName.PREVIEW);
   // A linked project is not deployed by Workbench (ADR 0021 decision 10).
@@ -63,9 +63,7 @@ export function AppDetailPage() {
 
   return (
     <div className="page app-detail">
-      <Link to="/made" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> Made
-      </Link>
+      <Breadcrumbs items={[{ label: "Made", to: "/made" }, { label: a.name }]} />
       <header className="page-header">
         <div className="app-detail-title">
           <span className="app-icon app-icon-lg" aria-hidden>
@@ -212,7 +210,7 @@ export function AppDetailPage() {
           <section aria-labelledby="work-title" className="section">
             <div className="section-head">
               <h2 id="work-title">Work</h2>
-              <Link to={`/work?app=${a.id}`} className="small">
+              <Link to={`/board?app=${a.id}`} className="small">
                 Open the full board
               </Link>
             </div>

@@ -201,3 +201,5 @@
 @media (max-width: 900px) {
   .wf-run-panes { grid-template-columns: minmax(0, 1fr); }
 }
+
+@media (pointer: coarse) { .wf-dial-level { min-height: 44px; } }

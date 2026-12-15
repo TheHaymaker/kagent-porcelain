@@ -35,6 +35,13 @@ def sample_connector() -> Connector:
     return connector
 
 
+@pytest.fixture(autouse=True)
+def _not_in_a_cluster(monkeypatch):
+    # A CI runner may itself run in Kubernetes.
+    for name in ("KUBERNETES_SERVICE_HOST", "CONNECTOR_CALLER_TOKEN_FILE"):
+        monkeypatch.delenv(name, raising=False)
+
+
 @pytest.fixture
 def client():
     with TestClient(create_app(connector=sample_connector())) as client:
@@ -96,6 +103,49 @@ def test_allowed_hosts_are_enforced_when_set(monkeypatch):
         assert rpc(client, "tools/list", {}).status_code in (403, 421)
         ok = rpc(client, "tools/list", {}, Host="connector.crew-ops.svc.cluster.local:8080")
         assert ok.status_code == 200
+
+
+# Who may call: the caller token.
+
+
+@pytest.fixture
+def token_file(tmp_path, monkeypatch):
+    path = tmp_path / "caller-token"
+    path.write_text("s3cret-caller-token\n")
+    monkeypatch.setenv("CONNECTOR_CALLER_TOKEN_FILE", str(path))
+    return path
+
+
+def test_the_caller_token_is_required_when_set(token_file):
+    with TestClient(create_app(connector=sample_connector())) as client:
+        assert rpc(client, "tools/list", {}).status_code == 401
+        wrong = rpc(client, "tools/list", {}, Authorization="Bearer not-it")
+        assert wrong.status_code == 401
+        ok = rpc(client, "tools/list", {}, Authorization="Bearer s3cret-caller-token")
+        assert ok.status_code == 200
+        assert client.get("/healthz").status_code == 200
+
+
+def test_a_new_token_needs_no_restart(token_file):
+    with TestClient(create_app(connector=sample_connector())) as client:
+        token_file.write_text("rotated-token")
+        old = rpc(client, "tools/list", {}, Authorization="Bearer s3cret-caller-token")
+        assert old.status_code == 401
+        new = rpc(client, "tools/list", {}, Authorization="Bearer rotated-token")
+        assert new.status_code == 200
+
+
+def test_in_a_cluster_without_a_token_every_call_is_refused(monkeypatch):
+    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.0.0.1")
+    with TestClient(create_app(connector=sample_connector())) as client:
+        assert rpc(client, "tools/list", {}).status_code == 503
+        assert client.get("/healthz").status_code == 200
+
+
+def test_an_unreadable_token_file_refuses_the_call(monkeypatch, tmp_path):
+    monkeypatch.setenv("CONNECTOR_CALLER_TOKEN_FILE", str(tmp_path / "missing"))
+    with TestClient(create_app(connector=sample_connector())) as client:
+        assert rpc(client, "tools/list", {}, Authorization="Bearer x").status_code == 503
 
 
 # Read-only by default: the real connector, as app/tools.py registers it.

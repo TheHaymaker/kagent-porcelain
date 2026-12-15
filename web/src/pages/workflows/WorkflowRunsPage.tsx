@@ -242,9 +242,9 @@ export function WorkflowRunsPage() {
                 {selected.carrierNodeId && (
                   <p className="muted small">
                     Carried out as part of{" "}
-                    <button type="button" className="link-btn" onClick={() => setSelection({ node: selected.carrierNodeId })}>
+                    <Button variant="link" onClick={() => setSelection({ node: selected.carrierNodeId })}>
                       {nodeName(graph.nodes.find((n) => n.id === selected.carrierNodeId) ?? selectedNode)}
-                    </button>
+                    </Button>
                     , so it has no state or spend of its own.
                   </p>
                 )}
@@ -295,9 +295,9 @@ export function WorkflowRunsPage() {
                     <p className="muted small">The person this run is for, or a maintainer of the crew, can stop and retry its steps.</p>
                   )}
                 <p className="small">
-                  <button type="button" className="link-btn" onClick={() => setSelection(undefined)}>
+                  <Button variant="link" onClick={() => setSelection(undefined)}>
                     All steps
-                  </button>
+                  </Button>
                 </p>
               </div>
             )}

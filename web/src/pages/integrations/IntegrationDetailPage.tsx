@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { AlertTriangle, ArrowLeft, Eye, KeyRound, Pencil, Power, RotateCw, Send, Trash2 } from "lucide-react";
+import { AlertTriangle, Eye, KeyRound, Pencil, Power, RotateCw, Send, Trash2 } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -14,12 +14,13 @@ import { fullTime, personName, relativeTime } from "@/lib/format";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
-import { ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { DefaultBotField, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
 import { RoutingSection } from "./RoutingSection";
 import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 
 export function IntegrationDetailPage() {
   const { integrationId = "" } = useParams();
@@ -45,11 +46,7 @@ export function IntegrationDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [credentialOpen, setCredentialOpen] = useState(false);
 
-  const back = (
-    <Link to="/integrations" className="back-link">
-      <ArrowLeft size={16} aria-hidden /> All integrations
-    </Link>
-  );
+  const back = <Breadcrumbs items={[{ label: "Integrations", to: "/integrations" }, { label: loaded.data?.integration?.name ?? "Integration" }]} />;
   if (loaded.data?.notSetUp)
     return (
       <div className="page">
@@ -57,20 +54,8 @@ export function IntegrationDetailPage() {
         <NotSetUp />
       </div>
     );
-  if (loaded.error && !loaded.data)
-    return (
-      <div className="page">
-        {back}
-        <ErrorBanner message={loaded.error} onRetry={loaded.reload} />
-      </div>
-    );
   const i = loaded.data?.integration;
-  if (!i)
-    return (
-      <div className="page">
-        <Loading label="Loading integration" />
-      </div>
-    );
+  if (!i) return <DetailPending crumbs={[{ label: "Integrations", to: "/integrations" }, { label: "Integration" }]} what="integration" error={loaded.error} onRetry={loaded.reload} />;
 
   const source = sourceName(i.kind);
   const off = i.status === IntegrationStatus.DISABLED;

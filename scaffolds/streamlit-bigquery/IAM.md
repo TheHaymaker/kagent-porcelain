@@ -36,8 +36,10 @@ needed.
 
 As for every Workbench app: IAP enabled on the Cloud Run service, no
 unauthenticated invoker, `roles/iap.httpsResourceAccessor` for the audience's
-Google group, `roles/run.invoker` for the IAP service agent, and `IAP_AUDIENCE`
-set so the app verifies the IAP JWT.
+Google group and `roles/run.invoker` for the IAP service agent. On Cloud Run
+the app always verifies the IAP JWT and ignores the plain email header, with
+`IAP_AUDIENCE` as the audience when set and the service's own (from the
+metadata server) otherwise. If it can find neither, nobody is signed in.
 
 ## 4. Deployers
 
@@ -46,6 +48,26 @@ Artifact Registry (`roles/cloudbuild.builds.editor`,
 `roles/artifactregistry.writer` on the repository), cloudrun-mcp deploys
 previews, Workbench deploys production after approval. Deployers need
 `roles/iam.serviceAccountUser` on this runtime account only.
+
+### Merge-request builds
+
+A merge request's pipeline runs code nobody has reviewed yet, and it can
+edit `.gitlab-ci.yml` itself. So what limits it is IAM, not the CI file:
+
+- In the Workload Identity pool's provider, map
+  `attribute.protected_ref` to `assertion.ref_protected=="true"`.
+- Grant `roles/artifactregistry.writer` on `AR_REPOSITORY` only to
+  `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/attribute.protected_ref/true`.
+- Give every other ref writer access only on `AR_MR_REPOSITORY`, a separate
+  repository with a cleanup policy that deletes images after a few days.
+  The preview tool can deploy from it (its image prefix); production
+  deploys only images from `AR_REPOSITORY`.
+- Cloud Builds from unprotected refs run as `CLOUDBUILD_MR_SERVICE_ACCOUNT`,
+  a service account that can write to `AR_MR_REPOSITORY` and nothing else,
+  so a `RUN` step in an unreviewed Dockerfile gets no wider access.
+
+Until `AR_MR_REPOSITORY` is set, merge-request builds still push to
+`AR_REPOSITORY` and the pipeline prints a warning.
 
 ## Required APIs
 

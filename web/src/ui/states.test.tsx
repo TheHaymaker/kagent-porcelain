@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { EmptyState, ErrorState, Loading, Skeleton, States } from "./States";
+import { MemoryRouter } from "react-router";
+import { renderWithRouter } from "@/test/render";
+import { DetailPending, EmptyState, ErrorState, Loading, Skeleton, States } from "./States";
 
 const list = (items: string[]) => (
   <ul>
@@ -80,5 +82,21 @@ describe("the state pieces", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Usage didn't load");
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(document.querySelectorAll(".skeleton-card")).toHaveLength(2);
+  });
+});
+
+describe("DetailPending", () => {
+  it("keeps the way back while the record loads, then says what didn't load", () => {
+    const crumbs = [{ label: "Bots", to: "/bots" }, { label: "Bot" }];
+    const { rerender } = renderWithRouter(<DetailPending crumbs={crumbs} what="bot" />);
+    expect(screen.getByRole("link", { name: "Bots" })).toHaveAttribute("href", "/bots");
+    expect(screen.getByRole("status")).toHaveTextContent("Loading the bot");
+    rerender(
+      <MemoryRouter>
+        <DetailPending crumbs={crumbs} what="bot" error="It timed out." onRetry={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("The bot didn't load")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });

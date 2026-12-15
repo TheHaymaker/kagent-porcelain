@@ -15,7 +15,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
 import { PageHeader } from "@/ui/PageHeader";
-import { EmptyState, ErrorBanner, Skeleton } from "@/ui/States";
+import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 
 export function CrewsPage() {
@@ -51,20 +51,27 @@ export function CrewsPage() {
         />
       )}
       <div id="crews-panel" role={platform ? "tabpanel" : undefined} aria-labelledby={platform ? `crews-tab-${scope}` : undefined}>
-        {crews.error && <ErrorBanner message={crews.error} onRetry={crews.reload} />}
-        {crews.loading && !crews.data && <Skeleton lines={6} />}
-        {crews.data && crews.data.length === 0 && (
-          <EmptyState icon={<Users size={22} />} title="You're not in a crew yet">
-            A platform engineer adds people to crews, by directory group or one by one.
-          </EmptyState>
-        )}
-        <ul className="card-grid">
-          {crews.data?.map((crew) => (
-            <li key={crew.id}>
-              <CrewTile crew={crew} />
-            </li>
-          ))}
-        </ul>
+        <States
+          rpc={crews}
+          loading={<Skeleton shape="cards" count={4} label="Loading crews" />}
+          errorTitle="Crews didn't load"
+          isEmpty={(list) => list.length === 0}
+          empty={
+            <EmptyState icon={<Users size={22} />} title="You're not in a crew yet">
+              A platform engineer adds people to crews, by directory group or one by one.
+            </EmptyState>
+          }
+        >
+          {(list) => (
+            <ul className="card-grid">
+              {list.map((crew) => (
+                <li key={crew.id}>
+                  <CrewTile crew={crew} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </States>
       </div>
       <CreateCrewDialog open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>

@@ -51,6 +51,7 @@
   --surface-3: #e8ebf0;       /* surface-container-high */
   --border: #dde1e7;          /* outline-variant: hairlines */
   --border-strong: #c3c9d2;   /* outline */
+  --border-input: #878f9c;    /* a field's edge: 3:1 against the page and cards, so a field can be found */
   --text: #1b1f27;            /* on-surface */
   --text-nav: #3b4250;        /* on-surface-secondary: nav labels */
   --text-muted: #5a6372;      /* on-surface-variant: metadata, wait reasons */
@@ -79,7 +80,10 @@
 
   /* Elevation: hairline borders, not shadows. Only floating surfaces
      (dialogs, drawers, menus, toasts) keep a shadow. */
-  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+  /* Two rings: the surface colour, then solid accent, so the ring reads on any background (3:1 or better). */
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  /* Fields are 16px on phones: smaller text makes iOS zoom into the page when a field gets focus. */
+  --text-input: 16px;
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
@@ -109,6 +113,7 @@
   --surface-3: #272d38;
   --border: #2b323d;
   --border-strong: #3c4553;
+  --border-input: #6f7887;
   --text: #e7eaf0;
   --text-nav: #c4cad5;
   --text-muted: #a3acba;

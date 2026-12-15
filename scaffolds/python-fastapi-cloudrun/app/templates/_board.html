@@ -1,24 +1,19 @@
-{# Re-rendered as a whole after every change, so the form resets and errors show
-   without inline scripts (the Content-Security-Policy forbids them). #}
-<section id="board">
-  <form hx-post="/items" hx-target="#board" hx-swap="outerHTML">
-    <label for="title">New item</label>
-    <input id="title" name="title" maxlength="200" required autocomplete="off" value="{{ title or '' }}">
-    <button type="submit">Add</button>
+{# The form and the list. Re-rendered as a whole after adding, so the form
+   resets or shows what was wrong with the input still in place, without
+   inline scripts (the Content-Security-Policy forbids them). #}
+<section id="board" aria-label="Items">
+  <form hx-post="/items" hx-target="#board" hx-swap="outerHTML"
+        hx-indicator="#busy" hx-disabled-elt="find button" novalidate>
+    <div class="field">
+      <label for="title">New item</label>
+      <div class="form-row">
+        <input id="title" name="title" maxlength="200" autocomplete="off" value="{{ title or '' }}"
+               {% if error %}aria-invalid="true" aria-describedby="title-error"{% endif %}
+               {% if focus_title %}autofocus{% endif %}>
+        <button type="submit">Add</button>
+      </div>
+      {% if error %}<p id="title-error" class="field-error" role="alert">{{ error }}</p>{% endif %}
+    </div>
   </form>
-  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-  <ul id="items">
-    {% for item in items %}
-    <li class="{{ 'done' if item.done else '' }}">
-      <button hx-post="/items/{{ item.id }}/toggle" hx-target="#board" hx-swap="outerHTML"
-              aria-label="Mark {{ item.title }} as {{ 'not done' if item.done else 'done' }}">
-        {{ '✓' if item.done else '○' }}
-      </button>
-      <span class="title">{{ item.title }}</span>
-      <span class="meta">added by {{ item.created_by }}</span>
-    </li>
-    {% else %}
-    <li class="empty">Nothing here yet.</li>
-    {% endfor %}
-  </ul>
+  {% include "_items.html" %}
 </section>

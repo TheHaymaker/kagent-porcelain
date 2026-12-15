@@ -190,7 +190,7 @@ The Usage page shows spend that the model gateway reported: its callback
 (`agents/model-gateway/workbench_usage.py`) posts each call to the hooks
 listener, signed with `usage-secret`, and Workbench keeps the calls whose
 gateway key names a person or a crew (or a conversation Workbench watches).
-Since phase 0 of ADR 0019 (`docs/adr/0019-phase-0-gateway.md`) every
+Since phase 0 of ADR 0019 (`docs/adr/0019-model-choice.md`, "Phase 0, as built") every
 agent's model calls go through the gateway with such a key:
 
 | Who calls | ModelConfig | Gateway key (alias, Secret) | Billed to | Monthly budget at the gateway |

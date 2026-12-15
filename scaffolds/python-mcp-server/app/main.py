@@ -6,6 +6,7 @@ liveness at ``/healthz``. Stateless: any replica can answer any request.
 
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 import re
@@ -16,7 +17,7 @@ from contextlib import asynccontextmanager
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -99,6 +100,63 @@ class RequestLog:
             trace_context.reset(trace)
 
 
+def _caller_token() -> str | None:
+    # CONNECTOR_CALLER_TOKEN_FILE: a file holding the token Workbench's
+    # agents send as "Authorization: Bearer <token>", mounted from the crew
+    # secret. Read on every call, so a new token needs no restart.
+    path = os.environ.get("CONNECTOR_CALLER_TOKEN_FILE")
+    if not path:
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip() or None
+
+
+def _in_cluster() -> bool:
+    return bool(os.environ.get("KUBERNETES_SERVICE_HOST"))
+
+
+class CallerCheck:
+    """Refuses /mcp requests that don't carry the caller token.
+
+    A NetworkPolicy is meant to let only the crew's agents connect, but
+    nothing guarantees one exists or is enforced. So in a cluster the
+    connector also needs a token: without CONNECTOR_CALLER_TOKEN_FILE it
+    refuses every call rather than serve whoever can reach it. Off a cluster
+    (local runs and tests) an unset token means no check.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] == "/healthz":
+            await self.app(scope, receive, send)
+            return
+        try:
+            expected = _caller_token()
+        except OSError:
+            log.exception("caller token file unreadable: refusing the call")
+            await Response("caller not verified", status_code=503)(scope, receive, send)
+            return
+        if expected is None:
+            if _in_cluster():
+                log.error("CONNECTOR_CALLER_TOKEN_FILE is not set: refusing the call")
+                await Response("caller not verified", status_code=503)(scope, receive, send)
+                return
+            await self.app(scope, receive, send)
+            return
+        sent = Request(scope).headers.get("authorization", "")
+        scheme, _, token = sent.partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(
+            token.strip().encode(), expected.encode()
+        ):
+            await Response(
+                "caller not verified", status_code=401, headers={"WWW-Authenticate": "Bearer"}
+            )(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
 def _transport_security() -> TransportSecuritySettings:
     # MCP_ALLOWED_HOSTS: comma-separated Host values the server answers to,
     # e.g. "my-connector.crew-ops.svc.cluster.local:8080". Unset, the Host
@@ -159,7 +217,7 @@ def create_app(
         routes=[Route("/healthz", healthz, methods=["GET"]), Mount("/", app=mcp_app)],
         lifespan=lifespan,
     )
-    return RequestLog(app, os.environ.get("GOOGLE_CLOUD_PROJECT"))
+    return RequestLog(CallerCheck(app), os.environ.get("GOOGLE_CLOUD_PROJECT"))
 
 
 app = create_app()

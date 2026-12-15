@@ -68,14 +68,17 @@ export function createApp({
       req.log.info('item added', { itemId: item.id });
       res.status(201).json(item);
     } catch (err) {
-      if (err instanceof ValidationError) return res.status(422).json({ error: err.message });
+      if (err instanceof ValidationError) {
+        // `code` is what the page shows a plain sentence for (web/src/messages.js).
+        return res.status(422).json({ error: err.message, code: err.code });
+      }
       throw err;
     }
   });
 
   api.post('/items/:id/toggle', (req, res) => {
     const item = store.toggle(Number(req.params.id));
-    if (!item) return res.status(404).json({ error: 'No such item' });
+    if (!item) return res.status(404).json({ error: 'No such item', code: 'item_missing' });
     res.json(item);
   });
 

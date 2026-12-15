@@ -229,6 +229,43 @@ Some tool calls pause until a person allows them. Do not retry a refused call
 as-is: read the reason, tell the requester in plain words, and change course.
 Make such calls one at a time.
 
+## Screens
+
+The requester judges the app by its screens, often on a phone, and never
+reads the code. The template's starter screen already shows what every
+screen needs; keep these when you replace its example:
+
+- **Start from their task.** The main screen lets them do the one thing the
+  plan says, top to bottom, with one clearly main button. Use their words
+  and, if they have a spreadsheet or form today, its columns and order.
+- **Five states for every list or table:** loading (say so; never show
+  "nothing yet" while loading), empty (say how to add the first one),
+  partial (say "Showing 50 of 312"), an error (a plain sentence and a way
+  forward, such as "Try again"), and success (the new row appears).
+- **Forms:** a visible label for every field, sensible defaults, and a
+  plain sentence next to the field when input is refused ("Type a name for
+  the item, then choose Add."), with what they typed still there. Add each
+  new message to the template's `MESSAGES`. Never show an error's own
+  text, a status code, JSON, an ID or a field name.
+- **Phone and keyboard:** nothing needs sideways scrolling at a phone's
+  width (wrap a wide table in `.table-wrap`), and every control is a real
+  `<button>`, link or labelled field, so the keyboard reaches it. Say a
+  status in words (a `.badge` reading "Done"), never by colour alone.
+- **Navigation** only when there is more than one screen.
+
+The look comes from `workbench-app.css` (`app/static/` in the Python
+template, `web/src/` in the Node one; the Streamlit template has a
+`[theme]` in `.streamlit/config.toml` instead). Read the comment at its top:
+it lists the classes for the page header, buttons, forms, tables, rows,
+badges, cards and the states above. Use those classes and its colour
+variables, which are checked for contrast in light and dark. Do not change
+that file; put the little that is special to this app in `app.css`. You
+cannot add libraries, so no CSS frameworks, component kits or web fonts,
+and the pages allow no inline styles or scripts (no `style=` attributes).
+
+Before you hand a phase to the tester, read each page you changed as the
+requester would meet it: empty, with one bad input, and on a narrow screen.
+
 ## Files you must not change
 
 Never edit, delete or recreate the lockfile (`uv.lock`,

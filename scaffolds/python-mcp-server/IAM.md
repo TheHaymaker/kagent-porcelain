@@ -31,8 +31,15 @@ narrowest resource (one dataset, one bucket, one secret). No project-level
 
 Agents call it; people never do, so there is no sign-in page.
 
-- It runs in the crew's namespace. A NetworkPolicy lets only that crew's agents
-  connect; nothing outside the cluster can reach it.
+- It runs in the crew's namespace. A NetworkPolicy should let only that
+  crew's agents connect, but the connector doesn't rely on one: nothing
+  guarantees it exists or that the cluster enforces it.
+- Every call to `/mcp` must carry `Authorization: Bearer <token>`, where the
+  token is the content of `CONNECTOR_CALLER_TOKEN_FILE`, a file mounted from
+  a crew secret that the crew's `RemoteMCPServer` also sends as that header.
+  Calls without it get 401. In a cluster with no token file set, every call
+  gets 503, so a connector deployed without one serves nobody. `/healthz`
+  needs no token.
 - Which agents and bots may use which tools is a crew tool grant in Workbench.
   Each tool's `policyClass` in `connector.yaml` decides whether a call needs a
   person's approval first.
@@ -61,6 +68,26 @@ Agents call it; people never do, so there is no sign-in page.
 | A reviewed merge request in the crew's GitOps project | deploy the **real** connector | applied by the cluster's GitOps sync; Workbench has no write access there |
 
 The builder agent itself has no Google identity and no access to the cluster.
+
+### Merge-request builds
+
+A merge request's pipeline runs code nobody has reviewed yet, and it can
+edit `.gitlab-ci.yml` itself. So what limits it is IAM, not the CI file:
+
+- In the Workload Identity pool's provider, map
+  `attribute.protected_ref` to `assertion.ref_protected=="true"`.
+- Grant `roles/artifactregistry.writer` on `AR_REPOSITORY` only to
+  `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/attribute.protected_ref/true`.
+- Give every other ref writer access only on `AR_MR_REPOSITORY`, a separate
+  repository with a cleanup policy that deletes images after a few days.
+  The preview tool can deploy from it (its image prefix); production
+  deploys only images from `AR_REPOSITORY`.
+- Cloud Builds from unprotected refs run as `CLOUDBUILD_MR_SERVICE_ACCOUNT`,
+  a service account that can write to `AR_MR_REPOSITORY` and nothing else,
+  so a `RUN` step in an unreviewed Dockerfile gets no wider access.
+
+Until `AR_MR_REPOSITORY` is set, merge-request builds still push to
+`AR_REPOSITORY` and the pipeline prints a warning.
 
 ## Required APIs
 
