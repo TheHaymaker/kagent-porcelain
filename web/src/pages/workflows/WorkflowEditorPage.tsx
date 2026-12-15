@@ -253,7 +253,7 @@ export function WorkflowEditorPage() {
   const crumbs = [
     { label: "Crews", to: "/crews" },
     { label: crew.data?.crew?.name ?? "Crew", to: `/crews/${crewId}` },
-    { label: "Routing & control flow", to: `/crews/${crewId}/workflows` },
+    { label: "Workflows", to: `/crews/${crewId}/workflows` },
     { label: saved?.name ?? "Workflow" },
   ];
 
@@ -276,7 +276,7 @@ export function WorkflowEditorPage() {
         <div className="wf-header-main">
           <Breadcrumbs items={crumbs} />
           <div className="wf-title">
-            <h1>Workflow graph</h1>
+            <h1>{saved.name}</h1>
             <span className={`badge badge-${badge.tone} wf-badge`} role="status" aria-label={`Checks: ${badge.text}`}>
               <BadgeIcon size={14} aria-hidden />
               {badge.text}
@@ -284,10 +284,7 @@ export function WorkflowEditorPage() {
             <Badge tone={STATUS_TONE[saved.status]}>{STATUS_LABEL[saved.status]}</Badge>
             {dirty && <Badge tone="warning">Unsaved changes</Badge>}
           </div>
-          <p className="muted small">
-            <span className="mono">{saved.name}</span>
-            {estimate && <span> · {estimate}</span>}
-          </p>
+          {estimate && <p className="muted small">{estimate}</p>}
         </div>
         <div className="page-actions">
           <Button size="sm" icon={<Network size={16} />} onClick={() => edit(autoLayout(graph))} disabled={graph.nodes.length === 0}>

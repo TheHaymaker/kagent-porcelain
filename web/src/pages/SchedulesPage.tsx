@@ -202,7 +202,7 @@ function JobRow({ job, onChange }: { job: Job; onChange: () => void }) {
                   {last.data.sessionId && (
                     <>
                       {" · "}
-                      <Link to={`/c/${last.data.sessionId}`}>Open what it sent</Link>
+                      <Link to={`/c/${last.data.sessionId}`}>Open conversation</Link>
                     </>
                   )}
                 </>

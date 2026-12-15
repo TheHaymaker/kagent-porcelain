@@ -239,7 +239,7 @@ export const TOOL_CHECK_TONE: Record<LibraryToolCheckOutcome, Tone> = {
  */
 export const NEEDS_APPROVAL: { value: string; label: string }[] = [
   { value: "ordinary", label: "No" },
-  { value: "production_deploy", label: "Yes, it deploys to production" },
+  { value: "production_deploy", label: "Yes, it puts apps live" },
   { value: "iam_change", label: "Yes, it changes who has access" },
   { value: "data_deletion", label: "Yes, it deletes data" },
   { value: "new_spend", label: "Yes, it spends money" },

@@ -160,7 +160,7 @@ describe("schedules", () => {
 
     // Its last run links to what it sent; its next run is shown.
     fireEvent.click(within(row).getByRole("button", { name: "Details" }));
-    expect(await within(row).findByRole("link", { name: "Open what it sent" })).toHaveAttribute("href", "/c/ctx-report-1");
+    expect(await within(row).findByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/c/ctx-report-1");
     expect(within(row).getByText(/finished/)).toBeInTheDocument();
     expect(within(row).getByText("finance.invoices")).toBeInTheDocument();
     expect(within(row).getByText("Next run").nextElementSibling).not.toHaveTextContent("Paused");
@@ -294,7 +294,7 @@ describe("work item actions (ADR 0020 section 2)", () => {
     // The item page uses the list's words for where it stands.
     expect(screen.getByText("With Dependency maintainer")).toBeInTheDocument();
     expect(screen.getByText("started by Ava Chen")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the session it started" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open conversation" })).toBeInTheDocument();
   });
 
   it("ignores an item with a reason, never at the source, and undoes it", async () => {

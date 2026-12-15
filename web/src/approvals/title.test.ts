@@ -36,6 +36,6 @@ describe("who asked and what kind of step it is", () => {
   it("says what the step does in Maker mode, and keeps the engineer's label otherwise", () => {
     expect(kindLabel(ActionKind.PRODUCTION_DEPLOY, true)).toBe("Goes live");
     expect(kindLabel(ActionKind.IAM_CHANGE, true)).toBe("Changes who can get in");
-    expect(kindLabel(ActionKind.PRODUCTION_DEPLOY, false)).toBe("Production deploy");
+    expect(kindLabel(ActionKind.PRODUCTION_DEPLOY, false)).toBe("Going live");
   });
 });

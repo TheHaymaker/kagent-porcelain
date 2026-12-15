@@ -271,7 +271,7 @@ export function BotDetailPage() {
                         {r.sessionId && (
                           <>
                             {" · "}
-                            <Link to={`/c/${r.sessionId}`}>Session</Link>
+                            <Link to={`/c/${r.sessionId}`}>Open conversation</Link>
                           </>
                         )}
                       </span>
@@ -383,7 +383,7 @@ export function BotDetailPage() {
                   <th scope="col" className="num">
                     Cost
                   </th>
-                  <th scope="col">Session</th>
+                  <th scope="col">Conversation</th>
                 </tr>
               </thead>
               <tbody>

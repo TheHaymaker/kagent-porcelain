@@ -72,15 +72,15 @@ export function madeStatus(app: App): MadeStatus {
   }
   const live = app.environments.some((e) => e.name === EnvironmentName.PRODUCTION);
   if (app.pendingApprovalId) {
-    return { label: "Waiting for approval", tone: "warning", reason: live ? "A new version is waiting for an approver." : "Production is waiting for an approver." };
+    return { label: "Waiting for approval", tone: "warning", reason: live ? "A new version is waiting for an approver." : "Going live is waiting for an approver." };
   }
   switch (app.status) {
     case AppStatus.BUILDING:
       return { label: "Building", tone: "info", reason: "The builder is working on it." };
     case AppStatus.PREVIEW:
-      return { label: "In preview", tone: "info", reason: "Ready to try. Not in production yet." };
+      return { label: "Test version", tone: "info", reason: "Ready to try. Not live yet." };
     case AppStatus.LIVE:
-      return { label: "Live", tone: "success", reason: "In production." };
+      return { label: "Live", tone: "success", reason: "People are using it." };
     case AppStatus.FAILED:
       return { label: "Needs attention", tone: "danger", reason: "The last build or deploy failed." };
     default:

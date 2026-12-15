@@ -68,10 +68,10 @@ describe("the workflow editor's screen", () => {
   it("draws the saved workflow with its checks, estimate, palette and inspector", async () => {
     useMockWorld();
     const canvas = await openSeeded();
-    expect(screen.getByRole("heading", { level: 1, name: "Workflow graph" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "issue-to-change" })).toBeInTheDocument();
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(crumbs).getByRole("link", { name: "Finance Systems" })).toHaveAttribute("href", "/crews/crew_finance");
-    expect(within(crumbs).getByRole("link", { name: "Routing & control flow" })).toHaveAttribute("href", "/crews/crew_finance/workflows");
+    expect(within(crumbs).getByRole("link", { name: "Workflows" })).toHaveAttribute("href", "/crews/crew_finance/workflows");
     expect(screen.getByText(/About \$[\d.]+ a run · at most \$[\d.]+/)).toBeInTheDocument();
     expect(screen.getByText("Drag steps to move them. Join two steps by clicking the dot on each.")).toBeInTheDocument();
     for (const name of ["Auto-layout", "Reset", "Save workflow", "Dry run", "Publish"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();

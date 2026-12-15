@@ -37,7 +37,7 @@ export function UsagePage() {
   return (
     <div className="page">
       <PageHeader
-        title="Usage & budgets"
+        title="Usage"
         description="What your work has cost and the limits that apply. A bot stops when it reaches a limit and says so."
       />
       {crewId && <CrewBudgetSection crewId={crewId} />}

@@ -83,7 +83,7 @@ describe("WorkBoard", () => {
     const card = within(failedCol).getByRole("article", { name: "Try it in preview" });
     expect(within(card).getByText("Attempt 2 of 2")).toBeInTheDocument();
     expect(within(card).getByText("Failed")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Open session" })).toHaveAttribute("href", "/c/sess-9");
+    expect(within(card).getByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/c/sess-9");
     expect(await within(card).findByRole("link", { name: "ci-watcher" })).toHaveAttribute("href", "/bots/bot_ci");
     fireEvent.click(within(card).getByText(/Details/));
     expect(within(card).getByRole("link", { name: /Totals row/ })).toHaveAttribute("href", "https://preview.example.com/totals");

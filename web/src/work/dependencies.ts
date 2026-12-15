@@ -144,6 +144,6 @@ export function nodeLink(n: GoalNode): NodeLink | undefined {
     return url ? { label: "Open the merge request", to: url, external: true } : undefined;
   }
   if (n.kind === GoalNodeKind.GATE && n.id.startsWith("gate:approval:") && n.refId) return { label: "Open the approval", to: `/approvals/${n.refId}` };
-  if ((n.kind === GoalNodeKind.DELIVERABLE || n.kind === GoalNodeKind.GATE) && n.sessionId) return { label: "Open its session", to: `/c/${n.sessionId}` };
+  if ((n.kind === GoalNodeKind.DELIVERABLE || n.kind === GoalNodeKind.GATE) && n.sessionId) return { label: "Open conversation", to: `/c/${n.sessionId}` };
   return undefined;
 }

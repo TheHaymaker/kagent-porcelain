@@ -70,7 +70,7 @@ describe("TryItCard", () => {
     card({ appId: "app_1", title: "Phase 1: add and see issues", steps: ["Add an issue", "See it in the list"], url: "https://evil.example" });
     expect(screen.getByText("Phase 1: add and see issues")).toBeInTheDocument();
     expect([...document.querySelectorAll(".a2-tryit-steps li")].map((l) => l.textContent)).toEqual(["Add an issue", "See it in the list"]);
-    expect(await screen.findByRole("link", { name: /Open the preview/ })).toHaveAttribute("href", "https://preview.example.com/");
+    expect(await screen.findByRole("link", { name: /Open the test version/ })).toHaveAttribute("href", "https://preview.example.com/");
     expect(screen.queryByText(/checks? passed/)).toBeNull();
   });
 
@@ -124,14 +124,14 @@ describe("TryItCard", () => {
     useTryServices({ url: "http://preview.example.com/" });
     card({ appId: "app_1", steps: ["Add an issue"] });
     expect(await screen.findByText("The preview isn't up yet.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Open the preview/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open the test version/ })).toBeNull();
   });
 
   it("offers Try again when the app can't be loaded", async () => {
     useTryServices({ url: "https://preview.example.com/", appError: true });
     card({ appId: "app_1", steps: [] });
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("link", { name: /Open the preview/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Open the test version/ })).toBeInTheDocument();
   });
 
   it("falls back quietly without an app", () => {

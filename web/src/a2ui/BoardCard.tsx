@@ -39,7 +39,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
         </RouterLink>
         {goal && goal.status !== GoalStatus.OPEN && <Badge tone={GOAL_STATUS_TONE[goal.status]}>{GOAL_STATUS_LABEL[goal.status]}</Badge>}
         <RouterLink to={link} className="a2-link a2-board-open">
-          Open on the board
+          Open the board
         </RouterLink>
       </div>
       {steps > 0 && (
@@ -91,7 +91,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
       )}
       {!board && error && (
         <p className="muted small">
-          Couldn't load the board. {error}{" "}
+          The board didn't load. {error}{" "}
           <Button variant="ghost" size="sm" onClick={reconnect}>
             Try again
           </Button>

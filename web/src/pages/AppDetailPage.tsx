@@ -173,7 +173,7 @@ export function AppDetailPage() {
           <div className="link-row">
             {a.sessionId && conversation.data !== false && (
               <Link to={`/c/${a.sessionId}`} className="lift">
-                <MessageSquare size={16} aria-hidden /> Open the conversation
+                <MessageSquare size={16} aria-hidden /> Open conversation
               </Link>
             )}
             {safeHttpsUrl(a.repositoryUrl) && (
@@ -217,7 +217,7 @@ export function AppDetailPage() {
             <div className="section-head">
               <h2 id="work-title">Work</h2>
               <Link to={`/board?app=${a.id}`} className="small">
-                Open the full board
+                Open the board
               </Link>
             </div>
             <WorkBoard
