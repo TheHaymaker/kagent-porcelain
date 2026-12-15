@@ -162,7 +162,7 @@ describe("a refused edge says why, in the checks' words", () => {
     expect(back.ok).toBe(false);
     if (back.ok) return;
     expect(back.reason).toBe(
-      "Implementer → Sign-off lead back round to Implementer, so the work would never finish. To send work back for another try, make the returning edge a retry with a limit.",
+      "These steps go round in a loop: Implementer, then Sign-off, then back to Implementer. The work would never finish. To send work back for another try, make the returning edge a retry with a limit.",
     );
     expect(back.retryOffer).toEqual({ from: "ok", to: "impl" });
     const retry = connect(g, "ok", "impl", { retry: 2 });
@@ -188,7 +188,7 @@ describe("a refused edge says why, in the checks' words", () => {
     const made = connect(flow(), "ok", "impl", { retry: 2 });
     if (!made.ok) throw new Error("expected the retry edge");
     const plain = updateEdge(made.graph, "ok", "impl", { retry: undefined });
-    expect(!plain.ok && plain.reason).toMatch(/lead back round to/);
+    expect(!plain.ok && plain.reason).toMatch(/go round in a loop/);
     const forward = updateEdge(made.graph, "triage", "impl", { retry: 2 });
     expect(!forward.ok && forward.reason).toBe("A retry goes back to an earlier step, but Implementer does not come before Triage.");
     const more = updateEdge(made.graph, "ok", "impl", { retry: 4, label: "changes asked for" });

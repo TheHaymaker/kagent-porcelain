@@ -43,6 +43,7 @@ import { describeCron } from "./SchedulesPage";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
@@ -323,7 +324,7 @@ export function BotDetailPage() {
             <div>
               <dt>Runs on</dt>
               <dd>
-                <code>{spec?.agent || "—"}</code>
+                <code>{spec?.agent || NONE}</code>
                 <span className="field-hint">The agent program that does the thinking. Bots made from the same template share one.</span>
               </dd>
             </div>
@@ -393,12 +394,12 @@ export function BotDetailPage() {
                       {RUN_TRIGGER_LABEL[r.trigger]}
                       {r.triggerRef && <span className="muted small table-sub">{r.triggerRef}</span>}
                     </td>
-                    <td>{r.summary || <span className="muted">—</span>}</td>
+                    <td>{r.summary || <span className="muted">{NONE}</span>}</td>
                     <td>
                       <Badge tone={RUN_OUTCOME_TONE[r.outcome]}>{RUN_OUTCOME_LABEL[r.outcome]}</Badge>
                     </td>
                     <td className="num">{money(r.costCents)}</td>
-                    <td>{r.sessionId ? <Link to={`/c/${r.sessionId}`}>Open</Link> : <span className="muted">—</span>}</td>
+                    <td>{r.sessionId ? <Link to={`/c/${r.sessionId}`}>Open</Link> : <span className="muted">{NONE}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -713,7 +714,7 @@ function memoryLabel(scope: string): string {
     case "none":
       return "Nothing between runs";
     default:
-      return scope || "—";
+      return scope || NONE;
   }
 }
 

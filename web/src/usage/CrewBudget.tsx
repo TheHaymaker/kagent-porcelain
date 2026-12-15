@@ -133,11 +133,11 @@ function UsedUpBanner({ budget: b, onRaise }: { budget: CrewBudget; onRaise: () 
         </p>
         <p>
           <strong>Paused bots · {paused.length}</strong>
-          {paused.length > 0 && <> — {paused.map((x) => x.botName).join(", ")}</>}
+          {paused.length > 0 && <>: {paused.map((x) => x.botName).join(", ")}</>}
         </p>
         <p>
           <strong>Paused goals and items · {goals.length}</strong>
-          {goals.length > 0 && <> — {goals.join(", ")}</>}
+          {goals.length > 0 && <>: {goals.join(", ")}</>}
         </p>
         <p className="small">Who can raise it: a crew maintainer ({who}). Raising it starts the paused work again right away.</p>
         {b.canChange ? (

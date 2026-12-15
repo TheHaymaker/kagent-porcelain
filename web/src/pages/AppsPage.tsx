@@ -26,6 +26,7 @@ import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 const EMPTY_FILTER: Record<Exclude<MadeFilter, "all">, string> = {
   app: "Nothing made yet.",
@@ -347,7 +348,7 @@ function MadeRow({
           </span>
         )}
       </td>
-      <td>{linked ? <span className="muted">—</span> : money(app.costCentsMtd)}</td>
+      <td>{linked ? <span className="muted">{NONE}</span> : money(app.costCentsMtd)}</td>
       <td className="made-actions">
         {preview &&
           (onPreview ? (

@@ -23,6 +23,7 @@ import { WorkBoard } from "@/work/Board";
 import { useWorkspace } from "@/layout/Workspace";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 export function AppDetailPage() {
   const { appId = "" } = useParams();
@@ -147,7 +148,7 @@ export function AppDetailPage() {
             {linked && (
               <div>
                 <dt>Crew</dt>
-                <dd>{a.crewName || "—"}</dd>
+                <dd>{a.crewName || NONE}</dd>
               </div>
             )}
             <div>
@@ -161,7 +162,7 @@ export function AppDetailPage() {
             {!linked && !maker && (
               <div>
                 <dt>Started from</dt>
-                <dd>{a.scaffold || "—"}</dd>
+                <dd>{a.scaffold || NONE}</dd>
               </div>
             )}
             <div>
@@ -264,7 +265,7 @@ export function AppDetailPage() {
                         </td>
                       )}
                       <td>{personName(d.deployedBy)}</td>
-                      <td>{d.approvalId ? <Link to={`/approvals/${d.approvalId}`}>View</Link> : <span className="muted">—</span>}</td>
+                      <td>{d.approvalId ? <Link to={`/approvals/${d.approvalId}`}>View</Link> : <span className="muted">{NONE}</span>}</td>
                     </tr>
                   ))}
                 </tbody>

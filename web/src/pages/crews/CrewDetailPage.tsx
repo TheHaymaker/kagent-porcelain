@@ -30,6 +30,7 @@ import { CrewFlow } from "./CrewFlow";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 export function CrewDetailPage() {
   const { crewId = "" } = useParams();
@@ -190,11 +191,11 @@ export function CrewDetailPage() {
             </div>
             <div>
               <dt>Service account</dt>
-              <dd className="wrap">{crew.gcpServiceAccount ? <code>{crew.gcpServiceAccount}</code> : "—"}</dd>
+              <dd className="wrap">{crew.gcpServiceAccount ? <code>{crew.gcpServiceAccount}</code> : NONE}</dd>
             </div>
             <div>
               <dt>Model key kept in</dt>
-              <dd>{crew.litellmKeyRef ? <code>{crew.litellmKeyRef}</code> : "—"}</dd>
+              <dd>{crew.litellmKeyRef ? <code>{crew.litellmKeyRef}</code> : NONE}</dd>
             </div>
             <div>
               <dt>Created</dt>
