@@ -57,6 +57,8 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     stateRef.current = state;
   }, [state]);
   const mounted = useRef(true);
+  // Which step put up the composer's error, so Try again can redo it.
+  const failedStep = useRef<"approvals" | "stop" | undefined>(undefined);
 
   const agent = session?.agent?.ref
     ? `${session.agent.ref.namespace}/${session.agent.ref.name}`
@@ -83,6 +85,11 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     try {
       const response = await api.approvals.listSessionApprovals({ sessionId });
       if (!mounted.current) return;
+      // A failed look for approvals is over once one works, the poll's included.
+      if (failedStep.current === "approvals") {
+        failedStep.current = undefined;
+        setError(undefined);
+      }
       setApprovals((prev) => {
         const next = { ...prev };
         for (const a of response.approvals) next[a.id] = a;
@@ -108,7 +115,10 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
       const taskId = decidedPauseTask(stateRef.current, response.approvals);
       if (taskId) followRef.current(taskId);
     } catch (err) {
-      if (!isAbort(err)) setError(friendlyError(err));
+      if (!isAbort(err)) {
+        failedStep.current = "approvals";
+        setError(friendlyError(err));
+      }
     }
   }, [sessionId]);
 
@@ -117,6 +127,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
       streamRef.current = controller;
       setStreaming(true);
       setError(undefined);
+      failedStep.current = undefined;
       setReplyFailed(false);
       try {
         for await (const event of events) {
@@ -304,10 +315,23 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
         await chatClient().cancel(conversationRef.current, turn.taskId);
         dispatch({ type: "turn", taskId: turn.taskId, state: "canceled" });
       } catch (err) {
+        failedStep.current = "stop";
         setError(friendlyError(err));
       }
     }
   }, [state]);
+
+  /**
+   * Try again on the composer's error: redoes the step that failed (a Stop
+   * the server didn't take, or the look for approvals), not only hides it.
+   */
+  const retryError = useCallback(async () => {
+    const step = failedStep.current;
+    failedStep.current = undefined;
+    setError(undefined);
+    if (step === "stop") await stop();
+    else await refreshApprovals();
+  }, [stop, refreshApprovals]);
 
   // While a turn is running or parked, look for new approvals every few
   // seconds. A resumed task's stream does not always report its next pause,
@@ -350,6 +374,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     answer,
     stop,
     onApprovalSettled,
+    retryError,
     dismissError: () => {
       setError(undefined);
       setReplyFailed(false);
