@@ -52,8 +52,8 @@ picked options A and D on 15 Dec 2026):
   when it calls `load_skill`. So a skill changes on a live agent only
   through a reviewed pull request and a deploy, and a deploy that changes
   no skill restarts no agent. The repository must stay readable without
-  credentials (`SKILLS_GIT_URL` can point to another such copy). The skills plugin image
-  (`image/skills.Dockerfile`) is not used.
+  credentials (`SKILLS_GIT_URL` can point to another such copy). The skills
+  plugin image (`image/skills.Dockerfile`) is not used.
 - **Skills made in the Library reach crew bots as prompt sections (option
   A).** Being built: a bot pins a published version, and the server checks
   its digest when it writes the bot's prompt.
@@ -78,7 +78,9 @@ Which agent loads which skill: `building-reports` the Analyst,
 `building-mcp-servers` the connector builder. Their prompts tell them to
 load these with `load_skill`. `server/internal/library` (`TestRepoSkillsLoad`)
 checks that every skill here loads with the ADK skill reader kagent uses and
-that each template names a skill that exists. The builder's prompt (`deploy/agents/builder-gemini.md`)
+that each template names a skill that exists. To give a platform agent a
+skill, add it to the agent's `skills:` list the same way; do not paste it
+into the prompt. The builder's prompt (`deploy/agents/builder-gemini.md`)
 carries its own version of the rest, so the skills below that only the retired
 pack selected reach no agent as written; keep the two in step when you change
 either.
