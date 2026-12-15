@@ -16,6 +16,7 @@ import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
 import { askWhatHappened, useAsk } from "@/conversation/composer";
 import { useWorkspace } from "@/layout/Workspace";
+import { TaskError } from "@/work/TaskError";
 import "./board.css";
 
 export function BoardCardView({ goalId, title }: { goalId: string; title: string }) {
@@ -77,8 +78,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
                       )}
                       {lane.key === "attention" && (
                         <>
-                          <span className="a2-error small">This part stopped before it finished.</span>
-                          {engineer && t.lastError && <span className="muted small">{t.lastError}</span>}
+                          <TaskError error={t.lastError} showRaw={engineer} fallback="This part stopped before it finished." />
                           {ask ? (
                             <Button variant="link" size="sm" onClick={() => ask(askWhatHappened(t.title))}>
                               Ask the builder what happened

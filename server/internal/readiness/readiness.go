@@ -460,7 +460,7 @@ func (s *Service) botChecks(ctx context.Context, b store.Bot) ([]Check, error) {
 	l := &list{kind: KindBot, id: b.ID, name: b.Name}
 	switch b.Status {
 	case store.BotDraft:
-		l.add(BotDraft, NeedsYou, "A draft: it starts nothing until it is activated.", l.here("Activate"))
+		l.add(BotDraft, NeedsYou, "A draft: it starts nothing until you turn it on.", l.here("Turn on"))
 	case store.BotPaused:
 		l.add(BotPaused, NeedsYou, "Paused: it starts no new work.", l.here("Resume"))
 	case store.BotRetired:
@@ -527,7 +527,7 @@ func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 			l.here("Choose its agent"))
 		return nil
 	case !st.Ready:
-		l.add(BotAgentNotReady, NeedsYou, "Its Agent "+b.AgentRef+" is not ready: "+st.Reason+".", Fix{Label: "Ask a platform engineer"})
+		l.add(BotAgentNotReady, NeedsYou, agentNotReady(b.AgentRef, st.Reason), Fix{Label: "Ask a platform engineer"})
 	default:
 		l.add(BotAgentMissing, Ready, "Its Agent "+b.AgentRef+" is ready.", Fix{})
 	}
@@ -548,6 +548,20 @@ func (s *Service) agentCheck(ctx context.Context, l *list, b store.Bot) error {
 	return nil
 }
 
+// agentNotReady says why a bot's agent isn't ready in plain words. While
+// kagent is still preparing the agent's runtime its condition names its own
+// machinery (an ActorTemplate, its golden snapshot, the bootstrap bundle),
+// which tells a bot's owner nothing, so that case gets one plain sentence.
+func agentNotReady(ref, reason string) string {
+	r := strings.ToLower(reason)
+	for _, w := range []string{"actortemplate", "golden", "snapshot", "bootstrap"} {
+		if strings.Contains(r, w) {
+			return "Its agent " + ref + " is still being prepared. This usually takes a minute or two after the bot is turned on."
+		}
+	}
+	return "Its agent " + ref + " is not ready: " + reason + "."
+}
+
 func statusWord(s string) string {
 	if s == store.BotDraft {
 		return "a draft"
@@ -559,7 +573,7 @@ func activateLabel(s string) string {
 	if s == store.BotPaused {
 		return "Resume the bot"
 	}
-	return "Activate the bot"
+	return "Turn the bot on"
 }
 
 func (s *Service) hasTemplate(name string) bool {

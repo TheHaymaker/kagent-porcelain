@@ -101,7 +101,7 @@ describe("readiness logic", () => {
 
   it("says when only a platform engineer can fix it", () => {
     const engineer = create(ReadinessCheckSchema, { code: "crew.no_gateway_key", status: ReadinessStatus.NEEDS_YOU, fix: { label: "Ask a platform engineer to provision it" } });
-    const yours = create(ReadinessCheckSchema, { code: "bot.draft", status: ReadinessStatus.NEEDS_YOU, fix: { label: "Activate" } });
+    const yours = create(ReadinessCheckSchema, { code: "bot.draft", status: ReadinessStatus.NEEDS_YOU, fix: { label: "Turn on" } });
     expect(checkStatusLabel(engineer)).toBe("Needs a platform engineer");
     expect(checkStatusLabel(yours)).toBe("Needs you");
     expect(readinessSummary([engineer])).toBe("1 thing stops work. A platform engineer needs to fix it.");

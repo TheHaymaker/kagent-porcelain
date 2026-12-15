@@ -59,7 +59,7 @@ function crewChecks(world: World, crewId: string): ReadinessCheck[] {
 
 function botChecks(world: World, b: Bot): ReadinessCheck[] {
   const { checks, here, add } = list(ReadinessKind.BOT, b.id, b.name);
-  if (b.status === BotStatus.DRAFT) add("bot.draft", NEEDS_YOU, "A draft: it starts nothing until it is activated.", here("Activate"));
+  if (b.status === BotStatus.DRAFT) add("bot.draft", NEEDS_YOU, "A draft: it starts nothing until you turn it on.", here("Turn on"));
   else if (b.status === BotStatus.PAUSED) add("bot.paused", NEEDS_YOU, "Paused: it starts no new work.", here("Resume"));
   else if (b.status === BotStatus.RETIRED) {
     add("bot.retired", NEEDS_YOU, "Retired: it takes no more work. Make a new bot instead.", { label: "New bot", link: "/bots" });
@@ -111,7 +111,7 @@ function integrationChecks(world: World, id: string): ReadinessCheck[] {
       if (!bot) add("integration.default_bot_inactive", NEEDS_YOU, `The default bot ${i.defaultBot} no longer exists in the crew.`, here("Pick another default bot"));
       else if (bot.status !== BotStatus.ACTIVE)
         add("integration.default_bot_inactive", NEEDS_YOU, `The default bot ${bot.name} is ${bot.status === BotStatus.DRAFT ? "a draft" : "paused"}, so it cannot start work.`, {
-          label: bot.status === BotStatus.PAUSED ? "Resume the bot" : "Activate the bot",
+          label: bot.status === BotStatus.PAUSED ? "Resume the bot" : "Turn the bot on",
           link: `/bots/${bot.id}`,
         });
       else add("integration.default_bot_inactive", READY, `The default bot ${bot.name} is active.`);

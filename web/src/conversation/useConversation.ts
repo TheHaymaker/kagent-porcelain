@@ -24,7 +24,7 @@ import {
 } from "@/api/chat/hitl";
 import type { ChatConversationRef, ChatEvent } from "@/api/chat/types";
 import { friendlyError, isAbort } from "@/api/errors";
-import { a2uiFromPart, a2uiFromSurface } from "@/a2ui/extract";
+import { a2uiFromPart, a2uiFromSurface, isWorkbenchShow } from "@/a2ui/extract";
 import { SurfaceStore } from "@/a2ui/store";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { ApprovalState, type Approval } from "@/gen/workbench/v1/approvals_pb";
@@ -81,6 +81,28 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
     [store],
   );
 
+  // Cards an agent showed this turn, as the server stored them. The stream
+  // does not always carry a workbench_show result's cards (runtimes differ
+  // in how much of the MCP result they keep), so a card can be stored but
+  // missing from the page until a reload (walkthrough, 15 Dec 2026: the
+  // Concierge's GoalCard). New ones are added where the page would put them
+  // on a reload.
+  const refreshSurfaces = useCallback(async () => {
+    try {
+      const response = await api.components.listSurfaces({ sessionId });
+      if (!mounted.current) return;
+      const fresh = response.surfaces.filter((s) => !store.get(s.surfaceId));
+      if (fresh.length === 0) return;
+      for (const surface of fresh) store.apply(a2uiFromSurface(surface));
+      dispatch({
+        type: "surfaces",
+        surfaces: fresh.map((s) => ({ surfaceId: s.surfaceId, taskId: s.taskId || undefined })),
+      });
+    } catch {
+      /* the next turn, or a reload, tries again */
+    }
+  }, [sessionId, store]);
+
   const refreshApprovals = useCallback(async () => {
     try {
       const response = await api.approvals.listSessionApprovals({ sessionId });
@@ -134,6 +156,7 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
           if (controller.signal.aborted) break;
           applySurfaces(event);
           dispatch({ type: "event", event });
+          if (showsCards(event)) void refreshSurfaces();
           // Any pause may be a tool approval; the stream does not always say so.
           if (event.type === "status" && event.state === "input_required")
             void refreshApprovals();
@@ -148,9 +171,10 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
           streamRef.current = undefined;
           if (mounted.current) setStreaming(false);
         }
+        if (!controller.signal.aborted) void refreshSurfaces();
       }
     },
-    [applySurfaces, refreshApprovals],
+    [applySurfaces, refreshApprovals, refreshSurfaces],
   );
 
   /** Watches a task that is running (or was just resumed) to its next stop. */
@@ -380,4 +404,12 @@ export function useConversation(sessionId: string, fallbackAgent: string) {
       setReplyFailed(false);
     },
   };
+}
+
+/** Whether an event carries the result of an agent's workbench_show call. */
+function showsCards(event: ChatEvent): boolean {
+  return (
+    event.type === "message" &&
+    event.message.parts.some((p) => p.kind === "data" && p.dataKind === "tool_result" && isWorkbenchShow(p.data.name))
+  );
 }

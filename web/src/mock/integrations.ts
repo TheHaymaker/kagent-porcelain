@@ -365,7 +365,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
     if (!name) return;
     const b = world.ops.bots.find((x) => x.name === name && x.crewId === crewId && x.status !== BotStatus.RETIRED);
     if (!b) throw invalid(`${name} isn't one of the crew's bots.`);
-    if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${name} is ${BotStatus[b.status].toLowerCase()}: activate it first`);
+    if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${name} is ${BotStatus[b.status].toLowerCase()}: turn it on first`);
   };
   world.ops.integrationSource = (id) => state(world).get(id)?.integration;
   world.ops.integrationsOf = (crewId) => [...state(world).values()].map((s) => s.integration).filter((i) => !!crewId && i.crewId === crewId);
@@ -622,7 +622,7 @@ export function serveIntegrations(router: ConnectRouter, world: World): void {
             ? `${these} will wait on Work items, unless a routing rule claims them: the integration has no crew, so no bot takes its work.`
             : route.code === "integration.no_default_bot"
               ? `${these} will wait on Work items until you choose a default bot or start them by hand.`
-              : `${these} will wait on Work items: the default bot ${i.defaultBot} is not active. Activate it, then start the waiting items, or start them by hand.`;
+              : `${these} will wait on Work items: the default bot ${i.defaultBot} is not active. Turn it on, then start the waiting items, or start them by hand.`;
       return { found: OPEN_ISSUES.length, queued, alreadyPresent, skipped, remaining: 0, capped: false, anonymous: false, integration: view(world, s), warning };
     },
     async deleteIntegration(req) {

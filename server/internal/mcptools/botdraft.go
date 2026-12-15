@@ -255,7 +255,7 @@ func (t *Tools) botDraft(ctx context.Context, _ *mcp.CallToolRequest, in BotDraf
 		return nil, out, errors.New("the bot could not be saved just now")
 	}
 	out.Status, out.BotID, out.Name, out.Agent, out.OpenAt = b.Status, b.ID, b.Name, b.AgentRef, "/bots/"+b.ID
-	out.Message = "Saved as a draft the person owns. Nothing runs until they activate it on its page."
+	out.Message = "Saved as a draft the person owns. Nothing runs until they turn it on from its page."
 	return nil, out, nil
 }
 

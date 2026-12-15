@@ -1454,3 +1454,8 @@ dd .inbox-mr { margin: 0; }
   .chip-remove { position: relative; }
   .chip-remove::after { content: ""; position: absolute; inset: -13px; }
 }
+.task-error-box { display: grid; gap: 2px; }
+.task-error-box .task-error { margin: 0; }
+.task-error-raw > summary { cursor: pointer; color: var(--text-muted, inherit); }
+.task-error-raw > p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.task-retry { color: var(--warning, inherit); margin: 0; }

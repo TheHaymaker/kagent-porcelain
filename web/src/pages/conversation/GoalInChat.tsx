@@ -14,6 +14,7 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { waitingOn } from "@/approvals/logic";
 import { askWhatHappened, useAsk } from "@/conversation/composer";
+import { TaskError } from "@/work/TaskError";
 import { goalProgress, laneChecks, laneState, type GoalProgress, type LaneStateKey, type LaneWait } from "@/conversation/goal";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { useWorkspace } from "@/layout/Workspace";
@@ -174,10 +175,13 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
                   <Badge tone={state.tone}>{state.label}</Badge>
                 </div>
                 <h3>{d.title}</h3>
-                <p className="muted small goal-lane-detail">{state.detail}</p>
+                {state.key === "attention" ? (
+                  <TaskError error={state.error ?? ""} showRaw={engineer} fallback={state.detail} />
+                ) : (
+                  <p className="muted small goal-lane-detail">{state.detail}</p>
+                )}
                 {state.key === "attention" && (
                   <>
-                    {engineer && state.error && <p className="muted small goal-lane-detail">{state.error}</p>}
                     {ask && (
                       <Button variant="link" size="sm" onClick={() => ask(askWhatHappened(d.title))}>
                         Ask the builder what happened
