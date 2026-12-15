@@ -16,6 +16,7 @@ import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { BotLibraryCard } from "@/library/BotLibrary";
 import { DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
 import { ToolPicker } from "@/bots/ToolPicker";
+import { MakeDefaultBot } from "@/bots/MakeDefaultBot";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -213,7 +214,10 @@ export function BotDetailPage() {
               <li>Anyone on the crew pressing Start with bot on an item in the Inbox</li>
             </ul>
             {sources.length === 0 && handsOn.length === 0 && (
-              <p className="small muted">No integration, routing rule or Triage sends it work. Make it an integration's default bot, or name it in a routing rule.</p>
+              <>
+                <p className="small muted">Nothing sends this bot work yet.</p>
+                {!retired && <MakeDefaultBot bot={b} onDone={loaded.reload} />}
+              </>
             )}
             <p className="small muted">
               {spec?.handoff
@@ -231,7 +235,7 @@ export function BotDetailPage() {
                 {spec.heartbeat && (
                   <div className="small">
                     <p>
-                      Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))} and starts a session only when something
+                      Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))}, and only starts work when something
                       changed. Last checked {b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : "never"}.
                     </p>
                     {spec.heartbeat.config && Object.keys(spec.heartbeat.config).length > 0 && (
@@ -249,7 +253,7 @@ export function BotDetailPage() {
           <section aria-labelledby="recent-title" className="card bot-card">
             <h2 id="recent-title">Recent work</h2>
             {runs.error && <ErrorBanner message={runs.error} onRetry={runs.reload} />}
-            {runs.data && runs.data.length === 0 && <p className="muted small">No runs yet. They appear here when work, a schedule or the heartbeat wakes it.</p>}
+            {runs.data && runs.data.length === 0 && <p className="muted small">No runs yet. They appear here when work, a schedule or a check wakes it.</p>}
             {runs.data && runs.data.length > 0 && (
               <ul className="recent-work" aria-label="Recent work">
                 {runs.data.slice(0, 5).map((r) => (
@@ -360,7 +364,7 @@ export function BotDetailPage() {
           <h2 id="runs-title">Run history</h2>
           {runs.data && runs.data.length > 0 && <span className="muted small">{money(totalCents)} across these runs</span>}
         </div>
-        {runs.data && runs.data.length === 0 && <EmptyState title="No runs yet">Runs appear here when work, a schedule or the heartbeat wakes the bot.</EmptyState>}
+        {runs.data && runs.data.length === 0 && <EmptyState title="No runs yet">Runs appear here when work, a schedule or a check wakes the bot.</EmptyState>}
         {runs.data && runs.data.length > 0 && (
           <div className="table-wrap">
             <table className="table">
@@ -664,7 +668,7 @@ function SpendCard({ bot, runs, crew, model, canSetCap }: { bot: Bot; runs?: Bot
   );
 }
 
-/** The lessons it works under, as chips: the skills a bot's record names. */
+/** The lessons it works under, as chips. Its skills come with its agent, so they're in the Library, not here. */
 function SkillsCard({ lessons }: { lessons: string[] }) {
   const loaded = useRpc(
     async (signal) =>
@@ -675,9 +679,9 @@ function SkillsCard({ lessons }: { lessons: string[] }) {
   const shown = loaded.data ?? lessons.map((id) => ({ id, text: id }));
   return (
     <section aria-labelledby="skills-title" className="card bot-card">
-      <h2 id="skills-title">Skills it uses</h2>
+      <h2 id="skills-title">Lessons it follows</h2>
       {shown.length > 0 ? (
-        <ul className="chips" aria-label="Skills it uses">
+        <ul className="chips" aria-label="Lessons it follows">
           {shown.map((l) => (
             <li key={l.id}>
               <Link className="tag-chip" to="/lessons" title={l.text}>
@@ -687,9 +691,11 @@ function SkillsCard({ lessons }: { lessons: string[] }) {
           ))}
         </ul>
       ) : (
-        <p className="small">No lessons bound to it; its agent's own skills come with the agent.</p>
+        <p className="small">No lessons yet. Lessons come from review comments on the crew's merge requests.</p>
       )}
-      <p className="muted small">Crew conventions grow from lessons in review comments.</p>
+      <p className="muted small">
+        Skills come with its agent. Find them in the <Link to="/library">Library</Link>.
+      </p>
     </section>
   );
 }

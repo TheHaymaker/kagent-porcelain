@@ -275,8 +275,7 @@ function RulesTable({ integration: i }: { integration: Integration }) {
   return (
     <div className="routing-rules">
       <h3 className="eyebrow">
-        Routing rules (read-only · from Git){" "}
-        <code className="mono">{r.file}</code>
+        Routing rules
         {r.version && (
           <span className="muted small"> · version {r.version}</span>
         )}
@@ -288,8 +287,9 @@ function RulesTable({ integration: i }: { integration: Integration }) {
       ) : (
         <>
           <p className="small muted">
-            Tried in order; the first match wins. They change by merge request
-            in Git, with a platform engineer's review.
+            Routing rules decide which bot gets each item. The first rule that
+            matches wins. They live in <code className="mono">{r.file}</code>{" "}
+            in Git; to change one, open a merge request there.
           </p>
           <div className="table-wrap">
             <table className="table">

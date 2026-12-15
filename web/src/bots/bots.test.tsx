@@ -59,7 +59,7 @@ describe("new bot from a template", () => {
     const level = await within(dialog).findByLabelText("How far it goes on its own");
     expect(level).toHaveValue("draft");
     expect(within(level).queryByRole("option", { name: /^Ready/, hidden: true })).toBeNull();
-    expect(within(dialog).getByText("crew-finance-systems/implementer")).toBeInTheDocument();
+    expect(within(dialog).getByText(/runs on the Implementer template.s agent/)).toBeInTheDocument();
 
     // Tools come from the crew's grants: GitLab is granted whole, the
     // Workbench API not at all.

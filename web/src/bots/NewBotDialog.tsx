@@ -11,7 +11,7 @@ import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
-import { agentInCrew, allowedSelection, AUTONOMY_LABEL, clampAutonomy, grantsOf, levelsWithin, rank, toolOptions, type Grant } from "./logic";
+import { agentInCrew, allowedSelection, AUTONOMY_LABEL, clampAutonomy, grantsOf, levelsWithin, rank, templateSummary, toolOptions, type Grant } from "./logic";
 import { ToolPicker } from "./ToolPicker";
 
 const NAME = /^[a-z][a-z0-9-]{1,38}[a-z0-9]$/;
@@ -109,7 +109,7 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
           triggers: [],
         },
       });
-      toast("Made as a draft. Check its readiness, then activate it.", "success");
+      toast("Bot created and switched off. Next, give it work: make it an integration's default bot, then turn it on.", "success");
       close();
       if (res.bot) navigate(`/bots/${res.bot.id}`);
     } catch (err) {
@@ -119,6 +119,9 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
     }
   };
 
+  // Why "Make the bot" is greyed out, said under it (T5-12).
+  const blocked = !picked ? "Pick a template to continue." : !crewId ? "Choose a crew to continue." : "";
+  const ceilingName = ceiling ? ceiling.charAt(0).toUpperCase() + ceiling.slice(1) : "Draft";
   return (
     <Dialog
       open={open}
@@ -126,16 +129,21 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
       title="New bot"
       footer={
         <>
+          {blocked && (
+            <span id="new-bot-blocked" className="small muted dialog-footer-hint">
+              {blocked}
+            </span>
+          )}
           <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
-          <Button variant="primary" busy={busy} disabled={!picked || !crewId} onClick={() => void submit()}>
+          <Button variant="primary" busy={busy} disabled={!!blocked} aria-describedby={blocked ? "new-bot-blocked" : undefined} onClick={() => void submit()}>
             Make the bot
           </Button>
         </>
       }
     >
-      <p className="muted small">Start from a template. The bot arrives as a draft you own; nothing runs until you activate it.</p>
+      <p className="muted small">Pick a template. You can change its name, tools and how far it goes on its own later. It arrives switched off.</p>
       {templates.error && <ErrorBanner message={templates.error} onRetry={templates.reload} />}
       {templates.loading && !templates.data && <Skeleton lines={3} />}
       {templates.data && (
@@ -144,7 +152,7 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
             <li key={t.name}>
               <button type="button" className="template-card" aria-pressed={picked?.name === t.name} onClick={() => choose(t)}>
                 <strong>{t.spec?.displayName || t.name}</strong>
-                <span className="muted small">{t.spec?.goal}</span>
+                <span className="muted small">{templateSummary(t.name) ?? t.spec?.goal}</span>
               </button>
             </li>
           ))}
@@ -153,6 +161,12 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
       {picked && (
         <>
           {error && <ErrorBanner message={error} />}
+          {templateSummary(picked.name) && picked.spec?.goal && (
+            <details>
+              <summary className="small">Instructions</summary>
+              <p className="small">{picked.spec.goal}</p>
+            </details>
+          )}
           <div className="form-row">
             <Field label="Name" hint="Lowercase letters, digits and dashes; unique in the crew.">
               {(id, hintId) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} aria-describedby={hintId} />}
@@ -177,7 +191,7 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
             <>
               <Field
                 label="How far it goes on its own"
-                hint={`The crew allows up to ${ceiling || "draft"}. No level merges, approves or deploys; a crew maintainer raises the ceiling.`}
+                hint={`The crew allows up to ${ceilingName}. No level merges, approves or deploys; a crew maintainer raises the ceiling.`}
               >
                 {(id, hintId) => (
                   <Select id={id} value={autonomy} onChange={(e) => changeAutonomy(e.target.value)} aria-describedby={hintId}>
@@ -190,7 +204,7 @@ export function NewBotDialog({ open, onClose, crews }: { open: boolean; onClose:
                 )}
               </Field>
               <p className="small muted">
-                Runs as <code>{agentInCrew(picked.spec?.agent ?? "", crew.data.crew?.namespace ?? "")}</code>, the template's Agent in the crew's namespace.
+                It runs on the {picked.spec?.displayName || picked.name} template's agent, the program that does the thinking.
               </p>
               <ToolPicker
                 options={options}
