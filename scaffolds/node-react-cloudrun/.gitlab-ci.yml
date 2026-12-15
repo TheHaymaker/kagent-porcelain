@@ -6,14 +6,13 @@
 # Cloud Run deploy rights.
 #
 # Required group-level CI/CD variables (set once on the workbench-apps group):
-#   GCP_PROJECT_ID, GCP_REGION, AR_REPOSITORY
+#   GCP_PROJECT_ID, GCP_REGION, AR_REPOSITORY (protected refs),
+#   AR_MR_REPOSITORY (merge requests and other unprotected refs; short
+#   cleanup policy) and, optionally, CLOUDBUILD_MR_SERVICE_ACCOUNT (IAM.md)
 # and the group's Google Cloud IAM integration (Workload Identity Federation),
 # so `identity: google_cloud` gives jobs short-lived credentials. No JSON keys.
 
 stages: [test, build]
-
-variables:
-  IMAGE: "${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPOSITORY}/${CI_PROJECT_NAME}"
 
 workflow:
   rules:
@@ -45,6 +44,25 @@ build-image:
   identity: google_cloud
   needs: [test]
   script:
+    # A merge request's code, its Dockerfile included, is not reviewed yet,
+    # so its build pushes only to the merge-request repository. Only a
+    # protected branch or tag pushes to AR_REPOSITORY. Editing this file
+    # can't change that: IAM.md grants unprotected refs' identity no access
+    # to AR_REPOSITORY.
+    - |
+      BUILD_ARGS=""
+      if [ "$CI_COMMIT_REF_PROTECTED" = "true" ] && [ "$CI_PIPELINE_SOURCE" != "merge_request_event" ]; then
+        REPO="$AR_REPOSITORY"
+      elif [ -n "${AR_MR_REPOSITORY:-}" ]; then
+        REPO="$AR_MR_REPOSITORY"
+        if [ -n "${CLOUDBUILD_MR_SERVICE_ACCOUNT:-}" ]; then
+          BUILD_ARGS="--service-account=projects/$GCP_PROJECT_ID/serviceAccounts/$CLOUDBUILD_MR_SERVICE_ACCOUNT"
+        fi
+      else
+        echo "WARNING: AR_MR_REPOSITORY is not set, so this unreviewed build pushes to $AR_REPOSITORY (IAM.md)"
+        REPO="$AR_REPOSITORY"
+      fi
+      IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${REPO}/${CI_PROJECT_NAME}"
     # Cloud Build builds the Dockerfile remotely and pushes to Artifact
     # Registry: no Docker daemon or privileged runner needed.
     - >
@@ -52,7 +70,7 @@ build-image:
       --project "$GCP_PROJECT_ID" --region "$GCP_REGION"
       --tag "$IMAGE:$CI_COMMIT_SHA"
       --default-buckets-behavior=regional-user-owned-bucket
-      --suppress-logs
+      --suppress-logs $BUILD_ARGS
     - >
       DIGEST=$(gcloud artifacts docker images describe "$IMAGE:$CI_COMMIT_SHA"
       --project "$GCP_PROJECT_ID" --format='value(image_summary.digest)')

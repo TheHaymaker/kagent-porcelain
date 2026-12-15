@@ -15,7 +15,7 @@ GitLab, and the builder creates each app's project from one of them.
 | **Stack** | FastAPI, Jinja2 templates, HTMX 2 (vendored) | Streamlit, google-cloud-bigquery, pandas | Express 5 API + React 19 SPA (Vite) |
 | **Language / tooling** | Python ≥3.12, uv | Python ≥3.12, uv | Node ≥22, npm |
 | **Port / health** | `$PORT` (8080) / `GET /healthz` | `$PORT` (8080) / `GET /_stcore/health` | `$PORT` (8080) / `GET /healthz` |
-| **Identity** | IAP header; IAP JWT verified when `IAP_AUDIENCE` set | same, via `st.context.headers` | same, server-side (`google-auth-library`) |
+| **Identity** | IAP JWT, always verified on Cloud Run (audience from `IAP_AUDIENCE` or the metadata server); plain header only off Cloud Run | same, via `st.context.headers` | same, server-side (`google-auth-library`) |
 | **Data** | in-memory store behind a small interface (swap for Firestore) | read-only BigQuery via `QueryRunner` | in-memory store behind a small interface |
 | **Cost guard** | - | `maximum_bytes_billed` on every query (default 1 GiB), free dry-run first, job labels | - |
 | **Runtime SA roles** | none by default | `bigquery.jobUser` (billing project) + `bigquery.dataViewer` (datasets read) | none by default |
@@ -62,9 +62,11 @@ Every scaffold has:
 - **`Makefile`** - `make install | test | lint | run`, identical verbs across
   stacks, so the builder never needs stack-specific knowledge to verify.
 - **Health endpoint** - liveness with no dependencies and no sign-in.
-- **IAP identity** - the signed-in user's email from `X-Goog-Authenticated-User-Email`,
-  or a verified `X-Goog-IAP-JWT-Assertion` when `IAP_AUDIENCE` is set (recommended
-  in production). `LOCAL_DEV_USER` works only off Cloud Run (`K_SERVICE` unset).
+- **IAP identity** - on Cloud Run, the signed-in user's email from the verified
+  `X-Goog-IAP-JWT-Assertion`, with `IAP_AUDIENCE` as the audience or, unset, the
+  service's own from the metadata server; with neither, every request is
+  refused. The plain `X-Goog-Authenticated-User-Email` header and
+  `LOCAL_DEV_USER` work only off Cloud Run (`K_SERVICE` unset).
 - **Structured logging** - one JSON object per stdout line with `severity`,
   `message`, `time`, request `httpRequest` fields and
   `logging.googleapis.com/trace` (from `X-Cloud-Trace-Context` or `traceparent`
