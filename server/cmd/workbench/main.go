@@ -13,6 +13,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"net/smtp"
@@ -51,6 +52,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/evidence"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/images"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
@@ -371,6 +373,11 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
 		Reports:    server.Schedules,
 		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
+	imageSvc, err := newImages(cfg.Images, db)
+	if err != nil {
+		return err
+	}
+	tools.Images, server.Images = imageSvc, imageSvc
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err
@@ -784,6 +791,20 @@ func newLessons(cfg config.Lessons, db *store.Store, rec audit.Recorder, log *sl
 		}
 	}
 	return svc, con, nil
+}
+
+// newImages builds the Designer's image tool (plan P0.14). Without an images
+// section no agent can make images.
+func newImages(cfg *config.Images, db *store.Store) (*images.Service, error) {
+	if cfg == nil {
+		return nil, nil
+	}
+	key, err := readSecret(cfg.APIKeyFile)
+	if err != nil {
+		return nil, fmt.Errorf("images.apiKeyFile: %w", err)
+	}
+	gw := &images.Gateway{BaseURL: cfg.Gateway, APIKey: string(key), Model: cfg.Model, HTTP: &http.Client{Timeout: 2 * time.Minute}}
+	return &images.Service{Store: db, Maker: gw, Model: cfg.Model, PriceMicros: int64(math.Round(cfg.PriceUSD * 1e6)), Agents: cfg.Agents}, nil
 }
 
 func serveHooks(ctx context.Context, addr string, h http.Handler) error {
