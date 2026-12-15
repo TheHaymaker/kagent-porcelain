@@ -1,6 +1,6 @@
 import { CheckCircle2, ChevronDown, CircleSlash, Clock, Loader2, XCircle } from "lucide-react";
 import type { ToolActivity } from "@/conversation/state";
-import { argSummary, CATEGORY_LABEL, humanToolName, toolCategory, type ToolCategory } from "@/lib/tools";
+import { argSummary, CATEGORY_LABEL, humanToolName, plainStep, toolCategory, type ToolCategory } from "@/lib/tools";
 import { JsonView } from "@/ui/JsonView";
 import { EmptyState } from "@/ui/States";
 import { RelativeTime } from "@/ui/RelativeTime";
@@ -15,8 +15,12 @@ export function StatusIcon({ status }: { status: ToolActivity["status"] }) {
   return <CircleSlash size={16} className="muted" aria-label="Not run" />;
 }
 
-/** Everything the agent did, with what it read and saved, newest last. */
-export function ActivityPanel({ tools }: { tools: ToolActivity[] }) {
+/**
+ * Everything the agent did, with what it read and saved, newest last. With
+ * `plain` (Maker mode) each step reads in plain words and its tool name,
+ * paths and arguments wait under Technical details.
+ */
+export function ActivityPanel({ tools, plain = false }: { tools: ToolActivity[]; plain?: boolean }) {
   const counts = new Map<ToolCategory, number>();
   for (const t of tools) counts.set(toolCategory(t.name), (counts.get(toolCategory(t.name)) ?? 0) + 1);
   return (
@@ -42,16 +46,21 @@ export function ActivityPanel({ tools }: { tools: ToolActivity[] }) {
                     <summary>
                       <StatusIcon status={tool.status} />
                       <span className="activity-text">
-                        <span className="activity-title">
-                          <span className={`cat cat-${cat}`}>{CATEGORY_LABEL[cat]}</span> {humanToolName(tool.name)}
-                        </span>
-                        {summary && <code className="activity-arg">{summary}</code>}
+                        {plain ? (
+                          <span className="activity-title">{plainStep(tool.name, tool.args).done}</span>
+                        ) : (
+                          <span className="activity-title">
+                            <span className={`cat cat-${cat}`}>{CATEGORY_LABEL[cat]}</span> {humanToolName(tool.name)}
+                          </span>
+                        )}
+                        {summary && !plain && <code className="activity-arg">{summary}</code>}
                       </span>
                       <span className="sr-only">, {STATUS_LABEL[tool.status]}</span>
                       <span className="activity-time"><RelativeTime at={tool.at} /></span>
                       <ChevronDown size={16} className="chev" aria-hidden />
                     </summary>
                     <div className="activity-detail">
+                      {plain && <p className="detail-label">Technical details: {humanToolName(tool.name)}</p>}
                       <p className="detail-label">Sent</p>
                       <JsonView value={tool.args ?? {}} label="Arguments" />
                       {tool.result !== undefined && (

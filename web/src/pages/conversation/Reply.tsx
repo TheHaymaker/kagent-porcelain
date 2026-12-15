@@ -6,7 +6,7 @@
  * reply.
  */
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, CloudOff, LoaderCircle, RefreshCw, StopCircle } from "lucide-react";
+import { CheckCircle2, CloudOff, LoaderCircle, RefreshCw, Square, StopCircle } from "lucide-react";
 import type { ConversationState } from "@/conversation/state";
 import { Button } from "@/ui/Button";
 
@@ -109,6 +109,30 @@ export function ReplyFailed({ who, detail, onRetry }: { who: AgentLabel; detail?
             <CheckCircle2 size={16} aria-hidden /> Your message is saved
           </span>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The newest reply was stopped before it finished: by the Stop button here,
+ * or elsewhere (another tab, the server) and found on load. What came before
+ * is kept, so Try again asks for the same thing once more.
+ */
+export function ReplyStopped({ who, byYou, onRetry }: { who: AgentLabel; byYou: boolean; onRetry?: () => void }) {
+  return (
+    <div className="reply-stopped" role="status">
+      <Square size={18} aria-hidden />
+      <div>
+        <h3>{byYou ? `You stopped ${who.name}` : `${who.name} was stopped before it finished`}</h3>
+        <p>Everything up to here is kept. You can ask again, or tell {who.name} what to do instead.</p>
+        {onRetry && (
+          <div className="reply-failed-actions">
+            <Button variant="secondary" icon={<RefreshCw size={16} />} onClick={onRetry}>
+              Try again
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

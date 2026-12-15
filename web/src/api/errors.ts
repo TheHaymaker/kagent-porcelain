@@ -10,24 +10,42 @@ export function friendlyError(error: unknown): string {
       case Code.Unauthenticated:
         return "Your sign-in has expired. Please sign in again.";
       case Code.PermissionDenied:
-        return "You don't have permission to do that.";
+        // The server says who may do it instead; keep that when it does.
+        return plain(error.rawMessage) || "You don't have permission to do that.";
       case Code.NotFound:
         return "We couldn't find that. It may have been removed.";
       case Code.FailedPrecondition:
-        return error.rawMessage || "That can't be done right now.";
+        return plain(error.rawMessage) || "That can't be done right now.";
       case Code.ResourceExhausted:
-        return "You've reached a usage limit. Check the Usage page for details.";
+        return plain(error.rawMessage) || "You've reached a spending limit, so this is paused. Your crew's maintainers or the platform team can raise it.";
+      case Code.Unimplemented:
+        return "This isn't turned on in this Workbench yet. The platform team can enable it.";
       case Code.Unavailable:
+        // The server answered, so the connection is fine: something behind it is off or busy.
+        if (/not (enabled|configured|running)|is off\b|turned off/i.test(error.rawMessage)) return "This isn't turned on in this Workbench yet. The platform team can enable it.";
+        return "We couldn't reach Workbench. Check your connection and try again.";
       case Code.Unknown:
         return "We couldn't reach Workbench. Check your connection and try again.";
       case Code.Canceled:
         return "Stopped.";
       default:
-        return error.rawMessage || "Something went wrong.";
+        return plain(error.rawMessage) || "Something went wrong.";
     }
   }
   if (error instanceof Error) return error.message;
   return "Something went wrong.";
+}
+
+/**
+ * A server message as it may be shown: text written for a person passes;
+ * database and runtime wording (constraint names, SQL states, stack frames)
+ * does not, and the caller's own sentence is used instead.
+ */
+export function plain(message: string): string {
+  const text = message.trim();
+  if (!text) return "";
+  if (/SQLSTATE|violates \w+ constraint|duplicate key|pq:|pgx|goroutine|panic:|\bat \S+\.go:\d+|rpc error:/i.test(text)) return "";
+  return text;
 }
 
 export function isAbort(error: unknown): boolean {

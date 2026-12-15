@@ -14,6 +14,7 @@ import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { CrewSettingsSection } from "@/settings/CrewSettings";
+import { useWorkspace } from "@/layout/Workspace";
 
 const KINDS: { kind: NotificationKind; label: string }[] = [
   { kind: NotificationKind.APPROVAL_NEEDED, label: "Someone needs my approval" },
@@ -33,6 +34,7 @@ const CHANNELS: { channel: Channel; label: string }[] = [
 
 export function SettingsPage() {
   const { me } = useAuth();
+  const { mode } = useWorkspace();
   return (
     <div className="page settings">
       <PageHeader title="Settings" />
@@ -47,7 +49,8 @@ export function SettingsPage() {
           ))}
         </div>
       </section>
-      <CrewSettingsSection />
+      {/* How far a crew's bots may go is an engineer's setting; Maker mode keeps this page to the person's own choices. */}
+      {mode === "engineer" && <CrewSettingsSection />}
       <Identities />
       <Remembered />
       <Preferences />
