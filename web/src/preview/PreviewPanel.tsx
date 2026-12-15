@@ -8,6 +8,7 @@ import { relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { IconButton } from "@/ui/Button";
 import { EmptyState } from "@/ui/States";
+import { Tooltip } from "@/ui/Tooltip";
 import { DEVICE_WIDTH, PREVIEW_SANDBOX, type DeviceWidth } from "./previewUrl";
 import { usePreviewLink } from "./usePreviewLink";
 import { latestVerifierRun, type VerifierRun, type VerifierStep } from "./verifier";
@@ -80,6 +81,9 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (w:
     />
   );
 }
+
+/** Who the Verifier is, beside the button that shows its run. */
+export const VERIFIER_HINT = "The Verifier is an agent that tries the app like a person would and records what it saw.";
 
 const DEVICES: { key: DeviceWidth; label: string; icon: typeof Monitor }[] = [
   { key: "desktop", label: "Full width", icon: Monitor },
@@ -156,9 +160,20 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
           </a>
         )}
         {run && (
-          <IconButton label={showVerifier ? "Hide the Verifier" : "Show the Verifier"} aria-pressed={showVerifier} onClick={() => setShowVerifier((v) => !v)}>
-            <ScanEye size={16} />
-          </IconButton>
+          // Says who the Verifier is; it sits at the panel's right, so the tooltip runs leftward.
+          <Tooltip below align="end" text={VERIFIER_HINT}>
+            {(hint) => (
+              <IconButton
+                label={showVerifier ? "Hide the Verifier" : "Show the Verifier"}
+                title={undefined}
+                aria-describedby={hint}
+                aria-pressed={showVerifier}
+                onClick={() => setShowVerifier((v) => !v)}
+              >
+                <ScanEye size={16} />
+              </IconButton>
+            )}
+          </Tooltip>
         )}
         {onClose && (
           <IconButton label="Close the preview" onClick={onClose}>
@@ -230,7 +245,7 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
           }}
         />
       )}
-      {showVerifier && !run && board.data && env && <p className="preview-note muted small">The Verifier hasn't tried this version yet.</p>}
+      {showVerifier && !run && board.data && env && <p className="preview-note muted small">The Verifier hasn't tried this version yet. It does once the build passes its tests.</p>}
     </div>
   );
 }

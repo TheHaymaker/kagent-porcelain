@@ -113,6 +113,7 @@ export function AppDetailPage() {
         ) : (
           <section aria-labelledby="envs-title" className="section">
             <h2 id="envs-title">Where it runs</h2>
+            <p className="muted">The test version is for you and your approvers to try. The live version is the one its users open. Changes go to the test version first.</p>
             {a.environments.length === 0 && <EmptyState title="Not deployed yet">The builder deploys a preview once the app is ready.</EmptyState>}
             <AppThumbnail app={a} live size="lg" />
             <ul className="env-list">
