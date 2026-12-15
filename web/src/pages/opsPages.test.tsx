@@ -105,7 +105,7 @@ describe("schedules", () => {
     renderAs("requester", "/schedules", "/schedules", <SchedulesPage />);
     fireEvent.click(await screen.findByRole("button", { name: "New schedule" }));
     const dialog = screen.getByRole("dialog", { name: "New schedule", hidden: true });
-    fireEvent.change(within(dialog).getByLabelText("What should the builder do each time?"), { target: { value: "List stale merge requests." } });
+    fireEvent.change(within(dialog).getByLabelText("What should happen each time?"), { target: { value: "List stale merge requests." } });
     fireEvent.change(within(dialog).getByLabelText("Name (optional)"), { target: { value: "Stale MRs" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Create schedule", hidden: true }));
     const row = (await screen.findByRole("heading", { name: "Stale MRs" })).closest("article")!;
@@ -127,7 +127,7 @@ describe("schedules", () => {
     expect(types).toEqual(expect.arrayContaining(["schedule.created", "schedule.paused", "schedule.resumed", "schedule.deleted"]));
   });
 
-  it("lists reports and bot runs as recurring jobs, with filters, search and each job's last and next run", async () => {
+  it("lists reports and bot runs as recurring runs, with filters, search and each job's last and next run", async () => {
     const world = resetMockWorld(0);
     applyPersona(world, "requester");
     const report = world.schedules.find((s) => s.config?.name === "Overdue invoices by customer")!;
@@ -153,10 +153,10 @@ describe("schedules", () => {
     expect(await within(row).findByText("Report")).toBeInTheDocument();
     expect(within(row).getByText("Active")).toBeInTheDocument();
     expect(within(row).getByText(/Every Monday at 08:00 \(Europe\/London\) · Analyst/)).toBeInTheDocument();
-    const pills = screen.getByRole("group", { name: "Kind of job" });
+    const pills = screen.getByRole("group", { name: "Kind of run" });
     expect(within(pills).getByRole("button", { name: /All/ })).toHaveTextContent("3");
     expect(within(pills).getByRole("button", { name: /Reports/ })).toHaveTextContent("1");
-    expect(within(pills).getByRole("button", { name: /Bot runs/ })).toHaveTextContent("1");
+    expect(within(pills).getByRole("button", { name: /Bots/ })).toHaveTextContent("1");
 
     // Its last run links to what it sent; its next run is shown.
     fireEvent.click(within(row).getByRole("button", { name: "Details" }));
@@ -166,15 +166,15 @@ describe("schedules", () => {
     expect(within(row).getByText("Next run").nextElementSibling).not.toHaveTextContent("Paused");
 
     // The pills and the search box narrow the list.
-    fireEvent.click(within(pills).getByRole("button", { name: /Bot runs/ }));
+    fireEvent.click(within(pills).getByRole("button", { name: /Bots/ }));
     expect(screen.queryByRole("heading", { name: "Overdue invoices by customer" })).toBeNull();
     expect(screen.getByRole("heading", { name: "weekly-bumps" })).toBeInTheDocument();
     fireEvent.click(within(pills).getByRole("button", { name: /All/ }));
-    fireEvent.change(screen.getByLabelText("Search recurring jobs"), { target: { value: "finance.invoices" } });
+    fireEvent.change(screen.getByLabelText("Search recurring runs"), { target: { value: "finance.invoices" } });
     expect(screen.getByRole("heading", { name: "Overdue invoices by customer" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "weekly-bumps" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Search recurring jobs"), { target: { value: "zebra" } });
-    expect(screen.getByText("No jobs match")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search recurring runs"), { target: { value: "zebra" } });
+    expect(screen.getByText("No runs match")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByRole("heading", { name: "weekly-bumps" })).toBeInTheDocument();
   });
@@ -303,7 +303,7 @@ describe("work item actions (ADR 0020 section 2)", () => {
     expect(ignore).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Why ignore it?"), { target: { value: "Asked in the wrong channel" } });
     fireEvent.click(ignore);
-    expect(await screen.findByText("Ignored in Workbench only: the issue stays open at its source.")).toBeInTheDocument();
+    expect(await screen.findByText("Ignored in Workbench only. Nothing changes in Teams.")).toBeInTheDocument();
     expect(screen.getAllByText("ignored by Ava Chen: Asked in the wrong channel").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Undo ignore" }));
     expect(await screen.findByText("ignore undone by Ava Chen")).toBeInTheDocument();

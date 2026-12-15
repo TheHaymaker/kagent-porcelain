@@ -159,6 +159,19 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 export const sourceLabel = (source: string): string => SOURCE_LABEL[source] ?? source;
 
+/**
+ * What ignoring leaves alone, named after where the items came from (T5-39):
+ * an alert or a Teams message is not an issue that stays open.
+ */
+export function nothingChanges(sources: readonly string[]): string {
+  const unique = [...new Set(sources.filter(Boolean))];
+  return unique.length === 1 ? `Nothing changes in ${sourceLabel(unique[0]!)}.` : "Nothing changes where they came from.";
+}
+
+/** What the list and the item page both say after an ignore and after its undo. */
+export const IGNORED_MESSAGE = "Ignored. You can undo it.";
+export const UNDONE_MESSAGE = "Taken back: it waits for a person.";
+
 export function capitalize(text: string): string {
   return text ? text[0]!.toUpperCase() + text.slice(1) : text;
 }

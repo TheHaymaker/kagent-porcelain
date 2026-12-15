@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { BoardColumnSchema, BoardSchema, GoalSchema, TaskStatus, VerificationKind, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
 import { ME, OTHER } from "@/test/fixtures";
-import { everyLabel, formatToolGrants, isBotChangeFor, parseToolGrants, readEvidence, taskActions } from "./logic";
+import { everyLabel, formatToolGrants, isBotChangeFor, nothingChanges, parseToolGrants, readEvidence, taskActions } from "./logic";
 import { withTask } from "./useBoard";
 
 const goal = create(GoalSchema, { id: "g1", requester: ME });
@@ -104,5 +104,14 @@ describe("board updates", () => {
     expect(col(TaskStatus.READY)).toEqual([]);
     expect(col(TaskStatus.RUNNING)).toEqual(["t2", "t1"]);
     expect(next.columns).toHaveLength(7);
+  });
+});
+
+describe("ignoring an Inbox item (T5-39)", () => {
+  it("says nothing changes where the items came from, by name when there is one source", () => {
+    expect(nothingChanges(["gitlab"])).toBe("Nothing changes in GitLab.");
+    expect(nothingChanges(["teams", "teams"])).toBe("Nothing changes in Teams.");
+    expect(nothingChanges(["gitlab", "grafana"])).toBe("Nothing changes where they came from.");
+    expect(nothingChanges([])).toBe("Nothing changes where they came from.");
   });
 });

@@ -70,7 +70,7 @@ export function WorkflowsPage() {
                       {w.description || "No description yet"} · {g.nodes.length} {g.nodes.length === 1 ? "node" : "nodes"} · saved <RelativeTime at={w.updatedAt} />
                     </span>
                   </span>
-                  {w.changed && <Badge tone="warning">Draft has changed</Badge>}
+                  {w.changed && <Badge tone="warning">Changed since publishing</Badge>}
                   <Badge tone={STATUS_TONE[w.status]}>{STATUS_LABEL[w.status]}</Badge>
                   {w.status === WorkflowStatus.DRAFT && (
                     <IconButton label={`Delete ${w.name}`} onClick={() => setRemoving(w)}>

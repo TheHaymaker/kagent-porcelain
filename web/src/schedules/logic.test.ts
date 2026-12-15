@@ -14,7 +14,7 @@ describe("recurring jobs", () => {
 
   it("sorts each run into a report, a bot run or a person's own schedule", () => {
     expect(jobs.map((j) => j.kind)).toEqual(["report", "bot", "personal"]);
-    expect(jobCounts(jobs)).toEqual({ all: 3, report: 1, bot: 1 });
+    expect(jobCounts(jobs)).toEqual({ all: 3, report: 1, bot: 1, mine: 0 });
     expect(jobs.map(jobRunner)).toEqual(["Analyst", "Dependency maintainer", "workbench-builder"]);
   });
 
@@ -23,6 +23,11 @@ describe("recurring jobs", () => {
     expect(filterJobs(jobs, "all", "BOOKINGS").map((j) => j.run.id)).toEqual(["sr_report"]);
     expect(filterJobs(jobs, "all", "dependency").map((j) => j.run.id)).toEqual(["sr_bot"]);
     expect(filterJobs(jobs, "bot", "stale")).toEqual([]);
+    // Yours: the ones the signed-in person set up (T5-36).
+    const mine = toJobs([create(ScheduledRunSchema, { id: "sr_me", creator: "p_me", config: { name: "Mine" } }), run("sr_other", "Other")], [], []);
+    expect(filterJobs(mine, "mine", "", "p_me").map((j) => j.run.id)).toEqual(["sr_me"]);
+    expect(jobCounts(mine, "p_me").mine).toBe(1);
+    expect(filterJobs(mine, "mine", "")).toEqual([]);
   });
 
   it("says a held report is waiting and why, before paused or active", () => {

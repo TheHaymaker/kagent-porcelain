@@ -106,8 +106,6 @@ export function CrewConventions({ crews, me, crewsLoading }: { crews: Crew[]; me
       </EmptyState>
     );
   }
-  const skill = rpc.data?.skillName || `${crew.slug}-conventions`;
-
   return (
     <div className="conventions">
       {crews.length > 1 && (
@@ -130,9 +128,9 @@ export function CrewConventions({ crews, me, crewsLoading }: { crews: Crew[]; me
           const suggested = data?.suggested ?? [];
           if (active.length === 0 && suggested.length === 0) {
             return (
-              <EmptyState icon={<GraduationCap size={22} />} title="No lessons yet">
+              <EmptyState icon={<GraduationCap size={22} />} title="No conventions yet">
                 When a reviewer comment or Verifier note comes up, the bot writes it down and it shows here as a suggestion. Promote it and every bot on the crew
-                follows it through <code>{skill}</code>.
+                follows it.
               </EmptyState>
             );
           }
@@ -184,7 +182,7 @@ export function CrewConventions({ crews, me, crewsLoading }: { crews: Crew[]; me
                 <div className="conv-head">
                   <div>
                     <h2 id="conv-active" className="conv-title">
-                      Active in {skill}
+                      Active rules
                     </h2>
                     <p className="muted small">
                       {active.length} active {active.length === 1 ? "rule" : "rules"} · every bot on {crew.name} recalls them
@@ -231,7 +229,7 @@ export function CrewConventions({ crews, me, crewsLoading }: { crews: Crew[]; me
                           <Badge tone="success">Active</Badge>
                           <Source c={c} me={me} />
                           <Button size="sm" variant="ghost" onClick={() => setDeleting(c)}>
-                            Delete rule
+                            Remove from conventions
                           </Button>
                         </div>
                       </Expandable>
@@ -245,15 +243,15 @@ export function CrewConventions({ crews, me, crewsLoading }: { crews: Crew[]; me
       </States>
       <ConfirmDialog
         open={!!deleting}
-        title="Delete this rule?"
-        confirmLabel="Delete rule"
+        title="Remove this rule from the conventions?"
+        confirmLabel="Remove from conventions"
         tone="danger"
         onCancel={() => setDeleting(undefined)}
         onConfirm={async () => {
           if (!deleting?.lesson) return;
           await api.lessons.retireLesson({ id: deleting.lesson.id, reason: "Deleted from the crew's conventions" });
           setDeleting(undefined);
-          toast("Rule deleted. Bots stop following it.", "success");
+          toast("Removed from the conventions. Bots stop following it.", "success");
           rpc.reload();
         }}
       >

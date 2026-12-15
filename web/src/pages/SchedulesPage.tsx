@@ -14,37 +14,13 @@ import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { Dialog } from "@/ui/Dialog";
 import { Expandable } from "@/ui/Expandable";
-import { Field, Select, TextArea, TextInput } from "@/ui/Field";
+import { Field, TextArea, TextInput } from "@/ui/Field";
 import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, ErrorState, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { CronPicker, DAYS, toCron } from "@/schedules/CronPicker";
 import { RelativeTime } from "@/ui/RelativeTime";
-
-const FREQUENCIES = [
-  { value: "daily", label: "Every day" },
-  { value: "weekdays", label: "Every weekday" },
-  { value: "weekly", label: "Every week" },
-  { value: "monthly", label: "On the 1st of every month" },
-];
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-/** Plain-language choices become a cron expression; the server owns scheduling. */
-export function toCron(frequency: string, time: string, weekday: number): string {
-  const [h = "9", m = "0"] = time.split(":");
-  const hour = Number(h);
-  const minute = Number(m);
-  switch (frequency) {
-    case "weekdays":
-      return `${minute} ${hour} * * 1-5`;
-    case "weekly":
-      return `${minute} ${hour} * * ${weekday}`;
-    case "monthly":
-      return `${minute} ${hour} 1 * *`;
-    default:
-      return `${minute} ${hour} * * *`;
-  }
-}
 
 export function describeCron(cron: string): string {
   const parts = cron.trim().split(/\s+/);
@@ -68,6 +44,7 @@ export function SchedulesPage() {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<JobFilter>("all");
   const [query, setQuery] = useState("");
+  const myId = useMyId() ?? "";
   const reload = () => {
     runs.reload();
     reports.reload();
@@ -75,7 +52,7 @@ export function SchedulesPage() {
   return (
     <div className="page">
       <PageHeader
-        title="Schedules & on-call"
+        title="Schedules"
         description="Reports and bot runs that happen on a rhythm, and the On-call investigator's shift handovers."
         actions={
           <Button variant="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>
@@ -84,7 +61,7 @@ export function SchedulesPage() {
         }
       />
       <section aria-labelledby="recurring-jobs">
-        <h2 id="recurring-jobs">Recurring jobs</h2>
+        <h2 id="recurring-jobs">Recurring runs</h2>
         <States
           rpc={runs}
           loading={<Skeleton shape="cards" count={3} label="Loading schedules" />}
@@ -92,29 +69,29 @@ export function SchedulesPage() {
           isEmpty={(items) => items.length === 0}
           empty={
             <EmptyState icon={<CalendarClock size={22} />} title="No schedules yet">
-              Ask the Concierge for a report “every Monday”, or set a bot to run weekly from its page. Recurring jobs show here with their next run.
+              Ask the Concierge for a report “every Monday”, or set a bot to run weekly from its page. Recurring runs show here with their next run.
             </EmptyState>
           }
         >
           {(items) => {
             const jobs = toJobs(items, reports.data ?? [], bots.data ?? []);
-            const counts = jobCounts(jobs);
-            const shown = filterJobs(jobs, filter, query);
+            const counts = jobCounts(jobs, myId);
+            const shown = filterJobs(jobs, filter, query, myId);
             return (
               <>
                 <div className="toolbar">
-                  <FilterPills label="Kind of job" options={JOB_FILTERS.map((f) => ({ ...f, count: counts[f.id] }))} value={filter} onChange={setFilter} />
+                  <FilterPills label="Kind of run" options={JOB_FILTERS.map((f) => ({ ...f, count: counts[f.id] }))} value={filter} onChange={setFilter} />
                   <div className="search">
                     <Search size={16} aria-hidden />
                     <label htmlFor="job-search" className="sr-only">
-                      Search recurring jobs
+                      Search recurring runs
                     </label>
-                    <input id="job-search" className="input" type="search" placeholder="Search recurring jobs" value={query} onChange={(e) => setQuery(e.target.value)} />
+                    <input id="job-search" className="input" type="search" placeholder="Search recurring runs" value={query} onChange={(e) => setQuery(e.target.value)} />
                   </div>
                 </div>
                 {shown.length === 0 ? (
                   <EmptyState
-                    title="No jobs match"
+                    title="No runs match"
                     action={
                       <Button
                         size="sm"
@@ -352,16 +329,14 @@ function Handovers({ bots }: { bots: RpcState<Bot[]> }) {
 function CreateSchedule({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: () => void }) {
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [frequency, setFrequency] = useState("weekly");
-  const [time, setTime] = useState("09:00");
-  const [weekday, setWeekday] = useState(1);
+  const [cron, setCron] = useState(() => toCron("weekly", "09:00", 1));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const create = async () => {
     if (!prompt.trim()) {
-      setError("Tell the builder what to do each time.");
+      setError("Say what should happen each time.");
       return;
     }
     setBusy(true);
@@ -370,7 +345,7 @@ function CreateSchedule({ open, onClose, onCreated }: { open: boolean; onClose: 
       const agent = agentRef(config().defaultAgent);
       await api.scheduleChanges.createSchedule({
         agent: `${agent.namespace}/${agent.name}`,
-        config: { name: name.trim() || prompt.trim().slice(0, 60), cron: toCron(frequency, time, weekday), timeZone, prompt: prompt.trim(), paused: false },
+        config: { name: name.trim() || prompt.trim().slice(0, 60), cron, timeZone, prompt: prompt.trim(), paused: false },
       });
       onCreated();
       onClose();
@@ -400,39 +375,20 @@ function CreateSchedule({ open, onClose, onCreated }: { open: boolean; onClose: 
       }
     >
       {error && <ErrorBanner message={error} />}
-      <Field label="What should the builder do each time?">
-        {(id) => <TextArea id={id} rows={3} value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="e.g. Email me a list of invoices that are more than 7 days overdue." />}
+      <Field label="What should happen each time?" hint="It runs as you and counts toward your spend.">
+        {(id, hintId) => (
+          <TextArea
+            id={id}
+            rows={3}
+            value={prompt}
+            aria-describedby={hintId}
+            onChange={(e) => setPrompt(e.target.value)}
+            placeholder="For example: email me the invoices that are more than 7 days overdue."
+          />
+        )}
       </Field>
       <Field label="Name (optional)">{(id) => <TextInput id={id} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-      <div className="form-row">
-        <Field label="How often">
-          {(id) => (
-            <Select id={id} value={frequency} onChange={(e) => setFrequency(e.target.value)}>
-              {FREQUENCIES.map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.label}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        {frequency === "weekly" && (
-          <Field label="On">
-            {(id) => (
-              <Select id={id} value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
-                {DAYS.map((d, i) => (
-                  <option key={d} value={i}>
-                    {d}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        )}
-        <Field label="At" hint={timeZone}>
-          {(id, hintId) => <TextInput id={id} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-describedby={hintId} />}
-        </Field>
-      </div>
+      <CronPicker value={cron} onChange={setCron} timeZone={timeZone} />
     </Dialog>
   );
 }
