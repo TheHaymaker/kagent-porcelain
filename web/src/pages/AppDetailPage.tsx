@@ -16,7 +16,7 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, TextArea } from "@/ui/Field";
-import { EmptyState, ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, EmptyState, ErrorBanner } from "@/ui/States";
 import { TabPanel, Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
@@ -38,8 +38,7 @@ export function AppDetailPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  if (app.error && !app.data) return <div className="page"><ErrorBanner message={app.error} onRetry={app.reload} /></div>;
-  if (!app.data) return <div className="page"><Loading label="Loading app" /></div>;
+  if (!app.data) return <DetailPending crumbs={[{ label: "Made", to: "/made" }, { label: "App" }]} what="app" error={app.error} onRetry={app.reload} />;
   const a = app.data;
   const preview = a.environments.find((e) => e.name === EnvironmentName.PREVIEW);
   // A linked project is not deployed by Workbench (ADR 0021 decision 10).

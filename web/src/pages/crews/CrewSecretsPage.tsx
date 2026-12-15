@@ -81,7 +81,7 @@ export function CrewSecretsPage() {
       </div>
 
       {list.error && !list.data ? (
-        <ErrorState title="Couldn't load this crew's secrets" message={list.error} onRetry={list.reload} />
+        <ErrorState title="This crew's secrets didn't load" message={list.error} onRetry={list.reload} />
       ) : !secrets ? (
         <Skeleton shape="rows" count={3} label="Loading secrets" />
       ) : secrets.length === 0 ? (
