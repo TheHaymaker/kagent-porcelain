@@ -39,6 +39,7 @@ import {
   RUN_TRIGGER_LABEL,
 } from "@/work/logic";
 import { describeCron } from "./SchedulesPage";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
 export function BotDetailPage() {
@@ -105,11 +106,7 @@ export function BotDetailPage() {
 
   return (
     <div className="page app-detail">
-      <nav aria-label="Breadcrumb" className="crumbs">
-        <Link to="/bots">Bots</Link>
-        <span aria-hidden>›</span>
-        {b.crewId ? <Link to={`/crews/${b.crewId}`}>{crewName}</Link> : <span>No crew</span>}
-      </nav>
+      <Breadcrumbs items={[{ label: "Bots", to: "/bots" }, b.crewId ? { label: crewName, to: `/crews/${b.crewId}` } : { label: "No crew" }, { label: spec?.displayName || b.name }]} />
       <header className="page-header">
         <div>
           <h1>{spec?.displayName || b.name}</h1>

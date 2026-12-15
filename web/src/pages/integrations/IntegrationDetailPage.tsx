@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { AlertTriangle, ArrowLeft, Eye, KeyRound, Pencil, Power, RotateCw, Send, Trash2 } from "lucide-react";
+import { AlertTriangle, Eye, KeyRound, Pencil, Power, RotateCw, Send, Trash2 } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -20,6 +20,7 @@ import { DefaultBotField, useManagedCrews } from "./AddIntegrationDialog";
 import { NotSetUp } from "./IntegrationsPage";
 import { RoutingSection } from "./RoutingSection";
 import { CredentialFields, ImportIssues, KindIcon, KindLabel, SendSample, StatusBadge, TestResults, WebhookSetupView } from "./parts";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 
 export function IntegrationDetailPage() {
   const { integrationId = "" } = useParams();
@@ -45,11 +46,7 @@ export function IntegrationDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [credentialOpen, setCredentialOpen] = useState(false);
 
-  const back = (
-    <Link to="/integrations" className="back-link">
-      <ArrowLeft size={16} aria-hidden /> All integrations
-    </Link>
-  );
+  const back = <Breadcrumbs items={[{ label: "Integrations", to: "/integrations" }, { label: loaded.data?.integration?.name ?? "Integration" }]} />;
   if (loaded.data?.notSetUp)
     return (
       <div className="page">
