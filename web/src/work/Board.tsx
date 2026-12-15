@@ -114,8 +114,8 @@ export function BoardView({
         ))}
       </ul>
       <p className="small muted" aria-live="polite">
-        {done} of {total} tasks done
-        {board.version && ` · updated ${relativeTime(board.version)}`}
+        {total === 0 ? "No tasks yet" : `${done} of ${total} tasks done`}
+        {total > 0 && board.version && ` · last change ${relativeTime(board.version)}`}
       </p>
       {compact ? (
         <ul className="task-rows" aria-label="Tasks">

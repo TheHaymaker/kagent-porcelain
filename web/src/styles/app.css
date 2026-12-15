@@ -108,6 +108,7 @@ ul, ol { margin: 0; padding: 0; }
 .empty-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); color: var(--text-muted); }
 .empty-title { color: var(--text); font-weight: 600; }
 .empty-body { max-width: 380px; font-size: var(--text-sm); }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); }
 .loading { display: flex; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-10); color: var(--text-muted); }
 .skeleton { display: grid; gap: var(--space-3); padding: var(--space-2) 0; }
 .skeleton-line { height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s infinite; }

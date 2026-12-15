@@ -30,6 +30,12 @@ export function BotsPage() {
     pollMs: 30000,
   });
   const crewName = (id: string) => crews.data?.find((c) => c.id === id)?.name ?? id;
+  const filtered = status !== BotStatus.UNSPECIFIED || !!crew || mine;
+  const clearFilters = () => {
+    setStatus(BotStatus.UNSPECIFIED);
+    setCrew("");
+    setMine(false);
+  };
 
   return (
     <div className="page">
@@ -82,9 +88,29 @@ export function BotsPage() {
         errorTitle="Bots didn't load"
         isEmpty={(items) => items.length === 0}
         empty={
-          <EmptyState icon={<BotIcon size={22} />} title="No bots match">
-            Make one from a template, import an exported definition, or change the filters.
-          </EmptyState>
+          filtered ? (
+            <EmptyState
+              icon={<BotIcon size={22} />}
+              title="No bots match these filters"
+              action={
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={<BotIcon size={22} />}
+              title="No bots yet"
+              action={
+                <Button variant="primary" icon={<Plus size={16} />} onClick={() => setNewOpen(true)}>
+                  New bot
+                </Button>
+              }
+            >
+              Start from a template. Bots arrive switched off, so nothing runs until you turn them on.
+            </EmptyState>
+          )
         }
       >
         {(items) => (
