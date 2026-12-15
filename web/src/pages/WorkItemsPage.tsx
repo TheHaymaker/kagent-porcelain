@@ -227,6 +227,13 @@ export function WorkItemsPage() {
     .sort((a, b) => Number(b.h.decidedAt?.seconds ?? 0n) - Number(a.h.decidedAt?.seconds ?? 0n))[0];
 
   const filtersSet = !!(source || status || crew || bot);
+  // Nothing narrows the list: an empty Inbox then means nothing has arrived.
+  const unfiltered = !filtersSet && !integration;
+  const clearFilters = () => {
+    const next = new URLSearchParams(search);
+    for (const key of ["source", "status", "crew", "bot", "integration", "show"]) next.delete(key);
+    setSearch(next, { replace: true });
+  };
   return (
     <div className="page">
       <PageHeader
@@ -387,16 +394,40 @@ export function WorkItemsPage() {
           errorTitle="The Inbox didn't load"
           isEmpty={() => shown.length === 0}
           empty={
-            <EmptyState icon={<Inbox size={22} />} title={!items?.length ? "No work items match" : "Nothing here"}>
-              {!items?.length ? (
-                <>
-                  Try another filter. Items show up here as soon as a source sends them. To try the path without a real source, use <strong>Send a sample item</strong>{" "}
-                  under More filters, or <strong>Send a sample event</strong> on an integration's page.
-                </>
-              ) : (
-                "No item is in this state. Choose All to see the rest."
-              )}
-            </EmptyState>
+            items?.length ? (
+              <EmptyState icon={<Inbox size={22} />} title="Nothing here">
+                No item is in this state. Choose All to see the rest.
+              </EmptyState>
+            ) : unfiltered ? (
+              <EmptyState
+                icon={<Inbox size={22} />}
+                title="Nothing has arrived yet"
+                action={
+                  <div className="empty-actions">
+                    <ButtonLink to="/integrations" variant="primary">
+                      Connect GitLab or Jira
+                    </ButtonLink>
+                    <Button variant="secondary" icon={<FlaskConical size={16} />} onClick={() => setSampleOpen(true)}>
+                      Send a sample item
+                    </Button>
+                  </div>
+                }
+              >
+                The Inbox collects issues, merge requests, alerts and Teams mentions from tools you connect.
+              </EmptyState>
+            ) : (
+              <EmptyState
+                icon={<Inbox size={22} />}
+                title="No items match these filters"
+                action={
+                  <Button variant="secondary" onClick={clearFilters}>
+                    Clear filters
+                  </Button>
+                }
+              >
+                Items show up here as soon as a tool you connect sends them.
+              </EmptyState>
+            )
           }
         >
           {() => (

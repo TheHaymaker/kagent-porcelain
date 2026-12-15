@@ -41,14 +41,13 @@ export function WorkPage() {
   const apps = useRpc(async (signal) => (await api.apps.listApps({}, { signal })).apps, []);
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
 
-  // With nothing chosen, open the board of the app with the newest open goal.
+  // With nothing chosen, open the most recently changed open goal (the list
+  // comes newest first), or the newest goal when none is open. Goals for one
+  // person alone count too, so "No work here yet" shows only when there are none.
+  const landing = !id ? (goals.data?.find((g) => g.status === GoalStatus.OPEN) ?? goals.data?.[0]) : undefined;
   useEffect(() => {
-    if (id || !goals.data) return;
-    const open = goals.data.find((g) => g.status === GoalStatus.OPEN && g.appId) ?? goals.data.find((g) => g.appId);
-    const crewGoal = goals.data.find((g) => g.crewId);
-    if (open) setSearch({ app: open.appId }, { replace: true });
-    else if (crewGoal) setSearch({ crew: crewGoal.crewId }, { replace: true });
-  }, [id, goals.data, setSearch]);
+    if (landing) setSearch({ goal: landing.id }, { replace: true });
+  }, [landing, setSearch]);
 
   const appChoices = boardApps(apps.data ?? [], goals.data ?? [], me?.person?.id);
   const choices =
@@ -140,7 +139,7 @@ export function WorkPage() {
       {id ? (
         <WorkBoard key={`${kind}:${id}`} scope={scope} />
       ) : (
-        goals.data && (
+        goals.data?.length === 0 && (
           <WorkBoard
             scope={{}}
             emptyHint="When you ask for an app, or a bot picks up a ticket, the plan's tasks show up here."

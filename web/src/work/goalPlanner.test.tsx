@@ -140,7 +140,7 @@ describe("an empty goal's board", () => {
       }),
     );
     renderBoard(OTHER);
-    expect(await screen.findByText(/0 of 0 tasks done/)).toBeInTheDocument();
+    expect(await screen.findByText("No tasks yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add a task" })).toBeNull();
   });
 });
