@@ -4,6 +4,7 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { useWorkspace } from "@/layout/Workspace";
+import { AppOrigin } from "@/gen/workbench/v1/apps_pb";
 import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
 import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
@@ -65,6 +66,20 @@ export function WorkPage() {
   // A goal opened on its own board still belongs to an app or a crew.
   const formScope: BoardScope = goal ? { appId: goal.appId, crewId: goal.crewId } : scope;
 
+  // The same crew's Inbox, or a linked project's own (P5.3). Maker mode has
+  // no Inbox, and an app Workbench built has no Inbox tab.
+  const boardApp = kind === "app" && id ? apps.data?.find((a) => a.id === id) : undefined;
+  const inbox =
+    mode === "maker"
+      ? undefined
+      : kind === "crew" && id
+        ? `/inbox?crew=${id}`
+        : kind === "app" && id
+          ? boardApp?.origin === AppOrigin.LINKED
+            ? `/made/${id}?tab=inbox`
+            : undefined
+          : "/inbox";
+
   // Show the board the new goal is on: its app's, its crew's, or its own.
   const created = (g: Goal) => {
     setCreating(false);
@@ -85,10 +100,11 @@ export function WorkPage() {
         }
         actions={
           <>
-            {/* The same crew's Inbox, or the app's own (P5.3). */}
-            <ButtonLink to={kind === "crew" && id ? `/inbox?crew=${id}` : kind === "app" && id ? `/made/${id}?tab=inbox` : "/inbox"} variant="secondary">
-              Inbox
-            </ButtonLink>
+            {inbox && (
+              <ButtonLink to={inbox} variant="secondary">
+                Inbox
+              </ButtonLink>
+            )}
             {goal && (
               <ButtonLink to={`/board/goals/${goal.id}/dependencies`} variant="secondary">
                 Dependencies

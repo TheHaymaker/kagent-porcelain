@@ -16,7 +16,9 @@ import { ArrowRight, ArrowUp, BarChart3, Headset, LayoutTemplate, MessageSquare,
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
+import { chatClient } from "@/api/chat/a2aChatClient";
 import { agentRef, config } from "@/config";
+import type { Session } from "@/gen/kagent/api/v1/sessions_pb";
 import { AppStatus } from "@/gen/workbench/v1/apps_pb";
 import { setHowItWorks, useHowItWorks } from "@/lib/howItWorks";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, newRequestId, monthName } from "@/lib/format";
@@ -46,6 +48,33 @@ export const HOW_IT_WORKS = [
   "Try the test version, then ask to make it live.",
 ] as const;
 
+/** How many recent conversations Home shows before See all. */
+const RECENT = 6;
+
+/**
+ * A conversation's name. One with no name is called by its first message,
+ * read from its history, so it isn't one of several "Untitled conversation"s.
+ */
+function ConversationName({ session }: { session: Session }) {
+  const ref = session.agent?.ref;
+  const first = useRpc(
+    async (signal) => {
+      if (session.name || !ref) return "";
+      const history = await chatClient().history({ id: session.id, agent: `${ref.namespace}/${ref.name}` }, { signal });
+      for (const m of history.messages) {
+        if (m.role !== "user") continue;
+        const text = m.parts.find((p) => p.kind === "text" && p.text.trim());
+        if (text?.kind === "text") return text.text.trim();
+      }
+      return "";
+    },
+    [session.id, session.name],
+  );
+  if (session.name) return <>{session.name}</>;
+  const text = first.data ?? "";
+  return <>{text ? (text.length > 60 ? `${text.slice(0, 57)}…` : text) : "Untitled conversation"}</>;
+}
+
 export function greeting(now = new Date()): string {
   const h = now.getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
@@ -61,7 +90,14 @@ export function HomePage() {
   const spent = budget.state === "spent";
   const phone = usePhone();
   const Question = phone ? "h1" : "h2";
-  const sessions = useRpc(async (signal) => (await api.sessions.listSessions({ page: { limit: 6 } }, { signal })).sessions, []);
+  // Only conversations the person started here: those with the agent Home
+  // starts them with. A bot's runs, made in the person's name, stay out.
+  const sessions = useRpc(async (signal) => {
+    const agent = config().defaultAgent;
+    return (await api.sessions.listSessions({ page: { limit: 50 }, agent: agent ? agentRef(agent) : undefined }, { signal })).sessions;
+  }, []);
+  const [allRecent, setAllRecent] = useState(false);
+  const recent = allRecent ? sessions.data : sessions.data?.slice(0, RECENT);
   const apps = useRpc(async (signal) => (await api.apps.listApps({ mine: true }, { signal })).apps, []);
   // The four steps show until the person has an app that is live, their first finished goal this page can see.
   // Hide keeps them away after that; the rail's How Workbench works brings them back.
@@ -233,6 +269,11 @@ export function HomePage() {
         <section aria-labelledby="recent-title" className="home-section">
           <div className="section-head">
             <h2 id="recent-title">Recent conversations</h2>
+            {!allRecent && (sessions.data?.length ?? 0) > RECENT && (
+              <Button variant="link" className="small" onClick={() => setAllRecent(true)}>
+                See all
+              </Button>
+            )}
           </div>
           {sessions.error && <ErrorBanner message={sessions.error} onRetry={sessions.reload} />}
           {sessions.loading && !sessions.data && <Skeleton lines={4} />}
@@ -242,12 +283,14 @@ export function HomePage() {
             </EmptyState>
           )}
           <ul className="list">
-            {sessions.data?.map((s) => (
+            {recent?.map((s) => (
               <li key={s.id}>
                 <Link to={`/c/${s.id}`} className="list-row">
                   <MessageSquare size={18} className="muted" aria-hidden />
                   <span className="list-main">
-                    <span className="list-title">{s.name || "Untitled conversation"}</span>
+                    <span className="list-title">
+                      <ConversationName session={s} />
+                    </span>
                     <span className="list-sub"><RelativeTime at={s.updatedAt ?? s.createdAt} /></span>
                   </span>
                   <ArrowRight size={16} className="muted" aria-hidden />

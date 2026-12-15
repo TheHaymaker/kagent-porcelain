@@ -159,6 +159,19 @@ describe("New goal with the maker budget used up", () => {
   });
 });
 
+describe("Recent conversations", () => {
+  it("shows six, and the rest after See all", async () => {
+    const world = useMockWorld();
+    for (let i = 0; i < 8; i += 1) world.addSession(`Conversation ${i + 1}`, i);
+    home();
+    const section = (await screen.findByText("Recent conversations")).closest("section")!;
+    await waitFor(() => expect(within(section).getAllByRole("link")).toHaveLength(6));
+    fireEvent.click(within(section).getByRole("button", { name: "See all" }));
+    expect(within(section).getAllByRole("link").length).toBeGreaterThan(6);
+    expect(within(section).queryByRole("button", { name: "See all" })).toBeNull();
+  });
+});
+
 describe("How Workbench works", () => {
   /** The mock person has an app live; most of these are about someone who doesn't yet. */
   const nothingLive = (world: World) =>
