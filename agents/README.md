@@ -43,6 +43,11 @@ No deployed agent binds the skills plugin. Brett deferred that on 13 Dec 2026
 (P2.26 in `docs/plan/two-users-build.md`): kagent's default harness can only
 pull a plugin anonymously, and binding any skill also gives the agent
 `bash` and file tools in its sandbox, which could print its gateway key.
+(kagent's ADK runtime in fact adds `bash`, `list_files` and `grep_file` to
+every agent, skills or not. Since 15 Dec 2026 they are off for all agents
+through kagent's `runtimeDefaults.builtinTools` in
+`deploy/helm/values-workbench.yaml`; `read_file`, `write_file` and
+`edit_file` have no switch and stay.)
 Instead `deploy/gcp/up.sh` (`prompt_with_skills`) appends an agent's skills to
 its prompt: `building-reports` to the Analyst's, `designing-screens` and
 `explaining-in-plain-words` to the Designer's, `shaping-a-goal` and
