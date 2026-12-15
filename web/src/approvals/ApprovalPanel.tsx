@@ -14,7 +14,8 @@ import {
   personName,
   relativeTime,
 } from "@/lib/format";
-import { argSummary, humanToolName } from "@/lib/tools";
+import { argSummary, humanToolName, plainStep } from "@/lib/tools";
+import { useWorkspace } from "@/layout/Workspace";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
@@ -263,21 +264,25 @@ function ReverseForm({ approval, onReversed }: { approval: Approval; onReversed?
 }
 
 function CallList({ approval, defaultOpen }: { approval: Approval; defaultOpen: boolean }) {
+  // Maker mode reads each step in plain words, closed; the tool and its
+  // arguments wait under Technical details. Engineer mode is unchanged.
+  const plain = useWorkspace().mode === "maker";
   return (
     <ul className="call-list" aria-label="What the agent wants to do">
       {approval.calls.map((call) => {
         const summary = argSummary(call.args);
         return (
           <li key={call.id || call.callId || call.name}>
-            <details open={defaultOpen}>
+            <details open={defaultOpen && !plain}>
               <summary>
                 <ChevronDown size={16} className="chev" aria-hidden />
-                <span className="call-name">{humanToolName(call.name)}</span>
-                {summary && <code className="call-arg">{summary}</code>}
+                <span className="call-name">{plain ? plainStep(call.name, call.args).done : humanToolName(call.name)}</span>
+                {summary && !plain && <code className="call-arg">{summary}</code>}
                 {call.kind !== ActionKind.ORDINARY && call.kind !== ActionKind.UNSPECIFIED && (
                   <Badge tone={KIND_TONE[call.kind]}>{KIND_LABEL[call.kind]}</Badge>
                 )}
               </summary>
+              {plain && <p className="muted small">Technical details for {humanToolName(call.name).toLowerCase()}, as the agent sent them</p>}
               <JsonView value={call.args ?? {}} label={`Details for ${call.name}`} />
             </details>
           </li>

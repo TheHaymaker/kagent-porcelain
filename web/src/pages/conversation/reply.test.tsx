@@ -132,6 +132,37 @@ describe("a Concierge reply", () => {
     // What had arrived stays, and the person can write again.
     expect(screen.getByText(/Thanks\. Here is how I would do it\./)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+    // And it says so on the page, with the request offered again.
+    expect(await screen.findByText("You stopped Concierge")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(chat.sent).toHaveLength(2));
+    expect(chat.sent[1]!.text).toBe("A Monday report of no-shows by office");
+  });
+
+  it("says so when the turn was stopped somewhere else", async () => {
+    const reply = await ask();
+    await act(async () => {
+      reply.push(working, ...partial, { type: "status", state: "canceled", taskId: "task-1" });
+      reply.end();
+    });
+    expect(await screen.findByText("Concierge was stopped before it finished")).toBeInTheDocument();
+    expect(screen.getByText(/Everything up to here is kept/)).toBeInTheDocument();
+    expect(announcement()).toHaveTextContent("Stopped. Concierge did not finish replying.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("redoes the step that failed when Try again is pressed on the composer's error", async () => {
+    const reply = await ask();
+    const list = vi.spyOn(api.approvals, "listSessionApprovals");
+    list.mockRejectedValueOnce(new ConnectError("HTTP 503", Code.Unavailable));
+    // A pause makes the page look for approvals, and that look fails.
+    await act(async () => reply.push(working, { type: "status", state: "input_required", taskId: "task-1" }));
+    const banner = await screen.findByText("We couldn't reach Workbench. Check your connection and try again.");
+    const calls = list.mock.calls.length;
+    fireEvent.click(within(banner.closest(".banner")!).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(calls));
+    await waitFor(() => expect(screen.queryByText("We couldn't reach Workbench. Check your connection and try again.")).toBeNull());
+    list.mockRestore();
   });
 
   it("says it couldn't reach the model, keeps the message, and tries again", async () => {

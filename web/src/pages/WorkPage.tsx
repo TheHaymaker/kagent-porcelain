@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
+import { useWorkspace } from "@/layout/Workspace";
 import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
 import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
@@ -30,6 +31,7 @@ const KINDS: { value: ScopeKind; label: string }[] = [
 export function WorkPage() {
   const [search, setSearch] = useSearchParams();
   const { me } = useAuth();
+  const { mode } = useWorkspace();
   const kind: ScopeKind = search.get("crew") ? "crew" : search.get("goal") ? "goal" : "app";
   const id = search.get(kind) ?? "";
   const toast = useToast();
@@ -76,7 +78,11 @@ export function WorkPage() {
       {goal && <Breadcrumbs items={[{ label: "Board", to: "/board" }, { label: goal.title }]} />}
       <PageHeader
         title={goal ? "This goal's board" : "Board"}
-        description="Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+        description={
+          mode === "maker"
+            ? "Each goal is split into tasks. A task is done when a check passes or you say it works."
+            : "Goals split into tasks, each run in its own session. A task is done only when an independent check passes: tests, a reviewer, the Verifier or your sign-off."
+        }
         actions={
           <>
             {/* The same crew's Inbox, or the app's own (P5.3). */}
