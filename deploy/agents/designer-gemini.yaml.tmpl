@@ -3,8 +3,10 @@
 #
 # Reviews an app's screens and comments on them: it walks the test version
 # in browser-mcp and reads the app's styles and templates in GitLab. It
-# makes no images and no Figma files, and changes nothing (Brett, 13 Dec
-# 2026). The Concierge hands "how does my app look?" to it as a Shared
+# makes no Figma files and changes nothing (Brett, 13 Dec 2026). It makes
+# an image when the person asks for one (plan P0.14, Brett 15 Dec 2026),
+# through workbench-api's design_make_image, paid from the gateway's
+# image-spend team with its $20 monthly budget. The Concierge hands "how does my app look?" to it as a Shared
 # subagent, so its review appears in the person's chat; it is also its own
 # Agent, for a goal's review task. Default harness, workbench-gemini
 # through the gateway. Its prompt ends with the designing-screens and
@@ -51,6 +53,9 @@ spec:
           - work_report
           - memory_recall
           - lesson_propose
+          # The only agent tool that makes images; refused for bots and
+          # for any session not under the Designer or the Concierge.
+          - design_make_image
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: Agent

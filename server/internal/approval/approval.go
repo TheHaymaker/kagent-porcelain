@@ -424,6 +424,12 @@ func (s *Service) session(ctx context.Context, as, sessionID string) (store.Watc
 	return ws, s.Store.WatchSession(ctx, ws)
 }
 
+// Session returns the agent and requester of a session, learning it from
+// kagent and recording it the first time.
+func (s *Service) Session(ctx context.Context, sessionID string) (store.WatchedSession, error) {
+	return s.session(ctx, "", sessionID)
+}
+
 // Sync reads a task from kagent and observes it. Clients call this
 // indirectly (through ListSessionApprovals), so an approval exists the moment
 // anyone looks, even if a push notification is late or was never registered.

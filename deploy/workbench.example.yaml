@@ -249,6 +249,16 @@ lessons:
   consolidateInterval: 1h
   promoteAfter: 3
 
+# The Designer's images (plan P0.14). Omit and no agent can make images. The
+# key is under the model gateway's image-spend team, whose monthly budget is
+# the cap; the gateway refuses an image that would go past it.
+images:
+  gateway: http://model-gateway.workbench-system.svc.cluster.local:4000/v1
+  apiKeyFile: /var/run/secrets/workbench/image-key
+  model: gemini-nano-banana-3
+  priceUsd: 0.034
+  agents: [kagent/workbench-designer, kagent/workbench-concierge]
+
 # Bots (ADR 0010). Omit to define bots without running them. Heartbeat
 # watchers read GitLab and Jira with these read-only credentials; bot
 # definitions never hold credentials.

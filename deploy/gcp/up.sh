@@ -49,6 +49,10 @@
 #   up.sh gateway    the model gateway (LiteLLM) for crews' keys and lessons'
 #                    embeddings; run workbench afterwards
 #   up.sh gateway-check  why the model gateway is not Ready (read-only)
+#   up.sh image-spend  the image-spend team (IMAGE_SPEND_USD=20 a month) and the
+#                    Designer's image key under it (plan P0.14; after gateway)
+#   up.sh image-spend-check  the team's cap, and a key outside it refused (no images)
+#   up.sh image-spend-proof  two paid images ($0.068) proving the cap; then workbench
 #   up.sh db-check   kagent's bundled PostgreSQL: pods, events, logs (read-only)
 #   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
@@ -1055,12 +1059,17 @@ carry_secret() {
 platform_secrets() {
   local secrets="$STATE/secrets"
   SECRET_ARGS=()
-  HAVE_GATEWAY='' HAVE_LESSONS_KEY='' HAVE_GITOPS='' HAVE_TEAMS_PASSWORD='' HAVE_JIRA_POLL=''
+  HAVE_GATEWAY='' HAVE_LESSONS_KEY='' HAVE_IMAGE_KEY='' HAVE_GITOPS='' HAVE_TEAMS_PASSWORD='' HAVE_JIRA_POLL=''
   if [[ -s $secrets/litellm-master-key ]]; then
     SECRET_ARGS+=(--from-file=litellm-master-key="$secrets/litellm-master-key"); HAVE_GATEWAY=1
   fi
   if [[ -s $secrets/gateway-key ]]; then
     SECRET_ARGS+=(--from-file=gateway-key="$secrets/gateway-key"); HAVE_LESSONS_KEY=1
+  fi
+  # The Designer's image key (plan P0.14), under the gateway's image-spend
+  # team; written by up.sh image-spend, so images stay off until it runs.
+  if [[ -s $secrets/image-key ]]; then
+    SECRET_ARGS+=(--from-file=image-key="$secrets/image-key"); HAVE_IMAGE_KEY=1
   fi
   if [[ -n $PLATFORM && -n ${GITLAB_GITOPS_PROJECT:-} ]] && carry_secret gitops-token GITLAB_TOKEN; then
     SECRET_ARGS+=(--from-file=gitops-token="$CARRY/gitops-token"); HAVE_GITOPS=1
@@ -1231,6 +1240,18 @@ W
       apiKeyFile: /var/run/secrets/workbench/gateway-key
       embeddingModel: $LESSONS_EMBEDDING_MODEL
       chatModel: $LESSONS_CHAT_MODEL
+W
+  fi
+  if [[ -n $HAVE_IMAGE_KEY ]]; then
+    cat <<W
+  # Designer images (plan P0.14): the key is under the gateway's
+  # image-spend team, whose monthly budget is the cap.
+  images:
+    gateway: $GATEWAY_URL/v1
+    apiKeyFile: /var/run/secrets/workbench/image-key
+    model: gemini-nano-banana-3
+    priceUsd: 0.034
+    agents: ["$NAMESPACE/workbench-designer", "$NAMESPACE/workbench-concierge"]
 W
   fi
   if [[ -n $TEAMS ]]; then
@@ -1579,6 +1600,27 @@ for k in keys:
     | grep -oE 'workbench usage[^"]*' | cut -c1-200 | sort | uniq -c | sort -rn | head -5 || true
   kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=24h 2>&1 | grep -oE 'usage report (skipped|refused)|record usage' \
     | sort | uniq -c || true
+  say "Image spend (plan P0.14: $IMAGE_MODEL, team $IMAGE_SPEND_TEAM)"
+  if image_gateway_served; then
+    echo "  the gateway serves $IMAGE_MODEL at \$$IMAGE_PRICE_USD an image, behind the image guard"
+    kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c '
+import json, os, sys, urllib.error, urllib.parse, urllib.request
+req = urllib.request.Request("http://127.0.0.1:4000/team/info?" + urllib.parse.urlencode({"team_id": sys.argv[1]}),
+    headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"]})
+try:
+    with urllib.request.urlopen(req, timeout=30) as r:
+        out = json.load(r)
+except urllib.error.HTTPError:
+    print("  no team %s yet, so no key may make an image (up.sh image-spend makes it)" % sys.argv[1])
+    sys.exit(0)
+t = out.get("team_info") or out
+print("  team %s: $%.3f spent of $%s (%s), resets %s, models %s" % (sys.argv[1], t.get("spend") or 0,
+      t.get("max_budget"), t.get("budget_duration"), (t.get("budget_reset_at") or "never")[:10],
+      ",".join(t.get("models") or [])))
+' "$IMAGE_SPEND_TEAM" 2>&1 | cut -c1-200 || true
+  else
+    echo "  the gateway does not serve $IMAGE_MODEL (no image calls possible)"
+  fi
   say "Bot pack (agents/bots) in crew namespaces"
   local expected bns bname bpack
   bpack=$(mktemp)
@@ -1800,6 +1842,256 @@ with urllib.request.urlopen(req, timeout=60) as r:
     echo "Next: up.sh workbench if the server does not use the gateway for crews' keys and lessons yet."
   fi
   [[ -n $(agents_model) ]] || echo "Then up.sh model and builder, so the agents' model calls go through the gateway."
+}
+
+# --- Image spend (plan P0.14) ------------------------------------------------
+# Image models bill per image, so they sit behind a hard monthly cap: the
+# LiteLLM team IMAGE_SPEND_TEAM, with a budget of IMAGE_SPEND_USD a month,
+# kept in the gateway's PostgreSQL so a restart does not reset it. The
+# gateway's image guard (agents/model-gateway/workbench_images.py) refuses
+# the image alias for every key outside the team, and refuses an image that
+# would take the team past its budget, before the call reaches Vertex AI.
+# The platform Designer's key (IMAGE_KEY_ALIAS) is the only key under the
+# team. Nothing here runs from gateway or all: image-spend is run by hand,
+# once the cap is confirmed.
+IMAGE_SPEND_TEAM=image-spend
+IMAGE_SPEND_PROOF_TEAM=image-spend-proof
+IMAGE_SPEND_USD=${IMAGE_SPEND_USD:-20}
+IMAGE_MODEL=gemini-nano-banana-3
+IMAGE_PRICE_USD=0.034
+IMAGE_KEY_ALIAS=workbench:designer-images
+
+# IMAGE_SPEND_PY runs inside the gateway's pod with its master key, like
+# GATEWAY_KEY_PY. It reads a request on stdin and, by its "do":
+#   ensure: creates the team, or sets its budget, reset period and models,
+#           then keeps the key it names if the gateway knows it under the
+#           team, or issues a new one under the alias (revoking any other
+#           with it). Prints the team line, then "kept", or "new" and the key.
+#   check:  free checks: the team's settings, and that a key outside the
+#           team is refused the image model with no call made.
+#   proof:  paid checks (two images, $0.068): a $0.05 team makes one image
+#           and is refused its second with budget_exceeded, then is deleted;
+#           the Designer's key (on stdin's "key") makes one image, and its
+#           price is recorded against the team.
+IMAGE_SPEND_PY='
+import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+req = json.load(sys.stdin)
+MASTER = os.environ["LITELLM_MASTER_KEY"]
+def call(path, body=None, key=MASTER, timeout=30):
+    data = None if body is None else json.dumps(body).encode()
+    r = urllib.request.Request("http://127.0.0.1:4000" + path, data, method="GET" if body is None else "POST",
+        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    with urllib.request.urlopen(r, timeout=timeout) as resp:
+        return json.load(resp)
+def team_info(team):
+    try:
+        out = call("/team/info?" + urllib.parse.urlencode({"team_id": team}))
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 404):
+            return None
+        sys.exit("cannot read team %s: HTTP %d" % (team, e.code))
+    return out.get("team_info") or out
+def ensure_team(team, budget, models):
+    fields = {"team_id": team, "max_budget": budget, "budget_duration": "1mo", "models": models}
+    if team_info(team) is None:
+        call("/team/new", dict(fields, team_alias=team))
+        return "created"
+    call("/team/update", fields)
+    return "kept"
+def key_team(key):
+    try:
+        out = call("/key/info?" + urllib.parse.urlencode({"key": key}))
+    except urllib.error.HTTPError:
+        return None
+    return (out.get("info") or {}).get("team_id")
+def new_key(alias, team, models, meta, budget):
+    try:
+        call("/key/delete", {"key_aliases": [alias]})
+    except urllib.error.HTTPError:
+        pass
+    return call("/key/generate", {"key_alias": alias, "team_id": team, "models": models, "metadata": meta,
+                                  "max_budget": budget, "budget_duration": "1mo"})["key"]
+def image(key, model, tag):
+    body = {"model": model, "prompt": "A small flat icon of a paper plane on a plain white background",
+            "n": 1, "tags": [tag]}
+    try:
+        out = call("/v1/images/generations", body, key=key, timeout=120)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")[:300]
+    got = (out.get("data") or [{}])[0]
+    return 200, "an image (%d bytes of base64)" % len(got.get("b64_json") or "") if got.get("b64_json") else got.get("url", "no image data")
+do = req["do"]
+team, model = req["team"], req["model"]
+if do == "ensure":
+    state = ensure_team(team, req["budget"], [model])
+    t = team_info(team) or {}
+    print("team %s %s: $%s a month (%s), spent $%.3f, models %s" % (team, state, t.get("max_budget"),
+          t.get("budget_duration"), t.get("spend") or 0, ",".join(t.get("models") or [])))
+    if req["key"] and not req["rotate"] and key_team(req["key"]) == team:
+        call("/key/update", {"key": req["key"], "models": [model], "metadata": req["metadata"],
+                             "max_budget": req["budget"], "budget_duration": "1mo"})
+        print("kept")
+    else:
+        print("new")
+        print(new_key(req["alias"], team, [model], req["metadata"], req["budget"]))
+    sys.exit(0)
+if do == "check":
+    t = team_info(team)
+    if t is None:
+        sys.exit("team %s does not exist: run up.sh image-spend" % team)
+    print("  team %s: $%s a month (%s), spent $%.3f, models %s" % (team, t.get("max_budget"), t.get("budget_duration"),
+          t.get("spend") or 0, ",".join(t.get("models") or [])))
+    bad = []
+    if float(t.get("max_budget") or -1) != float(req["budget"]):
+        bad.append("budget is not $%s" % req["budget"])
+    if t.get("budget_duration") != "1mo":
+        bad.append("budget does not reset monthly")
+    if (t.get("models") or []) != [model]:
+        bad.append("models are not just %s" % model)
+    # A key with no team and no models list may call every alias in LiteLLM:
+    # the guard must refuse it with 403 before any call to Vertex AI.
+    outsider = call("/key/generate", {"key_alias": "workbench:image-spend-outsider", "max_budget": 0.01,
+                                      "metadata": req["metadata"]})["key"]
+    try:
+        code, said = image(outsider, model, "workbench:image-spend-check")
+    finally:
+        call("/key/delete", {"keys": [outsider]})
+    print("  a key outside the team: HTTP %d" % code)
+    if code != 403:
+        bad.append("a key outside the team was not refused (HTTP %d)" % code)
+    if bad:
+        sys.exit("image spend check failed: " + "; ".join(bad))
+    print("  ok")
+    sys.exit(0)
+if do == "proof":
+    proof = req["proof_team"]
+    try:
+        call("/team/delete", {"team_ids": [proof]})
+    except urllib.error.HTTPError:
+        pass
+    call("/team/new", {"team_id": proof, "team_alias": proof, "max_budget": 0.05, "budget_duration": "1mo",
+                       "models": [model]})
+    bad = []
+    try:
+        pk = call("/key/generate", {"key_alias": "workbench:image-spend-proof", "team_id": proof,
+                                    "models": [model], "metadata": req["metadata"]})["key"]
+        code1, said1 = image(pk, model, "workbench:image-spend-proof")
+        print("  $0.05 proof team, first image: HTTP %d, %s" % (code1, said1))
+        code2, said2 = image(pk, model, "workbench:image-spend-proof")
+        print("  $0.05 proof team, second image: HTTP %d, %s" % (code2, said2))
+        if code1 != 200:
+            bad.append("the proof team could not make its first image")
+        if code2 == 200 or "budget_exceeded" not in said2:
+            bad.append("the proof team was not refused its second image with budget_exceeded")
+    finally:
+        try:
+            call("/key/delete", {"key_aliases": ["workbench:image-spend-proof"]})
+        except urllib.error.HTTPError:
+            pass
+        call("/team/delete", {"team_ids": [proof]})
+        print("  deleted the proof team")
+    before = float((team_info(team) or {}).get("spend") or 0)
+    code, said = image(req["key"], model, "workbench:image-spend-proof")
+    print("  the Designer key: HTTP %d, %s" % (code, said))
+    if code != 200:
+        bad.append("the Designer key could not make an image")
+    else:
+        # Spend reaches the database in batches: wait for it.
+        after = before
+        for _ in range(24):
+            after = float((team_info(team) or {}).get("spend") or 0)
+            if after - before >= req["price"] - 1e-6:
+                break
+            time.sleep(5)
+        print("  team %s spend: $%.3f before, $%.3f after" % (team, before, after))
+        if abs(after - before - req["price"]) > 0.001:
+            bad.append("the image did not record $%.3f against %s" % (req["price"], team))
+    if bad:
+        sys.exit("image spend proof failed: " + "; ".join(bad))
+    print("  ok")
+    sys.exit(0)
+sys.exit("unknown request " + do)
+'
+
+# image_spend_run DO [KEYFILE] sends IMAGE_SPEND_PY a request in the
+# gateway's pod; the key, if any, goes on stdin, never on a command line.
+image_spend_run() {
+  local do=$1 keyfile=${2:-} req
+  req=$(mktemp "$STATE/carry.XXXXXX"); chmod 600 "$req"
+  python3 -c '
+import json, sys
+do, team, proof, budget, model, price, alias, principal, rotate, keyfile = sys.argv[1:]
+try:
+    key = open(keyfile).read().strip() if keyfile else ""
+except OSError:
+    key = ""
+json.dump({"do": do, "team": team, "proof_team": proof, "budget": float(budget), "model": model,
+           "price": float(price), "alias": alias, "key": key, "rotate": bool(rotate),
+           "metadata": {"person_id": principal, "workbench": "designer-images"}}, sys.stdout)' \
+    "$do" "$IMAGE_SPEND_TEAM" "$IMAGE_SPEND_PROOF_TEAM" "$IMAGE_SPEND_USD" "$IMAGE_MODEL" "$IMAGE_PRICE_USD" \
+    "$IMAGE_KEY_ALIAS" "$WORKBENCH_PRINCIPAL" "$ROTATE_GATEWAY_KEYS" "$keyfile" > "$req"
+  gateway_ready
+  local rc=0
+  kubectl -n workbench-system exec -i deploy/model-gateway -c litellm -- python3 -c "$IMAGE_SPEND_PY" < "$req" || rc=$?
+  rm -f "$req"
+  return $rc
+}
+
+# image_gateway_served fails unless the running gateway serves the image
+# alias with the guard loaded (a gateway deploy from this commit).
+image_gateway_served() {
+  kubectl -n workbench-system exec deploy/model-gateway -c litellm -- \
+    sh -c 'grep -q "workbench_images.image_guard" /etc/litellm/config.yaml && grep -q "model_name: '"$IMAGE_MODEL"'" /etc/litellm/config.yaml' 2>/dev/null
+}
+
+# phase_image_spend creates or updates the team and the Designer's key, and
+# writes the key to the state directory for the workbench phase.
+phase_image_spend() {
+  usd_budget IMAGE_SPEND_USD "$IMAGE_SPEND_USD"
+  [[ $IMAGE_SPEND_USD != none ]] || die "IMAGE_SPEND_USD must be a dollar amount: image calls always have a cap"
+  gateway_running || die "the model gateway is not running: run up.sh gateway first"
+  image_gateway_served || die "the running gateway does not serve $IMAGE_MODEL behind the image guard: run up.sh gateway first"
+  local secrets="$STATE/secrets" out state
+  say "Image spend: team $IMAGE_SPEND_TEAM, \$$IMAGE_SPEND_USD a month (plan P0.14)"
+  [[ -s $secrets/image-key ]] && mask "$(<"$secrets/image-key")"
+  out=$(mktemp "$STATE/carry.XXXXXX"); chmod 600 "$out"
+  if ! image_spend_run ensure "$secrets/image-key" > "$out"; then
+    rm -f "$out"; die "the model gateway did not set up team $IMAGE_SPEND_TEAM (error above)"
+  fi
+  echo "  $(sed -n 1p "$out")"
+  state=$(sed -n 2p "$out")
+  case $state in
+    kept) echo "  $IMAGE_KEY_ALIAS: kept; models: $IMAGE_MODEL" ;;
+    new)
+      (umask 077; sed -n 3p "$out" | tr -d '\n' > "$secrets/image-key")
+      mask "$(<"$secrets/image-key")"
+      echo "  $IMAGE_KEY_ALIAS: issued a new key under $IMAGE_SPEND_TEAM; models: $IMAGE_MODEL" ;;
+    *) rm -f "$out"; die "unexpected answer from the gateway for team $IMAGE_SPEND_TEAM" ;;
+  esac
+  rm -f "$out"
+  echo "Next: up.sh image-spend-check (free), then image-spend-proof (two images, \$0.068), then workbench."
+}
+
+# phase_image_spend_check checks the team's settings and that a key outside
+# it is refused the image model; it makes no image. Read-only but for a
+# throwaway key it deletes.
+phase_image_spend_check() {
+  gateway_running || die "the model gateway is not running"
+  image_gateway_served || die "the running gateway does not serve $IMAGE_MODEL behind the image guard"
+  say "Image spend check (no images made)"
+  image_spend_run check || die "the image spend check failed (above)"
+}
+
+# phase_image_spend_proof makes two paid images ($0.068) to prove the cap:
+# see IMAGE_SPEND_PY's proof.
+phase_image_spend_proof() {
+  local secrets="$STATE/secrets"
+  [[ -s $secrets/image-key ]] || die "no Designer image key yet: run up.sh image-spend first"
+  gateway_running || die "the model gateway is not running"
+  image_gateway_served || die "the running gateway does not serve $IMAGE_MODEL behind the image guard"
+  mask "$(<"$secrets/image-key")"
+  say "Image spend proof (two images, \$0.068)"
+  image_spend_run proof "$secrets/image-key" || die "the image spend proof failed (above)"
 }
 
 # --- Public exposure (ADR 0005) -------------------------------------------
@@ -3611,6 +3903,9 @@ case ${1:-} in
   gateway) phase_check; phase_gateway ;;
   gateway-check) phase_check >/dev/null; phase_gateway_check ;;
   gateway-models) phase_check >/dev/null; phase_gateway_models ;;
+  image-spend) phase_check; phase_image_spend ;;
+  image-spend-check) phase_check >/dev/null; phase_image_spend_check ;;
+  image-spend-proof) phase_check >/dev/null; phase_image_spend_proof ;;
   db-check) phase_check >/dev/null; phase_db_check ;;
   controller-check) phase_check >/dev/null; phase_controller_check ;;
   features-check) phase_check >/dev/null; phase_features_check ;;
@@ -3630,5 +3925,5 @@ case ${1:-} in
   status) phase_status ;;
   backup) phase_backup ;;
   down) phase_down ;;
-  *) sed -n '2,72p' "$0"; exit 2 ;;
+  *) sed -n '2,76p' "$0"; exit 2 ;;
 esac

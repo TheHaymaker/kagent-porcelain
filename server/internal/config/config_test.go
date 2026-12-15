@@ -134,6 +134,30 @@ func TestLibraryConfig(t *testing.T) {
 	}
 }
 
+func TestImagesConfig(t *testing.T) {
+	c, err := Load("../../../deploy/workbench.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Images == nil || c.Images.Model != "gemini-nano-banana-3" || len(c.Images.Agents) != 2 {
+		t.Fatalf("example images: %+v", c.Images)
+	}
+	b, _ := os.ReadFile("../../../deploy/workbench.example.yaml")
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	gw := "  gateway: http://model-gateway.workbench-system.svc.cluster.local:4000/v1\n"
+	for _, c := range []struct{ old, repl, want string }{
+		{"  priceUsd: 0.034\n", "", "images.priceUsd"},
+		{"  model: gemini-nano-banana-3\n", "", "images needs"},
+		{"  agents: [kagent/workbench-designer, kagent/workbench-concierge]", "  agents: [designer]", "images.agents"},
+		{gw, "  gateway: model-gateway\n", "images.gateway"},
+	} {
+		_ = os.WriteFile(p, []byte(strings.Replace(string(b), c.old, c.repl, 1)), 0o600)
+		if _, err := Load(p); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: %v", c.old, err)
+		}
+	}
+}
+
 func TestIntegrationsConfig(t *testing.T) {
 	c, err := Load("../../../deploy/workbench.example.yaml")
 	if err != nil || c.Integrations == nil || c.Ingest.IntegrationKeyFile == "" || c.Integrations.PublicURL != "https://workbench.example.com" {
