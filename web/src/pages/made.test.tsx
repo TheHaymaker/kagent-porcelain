@@ -38,13 +38,13 @@ describe("what Made says about each thing (P2.12)", () => {
 
   it("gives each status a reason", () => {
     expect(madeStatus(app({ status: AppStatus.BUILDING }))).toMatchObject({ label: "Building", tone: "info" });
-    expect(madeStatus(app({ status: AppStatus.PREVIEW })).reason).toBe("Ready to try. Not in production yet.");
-    expect(madeStatus(app({ status: AppStatus.LIVE }))).toMatchObject({ label: "Live", tone: "success", reason: "In production." });
+    expect(madeStatus(app({ status: AppStatus.PREVIEW })).reason).toBe("Ready to try. Not live yet.");
+    expect(madeStatus(app({ status: AppStatus.LIVE }))).toMatchObject({ label: "Live", tone: "success", reason: "People are using it." });
     expect(madeStatus(app({ status: AppStatus.FAILED }))).toMatchObject({ label: "Needs attention", tone: "danger" });
     expect(madeStatus(app({ status: AppStatus.ARCHIVED })).label).toBe("Archived");
     expect(madeStatus(app({ status: AppStatus.PREVIEW, pendingApprovalId: "ap_1" }))).toMatchObject({
       label: "Waiting for approval",
-      reason: "Production is waiting for an approver.",
+      reason: "Going live is waiting for an approver.",
     });
     expect(madeStatus(app({ status: AppStatus.LIVE, pendingApprovalId: "ap_1", environments: [production] })).reason).toBe("A new version is waiting for an approver.");
     expect(madeStatus(LINKED)).toMatchObject({ label: "Linked", reason: "1 item in the Inbox. Deployed by its own pipeline." });
@@ -86,17 +86,17 @@ describe("the Made screen (P2.12)", () => {
     const row = within(table).getByRole("link", { name: "lunch-poll" }).closest("tr")!;
     expect(within(row).getByText("App")).toBeInTheDocument();
     expect(within(row).getByText(/Ava Chen · updated/)).toBeInTheDocument();
-    expect(within(row).getByText("Live")).toBeInTheDocument();
-    expect(within(row).getByText("In production.")).toBeInTheDocument();
+    expect(within(row).getAllByText("Live")).toHaveLength(2);
+    expect(within(row).getByText("People are using it.")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "Change something in lunch-poll" })).toBeInTheDocument();
-    expect(within(row).getByRole("link", { name: /Production/ })).toHaveAttribute("href", "https://lunch-poll.apps.example.com/");
+    expect(within(row).getByRole("link", { name: /Live/ })).toHaveAttribute("href", "https://lunch-poll.apps.example.com/");
   });
 
   it("shows one thumbnail at a time where every app shares the preview host", async () => {
     useMockWorld({ previewOrigin: "https://preview.example.com" });
     renderMockPage(<AppsPage />, "/made", "/made");
     const table = await screen.findByRole("table", { name: "Made" });
-    expect(within(table).getByRole("columnheader", { name: "Preview" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Test version" })).toBeInTheDocument();
     expect(table.querySelector("iframe")).toBeNull();
     expect(screen.getByText(/Previews show one at a time here/)).toBeInTheDocument();
 
@@ -122,7 +122,7 @@ describe("the Made screen (P2.12)", () => {
     useMockWorld();
     renderMockPage(<AppsPage />, "/made", "/made");
     const table = await screen.findByRole("table", { name: "Made" });
-    expect(within(table).queryByRole("columnheader", { name: "Preview" })).toBeNull();
+    expect(within(table).queryByRole("columnheader", { name: "Test version" })).toBeNull();
     expect(within(table).queryByRole("button", { name: /Show a preview/ })).toBeNull();
   });
 
@@ -131,7 +131,7 @@ describe("the Made screen (P2.12)", () => {
     const page = renderMockPage(<AppsPage />, "/made", "/made");
     const table = await screen.findByRole("table", { name: "Made" });
     await userEvent.click(within(table).getByRole("button", { name: "Preview lunch-poll" }));
-    const panel = await screen.findByRole("dialog", { name: "Preview · lunch-poll" });
+    const panel = await screen.findByRole("dialog", { name: "Test version · lunch-poll" });
     await waitFor(() => expect(panel.querySelector("iframe")?.getAttribute("src")).toMatch(/^https:\/\/preview\.example\.com\/_workbench\/preview\/open\?t=/));
     // The shared host shows one app: the row's thumbnail is this app's too.
     expect(within(table).queryByRole("button", { name: "Show a preview of lunch-poll" })).toBeNull();

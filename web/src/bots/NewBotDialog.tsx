@@ -1,3 +1,4 @@
+import { BOTS_NEVER } from "@/lib/words";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { create } from "@bufbuild/protobuf";
@@ -109,7 +110,7 @@ export function NewBotDialog({ open, onClose, crews, crewId: initialCrewId }: { 
           triggers: [],
         },
       });
-      toast("Bot created and switched off. Next, turn it on, then give it work by making it an integration's default bot.", "success");
+      toast("Bot created. It isn't turned on yet: turn it on, then give it work by making it an integration's default bot.", "success");
       close();
       if (res.bot) navigate(`/bots/${res.bot.id}`);
     } catch (err) {
@@ -143,7 +144,7 @@ export function NewBotDialog({ open, onClose, crews, crewId: initialCrewId }: { 
         </>
       }
     >
-      <p className="muted small">Pick a template. You can change its name, tools and how far it goes on its own later. It arrives switched off: turn it on before an integration can send it work.</p>
+      <p className="muted small">Pick a template. You can change its name, tools and how far it goes on its own later. It arrives turned off: turn it on before an integration can send it work.</p>
       {templates.error && <ErrorBanner message={templates.error} onRetry={templates.reload} />}
       {templates.loading && !templates.data && <Skeleton lines={3} />}
       {templates.data && (
@@ -191,7 +192,7 @@ export function NewBotDialog({ open, onClose, crews, crewId: initialCrewId }: { 
             <>
               <Field
                 label="How far it goes on its own"
-                hint={`The crew allows up to ${ceilingName}. No level merges, approves or deploys; a crew maintainer raises the ceiling.`}
+                hint={`The crew allows up to ${ceilingName}. ${BOTS_NEVER} A crew maintainer can raise the most a bot may do.`}
               >
                 {(id, hintId) => (
                   <Select id={id} value={autonomy} onChange={(e) => changeAutonomy(e.target.value)} aria-describedby={hintId}>

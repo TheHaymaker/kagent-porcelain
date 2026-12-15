@@ -209,7 +209,7 @@ func (s *Service) checkRouting(ctx context.Context, a Actor, roles map[string]st
 		return invalid("the bot %s is retired", bot)
 	}
 	if newBot && b.Status != store.BotActive {
-		return invalid("the bot %s is %s: activate it first", bot, b.Status)
+		return invalid("the bot %s is %s: turn it on first", bot, b.Status)
 	}
 	return nil
 }

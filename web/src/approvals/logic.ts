@@ -62,7 +62,7 @@ export function whyNotDecider(
   const isRequester = !!myId && approval.requester?.id === myId;
   if (isRequester && !approval.requesterMayDecide) {
     return approval.kind === ActionKind.PRODUCTION_DEPLOY
-      ? "Production deploys need a second pair of eyes, so someone other than you approves this."
+      ? "Going live needs a second pair of eyes, so someone other than you approves this."
       : "Steps like this need someone other than the requester to approve.";
   }
   return undefined;

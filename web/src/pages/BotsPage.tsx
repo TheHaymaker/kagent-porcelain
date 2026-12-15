@@ -18,6 +18,7 @@ import { useToast } from "@/ui/Toast";
 import { NewBotDialog } from "@/bots/NewBotDialog";
 import { templateSummary } from "@/bots/logic";
 import { BOT_STATUS_LABEL, BOT_STATUS_TONE } from "@/work/logic";
+import { NONE } from "@/lib/words";
 
 const STATUSES = [BotStatus.ACTIVE, BotStatus.PAUSED, BotStatus.DRAFT, BotStatus.RETIRED];
 
@@ -111,7 +112,7 @@ export function BotsPage() {
                 </Button>
               }
             >
-              Start from a template. Bots arrive switched off, so nothing runs until you turn them on.
+              Start from a template. Bots arrive turned off, so nothing runs until you turn them on.
             </EmptyState>
           )
         }
@@ -141,7 +142,7 @@ export function BotsPage() {
                     <td>
                       <Badge tone={BOT_STATUS_TONE[b.status]}>{BOT_STATUS_LABEL[b.status]}</Badge>
                     </td>
-                    <td>{b.crewId ? crewName(b.crewId) : <span className="muted">—</span>}</td>
+                    <td>{b.crewId ? crewName(b.crewId) : <span className="muted">{NONE}</span>}</td>
                     <td>{b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : <span className="muted">{b.spec?.heartbeat ? "Not yet" : "Doesn't check"}</span>}</td>
                     <td>{b.lastRunAt ? relativeTime(b.lastRunAt) : <span className="muted">Never</span>}</td>
                     <td>{personName(b.owner)}</td>

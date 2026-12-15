@@ -59,13 +59,13 @@ describe("Set up a software factory (P5.7)", () => {
     expect(steps.map((s) => s.textContent?.replace(/ \(.*\)$/, ""))).toEqual(["1. Link a project", "2. Add the bots", "3. Check readiness", "4. Start"]);
     expect(steps[0]).toHaveAttribute("aria-current", "step");
 
-    const bots = within(screen.getByRole("list", { name: "Bots in the Software factory preset" })).getAllByRole("listitem");
+    const bots = within(screen.getByRole("list", { name: "Bots in the Software factory crew template" })).getAllByRole("listitem");
     expect(bots.length).toBeGreaterThanOrEqual(6);
     expect(within(bots[0]!).getByText("Takes work from: the linked project's issues, as its default bot")).toBeInTheDocument();
     expect(within(bots[1]!).getByText(/^Takes work from: what .* or a person hands it/)).toBeInTheDocument();
-    expect(within(bots[1]!).getByText(/^(suggest|draft|ready)$/)).toBeInTheDocument();
+    expect(within(bots[1]!).getByText(/^(Suggest|Draft|Ready)$/)).toBeInTheDocument();
 
-    expect(within(step("3. Check readiness")).getByText("Write-back token")).toBeInTheDocument();
+    expect(within(step("3. Check readiness")).getByText("Access token")).toBeInTheDocument();
     expect(within(step("3. Check readiness")).getByLabelText("Label filter")).toBeInTheDocument();
     expect(within(step("4. Start")).getByText(/5 at a time; the rest wait for a free slot/)).toBeInTheDocument();
     // Nothing starts before the earlier steps are done.
@@ -91,7 +91,7 @@ describe("Set up a software factory (P5.7)", () => {
     expect(app).toBeDefined();
 
     await userEvent.click(within(step("2. Add the bots")).getByRole("button", { name: "Add the bots" }));
-    expect(await within(step("2. Add the bots")).findByText("The crew has every bot of the preset.")).toBeInTheDocument();
+    expect(await within(step("2. Add the bots")).findByText("The crew has every bot of the crew template.")).toBeInTheDocument();
 
     // The label filter is saved on the integration.
     const filter = within(step("3. Check readiness")).getByLabelText("Label filter");

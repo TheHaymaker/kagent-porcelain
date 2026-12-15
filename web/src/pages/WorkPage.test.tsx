@@ -76,7 +76,7 @@ describe("WorkPage", () => {
         <WorkPage />
       </StaticAuthProvider>,
     );
-    expect(await screen.findByRole("heading", { name: "This goal's board" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Plan the holiday rota" })).toBeInTheDocument();
     expect(screen.getByLabelText("Goal")).toHaveValue("g-mine");
     expect(screen.queryByText("No work here yet")).toBeNull();
   });

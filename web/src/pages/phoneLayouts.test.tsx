@@ -76,7 +76,7 @@ describe("New goal on a phone", () => {
     const bar = screen.getByTestId("topbar");
     expect(await within(bar).findByText("$18.40 left")).toBeInTheDocument();
     // Said in full to a screen reader, though only the amount is drawn.
-    expect(within(bar).getByText("Personal budget:")).toHaveClass("sr-only");
+    expect(within(bar).getByText("Your limit:")).toHaveClass("sr-only");
   });
 
   it("has a short placeholder, an icon Send with a name, and only the promise under the box", () => {
@@ -98,7 +98,7 @@ describe("New goal on a phone", () => {
     makerBudget(mockWorld(), 2000n, 2000n);
     phonePage("/");
     expect(await within(screen.getByTestId("topbar")).findByText("Used up")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "This month's maker budget is used up" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "You've reached this month's limit" })).toBeInTheDocument();
   });
 
   it("is unchanged at desktop width", async () => {

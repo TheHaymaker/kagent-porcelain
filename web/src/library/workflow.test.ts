@@ -36,7 +36,7 @@ describe("workflow graph checks", () => {
   it("refuses a loop, and says how to send work back instead", () => {
     const looped = { ...bug, edges: [...bug.edges, { from: "implement", to: "triage" }] };
     expect(messages(looped)).toEqual([
-      "cycle: Triage → Implementer lead back round to Triage, so the work would never finish. To send work back for another try, make the returning edge a retry with a limit",
+      "cycle: These steps go round in a loop: Triage, then Implementer, then back to Triage. The work would never finish. To send work back for another try, make the returning edge a retry with a limit",
     ]);
   });
 

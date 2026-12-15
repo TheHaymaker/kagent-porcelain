@@ -115,7 +115,7 @@ export function TryItCardView({
       <div className="a2-tryit-actions">
         {url ? (
           <a className="btn btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer">
-            <span>Open the preview</span>
+            <span>Open the test version</span>
             <ExternalLink size={14} aria-hidden />
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
@@ -123,7 +123,7 @@ export function TryItCardView({
           <span className="muted small">The preview isn't up yet.</span>
         ) : appRpc.error ? (
           <span className="muted small">
-            Couldn't get the preview's address.{" "}
+            Couldn't get the test version's address.{" "}
             <Button variant="ghost" size="sm" onClick={appRpc.reload}>
               Try again
             </Button>

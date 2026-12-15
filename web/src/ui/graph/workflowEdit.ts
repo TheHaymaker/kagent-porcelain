@@ -118,7 +118,7 @@ export function paletteOf(src: PaletteSources): PaletteGroup[] {
     key: `bot:${b.name}`,
     group: "bots",
     title: b.displayName || b.name,
-    sub: [AUTONOMY_LABEL[b.autonomy] ?? "Suggest", b.active ? "" : "not active"].filter(Boolean).join(" · "),
+    sub: [AUTONOMY_LABEL[b.autonomy] ?? "Suggest", b.active ? "" : "not turned on"].filter(Boolean).join(" · "),
     node: { kind: "bot", label: b.displayName || b.name, bot: b.name },
   }));
   const servers = new Map<string, string[]>();
@@ -354,7 +354,7 @@ export function dialLevels(own: string, ceiling = ""): { level: string; label: s
       rank > top
         ? `The bot is set to ${AUTONOMY_LABEL[own] ?? "Suggest"}, and a step cannot raise that. Change the bot on its page first.`
         : rank > cap
-          ? `The crew's ceiling is ${AUTONOMY_LABEL[ceiling]}. A crew maintainer raises it first.`
+          ? `The most this crew lets a bot do is ${AUTONOMY_LABEL[ceiling]}. A crew maintainer can raise it.`
           : "";
     return { level, label: AUTONOMY_LABEL[level]!, allowed: !why, why };
   });

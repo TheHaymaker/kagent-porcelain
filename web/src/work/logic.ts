@@ -126,7 +126,7 @@ export const OUTCOME_LABEL: Record<VerificationOutcome, string> = {
 
 export const BOT_STATUS_LABEL: Record<BotStatus, string> = {
   [BotStatus.UNSPECIFIED]: "Unknown",
-  [BotStatus.DRAFT]: "Draft",
+  [BotStatus.DRAFT]: "Not turned on",
   [BotStatus.ACTIVE]: "Active",
   [BotStatus.PAUSED]: "Paused",
   [BotStatus.RETIRED]: "Retired",
@@ -361,7 +361,7 @@ export function isBotChangeFor(call: { name: string; args?: JsonObject }, botId:
 
 /**
  * A goal's board in chat (the Board card, P2.6): the goal's own steps in
- * five lanes, with Needs attention first so a failure is
+ * five lanes, with Failed or cancelled first so a failure is
  * never out of sight. Check tasks are not steps; their results show
  * as the checked step's check counts.
  */
@@ -385,16 +385,16 @@ const LANE_OF: Record<TaskStatus, LaneKey> = {
 };
 
 export const LANE_LABEL: Record<LaneKey, string> = {
-  todo: "To do",
-  doing: "Doing",
+  todo: "Waiting or ready",
+  doing: "Running",
   checking: "Being checked",
   done: "Done",
-  attention: "Needs attention",
+  attention: "Failed or cancelled",
 };
 
 const LANE_ORDER: LaneKey[] = ["attention", "todo", "doing", "checking", "done"];
 
-/** The goal's steps by lane, in plan order; "Needs attention" only when something is in it. */
+/** The goal's steps by lane, in plan order; "Failed or cancelled" only when something is in it. */
 export function goalLanes(tasks: readonly WorkTask[], goalId: string): Lane[] {
   const steps = tasks.filter((t) => t.goalId === goalId && !t.verifiesTaskId).sort((a, b) => a.position - b.position);
   return LANE_ORDER.map((key) => ({ key, label: LANE_LABEL[key], tasks: steps.filter((t) => LANE_OF[t.status] === key) })).filter(
@@ -406,4 +406,15 @@ export function goalLanes(tasks: readonly WorkTask[], goalId: string): Lane[] {
 export function checkCounts(task: WorkTask): { passed: number; total: number } {
   const checks = task.verification?.checks ?? [];
   return { passed: checks.filter((c) => c.passed).length, total: checks.length };
+}
+
+const ROLE_LABEL: Record<string, string> = { planner: "Planner", builder: "Builder", tester: "Tester", reviewer: "Reviewer", verifier: "Verifier" };
+
+/** A task's role chip: the agent role it belongs to, or its stage ("phase-2" reads as "Stage 2"). */
+export function phaseLabel(phase: string): string {
+  const p = phase.trim();
+  const role = ROLE_LABEL[p.toLowerCase()];
+  if (role) return role;
+  const n = p.match(/^phase[\s_-]*(\d+)$/i);
+  return n ? `Stage ${n[1]}` : p;
 }

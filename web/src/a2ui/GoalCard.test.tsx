@@ -65,7 +65,7 @@ describe("GoalCard", () => {
     expect(screen.getByText("Log supplier issues.")).toBeInTheDocument();
     const steps = screen.getByRole("list", { name: "Steps" });
     expect([...steps.querySelectorAll(".a2-goal-step")].map((s) => s.textContent)).toEqual(["Plan it", "Build it"]);
-    expect(screen.getByRole("link", { name: "Open on the board" })).toHaveAttribute("href", "/board?goal=g_1");
+    expect(screen.getByRole("link", { name: "Open the board" })).toHaveAttribute("href", "/board?goal=g_1");
   });
 
   it("starts the goal's ready tasks with one click, without a dialog", async () => {

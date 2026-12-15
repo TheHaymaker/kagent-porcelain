@@ -14,6 +14,7 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { waitingOn } from "@/approvals/logic";
 import { askWhatHappened, fillComposer } from "@/conversation/composer";
+import { TaskError } from "@/work/TaskError";
 import { goalProgress, laneChecks, laneState, type GoalProgress, type LaneStateKey, type LaneWait } from "@/conversation/goal";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { useWorkspace } from "@/layout/Workspace";
@@ -63,7 +64,7 @@ export function GoalHeaderStatus({ goal }: { goal: ChatGoal }) {
       )}
       <ButtonLink to={goal.link} variant="ghost" size="sm" className="goal-open">
         <KanbanSquare size={16} aria-hidden />
-        Open on the Board
+        Open the board
       </ButtonLink>
     </>
   );
@@ -151,7 +152,7 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
         <p className="muted small">
           {goal.progress.total > 0 ? (
             <>
-              {goal.progress.done} of {goal.progress.total} steps done. <Link to={goal.link}>Open on the Board</Link> to see each step.
+              {goal.progress.done} of {goal.progress.total} steps done. <Link to={goal.link}>Open the board</Link> to see each step.
             </>
           ) : (
             "No steps planned yet."
@@ -173,10 +174,13 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
                   <Badge tone={state.tone}>{state.label}</Badge>
                 </div>
                 <h3>{d.title}</h3>
-                <p className="muted small goal-lane-detail">{state.detail}</p>
+                {state.key === "attention" ? (
+                  <TaskError error={state.error ?? ""} showRaw={engineer} fallback={state.detail} />
+                ) : (
+                  <p className="muted small goal-lane-detail">{state.detail}</p>
+                )}
                 {state.key === "attention" && (
                   <>
-                    {engineer && state.error && <p className="muted small goal-lane-detail">{state.error}</p>}
                     <Button variant="link" size="sm" onClick={() => fillComposer(askWhatHappened(d.title))}>
                       Ask the builder what happened
                     </Button>

@@ -59,6 +59,22 @@ config:
   # expired conversations then say so instead of opening.
   sessions:
     idleTtl: 0s
+  # kagent's ADK runtime gives every agent built-in bash, list_files and
+  # grep_file tools, whatever its AgentTemplate lists. A crew's tool grant is
+  # meant to be the whole list, so they are off for every agent: the
+  # walkthrough on 15 Dec 2026 found a triage bot reading its environment and
+  # bootstrap bundle with bash. No Workbench agent's prompt uses them.
+  # kagent has no switch for read_file, write_file and edit_file.
+  # Bash stays off for good (Brett, 15 Dec 2026): from it an agent could call
+  # the model gateway or any MCP server it is bound to directly, with
+  # Substrate adding the credentials. Code a skill needs to run is an MCP
+  # tool bound with requireApproval, which pauses for a person in chat.
+  # up.sh's workbench phase (bash_off_check) refuses a controller whose
+  # configuration turns bash back on.
+  runtimeDefaults:
+    builtinTools:
+      disableBash: true
+      disableFileSearch: true
   server:
     auth:
       # Ignored: Workbench supplies its own authenticator through the library
@@ -69,19 +85,6 @@ config:
     allowHttp: true
     allowPrivateNetworks: true
     issuer: https://workbench.example.com
-  runtimeDefaults:
-    builtinTools:
-      # No agent gets kagent's built-in bash (Brett, 15 Dec 2026). kagent's
-      # default (ADK) harness gives every agent bash, with skills or without,
-      # and it runs with no approval: from it an agent could call the model
-      # gateway or any MCP server it is bound to directly, with Substrate
-      # adding the credentials, and so step around its tool list. Code a
-      # skill needs to run is an MCP tool bound with requireApproval, which
-      # pauses for a person in chat. up.sh's workbench phase refuses a
-      # controller whose configuration turns bash back on. The file tools
-      # (read_file, write_file, edit_file) stay: they work only in the
-      # agent's own workspace and reach no network.
-      disableBash: true
 
 ui:
   # Platform engineers keep kagent's own UI for agents, models and tool

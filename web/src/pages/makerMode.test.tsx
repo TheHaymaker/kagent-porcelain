@@ -66,7 +66,7 @@ describe("Maker mode", () => {
     ];
     render(<ActivityPanel tools={tools} plain />);
     expect(screen.getByText("Looked at Home.tsx")).toBeInTheDocument();
-    expect(screen.getByText("Worked on the app")).toBeInTheDocument();
+    expect(screen.getByText("Working on the app")).toBeInTheDocument();
     expect(screen.queryByText("src/pages/Home.tsx")).toBeNull();
     expect(screen.getByText("Technical details: Read file")).toBeInTheDocument();
   });

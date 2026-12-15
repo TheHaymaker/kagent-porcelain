@@ -33,7 +33,7 @@ export function QuestionCard({
           {request.questions.map((q, i) => (
             <p key={i} className="question-answers">
               <span className="muted">{q.question}</span>
-              {(answers[i] ?? []).length === 0 && <strong>—</strong>}
+              {(answers[i] ?? []).length === 0 && <strong>No answer</strong>}
               {(answers[i] ?? []).map((a) => (
                 <span key={a} className="question-choice is-picked">
                   <Check size={14} aria-hidden />

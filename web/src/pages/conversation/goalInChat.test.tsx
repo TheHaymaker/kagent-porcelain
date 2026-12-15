@@ -65,7 +65,7 @@ describe("a goal in chat", () => {
     expect(within(crumbs).getByRole("link", { name: "Board" })).toHaveAttribute("href", "/board");
     expect(within(crumbs).getByText("Fill tomorrow's schedule gaps")).toHaveAttribute("aria-current", "page");
     expect(screen.getByText("In progress · 1 of 3 done")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Open on the Board" })[0]).toHaveAttribute("href", `/board?goal=${GOAL}`);
+    expect(screen.getAllByRole("link", { name: "Open the board" })[0]).toHaveAttribute("href", `/board?goal=${GOAL}`);
   });
 
   it("shows this goal's board above the chat: a lane per deliverable with its state, checks and what it waits for", async () => {
@@ -78,7 +78,7 @@ describe("a goal in chat", () => {
     await waitFor(() => expect(lanes[2]).toHaveTextContent(/Waiting for .+ to approve a step\./));
     expect(lanes.map((l) => l.getAttribute("aria-label"))).toEqual([
       "Connector: Booking system, read-only, Done",
-      "App: Tomorrow's gaps page, Checking",
+      "App: Tomorrow's gaps page, Being checked",
       "Report: No-shows by office, Waiting",
     ]);
     expect(within(lanes[0]!).getByText("2/2 checks passed")).toBeInTheDocument();
@@ -114,6 +114,6 @@ describe("a goal in chat", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "A page for tomorrow's gaps" })).toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Home" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "This goal's board" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Open on the Board" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open the board" })).toBeNull();
   });
 });

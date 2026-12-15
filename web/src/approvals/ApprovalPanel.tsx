@@ -153,7 +153,7 @@ export function ApprovalView({
           {approval.state === ApprovalState.APPROVED ? <Check size={18} aria-hidden /> : <X size={18} aria-hidden />}
           <p>
             {approval.state === ApprovalState.SUPERSEDED
-              ? "This is no longer needed — the conversation moved on."
+              ? "This is no longer needed. The conversation moved on."
               : `${APPROVAL_STATE_LABEL[approval.state]} by ${personName(approval.decidedBy)}`}
             {approval.decidedAt && <span className="muted"> · {relativeTime(approval.decidedAt)}</span>}
             {approval.reason && <span className="approval-reason">“{approval.reason}”</span>}
@@ -329,7 +329,7 @@ function DecisionForm({ approval, onDecided }: { approval: Approval; onDecided?:
         rows={2}
         value={reason}
         onChange={(e) => setReason(e.target.value)}
-        placeholder="e.g. Looks good — checked the preview."
+        placeholder="For example: Looks good, I tried the test version."
       />
       {options.length > 1 && (
         <fieldset className="remember" aria-describedby={`${groupName}-undo`}>

@@ -70,7 +70,7 @@ export function ResizeHandle({ width, onResize }: { width: number; onResize: (w:
       className="resize-handle"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize the preview"
+      aria-label="Resize the test version"
       aria-valuenow={width}
       aria-valuemin={PREVIEW_MIN}
       tabIndex={0}
@@ -154,7 +154,7 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
         <span className="preview-address" title={newTab}>
           <Laptop size={14} aria-hidden /> {newTab ? newTab.replace(/^https?:\/\//, "").replace(/\/$/, "") : "No test version yet"}
         </span>
-        <IconButton label="Reload the preview" onClick={() => (target.kind === "framed" ? link.reload() : setReloads((n) => n + 1))} disabled={target.kind !== "framed" && !demo}>
+        <IconButton label="Reload the test version" onClick={() => (target.kind === "framed" ? link.reload() : setReloads((n) => n + 1))} disabled={target.kind !== "framed" && !demo}>
           <RotateCw size={16} />
         </IconButton>
         {newTab && (
@@ -179,7 +179,7 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
           </Tooltip>
         )}
         {onClose && (
-          <IconButton label="Close the preview" onClick={onClose}>
+          <IconButton label="Close the test version" onClick={onClose}>
             <X size={16} />
           </IconButton>
         )}
@@ -189,13 +189,13 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
         <div className={`preview-device device-${device}`} style={width ? { width } : undefined}>
           {!env ? (
             <EmptyState icon={<Eye size={22} />} title="No test version yet">
-              The preview appears here once the builder deploys one.
+              The test version appears here once the builder puts one up.
             </EmptyState>
           ) : target.kind === "framed" && link.url ? (
             // Keyed by the link: each one opens once, and a new one (Reload, a new deploy) starts the frame again.
             <iframe key={link.url} className="preview-frame" title={`Test version of ${app.name}`} src={link.url} sandbox={PREVIEW_SANDBOX} referrerPolicy="no-referrer" allow="" />
           ) : target.kind === "framed" && link.error ? (
-            <EmptyState icon={<Eye size={22} />} title="This preview can't be shown here">
+            <EmptyState icon={<Eye size={22} />} title="This test version can't be shown here">
               {link.error}
               {newTab && (
                 <>
@@ -213,13 +213,13 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
           ) : mockDemo && demo ? (
             <iframe key={reloads} className="preview-frame" title={`Test version of ${app.name}`} srcDoc={demo} sandbox="" referrerPolicy="no-referrer" />
           ) : maker && (target.kind === "refused" || !mockDemo) ? (
-            <CantOpenHere newTab={newTab} reason={target.kind === "refused" ? target.reason : "Live preview isn't set up on this Workbench. Ask a platform engineer to set up the preview proxy."} />
+            <CantOpenHere newTab={newTab} reason={target.kind === "refused" ? target.reason : "Showing test versions here isn't set up on this Workbench. Ask a platform engineer to set up the preview proxy."} />
           ) : target.kind === "refused" ? (
-            <EmptyState icon={<Eye size={22} />} title="This preview can't be shown here">
+            <EmptyState icon={<Eye size={22} />} title="This test version can't be shown here">
               {target.reason}
             </EmptyState>
           ) : mockDemo ? null : (
-            <EmptyState icon={<Eye size={22} />} title="Live preview isn't set up on this Workbench">
+            <EmptyState icon={<Eye size={22} />} title="Showing test versions here isn't set up on this Workbench">
               {newTab ? (
                 <>
                   The test version opens in a new tab instead.{" "}
@@ -294,7 +294,7 @@ function ShotOverlay({ step, live, onClose }: { step: VerifierStep; live: boolea
       <img src={shot.image} alt={shot.caption || step.step} />
       <figcaption>
         <strong>{step.step}</strong>
-        {step.observed && <> — {step.observed}</>}
+        {step.observed && <>: {step.observed}</>}
       </figcaption>
     </figure>
   );

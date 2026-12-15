@@ -37,7 +37,7 @@ export function UsagePage() {
   return (
     <div className="page">
       <PageHeader
-        title="Usage & budgets"
+        title="Usage"
         description="What your work has cost and the limits that apply. A bot stops when it reaches a limit and says so."
       />
       {crewId && <CrewBudgetSection crewId={crewId} />}
@@ -71,9 +71,9 @@ export function UsagePage() {
                   <div key={`${l.subject}-${l.subjectId}`} className="card stat">
                     <p className="stat-label">{label}</p>
                     <p className="stat-value">
-                      {money(spent)} <span className="muted stat-of">of {money(cap)}</span>
+                      {money(spent)} {cap > 0 && <span className="muted stat-of">of {money(cap)}</span>}
                     </p>
-                    <Meter value={spent} max={cap} label={`${label}: ${money(spent)} of ${money(cap)}`} />
+                    {cap > 0 && <Meter value={spent} max={cap} label={`${label}: ${money(spent)} of ${money(cap)}`} />}
                     <p className="muted small">{cap > 0 ? `${Math.round((spent / cap) * 100)}% used · ${money(Math.max(0, cap - spent))} left` : "No limit"}</p>
                   </div>
                 );

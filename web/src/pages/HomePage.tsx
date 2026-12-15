@@ -167,7 +167,7 @@ export function HomePage() {
       ) : (
         <header className="home-head">
           <div className="home-hello">
-            <h1>{greeting()}</h1>
+            <h1 data-tab-title="New goal">{greeting()}</h1>
             <span className="home-concierge">
               <Headset size={15} aria-hidden />
               Concierge
@@ -186,7 +186,7 @@ export function HomePage() {
         </div>
         <form className="prompt-form" onSubmit={start}>
           <label htmlFor="prompt" className="sr-only">
-            {spent ? "Tell the Concierge what you want to get done (paused until the budget resets)" : "Tell the Concierge what you want to get done"}
+            {spent ? `Tell the Concierge what you want to get done (paused until ${budget.whose === "crew" ? "the crew budget" : "your limit"} resets)` : "Tell the Concierge what you want to get done"}
           </label>
           <div className={`prompt-box ${spent ? "is-off" : ""}`}>
             <textarea
@@ -302,14 +302,14 @@ export function HomePage() {
 
         <section aria-labelledby="apps-title" className="home-section">
           <div className="section-head">
-            <h2 id="apps-title">My apps</h2>
+            <h2 id="apps-title">Made by you</h2>
             <Link to="/made" className="small">
               See all
             </Link>
           </div>
           {apps.error && <ErrorBanner message={apps.error} onRetry={apps.reload} />}
           {apps.loading && !apps.data && <Skeleton lines={4} />}
-          {apps.data && apps.data.length === 0 && <EmptyState title="No apps yet">Apps you make appear here.</EmptyState>}
+          {apps.data && apps.data.length === 0 && <EmptyState title="Nothing made yet">Apps, reports and connectors you make appear here.</EmptyState>}
           <ul className="list">
             {apps.data?.slice(0, 5).map((a) => (
               <li key={a.id}>
@@ -332,7 +332,7 @@ export function HomePage() {
   );
 }
 
-/** The header's budget pill: what is left of the person's maker budget, or that it is used up. */
+/** The header's budget pill: what is left of the person's limit in the crew, or that it is used up. */
 export function BudgetPill({ budget, short = false }: { budget: MakerBudget; short?: boolean }) {
   if (budget.state === "none") return null;
   if (budget.state === "spent") {
@@ -341,7 +341,7 @@ export function BudgetPill({ budget, short = false }: { budget: MakerBudget; sho
         <Wallet size={16} aria-hidden />
         <span>
           {short && <span className="sr-only">Budget: </span>}
-          {short ? "Used up" : `${budget.whose === "crew" ? "Crew budget" : "Maker budget"} used up until ${resetDay(budget.budget)}`}
+          {short ? "Used up" : `${budget.whose === "crew" ? "Crew budget" : "Your limit"} used up until ${resetDay(budget.budget)}`}
         </span>
       </p>
     );
@@ -349,7 +349,7 @@ export function BudgetPill({ budget, short = false }: { budget: MakerBudget; sho
   return (
     <p className="budget-pill">
       {/* Read out in full either way; a phone only has room for the amount. */}
-      <span className={short ? "sr-only" : "muted"}>Personal budget:</span>
+      <span className={short ? "sr-only" : "muted"}>Your limit:</span>
       <strong>
         {money(budget.leftCents)} left{short ? <span className="sr-only"> this month</span> : " this month"}
       </strong>
@@ -365,7 +365,7 @@ function BudgetSpent({ budget }: { budget: Extract<MakerBudget, { state: "spent"
     <div id="budget-spent-note" className="budget-spent" role="status">
       <Wallet size={20} aria-hidden />
       <div>
-        <h3>This month's {budget.whose === "crew" ? "crew" : "maker"} budget is used up</h3>
+        <h3>{budget.whose === "crew" ? "This month's crew budget is used up" : "You've reached this month's limit"}</h3>
         <p>
           {budget.whose === "crew" ? (
             <>
@@ -373,13 +373,16 @@ function BudgetSpent({ budget }: { budget: Extract<MakerBudget, { state: "spent"
             </>
           ) : (
             <>
-              You have spent your {money(b.makerBudgetCents)} maker budget in {b.crewName} for {month},
+              You have spent your {money(b.makerBudgetCents)} limit in {b.crewName} for {month},
             </>
           )}{" "}
-          so I can't plan new goals right now. The budget resets on <strong>{resetDay(b)}</strong>.
+          so I can't plan new goals right now. It resets on <strong>{resetDay(b)}</strong>.
         </p>
         <p className="small">
-          {b.canChange ? (
+          {budget.whose !== "crew" ? (
+            // The per-person limit isn't on any screen: only a platform engineer sets it, so no crew maintainer can raise it here.
+            <>A platform engineer sets this limit, so ask one if you need more before {resetDay(b)}. Asking doesn't charge anything.</>
+          ) : b.canChange ? (
             <>
               You are a maintainer of {b.crewName}: <Link to="/usage">raise the budget on Usage</Link>.
             </>

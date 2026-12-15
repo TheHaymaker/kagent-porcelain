@@ -23,6 +23,7 @@ import { ReviewPanelSection } from "./ReviewPanelSection";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 export function WorkItemDetailPage() {
   const { itemId = "" } = useParams();
@@ -190,11 +191,11 @@ export function WorkItemDetailPage() {
           <dl className="kv">
             <div>
               <dt>Crew</dt>
-              <dd>{crewName || "—"}</dd>
+              <dd>{crewName || NONE}</dd>
             </div>
             <div>
               <dt>Bot</dt>
-              <dd>{w.bot ? botId(w.bot) ? <Link to={`/bots/${botId(w.bot)}`}>{w.bot}</Link> : w.bot : "—"}</dd>
+              <dd>{w.bot ? botId(w.bot) ? <Link to={`/bots/${botId(w.bot)}`}>{w.bot}</Link> : w.bot : NONE}</dd>
             </div>
             {w.integrationId && (
               <div>
@@ -212,10 +213,10 @@ export function WorkItemDetailPage() {
           </dl>
           {w.sessionId ? (
             <Link to={`/c/${w.sessionId}`} className="lift">
-              <MessageSquare size={16} aria-hidden /> Open the session it started
+              <MessageSquare size={16} aria-hidden /> Open conversation
             </Link>
           ) : (
-            <p className="muted small">No session started.</p>
+            <p className="muted small">No conversation yet.</p>
           )}
         </section>
       </div>

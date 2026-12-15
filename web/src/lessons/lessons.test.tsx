@@ -19,7 +19,7 @@ function lesson(init: Omit<MessageInitShape<typeof LessonSchema>, "$typeName">) 
 }
 
 describe("who may change a lesson", () => {
-  it("mirrors the server: own person lessons, owned apps and repositories, own crews; organisation lessons are the platform team's", () => {
+  it("mirrors the server: own person lessons, owned apps and repositories, own crews; organisation lessons are a platform engineer's", () => {
     expect(whyNotEditable(lesson({ scope: LessonScope.PERSON, scopeId: "u-ava" }), AVA)).toBeUndefined();
     expect(whyNotEditable(lesson({ scope: LessonScope.PERSON, scopeId: "u-dana" }), AVA)).toMatch(/someone else's/);
     expect(whyNotEditable(lesson({ scope: LessonScope.APP, scopeId: "app_1" }), AVA)).toBeUndefined();
@@ -27,7 +27,7 @@ describe("who may change a lesson", () => {
     expect(whyNotEditable(lesson({ scope: LessonScope.REPOSITORY, scopeId: "github.com/acme/app" }), AVA)).toBeUndefined();
     expect(whyNotEditable(lesson({ scope: LessonScope.REPOSITORY, scopeId: "github.com/acme/other", correctedBy: "u-ava" }), AVA)).toBeUndefined();
     expect(whyNotEditable(lesson({ scope: LessonScope.CREW, scopeId: "crew_b" }), AVA)).toMatch(/crew's members/);
-    expect(whyNotEditable(lesson({ scope: LessonScope.ORGANISATION }), AVA)).toMatch(/platform team/);
+    expect(whyNotEditable(lesson({ scope: LessonScope.ORGANISATION }), AVA)).toMatch(/platform engineer/);
     expect(whyNotEditable(lesson({ scope: LessonScope.ORGANISATION }), { ...AVA, platform: true })).toBeUndefined();
   });
 
@@ -82,7 +82,7 @@ describe("LessonsPage", () => {
     const org = await screen.findByRole("article", { name: /Lesson: Apps that store personal data/ });
     await waitFor(() => expect(screen.queryByRole("article", { name: /Lesson: Send reminders/ })).toBeNull());
     expect(within(org).queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(within(org).getByText(/reviewed by the platform team/)).toBeInTheDocument();
+    expect(within(org).getByText(/reviewed by a platform engineer/)).toBeInTheDocument();
     expect(within(org).getByRole("link", { name: "see the Library draft" })).toHaveAttribute("href", "/library/lib_firestore_eu");
   });
 

@@ -242,7 +242,7 @@ export function GoalCardView({ goalId, title, summary }: { goalId: string; title
           </span>
         )}
         <RouterLink to={board} className="a2-link">
-          Open on the board
+          Open the board
         </RouterLink>
       </div>
       {error && (

@@ -30,6 +30,7 @@ push:
 runtimeDefaults:
   controlPlaneUrl: http://workbench-controller.workbench.svc:8083
   gatewayUrl: http://workbench-controller.workbench.svc:8083
+  # No built-in shell or file search for any agent; see values-workbench.yaml.
   builtinTools:
-    # No agent gets kagent's built-in bash; see deploy/helm/values-workbench.yaml.
     disableBash: true
+    disableFileSearch: true

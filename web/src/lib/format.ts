@@ -57,7 +57,7 @@ export function personName(person: Person | undefined): string {
 export const KIND_LABEL: Record<ActionKind, string> = {
   [ActionKind.UNSPECIFIED]: "Approval",
   [ActionKind.ORDINARY]: "Routine step",
-  [ActionKind.PRODUCTION_DEPLOY]: "Production deploy",
+  [ActionKind.PRODUCTION_DEPLOY]: "Going live",
   [ActionKind.IAM_CHANGE]: "IAM change",
   [ActionKind.DATA_DELETION]: "Data deletion",
   [ActionKind.NEW_SPEND]: "New spend",
@@ -103,7 +103,7 @@ export const APPROVAL_STATE_TONE: Record<ApprovalState, Tone> = {
 export const APP_STATUS_LABEL: Record<AppStatus, string> = {
   [AppStatus.UNSPECIFIED]: "Unknown",
   [AppStatus.BUILDING]: "Building",
-  [AppStatus.PREVIEW]: "In preview",
+  [AppStatus.PREVIEW]: "Test version",
   [AppStatus.LIVE]: "Live",
   [AppStatus.FAILED]: "Needs attention",
   [AppStatus.ARCHIVED]: "Archived",
@@ -120,8 +120,8 @@ export const APP_STATUS_TONE: Record<AppStatus, Tone> = {
 
 export const ENV_LABEL: Record<EnvironmentName, string> = {
   [EnvironmentName.UNSPECIFIED]: "Environment",
-  [EnvironmentName.PREVIEW]: "Preview",
-  [EnvironmentName.PRODUCTION]: "Production",
+  [EnvironmentName.PREVIEW]: "Test version",
+  [EnvironmentName.PRODUCTION]: "Live",
 };
 
 export type Tone = "neutral" | "accent" | "info" | "success" | "warning" | "danger";

@@ -59,15 +59,16 @@ picked options A and D on 15 Dec 2026):
   its digest when it writes the bot's prompt.
 
 **No agent has bash (Brett, 15 Dec 2026).** kagent's default (ADK) harness
-gives every agent a `bash` tool, with skills or without, and it runs with no
-approval. The gateway key itself never enters the sandbox (Substrate adds it
+gives every agent `bash`, `list_files` and `grep_file`, with skills or
+without, and `bash` runs with no approval. The gateway key itself never enters the sandbox (Substrate adds it
 on the way out), but from bash an agent could call the model gateway or any
 MCP server it is bound to directly and step around its tool list. So
 `deploy/helm/values-workbench.yaml` sets
-`config.runtimeDefaults.builtinTools.disableBash: true`, and up.sh's
-workbench phase (`bash_off_check`) fails if the controller's configuration
-does not. The file tools (`read_file`, `write_file`, `edit_file`) stay; they
-work only in the agent's own workspace. **When a skill needs to run code,
+`config.runtimeDefaults.builtinTools.disableBash` and `disableFileSearch`
+(#211), and up.sh's workbench phase (`bash_off_check`) fails if the
+controller's configuration does not turn bash off. `read_file`, `write_file`
+and `edit_file` have no switch and stay; they work only in the agent's own
+workspace. **When a skill needs to run code,
 give the agent an MCP tool for that job, bound with `requireApproval`**, so it
 pauses for a person in Workbench chat like any other approval. Never turn
 bash back on for a skill.

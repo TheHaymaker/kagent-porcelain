@@ -141,7 +141,7 @@ describe("goal dependency logic", () => {
   it("links a step to where it opens, and only to https", () => {
     const link = (id: string) => nodeLink(g.nodes.find((n) => n.id === id)!);
     expect(link("gate:approval:app:production_deploy")).toEqual({ label: "Open the approval", to: "/approvals/apr_1" });
-    expect(link("deliverable:app")).toEqual({ label: "Open its session", to: "/c/s-app" });
+    expect(link("deliverable:app")).toEqual({ label: "Open conversation", to: "/c/s-app" });
     expect(link("package:lib1")).toEqual({ label: "Open the merge request", to: "https://gitlab.example/mr/24", external: true });
     expect(link("tool:bigquery-mcp")).toBeUndefined();
     expect(nodeLink(create(GetGoalGraphResponseSchema, { nodes: [{ kind: GoalNodeKind.PACKAGE, url: "javascript:alert(1)" }] }).nodes[0]!)).toBeUndefined();
@@ -200,7 +200,7 @@ describe("GoalDependenciesPage", () => {
     expect(screen.getByText("Keep live apps on supported, patched dependencies.")).toBeInTheDocument();
     expect(screen.getByText(/Report only: it opens no branch and no merge request\./)).toBeInTheDocument();
     expect(screen.getByText(/2 apps reported/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the run" })).toHaveAttribute("href", "/c/s-weekly");
+    expect(screen.getByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/c/s-weekly");
     expect(screen.getByRole("link", { name: "Open the bot" })).toHaveAttribute("href", "/bots/bot_dm");
     // The maintainer works for the crew, not this goal, and says so.
     expect(screen.getByText(/It keeps packages up to date for the whole crew, not only this goal\./)).toBeInTheDocument();
@@ -262,7 +262,7 @@ describe("GoalDependenciesPage", () => {
   it("says so when the goal has no deliverables, and shows no maintainer when there is none", async () => {
     renderPage({ goal: { id: "g1", title: "Tidy up" } });
     expect(await screen.findByText("This goal has no deliverables yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the goal's board" })).toHaveAttribute("href", "/board?goal=g1");
+    expect(screen.getByRole("link", { name: "Open the board" })).toHaveAttribute("href", "/board?goal=g1");
     expect(screen.queryByRole("group", { name: "What blocks what" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Dependency maintainer/)).not.toBeInTheDocument();
     expect(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Board" })).toHaveAttribute("href", "/board");

@@ -23,6 +23,7 @@ import { WorkBoard } from "@/work/Board";
 import { useWorkspace } from "@/layout/Workspace";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 export function AppDetailPage() {
   const { appId = "" } = useParams();
@@ -147,7 +148,7 @@ export function AppDetailPage() {
             {linked && (
               <div>
                 <dt>Crew</dt>
-                <dd>{a.crewName || "—"}</dd>
+                <dd>{a.crewName || NONE}</dd>
               </div>
             )}
             <div>
@@ -161,7 +162,7 @@ export function AppDetailPage() {
             {!linked && !maker && (
               <div>
                 <dt>Started from</dt>
-                <dd>{a.scaffold || "—"}</dd>
+                <dd>{a.scaffold || NONE}</dd>
               </div>
             )}
             <div>
@@ -172,7 +173,7 @@ export function AppDetailPage() {
           <div className="link-row">
             {a.sessionId && conversation.data !== false && (
               <Link to={`/c/${a.sessionId}`} className="lift">
-                <MessageSquare size={16} aria-hidden /> Open the conversation
+                <MessageSquare size={16} aria-hidden /> Open conversation
               </Link>
             )}
             {safeHttpsUrl(a.repositoryUrl) && (
@@ -216,7 +217,7 @@ export function AppDetailPage() {
             <div className="section-head">
               <h2 id="work-title">Work</h2>
               <Link to={`/board?app=${a.id}`} className="small">
-                Open the full board
+                Open the board
               </Link>
             </div>
             <WorkBoard
@@ -264,7 +265,7 @@ export function AppDetailPage() {
                         </td>
                       )}
                       <td>{personName(d.deployedBy)}</td>
-                      <td>{d.approvalId ? <Link to={`/approvals/${d.approvalId}`}>View</Link> : <span className="muted">—</span>}</td>
+                      <td>{d.approvalId ? <Link to={`/approvals/${d.approvalId}`}>View</Link> : <span className="muted">{NONE}</span>}</td>
                     </tr>
                   ))}
                 </tbody>

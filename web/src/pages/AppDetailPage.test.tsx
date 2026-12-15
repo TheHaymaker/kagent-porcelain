@@ -18,7 +18,7 @@ describe("the app's build conversation", () => {
     const session = world.addSession("Build gift list");
     world.apps.set("app_gift", makeApp({ id: "app_gift", name: "gift-list", sessionId: session.id }));
     renderApp("app_gift");
-    expect(await screen.findByRole("link", { name: /Open the conversation/ })).toHaveAttribute("href", `/c/${session.id}`);
+    expect(await screen.findByRole("link", { name: /Open conversation/ })).toHaveAttribute("href", `/c/${session.id}`);
   });
 
   it("says the conversation was removed instead of linking to a dead end", async () => {
@@ -26,7 +26,7 @@ describe("the app's build conversation", () => {
     world.apps.set("app_gift", makeApp({ id: "app_gift", name: "gift-list", sessionId: "01a23871-8fb5-763a-9122-46c2b3c306d0" }));
     renderApp("app_gift");
     expect(await screen.findByText("The conversation that built this app has been removed.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Open the conversation/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open conversation/ })).toBeNull();
   });
 
   it("explains that someone else's conversation may be private to them", async () => {
@@ -34,6 +34,6 @@ describe("the app's build conversation", () => {
     world.apps.set("app_gift", makeApp({ id: "app_gift", name: "gift-list", owner: DANA, sessionId: "gone" }));
     renderApp("app_gift");
     expect(await screen.findByText(/private to Dana Lee, or has been removed/)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Open the conversation/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Open conversation/ })).toBeNull();
   });
 });

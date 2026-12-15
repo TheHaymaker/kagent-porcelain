@@ -11,7 +11,7 @@ import { renderGoogleButton } from "./googleSignIn";
  * What a failed sign-in says. A sign-in library's own message is written for
  * developers, so it is never shown as is.
  */
-const SIGN_IN_FAILED = "Sign-in didn't work. Try again, or ask your IT team if it keeps happening.";
+const SIGN_IN_FAILED = "Sign-in didn't work. Try again, or ask a platform engineer if it keeps happening.";
 
 /** Google's own "Sign in with Google" button (authProvider "google"). */
 function GoogleButton({ onError }: { onError: (m: string) => void }) {

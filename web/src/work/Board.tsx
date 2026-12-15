@@ -41,8 +41,10 @@ import { useBoard, type BoardScope, type BoardState } from "./useBoard";
 import { StaleNotice } from "./StaleNotice";
 import { useConfirm } from "@/ui/useConfirm";
 import { InfoHint } from "@/ui/Tooltip";
-import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT } from "./logic";
+import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT, phaseLabel } from "./logic";
 import { GoalPlanner } from "./GoalPlanner";
+import { TaskError } from "./TaskError";
+import { retryLine, retryPending } from "./taskError";
 import { mayAddTasks } from "./goalPlanner";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
@@ -281,7 +283,7 @@ export function TaskCard({
   return (
     <article className={`card task-card task-${TaskStatus[task.status].toLowerCase()}`} aria-labelledby={`task-${task.id}`}>
       <div className="task-head">
-        {task.phase && <span className="task-phase">{task.phase}</span>}
+        {task.phase && <span className="task-phase">{phaseLabel(task.phase)}</span>}
         {task.attempts > 0 && (
           <span className="muted small task-attempts">
             Attempt {task.attempts}
@@ -299,9 +301,14 @@ export function TaskCard({
       <p className="task-line small">
         <ShieldCheck size={14} aria-hidden />
         <span className="task-line-text">{verifiesTitle ? `${checkLabel(task.verificationKind, goal, actor.personId)} for “${verifiesTitle}”` : checkLabel(task.verificationKind, goal, actor.personId)}</span>
-        {!task.verifiesTaskId && <OutcomeBadge outcome={outcome} status={task.status} />}
+        {!task.verifiesTaskId && !retryPending(task) && <OutcomeBadge outcome={outcome} status={task.status} />}
       </p>
-      {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED) && <p className="task-error small">{task.lastError}</p>}
+      {retryPending(task) && (
+        <p className="small task-retry" role="status">
+          {retryLine(task)}
+        </p>
+      )}
+      {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED || retryPending(task)) && <TaskError error={task.lastError} />}
       {(checks.length > 0 || report || task.instructions) && (
         <details className="task-more">
           <summary className="small">Details{checks.length > 0 ? ` · ${checks.length === 1 ? "1 check" : `${checks.length} checks`}` : ""}</summary>
@@ -325,7 +332,7 @@ export function TaskCard({
       <div className="task-foot">
         {task.sessionId && (
           <Link to={`/c/${task.sessionId}`} className="lift small">
-            <MessageSquare size={14} aria-hidden /> Open session
+            <MessageSquare size={14} aria-hidden /> Open conversation
           </Link>
         )}
         <TaskActionBar task={task} goal={goal} actor={actor} onTask={onTask} />
@@ -406,7 +413,7 @@ function TaskActionBar({
           busy={busy === "cancel"}
           aria-label={`Cancel “${task.title}”`}
           onClick={async () => {
-            const yes = await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its session stops." : ""}`, {
+            const yes = await confirm(`Cancel “${task.title}”?${task.status === TaskStatus.RUNNING ? " Its conversation stops." : ""}`, {
               confirmLabel: "Cancel task",
               cancelLabel: "Keep task",
               tone: "danger",
@@ -449,20 +456,21 @@ function TaskRow({ task, goal, actor, botId, onTask }: { task: WorkTask; goal: G
   const outcome = task.verification?.outcome ?? VerificationOutcome.UNSPECIFIED;
   return (
     <li className={`task-row task-${TaskStatus[task.status].toLowerCase()}`}>
-      <Badge tone={TASK_STATUS_TONE[task.status]}>{TASK_STATUS_LABEL[task.status]}</Badge>
+      {retryPending(task) ? <Badge tone="warning">Will try again</Badge> : <Badge tone={TASK_STATUS_TONE[task.status]}>{TASK_STATUS_LABEL[task.status]}</Badge>}
       <div className="task-row-main">
         <span className="task-title">{task.title}</span>
         <span className="task-line small muted">
           <Assignee task={task} botId={botId} />
           <span aria-hidden>·</span>
           <span>{checkLabel(task.verificationKind, goal, actor.personId)}</span>
-          {!task.verifiesTaskId && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
+          {!task.verifiesTaskId && !retryPending(task) && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
         </span>
-        {task.status === TaskStatus.FAILED && task.lastError && <span className="task-error small">{task.lastError}</span>}
+        {retryPending(task) && <span className="small task-retry">{retryLine(task)}</span>}
+        {(task.status === TaskStatus.FAILED || retryPending(task)) && task.lastError && <TaskError error={task.lastError} />}
       </div>
       <div className="task-row-side">
         {task.sessionId && (
-          <Link to={`/c/${task.sessionId}`} className="small" aria-label={`Open the session for “${task.title}”`}>
+          <Link to={`/c/${task.sessionId}`} className="small" aria-label={`Open conversation for “${task.title}”`}>
             Session
           </Link>
         )}
@@ -503,7 +511,7 @@ export function CheckView({ check }: { check: Check }) {
               {s.result === "pass" ? <CheckCircle2 size={13} aria-hidden className="tone-success" /> : <XCircle size={13} aria-hidden className="tone-danger" />}
               <span>
                 {s.step}
-                {s.observed && <span className="muted"> — {s.observed}</span>}
+                {s.observed && <span className="muted">: {s.observed}</span>}
               </span>
             </li>
           ))}

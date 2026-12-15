@@ -30,6 +30,7 @@ import { CrewFlow } from "./CrewFlow";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 export function CrewDetailPage() {
   const { crewId = "" } = useParams();
@@ -190,11 +191,11 @@ export function CrewDetailPage() {
             </div>
             <div>
               <dt>Service account</dt>
-              <dd className="wrap">{crew.gcpServiceAccount ? <code>{crew.gcpServiceAccount}</code> : "—"}</dd>
+              <dd className="wrap">{crew.gcpServiceAccount ? <code>{crew.gcpServiceAccount}</code> : NONE}</dd>
             </div>
             <div>
               <dt>Model key kept in</dt>
-              <dd>{crew.litellmKeyRef ? <code>{crew.litellmKeyRef}</code> : "—"}</dd>
+              <dd>{crew.litellmKeyRef ? <code>{crew.litellmKeyRef}</code> : NONE}</dd>
             </div>
             <div>
               <dt>Created</dt>
@@ -467,9 +468,9 @@ function GrantsDialog({ crewId, grants, open, onClose, onSaved }: { crewId: stri
         </>
       }
     >
-      <p className="muted small">Granting tools widens what the crew's bots can do. Calls still go through the approval policy and the crew's ceiling.</p>
+      <p className="muted small">Granting tools widens what the crew's bots can do. Calls still go through the approval policy and the crew's approval rules.</p>
       {error && <ErrorBanner message={error} />}
-      <Field label="One per line: server/tool" hint="server/* grants every tool the server exposes.">
+      <Field label="Tools" hint="One per line: connector/tool. Use connector/* for all its tools.">
         {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={6} className="mono" value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
     </Dialog>

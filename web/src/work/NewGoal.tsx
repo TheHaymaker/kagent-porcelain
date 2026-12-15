@@ -4,6 +4,7 @@
  * server applies the permissions; the form only offers what it would allow.
  */
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { api } from "@/api/clients";
 import { friendlyError, isBuilderNotSetUp } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -119,7 +120,7 @@ export function NewGoalDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={from ? "Plan as a goal" : "New goal"}
+      title={from ? "Plan as a goal" : "Add a goal"}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -133,6 +134,14 @@ export function NewGoalDialog({
     >
       <form id="new-goal-form" className="stack" onSubmit={(e) => void submit(e)} noValidate>
         {error && <ErrorBanner message={error} />}
+        {!from && (
+          <p className="small muted">
+            Rather talk it through?{" "}
+            <Link to="/" onClick={onClose}>
+              Start in chat
+            </Link>
+          </p>
+        )}
         <Field label="Title">{(id) => <TextInput id={id} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required data-autofocus />}</Field>
         <Field label="What should be done" hint="What you want, who it is for and how you will know it is done.">
           {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={4} value={description} onChange={(e) => setDescription(e.target.value)} />}

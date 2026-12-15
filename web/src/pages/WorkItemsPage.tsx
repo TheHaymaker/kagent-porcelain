@@ -568,7 +568,7 @@ function InboxRow({
               {w.sessionId && (
                 <>
                   {" · "}
-                  <Link to={`/c/${w.sessionId}`}>Session</Link>
+                  <Link to={`/c/${w.sessionId}`}>Open conversation</Link>
                 </>
               )}
             </span>

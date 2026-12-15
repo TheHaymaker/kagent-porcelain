@@ -8,8 +8,8 @@ import { Field, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
 
 /** What a copy takes and leaves (P1.27), as DuplicateCrew does it. */
-export const COPIES = "Bots (with their autonomy, caps and on/off state), tool grants, the autonomy ceiling, the budget, and each integration's default bot, label filter and handoff comments.";
-export const LEAVES = "Secrets, tokens, the model gateway key, integrations' credentials and webhooks, and all history: work items, conversations, runs and the audit trail.";
+export const COPIES = "Bots (with their autonomy, caps and on/off state), tool grants, the most a bot may do, the budget, and each integration's default bot, label filter and handoff comments.";
+export const LEAVES = "Secrets, tokens, the model gateway key, integrations' access tokens and webhooks, and all history: work items, conversations, runs and Activity.";
 
 /**
  * Duplicate a crew (P1.27): the copy is a new crew, set up like any other,

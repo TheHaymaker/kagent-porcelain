@@ -53,7 +53,7 @@ describe("BoardCard", () => {
     expect(asked).toBe("g_1");
     expect(screen.queryByText("agent title")).toBeNull();
     const lanes = screen.getByRole("list", { name: "Lanes" });
-    expect([...lanes.children].map((l) => l.getAttribute("aria-label"))).toEqual(["To do: 1", "Doing: 0", "Being checked: 1", "Done: 1"]);
+    expect([...lanes.children].map((l) => l.getAttribute("aria-label"))).toEqual(["Waiting or ready: 1", "Running: 0", "Being checked: 1", "Done: 1"]);
     expect(screen.getByText("1 of 2 checks passed")).toBeInTheDocument();
     expect(screen.getByText("1 of 3 steps done")).toBeInTheDocument();
     // A check task is not a step, and other goals' tasks are not shown.
@@ -61,11 +61,11 @@ describe("BoardCard", () => {
     expect(screen.queryByText("Someone else's goal")).toBeNull();
   });
 
-  it("adds a Needs attention lane with the error when a step fails", async () => {
+  it("adds a Failed or cancelled lane with the error when a step fails", async () => {
     const failed = task({ id: "f", title: "Deploy the preview", position: 5, status: TaskStatus.FAILED, lastError: "The build failed twice." });
     useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: boardOf([...plan(), failed]) }; } }));
     card();
-    expect(await screen.findByRole("listitem", { name: "Needs attention: 1" })).toBeInTheDocument();
+    expect(await screen.findByRole("listitem", { name: "Failed or cancelled: 1" })).toBeInTheDocument();
     expect(screen.getByText("This part stopped before it finished.")).toBeInTheDocument();
     // The raw error is for engineers (the default mode here).
     expect(screen.getByText("The build failed twice.")).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("BoardCard", () => {
 });
 
 describe("lane logic", () => {
-  it("keeps plan order in each lane and shows Needs attention only when used", () => {
+  it("keeps plan order in each lane and shows Failed or cancelled only when used", () => {
     const lanes = goalLanes(plan(), "g_1");
     expect(lanes.map((l) => l.key)).toEqual(["todo", "doing", "checking", "done"]);
     const failed = task({ id: "f", position: 9, status: TaskStatus.CANCELLED });

@@ -160,7 +160,7 @@ describe("schedules", () => {
 
     // Its last run links to what it sent; its next run is shown.
     fireEvent.click(within(row).getByRole("button", { name: "Details" }));
-    expect(await within(row).findByRole("link", { name: "Open what it sent" })).toHaveAttribute("href", "/c/ctx-report-1");
+    expect(await within(row).findByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/c/ctx-report-1");
     expect(within(row).getByText(/finished/)).toBeInTheDocument();
     expect(within(row).getByText("finance.invoices")).toBeInTheDocument();
     expect(within(row).getByText("Next run").nextElementSibling).not.toHaveTextContent("Paused");
@@ -284,7 +284,7 @@ describe("work item actions (ADR 0020 section 2)", () => {
     renderAs("requester", "/work-items/wi_fin_240", "/work-items/:itemId", <WorkItemDetailPage />);
     const why = (await screen.findByRole("heading", { name: "Why it is waiting" })).closest("section")!;
     expect(why).toHaveTextContent("No rule matched, and default bot ticket-triager of integration FIN board is not active (it is paused).");
-    expect(await within(why).findByRole("link", { name: "Activate ticket-triager" })).toHaveAttribute("href", "/bots/bot_triage");
+    expect(await within(why).findByRole("link", { name: "Turn on ticket-triager" })).toHaveAttribute("href", "/bots/bot_triage");
     // Only active bots of the item's crew are offered.
     const bot = await screen.findByLabelText("Bot");
     const offered = within(bot).getAllByRole("option").map((o) => o.textContent);
@@ -294,7 +294,7 @@ describe("work item actions (ADR 0020 section 2)", () => {
     // The item page uses the list's words for where it stands.
     expect(screen.getByText("With Dependency maintainer")).toBeInTheDocument();
     expect(screen.getByText("started by Ava Chen")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open the session it started" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open conversation" })).toBeInTheDocument();
   });
 
   it("ignores an item with a reason, never at the source, and undoes it", async () => {

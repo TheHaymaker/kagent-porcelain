@@ -83,12 +83,35 @@ describe("WorkBoard", () => {
     const card = within(failedCol).getByRole("article", { name: "Try it in preview" });
     expect(within(card).getByText("Attempt 2 of 2")).toBeInTheDocument();
     expect(within(card).getByText("Failed")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Open session" })).toHaveAttribute("href", "/c/sess-9");
+    expect(within(card).getByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/c/sess-9");
     expect(await within(card).findByRole("link", { name: "ci-watcher" })).toHaveAttribute("href", "/bots/bot_ci");
-    fireEvent.click(within(card).getByText(/Details/));
+    fireEvent.click(within(card).getByText(/^Details/));
     expect(within(card).getByRole("link", { name: /Totals row/ })).toHaveAttribute("href", "https://preview.example.com/totals");
     expect(within(card).getByText("Bad link").closest("a")).toBeNull();
     expect(within(card).getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("shows a task waiting on its automatic retry as such, with the error in plain words", async () => {
+    const retrying = create(WorkTaskSchema, {
+      ...failed,
+      id: "t-retry",
+      title: "Create the project",
+      status: TaskStatus.READY,
+      attempts: 1,
+      maxAttempts: 3,
+      lastError: "gitlab_create_project: GitLab upstream returned HTTP 409: User is not allowed to import projects",
+    });
+    useServices((r) => {
+      r.service(WorkService, { async *watchBoard() { yield { board: board(retrying) }; } });
+      r.service(BotService, { listBots: async () => ({ bots: [] }) });
+    });
+    renderBoard([Role.REQUESTER]);
+    const card = await screen.findByRole("article", { name: "Create the project" });
+    expect(within(card).getByText("Attempt 1 of 3 failed. It will try again.")).toBeInTheDocument();
+    expect(within(card).getByText(/couldn't create the GitLab project/)).toBeInTheDocument();
+    // The failed attempt's sign-off belongs to that attempt, not to the one coming.
+    expect(within(card).queryByText("Failed")).not.toBeInTheDocument();
+    expect(within(card).getByText(/HTTP 409/).closest("details")).not.toBeNull();
   });
 
   it("starts a ready task and moves it to Running without waiting for the next push", async () => {

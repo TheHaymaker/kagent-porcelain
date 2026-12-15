@@ -101,7 +101,7 @@ export function DefaultBotField({
               return (
                 <option key={b.id} value={b.name} disabled={off && b.name !== kept}>
                   {b.spec?.displayName || b.name}
-                  {off ? ` (${statusWord(b)}: activate it first)` : " (active)"}
+                  {off ? ` (${statusWord(b)}: turn it on first)` : " (active)"}
                 </option>
               );
             })}
@@ -118,7 +118,7 @@ export function DefaultBotField({
         <div className="link-row">
           {inactive.map((b) => (
             <Button key={b.id} size="sm" busy={activating === b.id} onClick={() => void activate(b)}>
-              Activate {b.name}
+              Turn on {b.name}
             </Button>
           ))}
         </div>
@@ -344,7 +344,7 @@ function AddIntegrationFlow({ onClose, platform, onAdded, initialCrewId }: { onC
           </Field>
           {crews.error && <ErrorBanner message={crews.error} onRetry={crews.reload} />}
           {crews.data && crews.data.length === 0 && !platform ? (
-            <p className="banner banner-info">You don't maintain a crew. A crew's maintainers or a platform engineer add its integrations.</p>
+            <p className="banner banner-info">You don't maintain a crew. A crew maintainer or a platform engineer adds a crew's integrations.</p>
           ) : (
             <Field label="Crew" hint={platform ? undefined : "The crews you maintain."}>
               {(id, hintId) => (

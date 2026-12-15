@@ -159,7 +159,9 @@ function Shell({ children }: { children: ReactNode }) {
     const main = mainRef.current;
     if (!main) return;
     const name = () => {
-      const heading = main.querySelector("h1")?.textContent?.trim();
+      // A page whose heading is a greeting names its tab with data-tab-title instead.
+      const h1 = main.querySelector("h1");
+      const heading = (h1?.getAttribute("data-tab-title") ?? h1?.textContent)?.trim();
       document.title = heading ? `${heading} · Workbench` : "Workbench";
     };
     name();

@@ -5,7 +5,7 @@ import { isStartingError } from "./starting";
 export const NETWORK_ERROR = "We couldn't reach Workbench. Check your connection and try again.";
 /** For a failure on Workbench's side, or one we can't name. */
 export const SERVER_ERROR = "Something went wrong on our side. Try again in a moment.";
-const NOT_ON = "This isn't turned on in this Workbench yet. The platform team can enable it.";
+const NOT_ON = "This isn't turned on in this Workbench yet. A platform engineer can turn it on.";
 /** The server's planner and builder agents (work.phaseAgents) aren't named in its configuration. */
 export const BUILDER_NOT_SET_UP = "Planning with the builder isn't set up in this Workbench yet. A platform engineer can set it up.";
 
@@ -44,7 +44,7 @@ export function friendlyError(error: unknown): string {
       case Code.FailedPrecondition:
         return plain(error.rawMessage) || "That can't be done right now.";
       case Code.ResourceExhausted:
-        return plain(error.rawMessage) || "You've reached a spending limit, so this is paused. Your crew's maintainers or the platform team can raise it.";
+        return plain(error.rawMessage) || "You've reached a spending limit, so this is paused. A crew maintainer can raise it.";
       case Code.Unimplemented:
         return NOT_ON;
       case Code.Unavailable:
