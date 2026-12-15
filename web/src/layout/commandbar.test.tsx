@@ -114,10 +114,29 @@ describe("search and Cmd+K", () => {
     await user.click(within(screen.getByRole("complementary")).getByRole("button", { name: "Search" }));
     await user.keyboard("watch");
     expect(await screen.findByText("Nothing matches “watch”.")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: /Search pages/ })).toHaveAttribute("placeholder", "Search pages and goals");
+    expect(screen.getByRole("combobox", { name: /Search pages/ })).toHaveAttribute("placeholder", "Search conversations, things you made, goals");
     await user.clear(screen.getByRole("combobox", { name: /Search pages/ }));
     await user.keyboard("bo");
-    await waitFor(() => expect(options()).toEqual(["Board"]));
+    // The Board page and things the person made; no Bots page, which Maker mode leaves out.
+    await waitFor(() => expect(options()).toContain("inventory-dashboard"));
+    expect(options()[0]).toBe("Board");
+    expect(options()).not.toContain("Bots");
     expect(screen.getByText(/in Maker mode/)).toBeInTheDocument();
+  });
+
+  it("finds the person's own conversations and the things they made", async () => {
+    useMockWorld();
+    workIn("crew_payments", "maker");
+    const user = userEvent.setup();
+    renderShell();
+    await screen.findByRole("link", { name: "Board" });
+    await user.keyboard("{Control>}k{/Control}");
+    await screen.findByRole("combobox", { name: /Search pages/ });
+    await user.keyboard("lunch");
+    await waitFor(() => expect(options()).toEqual(expect.arrayContaining(["Team lunch poll", "lunch-poll"])));
+    const conversation = options().indexOf("Team lunch poll");
+    for (let i = 0; i < conversation; i++) await user.keyboard("{ArrowDown}");
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("where")).toHaveTextContent(/^\/c\//);
   });
 });
