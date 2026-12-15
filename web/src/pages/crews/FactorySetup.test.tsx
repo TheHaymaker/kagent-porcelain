@@ -65,7 +65,7 @@ describe("Set up a software factory (P5.7)", () => {
     expect(within(bots[1]!).getByText(/^Takes work from: what .* or a person hands it/)).toBeInTheDocument();
     expect(within(bots[1]!).getByText(/^(suggest|draft|ready)$/)).toBeInTheDocument();
 
-    expect(within(step("3. Check readiness")).getByText("Write-back token")).toBeInTheDocument();
+    expect(within(step("3. Check readiness")).getByText("Access token")).toBeInTheDocument();
     expect(within(step("3. Check readiness")).getByLabelText("Label filter")).toBeInTheDocument();
     expect(within(step("4. Start")).getByText(/5 at a time; the rest wait for a free slot/)).toBeInTheDocument();
     // Nothing starts before the earlier steps are done.

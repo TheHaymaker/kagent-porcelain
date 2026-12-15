@@ -108,7 +108,7 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
   return (
     <>
       <h3>How far bots may go on their own</h3>
-      <p className="muted">The highest autonomy any of the crew's bots may be set to.{readOnly && " Only the crew's maintainers change it."}</p>
+      <p className="muted">The highest autonomy any of the crew's bots may be set to.{readOnly && " Only a crew maintainer changes it."}</p>
       <RadioTiles
         label="Autonomy ceiling"
         value={s.maxAutonomy}
@@ -161,7 +161,7 @@ function CrewSettingsBody({ settings: initial, reload }: { settings: CrewSetting
           <h3 id="crew-models-title">Models bots may use</h3>
           <p className="muted">
             The organisation's model list. Untick a model to keep this crew's bots off it; the model gateway then refuses it for the crew's key too.
-            {readOnly && " Only the crew's maintainers change it."}
+            {readOnly && " Only a crew maintainer changes it."}
           </p>
           <ul className="list compact" aria-labelledby="crew-models-title">
             {s.models.map((m) => (

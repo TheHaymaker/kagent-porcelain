@@ -196,14 +196,14 @@ function BudgetCards({ budget: b, onChange }: { budget: CrewBudget; onChange: ()
         )}
       </div>
       <div className="card stat">
-        <p className="stat-label">Personal maker budget</p>
+        <p className="stat-label">Your limit in this crew</p>
         <p className="stat-value">
           {money(b.mySpentCentsMtd)} {b.makerBudgetCents > 0n && <span className="muted stat-of">/ {money(b.makerBudgetCents)}</span>}
         </p>
         {b.makerBudgetCents > 0n ? (
-          <Meter value={Number(b.mySpentCentsMtd)} max={Number(b.makerBudgetCents)} label="Personal maker budget used" />
+          <Meter value={Number(b.mySpentCentsMtd)} max={Number(b.makerBudgetCents)} label="Your limit used" />
         ) : (
-          <p className="muted small">The crew has set no maker budget.</p>
+          <p className="muted small">The crew sets no limit for each person.</p>
         )}
       </div>
       <div className="card stat">
@@ -213,7 +213,7 @@ function BudgetCards({ budget: b, onChange }: { budget: CrewBudget; onChange: ()
           {b.usedUp
             ? `Crew budget reached · waiting for ${resetsOn(b)} or a raise`
             : paused === 0
-              ? `All ${b.bots.length} bots within budget`
+              ? `All ${b.bots.length} bots within their caps`
               : `${paused} at their own cap`}
         </p>
       </div>
@@ -318,7 +318,7 @@ export function CrewBudgetDialog({
       }}
     >
       <p className="muted small">A crew maintainer or a platform engineer can change it. Bots stop when the crew reaches it.</p>
-      <Field label="New monthly cap (USD)" hint={`Now ${money(b.monthlyCents)}, ${money(b.spentCentsMtd)} spent. ${mode === "raise" ? "Must be higher." : "Raise or lower it."}`}>
+      <Field label="New monthly budget (USD)" hint={`Now ${money(b.monthlyCents)}, ${money(b.spentCentsMtd)} spent. ${mode === "raise" ? "Must be higher." : "Raise or lower it."}`}>
         {(id, hintId) => <TextInput id={id} aria-describedby={hintId} inputMode="decimal" value={text} data-autofocus onChange={(e) => setText(e.target.value)} />}
       </Field>
       {pauses && (

@@ -322,7 +322,7 @@ export function WorkflowRunsPage() {
         tone="danger"
         reason="optional"
         reasonLabel="Why (optional)"
-        reasonHint="Shown on the step and kept in the audit trail."
+        reasonHint="Shown on the step and saved to Activity."
         onCancel={() => setStopping(undefined)}
         onConfirm={async (reason) => {
           if (!run || !stopping) return;

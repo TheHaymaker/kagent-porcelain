@@ -471,7 +471,7 @@ function AutonomyCard({
       });
       if (res.bot) onSaved(res.bot);
       setPicked(undefined);
-      toast(`Now ${LEVEL_TITLE[change.level]}. The change is in the audit trail.`, "success");
+      toast(`Now ${LEVEL_TITLE[change.level]}. You can see the change in Activity.`, "success");
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -775,7 +775,7 @@ function EditBotDialog({ open, onClose, bot, onSaved }: { open: boolean; onClose
         updateMask: { paths },
       });
       if (res.bot) onSaved(res.bot);
-      toast("Saved. The change is in the audit trail.", "success");
+      toast("Saved. You can see the change in Activity.", "success");
       onClose();
     } catch (err) {
       setError(friendlyError(err));

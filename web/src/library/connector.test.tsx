@@ -24,7 +24,7 @@ describe("the Library's sections and scope chips", () => {
     expect(screen.getByRole("link", { name: "jira-mcp" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "invoice-triage" })).toBeNull();
     // A connector's badge says who may use it.
-    expect(screen.getByText("Data Platform's bots and people")).toBeInTheDocument();
+    expect(screen.getAllByText("Data Platform")[0]).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Everyone" }));
     expect(screen.getByRole("button", { name: "Everyone" })).toHaveAttribute("aria-pressed", "true");
@@ -35,7 +35,7 @@ describe("the Library's sections and scope chips", () => {
     expect(await screen.findByRole("link", { name: "crm-lookup" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("link", { name: "jira-mcp" })).toBeNull());
 
-    await user.click(screen.getByRole("button", { name: "Mine" }));
+    await user.click(screen.getByRole("button", { name: "Just me" }));
     expect(await screen.findByText("Nothing here yet")).toBeInTheDocument();
   });
 });
@@ -104,14 +104,14 @@ describe("a connector's listing", () => {
     openEntry("lib_crm_lookup");
     const who = await screen.findByRole("group", { name: "Who may use crm-lookup" });
     const save = screen.getByRole("button", { name: "Save who may use it" });
-    expect(within(who).getByRole("radio", { name: /Data Platform's bots and people/ })).toBeChecked();
-    expect(within(who).getByRole("radio", { name: /Everyone, after platform review/ })).toBeInTheDocument();
+    expect(within(who).getByRole("radio", { name: /^Data Platform/ })).toBeChecked();
+    expect(within(who).getByRole("radio", { name: /^Everyone/ })).toBeInTheDocument();
     expect(save).toBeDisabled();
 
-    await user.click(within(who).getByRole("radio", { name: /Only my chats/ }));
+    await user.click(within(who).getByRole("radio", { name: /^Just me/ }));
     await user.click(save);
-    expect(await screen.findByText(/crm-lookup is now for: Only my chats/)).toBeInTheDocument();
-    await waitFor(() => expect(within(screen.getByRole("group", { name: "Who may use crm-lookup" })).getByRole("radio", { name: /Only my chats/ })).toBeChecked());
+    expect(await screen.findByText(/crm-lookup is now for: Just me/)).toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByRole("group", { name: "Who may use crm-lookup" })).getByRole("radio", { name: /^Just me/ })).toBeChecked());
     // A personal connector has no crew store: each crew stores its own when it installs.
     const secret = screen.getByRole("article", { name: "Secret crm-lookup-upstream" });
     expect(within(secret).queryByRole("link")).toBeNull();
@@ -122,7 +122,7 @@ describe("a connector's listing", () => {
     openEntry("lib_jira_mcp");
     const who = await screen.findByRole("group", { name: "Who may use jira-mcp" });
     expect(within(who).getAllByRole("radio")).toHaveLength(1);
-    expect(within(who).getByRole("radio", { name: /Everyone, after platform review/ })).toBeDisabled();
+    expect(within(who).getByRole("radio", { name: /^Everyone/ })).toBeDisabled();
     expect(screen.getByText(/a review is for one audience/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save who may use it" })).toBeNull();
     expect(screen.getByText(/None of the \d+ tools have been tested yet/)).toBeInTheDocument();

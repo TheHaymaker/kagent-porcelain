@@ -113,7 +113,7 @@ describe("Settings, a crew the person only belongs to", () => {
     expect(await screen.findByRole("heading", { name: "Crew: Data Platform" })).toBeInTheDocument();
     expect(await screen.findByLabelText("On one work item")).toBeDisabled();
     expect(screen.getByRole("radiogroup", { name: "Autonomy ceiling" })).toHaveAttribute("aria-readonly", "true");
-    expect(screen.getAllByText(/Only the crew's maintainers change it/)).toHaveLength(2);
+    expect(screen.getAllByText(/Only a crew maintainer changes it/)).toHaveLength(2);
     expect(within(screen.getByRole("list", { name: "Models bots may use" })).getByRole("checkbox", { name: /gpt-oss-120b/ })).toBeDisabled();
     expect(screen.getByText("Not metered")).toBeInTheDocument();
   });

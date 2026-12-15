@@ -58,7 +58,7 @@ afterEach(() => {
 });
 
 describe("New goal", () => {
-  it("greets the person, names the Concierge and shows the maker budget left, with no New goal button", async () => {
+  it("greets the person, names the Concierge and shows what is left of their limit, with no New goal button", async () => {
     makerBudget(useMockWorld(), 2000n, 160n);
     home();
     expect(screen.getByRole("heading", { level: 1, name: greeting() })).toBeInTheDocument();
@@ -69,17 +69,17 @@ describe("New goal", () => {
     expect(screen.getByRole("heading", { level: 2, name: "What do you want to get done?" })).toBeInTheDocument();
     expect(screen.getByText("Say it in your own words. I'll turn it into a goal you can check before anything starts.")).toBeInTheDocument();
     expect(await screen.findByText(/\$18\.40 left/)).toBeInTheDocument();
-    expect(screen.getByText("Personal budget:")).toBeInTheDocument();
+    expect(screen.getByText("Your limit:")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /New goal/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /New goal/ })).toBeNull();
     expect(screen.getByText(/Nothing starts until you say so\./)).toBeInTheDocument();
   });
 
-  it("shows no budget pill when the crew sets no maker budget", async () => {
+  it("shows no budget pill when the crew sets no limit for each person", async () => {
     useMockWorld();
     home();
     await screen.findByText("Recent conversations");
-    await waitFor(() => expect(screen.queryByText("Personal budget:")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Your limit:")).toBeNull());
     expect(screen.getByRole("textbox", { name: "Tell the Concierge what you want to get done" })).toBeEnabled();
   });
 
@@ -121,21 +121,21 @@ describe("New goal", () => {
   });
 });
 
-describe("New goal with the maker budget used up", () => {
+describe("New goal with the person's limit used up", () => {
   it("turns the prompt off and tells a maker who to ask", async () => {
     const world = useMockWorld();
     makerBudget(world, 2000n, 2000n);
     crewState(world).members.get(CREW)!.find((m) => m.subject === world.me.id)!.role = CrewRole.MEMBER;
     home();
-    const note = await spentNote("This month's maker budget is used up");
+    const note = await spentNote("You've reached this month's limit");
     expect(note).toHaveAttribute("role", "status");
-    expect(note).toHaveTextContent("You have spent your $20.00 maker budget in Finance Systems");
+    expect(note).toHaveTextContent("You have spent your $20.00 limit in Finance Systems");
     expect(note).toHaveTextContent(/Who to ask for more: a maintainer of Finance Systems \(.+\)\. A maintainer decides/);
     expect(within(note).getByRole("link", { name: "Finance Systems" })).toHaveAttribute("href", `/crews/${CREW}`);
-    expect(screen.getByText(/Maker budget used up until/)).toBeInTheDocument();
-    const box = screen.getByRole("textbox", { name: /paused until the budget resets/ });
+    expect(screen.getByText(/Your limit used up until/)).toBeInTheDocument();
+    const box = screen.getByRole("textbox", { name: /paused until your limit resets/ });
     expect(box).toBeDisabled();
-    expect(box).toHaveAccessibleDescription(/maker budget is used up/);
+    expect(box).toHaveAccessibleDescription(/reached this month's limit/);
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     expect(screen.queryByRole("group", { name: "Start from a kind of thing" })).toBeNull();
   });
@@ -143,7 +143,7 @@ describe("New goal with the maker budget used up", () => {
   it("sends a maintainer to Usage to raise it", async () => {
     makerBudget(useMockWorld(), 2000n, 2500n);
     home();
-    const note = await spentNote("This month's maker budget is used up");
+    const note = await spentNote("You've reached this month's limit");
     expect(within(note).getByRole("link", { name: "raise the budget on Usage" })).toHaveAttribute("href", "/usage");
   });
 
@@ -155,7 +155,7 @@ describe("New goal with the maker budget used up", () => {
     const note = await spentNote("This month's crew budget is used up");
     expect(note).toHaveTextContent(/Finance Systems has spent its \$[\d,.]+ budget/);
     expect(screen.getByText(/Crew budget used up until/)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /paused until the budget resets/ })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: /paused until the crew budget resets/ })).toBeDisabled();
   });
 });
 

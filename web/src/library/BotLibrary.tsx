@@ -210,8 +210,8 @@ function PublishDialog({ bot, onClose, onDone }: { bot: Bot; onClose: () => void
         value={scope}
         onChange={setScope}
         tiles={[
-          { id: "org", title: "Every crew", description: "Organisation scope: the platform team reviews it." },
-          { id: "crew", title: "This crew", description: "Crew scope: for this crew's own bots only." },
+          { id: "org", title: "Everyone", description: "Any crew can use it. A platform engineer reviews it first." },
+          { id: "crew", title: "This crew", description: "Only this crew uses it." },
         ]}
       />
       <Field label="Description">{(id) => <TextArea id={id} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>

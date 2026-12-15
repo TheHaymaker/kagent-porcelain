@@ -19,7 +19,6 @@ import {
   INSTALLS_AS,
   KIND_LABEL,
   KIND_SECTION,
-  LIB_SCOPE_LABEL,
   listedVersion,
   mayAddVersion,
   versionActions,
@@ -91,9 +90,7 @@ export function LibraryEntryPage() {
             <div className="lesson-badges">
               <Badge>{KIND_LABEL[e.kind]}</Badge>
               <Badge>
-                {e.kind === LibraryEntryKind.MCP_SERVER
-                  ? whoMayUse(e.scope, crewName(e.scopeId)).label
-                  : `${LIB_SCOPE_LABEL[e.scope]}${e.scope === LibraryScope.CREW ? ` · ${crewName(e.scopeId)}` : ""}`}
+                {whoMayUse(e.scope, crewName(e.scopeId)).label}
               </Badge>
             </div>
           </div>

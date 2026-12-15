@@ -510,7 +510,7 @@ function AddLessonDialog({ ctx, open, onClose, onAdded }: { ctx: Ctx; open: bool
       <Field label="The rule, in a sentence" hint="Say what to do, e.g. “Show money with the currency symbol and two decimals.”">
         {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={3} value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
-      <Field label="Applies to" hint={reviewed ? (scope === LessonScope.ORGANISATION ? "The platform team reviews organisation-wide lessons." : "A crew member reviews it first.") : "Applies straight away."}>
+      <Field label="Applies to" hint={reviewed ? (scope === LessonScope.ORGANISATION ? "A platform engineer reviews organisation-wide lessons." : "A crew member reviews it first.") : "Applies straight away."}>
         {(id, hintId) => (
           <Select id={id} aria-describedby={hintId} value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="person:">Just me</option>

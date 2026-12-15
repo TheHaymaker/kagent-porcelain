@@ -29,7 +29,7 @@ export function CrewSessions({ crew, maintainer }: { crew: Crew; maintainer: boo
       <h2 id="sessions-title">Shared conversations</h2>
       <p className="muted small">
         Conversations members shared with the crew. Anyone in the crew can open one and steer it; the builder still acts as the person who started it,
-        and the activity log records who steered.
+        and Activity shows who steered.
       </p>
       {sessions.error && <ErrorBanner message={sessions.error} onRetry={sessions.reload} />}
       {sessions.loading && !sessions.data && <Skeleton lines={3} />}

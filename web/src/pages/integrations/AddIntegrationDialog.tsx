@@ -344,7 +344,7 @@ function AddIntegrationFlow({ onClose, platform, onAdded, initialCrewId }: { onC
           </Field>
           {crews.error && <ErrorBanner message={crews.error} onRetry={crews.reload} />}
           {crews.data && crews.data.length === 0 && !platform ? (
-            <p className="banner banner-info">You don't maintain a crew. A crew's maintainers or a platform engineer add its integrations.</p>
+            <p className="banner banner-info">You don't maintain a crew. A crew maintainer or a platform engineer adds a crew's integrations.</p>
           ) : (
             <Field label="Crew" hint={platform ? undefined : "The crews you maintain."}>
               {(id, hintId) => (

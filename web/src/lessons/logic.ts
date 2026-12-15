@@ -65,7 +65,7 @@ export function whyNotEditable(lesson: Lesson, v: LessonViewer): string | undefi
     case LessonScope.CREW:
       return v.crewIds.includes(lesson.scopeId) ? undefined : "Only the crew's members change its lessons.";
     case LessonScope.ORGANISATION:
-      return "Organisation-wide lessons are reviewed by the platform team.";
+      return "Organisation-wide lessons are reviewed by a platform engineer.";
     default:
       return "This lesson can't be changed here.";
   }

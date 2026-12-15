@@ -64,9 +64,9 @@ export const VERSION_HOLDS: Record<LibraryEntryKind, string> = {
 
 export const LIB_SCOPE_LABEL: Record<LibraryScope, string> = {
   [LibraryScope.UNSPECIFIED]: "Any scope",
-  [LibraryScope.PERSONAL]: "Personal",
-  [LibraryScope.CREW]: "Crew",
-  [LibraryScope.ORGANISATION]: "Organisation",
+  [LibraryScope.PERSONAL]: "Just me",
+  [LibraryScope.CREW]: "A crew",
+  [LibraryScope.ORGANISATION]: "Everyone",
 };
 
 export const VERSION_STATUS_LABEL: Record<LibraryVersionStatus, string> = {
@@ -284,18 +284,18 @@ export function connectorManifest(base: JsonObject, form: ConnectorForm): JsonOb
   return { ...base, description: form.description.trim(), url: form.url.trim(), tools };
 }
 
-/** Who may use a connector in each scope, in the words the listing uses. */
+/** Who may use a Library entry in each scope: "Just me", the crew's name, or "Everyone" (T3-13). */
 export function whoMayUse(scope: LibraryScope, crewName?: string): { label: string; detail: string } {
   switch (scope) {
     case LibraryScope.PERSONAL:
-      return { label: "Only my chats", detail: "Just the person who made it, in their own conversations." };
+      return { label: "Just me", detail: "Only you, in your own conversations." };
     case LibraryScope.CREW:
       return {
-        label: crewName ? `${crewName}'s bots and people` : "A crew's bots and people",
+        label: crewName || "A crew",
         detail: "Everyone in the crew and the bots the crew runs. The crew stores the secret once.",
       };
     case LibraryScope.ORGANISATION:
-      return { label: "Everyone, after platform review", detail: "Any crew can install it once the platform team has reviewed it. Each crew stores its own secret." };
+      return { label: "Everyone", detail: "Any crew can install it once a platform engineer has reviewed it. Each crew stores its own secret." };
     default:
       return { label: "Not chosen", detail: "" };
   }
