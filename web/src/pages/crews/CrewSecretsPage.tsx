@@ -64,7 +64,9 @@ export function CrewSecretsPage() {
         <div>
           <h1>Secrets</h1>
           <p className="page-desc">
-            Passwords and keys {crewName}&rsquo;s connectors use to reach other systems. Workbench keeps them encrypted and never shows them again.
+            Passwords and keys {crewName}&rsquo;s connectors use to reach other systems. Workbench keeps them
+            encrypted and never shows them again. Integration access tokens are kept on each integration&rsquo;s
+            page, not here.
           </p>
         </div>
         <div className="page-actions">

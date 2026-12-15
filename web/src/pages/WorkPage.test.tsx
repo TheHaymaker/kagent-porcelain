@@ -7,7 +7,7 @@ import { AppSchema, AppService, AppStatus } from "@/gen/workbench/v1/apps_pb";
 import { BotService } from "@/gen/workbench/v1/bots_pb";
 import { CrewSchema, CrewService } from "@/gen/workbench/v1/crews_pb";
 import { GetMeResponseSchema, Role } from "@/gen/workbench/v1/identity_pb";
-import { BoardSchema, GoalSchema, WorkService } from "@/gen/workbench/v1/work_pb";
+import { BoardSchema, GoalSchema, GoalStatus, WorkService } from "@/gen/workbench/v1/work_pb";
 import { ME, OTHER } from "@/test/fixtures";
 import { renderWithRouter, useServices } from "@/test/render";
 import { WorkPage } from "./WorkPage";
@@ -40,9 +40,10 @@ describe("WorkPage", () => {
         <WorkPage />
       </StaticAuthProvider>,
     );
-    // It opens the crew's board; switching to apps offers the catalogue.
+    // It opens the newest goal's own board; switching to apps offers the catalogue.
     const kind = await screen.findByLabelText("Board for");
-    expect(await screen.findByRole("option", { name: "Payments" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /^Fix CI/ })).toBeInTheDocument();
+    expect(kind).toHaveValue("goal");
     fireEvent.change(kind, { target: { value: "app" } });
     const picker = await screen.findByLabelText("App");
     const names = within(picker)
@@ -50,5 +51,33 @@ describe("WorkPage", () => {
       .map((o) => o.textContent);
     // Their own first, archived apps left out.
     expect(names).toEqual(["christmas-gift-list", "reading-list", "payments-ui"]);
+  });
+
+  it("opens on the most recent open goal, even one for the person alone, rather than an empty board", async () => {
+    useServices((r) => {
+      r.service(AppService, { listApps: async () => ({ apps: [app("a1", "reading-list", ME)] }) });
+      r.service(CrewService, { listCrews: async () => ({ crews: [] }) });
+      r.service(WorkService, {
+        listGoals: async () => ({
+          goals: [
+            create(GoalSchema, { id: "g-done", title: "Old report", appId: "a1", status: GoalStatus.DONE }),
+            create(GoalSchema, { id: "g-mine", title: "Plan the holiday rota", status: GoalStatus.OPEN }),
+          ],
+        }),
+        async *watchBoard(req) {
+          yield { board: create(BoardSchema, { goals: req.goalId === "g-mine" ? [create(GoalSchema, { id: "g-mine", title: "Plan the holiday rota", status: GoalStatus.OPEN })] : [] }) };
+        },
+      });
+      r.service(BotService, { listBots: async () => ({ bots: [] }) });
+    });
+    const me = create(GetMeResponseSchema, { person: ME, roles: [Role.REQUESTER] });
+    renderWithRouter(
+      <StaticAuthProvider me={me}>
+        <WorkPage />
+      </StaticAuthProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "This goal's board" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Goal")).toHaveValue("g-mine");
+    expect(screen.queryByText("No work here yet")).toBeNull();
   });
 });

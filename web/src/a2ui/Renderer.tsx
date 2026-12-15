@@ -13,6 +13,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
 import { EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { useWorkspace } from "@/layout/Workspace";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, money, personName, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -258,11 +259,13 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
 
+/** A part the renderer won't draw. Maker mode says so plainly; Engineer mode keeps the reason, such as the component's name. */
 export function Fallback({ reason }: { reason: string }) {
+  const maker = useWorkspace().mode === "maker";
   return (
     <div className="a2-fallback" role="note">
       <AlertCircle size={16} aria-hidden />
-      <span>{reason}</span>
+      <span>{maker ? "Part of this reply can't be shown here." : reason}</span>
     </div>
   );
 }
@@ -445,6 +448,12 @@ function ProgressView({ component }: { component: A2uiComponent }) {
   );
 }
 
+/** A deploy's state on its card, in each mode's words. */
+const DEPLOY_STATUS: Record<"maker" | "engineer", Record<"deploying" | "ready" | "failed", string>> = {
+  maker: { deploying: "Putting it online…", ready: "Ready to try", failed: "Couldn't put it online" },
+  engineer: { deploying: "Deploying…", ready: "Ready to try", failed: "Deploy failed" },
+};
+
 function DeployPreviewView({ component }: { component: A2uiComponent }) {
   const { surface } = useSurface();
   const appName = resolveString(component.appName, surface.dataModel) || "Your app";
@@ -453,6 +462,9 @@ function DeployPreviewView({ component }: { component: A2uiComponent }) {
   const url = safeHttpsUrl(component.url);
   const logs = safeHttpsUrl(component.logsUrl);
   const revision = typeof component.revision === "string" ? component.revision : undefined;
+  // Maker mode reads the deploy in plain words, with no version or logs.
+  const maker = useWorkspace().mode === "maker";
+  const statusLabel = DEPLOY_STATUS[maker ? "maker" : "engineer"][status];
   return (
     <div className={`a2-deploy deploy-${status}`}>
       <div className="a2-deploy-icon" aria-hidden>
@@ -462,11 +474,9 @@ function DeployPreviewView({ component }: { component: A2uiComponent }) {
         <div className="a2-deploy-head">
           <strong>{appName}</strong>
           <Badge tone={environment === "production" ? "warning" : "info"}>{environment === "production" ? "Production" : "Preview"}</Badge>
-          <Badge tone={status === "ready" ? "success" : status === "failed" ? "danger" : "neutral"}>
-            {status === "ready" ? "Ready to try" : status === "failed" ? "Deploy failed" : "Deploying…"}
-          </Badge>
+          <Badge tone={status === "ready" ? "success" : status === "failed" ? "danger" : "neutral"}>{statusLabel}</Badge>
         </div>
-        {revision && <p className="muted small">Version {revision}</p>}
+        {revision && !maker && <p className="muted small">Version {revision}</p>}
         <div className="a2-deploy-actions">
           {url && status === "ready" && (
             <a className="btn btn-primary btn-sm" href={url} target="_blank" rel="noopener noreferrer">
@@ -475,7 +485,7 @@ function DeployPreviewView({ component }: { component: A2uiComponent }) {
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           )}
-          {logs && (
+          {logs && !maker && (
             <a className="btn btn-ghost btn-sm" href={logs} target="_blank" rel="noopener noreferrer">
               <span>View logs</span>
               <span className="sr-only"> (opens in a new tab)</span>

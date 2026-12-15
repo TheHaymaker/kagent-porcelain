@@ -10,12 +10,14 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { friendlyError } from "@/api/errors";
 import { ApprovalPanel } from "@/approvals/ApprovalPanel";
-import { approvalTitle, canDecide } from "@/approvals/logic";
+import { approvalTitle, canDecide, kindLabel, requestedBy } from "@/approvals/logic";
 import { ActionKind, InboxView, RememberScope, type Approval } from "@/gen/workbench/v1/approvals_pb";
 import { TopbarSlot, usePhone } from "@/layout/TopbarSlot";
-import { APPROVAL_STATE_LABEL, APPROVAL_STATE_TONE, KIND_LABEL, KIND_TONE, personName } from "@/lib/format";
+import { useWorkspace } from "@/layout/Workspace";
+import { APPROVAL_STATE_LABEL, APPROVAL_STATE_TONE, KIND_TONE, personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
+import { Field, TextArea } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { Tabs } from "@/ui/Tabs";
@@ -27,10 +29,9 @@ const VIEW: Record<TabKey, InboxView> = {
   mine: InboxView.MY_REQUESTS,
   decided: InboxView.DECIDED_BY_ME,
 };
-/** The phone's words once nothing is left to decide. */
-const CAUGHT_UP = { title: "All caught up", body: "No launches, data sharing requests or other steps are waiting on you." };
+/** One empty state for To decide, on a phone and at desktop width. */
 const EMPTY: Record<TabKey, { title: string; body: string }> = {
-  decide: { title: "Nothing waiting for you", body: "When someone needs your approval, it shows up here and in your notifications." },
+  decide: { title: "Nothing waiting for you", body: "When a step needs your OK, it shows up here." },
   mine: { title: "No requests yet", body: "Steps your conversations needed approval for will appear here." },
   decided: { title: "You haven't decided anything yet", body: "Approvals you approve or refuse are kept here." },
 };
@@ -62,7 +63,7 @@ export function ApprovalsPage() {
   const phone = usePhone();
   const waiting = counts.decide ?? 0;
   const caughtUp = phone && tab === "decide";
-  const empty = caughtUp ? CAUGHT_UP : EMPTY[tab];
+  const empty = EMPTY[tab];
 
   return (
     <div className={`page approvals-page ${selected ? "has-detail" : ""}`}>
@@ -71,7 +72,7 @@ export function ApprovalsPage() {
           <span className="waiting-badge">{waiting} waiting</span>
         </TopbarSlot>
       )}
-      <PageHeader title="Approvals" description="Steps that need a person's go-ahead before an agent carries on." />
+      <PageHeader title="Approvals" description="Steps that wait for a person's OK. If you refuse, the builder stops that step and tells the person who asked." />
       <Tabs
         label="Approval lists"
         idPrefix="inbox"
@@ -147,11 +148,12 @@ export function ApprovalsPage() {
 }
 
 function InboxRow({ approval, selected, tab }: { approval: Approval; selected: boolean; tab: TabKey }) {
+  const maker = useWorkspace().mode === "maker";
   return (
     <Link to={`/approvals/${approval.id}?tab=${tab}`} className={`list-row inbox-row ${selected ? "is-selected" : ""}`} aria-current={selected ? "true" : undefined}>
       <span className="list-main">
         <span className="inbox-badges">
-          <Badge tone={KIND_TONE[approval.kind]}>{KIND_LABEL[approval.kind]}</Badge>
+          <Badge tone={KIND_TONE[approval.kind]}>{kindLabel(approval.kind, maker)}</Badge>
           <Badge tone={APPROVAL_STATE_TONE[approval.state]}>{APPROVAL_STATE_LABEL[approval.state]}</Badge>
         </span>
         <span className="list-title">{approvalTitle(approval)}</span>
@@ -164,30 +166,30 @@ function InboxRow({ approval, selected, tab }: { approval: Approval; selected: b
   );
 }
 
-/** What the two answers are called for each kind of approval. Either way one approves and the other refuses. */
-function answers(kind: ActionKind): { yes: string; no: string } {
-  if (kind === ActionKind.DATA_SHARING) return { yes: "Approve sharing", no: "Keep private" };
-  if (kind === ActionKind.PRODUCTION_DEPLOY) return { yes: "Approve", no: "Request changes" };
-  return { yes: "Approve", no: "Refuse" };
+/** What approving is called for each kind of approval. Saying no is always Refuse, as on a desktop. */
+function approveLabel(kind: ActionKind): string {
+  return kind === ActionKind.DATA_SHARING ? "Approve sharing" : "Approve";
 }
 
 /**
  * One approval on a phone: what it is, who asked, and the two answers.
- * The title opens the full detail, where a reason can be given and the
- * exact steps read. Buttons show only when the server says this person
- * may decide.
+ * Refuse first asks what should change, which the person who asked sees.
+ * The title opens the full detail, where the exact steps can be read.
+ * Buttons show only when the server says this person may decide.
  */
 function ApprovalCard({ approval, tab, onDecided }: { approval: Approval; tab: TabKey; onDecided: () => void }) {
   const [busy, setBusy] = useState<"yes" | "no">();
   const [error, setError] = useState<string>();
-  const words = answers(approval.kind);
+  const [refusing, setRefusing] = useState(false);
+  const [reason, setReason] = useState("");
   const titleId = `approval-card-${approval.id}`;
+  const maker = useWorkspace().mode === "maker";
 
   const decide = async (approved: boolean) => {
     setBusy(approved ? "yes" : "no");
     setError(undefined);
     try {
-      await api.approvals.decide({ approvalId: approval.id, approved, reason: "", remember: RememberScope.ONCE });
+      await api.approvals.decide({ approvalId: approval.id, approved, reason: approved ? "" : reason.trim(), remember: RememberScope.ONCE });
       onDecided();
     } catch (err) {
       setError(friendlyError(err));
@@ -198,7 +200,7 @@ function ApprovalCard({ approval, tab, onDecided }: { approval: Approval; tab: T
   return (
     <article className="approval-card" aria-labelledby={titleId}>
       <p className="approval-card-meta">
-        <span>{KIND_LABEL[approval.kind]}</span>
+        <span>{kindLabel(approval.kind, maker)}</span>
         {tab !== "decide" && <Badge tone={APPROVAL_STATE_TONE[approval.state]}>{APPROVAL_STATE_LABEL[approval.state]}</Badge>}
         <span className="muted approval-card-when"><RelativeTime at={approval.createdAt} /></span>
       </p>
@@ -206,19 +208,31 @@ function ApprovalCard({ approval, tab, onDecided }: { approval: Approval; tab: T
         <h2 id={titleId}>
           <Link to={`/approvals/${approval.id}?tab=${tab}`}>{approvalTitle(approval)}</Link>
         </h2>
-        <p className="muted small">
-          Requested by {personName(approval.requester)}
-          {approval.agent ? ` through ${approval.agent.split("/").pop()}` : ""}
-        </p>
+        <p className="muted small">{requestedBy(approval)}</p>
       </div>
       {error && <ErrorBanner message={error} />}
-      {canDecide(approval) && (
+      {canDecide(approval) && refusing && (
+        <>
+          <Field label="What should change?" hint="The person who asked will see this.">
+            {(id, hintId) => <TextArea id={id} aria-describedby={hintId} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />}
+          </Field>
+          <div className="approval-card-actions">
+            <Button variant="secondary" disabled={!!busy} onClick={() => setRefusing(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" busy={busy === "no"} disabled={!!busy} onClick={() => void decide(false)}>
+              Refuse
+            </Button>
+          </div>
+        </>
+      )}
+      {canDecide(approval) && !refusing && (
         <div className="approval-card-actions">
-          <Button variant="secondary" busy={busy === "no"} disabled={!!busy} onClick={() => void decide(false)}>
-            {words.no}
+          <Button variant="secondary" disabled={!!busy} onClick={() => setRefusing(true)}>
+            Refuse
           </Button>
           <Button variant="primary" busy={busy === "yes"} disabled={!!busy} onClick={() => void decide(true)}>
-            {words.yes}
+            {approveLabel(approval.kind)}
           </Button>
         </div>
       )}

@@ -93,7 +93,7 @@ function Snippet({ text, label }: { text: string; label: string }) {
 }
 
 /**
- * "CLI and /mcp" (P5.14): how a person reaches Workbench from their own
+ * "Editor and terminal" (P5.14, T5-26): how a person reaches Workbench from their own
  * coding agent or the terminal, the tools /mcp offers them, and the personal
  * tokens and CI keys that let a client in without a browser sign-in.
  */
@@ -117,7 +117,7 @@ export function AccessPage() {
   return (
     <div className="page access">
       <PageHeader
-        title="CLI and /mcp"
+        title="Use Workbench from your editor"
         description="Use Workbench from your own coding agent or the terminal. Whatever you connect can do what you can do here, and no more."
       />
 
@@ -149,7 +149,7 @@ export function AccessPage() {
       </section>
 
       <section className="section card" aria-labelledby="access-tools">
-        <h2 id="access-tools">Tools</h2>
+        <h2 id="access-tools">What your editor can do here</h2>
         <p className="muted">What your client can call here as you. A read-only token gets the tools marked Read only.</p>
         {info.error && !info.data ? (
           <ErrorState title="The tools didn't load" message={info.error} onRetry={info.reload} />

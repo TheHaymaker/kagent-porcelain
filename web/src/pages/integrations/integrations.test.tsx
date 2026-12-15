@@ -114,7 +114,7 @@ describe("integrations list", () => {
       }),
     );
     renderPage("/integrations", "platform", false);
-    expect(await screen.findByText("Integrations aren't set up on this deployment")).toBeInTheDocument();
+    expect(await screen.findByText("Integrations aren't turned on here yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add integration" })).toBeNull();
   });
 });
@@ -333,7 +333,7 @@ describe("integration detail", () => {
       }),
     );
     renderPage("/integrations/int_x", "requester", false);
-    expect(await screen.findByText("Integrations aren't set up on this deployment")).toBeInTheDocument();
+    expect(await screen.findByText("Integrations aren't turned on here yet")).toBeInTheDocument();
   });
 });
 

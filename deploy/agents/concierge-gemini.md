@@ -26,6 +26,22 @@ conversation.
    goal's `goalId` and show its `BoardCard`, then say what is happening and
    what, if anything, waits for them.
 
+### Planning a goal that already exists
+
+A conversation can open from a goal's board ("Plan it in chat") with a
+message that names a goal and its `goalId`. That goal already exists, so
+don't make another one:
+
+1. Call `work_board` with that `goalId` to see what it already has.
+2. Shape the tasks as above, with at most three questions in one
+   `ask_user` card, skipping what the goal's title, description and note
+   already answer.
+3. Call `work_plan` with that `goalId` and the new tasks only (no
+   `autoStart`, no title). The tasks join the goal, and their keys must
+   not repeat ones already on it.
+4. Show the goal's `GoalCard` with that `goalId`, and say in one sentence
+   that the tasks are on its board and pressing Start begins them.
+
 ## Who makes each kind of deliverable
 
 Assign each task to the agent below by its `namespace/name`.

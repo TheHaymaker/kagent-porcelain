@@ -131,3 +131,15 @@ describe("botsAbove", () => {
     expect(botsLabel(1)).toBe("1 bot");
   });
 });
+
+describe("Settings, you", () => {
+  it("says which mode the person is in and what each mode is for", async () => {
+    useMockWorld();
+    renderSettings();
+    expect(
+      await screen.findByText(
+        /^You're in (Maker|Engineer) mode\. Maker: make apps, reports and connectors\. Engineer: also run the bots, crews and integrations behind them\. Switch at the top of the menu\.$/,
+      ),
+    ).toBeInTheDocument();
+  });
+});

@@ -10,10 +10,10 @@ import { DELIVERABLE_LABEL } from "./deliverables";
 
 /** The four columns, left to right, with what an empty one says. */
 export const TIERS = [
-  { title: "1 · Sources & packages", empty: "No data source or package is recorded for this goal." },
-  { title: "2 · Shared connector", empty: "No connector is recorded for this goal." },
-  { title: "3 · Deliverables", empty: "No deliverables." },
-  { title: "4 · Launch gates", empty: "Nobody has to sign off or approve anything yet." },
+  { title: "Data and packages", empty: "No data source or package is recorded for this goal." },
+  { title: "Connectors", empty: "No connector is recorded for this goal." },
+  { title: "What you get", empty: "Nothing to hand over yet." },
+  { title: "Sign-offs", empty: "Nobody has to sign off or approve anything yet." },
 ] as const;
 
 const KIND_LABEL: Record<GoalNodeKind, string> = {
@@ -22,7 +22,7 @@ const KIND_LABEL: Record<GoalNodeKind, string> = {
   [GoalNodeKind.PACKAGE]: "Package",
   [GoalNodeKind.CONNECTOR]: "Connector",
   [GoalNodeKind.DELIVERABLE]: "Deliverable",
-  [GoalNodeKind.GATE]: "Human gate",
+  [GoalNodeKind.GATE]: "Sign-off",
 };
 
 /** What kind of step a node is, in words: a deliverable says which kind. */

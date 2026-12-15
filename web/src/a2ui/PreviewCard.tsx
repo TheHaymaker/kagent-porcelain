@@ -14,6 +14,7 @@ import { ExternalLink } from "lucide-react";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { EnvironmentName } from "@/gen/workbench/v1/apps_pb";
+import { useWorkspace } from "@/layout/Workspace";
 import { APP_STATUS_LABEL, APP_STATUS_TONE, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { usePreviewLink } from "@/preview/usePreviewLink";
@@ -33,6 +34,9 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
   const frameUrl = proxied ? link.url : url;
   const name = app?.name || title || appId;
   const where = environment === "production" ? "Production" : "Preview";
+  // Maker mode leaves the version hash off the card.
+  const maker = useWorkspace().mode === "maker";
+  const revision = maker ? "" : env?.revision;
 
   if (!app) {
     if (rpc.error) return <ErrorBanner message={`Couldn't load the ${where.toLowerCase()} of ${title || "this app"}. ${rpc.error}`} onRetry={rpc.reload} />;
@@ -75,10 +79,10 @@ export function PreviewCardView({ appId, environment, title }: { appId: string; 
           <Badge tone={environment === "production" ? "warning" : "info"}>{where}</Badge>
           <Badge tone={APP_STATUS_TONE[app.status]}>{APP_STATUS_LABEL[app.status]}</Badge>
         </div>
-        {env && (env.revision || env.updatedAt) && (
+        {env && (revision || env.updatedAt) && (
           <p className="muted small">
-            {env.revision && <>Version {env.revision}</>}
-            {env.revision && env.updatedAt && " · "}
+            {revision && <>Version {revision}</>}
+            {revision && env.updatedAt && " · "}
             {env.updatedAt && <>updated {relativeTime(env.updatedAt)}</>}
           </p>
         )}

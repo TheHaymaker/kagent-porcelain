@@ -136,6 +136,33 @@ function agentName(agent: string): string {
 }
 
 /**
+ * What each built-in template does, for people (T5-13). A template's goal is
+ * written to the bot, so screens show this first and the goal under
+ * "Instructions". Keyed by template name, which is also its Agent's name.
+ */
+export const TEMPLATE_SUMMARY: Record<string, string> = {
+  analyst: "Answers questions about company data with read-only queries, as tables and charts.",
+  "approval-reviewer": "Takes a first look at the crew's approval requests and passes the risky ones to a person.",
+  "ci-watcher": "Explains a failed pipeline to the people who own the change, and suggests a fix.",
+  concierge: "Turns what you want done into a goal you can start, and tells you how it's going.",
+  "connector-builder": "Builds a read-only connector from a request and opens it as a draft merge request for review.",
+  "dependency-maintainer": "Reports outdated and unsafe packages each week and suggests upgrades.",
+  designer: "Suggests layouts for design items and reviews the screens in draft merge requests.",
+  "docs-writer": "Points out where the crew's documentation no longer matches the code.",
+  implementer: "Turns issues into draft merge requests for people to review, or into goals for bigger work.",
+  "mr-reviewer": "Gives each merge request a first review against the crew's lessons. It never approves or merges.",
+  "oncall-investigator": "Looks into alerts without changing anything, and leaves notes for the next shift.",
+  "review-panel": "Reviews one merge request when asked, on its own, and backs each finding with evidence.",
+  "review-panel-oss": "Reviews one merge request when asked, on its own, and backs each finding with evidence.",
+  triage: "Sorts each new item and hands it to the crew bot that fits, or leaves it for a person.",
+};
+
+/** The people's summary of a template, or of the template a bot runs, when there is one. */
+export function templateSummary(agentOrName: string): string | undefined {
+  return TEMPLATE_SUMMARY[agentName(agentOrName)];
+}
+
+/**
  * The template a bot was made from, when it can be told: the bot runs the
  * template's Agent (the bot pack deploys `<crew namespace>/<template>`). The
  * bot's record does not keep its template.

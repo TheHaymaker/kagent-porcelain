@@ -170,6 +170,11 @@ jobs:
           WORKBENCH_CLI_CLIENT_SECRET: ${{ secrets.WORKBENCH_CLI_CLIENT_SECRET }}
           # Optional. Pin the model gateway's image by digest once tried.
           LITELLM_IMAGE: ${{ vars.LITELLM_IMAGE }}
+          # Connector image repositories (P4.5, P4.6). With both set, the
+          # workbench phase creates them, lets the nodes pull from them and
+          # turns on connector test copies; a variable overrides the name.
+          CONNECTOR_REPOSITORY: ${{ vars.CONNECTOR_REPOSITORY || 'connectors' }}
+          CONNECTOR_MR_REPOSITORY: ${{ vars.CONNECTOR_MR_REPOSITORY || 'connectors-mr' }}
         run: |
           if [ -n "$INPUT_TAG" ]; then export TAG="$INPUT_TAG"; fi
           deploy/gcp/up.sh ${{ inputs.phase }}

@@ -291,7 +291,8 @@ describe("work item actions (ADR 0020 section 2)", () => {
     expect(offered).toEqual(["Dependency maintainer", "Triage", "Implementer", "Docs writer"]);
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Why it is waiting" })).toBeNull());
-    expect(screen.getByText("Started")).toBeInTheDocument();
+    // The item page uses the list's words for where it stands.
+    expect(screen.getByText("With Dependency maintainer")).toBeInTheDocument();
     expect(screen.getByText("started by Ava Chen")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the session it started" })).toBeInTheDocument();
   });

@@ -479,7 +479,7 @@ export function activeTurn(
   return undefined;
 }
 
-/** The last entry index of each completed turn, for "Try again from here". */
+/** The last entry index of each completed turn, for "Start over from here". */
 export function completedTurnEnds(
   state: ConversationState,
 ): Map<number, string> {
