@@ -83,6 +83,7 @@ var seedAutonomy = map[string]string{
 	"review-panel":          store.AutonomySuggest,
 	"review-panel-oss":      store.AutonomySuggest,
 	"designer":              store.AutonomySuggest,
+	"connector-builder":     store.AutonomyDraft,
 }
 
 // The seeds are valid bot records, and each bot's kagent template binds
@@ -368,5 +369,49 @@ func TestDesignerSeedOnlyComments(t *testing.T) {
 		if server != "gitlab-mcp" && server != "workbench-api" {
 			t.Errorf("the Designer binds %s", tool)
 		}
+	}
+}
+
+// The Connector builder (P4.9) creates a connector's project from the
+// python-mcp-server template and works on its own branch at draft: it holds
+// no tool that registers, deploys or grants a connector, and creating a
+// project needs draft, so a suggest-level bot cannot be given it.
+func TestConnectorBuilderSeedDraftsAndNeverDeploys(t *testing.T) {
+	d, ok := Template("connector-builder")
+	if !ok {
+		t.Fatal("no template")
+	}
+	if d.Spec.Autonomy != store.AutonomyDraft || d.Spec.Handoff {
+		t.Fatalf("autonomy %q, handoff %v", d.Spec.Autonomy, d.Spec.Handoff)
+	}
+	var tools []string
+	for _, g := range d.Spec.ToolGrants {
+		for _, tool := range g.Tools {
+			tools = append(tools, g.Server+"/"+tool)
+			if strings.Contains(tool, "register") || strings.Contains(tool, "cloudrun") || strings.Contains(tool, "secret") ||
+				strings.Contains(tool, "library") || tool == "build_start_image" {
+				t.Errorf("the Connector builder holds %s/%s", g.Server, tool)
+			}
+		}
+	}
+	for _, want := range []string{"gitlab-mcp/gitlab_create_project", "gitlab-mcp/gitlab_create_draft_merge_request", "build-mcp/build_run_checks"} {
+		if !slices.Contains(tools, want) {
+			t.Errorf("no %s in %v", want, tools)
+		}
+	}
+	prompt, err := os.ReadFile(filepath.Join(pack, "prompts", "connector-builder.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"python-mcp-server", "bot/connector-builder/<issue number>-<short-name>", "credential: {}", "https://api.census.gov"} {
+		if !strings.Contains(string(prompt), want) {
+			t.Errorf("the Connector builder's prompt does not say %q", want)
+		}
+	}
+	b := d.Record()
+	b.AgentRef = "crew-pilot/connector-builder"
+	b.Autonomy = store.AutonomySuggest
+	if err := validate(b); err == nil || !strings.Contains(err.Error(), "gitlab_create_project changes code") {
+		t.Errorf("gitlab_create_project at suggest: %v", err)
 	}
 }
