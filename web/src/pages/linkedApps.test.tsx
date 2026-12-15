@@ -85,8 +85,8 @@ describe("linking a project as an app (P5.1)", () => {
     expect(screen.getByText(/Workbench doesn't deploy it/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "20 items in the Inbox" })).toHaveAttribute("href", "/made/app_sample?tab=inbox");
     expect(screen.getByText("Contact")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Request production" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Deployment history" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask to go live" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "History" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Where it runs" })).toBeNull();
   });
 

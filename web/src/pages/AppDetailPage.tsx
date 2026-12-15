@@ -20,6 +20,7 @@ import { DetailPending, EmptyState, ErrorBanner } from "@/ui/States";
 import { TabPanel, Tabs } from "@/ui/Tabs";
 import { useToast } from "@/ui/Toast";
 import { WorkBoard } from "@/work/Board";
+import { useWorkspace } from "@/layout/Workspace";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { RelativeTime } from "@/ui/RelativeTime";
 
@@ -29,6 +30,8 @@ export function AppDetailPage() {
   const app = useRpc(async (signal) => (await api.apps.getApp({ id: appId }, { signal })).app, [appId], { pollMs: 15000 });
   const deployments = useRpc(async (signal) => (await api.apps.listDeployments({ appId }, { signal })).deployments, [appId]);
   const myId = useMyId();
+  // Maker mode leaves out version hashes and template ids (T4-2).
+  const maker = useWorkspace().mode === "maker";
   const sessionId = app.data?.sessionId ?? "";
   const conversation = { data: useConversationOpens(sessionId) };
   const [askOpen, setAskOpen] = useState(false);
@@ -53,7 +56,7 @@ export function AppDetailPage() {
       await api.apps.requestPromotion({ appId: a.id, note: note.trim() });
       setAskOpen(false);
       setNote("");
-      toast("Production request sent to the approvers.", "success");
+      toast("Sent. We'll tell you when it's approved.", "success");
       app.reload();
     } catch (err) {
       setError(friendlyError(err));
@@ -83,7 +86,7 @@ export function AppDetailPage() {
           )}
           {canRequest && (
             <Button variant="primary" icon={<Rocket size={16} />} onClick={() => setAskOpen(true)}>
-              Request production
+              Ask to go live
             </Button>
           )}
         </div>
@@ -91,7 +94,7 @@ export function AppDetailPage() {
 
       {a.pendingApprovalId && (
         <section aria-labelledby="pending-title" className="section">
-          <h2 id="pending-title">Production request</h2>
+          <h2 id="pending-title">Request to go live</h2>
           <ApprovalPanel approvalId={a.pendingApprovalId} variant="detail" onSettled={() => app.reload()} />
         </section>
       )}
@@ -113,7 +116,7 @@ export function AppDetailPage() {
         ) : (
           <section aria-labelledby="envs-title" className="section">
             <h2 id="envs-title">Where it runs</h2>
-            {a.environments.length === 0 && <EmptyState title="Not deployed yet">The builder deploys a preview once the app is ready.</EmptyState>}
+            {a.environments.length === 0 && <EmptyState title="No test version yet">The builder puts one up once the app works.</EmptyState>}
             <AppThumbnail app={a} live size="lg" />
             <ul className="env-list">
               {a.environments.map((env) => {
@@ -130,7 +133,7 @@ export function AppDetailPage() {
                         <span className="sr-only"> (opens in a new tab)</span>
                       </a>
                     )}
-                    <p className="muted small">Version {env.revision}</p>
+                    {!maker && <p className="muted small">Version {env.revision}</p>}
                   </li>
                 );
               })}
@@ -154,7 +157,7 @@ export function AppDetailPage() {
               <dt>Cost this month</dt>
               <dd>{money(a.costCentsMtd)}</dd>
             </div>
-            {!linked && (
+            {!linked && !maker && (
               <div>
                 <dt>Started from</dt>
                 <dd>{a.scaffold || "—"}</dd>
@@ -232,9 +235,9 @@ export function AppDetailPage() {
 
       {!linked && (
         <section aria-labelledby="deploys-title" className="section">
-          <h2 id="deploys-title">Deployment history</h2>
+          <h2 id="deploys-title">History</h2>
           {deployments.error && <ErrorBanner message={deployments.error} onRetry={deployments.reload} />}
-          {deployments.data && deployments.data.length === 0 && <p className="muted">No deployments yet.</p>}
+          {deployments.data && deployments.data.length === 0 && <p className="muted">No test version yet.</p>}
           {deployments.data && deployments.data.length > 0 && (
             <div className="table-wrap">
               <table className="table">
@@ -242,7 +245,7 @@ export function AppDetailPage() {
                   <tr>
                     <th scope="col">When</th>
                     <th scope="col">Where</th>
-                    <th scope="col">Version</th>
+                    {!maker && <th scope="col">Version</th>}
                     <th scope="col">By</th>
                     <th scope="col">Approval</th>
                   </tr>
@@ -252,11 +255,13 @@ export function AppDetailPage() {
                     <tr key={d.id}>
                       <td>{fullTime(d.createdAt)}</td>
                       <td>
-                        <Badge tone={d.environment === EnvironmentName.PRODUCTION ? "success" : "info"}>{ENV_LABEL[d.environment]}</Badge>
+                        <Badge tone={d.environment === EnvironmentName.PRODUCTION ? "success" : "info"}>{HISTORY_LABEL[d.environment]}</Badge>
                       </td>
-                      <td>
-                        <code>{d.revision}</code>
-                      </td>
+                      {!maker && (
+                        <td>
+                          <code>{d.revision}</code>
+                        </td>
+                      )}
                       <td>{personName(d.deployedBy)}</td>
                       <td>{d.approvalId ? <Link to={`/approvals/${d.approvalId}`}>View</Link> : <span className="muted">—</span>}</td>
                     </tr>
@@ -271,7 +276,7 @@ export function AppDetailPage() {
       <Dialog
         open={askOpen}
         onClose={() => setAskOpen(false)}
-        title="Request production"
+        title="Ask to go live"
         footer={
           <>
             <Button variant="ghost" onClick={() => setAskOpen(false)}>
@@ -283,10 +288,7 @@ export function AppDetailPage() {
           </>
         }
       >
-        <p>
-          This asks an approver to put <strong>{preview?.revision}</strong> — what preview runs now — into production. You'll be notified when they
-          decide.
-        </p>
+        <p>This asks an approver to make the version you're testing now available to its users. You'll get a message when they decide.</p>
         {error && <ErrorBanner message={error} />}
         <Field label="Note for the approver (optional)">
           {(id) => <TextArea id={id} rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Finance team has tested it this week." />}
@@ -295,6 +297,13 @@ export function AppDetailPage() {
     </div>
   );
 }
+
+/** History names a deployment by where it went: the test version or the live app. */
+const HISTORY_LABEL: Record<EnvironmentName, string> = {
+  [EnvironmentName.UNSPECIFIED]: "Test version",
+  [EnvironmentName.PREVIEW]: "Test version",
+  [EnvironmentName.PRODUCTION]: "Live",
+};
 
 /** The board is a tab's panel on a linked project's page, and a plain section on a built app's. */
 function Panel({ tabs, children }: { tabs: boolean; children: ReactNode }) {
