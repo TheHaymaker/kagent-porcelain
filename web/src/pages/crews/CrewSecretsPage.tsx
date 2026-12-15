@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, KeyRound, Lock, Plus } from "lucide-react";
+import { useParams, useSearchParams } from "react-router";
+import { KeyRound, Lock, Plus } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -11,6 +11,7 @@ import { Button } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { EmptyState, ErrorState, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 
 const NAME = /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -53,11 +54,7 @@ export function CrewSecretsPage() {
   };
 
   const crewName = crew.data?.name ?? "this crew";
-  const back = (
-    <Link to={`/crews/${crewId}`} className="back-link">
-      <ArrowLeft size={16} aria-hidden /> {crew.data?.name ?? "Crew"}
-    </Link>
-  );
+  const back = <Breadcrumbs items={[{ label: "Crews", to: "/crews" }, { label: crew.data?.name ?? "Crew", to: `/crews/${crewId}` }, { label: "Secrets" }]} />;
 
   return (
     <div className="page crew-secrets">
@@ -84,7 +81,7 @@ export function CrewSecretsPage() {
       </div>
 
       {list.error && !list.data ? (
-        <ErrorState title="Couldn't load this crew's secrets" message={list.error} onRetry={list.reload} />
+        <ErrorState title="This crew's secrets didn't load" message={list.error} onRetry={list.reload} />
       ) : !secrets ? (
         <Skeleton shape="rows" count={3} label="Loading secrets" />
       ) : secrets.length === 0 ? (

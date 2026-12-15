@@ -210,7 +210,7 @@ export function HomePage() {
           <ul className="list">
             {apps.data?.slice(0, 5).map((a) => (
               <li key={a.id}>
-                <Link to={`/apps/${a.id}`} className="list-row">
+                <Link to={`/made/${a.id}`} className="list-row">
                   <span className="app-icon" aria-hidden>
                     {a.name.slice(0, 1).toUpperCase()}
                   </span>

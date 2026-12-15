@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { GoalStatus, type Goal } from "@/gen/workbench/v1/work_pb";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { PageHeader } from "@/ui/PageHeader";
@@ -80,13 +80,13 @@ export function WorkPage() {
         actions={
           <>
             {/* The same crew's Inbox, or the app's own (P5.3). */}
-            <Link className="btn btn-secondary" to={kind === "crew" && id ? `/inbox?crew=${id}` : kind === "app" && id ? `/made/${id}?tab=inbox` : "/inbox"}>
+            <ButtonLink to={kind === "crew" && id ? `/inbox?crew=${id}` : kind === "app" && id ? `/made/${id}?tab=inbox` : "/inbox"} variant="secondary">
               Inbox
-            </Link>
+            </ButtonLink>
             {goal && (
-              <Link className="btn btn-secondary" to={`/board/goals/${goal.id}/dependencies`}>
+              <ButtonLink to={`/board/goals/${goal.id}/dependencies`} variant="secondary">
                 Dependencies
-              </Link>
+              </ButtonLink>
             )}
             <Button variant="primary" onClick={() => setCreating(true)}>
               New goal

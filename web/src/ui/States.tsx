@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { RpcState } from "@/api/useRpc";
+import { Breadcrumbs, type Crumb } from "./Breadcrumbs";
 import { Button } from "./Button";
 import { Spinner } from "./Spinner";
 
@@ -131,5 +132,19 @@ export function States<T>({
       {error && <ErrorBanner message={`Couldn't refresh: ${error} Showing what loaded before.`} onRetry={reload} />}
       {body}
     </>
+  );
+}
+
+/**
+ * What a detail page shows before its record arrives: the trail back, then
+ * a sketch of the page, or what went wrong with Try again. `what` names the
+ * record ("bot", "crew"), so the page says "The bot didn't load".
+ */
+export function DetailPending({ crumbs, what, error, onRetry }: { crumbs: Crumb[]; what: string; error?: string; onRetry?: () => void }) {
+  return (
+    <div className="page">
+      <Breadcrumbs items={crumbs} />
+      {error ? <ErrorState title={`The ${what} didn't load`} message={error} onRetry={onRetry} /> : <Skeleton lines={6} label={`Loading the ${what}`} />}
+    </div>
   );
 }

@@ -260,7 +260,7 @@ describe("integration detail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send a sample event" }));
     expect(await screen.findByText(/Sample sent:/)).toBeInTheDocument();
     expect(screen.getByText("[Sample] Test issue in acme/finance/invoice-reminders from Workbench")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?source=gitlab");
+    expect(screen.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/inbox?source=gitlab");
 
     fireEvent.click(screen.getByRole("button", { name: "Rotate secret" }));
     await answerConfirm("Rotate the webhook secret of finance/invoice-reminders?", "Rotate secret");
@@ -295,7 +295,7 @@ describe("integration detail", () => {
     expect(await answerConfirm(/^Import the open issues of/, "Import issues")).toContain("goes to dependency-maintainer");
     expect(await screen.findByText("Imported 4 open issues as new work items")).toBeInTheDocument();
     expect(screen.getByText(/1 confidential issue was skipped/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Work items" })).toHaveAttribute("href", "/work-items?integration=int_fin_gitlab");
+    expect(screen.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/inbox?integration=int_fin_gitlab");
 
     // Importing again adds nothing.
     fireEvent.click(screen.getByRole("button", { name: "Import open issues" }));
@@ -370,7 +370,7 @@ describe("default bot (ADR 0020 build step 2)", () => {
     // The page still shows the bot it loaded with, so it asks first.
     await answerConfirm(/^Import the open issues of/, "Import issues");
     expect(await screen.findByRole("alert")).toHaveTextContent("These 4 issues will wait on Work items until you choose a default bot or start them by hand.");
-    expect(screen.getByRole("link", { name: "See the waiting items" })).toHaveAttribute("href", "/work-items?integration=int_fin_gitlab");
+    expect(screen.getByRole("link", { name: "See the waiting items" })).toHaveAttribute("href", "/inbox?integration=int_fin_gitlab");
     // The issues the import brought in, not the ones the mock's Triage already handled.
     const waiting = (await api.workItems.listWorkItems({ integrationId: "int_fin_gitlab" })).items.filter((w) => !w.id.startsWith("wi_fin_"));
     expect(waiting).toHaveLength(4);

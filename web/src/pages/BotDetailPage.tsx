@@ -24,7 +24,7 @@ import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { JsonView } from "@/ui/JsonView";
 import { Meter } from "@/ui/Meter";
 import { RadioTiles } from "@/ui/RadioTiles";
-import { EmptyState, ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, EmptyState, ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import {
   BOT_STATUS_LABEL,
@@ -39,6 +39,7 @@ import {
   RUN_TRIGGER_LABEL,
 } from "@/work/logic";
 import { describeCron } from "./SchedulesPage";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { useConfirm } from "@/ui/useConfirm";
 
 /** The bot detail screen (ADR 0021, P1.16): the dial, where its work comes from, what it did and what it costs. */
@@ -65,8 +66,7 @@ export function BotDetailPage() {
   const [busy, setBusy] = useState<string>();
   const [editOpen, setEditOpen] = useState(false);
 
-  if (loaded.error && !loaded.data) return <div className="page"><ErrorBanner message={loaded.error} onRetry={loaded.reload} /></div>;
-  if (!loaded.data?.bot) return <div className="page"><Loading label="Loading bot" /></div>;
+  if (!loaded.data?.bot) return <DetailPending crumbs={[{ label: "Bots", to: "/bots" }, { label: "Bot" }]} what="bot" error={loaded.error} onRetry={loaded.reload} />;
   const b = loaded.data.bot;
   const sources = loaded.data.takesWorkFrom;
   const setBot = (next: Bot) => loaded.setData({ ...loaded.data, bot: next } as GetBotResponse);
@@ -107,11 +107,7 @@ export function BotDetailPage() {
 
   return (
     <div className="page app-detail">
-      <nav aria-label="Breadcrumb" className="crumbs">
-        <Link to="/bots">Bots</Link>
-        <span aria-hidden>›</span>
-        {b.crewId ? <Link to={`/crews/${b.crewId}`}>{crewName}</Link> : <span>No crew</span>}
-      </nav>
+      <Breadcrumbs items={[{ label: "Bots", to: "/bots" }, b.crewId ? { label: crewName, to: `/crews/${b.crewId}` } : { label: "No crew" }, { label: spec?.displayName || b.name }]} />
       <header className="page-header">
         <div>
           <h1>{spec?.displayName || b.name}</h1>

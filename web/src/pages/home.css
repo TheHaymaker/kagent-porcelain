@@ -47,3 +47,7 @@
 .budget-spent > div { display: grid; gap: var(--space-1); }
 .budget-spent h3 { font-size: var(--text-title); line-height: var(--leading-title); font-weight: 600; color: var(--warning-text); }
 .budget-spent p { text-wrap: pretty; }
+/* 16px keeps phones from zooming into the field when it gets focus. */
+@media (max-width: 760px), (pointer: coarse) {
+  .home .prompt-input { font-size: var(--text-input); }
+}

@@ -72,7 +72,7 @@ export function AppBoardCard({ appId, appName, state }: { appId: string; appName
     <section className="board-card" aria-label={`Work on ${appName}`}>
       <div className="board-card-head">
         <h2 className="board-card-title">Work on {appName}</h2>
-        <Link to={`/work?app=${appId}`} className="small">
+        <Link to={`/board?app=${appId}`} className="small">
           Full board
         </Link>
       </div>
