@@ -7,7 +7,8 @@
 import { Link as RouterLink } from "react-router";
 import { CheckCircle2, CircleDashed } from "lucide-react";
 import { GoalStatus } from "@/gen/workbench/v1/work_pb";
-import { assigneeLabel, checkCounts, GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalLanes } from "@/work/logic";
+import { taskHelper } from "@/conversation/goal";
+import { checkCounts, GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalLanes } from "@/work/logic";
 import { useBoard } from "@/work/useBoard";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -63,7 +64,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
                   return (
                     <li key={t.id} className="a2-step">
                       <span className="a2-step-title">{t.title}</span>
-                      <span className="muted small">{assigneeLabel(t)}</span>
+                      <span className="muted small">{taskHelper(t)}</span>
                       {checks.total > 0 && (
                         <span className={`a2-step-checks small${checks.passed === checks.total ? " all-passed" : ""}`}>
                           <CheckCircle2 size={12} aria-hidden /> {checks.passed} of {checks.total} {checks.total === 1 ? "check" : "checks"} passed

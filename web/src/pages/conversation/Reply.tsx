@@ -96,7 +96,7 @@ export function ReplyFailed({ who, detail, onRetry }: { who: AgentLabel; detail?
     <div className="reply-failed" role="alert">
       <CloudOff size={20} aria-hidden />
       <div>
-        <h3>{who.concierge ? "I couldn't reach the planning model just now" : `${who.name} couldn't reply just now`}</h3>
+        <h3>{who.concierge ? "The Concierge couldn't reply just now" : `${who.name} couldn't reply just now`}</h3>
         <p>This is on our side, not something you did. Nothing was started.</p>
         {detail && <p className="small muted">{detail}</p>}
         <div className="reply-failed-actions">

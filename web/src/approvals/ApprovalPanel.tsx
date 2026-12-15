@@ -9,7 +9,6 @@ import { ActionKind, ApprovalState, RememberScope, ReviewStatus, type Approval }
 import {
   APPROVAL_STATE_LABEL,
   APPROVAL_STATE_TONE,
-  KIND_LABEL,
   KIND_TONE,
   personName,
   relativeTime,
@@ -20,7 +19,7 @@ import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
 import { ErrorBanner, Skeleton } from "@/ui/States";
-import { approvalTitle, canDecide, canReverse, isSettled, REMEMBER_LABEL, rememberOptions, reviewRuleLabel, waitingOn, whyNotDecider } from "./logic";
+import { approvalTitle, canDecide, canReverse, isSettled, kindLabel, REMEMBER_LABEL, rememberOptions, requestedBy, reviewRuleLabel, waitingOn, whyNotDecider } from "./logic";
 
 const POLL_MS = 4000;
 
@@ -101,6 +100,7 @@ export function ApprovalView({
   const decider = canDecide(approval);
   const why = whyNotDecider(approval, myId);
   const special = approval.kind !== ActionKind.ORDINARY && approval.kind !== ActionKind.UNSPECIFIED;
+  const maker = useWorkspace().mode === "maker";
 
   return (
     <section
@@ -110,7 +110,7 @@ export function ApprovalView({
       <div className="approval-head">
         <div className="approval-badges">
           <Badge tone={KIND_TONE[approval.kind]} icon={<ShieldCheck size={14} aria-hidden />}>
-            {KIND_LABEL[approval.kind]}
+            {kindLabel(approval.kind, maker)}
           </Badge>
           <Badge tone={APPROVAL_STATE_TONE[approval.state]}>{APPROVAL_STATE_LABEL[approval.state]}</Badge>
         </div>
@@ -121,8 +121,7 @@ export function ApprovalView({
       </h3>
       <AgentNote note={agentNote} heading={approvalTitle(approval)} />
       <p className="muted small">
-        Requested by {personName(approval.requester)}
-        {approval.agent ? ` through ${approval.agent.split("/").pop()}` : ""}
+        {requestedBy(approval)}
         {showConversationLink && approval.sessionId && (
           <>
             {" · "}
@@ -279,7 +278,7 @@ function CallList({ approval, defaultOpen }: { approval: Approval; defaultOpen: 
                 <span className="call-name">{plain ? plainStep(call.name, call.args).done : humanToolName(call.name)}</span>
                 {summary && !plain && <code className="call-arg">{summary}</code>}
                 {call.kind !== ActionKind.ORDINARY && call.kind !== ActionKind.UNSPECIFIED && (
-                  <Badge tone={KIND_TONE[call.kind]}>{KIND_LABEL[call.kind]}</Badge>
+                  <Badge tone={KIND_TONE[call.kind]}>{kindLabel(call.kind, plain)}</Badge>
                 )}
               </summary>
               {plain && <p className="muted small">Technical details for {humanToolName(call.name).toLowerCase()}, as the agent sent them</p>}

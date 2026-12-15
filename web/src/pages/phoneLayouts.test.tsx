@@ -118,7 +118,7 @@ describe("Approvals on a phone", () => {
     const cards = await screen.findAllByRole("article");
     expect(cards).toHaveLength(3);
     expect(await within(screen.getByTestId("topbar")).findByText("3 waiting")).toBeInTheDocument();
-    expect(within(cards[0]!).getByText("Production deploy")).toBeInTheDocument();
+    expect(within(cards[0]!).getByText("Goes live")).toBeInTheDocument();
     expect(within(cards[0]!).getByRole("link", { name: "Request 1" })).toHaveAttribute("href", "/approvals/apr_0?tab=decide");
     expect(within(cards[0]!).getByText(/^Requested by /)).toBeInTheDocument();
     const names = (card: HTMLElement) => within(card).getAllByRole("button").map((b) => b.textContent);
@@ -127,12 +127,12 @@ describe("Approvals on a phone", () => {
     expect(names(cards[2]!)).toEqual(["Refuse", "Approve"]);
   });
 
-  it("approves from the card, and says all caught up once nothing is left", async () => {
+  it("approves from the card, and says nothing is waiting once nothing is left", async () => {
     const world = mockWorld();
     waitingOnMe(world, [ActionKind.DATA_SHARING]);
     phonePage("/approvals");
     fireEvent.click(await screen.findByRole("button", { name: "Approve sharing" }));
-    expect(await screen.findByText("All caught up")).toBeInTheDocument();
+    expect(await screen.findByText("Nothing waiting for you")).toBeInTheDocument();
     expect(world.approvals.get("apr_0")!.state).toBe(ApprovalState.APPROVED);
     await waitFor(() => expect(within(screen.getByTestId("topbar")).queryByText(/waiting/)).toBeNull());
   });

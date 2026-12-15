@@ -82,7 +82,7 @@ describe("a goal in chat", () => {
       "Report: No-shows by office, Waiting",
     ]);
     expect(within(lanes[0]!).getByText("2/2 checks passed")).toBeInTheDocument();
-    expect(within(lanes[1]!).getByText("workbench-verifier is checking it.")).toBeInTheDocument();
+    expect(within(lanes[1]!).getByText("The Verifier is checking it.")).toBeInTheDocument();
     expect(within(lanes[1]!).getByText("No checks yet")).toBeInTheDocument();
     expect(within(lanes[2]!).getByRole("link", { name: "See the approval" })).toHaveAttribute("href", "/approvals/apr_report");
     // A check task is part of its deliverable's lane, not a lane of its own.
