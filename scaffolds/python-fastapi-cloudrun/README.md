@@ -17,7 +17,7 @@ make lint
 | Path | What it is |
 | --- | --- |
 | `app/main.py` | Routes, request logging, security headers, and `MESSAGES`: the plain sentences people see when input is refused |
-| `app/identity.py` | The signed-in user from IAP (verifies the IAP JWT when `IAP_AUDIENCE` is set) |
+| `app/identity.py` | The signed-in user from IAP (on Cloud Run, always from the verified IAP JWT) |
 | `app/logging_config.py` | One JSON object per log line, with Cloud Logging `severity` and trace fields |
 | `app/store.py` | `MemoryStore` (default) and `FirestoreStore` for data that must persist; `make_store()` picks one |
 | `app/templates/` | Jinja2 pages; `_board.html` (form and list) and `_items.html` (list alone) are the parts HTMX swaps; `error.html` is the page for a 404 or a crash |
@@ -37,7 +37,7 @@ make lint
 | --- | --- |
 | `PORT` | Set by Cloud Run (8080) |
 | `GOOGLE_CLOUD_PROJECT` | Enables trace correlation in logs |
-| `IAP_AUDIENCE` | Verify IAP JWTs (recommended in production) |
+| `IAP_AUDIENCE` | The IAP JWT audience. Unset on Cloud Run: the service's own, from the metadata server |
 | `LOCAL_DEV_USER` | Local runs only; ignored on Cloud Run |
 | `LOG_LEVEL` | Default `INFO` |
 | `APP_STORE` | `memory` or `firestore`; default `DEFAULT_STORE` in `app/store.py` (`memory`) |
