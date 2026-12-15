@@ -82,7 +82,7 @@ export function NewGoalDialog({
   const tiles: Tile<GoalPlan>[] = [
     { id: "builder", title: "Plan it with the builder", description: "A planner agrees a plan with you. Then a builder, tester, reviewer and Verifier each take a task." },
     { id: "bot", title: "One task for a bot", description: "One of the crew's active bots takes the goal as a single task, and you sign it off.", disabledReason: noBots },
-    { id: "empty", title: "Start empty", description: "Only the goal, with no tasks yet. Tasks are added to it later, from chat or by a bot." },
+    { id: "empty", title: "Start empty", description: "Only the goal, with no tasks yet. Its board then lets you add tasks or plan them in chat." },
   ];
 
   const draft = { title, description, goalFor, crewId, plan, bot, autoStart, sourceWorkItemId: from?.workItemId };
