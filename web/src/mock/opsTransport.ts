@@ -144,6 +144,39 @@ export function opsServices(router: ConnectRouter, world: World): void {
       ops.changed();
       return { task: t };
     },
+    async addTasks(req) {
+      const goal = ops.goals.find((g) => g.id === req.goalId);
+      if (!goal) throw notFound("goal");
+      if (!mayActOnGoal(ops, goal) && goal.createdBy !== ME.id) throw denied("only the person the goal is for, whoever created it, or a platform engineer adds its tasks");
+      if (goal.status !== GoalStatus.OPEN) throw invalid(`the goal is ${GoalStatus[goal.status].toLowerCase()}`);
+      if (req.tasks.length === 0) throw invalid("propose at least one task");
+      const start = ops.tasks.filter((t) => t.goalId === goal.id).length;
+      const tasks = req.tasks.map((t, i) => {
+        if (!t.title.trim()) throw invalid(`task ${i + 1} needs a title`);
+        const bot = t.assigneeKind === AssigneeKind.BOT;
+        if (bot && !goal.crewId) throw denied(`task “${t.title}”: only a crew's goal can hand tasks to bots, and this goal has no crew`);
+        if (!t.assignee) throw invalid(`task “${t.title}” needs an assignee`);
+        return makeTask({
+          id: `wt_${goal.id}_${uuid()}`,
+          goalId: goal.id,
+          position: start + i + 1,
+          phase: t.phase,
+          title: t.title,
+          instructions: t.instructions,
+          assignee: t.assignee,
+          bot,
+          status: TaskStatus.PENDING,
+          verificationKind: t.verificationKind || VerificationKind.NONE,
+          minutesAgo: 0,
+        });
+      });
+      ops.tasks.push(...tasks);
+      ops.advance();
+      goal.updatedAt = now();
+      world.recordAudit("work.tasks.planned", `Planned ${tasks.length} tasks for “${goal.title}”`, { appId: goal.appId, sessionId: "", onBehalfOf: goal.requester });
+      ops.changed();
+      return { tasks };
+    },
     async recordVerification(req) {
       const t = ops.tasks.find((x) => x.id === req.taskId);
       if (!t) throw notFound("task");

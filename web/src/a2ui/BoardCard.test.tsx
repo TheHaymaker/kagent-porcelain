@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { setApiTransport } from "@/api/transport";
+import { onFillComposer } from "@/conversation/composer";
 import { BoardColumnSchema, BoardSchema, GoalSchema, GoalStatus, TaskStatus, WorkService, WorkTaskSchema, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { checkCounts, goalLanes } from "@/work/logic";
 import { renderWithRouter, useServices } from "@/test/render";
@@ -65,7 +66,14 @@ describe("BoardCard", () => {
     useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: boardOf([...plan(), failed]) }; } }));
     card();
     expect(await screen.findByRole("listitem", { name: "Needs attention: 1" })).toBeInTheDocument();
+    expect(screen.getByText("This part stopped before it finished.")).toBeInTheDocument();
+    // The raw error is for engineers (the default mode here).
     expect(screen.getByText("The build failed twice.")).toBeInTheDocument();
+    const asked: string[] = [];
+    const off = onFillComposer((text) => asked.push(text));
+    fireEvent.click(screen.getByRole("button", { name: "Ask the builder what happened" }));
+    off();
+    expect(asked).toEqual(['What happened with "Deploy the preview"? It stopped before it finished.']);
   });
 
   it("says so when nothing is planned yet", async () => {

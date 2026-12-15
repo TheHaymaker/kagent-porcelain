@@ -6,6 +6,7 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { BotStatus, type Bot, type BotRun } from "@/gen/workbench/v1/bots_pb";
 import type { RoutingDecision, WorkItem, WorkItemMergeRequest } from "@/gen/workbench/v1/ingest_pb";
+import type { Tone } from "@/lib/format";
 import { capitalize } from "./logic";
 
 /**
@@ -23,6 +24,22 @@ export function inboxState(w: WorkItem): InboxState {
   if (w.startQueued || (w.status === "started" && !!w.sessionId)) return "bot";
   return "person";
 }
+
+/** The badge colour for each state, the same in the list and on the item's page. */
+export const INBOX_STATE_TONE: Record<InboxState, Tone> = { bot: "accent", person: "warning", ignored: "neutral", routing: "info" };
+
+/**
+ * The server's statuses in plain words, for the Status filter. The list says
+ * where an item stands with stateLabel; these are the finer steps behind it.
+ */
+export const WORK_ITEM_STATUS_LABEL: Record<string, string> = {
+  received: "Just arrived",
+  routed: "Has a bot, not started",
+  started: "Started by a bot",
+  unrouted: "No routing rule matched",
+  ignored: "Ignored",
+  failed: "Couldn't start",
+};
 
 export type InboxFilter = "all" | "person" | "bot" | "ignored";
 export const INBOX_FILTERS: { id: InboxFilter; label: string }[] = [

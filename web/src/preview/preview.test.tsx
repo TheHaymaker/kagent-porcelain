@@ -7,7 +7,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { AppSchema, AppService, EnvironmentName } from "@/gen/workbench/v1/apps_pb";
 import { TaskStatus, WorkService, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
 import { renderWithRouter, useMockWorld, useServices } from "@/test/render";
-import { PreviewPanel } from "./PreviewPanel";
+import { PreviewPanel, VERIFIER_HINT } from "./PreviewPanel";
 import { framableLink, PREVIEW_SANDBOX, previewTarget } from "./previewUrl";
 import { latestVerifierRun, readRun, safeImageSrc } from "./verifier";
 
@@ -122,6 +122,8 @@ describe("PreviewPanel", () => {
 
     // The Verifier's steps come from the work ledger, with screenshots to show.
     const verifier = await screen.findByRole("region", { name: "The Verifier's run" });
+    // The button that shows it says who the Verifier is.
+    expect(screen.getByRole("button", { name: "Hide the Verifier" })).toHaveAccessibleDescription(VERIFIER_HINT);
     await within(verifier).findByText(/Press .Send reminder now./);
     fireEvent.click(within(verifier).getByText(/Open INV-1042/));
     expect(await screen.findByRole("figure", { name: "The Verifier's screenshot" })).toBeInTheDocument();

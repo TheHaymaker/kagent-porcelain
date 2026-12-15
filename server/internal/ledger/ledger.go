@@ -251,6 +251,20 @@ func (c *Conductor) Plan(ctx context.Context, a Actor, goalID string, specs []Ta
 	return out, nil
 }
 
+// AddTasks adds tasks to an open goal for a person: the one it is for,
+// whoever created it, or a platform engineer (the same people who start
+// and cancel its tasks). It is Plan with that check first.
+func (c *Conductor) AddTasks(ctx context.Context, a Actor, goalID string, specs []TaskSpec) ([]store.WorkTask, error) {
+	g, err := c.Store.GetGoal(ctx, goalID)
+	if err != nil {
+		return nil, err
+	}
+	if !mayAct(a, g) {
+		return nil, fmt.Errorf("%w: only the person the goal is for, whoever created it, or a platform engineer adds its tasks", ErrPermission)
+	}
+	return c.Plan(ctx, a, goalID, specs)
+}
+
 // crewNamespacePrefix begins every crew's namespace, which is "crew-" and
 // the crew's slug (migration 000002).
 const crewNamespacePrefix = "crew-"

@@ -39,6 +39,23 @@
 .starters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .starter { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text); font-size: var(--text-xs); font-weight: 600; }
 .starter svg { color: var(--accent); }
+/* How Workbench works (T1-1): four numbered steps under the starters. */
+.how-it-works {
+  display: grid; gap: var(--space-3); padding: var(--space-5);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.how-it-works:focus { outline: none; }
+.how-it-works:focus-visible { box-shadow: var(--focus); }
+.how-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.how-head h2 { font-size: var(--text-title); line-height: var(--leading-title); }
+.how-steps { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
+.how-steps li { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); text-wrap: pretty; }
+.how-num {
+  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent-text); font-size: var(--text-xs); font-weight: 700;
+}
+.home-concierge .tip-wrap { margin: -2px -6px -2px 0; }
+.home-concierge .info-hint { color: inherit; }
 .budget-spent {
   display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-4);
   border-radius: var(--radius); background: var(--warning-soft); color: var(--text);

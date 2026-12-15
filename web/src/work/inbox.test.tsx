@@ -164,7 +164,7 @@ describe("Inbox", () => {
     const waiting = await row("Should reminders pause over public holidays?");
     expect(waiting).toHaveTextContent("Triage left it for a person: a product decision, not a code change");
     expect(within(waiting).getByText("Waiting for a person")).toBeInTheDocument();
-    expect(within(waiting).getByRole("button", { name: "Start with bot" })).toBeInTheDocument();
+    expect(within(waiting).getByRole("button", { name: "Start" })).toBeInTheDocument();
     expect(within(waiting).getByRole("button", { name: "Assign" })).toBeInTheDocument();
     expect(within(waiting).getByRole("button", { name: "Ignore" })).toBeInTheDocument();
 
@@ -225,7 +225,7 @@ describe("Inbox", () => {
   it("starts one waiting item with its integration's default bot, and undoes an ignore", async () => {
     open();
     const waiting = await row("Should reminders pause over public holidays?");
-    fireEvent.click(within(waiting).getByRole("button", { name: "Start with bot" }));
+    fireEvent.click(within(waiting).getByRole("button", { name: "Start" }));
     expect(await screen.findByText("Dependency maintainer started on “Should reminders pause over public holidays?”.")).toBeInTheDocument();
     await waitFor(async () => expect(within(await row("Should reminders pause over public holidays?")).getByText("With Dependency maintainer")).toBeInTheDocument());
 
@@ -293,7 +293,7 @@ describe("Bot detail", () => {
     // The model beside its spend (P1.21): this one runs on the agent's default.
     await waitFor(() => expect(spend).toHaveTextContent(`Runs on Agent default (${DEFAULT_BOT_MODEL})`));
 
-    const skills = await screen.findByRole("list", { name: "Lessons it works under" });
+    const skills = await screen.findByRole("list", { name: "Lessons it follows" });
     await waitFor(() => expect(within(skills).getAllByRole("link")[0]).toHaveTextContent(/uv run pytest/));
     const tools = screen.getByRole("heading", { name: "Tools granted" }).closest("section")!;
     expect(tools).toHaveTextContent("gitlab_create_draft_merge_request");
@@ -310,7 +310,7 @@ describe("Bot detail", () => {
     renderAs("requester", "/bots/bot_fin_impl", "/bots/:botId", <BotDetailPage />);
     const dial = await screen.findByRole("radiogroup", { name: "Autonomy" });
     expect(within(dial).getByRole("radio", { name: /Draft/ })).toHaveAttribute("aria-checked", "true");
-    await waitFor(() => expect(screen.getByText(/Crew ceiling: Draft/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/This crew allows up to Draft/)).toBeInTheDocument());
     const ready = within(dial).getByRole("radio", { name: /Ready/ });
     await waitFor(() => expect(ready).toHaveAttribute("aria-disabled", "true"));
     fireEvent.click(ready);

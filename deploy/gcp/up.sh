@@ -93,6 +93,14 @@
 #   CREW_PROJECT=<PROJECT_ID>, where crews' service accounts live
 #   BUNDLED_POSTGRES_IMAGE (pgvector; default: workbench-postgres, built by images),
 #   LITELLM_IMAGE (pin by digest)
+#   CONNECTOR_MR_REPOSITORY and CONNECTOR_REPOSITORY: the Artifact Registry
+#   repositories (in PROJECT_ID and REGION) connector projects' CI pushes
+#   merge requests' and reviewed builds to (their AR_MR_REPOSITORY and
+#   AR_REPOSITORY). With both set, the workbench phase turns on connector
+#   test copies (P4.5) in their own namespace, workbench-connector-drafts.
+#   The workbench phase creates both repositories if missing (the merge
+#   requests' one deletes images after CONNECTOR_MR_KEEP_DAYS=7) and lets
+#   the node pools' service accounts pull from them.
 #   Model gateway budgets (US dollars a calendar month, or "none"; ADR 0019
 #   phase 0): AGENTS_BUDGET_USD=100 for the platform agents' key (builder,
 #   helpers, check agent), CREW_DEFAULT_BUDGET_USD=20 for a crew with no
@@ -435,6 +443,7 @@ phase_workbench() {
   else
     echo "  live preview: off (it needs expose and platform); test versions open in a new tab"
   fi
+  connector_registry
   # Check the access lists here: a bad entry inside the generated values
   # below would otherwise only be reported, not stop the run.
   access_list "${WORKBENCH_ADMINS:-}" >/dev/null
@@ -1123,6 +1132,57 @@ crews: {rbac: true}
 W
   fi
   [[ -z $TEAMS ]] || printf 'messaging: {enabled: true}\n'
+  [[ -z $(connector_repos) ]] || printf 'connectors: {drafts: {enabled: true}}\n'
+}
+
+# connector_repos is set when connector test copies are on: both
+# repositories named and crews on.
+connector_repos() {
+  [[ -n $PLATFORM && -n ${CONNECTOR_MR_REPOSITORY:-} && -n ${CONNECTOR_REPOSITORY:-} ]] && echo on
+  return 0
+}
+
+# connector_registry makes the two connector repositories test copies and
+# deploys run from, when connector test copies are on: CONNECTOR_REPOSITORY
+# for default-branch builds, CONNECTOR_MR_REPOSITORY for merge requests'
+# unreviewed builds, which are deleted after CONNECTOR_MR_KEEP_DAYS (7).
+# The cluster's nodes pull the images, so each node pool's service account
+# gets read access to both repositories and nothing else. Who may push is
+# not set here: that is the connector projects' CI (scaffolds' IAM.md).
+CONNECTOR_MR_KEEP_DAYS=${CONNECTOR_MR_KEEP_DAYS:-7}
+connector_registry() {
+  [[ -n $(connector_repos) ]] || return 0
+  [[ $CONNECTOR_MR_REPOSITORY != "$CONNECTOR_REPOSITORY" ]] ||
+    die "CONNECTOR_MR_REPOSITORY and CONNECTOR_REPOSITORY must differ: unreviewed builds go only to the first"
+  [[ $CONNECTOR_MR_KEEP_DAYS =~ ^[1-9][0-9]*$ ]] || die "CONNECTOR_MR_KEEP_DAYS must be a whole number of days"
+  say "Connector image repositories ($CONNECTOR_REPOSITORY, $CONNECTOR_MR_REPOSITORY)"
+  gc services enable artifactregistry.googleapis.com >/dev/null
+  local repo
+  for repo in "$CONNECTOR_REPOSITORY:Connector images from reviewed default-branch builds" \
+    "$CONNECTOR_MR_REPOSITORY:Connector images from unreviewed merge-request builds (kept $CONNECTOR_MR_KEEP_DAYS days)"; do
+    gc artifacts repositories describe "${repo%%:*}" --location "$REGION" >/dev/null 2>&1 ||
+      gc artifacts repositories create "${repo%%:*}" --location "$REGION" --repository-format docker \
+        --description "${repo#*:}" >/dev/null
+  done
+  printf '[{"name":"delete-unreviewed","action":{"type":"Delete"},"condition":{"tagState":"any","olderThan":"%sd"}}]\n' \
+    "$CONNECTOR_MR_KEEP_DAYS" > "$STATE/connector-mr-cleanup.json"
+  gc artifacts repositories set-cleanup-policies "$CONNECTOR_MR_REPOSITORY" --location "$REGION" \
+    --policy "$STATE/connector-mr-cleanup.json" --no-dry-run >/dev/null
+  rm -f "$STATE/connector-mr-cleanup.json"
+  local number sa sas=()
+  number=$(gc projects describe "$PROJECT_ID" --format 'value(projectNumber)')
+  while IFS= read -r sa; do
+    [[ -z $sa || $sa == default ]] && sa="$number-compute@developer.gserviceaccount.com"
+    [[ " ${sas[*]-} " == *" $sa "* ]] || sas+=("$sa")
+  done < <(gc container node-pools list --cluster "$CLUSTER" --zone "$ZONE" --format 'value(config.serviceAccount)')
+  [[ ${#sas[@]} -gt 0 ]] || die "no node pools found in $CLUSTER to let pull connector images"
+  for sa in "${sas[@]}"; do
+    for repo in "$CONNECTOR_REPOSITORY" "$CONNECTOR_MR_REPOSITORY"; do
+      retry gc artifacts repositories add-iam-policy-binding "$repo" --location "$REGION" \
+        --member "serviceAccount:$sa" --role roles/artifactregistry.reader --format none >/dev/null
+    done
+  done
+  echo "  both repositories ready; unreviewed images deleted after $CONNECTOR_MR_KEEP_DAYS days; nodes may pull: ${sas[*]}"
 }
 
 # teams_issuer adds the linked Microsoft issuer Teams users present
@@ -1252,6 +1312,23 @@ W
     model: gemini-nano-banana-3
     priceUsd: 0.034
     agents: ["$NAMESPACE/workbench-designer", "$NAMESPACE/workbench-concierge"]
+W
+  fi
+  if [[ -n $(connector_repos) ]]; then
+    cat <<W
+  # Connector test copies (P4.5): run apart from crews' real tools, from
+  # the connector projects' own CI builds only, called only by the server.
+  connectors:
+    draftNamespace: workbench-connector-drafts
+    testImagePrefixes:
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_MR_REPOSITORY/
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_REPOSITORY/
+    deployImagePrefixes:
+      - $REGION-docker.pkg.dev/$PROJECT_ID/$CONNECTOR_REPOSITORY/
+    callerNamespace: $NAMESPACE
+    callerPodLabels:
+      app.kubernetes.io/name: kagent
+      app.kubernetes.io/component: controller
 W
   fi
   if [[ -n $TEAMS ]]; then

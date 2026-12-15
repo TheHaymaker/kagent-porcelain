@@ -31,6 +31,10 @@ service WorkService {
   rpc RetryTask(RetryTaskRequest) returns (RetryTaskResponse);
   // WatchBoard sends the board now and again whenever it changes.
   rpc WatchBoard(WatchBoardRequest) returns (stream WatchBoardResponse);
+  // AddTasks adds tasks to an open goal from the board: the person it is
+  // for, whoever created it, or a platform engineer. The same checks as a
+  // planner's tasks apply, and nothing starts unless the goal auto-starts.
+  rpc AddTasks(AddTasksRequest) returns (AddTasksResponse);
 }
 
 enum GoalStatus {
@@ -299,4 +303,14 @@ message WatchBoardRequest {
 
 message WatchBoardResponse {
   Board board = 1;
+}
+
+message AddTasksRequest {
+  string goal_id = 1;
+  repeated TaskSpec tasks = 2;
+}
+
+message AddTasksResponse {
+  // The tasks added, as they now stand.
+  repeated WorkTask tasks = 1;
 }

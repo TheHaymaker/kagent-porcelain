@@ -20,11 +20,14 @@ import { GOAL_STATUS_LABEL, GOAL_STATUS_TONE, TASK_STATUS_LABEL, TASK_STATUS_TON
 import { DELIVERABLE_LABEL } from "@/work/deliverables";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
+import { askInComposer } from "@/conversation/composerHint";
 import { costRange, estimateWords, readGoalWords } from "./goalPlan";
 import "./goal.css";
 
-/** The conversation's message box, where Adjust sends the person. */
-const COMPOSER_ID = "composer-input";
+/** What Adjust puts in the message box, so the person knows what to type. */
+const ADJUST_HINT = "Say what to change, for example: only my team should see it.";
+/** Said beside Start, so pressing it is an informed choice. */
+export const START_HINT = "Start begins the work now. You can stop it from the chat, and nothing goes live without an approval.";
 
 /** The goal's own steps in order: check tasks are part of the step they check. */
 export function goalSteps(tasks: readonly WorkTask[]): WorkTask[] {
@@ -87,7 +90,9 @@ export function GoalCardView({ goalId, title, summary }: { goalId: string; title
   const fresh = goal?.status === GoalStatus.OPEN && notStarted(tasks);
   const cost = fresh ? estimateWords(estimate.data) : undefined;
   const costOf = new Map((estimate.data?.deliverables ?? []).map((d) => [d.taskId, d]));
-  const adjust = () => document.getElementById(COMPOSER_ID)?.focus();
+  const adjust = () => askInComposer(ADJUST_HINT);
+  const startHintId = `${goalId}-start-hint`;
+  const showStartHint = offer === "start" && state === "idle";
   const board = `/board?goal=${encodeURIComponent(goalId)}`;
 
   async function start() {
@@ -219,15 +224,21 @@ export function GoalCardView({ goalId, title, summary }: { goalId: string; title
             icon={<Play size={14} />}
             busy={state === "busy"}
             disabled={offer === "blocked"}
+            aria-describedby={showStartHint ? startHintId : undefined}
             onClick={() => void start()}
           >
             Start
           </Button>
         )}
+        {showStartHint && (
+          <span id={startHintId} className="a2-goal-start-hint muted small">
+            {START_HINT}
+          </span>
+        )}
         {offer === "blocked" && <span className="muted small">Start once the above is fixed.</span>}
         {state === "started" && (
           <span className="small" role="status">
-            Started. Follow it on the board.
+            Started. You'll see each part here as it's built and checked.
           </span>
         )}
         <RouterLink to={board} className="a2-link">

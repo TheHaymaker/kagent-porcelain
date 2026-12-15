@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Bot, BookOpen, LayoutPanelTop, Plug, Plus, Search, Sparkles, Workflow } from "lucide-react";
+import { Bot, BookOpen, Cpu, LayoutPanelTop, MessageSquarePlus, Plug, Plus, Search, Sparkles, Workflow } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -9,17 +9,28 @@ import { LibraryEntryKind, LibraryScope, type LibraryEntry } from "@/gen/workben
 import { KIND_LABEL, KIND_SECTION, LIB_SCOPE_LABEL, VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
 import { personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
+import { PiecesGuide } from "@/ui/PiecesGuide";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { TabPanel, Tabs } from "@/ui/Tabs";
 import { RelativeTime } from "@/ui/RelativeTime";
 
 const KINDS = [LibraryEntryKind.AGENT, LibraryEntryKind.SKILL, LibraryEntryKind.MCP_SERVER, LibraryEntryKind.WORKFLOW, LibraryEntryKind.APP_VIEW];
-// The sections, with the two people open most first (P4.7).
-const SECTIONS = [LibraryEntryKind.UNSPECIFIED, LibraryEntryKind.MCP_SERVER, LibraryEntryKind.SKILL, LibraryEntryKind.AGENT, LibraryEntryKind.WORKFLOW, LibraryEntryKind.APP_VIEW];
+// The sections, with the two people open most first (P4.7). Bots sit before
+// Agents, because most people looking for a helper want a bot (T5-20); bots
+// are published from their own page, so they aren't in KINDS.
+const SECTIONS = [
+  LibraryEntryKind.UNSPECIFIED,
+  LibraryEntryKind.MCP_SERVER,
+  LibraryEntryKind.SKILL,
+  LibraryEntryKind.BOT,
+  LibraryEntryKind.AGENT,
+  LibraryEntryKind.WORKFLOW,
+  LibraryEntryKind.APP_VIEW,
+];
 const SCOPE_CHIPS: { scope: LibraryScope; label: string }[] = [
   { scope: LibraryScope.UNSPECIFIED, label: "All" },
   { scope: LibraryScope.PERSONAL, label: "Mine" },
@@ -30,6 +41,8 @@ const SCOPE_CHIPS: { scope: LibraryScope; label: string }[] = [
 export function KindIcon({ kind, size = 18 }: { kind: LibraryEntryKind; size?: number }) {
   switch (kind) {
     case LibraryEntryKind.AGENT:
+      return <Cpu size={size} />;
+    case LibraryEntryKind.BOT:
       return <Bot size={size} />;
     case LibraryEntryKind.SKILL:
       return <BookOpen size={size} />;
@@ -44,7 +57,7 @@ export function KindIcon({ kind, size = 18 }: { kind: LibraryEntryKind; size?: n
 
 function kindFrom(raw: string | null): LibraryEntryKind {
   const n = Number(raw);
-  return KINDS.includes(n) ? (n as LibraryEntryKind) : LibraryEntryKind.UNSPECIFIED;
+  return SECTIONS.includes(n) ? (n as LibraryEntryKind) : LibraryEntryKind.UNSPECIFIED;
 }
 
 export function LibraryPage() {
@@ -53,7 +66,7 @@ export function LibraryPage() {
   const [kind, setKind] = useState<LibraryEntryKind>(() => kindFrom(search.get("kind")));
   const [scope, setScope] = useState<LibraryScope>(LibraryScope.UNSPECIFIED);
   const [query, setQuery] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createKind, setCreateKind] = useState<LibraryEntryKind>();
   const crews = useMyCrews();
   const crewNames = new Map((crews.data ?? []).map((c) => [c.id, c.name]));
   const entries = useRpc(async (signal) => (await api.library.listLibraryEntries({ kind, scope, query: query.trim() }, { signal })).entries, [kind, scope, query]);
@@ -62,13 +75,14 @@ export function LibraryPage() {
     <div className="page">
       <PageHeader
         title="Library"
-        description="Agents, skills, tool servers, workflows and app views, reviewed before they're published. Installing one opens a merge request into a crew's configuration; nothing changes until it's merged."
+        description="Ready-made connectors, skills, agents and workflows your crews can use. Installing one asks a crew maintainer to approve it before anything changes."
         actions={
-          <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+          <Button variant="primary" icon={<Plus size={16} />} onClick={() => setCreateKind(LibraryEntryKind.SKILL)}>
             New entry
           </Button>
         }
       />
+      <PiecesGuide />
       <Tabs
         label="Library sections"
         idPrefix="library"
@@ -93,15 +107,32 @@ export function LibraryPage() {
         </div>
       </div>
       <TabPanel idPrefix="library" value={String(kind)}>
+        {kind === LibraryEntryKind.AGENT && (
+          <p className="muted small">
+            Agents are the programs bots run on. Most people want{" "}
+            <Button variant="link" onClick={() => setKind(LibraryEntryKind.BOT)}>
+              Bots
+            </Button>
+            .
+          </p>
+        )}
         <States
           rpc={entries}
           loading={<Skeleton shape="cards" count={4} label="Loading the Library" />}
           errorTitle="The Library didn't load"
           isEmpty={(items) => items.length === 0}
           empty={
-            <EmptyState icon={<BookOpen size={22} />} title={query ? "Nothing matches" : "Nothing here yet"}>
-              {query ? "Try a different search, or another kind or scope." : "Add an entry, or wait for lessons to be drafted into skills."}
-            </EmptyState>
+            !query && scope === LibraryScope.UNSPECIFIED && kind === LibraryEntryKind.MCP_SERVER ? (
+              <NoConnectors onAdd={() => setCreateKind(LibraryEntryKind.MCP_SERVER)} />
+            ) : (
+              <EmptyState icon={<BookOpen size={22} />} title={query ? "Nothing matches" : "Nothing here yet"}>
+                {query
+                  ? "Try a different search, or another kind or scope."
+                  : kind === LibraryEntryKind.BOT
+                    ? "A bot is published to the Library from its own page."
+                    : "Add an entry, or wait for lessons to be drafted into skills."}
+              </EmptyState>
+            )
           }
         >
           {(items) => (
@@ -115,8 +146,31 @@ export function LibraryPage() {
           )}
         </States>
       </TabPanel>
-      <CreateEntryDialog open={createOpen} onClose={() => setCreateOpen(false)} crews={crews.data ?? []} />
+      {createKind !== undefined && <CreateEntryDialog initialKind={createKind} onClose={() => setCreateKind(undefined)} crews={crews.data ?? []} />}
     </div>
+  );
+}
+
+/** The Connectors tab before there are any (T5-2): what a connector is, and the two ways to get one. */
+function NoConnectors({ onAdd }: { onAdd: () => void }) {
+  return (
+    <EmptyState
+      icon={<Plug size={22} />}
+      title="No connectors yet"
+      action={
+        <div className="lesson-actions">
+          <ButtonLink to="/" variant="primary" icon={<MessageSquarePlus size={16} aria-hidden />}>
+            Ask for a connector
+          </ButtonLink>
+          <Button icon={<Plus size={16} />} onClick={onAdd}>
+            Add one that already runs
+          </Button>
+        </div>
+      }
+    >
+      A connector lets bots reach another system. To get one built, describe it in New goal, for example: let bots read open orders from our ERP. A crew maintainer
+      approves it before it's used.
+    </EmptyState>
   );
 }
 
@@ -163,9 +217,9 @@ function EntryTile({ entry, crewName }: { entry: LibraryEntry; crewName?: string
   );
 }
 
-function CreateEntryDialog({ open, onClose, crews }: { open: boolean; onClose: () => void; crews: { id: string; name: string }[] }) {
+function CreateEntryDialog({ initialKind, onClose, crews }: { initialKind: LibraryEntryKind; onClose: () => void; crews: { id: string; name: string }[] }) {
   const navigate = useNavigate();
-  const [kind, setKind] = useState<LibraryEntryKind>(LibraryEntryKind.SKILL);
+  const [kind, setKind] = useState<LibraryEntryKind>(initialKind);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [target, setTarget] = useState("personal:");
@@ -191,7 +245,7 @@ function CreateEntryDialog({ open, onClose, crews }: { open: boolean; onClose: (
 
   return (
     <Dialog
-      open={open}
+      open
       onClose={onClose}
       title="New Library entry"
       footer={

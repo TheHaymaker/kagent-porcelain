@@ -17,6 +17,7 @@ import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { BotLibraryCard } from "@/library/BotLibrary";
 import { DEFAULT_CEILING, describeWorkSource, DIAL, dialChange, grantsOf, rank, templateOf, toolOptions, type Autonomy, type Grant } from "@/bots/logic";
 import { ToolPicker } from "@/bots/ToolPicker";
+import { MakeDefaultBot } from "@/bots/MakeDefaultBot";
 import { fullTime, money, personName, relativeTime } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -214,7 +215,14 @@ export function BotDetailPage() {
               <li>Anyone on the crew pressing Start with bot on an item in the Inbox</li>
             </ul>
             {sources.length === 0 && handsOn.length === 0 && (
-              <p className="small muted">No integration, routing rule or Triage sends it work. Make it an integration's default bot, or name it in a routing rule.</p>
+              <>
+                <p className="small muted">Nothing sends this bot work yet.</p>
+                {b.status === BotStatus.ACTIVE ? (
+                  <MakeDefaultBot bot={b} onDone={loaded.reload} />
+                ) : (
+                  !retired && <p className="small muted">Turn it on first. Only a bot that's on can be an integration's default bot.</p>
+                )}
+              </>
             )}
             <p className="small muted">
               {spec?.handoff
@@ -232,7 +240,7 @@ export function BotDetailPage() {
                 {spec.heartbeat && (
                   <div className="small">
                     <p>
-                      Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))} and starts a session only when something
+                      Checks <code>{spec.heartbeat.watcher}</code> {everyLabel(Number(spec.heartbeat.interval?.seconds ?? 0n))}, and only starts work when something
                       changed. Last checked {b.lastHeartbeatAt ? relativeTime(b.lastHeartbeatAt) : "never"}.
                     </p>
                     {spec.heartbeat.config && Object.keys(spec.heartbeat.config).length > 0 && (
@@ -250,7 +258,7 @@ export function BotDetailPage() {
           <section aria-labelledby="recent-title" className="card bot-card">
             <h2 id="recent-title">Recent work</h2>
             {runs.error && <ErrorBanner message={runs.error} onRetry={runs.reload} />}
-            {runs.data && runs.data.length === 0 && <p className="muted small">No runs yet. They appear here when work, a schedule or the heartbeat wakes it.</p>}
+            {runs.data && runs.data.length === 0 && <p className="muted small">No runs yet. They appear here when work, a schedule or a check wakes it.</p>}
             {runs.data && runs.data.length > 0 && (
               <ul className="recent-work" aria-label="Recent work">
                 {runs.data.slice(0, 5).map((r) => (
@@ -314,9 +322,10 @@ export function BotDetailPage() {
           <h2 id="goal-title">How it runs</h2>
           <dl className="kv">
             <div>
-              <dt>Agent</dt>
+              <dt>Runs on</dt>
               <dd>
                 <code>{spec?.agent || "—"}</code>
+                <span className="field-hint">The agent program that does the thinking. Bots made from the same template share one.</span>
               </dd>
             </div>
             <div>
@@ -361,7 +370,7 @@ export function BotDetailPage() {
           <h2 id="runs-title">Run history</h2>
           {runs.data && runs.data.length > 0 && <span className="muted small">{money(totalCents)} across these runs</span>}
         </div>
-        {runs.data && runs.data.length === 0 && <EmptyState title="No runs yet">Runs appear here when work, a schedule or the heartbeat wakes the bot.</EmptyState>}
+        {runs.data && runs.data.length === 0 && <EmptyState title="No runs yet">Runs appear here when work, a schedule or a check wakes the bot.</EmptyState>}
         {runs.data && runs.data.length > 0 && (
           <div className="table-wrap">
             <table className="table">
@@ -475,8 +484,7 @@ function AutonomyCard({
       <div className="bot-card-head">
         <h2 id="dial-title">How far it goes on its own</h2>
         <span className="muted small">
-          Crew ceiling: {LEVEL_TITLE[ceiling]}
-          {!crew.data?.ceiling && crew.data && " (the default)"}
+          This crew allows up to {LEVEL_TITLE[ceiling]}. A maintainer can change it on the <Link to={`/crews/${bot.crewId}#bot-limits-title`}>crew page</Link>.
         </span>
       </div>
       <RadioTiles
@@ -759,7 +767,9 @@ function SkillsCard({ bot, statuses, canChange, onChanged }: { bot: Bot; statuse
           })}
         </ul>
       ) : (
-        <p className="small">No Library skills pinned.</p>
+        <p className="small">
+          No Library skills pinned. Skills that come with its agent are in the <Link to="/library">Library</Link>.
+        </p>
       )}
       {canChange && !adding && pins.length < 8 && (
         <Button size="sm" disabled={busy} onClick={() => setAdding(true)}>
@@ -797,9 +807,9 @@ function SkillsCard({ bot, statuses, canChange, onChanged }: { bot: Bot; statuse
         </p>
       )}
       <p className="muted small">A skill is guidance in its prompt: it gives no tool and changes none of its rules.</p>
-      <h3 className="small">Lessons it works under</h3>
+      <h3 className="small">Lessons it follows</h3>
       {shown.length > 0 ? (
-        <ul className="chips" aria-label="Lessons it works under">
+        <ul className="chips" aria-label="Lessons it follows">
           {shown.map((l) => (
             <li key={l.id}>
               <Link className="tag-chip" to="/lessons" title={l.text}>
@@ -809,9 +819,9 @@ function SkillsCard({ bot, statuses, canChange, onChanged }: { bot: Bot; statuse
           ))}
         </ul>
       ) : (
-        <p className="small">No lessons bound to it; its agent's own skills come with the agent.</p>
+        <p className="small">No lessons yet.</p>
       )}
-      <p className="muted small">Crew conventions grow from lessons in review comments.</p>
+      <p className="muted small">Lessons come from review comments on the crew's merge requests.</p>
     </section>
   );
 }

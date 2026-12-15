@@ -157,11 +157,11 @@ describe("a Concierge reply", () => {
     list.mockRejectedValueOnce(new ConnectError("HTTP 503", Code.Unavailable));
     // A pause makes the page look for approvals, and that look fails.
     await act(async () => reply.push(working, { type: "status", state: "input_required", taskId: "task-1" }));
-    const banner = await screen.findByText("We couldn't reach Workbench. Check your connection and try again.");
+    const banner = await screen.findByText("Something went wrong on our side. Try again in a moment.");
     const calls = list.mock.calls.length;
     fireEvent.click(within(banner.closest(".banner")!).getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(list.mock.calls.length).toBeGreaterThan(calls));
-    await waitFor(() => expect(screen.queryByText("We couldn't reach Workbench. Check your connection and try again.")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Something went wrong on our side. Try again in a moment.")).toBeNull());
     list.mockRestore();
   });
 
@@ -170,7 +170,7 @@ describe("a Concierge reply", () => {
     await act(async () => reply.fail(new ConnectError("upstream model unavailable", Code.Unavailable)));
 
     const alert = await screen.findByRole("alert");
-    expect(within(alert).getByText("I couldn't reach the planning model just now")).toBeInTheDocument();
+    expect(within(alert).getByText("The Concierge couldn't reply just now")).toBeInTheDocument();
     expect(within(alert).getByText(/This is on our side, not something you did\. Nothing was started\./)).toBeInTheDocument();
     expect(within(alert).getByText("Your message is saved")).toBeInTheDocument();
     expect(announcement()).toHaveTextContent("Concierge couldn't reply. Your message is saved; you can try again.");
@@ -191,7 +191,7 @@ describe("a Concierge reply", () => {
       reply.push(working, { type: "status", state: "failed", taskId: "task-1" });
       reply.end();
     });
-    expect(await screen.findByRole("alert")).toHaveTextContent("I couldn't reach the planning model just now");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The Concierge couldn't reply just now");
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
