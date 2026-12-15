@@ -43,6 +43,8 @@ import { useConfirm } from "@/ui/useConfirm";
 import { InfoHint } from "@/ui/Tooltip";
 import { AGENT_OR_BOT_HINT, boardColumns, COLUMN_HINT, phaseLabel } from "./logic";
 import { GoalPlanner } from "./GoalPlanner";
+import { TaskError } from "./TaskError";
+import { retryLine, retryPending } from "./taskError";
 import { mayAddTasks } from "./goalPlanner";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
@@ -299,9 +301,14 @@ export function TaskCard({
       <p className="task-line small">
         <ShieldCheck size={14} aria-hidden />
         <span className="task-line-text">{verifiesTitle ? `${checkLabel(task.verificationKind, goal, actor.personId)} for “${verifiesTitle}”` : checkLabel(task.verificationKind, goal, actor.personId)}</span>
-        {!task.verifiesTaskId && <OutcomeBadge outcome={outcome} status={task.status} />}
+        {!task.verifiesTaskId && !retryPending(task) && <OutcomeBadge outcome={outcome} status={task.status} />}
       </p>
-      {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED) && <p className="task-error small">{task.lastError}</p>}
+      {retryPending(task) && (
+        <p className="small task-retry" role="status">
+          {retryLine(task)}
+        </p>
+      )}
+      {task.lastError && (task.status === TaskStatus.FAILED || task.status === TaskStatus.CANCELLED || retryPending(task)) && <TaskError error={task.lastError} />}
       {(checks.length > 0 || report || task.instructions) && (
         <details className="task-more">
           <summary className="small">Details{checks.length > 0 ? ` · ${checks.length === 1 ? "1 check" : `${checks.length} checks`}` : ""}</summary>
@@ -449,16 +456,17 @@ function TaskRow({ task, goal, actor, botId, onTask }: { task: WorkTask; goal: G
   const outcome = task.verification?.outcome ?? VerificationOutcome.UNSPECIFIED;
   return (
     <li className={`task-row task-${TaskStatus[task.status].toLowerCase()}`}>
-      <Badge tone={TASK_STATUS_TONE[task.status]}>{TASK_STATUS_LABEL[task.status]}</Badge>
+      {retryPending(task) ? <Badge tone="warning">Will try again</Badge> : <Badge tone={TASK_STATUS_TONE[task.status]}>{TASK_STATUS_LABEL[task.status]}</Badge>}
       <div className="task-row-main">
         <span className="task-title">{task.title}</span>
         <span className="task-line small muted">
           <Assignee task={task} botId={botId} />
           <span aria-hidden>·</span>
           <span>{checkLabel(task.verificationKind, goal, actor.personId)}</span>
-          {!task.verifiesTaskId && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
+          {!task.verifiesTaskId && !retryPending(task) && outcome !== VerificationOutcome.UNSPECIFIED && <OutcomeBadge outcome={outcome} status={task.status} />}
         </span>
-        {task.status === TaskStatus.FAILED && task.lastError && <span className="task-error small">{task.lastError}</span>}
+        {retryPending(task) && <span className="small task-retry">{retryLine(task)}</span>}
+        {(task.status === TaskStatus.FAILED || retryPending(task)) && task.lastError && <TaskError error={task.lastError} />}
       </div>
       <div className="task-row-side">
         {task.sessionId && (
