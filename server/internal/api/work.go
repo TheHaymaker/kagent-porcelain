@@ -382,6 +382,26 @@ func (s *Server) WatchBoard(req *wb.WatchBoardRequest, stream grpc.ServerStreami
 	}
 }
 
+// AddTasks implements WorkService: tasks added to a goal from its board.
+func (s *Server) AddTasks(ctx context.Context, req *wb.AddTasksRequest) (*wb.AddTasksResponse, error) {
+	c, err := s.caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	w, err := s.work()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := s.visibleGoal(ctx, c, req.GetGoalId()); err != nil {
+		return nil, err
+	}
+	tasks, err := w.AddTasks(ctx, s.workActor(c), req.GetGoalId(), specsFromProto(req.GetTasks()))
+	if err != nil {
+		return nil, workStatus(err)
+	}
+	return &wb.AddTasksResponse{Tasks: tasksOut(tasks)}, nil
+}
+
 // StartTask implements WorkService.
 func (s *Server) StartTask(ctx context.Context, req *wb.StartTaskRequest) (*wb.StartTaskResponse, error) {
 	t, err := s.taskAction(ctx, req.GetTaskId(), func(w *ledger.Conductor, a ledger.Actor) (store.WorkTask, error) {

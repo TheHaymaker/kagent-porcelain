@@ -172,4 +172,22 @@ describe("New goal on the Board", () => {
     expect(await form.findByRole("alert")).toBeInTheDocument();
     expect(form.getByLabelText("Title")).toHaveValue("Fix flaky tests");
   });
+
+  it("says in plain words when the builder isn't set up, and stops offering it", async () => {
+    useServed(() => {
+      throw new ConnectError("invalid: the builder phase template needs work.phaseAgents.planner and builder in the server configuration", Code.InvalidArgument);
+    });
+    page("/board?crew=c1");
+    fireEvent.click(await screen.findByRole("button", { name: "New goal" }));
+    const dialog = await screen.findByRole("dialog", { name: "New goal" });
+    const form = within(dialog);
+    fireEvent.change(form.getByLabelText("Title"), { target: { value: "A holiday planner" } });
+    fireEvent.click(form.getByRole("button", { name: "Create goal" }));
+    expect(await form.findByText(/Planning with the builder isn't set up in this Workbench yet/)).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("phaseAgents");
+    const builder = form.getByRole("radio", { name: /Plan it with the builder/ });
+    expect(builder).toHaveAttribute("aria-disabled", "true");
+    expect(builder).toHaveTextContent("Not set up in this Workbench yet");
+    expect(form.getByRole("radio", { name: /Start empty/ })).toHaveAttribute("aria-checked", "true");
+  });
 });
