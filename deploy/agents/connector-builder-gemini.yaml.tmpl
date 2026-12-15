@@ -54,7 +54,9 @@ spec:
     # harness enforces these lists. No merge request, image build, Cloud Run
     # or app registration tool: a connector is not an app and is not
     # deployed from here. CI builds its image; the test copy tools only run
-    # that build apart from the crews' real tools.
+    # that build apart from the crews' real tools, and
+    # connector_request_deploy only asks: an approver decides, and a merge
+    # request in the crew's GitOps project carries the deploy.
     - mcp:
         server: {kind: RemoteMCPServer, name: workbench-api}
         tools:
@@ -64,6 +66,7 @@ spec:
           - connector_test_copy
           - connector_try_tool
           - connector_status
+          - connector_request_deploy
     - mcp:
         server: {kind: RemoteMCPServer, name: gitlab-mcp}
         tools:

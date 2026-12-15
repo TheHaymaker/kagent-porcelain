@@ -16,6 +16,7 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
 
@@ -59,7 +60,12 @@ type Service struct {
 	Role func(ctx context.Context, personID string, groups []string, crewID string) (string, error)
 	// IsPlatform says whether groups make a platform engineer.
 	IsPlatform func(groups []string) bool
-	Log        *slog.Logger
+	// Approvals, GitOps and GitOpsCrews carry a tested connector into its
+	// crew (deploy.go). Without them deploys are off.
+	Approvals   Approvals
+	GitOps      library.GitOps
+	GitOpsCrews GitOpsCrews
+	Log         *slog.Logger
 	// poll is how often a starting test copy is looked at; tests shorten it.
 	poll time.Duration
 }
@@ -264,7 +270,7 @@ func (s *Service) Get(ctx context.Context, c identity.Caller, id string) (View, 
 	if err != nil {
 		return View{}, err
 	}
-	return s.view(ctx, cr, con, spec, 0)
+	return s.view(ctx, cr, s.settle(ctx, con), spec, 0)
 }
 
 // view waits up to wait for the test copy, then describes the connector.

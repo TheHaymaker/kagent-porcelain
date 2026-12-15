@@ -47,10 +47,30 @@ type Workload struct {
 	// empty.
 	IngressNamespace string
 	IngressLabels    map[string]string
+	// AlsoFrom are further pods that may connect, in another namespace: the
+	// kagent controller that lists a crew connector's tools.
+	AlsoFrom []Peer
+}
+
+// Peer is a set of pods in one namespace.
+type Peer struct {
+	Namespace string
+	Labels    map[string]string
+}
+
+func (p Peer) peer() networkingv1.NetworkPolicyPeer {
+	return networkingv1.NetworkPolicyPeer{
+		NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"kubernetes.io/metadata.name": p.Namespace}},
+		PodSelector:       &metav1.LabelSelector{MatchLabels: p.Labels}}
 }
 
 // CallerSecret is the Secret holding the token callers send.
 func (w Workload) CallerSecret() string { return w.Name + "-caller" }
+
+// HeaderSecret is the Secret holding the caller token as the whole
+// Authorization header ("Bearer <token>"), for a RemoteMCPServer's
+// headersFrom.
+func (w Workload) HeaderSecret() string { return w.Name + "-caller-header" }
 
 // UpstreamSecret is the Secret holding the other system's credential.
 func (w Workload) UpstreamSecret() string { return w.Name + "-upstream" }
@@ -162,9 +182,11 @@ func (w Workload) NetworkPolicy() *networkingv1.NetworkPolicy {
 	tcp, udp := corev1.ProtocolTCP, corev1.ProtocolUDP
 	from := networkingv1.NetworkPolicyPeer{PodSelector: &metav1.LabelSelector{}}
 	if len(w.IngressLabels) > 0 {
-		from = networkingv1.NetworkPolicyPeer{
-			NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"kubernetes.io/metadata.name": w.IngressNamespace}},
-			PodSelector:       &metav1.LabelSelector{MatchLabels: w.IngressLabels}}
+		from = Peer{Namespace: w.IngressNamespace, Labels: w.IngressLabels}.peer()
+	}
+	peers := []networkingv1.NetworkPolicyPeer{from}
+	for _, p := range w.AlsoFrom {
+		peers = append(peers, p.peer())
 	}
 	https, dns := intstr.FromInt32(443), intstr.FromInt32(53)
 	in := intstr.FromInt32(port)
@@ -174,7 +196,7 @@ func (w Workload) NetworkPolicy() *networkingv1.NetworkPolicy {
 		Spec: networkingv1.NetworkPolicySpec{
 			PodSelector: metav1.LabelSelector{MatchLabels: w.selector()},
 			PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress, networkingv1.PolicyTypeEgress},
-			Ingress:     []networkingv1.NetworkPolicyIngressRule{{From: []networkingv1.NetworkPolicyPeer{from}, Ports: []networkingv1.NetworkPolicyPort{{Protocol: &tcp, Port: &in}}}},
+			Ingress:     []networkingv1.NetworkPolicyIngressRule{{From: peers, Ports: []networkingv1.NetworkPolicyPort{{Protocol: &tcp, Port: &in}}}},
 			Egress: []networkingv1.NetworkPolicyEgressRule{
 				{To: []networkingv1.NetworkPolicyPeer{{NamespaceSelector: &metav1.LabelSelector{}}},
 					Ports: []networkingv1.NetworkPolicyPort{{Protocol: &udp, Port: &dns}, {Protocol: &tcp, Port: &dns}}},
