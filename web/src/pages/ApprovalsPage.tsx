@@ -71,7 +71,7 @@ export function ApprovalsPage() {
           <span className="waiting-badge">{waiting} waiting</span>
         </TopbarSlot>
       )}
-      <PageHeader title="Approvals" description="Steps that need a person's go-ahead before an agent carries on." />
+      <PageHeader title="Approvals" description="Steps that wait for a person's OK. If you refuse, the builder stops that step and tells the person who asked." />
       <Tabs
         label="Approval lists"
         idPrefix="inbox"
