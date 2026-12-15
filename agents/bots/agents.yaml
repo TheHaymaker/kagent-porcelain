@@ -131,3 +131,13 @@ metadata:
 spec:
   template: {ref: {name: designer}}
   harnessRef: {name: kagent-default}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: connector-builder
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: connector-builder}
+spec:
+  template: {ref: {name: connector-builder}}
+  harnessRef: {name: kagent-default}

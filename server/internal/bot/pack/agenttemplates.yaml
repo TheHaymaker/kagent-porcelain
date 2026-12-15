@@ -370,3 +370,41 @@ spec:
           - gitlab_list_merge_requests
           - gitlab_get_merge_request
           - gitlab_comment_merge_request
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: connector-builder
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: connector-builder}
+spec:
+  description: >-
+    Builds connectors for the crew: a new GitLab project from the
+    python-mcp-server template with one tool per agreed action, read-only
+    unless a write was asked for, on its own branch as a draft merge request
+    with its checks run. Never merges, approves, deploys or registers one,
+    and never sees its credential.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: connector-builder.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_list_templates
+          - gitlab_create_project
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_create_branch
+          - gitlab_commit_files
+          - gitlab_restore_from_template
+          - gitlab_create_draft_merge_request
+          - gitlab_get_merge_request
+          - gitlab_get_pipeline_status
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_run_checks, build_get_status]
