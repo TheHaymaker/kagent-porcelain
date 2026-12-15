@@ -21,6 +21,26 @@ export const CATEGORY_LABEL: Record<ToolCategory, string> = {
   asked: "Asked",
 };
 
+/** Where a step stands: only a done step has done what its category says. */
+export type StepStatus = "running" | "waiting" | "done" | "failed" | "not_run";
+
+export const STEP_STATUS_LABEL: Record<StepStatus, string> = {
+  running: "Running",
+  waiting: "Waiting for approval",
+  done: "Done",
+  failed: "Failed",
+  not_run: "Not run",
+};
+
+/**
+ * The label a step's badge shows: what it did once it is done ("Deployed"),
+ * and where it stands until then ("Waiting for approval"), so a deploy that
+ * waits for a yes never reads as deployed.
+ */
+export function stepLabel(name: string, status: StepStatus): string {
+  return status === "done" ? CATEGORY_LABEL[toolCategory(name)] : STEP_STATUS_LABEL[status];
+}
+
 /** "write_file" → "Write file"; strips an MCP server prefix ("github__create_pr"). */
 export function humanToolName(name: string): string {
   if (/workbench_show$/.test(name)) return "Progress update";
@@ -78,4 +98,21 @@ export function plainStep(name: string, args?: unknown): PlainStep {
     return file ? { done: `Changed ${file}`, doing: `changing ${file}` } : { done: "Saved changes", doing: "saving changes" };
   }
   return { done: "Worked on the app", doing: "working on the app" };
+}
+
+/** A step in plain words, as it stands: done, under way, waiting or stopped. */
+export function plainStepText(name: string, args: unknown, status: StepStatus): string {
+  const step = plainStep(name, args);
+  switch (status) {
+    case "done":
+      return step.done;
+    case "running":
+      return step.doing[0]!.toUpperCase() + step.doing.slice(1);
+    case "waiting":
+      return `Waiting for approval: ${step.doing}`;
+    case "failed":
+      return `Failed while ${step.doing}`;
+    case "not_run":
+      return `Stopped before ${step.doing}`;
+  }
 }
