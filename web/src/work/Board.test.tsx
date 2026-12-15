@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { setApiTransport } from "@/api/transport";
 import { StaticAuthProvider } from "@/auth/AuthContext";
 import { BotService } from "@/gen/workbench/v1/bots_pb";
@@ -24,6 +25,7 @@ import { ME, OTHER } from "@/test/fixtures";
 import { renderWithRouter, useServices } from "@/test/render";
 import { COLUMNS } from "./logic";
 import { WorkBoard } from "./Board";
+import { STALE_MS } from "./useBoard";
 
 afterEach(() => setApiTransport(undefined));
 
@@ -131,5 +133,40 @@ describe("WorkBoard", () => {
     renderBoard([Role.REQUESTER, Role.PLATFORM_ENGINEER], OTHER);
     expect(await screen.findByRole("button", { name: "Start" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Record check" })).toBeInTheDocument();
+  });
+
+  it("says nothing when the watch first drops, says the board may be out of date after 30 seconds, and clears it once it reconnects", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let calls = 0;
+      let down = true;
+      useServices((r) =>
+        r.service(WorkService, {
+          async *watchBoard() {
+            const n = ++calls;
+            if (n > 1 && down) throw new ConnectError("upstream reset", Code.Unavailable);
+            yield { board: board(ready) };
+            if (n === 1) throw new ConnectError("upstream reset", Code.Unavailable);
+            await new Promise(() => {});
+          },
+        }),
+      );
+      renderBoard([Role.REQUESTER]);
+      await screen.findByRole("article", { name: "Post to Teams" });
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(screen.queryByText(/stopped updating/)).toBeNull();
+      expect(screen.queryByText(/Check your connection/)).toBeNull();
+
+      await act(() => vi.advanceTimersByTimeAsync(STALE_MS + 5000));
+      expect(await screen.findByText("This board stopped updating, so it may be out of date.")).toBeInTheDocument();
+      expect(screen.getByRole("article", { name: "Post to Teams" })).toBeInTheDocument();
+
+      // The next watch opens and stays open: the notice goes.
+      down = false;
+      fireEvent.click(screen.getByRole("button", { name: "Reconnect" }));
+      await waitFor(() => expect(screen.queryByText(/stopped updating/)).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

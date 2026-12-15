@@ -37,12 +37,14 @@ import {
 } from "./logic";
 import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
+import { StaleNotice } from "./StaleNotice";
 import { useConfirm } from "@/ui/useConfirm";
 import { GoalPlanner } from "./GoalPlanner";
 import { mayAddTasks } from "./goalPlanner";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
-  const { board, error, loading, applyTask, reconnect } = useBoard(scope);
+  const live = useBoard(scope);
+  const { board, error, loading, applyTask, reconnect } = live;
   const { me } = useAuth();
   const actor: TaskActor = { personId: me?.person?.id ?? "", platform: abilities(me).platform };
   const hasBots = !!board?.columns.some((c) => c.tasks.some((t) => t.assigneeKind === AssigneeKind.BOT));
@@ -69,8 +71,7 @@ export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardS
       botIds={botIds}
       compact={compact}
       onTask={applyTask}
-      stale={error}
-      onReconnect={reconnect}
+      live={live}
       planner={planner ? (hasTasks) => <GoalPlanner goal={planner} hasTasks={hasTasks} onTask={applyTask} /> : undefined}
     />
   );
@@ -92,7 +93,7 @@ export function AppBoardCard({ appId, appName, state }: { appId: string; appName
           Full board
         </Link>
       </div>
-      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} stale={state.error} />
+      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} live={state} />
     </section>
   );
 }
@@ -103,8 +104,7 @@ export function BoardView({
   botIds = new Map(),
   compact = false,
   onTask,
-  stale,
-  onReconnect,
+  live,
   planner,
 }: {
   board: Board;
@@ -112,9 +112,8 @@ export function BoardView({
   botIds?: Map<string, string>;
   compact?: boolean;
   onTask: (task: WorkTask) => void;
-  /** Why live updates stopped, while the last board is still shown. */
-  stale?: string;
-  onReconnect?: () => void;
+  /** The watch behind the board, to say when it stopped updating. */
+  live?: BoardState;
   /** Ways to add tasks, shown above the columns; told whether there are any yet. */
   planner?: (hasTasks: boolean) => ReactNode;
 }) {
@@ -128,16 +127,7 @@ export function BoardView({
   const done = all.filter((t) => t.status === TaskStatus.DONE).length;
   return (
     <div className={`board ${compact ? "board-compact" : ""}`}>
-      {stale && (
-        <p className="small muted board-stale" role="status">
-          Live updates paused, trying again: {stale}
-          {onReconnect && (
-            <Button size="sm" variant="ghost" onClick={onReconnect}>
-              Try now
-            </Button>
-          )}
-        </p>
-      )}
+      {live && <StaleNotice state={live} />}
       <ul className="goal-list" aria-label="Goals on this board">
         {board.goals.map((g) => (
           <GoalRow key={g.id} goal={g} />
