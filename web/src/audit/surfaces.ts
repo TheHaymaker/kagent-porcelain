@@ -4,18 +4,23 @@
  * off. The server sends one of these for every event, old rows included.
  */
 export const SURFACES = [
-  { id: "web", label: "Web", hint: "A person, in the web app" },
-  { id: "mobile", label: "Mobile", hint: "A person, in the phone app" },
-  { id: "teams", label: "Teams", hint: "A person, in Teams" },
-  { id: "mcp", label: "/mcp", hint: "A person's own MCP client" },
-  { id: "wb", label: "wb", hint: "A person, on the command line" },
-  { id: "webhook", label: "Webhook", hint: "Work that came in from a connected system" },
-  { id: "schedule", label: "Schedule", hint: "A schedule or heartbeat" },
-  { id: "handoff", label: "Handoff", hint: "One bot handing work to another" },
-  { id: "system", label: "System", hint: "Workbench's own housekeeping" },
+  { id: "web", label: "Web", hint: "A person, in the web app", engineer: false },
+  { id: "mobile", label: "Mobile", hint: "A person, in the phone app", engineer: false },
+  { id: "teams", label: "Teams", hint: "A person, in Teams", engineer: false },
+  { id: "mcp", label: "/mcp", hint: "A person's own MCP client", engineer: true },
+  { id: "wb", label: "wb", hint: "A person, on the command line", engineer: true },
+  { id: "webhook", label: "Webhook", hint: "Work that came in from a connected system", engineer: true },
+  { id: "schedule", label: "Schedule", hint: "A schedule or heartbeat", engineer: false },
+  { id: "handoff", label: "Handoff", hint: "One bot handing work to another", engineer: false },
+  { id: "system", label: "System", hint: "Workbench's own housekeeping", engineer: false },
 ] as const;
 
 export type SurfaceId = (typeof SURFACES)[number]["id"];
+
+/** The surfaces offered as filters: Maker mode leaves out the technical ones (/mcp, wb, Webhook). */
+export function surfaceChoices(maker: boolean): (typeof SURFACES)[number][] {
+  return SURFACES.filter((s) => !maker || !s.engineer);
+}
 
 /** The pill and column label for a surface; an unknown one shows as sent. */
 export function surfaceLabel(surface: string): string {

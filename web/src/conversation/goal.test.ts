@@ -3,7 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { SurfaceStore } from "@/a2ui/store";
 import { DeliverableKind, GoalSchema, GoalStatus, TaskStatus, WorkTaskSchema } from "@/gen/workbench/v1/work_pb";
 import { deliverableLanes } from "@/work/deliverables";
-import { conversationGoalId, goalProgress, laneChecks, laneState } from "./goal";
+import { conversationGoalId, goalProgress, laneChecks, laneState, taskHelper } from "./goal";
 import type { Entry } from "./state";
 
 const CATALOG = "https://workbench.dev/catalogs/workbench/v1/catalog.json";
@@ -73,7 +73,7 @@ describe("laneState", () => {
 
   it("is Checking while its check runs, and names who checks", () => {
     const tasks = plan();
-    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "checking", label: "Checking", detail: "workbench-verifier is checking it." });
+    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "checking", label: "Checking", detail: "The Verifier is checking it." });
     expect(laneChecks(lane(tasks, "app"))).toBeUndefined();
   });
 
@@ -83,7 +83,7 @@ describe("laneState", () => {
     expect(state).toMatchObject({ key: "waiting", label: "Waiting", tone: "warning", detail: "Waiting for a data steward to approve a step." });
     expect(state.waitingTask?.id).toBe("rep");
     // Without the approval it is just in progress.
-    expect(laneState(lane(tasks, "rep"), tasks)).toMatchObject({ key: "doing", label: "In progress", detail: "analyst is working on it." });
+    expect(laneState(lane(tasks, "rep"), tasks)).toMatchObject({ key: "doing", label: "In progress", detail: "The Analyst is working on it." });
   });
 
   it("says what a lane that hasn't started waits for", () => {
@@ -93,10 +93,23 @@ describe("laneState", () => {
     ];
     expect(laneState(lane(tasks, "con"), tasks)).toMatchObject({ key: "ready", label: "Ready to start" });
     expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "queued", label: "Waiting", detail: "Starts once Booking system is done." });
+    const two = [...tasks, task({ id: "rep", title: "Report", position: 3, deliverable: DeliverableKind.REPORT, dependsOn: ["con", "app"] })];
+    expect(laneState(lane(two, "rep"), two)).toMatchObject({ key: "queued", detail: "Starts once Booking system and Gaps page are done." });
+  });
+
+  it("names Workbench's own helpers plainly, and says when nobody has a task yet", () => {
+    expect(taskHelper(task({ assignee: "builder-gemini" }))).toBe("The builder");
+    expect(taskHelper(task({ assignee: "workbench/reviewer" }))).toBe("A reviewer");
+    expect(taskHelper(task({}))).toBe("Not picked up yet");
   });
 
   it("needs attention when a step failed, with the reason", () => {
     const tasks = [task({ id: "app", title: "Gaps page", deliverable: DeliverableKind.APP, status: TaskStatus.FAILED, lastError: "The build ran out of attempts." })];
-    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({ key: "attention", tone: "danger", detail: "The build ran out of attempts." });
+    expect(laneState(lane(tasks, "app"), tasks)).toMatchObject({
+      key: "attention",
+      tone: "danger",
+      detail: "This part stopped before it finished.",
+      error: "The build ran out of attempts.",
+    });
   });
 });

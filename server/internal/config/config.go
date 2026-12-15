@@ -18,6 +18,7 @@ import (
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/authz"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/connector"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/duration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
@@ -126,6 +127,9 @@ type Config struct {
 	// inside the app (ADR 0017). Omitted, IntegrationService answers
 	// Unimplemented. It needs ingest.integrationKeyFile.
 	Integrations *IntegrationsConfig `json:"integrations,omitempty"`
+	// Connectors runs test copies of the connectors crews build (P4.5).
+	// Omitted, the connector tools are left out.
+	Connectors *connector.Config `json:"connectors,omitempty"`
 }
 
 // IntegrationsConfig configures integrations.
@@ -678,6 +682,14 @@ func (c *Config) Validate() error {
 	errs = append(errs, c.WriteBack.Validate()...)
 	c.validateMessaging(add)
 	c.validatePreview(add)
+	if c.Connectors != nil {
+		if err := c.Connectors.Validate(); err != nil {
+			errs = append(errs, err.Error())
+		}
+		if !c.Crews.Kubernetes {
+			add("connectors needs crews.kubernetes: test copies run in the cluster")
+		}
+	}
 	if c.Library != nil {
 		errs = append(errs, c.Library.Validate()...)
 	}

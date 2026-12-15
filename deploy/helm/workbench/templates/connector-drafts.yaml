@@ -1,0 +1,65 @@
+{{- if .Values.connectors.drafts.enabled }}
+{{- $sa := .Values.crews.serviceAccount | default (printf "%s-controller" .Values.kagent.fullname) }}
+{{- $ns := .Values.connectors.drafts.namespace }}
+{{- if hasPrefix "crew-" $ns }}
+{{- fail "connectors.drafts.namespace must not be a crew namespace: test copies are kept apart from crews' real tools" }}
+{{- end }}
+# Connector test copies (P4.5, ADR 0018). Every crew's connector is first
+# run here, apart from the crew's real tools, so its tools can be tried and
+# their results shown in chat before anyone asks to deploy it. Writes are
+# off in every test copy, and each one only takes calls from the Workbench
+# server (its own NetworkPolicy, which the server writes with it).
+#
+# The server, running as kagent's controller, may manage the test copies'
+# Deployments, Services, NetworkPolicies and Secrets in this one namespace,
+# and list its pods to read why a copy is not starting and which image it
+# runs. It has no rights in crew namespaces from this file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    app.kubernetes.io/part-of: workbench
+    workbench.dev/purpose: connector-test-copies
+    # The scaffold runs as a non-root user with no capabilities.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workbench-connector-drafts
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, create, update]
+  - apiGroups: [""]
+    resources: [services, secrets]
+    verbs: [get, create, update]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, create, update]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workbench-connector-drafts
+  namespace: {{ $ns }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: workbench-connector-drafts}
+subjects:
+  - {kind: ServiceAccount, name: {{ $sa }}, namespace: {{ .Release.Namespace }}}
+---
+# Nothing reaches a test copy unless its own policy lets it in.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: {{ $ns }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+{{- end }}

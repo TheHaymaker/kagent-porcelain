@@ -13,13 +13,16 @@ import { CheckCircle2, CircleAlert, CircleDashed, Hourglass, KanbanSquare, ListC
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { waitingOn } from "@/approvals/logic";
+import { askWhatHappened, fillComposer } from "@/conversation/composer";
 import { goalProgress, laneChecks, laneState, type GoalProgress, type LaneStateKey, type LaneWait } from "@/conversation/goal";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
+import { useWorkspace } from "@/layout/Workspace";
 import { TaskStatus, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { Badge } from "@/ui/Badge";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { Button, ButtonLink } from "@/ui/Button";
 import { DELIVERABLE_LABEL, deliverableLanes } from "@/work/deliverables";
+import { StaleNotice } from "@/work/StaleNotice";
 import { useBoard, type BoardState } from "@/work/useBoard";
 import "./goalchat.css";
 
@@ -111,6 +114,8 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
   const lanes = deliverableLanes(goal.tasks).filter((l) => l.deliverable);
   const waits = useLaneWaits(goal.tasks);
   const { board, error, loading, reconnect } = goal.board;
+  // The task's own error is for engineers; a maker gets the way to ask about it.
+  const engineer = useWorkspace().mode === "engineer";
   const crewBoard = goal.goal?.crewId ? `/board?crew=${encodeURIComponent(goal.goal.crewId)}` : "/board";
 
   return (
@@ -120,19 +125,15 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
           <h2 id="goal-board-title">This goal's board</h2>
           <p className="muted small">
             {lanes.length > 0
-              ? `${lanes.length === 1 ? "1 deliverable" : `${lanes.length} deliverables`} for this goal only. Each finishes only when an independent check passes.`
-              : "This goal only. Each step finishes only when an independent check passes."}
+              ? "What this goal makes. A part counts as done only after a separate check passes, such as tests or a reviewer."
+              : "This goal only. A part counts as done only after a separate check passes, such as tests or a reviewer."}
           </p>
         </div>
         <Link to={crewBoard} className="small goal-board-all">
-          See every goal on the crew Board
+          See all goals
         </Link>
       </div>
-      {error && board && (
-        <p className="muted small" role="status">
-          Live updates paused: {error}
-        </p>
-      )}
+      <StaleNotice state={goal.board} />
       {!board && error && (
         <p className="muted small">
           The board didn't load. {error}{" "}
@@ -173,6 +174,14 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
                 </div>
                 <h3>{d.title}</h3>
                 <p className="muted small goal-lane-detail">{state.detail}</p>
+                {state.key === "attention" && (
+                  <>
+                    {engineer && state.error && <p className="muted small goal-lane-detail">{state.error}</p>}
+                    <Button variant="link" size="sm" onClick={() => fillComposer(askWhatHappened(d.title))}>
+                      Ask the builder what happened
+                    </Button>
+                  </>
+                )}
                 <div className="goal-lane-foot">
                   <span className={`small goal-lane-checks${checks && checks.passed === checks.total ? " all-passed" : ""}`}>
                     {wait ? <Link to={`/approvals/${wait.approvalId}`}>See the approval</Link> : (checks?.label ?? "No checks yet")}

@@ -18,7 +18,7 @@ import { ToastProvider } from "@/ui/Toast";
 import { BotDetailPage } from "@/pages/BotDetailPage";
 import { CrewDetailPage } from "@/pages/crews/CrewDetailPage";
 import { IntegrationDetailPage } from "@/pages/integrations/IntegrationDetailPage";
-import { groupChecks, readinessSummary } from "./logic";
+import { checkStatusLabel, groupChecks, readinessSummary } from "./logic";
 
 afterEach(() => setApiTransport(undefined));
 
@@ -97,5 +97,14 @@ describe("readiness logic", () => {
   it("sums up", () => {
     expect(readinessSummary([])).toBe("Ready for work.");
     expect(readinessSummary([check("a", ReadinessStatus.NEEDS_YOU, ReadinessKind.BOT, "b", "b")])).toBe("1 thing stops work.");
+  });
+
+  it("says when only a platform engineer can fix it", () => {
+    const engineer = create(ReadinessCheckSchema, { code: "crew.no_gateway_key", status: ReadinessStatus.NEEDS_YOU, fix: { label: "Ask a platform engineer to provision it" } });
+    const yours = create(ReadinessCheckSchema, { code: "bot.draft", status: ReadinessStatus.NEEDS_YOU, fix: { label: "Activate" } });
+    expect(checkStatusLabel(engineer)).toBe("Needs a platform engineer");
+    expect(checkStatusLabel(yours)).toBe("Needs you");
+    expect(readinessSummary([engineer])).toBe("1 thing stops work. A platform engineer needs to fix it.");
+    expect(readinessSummary([engineer, yours])).toBe("2 things stop work. A platform engineer needs to fix 1 of them.");
   });
 });

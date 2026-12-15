@@ -12,7 +12,7 @@ import { Button } from "@/ui/Button";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
 import { mrLabel, mrRunLines } from "@/work/inbox";
-import { capitalize } from "@/work/logic";
+import { capitalize, IGNORED_MESSAGE, nothingChanges, UNDONE_MESSAGE } from "@/work/logic";
 
 /** How many sessions bulk starts and imports run at a time per integration (ADR 0021 decision 11). */
 export const SESSIONS_AT_A_TIME = 5;
@@ -83,7 +83,7 @@ export function WhyWaiting({
           Why it is waiting
         </h2>
         <p>{why}</p>
-        {item.status === "ignored" && <p className="small">Ignored in Workbench only: the issue stays open at its source.</p>}
+        {item.status === "ignored" && <p className="small">Ignored in Workbench only. {nothingChanges([item.source])}</p>}
         {offer && <CreatePrompt offer={offer} workItemId={item.id} crewName={crewName} onCreated={() => onCreated?.()} />}
         {fix && (
           <p>
@@ -142,7 +142,7 @@ export function WorkItemActions({
         <Button
           icon={<Undo2 size={16} />}
           busy={busy === "undo"}
-          onClick={() => void run("undo", () => api.workItems.undoIgnoreWorkItem({ id: item.id }), "Taken back: it waits unrouted.")}
+          onClick={() => void run("undo", () => api.workItems.undoIgnoreWorkItem({ id: item.id }), UNDONE_MESSAGE)}
         >
           Undo ignore
         </Button>
@@ -198,14 +198,14 @@ export function WorkItemActions({
         </Button>
       ) : (
         <div className="filters">
-          <Field label="Why ignore it?" hint="Kept with the item. The issue stays open at its source.">
+          <Field label="Why ignore it?" hint={`Kept with the item. ${nothingChanges([item.source])}`}>
             {(id, hintId) => <TextInput id={id} aria-describedby={hintId} value={reason} onChange={(e) => setReason(e.target.value)} />}
           </Field>
           <Button
             variant="danger"
             busy={busy === "ignore"}
             disabled={!reason.trim()}
-            onClick={() => void run("ignore", () => api.workItems.ignoreWorkItem({ id: item.id, reason: reason.trim() }), "Ignored. Undo is on the item.")}
+            onClick={() => void run("ignore", () => api.workItems.ignoreWorkItem({ id: item.id, reason: reason.trim() }), IGNORED_MESSAGE)}
           >
             Ignore
           </Button>

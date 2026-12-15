@@ -30,7 +30,7 @@ export function ToolPicker({
   return (
     <fieldset className="tool-picker">
       <legend>Tools</legend>
-      {options.length === 0 && <p className="muted small">The crew has no tools granted, so its bots may use none. A crew maintainer grants them on the crew's page.</p>}
+      {options.length === 0 && <p className="muted small">The crew has no tools granted, so its bots may use none. A platform engineer adds tools on the crew's page.</p>}
       {options.map((s) => (
         <div key={s.server} className="tool-picker-server">
           <p className="grant-server">
@@ -42,7 +42,8 @@ export function ToolPicker({
               const k = key(s.server, t.tool);
               const on = selected.has(k);
               const tooHigh = !!t.needs && rank(t.needs) > rank(autonomy);
-              const why = !t.granted ? "not granted to the crew" : tooHigh ? `needs ${t.needs}` : "";
+              const needs = t.needs ?? "";
+              const why = !t.granted ? "not granted to the crew" : tooHigh ? `needs the ${needs.charAt(0).toUpperCase()}${needs.slice(1)} level` : "";
               return (
                 <label key={k} title={why || undefined}>
                   <input type="checkbox" checked={on} disabled={!on && (!t.granted || tooHigh)} onChange={(e) => toggle(k, e.target.checked)} />

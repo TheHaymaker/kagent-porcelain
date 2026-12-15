@@ -9,8 +9,9 @@ import { abilities } from "@/auth/roles";
 import { useWorkspace } from "@/layout/Workspace";
 import { VerifyChain } from "./VerifyChain";
 import { fullTime, personName } from "@/lib/format";
-import { SURFACES, surfaceHint, surfaceLabel, type SurfaceId } from "@/audit/surfaces";
+import { surfaceChoices, surfaceHint, surfaceLabel, type SurfaceId } from "@/audit/surfaces";
 import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
@@ -23,7 +24,7 @@ const TYPES = [
   { value: "app.", label: "Apps and deploys" },
   { value: "conversation.", label: "Conversations" },
   { value: "schedule.", label: "Schedules" },
-  { value: "work.", label: "Work board" },
+  { value: "work.", label: "Board" },
   { value: "bot.", label: "Bots" },
 ];
 const RANGES = [
@@ -32,7 +33,11 @@ const RANGES = [
   { value: "30", label: "Last 30 days" },
   { value: "", label: "Any time" },
 ];
-const SURFACE_PILLS: { id: SurfaceId | "all"; label: string }[] = [{ id: "all", label: "All" }, ...SURFACES.map((s) => ({ id: s.id, label: s.label }))];
+/** Where an act started, as filter pills; Maker mode leaves out the technical ones. */
+const surfacePills = (maker: boolean): { id: SurfaceId | "all"; label: string }[] => [
+  { id: "all", label: "All" },
+  ...surfaceChoices(maker).map((s) => ({ id: s.id, label: s.label })),
+];
 
 export function AuditPage() {
   const { me } = useAuth();
@@ -61,6 +66,19 @@ export function AuditPage() {
       ).events,
     [type, range, app, surface],
   );
+  // Only the filters that narrow the list, named as their pickers show them.
+  const narrowing = [
+    range && RANGES.find((r) => r.value === range)?.label,
+    type && TYPES.find((t) => t.value === type)?.label,
+    app && (apps.data?.find((a) => a.id === app)?.name ?? app),
+    surface !== "all" && surfaceLabel(surface),
+  ].filter((f): f is string => !!f);
+  const clearFilters = () => {
+    setType("");
+    setRange("");
+    setApp("");
+    setSurface("all");
+  };
   return (
     <div className="page">
       <PageHeader
@@ -104,16 +122,30 @@ export function AuditPage() {
           )}
         </Field>
       </div>
-      <FilterPills label="Surface" options={SURFACE_PILLS} value={surface} onChange={setSurface} />
+      <FilterPills label="Started from" options={surfacePills(mode === "maker")} value={surface} onChange={setSurface} />
       <States
         rpc={events}
         loading={<Skeleton shape="rows" count={6} label="Loading activity" />}
         errorTitle="Activity didn't load"
         isEmpty={(items) => items.length === 0}
         empty={
-          <EmptyState icon={<History size={22} />} title="No activity matches">
-            {surface === "all" ? "Try a wider time range." : `Nothing came from ${surfaceLabel(surface)} in this range. Try All, or a wider time range.`}
-          </EmptyState>
+          narrowing.length > 0 ? (
+            <EmptyState
+              icon={<History size={22} />}
+              title="No activity matches"
+              action={
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+            >
+              {`Filtered by ${narrowing.join(", ")}.`}
+            </EmptyState>
+          ) : (
+            <EmptyState icon={<History size={22} />} title="No activity yet">
+              What's asked, approved, refused and done in your conversations shows up here.
+            </EmptyState>
+          )
         }
       >
         {(items) => (
@@ -143,7 +175,7 @@ export function AuditPage() {
                 <div className="audit-surface" title={surfaceHint(e.surface) || undefined}>
                   {e.surface && (
                     <>
-                      <span className="sr-only">Surface: </span>
+                      <span className="sr-only">Started from: </span>
                       <Badge>{surfaceLabel(e.surface)}</Badge>
                     </>
                   )}

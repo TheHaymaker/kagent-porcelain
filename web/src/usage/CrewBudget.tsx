@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { PauseCircle } from "lucide-react";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -21,7 +22,8 @@ const resetsOn = (b: CrewBudget) => (b.resetsAt ? shortDate(b.resetsAt) : "the 1
 /**
  * The active crew's budget on the Usage screen (P0.12, usage_crew_budgets):
  * the crew, maker and bot-cap cards, what a used-up budget holds with Raise
- * budget or Ask a maintainer, spend per bot, and the crew's gateway sessions.
+ * budget or Ask a maintainer, spend per bot, and this month's spend by
+ * conversation.
  */
 export function CrewBudgetSection({ crewId }: { crewId: string }) {
   const budget = useRpc(async (signal) => (await api.usage.getCrewBudget({ crewId }, { signal })).budget, [crewId], { pollMs: 60000 });
@@ -39,8 +41,8 @@ export function CrewBudgetSection({ crewId }: { crewId: string }) {
             </section>
             <BotBars budget={b} />
             <section className="section" aria-labelledby="sessions-title">
-              <h2 id="sessions-title">Gateway sessions, this month</h2>
-              <States rpc={sessions} loading={<Skeleton lines={3} label="Loading sessions" />} errorTitle="Sessions didn't load">
+              <h2 id="sessions-title">Spend this month, by conversation</h2>
+              <States rpc={sessions} loading={<Skeleton lines={3} label="Loading conversations" />} errorTitle="Conversations didn't load">
                 {(rows) =>
                   rows.length === 0 ? (
                     <EmptyState title="No usage yet">
@@ -48,12 +50,12 @@ export function CrewBudgetSection({ crewId }: { crewId: string }) {
                     </EmptyState>
                   ) : (
                     <div className="table-wrap">
-                      <table className="table" aria-label={`${b.crewName} gateway sessions`}>
+                      <table className="table" aria-label={`${b.crewName} spend by conversation`}>
                         <thead>
                           <tr>
-                            <th scope="col">Session</th>
-                            <th scope="col">Actor</th>
-                            <th scope="col">Surface</th>
+                            <th scope="col">Conversation</th>
+                            <th scope="col">Who</th>
+                            <th scope="col">Started from</th>
                             <th scope="col" className="num">
                               Cost
                             </th>
@@ -63,7 +65,7 @@ export function CrewBudgetSection({ crewId }: { crewId: string }) {
                           {rows.map((r) => (
                             <tr key={r.sessionId}>
                               <td>
-                                <code>{r.sessionId}</code>
+                                <ConversationTitle sessionId={r.sessionId} />
                               </td>
                               <td>{r.actorKind === "bot" ? <Link to={`/bots/${r.actorId}`}>{r.actorName}</Link> : r.actorName}</td>
                               <td>{surfaceLabel(r.surface)}</td>
@@ -78,7 +80,7 @@ export function CrewBudgetSection({ crewId }: { crewId: string }) {
               </States>
             </section>
             {b.canChange && (
-              <BudgetDialog
+              <CrewBudgetDialog
                 budget={b}
                 mode={dialog ?? "change"}
                 open={dialog !== undefined}
@@ -94,6 +96,26 @@ export function CrewBudgetSection({ crewId }: { crewId: string }) {
       }
     </States>
   );
+}
+
+/**
+ * A conversation's title, linked to it. Someone else's conversation may be
+ * private, or removed, so it then says so instead of showing its ID.
+ */
+function ConversationTitle({ sessionId }: { sessionId: string }) {
+  const convo = useRpc(
+    async (signal) => {
+      try {
+        return (await api.sessions.getSession({ sessionId }, { signal })).session?.name || "Untitled conversation";
+      } catch (err) {
+        if (err instanceof ConnectError && (err.code === Code.NotFound || err.code === Code.PermissionDenied)) return null;
+        throw err;
+      }
+    },
+    [sessionId],
+  );
+  if (convo.data === null) return <span className="muted">A conversation you can&rsquo;t open</span>;
+  return <Link to={`/c/${encodeURIComponent(sessionId)}`}>{convo.data ?? "Conversation"}</Link>;
 }
 
 function UsedUpBanner({ budget: b, onRaise }: { budget: CrewBudget; onRaise: () => void }) {
@@ -232,8 +254,11 @@ function BotBars({ budget: b }: { budget: CrewBudget }) {
  * Changes the crew's monthly budget, with a reason and Undo. From the
  * used-up banner it raises; from the crew card it raises or lowers. A cut
  * below this month's spend pauses the crew's bots and new work at once.
+ * The crew's own page uses it too (T5-32), so the rule and the words are
+ * the same on both pages: a crew maintainer or a platform engineer, with a
+ * reason.
  */
-function BudgetDialog({
+export function CrewBudgetDialog({
   budget: b,
   mode,
   open,
@@ -292,9 +317,7 @@ function BudgetDialog({
         onClose();
       }}
     >
-      <p className="small">
-        <Badge tone="info">Crew maintainers only</Badge>
-      </p>
+      <p className="muted small">A crew maintainer or a platform engineer can change it. Bots stop when the crew reaches it.</p>
       <Field label="New monthly cap (USD)" hint={`Now ${money(b.monthlyCents)}, ${money(b.spentCentsMtd)} spent. ${mode === "raise" ? "Must be higher." : "Raise or lower it."}`}>
         {(id, hintId) => <TextInput id={id} aria-describedby={hintId} inputMode="decimal" value={text} data-autofocus onChange={(e) => setText(e.target.value)} />}
       </Field>

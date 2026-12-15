@@ -26,7 +26,7 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     expect(parseDollars("250")).toBe(25_000n);
     expect(parseDollars("$1,250.50")).toBe(125_050n);
     expect(parseDollars("ten")).toBeUndefined();
-    expect(surfaceLabel("mcp")).toBe("/mcp");
+    expect(surfaceLabel("mcp")).toBe("Editor");
     expect(surfaceLabel("")).toBe("not reported");
   });
 
@@ -96,15 +96,20 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     });
   });
 
-  it("lists spend per bot and the crew's sessions with their surface", async () => {
+  it("lists spend per bot and this month's spend by conversation, with where each started", async () => {
     const world = useMockWorld();
-    world.ops.runs.push(create(BotRunSchema, { id: "run_s", botId: "bot_deps", sessionId: "sess_42", startedAt: timestampNow(), costCents: 75n }));
+    const convo = world.addSession("Bump lodash in the ledger service");
+    world.ops.runs.push(create(BotRunSchema, { id: "run_s", botId: "bot_deps", sessionId: convo.id, startedAt: timestampNow(), costCents: 75n }));
     renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
     const bars = await screen.findByRole("list", { name: "Spend per bot in Finance Systems" });
     expect(within(bars).getByRole("link", { name: "dependency-maintainer" })).toHaveAttribute("href", "/bots/bot_deps");
-    const table = await screen.findByRole("table", { name: "Finance Systems gateway sessions" });
-    const row = within(table).getByText("sess_42").closest("tr")!;
-    expect(within(row).getByText("bot")).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Finance Systems spend by conversation" });
+    expect(within(table).getByRole("columnheader", { name: "Who" })).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: "Started from" })).toBeInTheDocument();
+    const title = await within(table).findByRole("link", { name: "Bump lodash in the ledger service" });
+    expect(title).toHaveAttribute("href", `/c/${encodeURIComponent(convo.id)}`);
+    const row = title.closest("tr")!;
+    expect(within(row).getByText("Bot")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "dependency-maintainer" })).toBeInTheDocument();
   });
 });

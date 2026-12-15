@@ -6,6 +6,7 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { isPlatform } from "@/auth/roles";
 import { WebhookMode } from "@/gen/workbench/v1/integrations_pb";
+import { LibraryEntryKind } from "@/gen/workbench/v1/library_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { isNotSetUp, targetLabel } from "@/integrations/logic";
 import { fullTime, relativeTime } from "@/lib/format";
@@ -13,6 +14,7 @@ import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { Button } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
+import { PiecesGuide } from "@/ui/PiecesGuide";
 import { EmptyState, Skeleton, States } from "@/ui/States";
 import { AddIntegrationDialog, useManagedCrews } from "./AddIntegrationDialog";
 import { KindLabel, StatusBadge } from "./parts";
@@ -23,8 +25,8 @@ export const TEAMS_SETUP_URL = "https://github.com/thehaymaker/kagent-porcelain/
 /** The page's answer when the deployment has no integrations configuration. */
 export function NotSetUp() {
   return (
-    <EmptyState icon={<Plug size={22} />} title="Integrations aren't set up on this deployment">
-      A platform engineer turns them on in Workbench's configuration (<code>integrations</code>). Until then, work sources are connected at deploy time.
+    <EmptyState icon={<Plug size={22} />} title="Integrations aren't turned on here yet">
+      Ask a platform engineer to turn them on.
     </EmptyState>
   );
 }
@@ -58,7 +60,12 @@ export function IntegrationsPage() {
     <div className="page">
       <PageHeader
         title="Integrations"
-        description="Jira projects, GitLab projects and alert sources that send work to a crew. Each has its own webhook address and secret."
+        description={
+          <>
+            Jira projects, GitLab projects and alert sources that send work to a crew. Each has its own webhook address and secret. To let bots act in another
+            system, add a connector from the <Link to={`/library?kind=${LibraryEntryKind.MCP_SERVER}`}>Library</Link>.
+          </>
+        }
         actions={
           mayAdd && (
             <Button variant="primary" icon={<Plus size={16} />} onClick={() => setAddOpen(true)}>
@@ -67,6 +74,7 @@ export function IntegrationsPage() {
           )
         }
       />
+      <PiecesGuide />
       {/* The routing rules file (deploy/routing/rules.yaml): crews and bots it names that do not exist, with Create (P1.24). */}
       <ReadinessPanel kind={ReadinessKind.ROUTING_RULES} id="" here="/integrations" />
       {notSetUp ? (

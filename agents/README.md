@@ -74,8 +74,9 @@ bash back on for a skill.
 
 Which agent loads which skill: `building-reports` the Analyst,
 `designing-screens` and `explaining-in-plain-words` the Designer,
-`shaping-a-goal` and `explaining-in-plain-words` the Concierge, and
-`building-mcp-servers` the connector builder. Their prompts tell them to
+`shaping-a-goal` and `explaining-in-plain-words` the Concierge,
+`building-mcp-servers` the connector builder, and `building-bots` and
+`explaining-in-plain-words` the agent builder. Their prompts tell them to
 load these with `load_skill`. `server/internal/library` (`TestRepoSkillsLoad`)
 checks that every skill here loads with the ADK skill reader kagent uses and
 that each template names a skill that exists. To give a platform agent a
@@ -99,6 +100,7 @@ either.
 | `shaping-a-goal` | The Concierge's: turning a request into a goal. It tells its reader to plan and never build |
 | `designing-screens` | The Designer's: reviewing a test version's screens against the standard `designing-app-screens` builds to, and suggesting changes |
 | `building-mcp-servers` | The connector builder's: connectors from the `python-mcp-server` scaffold, one tool per described action, read-only unless a write was asked for, the credential never in chat |
+| `building-bots` | The agent builder's: pinning down one bot's job, fitting it to the crew's own tools, models and autonomy ceiling, a template or a bot of its own, a goal written as instructions, `bot_draft` with `checkOnly` before saving a draft the person activates themselves |
 
 ## Model gateway
 

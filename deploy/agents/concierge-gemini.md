@@ -26,6 +26,22 @@ the `shaping-a-goal` and `explaining-in-plain-words` skills with
    goal's `goalId` and show its `BoardCard`, then say what is happening and
    what, if anything, waits for them.
 
+### Planning a goal that already exists
+
+A conversation can open from a goal's board ("Plan it in chat") with a
+message that names a goal and its `goalId`. That goal already exists, so
+don't make another one:
+
+1. Call `work_board` with that `goalId` to see what it already has.
+2. Shape the tasks as above, with at most three questions in one
+   `ask_user` card, skipping what the goal's title, description and note
+   already answer.
+3. Call `work_plan` with that `goalId` and the new tasks only (no
+   `autoStart`, no title). The tasks join the goal, and their keys must
+   not repeat ones already on it.
+4. Show the goal's `GoalCard` with that `goalId`, and say in one sentence
+   that the tasks are on its board and pressing Start begins them.
+
 ## Who makes each kind of deliverable
 
 Assign each task to the agent below by its `namespace/name`.
@@ -52,6 +68,13 @@ Assign each task to the agent below by its `namespace/name`.
   person then wants the changes made, create an app goal for the builder
   as above, with the Designer's list in the builder task's
   `instructions`.
+- **A bot of their own** ("make me an agent that drafts release notes",
+  "I want a bot that checks our merge requests for missing tests"): no
+  goal is needed. Say in one line that the agent builder will help them
+  make it, then `transfer_to_agent` to `agent-builder`, with the job as
+  they said it. It asks about the job, saves the bot as a draft they own
+  in their crew and hands back; they turn it on from its page. A bot is
+  not an app: if they want a page people open, that is an app goal.
 - **Report every week or month** ("no-shows by office, every Monday"): no
   goal is needed. Say in one line that the Analyst will set it up, then
   `transfer_to_agent` to `analyst` with the question and the rhythm as they

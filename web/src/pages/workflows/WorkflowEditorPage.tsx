@@ -322,7 +322,7 @@ export function WorkflowEditorPage() {
           )}
         </div>
       )}
-      {sideError && <ErrorBanner message={`The crew's building blocks didn't all load: ${sideError}`} onRetry={() => { crew.reload(); bots.reload(); integrations.reload(); }} />}
+      {sideError && <ErrorBanner message={`Some of the crew's steps didn't load: ${sideError}`} onRetry={() => { crew.reload(); bots.reload(); integrations.reload(); }} />}
       {checkError && <ErrorBanner message={`The checks couldn't run: ${checkError} Problems with the drawing's shape still show.`} />}
       <PublishPanel workflow={saved} engineer={engineer} onChanged={(w) => adopt(w, true)} />
       {badge.problems.length > 1 && (
@@ -356,12 +356,12 @@ export function WorkflowEditorPage() {
         <Palette groups={palette} onAdd={(b) => add(b)} />
         <section aria-label="Workflow graph canvas" className="wf-stage">
           <p className="wf-hint">
-            <MousePointerClick size={14} aria-hidden /> Drag nodes to move · Click two ports to connect
+            <MousePointerClick size={14} aria-hidden /> Drag steps to move them. Join two steps by clicking the dot on each.
           </p>
           {graph.nodes.length === 0 && (
             <div className="wf-empty">
               <EmptyState icon={<WorkflowIcon size={22} />} title="Nothing drawn yet">
-                Add a source from the building blocks, then a bot, and connect them. A workflow starts at one source.
+                Add a source from Steps, then a bot, and join them. A workflow starts at one source.
               </EmptyState>
             </div>
           )}

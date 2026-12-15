@@ -1,0 +1,42 @@
+# Workbench bot record for the Agent builder on a crew: the platform agent
+# builder (deploy/agents/agent-builder-gemini) as a template a crew can add.
+# It takes work items labelled `new-bot` (route them to it with a routing
+# rule) or handed off by Triage, works out with the person who asked what
+# the new bot should do, and answers with a proposed bot that fits the
+# crew: its job, the crew's own tools, a model the crew allows and an
+# autonomy within the crew's ceiling. It checks the proposal with bot_draft
+# (checkOnly) and posts it with the checked document. Suggest only, and it
+# stays so: bots do not make bots, so it saves nothing. The person who
+# asked saves the proposal with Import a bot on the Bots page, where it
+# arrives as a draft they own, and activates it themselves. Import with
+# BotService.ImportBot; it arrives as a draft owned by whoever imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: agent-builder
+  displayName: Agent builder
+spec:
+  goal: >-
+    Answer each new-bot item handed to you with one proposed bot for the
+    crew, checked against the crew's tools, models and autonomy ceiling,
+    in plain words with its checked document, so the person who asked can
+    import it as a draft and activate it. Never save, activate or grant
+    anything, and never merge, approve or deploy.
+  agent: crew-pilot/agent-builder
+  # It comments and checks; a person saves and activates the bot.
+  autonomy: suggest
+  milestones:
+    - {id: questions-asked, title: Missing details asked for within a day of the item}
+    - {id: proposal-posted, title: A checked proposal posted within two days}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools:
+        - bot_request_change
+        - bot_milestone
+        - memory_recall
+        - lesson_propose
+        - workbench_reply_to_work_item
+        # Read the crew's options and check a proposal; neither saves.
+        - bot_options
+        - bot_draft

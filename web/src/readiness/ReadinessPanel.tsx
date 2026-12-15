@@ -7,7 +7,7 @@ import { ReadinessStatus, type ReadinessCheck, type ReadinessKind } from "@/gen/
 import { isNotSetUp } from "@/integrations/logic";
 import { Badge } from "@/ui/Badge";
 import { ErrorBanner } from "@/ui/States";
-import { groupChecks, READINESS_STATUS_LABEL, READINESS_STATUS_TONE, readinessSummary } from "./logic";
+import { checkStatusLabel, groupChecks, READINESS_STATUS_TONE, readinessSummary } from "./logic";
 
 const ICON: Record<ReadinessStatus, typeof Circle> = {
   [ReadinessStatus.UNSPECIFIED]: Circle,
@@ -89,7 +89,7 @@ function CheckLine({ check: c, here, onCreated }: { check: ReadinessCheck; here:
           <span>{c.message}</span>
           <CreatePrompt offer={c.create} onCreated={onCreated} />
         </div>
-        <Badge tone={READINESS_STATUS_TONE[c.status]}>{READINESS_STATUS_LABEL[c.status]}</Badge>
+        <Badge tone={READINESS_STATUS_TONE[c.status]}>{checkStatusLabel(c)}</Badge>
       </li>
     );
   }
@@ -104,7 +104,7 @@ function CheckLine({ check: c, here, onCreated }: { check: ReadinessCheck; here:
           </span>
         )}
       </div>
-      <Badge tone={READINESS_STATUS_TONE[c.status]}>{READINESS_STATUS_LABEL[c.status]}</Badge>
+      <Badge tone={READINESS_STATUS_TONE[c.status]}>{checkStatusLabel(c)}</Badge>
     </li>
   );
 }

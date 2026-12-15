@@ -9,7 +9,7 @@ import type { Bot, BotMilestone } from "@/gen/workbench/v1/bots_pb";
 import type { ReportSchedule } from "@/gen/workbench/v1/schedules_pb";
 
 export type JobKind = "report" | "bot" | "personal";
-export type JobFilter = "all" | "report" | "bot";
+export type JobFilter = "all" | "report" | "bot" | "mine";
 
 /** One recurring job: a scheduled run and what Workbench knows about it. */
 export interface Job {
@@ -24,8 +24,14 @@ export interface Job {
 export const JOB_FILTERS: { id: JobFilter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "report", label: "Reports" },
-  { id: "bot", label: "Bot runs" },
+  { id: "bot", label: "Bots" },
+  { id: "mine", label: "Yours" },
 ];
+
+/** A job the signed-in person set up: their own schedules and the reports they asked for (T5-36). */
+function isMine(job: Job, me: string): boolean {
+  return !!me && job.run.creator === me;
+}
 
 export const JOB_KIND_LABEL: Record<JobKind, string> = { report: "Report", bot: "Bot", personal: "Schedule" };
 
@@ -44,15 +50,20 @@ export function jobName(job: Job): string {
   return job.run.config?.name || job.report?.title || "Untitled schedule";
 }
 
-export function jobCounts(jobs: Job[]): Record<JobFilter, number> {
-  return { all: jobs.length, report: jobs.filter((j) => j.kind === "report").length, bot: jobs.filter((j) => j.kind === "bot").length };
+export function jobCounts(jobs: Job[], me = ""): Record<JobFilter, number> {
+  return {
+    all: jobs.length,
+    report: jobs.filter((j) => j.kind === "report").length,
+    bot: jobs.filter((j) => j.kind === "bot").length,
+    mine: jobs.filter((j) => isMine(j, me)).length,
+  };
 }
 
 /** The filter pill and the search box together; search matches the name, what it does and who runs it. */
-export function filterJobs(jobs: Job[], filter: JobFilter, query: string): Job[] {
+export function filterJobs(jobs: Job[], filter: JobFilter, query: string, me = ""): Job[] {
   const q = query.trim().toLowerCase();
   return jobs.filter((j) => {
-    if (filter !== "all" && j.kind !== filter) return false;
+    if (filter === "mine" ? !isMine(j, me) : filter !== "all" && j.kind !== filter) return false;
     if (!q) return true;
     return [jobName(j), j.run.config?.prompt, j.report?.question, j.report?.source, j.bot?.name, j.bot?.spec?.displayName, JOB_KIND_LABEL[j.kind]]
       .some((t) => t?.toLowerCase().includes(q));

@@ -265,8 +265,8 @@ Not built, or not yet run:
    steward check).
 3. **Not in a merged pull request yet:** P3.3 (report delivery in Workbench
    and Teams), P3.8 (the Approvals screen from the design set), P4.5 (the
-   connector test copy, which needs ADR 0018's draft targets) and P4.6
-   (deploying a connector into the crew namespace with an approver).
+   connector test copy, in its own drafts namespace) and P4.6 (deploying
+   a connector into the crew namespace with an approver).
 4. **Claude models** have no quota on this project. The Claude builder pack
    was retired on 15 Dec (`agents/README.md` says how to bring it back), so
    the Gemini agents in `deploy/agents/` are the only stack.
