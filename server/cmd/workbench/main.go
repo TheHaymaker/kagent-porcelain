@@ -370,7 +370,12 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	authn.Tokens, server.Tokens = tokens, tokens
 	tools := &mcptools.Tools{Store: db, Registry: reg, Approvals: approvals, Components: validator, Audit: recorder, Work: conductor, Lessons: lessons, Bots: bots,
 		Reports:    server.Schedules,
-		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) }}
+		IsPlatform: func(g []string) bool { return authorizer.Has(g, authz.PlatformEngineer) },
+		// The agent builder offers a new bot only the models its crew allows.
+		BotModels: func(ctx context.Context, crewID string) ([]string, string, error) {
+			m, err := crews.AllowedModels(ctx, crewID)
+			return m, crews.DefaultModel, err
+		}}
 	lib, err := newLibrary(cfg, pol, db, approvals, authorizer, validator, crews, recorder, googleClient, log)
 	if err != nil {
 		return err

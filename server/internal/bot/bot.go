@@ -252,6 +252,35 @@ func (s *Service) placeAgent(ctx context.Context, b *store.Bot) ([]string, error
 // does nothing until it is resumed (activated). Its agent is placed in
 // its crew's namespace (AgentInCrew).
 func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definition) (store.Bot, error) {
+	b, err := s.checked(ctx, p, crewID, d)
+	if err != nil {
+		return b, err
+	}
+	b, err = s.Store.CreateBot(ctx, b)
+	if errors.Is(err, store.ErrConflict) {
+		return b, fmt.Errorf("%w: this crew already has a bot called %s", ErrConflict, d.Metadata.Name)
+	}
+	if err != nil {
+		return b, err
+	}
+	s.Audit.Record(ctx, store.AuditEvent{Type: AuditCreated, ActorID: p.ID, Surface: p.Surface,
+		Summary: fmt.Sprintf("Created bot %s as a draft", b.Name), Detail: map[string]any{"bot": b.ID, "crew": crewID, "definition": DefinitionOf(b)}})
+	return s.syncAgent(ctx, b), nil
+}
+
+// Check runs every check Create runs on a definition and saves nothing:
+// the definition's own problems, where its agent runs, the crew's tools,
+// its autonomy ceiling and its model. A nil error means Create would
+// accept it, unless the crew already has a bot of that name. It returns
+// the agent the bot would run as, placed in its crew's namespace.
+func (s *Service) Check(ctx context.Context, crewID string, d Definition) (string, error) {
+	b, err := s.checked(ctx, Person{}, crewID, d)
+	return b.AgentRef, err
+}
+
+// checked is the draft record Create would save for d, once it passes
+// Create's checks.
+func (s *Service) checked(ctx context.Context, p Person, crewID string, d Definition) (store.Bot, error) {
 	b := store.Bot{CrewID: crewID, Status: store.BotDraft, OwnerID: p.ID}
 	d.apply(&b)
 	if b.MemoryScope == "" {
@@ -273,16 +302,7 @@ func (s *Service) Create(ctx context.Context, p Person, crewID string, d Definit
 	if err := s.checkModel(ctx, b); err != nil {
 		return b, err
 	}
-	b, err = s.Store.CreateBot(ctx, b)
-	if errors.Is(err, store.ErrConflict) {
-		return b, fmt.Errorf("%w: this crew already has a bot called %s", ErrConflict, d.Metadata.Name)
-	}
-	if err != nil {
-		return b, err
-	}
-	s.Audit.Record(ctx, store.AuditEvent{Type: AuditCreated, ActorID: p.ID, Surface: p.Surface,
-		Summary: fmt.Sprintf("Created bot %s as a draft", b.Name), Detail: map[string]any{"bot": b.ID, "crew": crewID, "definition": DefinitionOf(b)}})
-	return s.syncAgent(ctx, b), nil
+	return b, nil
 }
 
 // CreatePaused adds a bot that starts paused: made as Create makes it, then

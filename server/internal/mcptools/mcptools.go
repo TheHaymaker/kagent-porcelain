@@ -58,8 +58,12 @@ type Tools struct {
 	Workflows *workflow.Service
 	// Lessons, when set, adds lesson_propose and memory_recall.
 	Lessons *lesson.Service
-	// Bots, if set, adds the bot tools (bots.go).
+	// Bots, if set, adds the bot tools (bots.go) and bot_options and
+	// bot_draft (botdraft.go).
 	Bots *bot.Service
+	// BotModels, when set, gives the models a crew's bots may run on (nil
+	// for any) and the default, for bot_options.
+	BotModels func(ctx context.Context, crewID string) (models []string, defaultModel string, err error)
 	// WriteBack, with Bots, adds workbench_reply_to_work_item (workitems.go).
 	WriteBack *writeback.Writer
 	// Ingest adds work_item_start and work_item_ignore for the requester
@@ -111,6 +115,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerWorkflows(s)
 	t.registerLessons(s)
 	t.registerBots(s)
+	t.registerBotDrafts(s)
 	t.registerReview(s)
 	t.registerWorkItems(s)
 	t.registerHandoff(s)

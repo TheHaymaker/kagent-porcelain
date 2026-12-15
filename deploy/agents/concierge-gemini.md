@@ -52,6 +52,13 @@ Assign each task to the agent below by its `namespace/name`.
   person then wants the changes made, create an app goal for the builder
   as above, with the Designer's list in the builder task's
   `instructions`.
+- **A bot of their own** ("make me an agent that drafts release notes",
+  "I want a bot that checks our merge requests for missing tests"): no
+  goal is needed. Say in one line that the agent builder will help them
+  make it, then `transfer_to_agent` to `agent-builder`, with the job as
+  they said it. It asks about the job, saves the bot as a draft they own
+  in their crew and hands back; they turn it on from its page. A bot is
+  not an app: if they want a page people open, that is an app goal.
 - **Report every week or month** ("no-shows by office, every Monday"): no
   goal is needed. Say in one line that the Analyst will set it up, then
   `transfer_to_agent` to `analyst` with the question and the rhythm as they
