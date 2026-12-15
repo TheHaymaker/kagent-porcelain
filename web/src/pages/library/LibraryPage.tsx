@@ -6,7 +6,7 @@ import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
 import { useMyCrews } from "@/crews/labels";
 import { LibraryEntryKind, LibraryScope, type LibraryEntry } from "@/gen/workbench/v1/library_pb";
-import { KIND_LABEL, KIND_SECTION, LIB_SCOPE_LABEL, VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
+import { KIND_LABEL, KIND_SECTION, VERSION_STATUS_LABEL, VERSION_STATUS_TONE, whoMayUse } from "@/library/logic";
 import { personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button, ButtonLink } from "@/ui/Button";
@@ -33,7 +33,7 @@ const SECTIONS = [
 ];
 const SCOPE_CHIPS: { scope: LibraryScope; label: string }[] = [
   { scope: LibraryScope.UNSPECIFIED, label: "All" },
-  { scope: LibraryScope.PERSONAL, label: "Mine" },
+  { scope: LibraryScope.PERSONAL, label: "Just me" },
   { scope: LibraryScope.CREW, label: "My crews" },
   { scope: LibraryScope.ORGANISATION, label: "Everyone" },
 ];
@@ -196,9 +196,7 @@ function EntryTile({ entry, crewName }: { entry: LibraryEntry; crewName?: string
       {entry.description && <p className="app-tile-desc">{entry.description}</p>}
       <div className="lesson-badges">
         <Badge>
-          {entry.kind === LibraryEntryKind.MCP_SERVER
-            ? whoMayUse(entry.scope, crewName).label
-            : `${LIB_SCOPE_LABEL[entry.scope]}${entry.scope === LibraryScope.CREW && crewName ? ` · ${crewName}` : ""}`}
+          {whoMayUse(entry.scope, crewName).label}
         </Badge>
         {latest ? (
           <Badge tone={VERSION_STATUS_TONE[latest.status]}>
@@ -282,19 +280,19 @@ function CreateEntryDialog({ initialKind, onClose, crews }: { initialKind: Libra
           connector
             ? `${whoMayUse(scope).detail} You can change this until a version is sent for review.`
             : scope === LibraryScope.ORGANISATION
-              ? "Publishing to the whole organisation is reviewed by the platform team."
+              ? "Publishing for everyone is reviewed by a platform engineer."
               : "Publishing is still reviewed."
         }
       >
         {(id, hintId) => (
           <Select id={id} aria-describedby={hintId} value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="personal:">{connector ? whoMayUse(LibraryScope.PERSONAL).label : "Just me"}</option>
+            <option value="personal:">{whoMayUse(LibraryScope.PERSONAL).label}</option>
             {crews.map((c) => (
               <option key={c.id} value={`crew:${c.id}`}>
-                {connector ? whoMayUse(LibraryScope.CREW, c.name).label : `Crew: ${c.name}`}
+                {whoMayUse(LibraryScope.CREW, c.name).label}
               </option>
             ))}
-            <option value="org:">{connector ? whoMayUse(LibraryScope.ORGANISATION).label : "The whole organisation"}</option>
+            <option value="org:">{whoMayUse(LibraryScope.ORGANISATION).label}</option>
           </Select>
         )}
       </Field>

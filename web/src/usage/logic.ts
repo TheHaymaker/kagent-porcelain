@@ -45,7 +45,7 @@ export function limitLabel(l: Limit, myId: string | undefined): string {
     case LimitSubject.BOT:
       return name ? `${name} cap` : "Bot cap";
     case LimitSubject.MAKER:
-      return name ? `${name} maker budget` : "Maker budget";
+      return name ? `Your limit in ${name}` : "Your limit in this crew";
     default:
       return name ? `${name} limit` : "Limit";
   }

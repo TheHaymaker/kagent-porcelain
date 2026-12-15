@@ -85,13 +85,13 @@ export function IntegrationDetailPage() {
   const rotate = async () => {
     const yes = await confirm(
       `Rotate the webhook secret of ${i.name}? The current address and secret stop working at once.${i.webhookMode === WebhookMode.AUTOMATIC ? ` Workbench updates the webhook it added in ${source}.` : ` You'll need to paste the new ones in ${source}.`}`,
-      { confirmLabel: "Rotate secret", tone: "danger" },
+      { confirmLabel: "Rotate webhook secret", tone: "danger" },
     );
     if (!yes) return;
     void act("rotate", () => api.integrations.rotateWebhookSecret({ id: i.id }), (res) => {
       if (res.integration) update(res.integration);
       if (res.setup) setSetup({ setup: res.setup, rotated: true });
-      return "Rotated. The old address and secret no longer work.";
+      return "Rotated. The old address and webhook secret no longer work.";
     });
   };
   const runTest = () =>
@@ -107,18 +107,18 @@ export function IntegrationDetailPage() {
     });
   const forget = async () => {
     const yes = await confirm(
-      `Forget the credential for ${i.name}? Workbench stops checking access${i.kind === IntegrationKind.JIRA ? " and looking for missed events" : ""}. The webhook keeps working.`,
-      { confirmLabel: "Forget credential", tone: "danger" },
+      `Forget the access token for ${i.name}? Workbench stops checking access${i.kind === IntegrationKind.JIRA ? " and looking for missed events" : ""}. The webhook keeps working.`,
+      { confirmLabel: "Forget access token", tone: "danger" },
     );
     if (!yes) return;
     void act("forget", () => api.integrations.updateIntegration({ id: i.id, updateMask: ["credential"], credential: { username: "", token: "" } }), (res) => {
       if (res.integration) update(res.integration);
-      return "Credential forgotten.";
+      return "Access token forgotten.";
     });
   };
   const remove = async () => {
     const yes = await confirm(
-      `Delete ${i.name}? Its deliveries stop being accepted${i.webhookMode === WebhookMode.AUTOMATIC ? `, Workbench removes the webhook it added in ${source}` : ""} and the credential is forgotten. Items it brought in stay.`,
+      `Delete ${i.name}? Its deliveries stop being accepted${i.webhookMode === WebhookMode.AUTOMATIC ? `, Workbench removes the webhook it added in ${source}` : ""} and its access token is forgotten. Items it brought in stay.`,
       { confirmLabel: "Delete integration", tone: "danger" },
     );
     if (!yes) return;
@@ -183,7 +183,7 @@ export function IntegrationDetailPage() {
           </span>
         </p>
       )}
-      {!i.canManage && <p className="small muted">You can see this integration but not change it. Its crew's maintainers and platform engineers change it.</p>}
+      {!i.canManage && <p className="small muted">You can see this integration but not change it. A crew maintainer or a platform engineer can change it.</p>}
       <ReadinessPanel kind={ReadinessKind.INTEGRATION} id={i.id} here={`/integrations/${i.id}`} />
 
       <div className="detail-grid">
@@ -261,21 +261,21 @@ export function IntegrationDetailPage() {
             <p className="small">
               {i.hasCredential ? (
                 <>
-                  <KeyRound size={14} aria-hidden /> {i.credentialHint ? `Stored: ${i.credentialHint}.` : "A credential is stored."} Workbench uses it to check access
+                  <KeyRound size={14} aria-hidden /> {i.credentialHint ? `Stored: ${i.credentialHint}.` : "An access token is stored."} Workbench uses it to check access
                   {i.kind === IntegrationKind.JIRA ? ", manage the webhook and look for missed events every five minutes." : ", manage the webhook and import open issues."}
                 </>
               ) : (
-                "No credential is stored. Workbench can't check access or add the webhook itself."
+                "No access token is stored. Workbench can't check access or add the webhook itself."
               )}
             </p>
             {i.canManage && (
               <div className="row-actions">
                 <Button size="sm" icon={<KeyRound size={16} />} onClick={() => setCredentialOpen(true)}>
-                  {i.hasCredential ? "Replace credential" : "Add credential"}
+                  {i.hasCredential ? "Replace access token" : "Add access token"}
                 </Button>
                 {i.hasCredential && (
                   <Button size="sm" variant="ghost" busy={busy === "forget"} onClick={() => void forget()}>
-                    Forget credential
+                    Forget access token
                   </Button>
                 )}
               </div>
@@ -290,7 +290,7 @@ export function IntegrationDetailPage() {
         <section aria-labelledby="webhook-title" className="section">
           <h2 id="webhook-title">Webhook</h2>
           <p className="small muted">
-            Showing the secret is recorded in the activity log. Rotating issues a new address and secret; the old ones stop working at once. Test checks the
+            Showing the webhook secret is saved to Activity. Rotating issues a new address and webhook secret; the old ones stop working at once. Test checks the
             token; a sample event tries the rest of the path.
           </p>
           <div className="row-actions">
@@ -298,7 +298,7 @@ export function IntegrationDetailPage() {
               Show webhook setup
             </Button>
             <Button size="sm" icon={<RotateCw size={16} />} busy={busy === "rotate"} onClick={() => void rotate()}>
-              Rotate secret
+              Rotate webhook secret
             </Button>
             <Button size="sm" icon={<Send size={16} />} busy={busy === "test"} onClick={() => void runTest()}>
               Test
@@ -311,7 +311,7 @@ export function IntegrationDetailPage() {
             <div className="card">
               {setup.rotated && (
                 <p className="small">
-                  <strong>New address and secret.</strong>{" "}
+                  <strong>New address and webhook secret.</strong>{" "}
                   {setup.setup.addedAutomatically ? `Workbench updated the webhook in ${source}.` : `Paste them in ${source}; the old ones no longer work.`}
                 </p>
               )}
@@ -442,7 +442,7 @@ function EditForm({ onClose, integration, platform, onSaved }: { onClose: () => 
 
 function CredentialDialog({ open, onClose, integration, onSaved }: { open: boolean; onClose: () => void; integration: Integration; onSaved: (i: Integration) => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title={integration.hasCredential ? "Replace credential" : "Add credential"}>
+    <Dialog open={open} onClose={onClose} title={integration.hasCredential ? "Replace access token" : "Add access token"}>
       {open && <CredentialForm onClose={onClose} integration={integration} onSaved={onSaved} />}
     </Dialog>
   );
@@ -469,7 +469,7 @@ function CredentialForm({ onClose, integration, onSaved }: { onClose: () => void
         credential: { username: value.username.trim(), token: value.token.trim() },
       });
       if (next) onSaved(next);
-      toast("Credential saved.", "success");
+      toast("Access token saved.", "success");
       onClose();
     } catch (err) {
       setError(friendlyError(err));
@@ -487,7 +487,7 @@ function CredentialForm({ onClose, integration, onSaved }: { onClose: () => void
           Cancel
         </Button>
         <Button variant="primary" busy={busy} disabled={!value.token.trim()} onClick={() => void save()}>
-          Save credential
+          Save access token
         </Button>
       </footer>
     </div>

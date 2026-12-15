@@ -38,7 +38,7 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     fireEvent.click(within(banner).getByRole("button", { name: "Raise budget" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Raise the monthly budget" });
-    fireEvent.change(within(dialog).getByLabelText("New monthly cap (USD)"), { target: { value: "2000" } });
+    fireEvent.change(within(dialog).getByLabelText("New monthly budget (USD)"), { target: { value: "2000" } });
     const confirm = within(dialog).getByRole("button", { name: "Raise budget" });
     expect(confirm).toBeDisabled(); // a reason is required
     fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Month-end reconciliation" } });
@@ -68,7 +68,7 @@ describe("crew budget on the Usage screen (P0.12)", () => {
     renderMockPage(<CrewBudgetSection crewId="crew_finance" />, "/usage");
     fireEvent.click(await screen.findByRole("button", { name: "Change budget" }));
     const dialog = await screen.findByRole("dialog", { name: "Change the monthly budget" });
-    fireEvent.change(within(dialog).getByLabelText("New monthly cap (USD)"), { target: { value: "500" } });
+    fireEvent.change(within(dialog).getByLabelText("New monthly budget (USD)"), { target: { value: "500" } });
     expect(within(dialog).getByRole("status")).toHaveTextContent(/pause as soon as you save/);
     fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Quarter-end savings" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Lower budget" }));

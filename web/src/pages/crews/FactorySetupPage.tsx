@@ -141,7 +141,7 @@ export function FactorySetupPage() {
 
       {!maintainer && (
         <div className="banner banner-info" role="status">
-          Only the crew's maintainers and platform engineers set up its factory. You can read where it stands.
+          Only a crew maintainer or a platform engineer sets up its factory. You can read where it stands.
         </div>
       )}
       {error && <ErrorBanner message={error} />}
@@ -246,13 +246,13 @@ export function FactorySetupPage() {
             <ReadinessPanel key={`${project.id}:${checked}:${String(applied)}`} kind={ReadinessKind.INTEGRATION} id={project.id} here={`/crews/${crewId}/factory`} />
             <dl className="kv">
               <div>
-                <dt>Write-back token</dt>
+                <dt>Access token</dt>
                 <dd>
                   {project.hasCredential ? (
                     <>Stored{project.credentialHint ? ` (${project.credentialHint})` : ""}. Bots comment and open merge requests with it.</>
                   ) : (
                     <>
-                      None stored, so bots can't comment or open merge requests on the project. <Link to={`/integrations/${project.id}`}>Add a token</Link>
+                      None stored, so bots can't comment or open merge requests on the project. <Link to={`/integrations/${project.id}`}>Add an access token</Link>
                     </>
                   )}
                 </dd>

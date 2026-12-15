@@ -92,7 +92,7 @@ export function CrewSecretsPage() {
           {mayAdd ? (
             <p>A connector&rsquo;s setup tells you which secret it needs and what to call it. Add it here when the other system&rsquo;s owner gives you one.</p>
           ) : (
-            <p>This Workbench isn&rsquo;t set up to keep secrets yet. A platform engineer needs to give it a credential key.</p>
+            <p>This Workbench isn&rsquo;t set up to keep secrets yet. A platform engineer needs to give it an encryption key.</p>
           )}
         </EmptyState>
       ) : (
