@@ -379,7 +379,10 @@ function BudgetSpent({ budget }: { budget: Extract<MakerBudget, { state: "spent"
           so I can't plan new goals right now. It resets on <strong>{resetDay(b)}</strong>.
         </p>
         <p className="small">
-          {b.canChange ? (
+          {budget.whose !== "crew" ? (
+            // The per-person limit isn't on any screen: only a platform engineer sets it, so no crew maintainer can raise it here.
+            <>A platform engineer sets this limit, so ask one if you need more before {resetDay(b)}. Asking doesn't charge anything.</>
+          ) : b.canChange ? (
             <>
               You are a maintainer of {b.crewName}: <Link to="/usage">raise the budget on Usage</Link>.
             </>

@@ -130,8 +130,8 @@ describe("New goal with the person's limit used up", () => {
     const note = await spentNote("You've reached this month's limit");
     expect(note).toHaveAttribute("role", "status");
     expect(note).toHaveTextContent("You have spent your $20.00 limit in Finance Systems");
-    expect(note).toHaveTextContent(/Who to ask for more: a maintainer of Finance Systems \(.+\)\. A maintainer decides/);
-    expect(within(note).getByRole("link", { name: "Finance Systems" })).toHaveAttribute("href", `/crews/${CREW}`);
+    expect(note).toHaveTextContent("A platform engineer sets this limit, so ask one if you need more before");
+    expect(within(note).queryByRole("link")).toBeNull();
     expect(screen.getByText(/Your limit used up until/)).toBeInTheDocument();
     const box = screen.getByRole("textbox", { name: /paused until your limit resets/ });
     expect(box).toBeDisabled();
@@ -140,10 +140,20 @@ describe("New goal with the person's limit used up", () => {
     expect(screen.queryByRole("group", { name: "Start from a kind of thing" })).toBeNull();
   });
 
-  it("sends a maintainer to Usage to raise it", async () => {
+  it("doesn't send a crew maintainer to Usage for a person's limit, which Usage can't change", async () => {
     makerBudget(useMockWorld(), 2000n, 2500n);
     home();
     const note = await spentNote("You've reached this month's limit");
+    expect(note).toHaveTextContent("A platform engineer sets this limit");
+    expect(within(note).queryByRole("link", { name: "raise the budget on Usage" })).toBeNull();
+  });
+
+  it("sends a crew maintainer to Usage when the crew's budget is what's used up", async () => {
+    const world = useMockWorld();
+    const crew = crewState(world).crews.get(CREW)!;
+    crew.spentCentsMtd = crew.monthlyBudgetCents;
+    home();
+    const note = await spentNote("This month's crew budget is used up");
     expect(within(note).getByRole("link", { name: "raise the budget on Usage" })).toHaveAttribute("href", "/usage");
   });
 
