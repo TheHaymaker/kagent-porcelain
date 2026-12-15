@@ -41,7 +41,11 @@ jobs:
       REGION: ${{ inputs.region }}
       STATE_BUCKET: gs://${{ inputs.project_id }}-workbench-state
     steps:
+      # Full history: up.sh pins the platform agents' skills to the last
+      # commit that changed agents/skills/skills (skills_pin).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # The secret may hold the JSON key itself or the key base64-encoded.
       # It is written to a private file on the runner and never printed.

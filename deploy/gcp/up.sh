@@ -1676,6 +1676,13 @@ print("  team %s: $%.3f spent of $%s (%s), resets %s, models %s" % (sys.argv[1],
     curl -sS -m 20 -o /dev/null -w '  /hooks/ingest/gitlab unsigned POST -> HTTP %{http_code} (expect 401/403)\n' -X POST "https://$EXPOSE_HOST/hooks/ingest/gitlab" 2>&1 || true
     curl -sS -m 20 -o /dev/null -w '  / from this runner -> HTTP %{http_code} (403 if the runner is outside the allowlist)\n' "https://$EXPOSE_HOST/" 2>&1 || true
   fi
+  say "Platform agents' skills (from Git, P2.26)"
+  local t
+  for t in workbench-analyst workbench-designer workbench-concierge workbench-connector-builder; do
+    kubectl -n "$NAMESPACE" get agenttemplate "$t" \
+      -o jsonpath='{.metadata.name}: {range .spec.skills[*]}{.name}@{.source.git.commit} {end}{"\n"}' 2>/dev/null ||
+      echo "  $t: not found"
+  done
   [[ -z $unmetered ]] || die "features-check: a ModelConfig in use calls a provider directly and is not metered (see \"Usage metering\" above)"
 }
 
@@ -2952,29 +2959,45 @@ apply_verifier() {
   fi
 }
 
-# prompt_with_skills OUT PROMPT SKILL... writes PROMPT, with ${NAMESPACE}
-# filled in, then each named skill from agents/skills (front matter dropped,
-# headings one level down) to OUT. Default-harness agents get their skills
-# this way until they can bind the skills plugin (P2.26).
-prompt_with_skills() {
-  NAMESPACE=$NAMESPACE python3 - "$ROOT/agents/skills/skills" "$@" <<'PY'
-import os, re, sys
+# render_prompt OUT PROMPT writes PROMPT to OUT with ${NAMESPACE} filled in.
+render_prompt() {
+  NAMESPACE=$NAMESPACE python3 -c 'import os,sys; open(sys.argv[2], "w").write(open(sys.argv[1]).read().replace("${NAMESPACE}", os.environ["NAMESPACE"]))' "$2" "$1"
+}
 
-skills, out, prompt, names = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
-parts = [open(prompt).read().replace("${NAMESPACE}", os.environ["NAMESPACE"]).rstrip()]
-for name in names:
-    text = open(os.path.join(skills, name, "SKILL.md")).read()
-    m = re.match(r"\A---\n.*?\n---\n", text, re.S)
-    if not m:
-        sys.exit(f"skill {name}: SKILL.md has no front matter")
-    lines, fenced = [], False
-    for line in text[m.end():].strip().splitlines():
-        if line.startswith("```"):
-            fenced = not fenced
-        lines.append("#" + line if not fenced and line.startswith("#") else line)
-    parts.append("\n".join(lines))
-open(out, "w").write("\n\n".join(parts) + "\n")
-PY
+# skills_pin sets SKILLS_GIT_URL and SKILLS_COMMIT, the Git repository and
+# full commit the platform agents load their skills from (P2.26, option D;
+# Brett, 15 Dec 2026). kagent clones that one commit when an agent starts and
+# loads a skill from agents/skills/skills only when the agent asks for it
+# (load_skill). The commit is the last one that changed agents/skills/skills,
+# so a deploy that changes no skill restarts no agent, and a skill changes
+# only through a reviewed pull request. It refuses a working tree whose
+# skills differ from that commit, and a commit GitHub does not have yet.
+# SKILLS_GIT_URL (default: this repository on GitHub) must be readable
+# without credentials.
+skills_pin() {
+  [[ -n ${SKILLS_COMMIT:-} ]] && return 0
+  SKILLS_GIT_URL=${SKILLS_GIT_URL:-https://github.com/TheHaymaker/kagent-porcelain.git}
+  [[ $(git -C "$ROOT" rev-parse --is-shallow-repository) == false ]] ||
+    die "this checkout is shallow, so the last commit that changed agents/skills is unknown (fetch the full history: actions/checkout fetch-depth: 0)"
+  local dir=agents/skills/skills commit
+  commit=$(git -C "$ROOT" log -1 --format=%H -- "$dir")
+  [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "cannot find the last commit that changed $dir"
+  git -C "$ROOT" diff --quiet "$commit" -- "$dir" ||
+    die "$dir has changes that are not committed; commit and push them first (agents load skills from Git)"
+  [[ -z $(git -C "$ROOT" ls-files --others --exclude-standard -- "$dir") ]] ||
+    die "$dir has files that are not committed; commit and push them first (agents load skills from Git)"
+  [[ -n $(git -C "$ROOT" branch -r --contains "$commit" 2>/dev/null) ]] ||
+    die "commit $commit (the last change to $dir) is not on the remote yet; push it first (agents load skills from Git)"
+  SKILLS_COMMIT=$commit
+  echo "  Skills from $SKILLS_GIT_URL at $SKILLS_COMMIT"
+}
+
+# render_agent TEMPLATE renders a platform agent's manifest: ${NAMESPACE} and
+# the skills pin (skills_pin).
+render_agent() {
+  skills_pin
+  NAMESPACE=$NAMESPACE SKILLS_GIT_URL=$SKILLS_GIT_URL SKILLS_COMMIT=$SKILLS_COMMIT \
+    python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' < "$1"
 }
 
 # apply_analyst deploys the Analyst (P3.1): bigquery-mcp, read-only
@@ -3038,11 +3061,10 @@ PY
     die "bigquery-mcp did not start (logs above)"
   fi
   say "Analyst agent (Gemini, through the gateway)"
-  prompt_with_skills "$STATE/analyst.md" "$ROOT/deploy/agents/analyst-gemini.md" building-reports
+  render_prompt "$STATE/analyst.md" "$ROOT/deploy/agents/analyst-gemini.md"
   kubectl -n "$NAMESPACE" create configmap workbench-analyst-prompt --from-file="analyst.md=$STATE/analyst.md" \
     --dry-run=client -o yaml | kubectl apply -f -
-  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
-    < "$ROOT/deploy/agents/analyst-gemini.yaml.tmpl" | kubectl apply -f -
+  render_agent "$ROOT/deploy/agents/analyst-gemini.yaml.tmpl" | kubectl apply -f -
   if ! kubectl -n "$NAMESPACE" wait agent/workbench-analyst --for=condition=Ready --timeout 5m; then
     kubectl -n "$NAMESPACE" get agent workbench-analyst -o jsonpath='{.status}' >&2; echo >&2
     echo "--- agenttemplate/workbench-analyst" >&2
@@ -3061,11 +3083,10 @@ apply_designer() {
   kubectl -n "$NAMESPACE" get remotemcpserver browser-mcp >/dev/null 2>&1 ||
     die "RemoteMCPServer browser-mcp is missing: run up.sh tools first (the Designer walks test versions in it)"
   say "Designer agent (Gemini, through the gateway)"
-  prompt_with_skills "$STATE/designer.md" "$ROOT/deploy/agents/designer-gemini.md" designing-screens explaining-in-plain-words
+  render_prompt "$STATE/designer.md" "$ROOT/deploy/agents/designer-gemini.md"
   kubectl -n "$NAMESPACE" create configmap workbench-designer-prompt --from-file="designer.md=$STATE/designer.md" \
     --dry-run=client -o yaml | kubectl apply -f -
-  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
-    < "$ROOT/deploy/agents/designer-gemini.yaml.tmpl" | kubectl apply -f -
+  render_agent "$ROOT/deploy/agents/designer-gemini.yaml.tmpl" | kubectl apply -f -
   if ! kubectl -n "$NAMESPACE" wait agent/workbench-designer --for=condition=Ready --timeout 5m; then
     kubectl -n "$NAMESPACE" get agent workbench-designer -o jsonpath='{.status}' >&2; echo >&2
     echo "--- agenttemplate/workbench-designer" >&2
@@ -3079,11 +3100,10 @@ apply_designer() {
 # ModelConfig. Its goals' tasks go to the builder and the Verifier.
 apply_concierge() {
   say "Concierge agent (Gemini, through the gateway)"
-  prompt_with_skills "$STATE/concierge.md" "$ROOT/deploy/agents/concierge-gemini.md" shaping-a-goal explaining-in-plain-words
+  render_prompt "$STATE/concierge.md" "$ROOT/deploy/agents/concierge-gemini.md"
   kubectl -n "$NAMESPACE" create configmap workbench-concierge-prompt --from-file="concierge.md=$STATE/concierge.md" \
     --dry-run=client -o yaml | kubectl apply -f -
-  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
-    < "$ROOT/deploy/agents/concierge-gemini.yaml.tmpl" | kubectl apply -f -
+  render_agent "$ROOT/deploy/agents/concierge-gemini.yaml.tmpl" | kubectl apply -f -
   if ! kubectl -n "$NAMESPACE" wait agent/workbench-concierge --for=condition=Ready --timeout 5m; then
     kubectl -n "$NAMESPACE" get agent workbench-concierge -o jsonpath='{.status}' >&2; echo >&2
     echo "--- agenttemplate/workbench-concierge" >&2
@@ -3100,13 +3120,12 @@ apply_concierge() {
 # deploys nothing: no cluster or Cloud Run tool is bound to it.
 apply_connector_builder() {
   say "Connector builder agent and its reviewer (Gemini, through the gateway)"
-  prompt_with_skills "$STATE/connector-builder.md" "$ROOT/deploy/agents/connector-builder-gemini.md" building-mcp-servers
+  render_prompt "$STATE/connector-builder.md" "$ROOT/deploy/agents/connector-builder-gemini.md"
   kubectl -n "$NAMESPACE" create configmap workbench-connector-builder-prompt \
     --from-file="connector-builder.md=$STATE/connector-builder.md" \
     --from-file="connector-reviewer.md=$ROOT/deploy/agents/connector-reviewer-gemini.md" \
     --dry-run=client -o yaml | kubectl apply -f -
-  NAMESPACE=$NAMESPACE python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' \
-    < "$ROOT/deploy/agents/connector-builder-gemini.yaml.tmpl" | kubectl apply -f -
+  render_agent "$ROOT/deploy/agents/connector-builder-gemini.yaml.tmpl" | kubectl apply -f -
   if ! kubectl -n "$NAMESPACE" wait agent/workbench-connector-builder --for=condition=Ready --timeout 5m; then
     kubectl -n "$NAMESPACE" get agent workbench-connector-builder -o jsonpath='{.status}' >&2; echo >&2
     local a
