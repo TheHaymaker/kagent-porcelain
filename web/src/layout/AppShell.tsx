@@ -90,12 +90,12 @@ function WorkspaceControls() {
       {crews.length > 0 && (
         <div className="rail-crew-field">
           <label className="rail-label" htmlFor="crew-switcher">
-            Crew<span className="sr-only"> you're working in</span>
+            Crew
           </label>
           {/* Tooltips here open above their control: the rail scrolls, and what is below gets clicked next. */}
           <Tooltip block text="The team whose bots, budget and approvers you're using.">
             {(hint) => (
-              <select id="crew-switcher" className="input select rail-crew" value={crewId} aria-describedby={hint} onChange={(e) => setCrew(e.target.value)}>
+              <select id="crew-switcher" className="input select rail-crew" aria-label="Crew you're working in" value={crewId} aria-describedby={hint} onChange={(e) => setCrew(e.target.value)}>
                 {crews.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
