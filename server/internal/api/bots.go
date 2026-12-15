@@ -217,8 +217,35 @@ func changeIn(sp *wb.BotSpec, paths []string) (bot.Change, error) {
 	return c, nil
 }
 
-// CreateBot implements BotService. Anyone who may use agents may draft a
-// bot; it does nothing until resumed.
+// mayAddBot: a person adds a bot to a crew, by creating or importing one,
+// only when they belong to it, as a member or a maintainer; platform
+// engineers may add a bot to any crew. Crews are a security boundary: the
+// bot runs as the crew's Agent, with its key, budget and tools, and its
+// creator owns it and may turn it on. Without crews nobody belongs, so only
+// platform engineers add bots. A crew the person is not in reads the same
+// as one that does not exist.
+func (s *Server) mayAddBot(ctx context.Context, p bot.Person, c identity.Caller, crewID string) error {
+	if crewID == "" {
+		return status.Error(codes.InvalidArgument, "crew_id is required")
+	}
+	if p.Platform {
+		return nil
+	}
+	if s.Crews == nil {
+		return status.Error(codes.PermissionDenied, "only platform engineers add bots while crews are off")
+	}
+	role, err := s.Crews.RoleOf(ctx, c.ID, c.Groups, crewID)
+	if err != nil {
+		return toStatus(err)
+	}
+	if role == crew.None {
+		return status.Error(codes.PermissionDenied, "you can add bots only to a crew you belong to")
+	}
+	return nil
+}
+
+// CreateBot implements BotService. A member of a crew who may use agents
+// may draft a bot in it; it does nothing until resumed.
 func (s *Server) CreateBot(ctx context.Context, req *wb.CreateBotRequest) (*wb.CreateBotResponse, error) {
 	p, c, err := s.botPerson(ctx)
 	if err != nil {
@@ -226,6 +253,9 @@ func (s *Server) CreateBot(ctx context.Context, req *wb.CreateBotRequest) (*wb.C
 	}
 	if !s.has(c, authz.Requester) {
 		return nil, status.Error(codes.PermissionDenied, "you may not create bots")
+	}
+	if err := s.mayAddBot(ctx, p, c, req.GetCrewId()); err != nil {
+		return nil, err
 	}
 	b, err := s.Bots.Create(ctx, p, req.GetCrewId(), definitionIn(req.GetName(), req.GetSpec()))
 	if err != nil {
@@ -434,7 +464,8 @@ func (s *Server) ExportBot(ctx context.Context, req *wb.ExportBotRequest) (*wb.E
 	return &wb.ExportBotResponse{Document: string(doc)}, nil
 }
 
-// ImportBot implements BotService.
+// ImportBot implements BotService. As with CreateBot, only a member of the
+// crew (or a platform engineer) imports a bot into it.
 func (s *Server) ImportBot(ctx context.Context, req *wb.ImportBotRequest) (*wb.ImportBotResponse, error) {
 	p, c, err := s.botPerson(ctx)
 	if err != nil {
@@ -442,6 +473,9 @@ func (s *Server) ImportBot(ctx context.Context, req *wb.ImportBotRequest) (*wb.I
 	}
 	if !s.has(c, authz.Requester) {
 		return nil, status.Error(codes.PermissionDenied, "you may not create bots")
+	}
+	if err := s.mayAddBot(ctx, p, c, req.GetCrewId()); err != nil {
+		return nil, err
 	}
 	if len(req.GetDocument()) > 256<<10 {
 		return nil, status.Error(codes.InvalidArgument, "document is too large")

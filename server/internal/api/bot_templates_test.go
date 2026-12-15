@@ -11,6 +11,7 @@ import (
 
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/bot"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/crew"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -22,10 +23,12 @@ func TestBotTakesWorkFrom(t *testing.T) {
 	srv, s, as := newServer(t)
 	ctx := context.Background()
 	*as = identity.Caller{ID: "alice", Groups: []string{"requesters"}}
-	c, err := s.CreateCrew(ctx, store.Crew{Slug: "e2e", Name: "E2E", Namespace: "crew-e2e", CreatedBy: "pat"}, nil)
+	c, err := s.CreateCrew(ctx, store.Crew{Slug: "e2e", Name: "E2E", Namespace: "crew-e2e", CreatedBy: "pat"},
+		[]store.CrewMember{{Kind: store.CrewMemberPerson, Subject: "alice", Role: store.CrewRoleMember}})
 	if err != nil {
 		t.Fatal(err)
 	}
+	srv.Crews = &crew.Service{Store: s, Audit: srv.Audit}
 	rules, err := ingest.ParseRules([]byte(`rules:
   - {name: new-tickets, match: {kind: issue}, bot: triage, crew: e2e}
   - {name: pipelines, match: {kind: pipeline}, bot: ci-watcher, crew: e2e}
