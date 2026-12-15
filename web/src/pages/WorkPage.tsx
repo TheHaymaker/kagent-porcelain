@@ -91,7 +91,7 @@ export function WorkPage() {
             </ButtonLink>
             {goal && (
               <ButtonLink to={`/board/goals/${goal.id}/dependencies`} variant="secondary">
-                Dependencies
+                What this goal needs
               </ButtonLink>
             )}
             <Button variant="primary" onClick={() => setCreating(true)}>
