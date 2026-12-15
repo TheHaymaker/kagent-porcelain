@@ -74,6 +74,7 @@ them. Budgets only notify (`server/internal/usage/usage.go:74-125`).
 | P0.11 | Pick a bot's model family. The bot form and Bot detail offer the crew's allowed ModelConfigs (ADR 0019 decisions 3–4); the server refuses one the crew does not allow. Bot detail shows the model beside spend. | `server/internal/bot/definition.go`, `server/internal/crew/ceiling.go`, `web/src/pages/BotDetailPage.tsx`, `web/src/pages/BotsPage.tsx` | Definition test refuses a disallowed model; web test. Live: the MR reviewer runs on a non-default family. | todo |
 | P0.12 | Screen "Usage" (`usage_crew_budgets.html`): crew budget card, the person's maker budget card, per-bot spend bars (with caps, P0.13), and gateway sessions with their surface (web, chat, `/mcp`, `wb`). Usage rows gain `surface`. The maker budget is a crew setting (Brett, 12 Dec 2026): each crew sets its own per-person monthly amount for its makers; no amount is set from the screens. v2.1 state: when the crew budget is used up, the screen lists the paused bots and goals; maintainers get Raise budget (with confirm, P2.23), makers get Ask a maintainer. | `server/internal/usage/`, `server/internal/store/usage.go`, `proto/workbench/v1/usage.proto`, `web/src/pages/UsagePage.tsx` | API and web tests. Live: a builder chat and a bot run show with their surfaces. | todo |
 | P0.13 | Per-bot monthly caps that stop the bot (Brett, 12 Dec 2026): a `bot` limit subject beside person, team and crew; a bot over its cap starts nothing more, its item waits with the reason "bot cap reached", and maintainers are notified. Crew maintainers set each bot's cap. | `server/internal/usage/usage.go`, `server/internal/store/usage.go`, `server/internal/bot/runs.go`, `server/internal/ingest/consumer.go`, `proto/workbench/v1/usage.proto`, `web/src/pages/BotDetailPage.tsx` | Tests: a bot at its cap is refused with the reason, others in the crew still start. Live: a test bot with a $0.50 cap stops. | todo |
+| P0.14 | Images behind a hard $20 monthly cap (Brett, 15 Dec 2026). A LiteLLM team `image-spend` with `max_budget` 20 and `budget_duration` 1mo, kept in the gateway's database so a gateway restart doesn't reset it (the model-level `max_budget` in `litellm_params` counts in memory without Redis, so it isn't used). A `gemini-nano-banana-3` alias (GA in this project's Model Garden; LiteLLM's price $0.034 per image, about 590 images for $20) with that price pinned in `model_info` (`output_cost_per_image`) so it can never meter at $0, callable only by keys under `image-spend`: no other key may reach it, including keys with no `models` list, which LiteLLM lets call every alias. The Designer (P2.16) gets a key under the team and a way to make an image. Chat shows image file parts inline (`url` and inline-bytes parts, `ConversationPage.tsx` `PartView`), with a tap to enlarge, instead of the link chip; generated images are stored where the chat loads them behind sign-in, never at a public URL. Nothing is switched on live until the cap is proven. | `agents/model-gateway/litellm-config.yaml`, `deploy/gcp/up.sh` (gateway key and team functions), `server/internal/crew/clients.go` (if crew keys need explicit `models` lists), `deploy/agents/designer-gemini.*`, `web/src/pages/conversation/ConversationPage.tsx`, `web/src/styles/app.css` | Tests: a key outside the team is refused the alias; the alias's cost per image is $0.034; inline image and enlarge in web tests. Live: one test image through the Designer's key records $0.034 against `image-spend`; a temporary test team capped at $0.05 is refused its second image with `budget_exceeded`, then is deleted; features-check shows the alias as metered. | todo |
 
 ## Phase 1: factory basics
 
@@ -277,7 +278,7 @@ Triage handoffs (P1.10), and the `workflow_change` approval kind
 
 | Phase | Tasks | UI tasks needing the canvas |
 | --- | --- | --- |
-| 0 Spend is real | 13 | P0.12 |
+| 0 Spend is real | 14 | P0.12 |
 | 1 Factory basics | 28 | P1.15, P1.16, P1.20 (P1.23's handoff card has no screen file: needs design, or follows Brett's description in the task) |
 | 2 Goal-first chat | 26 | P2.12–P2.15, P2.18–P2.25 (P2.16 previews need design) |
 | 3 Reports | 10 | P3.6, P3.8, P3.9 |
@@ -320,9 +321,10 @@ screens (`CHANGES.md`): P2.21–P2.25.
   can call. Which of the models Brett named matter beyond these?
 - **Review panel (P1.19), answered 12 Dec 2026.** It runs only when someone
   on the crew asks for it on a merge request: not on every MR, not by size.
-- **Designer output (P2.16, P2.17).** Clickable previews from Workbench's
-  components are planned; should it also produce images (Nano Banana) or
-  Figma files?
+- **Designer output (P2.16, P2.17), images answered 15 Dec 2026.** Clickable
+  previews from Workbench's components are planned. Images through Nano
+  Banana are approved behind a hard $20 monthly cap (P0.14). Figma files are
+  still open.
 - **Vertex AI steps for Brett (P0.9, P0.10).** Nothing that costs money or
   accepts terms has been done; each step is his choice:
   1. Claude: request Vertex AI quota for the base models

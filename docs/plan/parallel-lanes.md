@@ -145,6 +145,24 @@ Areas: `scaffolds/`, the CI scaffold matrix, skills, `deploy/agents` (new files 
 1. **P5.10:** a read-only `GetFleetGraph` API, in a new `graph.proto`. No dependencies.
 2. **P5.11:** a read-only graph drawn under Crews (adds xyflow to `web/package.json`). Depends on P5.10 and P5.5.
 
+## Lane V: images behind a $20 monthly cap (P0.14)
+Brett approved image spend on 15 Dec 2026, capped at $20 a month. Read P0.14 in `docs/plan/two-users-build.md` first.
+1. **The cap.**
+   - Create a LiteLLM team `image-spend` with `max_budget: 20` and `budget_duration: 1mo` from up.sh's gateway functions, idempotently, beside the existing key code (`GATEWAY_KEY_PY`). Don't change how existing keys or tokens are minted or rotated.
+   - Don't use `max_budget` in the model's `litellm_params`: without Redis it counts per worker in memory and resets when the gateway restarts, which happened on 15 Dec.
+2. **The alias.**
+   - Add `gemini-nano-banana-3` (Vertex AI, global endpoint) to `litellm-config.yaml` with `model_info.output_cost_per_image: 0.034`, pinned like the other prices.
+   - Only keys under `image-spend` may call it. Keys with no `models` list can call every alias, so either give every other key an explicit list (crew keys, the platform agents' keys) or block the alias for them another way. A test must show a key outside the team being refused.
+   - Do not add it to `deploy/model/models.yaml`: that list is offered to every crew's bots.
+3. **The Designer.** Give the platform Designer (P2.16) a key under `image-spend` and a way to make an image, and keep crew bots off it. Generated images are stored where the chat can load them behind sign-in (no public URL).
+4. **Images in chat** (web, lane E rules for `app.css`): in `ConversationPage.tsx` `PartView`, an image file part (by MIME type, `url` or inline bytes) renders inline with a tap to enlarge, instead of the link chip. Other files keep the chip.
+5. **Proof before it's on.** In your PR, give the deployer the steps to run once it is deployed:
+   - one test image through the Designer's key records $0.034 against `image-spend`;
+   - a temporary test team capped at $0.05 is refused its second image (`budget_exceeded`), then is deleted;
+   - features-check shows the alias metered.
+
+   Until those pass, the deployer keeps the alias out of the live config.
+
 ## Not yet startable (dependencies outside one lane)
 - P3.2–P3.7 and P3.9 (report schedules, delivery, the steward, dashboards). They wait on P3.1, P3.10 and P2.16.
   - **[B]** P3.3 needs the Teams app live.
