@@ -5,10 +5,11 @@
  * comes from the work ledger. Pure, so it is tested without rendering.
  */
 import type { SurfaceStore } from "@/a2ui/store";
-import { GoalStatus, TaskStatus, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
+import { AssigneeKind, GoalStatus, TaskStatus, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import type { Tone } from "@/lib/format";
 import { deliverableLanes, type DeliverableLane } from "@/work/deliverables";
-import { assigneeLabel, checkCounts, GOAL_STATUS_LABEL } from "@/work/logic";
+import { helperName } from "@/work/helperName";
+import { capitalize, checkCounts, GOAL_STATUS_LABEL } from "@/work/logic";
 import type { Entry } from "./state";
 
 const GOAL_CARDS = new Set(["GoalCard", "BoardCard"]);
@@ -102,10 +103,10 @@ export function laneState(lane: DeliverableLane, all: readonly WorkTask[], waits
   }
   const checker = tasks.find((t) => t.verifiesTaskId && t.status === TaskStatus.RUNNING);
   if (checker || d?.status === TaskStatus.AWAITING_VERIFICATION || d?.status === TaskStatus.DONE) {
-    return { key: "checking", label: "Checking", tone: "info", detail: checker ? `${assigneeLabel(checker)} is checking it.` : "Built. Waiting for its check." };
+    return { key: "checking", label: "Checking", tone: "info", detail: checker ? `${taskHelper(checker)} is checking it.` : "Built. Waiting for its check." };
   }
   const running = tasks.find((t) => t.status === TaskStatus.RUNNING);
-  if (running) return { key: "doing", label: "In progress", tone: "info", detail: `${assigneeLabel(running)} is working on it.` };
+  if (running) return { key: "doing", label: "In progress", tone: "info", detail: `${taskHelper(running)} is working on it.` };
   if (d?.status === TaskStatus.PENDING) {
     const byId = new Map(all.map((t) => [t.id, t]));
     const first = d.dependsOn.map((id) => byId.get(id)).filter((t): t is WorkTask => !!t && t.status !== TaskStatus.DONE);
@@ -113,10 +114,20 @@ export function laneState(lane: DeliverableLane, all: readonly WorkTask[], waits
       key: "queued",
       label: "Waiting",
       tone: "neutral",
-      detail: first.length > 0 ? `Starts once ${first.map((t) => t.title).join(" and ")} is done.` : "Starts once the work before it is done.",
+      detail: first.length > 0 ? `Starts once ${first.map((t) => t.title).join(" and ")} ${first.length > 1 ? "are" : "is"} done.` : "Starts once the work before it is done.",
     };
   }
   return { key: "ready", label: "Ready to start", tone: "neutral", detail: "Nothing has started yet." };
+}
+
+/**
+ * Who has a task, as chat says it: "The builder", "A reviewer", a crew's
+ * bot by its name, or "Not picked up yet". Raw helper ids stay off chat.
+ */
+export function taskHelper(task: WorkTask): string {
+  if (!task.assignee) return "Not picked up yet";
+  if (task.assigneeKind === AssigneeKind.BOT) return task.assignee;
+  return capitalize(helperName(task.assignee));
 }
 
 /** "2/2 checks passed", or undefined when the lane has no check recorded. */

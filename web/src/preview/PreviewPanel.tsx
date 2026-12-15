@@ -4,6 +4,7 @@ import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { config } from "@/config";
 import { EnvironmentName, type App } from "@/gen/workbench/v1/apps_pb";
+import { useWorkspace } from "@/layout/Workspace";
 import { relativeTime, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { IconButton } from "@/ui/Button";
@@ -107,6 +108,8 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
   const [showVerifier, setShowVerifier] = useState(true);
   const [selected, setSelected] = useState<number>();
   const [follow, setFollow] = useState(true);
+  // Maker mode says the test version opens in a new tab, and keeps the reason under Technical details.
+  const maker = useWorkspace().mode === "maker";
 
   // Mock mode without a preview origin frames a stand-in page, inline and
   // without scripts: there is no real test version to show.
@@ -209,6 +212,8 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
             </div>
           ) : mockDemo && demo ? (
             <iframe key={reloads} className="preview-frame" title={`Test version of ${app.name}`} srcDoc={demo} sandbox="" referrerPolicy="no-referrer" />
+          ) : maker && (target.kind === "refused" || !mockDemo) ? (
+            <CantOpenHere newTab={newTab} reason={target.kind === "refused" ? target.reason : "Live preview isn't set up on this Workbench. Ask a platform engineer to set up the preview proxy."} />
           ) : target.kind === "refused" ? (
             <EmptyState icon={<Eye size={22} />} title="This preview can't be shown here">
               {target.reason}
@@ -247,6 +252,25 @@ export function PreviewPanel({ app, onClose }: { app: App; onClose?: () => void 
       )}
       {showVerifier && !run && board.data && env && <p className="preview-note muted small">The Verifier hasn't tried this version yet. It does once the build passes its tests.</p>}
     </div>
+  );
+}
+
+/** Maker mode's one message when the test version can't be framed: open it in a new tab, with the reason underneath. */
+function CantOpenHere({ newTab, reason }: { newTab?: string; reason: string }) {
+  return (
+    <EmptyState icon={<Eye size={22} />} title="The test version can't open inside Workbench.">
+      {newTab && (
+        <p>
+          <a href={newTab} target="_blank" rel="noopener noreferrer">
+            Open it in a new tab.
+          </a>
+        </p>
+      )}
+      <details>
+        <summary>Technical details</summary>
+        <p className="muted small">{reason}</p>
+      </details>
+    </EmptyState>
   );
 }
 

@@ -168,7 +168,7 @@ describe("GoalCard plan (P2.14)", () => {
     expect(screen.getByText("Needs an approval").nextElementSibling).toHaveTextContent("deploying the connector.");
     const cost = await screen.findByText("Estimated cost");
     expect(cost.nextElementSibling).toHaveTextContent("$1.10 to $1.50 or more");
-    expect(cost.nextElementSibling).toHaveTextContent(/An estimate from 3 finished pieces of work like this, not a quote\. It leaves out 1 deliverable/);
+    expect(cost.nextElementSibling).toHaveTextContent(/An estimate from 3 finished pieces of work like this, not a quote\. It doesn't include 1 part, because nothing like it has been made here yet/);
     expect(screen.queryByText("What you'll get")).toBeNull();
     expect(screen.getByRole("button", { name: "Adjust" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeEnabled();
