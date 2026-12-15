@@ -17,3 +17,33 @@ showErrorDetails = "none"
 [logger]
 # Streamlit's own logger is plain text on stderr; app logs are JSON on stdout.
 level = "warning"
+
+# The Workbench look: the same colours, corners and font stack as the web
+# scaffolds' workbench-app.css (scaffolds/_shared), so every app is
+# recognisably from the same place. People get light or dark from their
+# device. Every text colour meets WCAG AA (4.5:1) on its background; check
+# the contrast before changing one.
+[theme]
+font = "Inter, system-ui, sans-serif"
+baseRadius = "10px"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#3b5bdb"
+backgroundColor = "#f6f7f9"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#1b1f27"
+linkColor = "#2f48b0"
+borderColor = "#7a8494"
+dataframeBorderColor = "#dde1e7"
+dataframeHeaderBackgroundColor = "#f1f3f6"
+
+[theme.dark]
+primaryColor = "#7b93f5"
+backgroundColor = "#0f1217"
+secondaryBackgroundColor = "#171b22"
+textColor = "#e7eaf0"
+linkColor = "#a9b8fa"
+borderColor = "#7d8798"
+dataframeBorderColor = "#2b323d"
+dataframeHeaderBackgroundColor = "#1e232c"

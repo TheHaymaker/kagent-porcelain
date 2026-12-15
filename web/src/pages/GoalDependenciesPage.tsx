@@ -10,6 +10,7 @@ import { Card } from "@/ui/Card";
 import { PageHeader } from "@/ui/PageHeader";
 import { EmptyState, ErrorBanner, ErrorState, Skeleton } from "@/ui/States";
 import { GoalDependencyGraph } from "@/ui/graph/GoalDependencyGraph";
+import { ButtonLink } from "@/ui/Button";
 import { RelativeTime } from "@/ui/RelativeTime";
 
 const OUTCOME: Record<string, { label: string; tone: "success" | "danger" | "info" }> = {
@@ -104,7 +105,7 @@ export function GoalDependenciesPage() {
           <section className="section" aria-labelledby="dep-graph-title">
             <h2 id="dep-graph-title">What blocks what</h2>
             {g.nodes.length === 0 ? (
-              <EmptyState icon={<GitFork size={22} />} title="This goal has no deliverables yet" action={<Link className="btn btn-secondary" to={board}>Open the goal's board</Link>}>
+              <EmptyState icon={<GitFork size={22} />} title="This goal has no deliverables yet" action={<ButtonLink to={board} variant="secondary">Open the goal's board</ButtonLink>}>
                 The graph draws the apps, reports, connectors and changes a goal hands over. When the plan names one, it shows here with what it waits for.
               </EmptyState>
             ) : (

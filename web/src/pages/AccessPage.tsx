@@ -152,11 +152,11 @@ export function AccessPage() {
         <h2 id="access-tools">Tools</h2>
         <p className="muted">What your client can call here as you. A read-only token gets the tools marked Read only.</p>
         {info.error && !info.data ? (
-          <ErrorState title="Couldn't load the tools" message={info.error} onRetry={info.reload} />
+          <ErrorState title="The tools didn't load" message={info.error} onRetry={info.reload} />
         ) : !info.data ? (
           <Skeleton shape="rows" count={2} label="Loading tools" />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-labelledby="access-tools" tabIndex={0}>
             <table className="table access-tools" aria-labelledby="access-tools">
               <thead>
                 <tr>
@@ -197,7 +197,7 @@ export function AccessPage() {
           </Button>
         </div>
         {tokens.error && !tokens.data ? (
-          <ErrorState title="Couldn't load your tokens" message={tokens.error} onRetry={tokens.reload} />
+          <ErrorState title="Your tokens didn't load" message={tokens.error} onRetry={tokens.reload} />
         ) : !tokens.data ? (
           <Skeleton shape="rows" count={2} label="Loading tokens" />
         ) : tokens.data.length === 0 ? (
@@ -205,7 +205,7 @@ export function AccessPage() {
             <p>You only need one for a client that can&rsquo;t run wb, or for a pipeline.</p>
           </EmptyState>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-labelledby="access-tokens" tabIndex={0}>
             <table className="table access-tokens" aria-labelledby="access-tokens">
               <thead>
                 <tr>
@@ -255,13 +255,13 @@ export function AccessPage() {
         <h2 id="access-calls">Recent calls</h2>
         <p className="muted">Your last calls to these tools. They are in Activity too.</p>
         {calls.error && !calls.data ? (
-          <ErrorState title="Couldn't load recent calls" message={calls.error} onRetry={calls.reload} />
+          <ErrorState title="Recent calls didn't load" message={calls.error} onRetry={calls.reload} />
         ) : !calls.data ? (
           <Skeleton shape="rows" count={2} label="Loading recent calls" />
         ) : calls.data.length === 0 ? (
           <p className="muted">Nothing yet. Calls show up here once a client connects.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-labelledby="access-calls" tabIndex={0}>
             <table className="table access-calls" aria-labelledby="access-calls">
               <thead>
                 <tr>
@@ -405,8 +405,10 @@ function NewTokenDialog({
       title="New token"
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
-          <Button variant="primary" disabled={!ready || busy} onClick={() => void submit()}>
+          <Button variant="ghost" onClick={close} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!ready} busy={busy} onClick={() => void submit()}>
             Make token
           </Button>
         </>

@@ -18,7 +18,7 @@ import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { TaskStatus, type Goal, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { Badge } from "@/ui/Badge";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { DELIVERABLE_LABEL, deliverableLanes } from "@/work/deliverables";
 import { useBoard, type BoardState } from "@/work/useBoard";
 import "./goalchat.css";
@@ -58,10 +58,10 @@ export function GoalHeaderStatus({ goal }: { goal: ChatGoal }) {
           <Badge tone={goal.progress.tone}>{goal.progress.label}</Badge>
         </span>
       )}
-      <Link to={goal.link} className="btn btn-ghost btn-sm goal-open">
+      <ButtonLink to={goal.link} variant="ghost" size="sm" className="goal-open">
         <KanbanSquare size={16} aria-hidden />
         Open on the Board
-      </Link>
+      </ButtonLink>
     </>
   );
 }
@@ -135,7 +135,7 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
       )}
       {!board && error && (
         <p className="muted small">
-          Couldn't load the board. {error}{" "}
+          The board didn't load. {error}{" "}
           <Button variant="ghost" size="sm" onClick={reconnect}>
             Try again
           </Button>

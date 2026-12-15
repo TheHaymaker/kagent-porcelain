@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, ExternalLink, MessageSquare, RotateCcw } from "lucide-react";
+import { ExternalLink, MessageSquare, RotateCcw } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -11,7 +11,7 @@ import { fullTime, personName, safeHttpsUrl } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { JsonView } from "@/ui/JsonView";
-import { ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { ItemGoals } from "@/work/ItemGoals";
 import { capitalize, sourceLabel, workItemStatusTone } from "@/work/logic";
@@ -19,6 +19,7 @@ import { botLabel, handoffState, STATE_LABEL, STATE_TONE } from "@/conversation/
 import type { WorkItemSession } from "@/gen/workbench/v1/ingest_pb";
 import { MergeRequestLine, WhyWaiting, WorkItemActions } from "./workItemParts";
 import { ReviewPanelSection } from "./ReviewPanelSection";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { RelativeTime } from "@/ui/RelativeTime";
 
 export function WorkItemDetailPage() {
@@ -37,8 +38,7 @@ export function WorkItemDetailPage() {
   );
   const [busy, setBusy] = useState(false);
 
-  if (got.error && !got.data) return <div className="page"><ErrorBanner message={got.error} onRetry={got.reload} /></div>;
-  if (!got.data?.item) return <div className="page"><Loading label="Loading work item" /></div>;
+  if (!got.data?.item) return <DetailPending crumbs={[{ label: "Inbox", to: "/inbox" }, { label: "Item" }]} what="item" error={got.error} onRetry={got.reload} />;
   const w = got.data.item;
   const decisions = [...got.data.decisions].sort((a, b) => Number(b.decidedAt?.seconds ?? 0n) - Number(a.decidedAt?.seconds ?? 0n));
   const crewName = crews.data?.find((c) => c.id === w.crewId)?.name ?? w.crewId;
@@ -70,9 +70,7 @@ export function WorkItemDetailPage() {
 
   return (
     <div className="page app-detail">
-      <Link to="/work-items" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> All work items
-      </Link>
+      <Breadcrumbs items={[{ label: "Inbox", to: "/inbox" }, { label: w.title || w.externalId }]} />
       <header className="page-header">
         <div>
           <p className="muted small">
@@ -195,7 +193,7 @@ export function WorkItemDetailPage() {
                 <dt>Integration</dt>
                 <dd>
                   <Link to={`/integrations/${w.integrationId}`}>{ig?.name ?? w.integrationId}</Link> ·{" "}
-                  <Link to={`/work-items?integration=${w.integrationId}`}>its items</Link>
+                  <Link to={`/inbox?integration=${w.integrationId}`}>its items</Link>
                 </dd>
               </div>
             )}

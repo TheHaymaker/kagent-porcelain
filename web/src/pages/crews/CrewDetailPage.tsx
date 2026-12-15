@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { Archive, ArrowLeft, Copy, KeyRound, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
+import { Archive, Copy, KeyRound, RefreshCw, Trash2, User, UserPlus, Users, Wrench } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -13,15 +13,16 @@ import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { fullTime, money, personName } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
-import { Button, IconButton } from "@/ui/Button";
+import { Button, IconButton, ButtonLink } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea, TextInput } from "@/ui/Field";
 import { Meter } from "@/ui/Meter";
-import { ErrorBanner, Loading } from "@/ui/States";
+import { DetailPending, ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { CrewPolicy } from "./CrewPolicy";
 import { CrewSessions } from "./CrewSessions";
 import { CrewFlow } from "./CrewFlow";
+import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { RelativeTime } from "@/ui/RelativeTime";
 
 export function CrewDetailPage() {
@@ -36,8 +37,7 @@ export function CrewDetailPage() {
   const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [busy, setBusy] = useState<string>();
 
-  if (detail.error && !detail.data) return <div className="page"><ErrorBanner message={detail.error} onRetry={detail.reload} /></div>;
-  if (!detail.data?.crew) return <div className="page"><Loading label="Loading crew" /></div>;
+  if (!detail.data?.crew) return <DetailPending crumbs={[{ label: "Crews", to: "/crews" }, { label: "Crew" }]} what="crew" error={detail.error} onRetry={detail.reload} />;
   const crew = detail.data.crew;
   const maintainer = crew.callerRole === CrewRole.MAINTAINER || platform;
   const member = crew.callerRole !== CrewRole.UNSPECIFIED;
@@ -60,9 +60,7 @@ export function CrewDetailPage() {
 
   return (
     <div className="page crew-detail">
-      <Link to="/crews" className="back-link">
-        <ArrowLeft size={16} aria-hidden /> All crews
-      </Link>
+      <Breadcrumbs items={[{ label: "Crews", to: "/crews" }, { label: crew.name }]} />
       <header className="page-header">
         <div className="app-detail-title">
           <span className="app-icon app-icon-lg" aria-hidden>
@@ -78,15 +76,15 @@ export function CrewDetailPage() {
           <Badge tone={PROVISION_TONE[crew.provisionState]}>{PROVISION_LABEL[crew.provisionState]}</Badge>
           {crew.archived && <Badge>Archived</Badge>}
           {member && !crew.archived && (
-            <Link className="btn btn-ghost" to={`/crews/${crew.id}/secrets`}>
+            <ButtonLink to={`/crews/${crew.id}/secrets`} variant="ghost">
               <KeyRound size={16} aria-hidden />
               <span>Secrets</span>
-            </Link>
+            </ButtonLink>
           )}
           {maintainer && !crew.archived && (
-            <Link to={`/crews/${crew.id}/factory`} className="btn btn-secondary">
+            <ButtonLink to={`/crews/${crew.id}/factory`} variant="secondary">
               Set up a software factory
-            </Link>
+            </ButtonLink>
           )}
           {platform && !crew.archived && (
             <>
@@ -218,7 +216,7 @@ function BudgetSection({ crew, platform, onChange }: { crew: Crew; platform: boo
 function BotSpendList({ crewId }: { crewId: string }) {
   const spend = useRpc(async (signal) => (await api.usage.listBotSpend({ crewId }, { signal })).bots, [crewId], { pollMs: 60000 });
   if (spend.error && !spend.data) return <ErrorBanner message={spend.error} onRetry={spend.reload} />;
-  if (!spend.data) return <Loading label="Loading spend by bot" />;
+  if (!spend.data) return <Skeleton shape="rows" count={3} label="Loading spend by bot" />;
   if (spend.data.length === 0) return <p className="muted small">The crew has no bots yet.</p>;
   return (
     <table className="table" aria-label="Spend by bot this month">
@@ -275,7 +273,7 @@ function MemberList({
       <h3 className="member-head">
         {icon} {title}
       </h3>
-      {members.length === 0 && <p className="muted small">None.</p>}
+      {members.length === 0 && <p className="muted small">{title === "People" ? "No people yet." : "No directory groups yet."}</p>}
       <ul className="list compact">
         {members.map((m) => (
           <li key={`${m.kind}:${m.subject}`} className="list-row static">

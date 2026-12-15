@@ -17,7 +17,7 @@ import { PreviewPanel } from "@/preview/PreviewPanel";
 import { money, personName, relativeTime, safeHttpsUrl } from "@/lib/format";
 import { describeCron } from "@/pages/SchedulesPage";
 import { Badge } from "@/ui/Badge";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
@@ -338,9 +338,9 @@ function MadeRow({
       <td className="made-actions">
         {preview &&
           (onPreview ? (
-            <button type="button" className="link-button" onClick={onPreview} aria-label={`Preview ${app.name}`}>
+            <Button variant="link" onClick={onPreview} aria-label={`Preview ${app.name}`}>
               Preview
-            </button>
+            </Button>
           ) : (
             <Out href={preview}>Preview</Out>
           ))}
@@ -351,9 +351,9 @@ function MadeRow({
           </Out>
         )}
         {change && (
-          <Link to={change} className="btn btn-secondary btn-sm" aria-label={`Change something in ${app.name}`}>
+          <ButtonLink to={change} aria-label={`Change something in ${app.name}`} variant="secondary" size="sm">
             Change something
-          </Link>
+          </ButtonLink>
         )}
       </td>
     </tr>

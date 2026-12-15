@@ -63,7 +63,7 @@ describe("Handed to <Bot>", () => {
     renderCard(handoff({ toState: "starting", toSessionId: "" }));
     expect(screen.getByText("Starting")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Implementer hasn't started a session yet.");
-    expect(screen.getByRole("link", { name: /Open in the Inbox/ })).toHaveAttribute("href", "/work-items/wi_21");
+    expect(screen.getByRole("link", { name: /Open in the Inbox/ })).toHaveAttribute("href", "/inbox/wi_21");
     expect(screen.queryByRole("link", { name: /Open Implementer session/ })).toBeNull();
   });
 
@@ -71,7 +71,7 @@ describe("Handed to <Bot>", () => {
     renderCard(handoff({ toState: "could_not_start", toSessionId: "", toError: "kagent unavailable" }));
     expect(screen.getByText("Could not start")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Implementer could not start, so a person takes it from here. (kagent unavailable)");
-    expect(screen.getByRole("link", { name: /Open in the Inbox/ })).toHaveAttribute("href", "/work-items/wi_21");
+    expect(screen.getByRole("link", { name: /Open in the Inbox/ })).toHaveAttribute("href", "/inbox/wi_21");
   });
 
   it("left for a person: no bot, the note and the Inbox link", () => {
@@ -79,7 +79,7 @@ describe("Handed to <Bot>", () => {
     expect(screen.getByRole("heading", { name: "Left for a person" })).toBeInTheDocument();
     expect(screen.getByText("Bug or feature?")).toBeInTheDocument();
     expect(screen.queryByText(/Handed to/)).toBeNull();
-    expect(screen.getByRole("link", { name: /Open in the Inbox/ })).toHaveAttribute("href", "/work-items/wi_21");
+    expect(screen.getByRole("link", { name: /Open in the Inbox/ })).toHaveAttribute("href", "/inbox/wi_21");
   });
 
   it("keeps looking only while the next session may change", () => {
@@ -104,7 +104,7 @@ describe("Handed over by <Bot>", () => {
     expect(screen.getByRole("heading", { name: "Handed over by Triage" })).toBeInTheDocument();
     expect(screen.getByText("The export job drops rows since 2.3.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Open Triage session/ })).toHaveAttribute("href", "/c/sess-triage");
-    expect(screen.getByRole("link", { name: "the work item" })).toHaveAttribute("href", "/work-items/wi_21");
+    expect(screen.getByRole("link", { name: "the work item" })).toHaveAttribute("href", "/inbox/wi_21");
   });
 });
 

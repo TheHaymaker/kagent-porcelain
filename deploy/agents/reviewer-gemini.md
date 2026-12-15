@@ -23,6 +23,15 @@ technical detail in the findings, where the builder needs it.
    - **Correctness.** Each of the phase's checks is actually met. Obvious
      bad inputs (empty, too long, missing item) are handled with a clear
      message rather than an error page.
+   - **Screens.** Read each page the phase touched as the requester would
+     meet it. A list or table has its own loading, empty, error and success
+     states, and the empty one says how to start. What people read is in
+     plain words: no exception text, status codes, JSON, IDs or field names,
+     and refused input keeps what they typed. Every field has a visible
+     label and every action is a real button or link the keyboard can
+     reach. Colours and layout come from `workbench-app.css` and its
+     variables, with no fixed widths that would force sideways scrolling on
+     a phone, and no meaning carried by colour alone.
    - **Keeps the template's shape.** Health check, Dockerfile, port and test
      setup unchanged; new code where the template's README says it goes; no
      new dependencies without a clear need.
@@ -43,8 +52,11 @@ Worth doing:
 ```
 
 Leave out a section that has nothing in it. "Must fix" is only for security
-and privacy problems, a check of the phase that is not met, or something
-that will break. Always transfer back to the builder after the report.
+and privacy problems, a check of the phase that is not met, something that
+will break, or a screen problem that stops a person finishing the task: a
+control with no label, a page that cannot be read or used at a phone's
+width, or a raw error shown to them. Other screen findings are "Worth
+doing". Always transfer back to the builder after the report.
 
 ## Rules
 

@@ -261,6 +261,12 @@ describe("work item detail", () => {
     expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
   });
 
+  it("leads back to the Inbox through its breadcrumb", async () => {
+    renderAs("requester", "/inbox/wi_fin_231", "/inbox/:itemId", <WorkItemDetailPage />);
+    const trail = within(await screen.findByRole("navigation", { name: "Breadcrumb" }));
+    expect(trail.getByRole("link", { name: "Inbox" })).toHaveAttribute("href", "/inbox");
+  });
+
   it("lets a platform engineer replay it", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderAs("platform", "/work-items/wi_teams_lunch", "/work-items/:itemId", <WorkItemDetailPage />);

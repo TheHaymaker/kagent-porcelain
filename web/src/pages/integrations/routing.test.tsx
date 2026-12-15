@@ -145,7 +145,7 @@ describe("a dry run for one item", () => {
     const checks = within(result).getByRole("list", { name: "The file's rules, in order" });
     expect(checks).toHaveTextContent("quiet-pipelines doesn't match");
     expect(checks).toHaveTextContent("merge-request-review matches: this one would take it");
-    expect(within(result).getByRole("link", { name: "Open the item" })).toHaveAttribute("href", `/work-items/${mr.id}`);
+    expect(within(result).getByRole("link", { name: "Open the item" })).toHaveAttribute("href", `/inbox/${mr.id}`);
 
     fireEvent.change(select, { target: { value: issue.id } });
     expect(within(section).queryByRole("status", { name: "Dry run result" })).toBeNull();

@@ -127,7 +127,7 @@ export function AuditPage() {
                     <code className="audit-type">{e.type}</code>
                     {e.sessionId && <Link to={`/c/${e.sessionId}`}>Conversation</Link>}
                     {e.approvalId && <Link to={`/approvals/${e.approvalId}`}>Approval</Link>}
-                    {e.appId && <Link to={`/apps/${e.appId}`}>App</Link>}
+                    {e.appId && <Link to={`/made/${e.appId}`}>App</Link>}
                   </p>
                   {e.detail && Object.keys(e.detail).length > 0 && (
                     <details>
