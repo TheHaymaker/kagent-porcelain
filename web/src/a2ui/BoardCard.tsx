@@ -10,12 +10,14 @@ import { GoalStatus } from "@/gen/workbench/v1/work_pb";
 import { assigneeLabel, checkCounts, GOAL_STATUS_LABEL, GOAL_STATUS_TONE, goalLanes } from "@/work/logic";
 import { useBoard } from "@/work/useBoard";
 import { Badge } from "@/ui/Badge";
+import { StaleNotice } from "@/work/StaleNotice";
 import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
 import "./board.css";
 
 export function BoardCardView({ goalId, title }: { goalId: string; title: string }) {
-  const { board, error, loading, reconnect } = useBoard({ goalId });
+  const live = useBoard({ goalId });
+  const { board, error, loading, reconnect } = live;
   const goal = board?.goals.find((g) => g.id === goalId);
   const tasks = board?.columns.flatMap((c) => c.tasks) ?? [];
   const lanes = goalLanes(tasks, goalId);
@@ -43,11 +45,7 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
           </span>
         </div>
       )}
-      {error && board && (
-        <p className="muted small" role="status">
-          Live updates paused: {error}
-        </p>
-      )}
+      <StaleNotice state={live} />
       {board && steps === 0 && <p className="muted small">No steps planned yet.</p>}
       {steps > 0 && (
         <div className="a2-lanes" role="list" aria-label="Lanes">

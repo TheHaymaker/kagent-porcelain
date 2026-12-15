@@ -32,18 +32,22 @@ func (w *workSessions) Cancel(_ context.Context, _, _, _, id string) error {
 }
 func (workSessions) Watch(context.Context, string, string, string, string) error { return nil }
 
-// boardStream is a WatchBoard stream that stops after the first board.
+// boardStream is a WatchBoard stream that stops after `want` responses (the
+// first board when want is 0).
 type boardStream struct {
 	grpc.ServerStream
 	ctx    context.Context
 	cancel context.CancelFunc
 	got    []*wb.WatchBoardResponse
+	want   int
 }
 
 func (b *boardStream) Context() context.Context { return b.ctx }
 func (b *boardStream) Send(r *wb.WatchBoardResponse) error {
 	b.got = append(b.got, r)
-	b.cancel()
+	if len(b.got) >= max(b.want, 1) {
+		b.cancel()
+	}
 	return nil
 }
 
@@ -127,5 +131,18 @@ func TestWorkOverAPI(t *testing.T) {
 	}
 	if len(stream.got) != 1 || len(stream.got[0].Board.Goals) != 1 {
 		t.Fatalf("watch %+v", stream.got)
+	}
+
+	// A board that doesn't change still hears from the server, with no board,
+	// so proxies don't cut the stream for being silent.
+	defer func(k time.Duration) { boardKeepalive = k }(boardKeepalive)
+	boardKeepalive = 30 * time.Millisecond
+	kctx, kcancel := context.WithCancel(ctx)
+	quiet := &boardStream{ctx: kctx, cancel: kcancel, want: 2}
+	if err := srv.WatchBoard(&wb.WatchBoardRequest{GoalId: created.Goal.Id}, quiet); err != nil {
+		t.Fatal(err)
+	}
+	if len(quiet.got) != 2 || quiet.got[0].Board == nil || quiet.got[1].Board != nil {
+		t.Fatalf("keepalive %+v", quiet.got)
 	}
 }

@@ -20,6 +20,7 @@ import { Badge } from "@/ui/Badge";
 import { Breadcrumbs } from "@/ui/Breadcrumbs";
 import { Button, ButtonLink } from "@/ui/Button";
 import { DELIVERABLE_LABEL, deliverableLanes } from "@/work/deliverables";
+import { StaleNotice } from "@/work/StaleNotice";
 import { useBoard, type BoardState } from "@/work/useBoard";
 import "./goalchat.css";
 
@@ -128,11 +129,7 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
           See every goal on the crew Board
         </Link>
       </div>
-      {error && board && (
-        <p className="muted small" role="status">
-          Live updates paused: {error}
-        </p>
-      )}
+      <StaleNotice state={goal.board} />
       {!board && error && (
         <p className="muted small">
           The board didn't load. {error}{" "}

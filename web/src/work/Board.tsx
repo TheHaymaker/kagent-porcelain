@@ -37,10 +37,12 @@ import {
 } from "./logic";
 import { DELIVERABLE_LABEL, deliverableLanes } from "./deliverables";
 import { useBoard, type BoardScope, type BoardState } from "./useBoard";
+import { StaleNotice } from "./StaleNotice";
 import { useConfirm } from "@/ui/useConfirm";
 
 export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardScope; compact?: boolean; emptyHint?: string }) {
-  const { board, error, loading, applyTask, reconnect } = useBoard(scope);
+  const live = useBoard(scope);
+  const { board, error, loading, applyTask, reconnect } = live;
   const { me } = useAuth();
   const actor: TaskActor = { personId: me?.person?.id ?? "", platform: abilities(me).platform };
   const hasBots = !!board?.columns.some((c) => c.tasks.some((t) => t.assigneeKind === AssigneeKind.BOT));
@@ -57,7 +59,7 @@ export function WorkBoard({ scope, compact = false, emptyHint }: { scope: BoardS
       </EmptyState>
     );
   }
-  return <BoardView board={board} actor={actor} botIds={botIds} compact={compact} onTask={applyTask} stale={error} />;
+  return <BoardView board={board} actor={actor} botIds={botIds} compact={compact} onTask={applyTask} live={live} />;
 }
 
 /**
@@ -76,7 +78,7 @@ export function AppBoardCard({ appId, appName, state }: { appId: string; appName
           Full board
         </Link>
       </div>
-      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} stale={state.error} />
+      <BoardView board={state.board} actor={actor} compact onTask={state.applyTask} live={state} />
     </section>
   );
 }
@@ -87,15 +89,15 @@ export function BoardView({
   botIds = new Map(),
   compact = false,
   onTask,
-  stale,
+  live,
 }: {
   board: Board;
   actor: TaskActor;
   botIds?: Map<string, string>;
   compact?: boolean;
   onTask: (task: WorkTask) => void;
-  /** Why live updates stopped, while the last board is still shown. */
-  stale?: string;
+  /** The watch behind the board, to say when it stopped updating. */
+  live?: BoardState;
 }) {
   const goals = useMemo(() => new Map(board.goals.map((g) => [g.id, g])), [board.goals]);
   const titles = useMemo(() => new Map(board.columns.flatMap((c) => c.tasks.map((t) => [t.id, t.title] as const))), [board.columns]);
@@ -107,7 +109,7 @@ export function BoardView({
   const done = all.filter((t) => t.status === TaskStatus.DONE).length;
   return (
     <div className={`board ${compact ? "board-compact" : ""}`}>
-      {stale && <p className="small muted" role="status">Live updates paused: {stale}</p>}
+      {live && <StaleNotice state={live} />}
       <ul className="goal-list" aria-label="Goals on this board">
         {board.goals.map((g) => (
           <GoalRow key={g.id} goal={g} />
