@@ -26,6 +26,8 @@ type Push = (text: string, tone?: ToastTone) => void;
 type Show = (text: string, options?: ToastOptions) => () => void;
 
 const DEFAULT_MS = 4500;
+/** Failures and toasts with a button stay long enough to read and act on. */
+const LONG_MS = 9000;
 
 const ToastContext = createContext<{ push: Push; show: Show }>({ push: () => {}, show: () => () => {} });
 
@@ -55,7 +57,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         setTimeout(() => {
           remove(id);
           options.onExpire?.();
-        }, options.durationMs ?? DEFAULT_MS),
+        }, options.durationMs ?? (options.action || options.tone === "danger" ? LONG_MS : DEFAULT_MS)),
       );
       return () => remove(id);
     },
@@ -64,27 +66,37 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const push = useCallback<Push>((text, tone = "info") => void show(text, { tone }), [show]);
 
+  const draw = (t: Toast) => (
+    <div key={t.id} className={`toast toast-${t.tone ?? "info"}${t.action ? " toast-with-action" : ""}`}>
+      <span>{t.text}</span>
+      {t.action && (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            remove(t.id);
+            t.action!.onPress();
+          }}
+        >
+          {t.action.label}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <ToastContext.Provider value={{ push, show }}>
       {children}
-      <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.tone ?? "info"}${t.action ? " toast-with-action" : ""}`}>
-            <span>{t.text}</span>
-            {t.action && (
-              <button
-                type="button"
-                className="toast-action"
-                onClick={() => {
-                  remove(t.id);
-                  t.action!.onPress();
-                }}
-              >
-                {t.action.label}
-              </button>
-            )}
+      <div className="toasts">
+        {/* A failure interrupts (alert); anything else waits its turn (status). */}
+        <div className="toast-stack" role="status">
+          {toasts.filter((t) => t.tone !== "danger").map(draw)}
+        </div>
+        {toasts.some((t) => t.tone === "danger") && (
+          <div className="toast-stack" role="alert">
+            {toasts.filter((t) => t.tone === "danger").map(draw)}
           </div>
-        ))}
+        )}
       </div>
     </ToastContext.Provider>
   );

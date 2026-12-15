@@ -43,6 +43,7 @@ fake of the other system and need no network or credentials.
 | `UPSTREAM_AUTH_HEADER`, `UPSTREAM_AUTH_PREFIX` | How the credential is sent. Default `Authorization` and `Bearer ` |
 | `CONNECTOR_ALLOW_WRITES` | `true` serves the write tools. Anything else: read-only |
 | `MCP_ALLOWED_HOSTS` | Comma-separated `Host` values to answer to. Unset: any |
+| `CONNECTOR_CALLER_TOKEN_FILE` | File holding the token callers send as `Authorization: Bearer <token>` (IAM.md, section 2). Unset in a cluster: every call is refused. Unset elsewhere: no check |
 | `GOOGLE_CLOUD_PROJECT` | Enables trace correlation in logs |
 | `LOG_LEVEL` | Default `INFO` |
 

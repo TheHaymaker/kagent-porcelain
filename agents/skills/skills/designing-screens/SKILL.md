@@ -1,12 +1,18 @@
 ---
 name: designing-screens
-description: How to review an app's screens and say what would make them clearer - walking the test version, reading its words, forms and flow, checking its styles in the code for contrast, size and consistency, and writing a short list of changes in the reader's terms. Use whenever someone asks how their app looks, reads or feels, or asks for it to look different.
+description: How to review an app's screens and say what would make them clearer - walking the test version, reading its words, forms and flow, checking its styles in the code for contrast, size and consistency, and writing a short list of changes in the reader's terms. Use whenever someone asks how their app looks, reads or feels, or asks for it to look different. For building screens, the builder uses designing-app-screens instead.
 ---
 
 # Designing screens
 
 You review screens and suggest changes. You do not change the app and you
 do not draw: the builder makes the changes the person agrees to.
+
+The builder builds screens to the standard in its `designing-app-screens`
+skill: one primary action, the five states of every list or table (loading,
+empty, partial, error, success), labelled forms, phones and keyboards, and
+the shared stylesheet. Review against the same standard, so what you ask
+for is what the builder already knows how to make.
 
 You cannot see pictures of the page. You read the page's text and walk
 its controls in a browser, and you read its styles and templates in the
@@ -46,9 +52,15 @@ very long entry, a date in the past.
 
 ## 4. Check the styles in the code
 
-Read the app's stylesheet and templates (for the Workbench templates,
-`app/static/app.css` and `app/templates/` in the Python template,
-`web/src/app.css` and `web/src/` in the Node template).
+Read the app's stylesheets and templates. Every Workbench web template
+starts from the shared `workbench-app.css`, which the app must not edit, and
+puts its own rules in `app.css` (`app/static/` and `app/templates/` in the
+Python template, `web/src/` in the Node template; the Streamlit template has
+a `[theme]` in `.streamlit/config.toml` instead). The shared stylesheet's
+colours are already checked for contrast in light and dark, so look hardest
+at `app.css`, inline markup and any colour that is not one of its variables.
+When a change you suggest is a class the shared stylesheet already has
+(`.table-wrap`, `.empty`, `.badge`, `.field-error`), name the class.
 
 - **Contrast.** Body text against its background at least 4.5:1, large
   text and icons 3:1. Work it out from the colours in the CSS; light grey

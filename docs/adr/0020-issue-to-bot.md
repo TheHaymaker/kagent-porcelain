@@ -1,11 +1,14 @@
 # ADR 0020: From an imported issue to a working bot
 
-Status: proposed (Dec 2026). Design note only; nothing here is built.
-Brett answered its open questions on 11 Dec 2026, as decisions 7–18 of
+Status: accepted (Dec 2026) through ADR 0021. Brett answered its open
+questions on 11 Dec 2026, as decisions 7–18 of
 [ADR 0021](0021-two-users-and-fleet.md), which places this work in a wider
-build order. Each open question below links to its decision.
-Numbered 0020 because 0018 (in-app apply path) and 0019 (model choice) are
-taken on other branches.
+build order, and phase 1 of that plan built it (Triage, the Implementer
+and Docs writer bots, Inbox actions, hand-off, readiness checklists; see
+[docs/status.md](../status.md)). Each open question below links to its
+decision. Numbered 0020 because 0018 (in-app apply path) and 0019 (model
+choice) were taken on other branches when it was written; both are in
+this directory now.
 
 ## Context
 

@@ -1,9 +1,12 @@
 # Status against the PRD
 
-As of 3 Dec 2026 (Kiro Crew addendum, requirements 24–41, below), built
-against kagent v1.0.1 (558e3d7). The cluster runs described next predate the
-addendum; none of the addendum's work has run on a cluster yet. "Tested" means automated
-tests in this repository pass.
+As of 15 Dec 2026, built against kagent v1.0.1 (558e3d7). The tables for
+the PRD (1–23) and the Kiro Crew addendum (24–41) describe what was built
+by 3 Dec, with later changes marked; the two-users build (ADR 0020, 0021),
+done between 11 and 15 Dec, has its own section after them. The addendum
+was first deployed to the test cluster on 11 Dec, and everything merged
+into `ccr-e02e5fe5-8sc5bp` up to PR #150 was deployed there by 15 Dec
+(commit 1c9f41f). "Tested" means automated tests in this repository pass.
 
 ## On a real cluster
 
@@ -38,7 +41,7 @@ and why:
   never enters the actor, and usage bills through Cloud Billing.
 - The plain Gemini API (AI Studio) is not used: it bills from prepaid
   credits, which this project has used up.
-- Since phase 0 of ADR 0019 (`docs/adr/0019-phase-0-gateway.md`, Dec 2026)
+- Since phase 0 of ADR 0019 (`docs/adr/0019-model-choice.md`, Dec 2026)
   the agents no longer hold that key: `workbench-gemini` calls the model
   gateway (LiteLLM) with Workbench's `workbench-agents` key, the gateway
   reaches Vertex AI with its own Workload Identity, and `up.sh model`
@@ -101,7 +104,7 @@ build-mcp), and a read-only reviewer. The builder commits the plan as
 | 9 | Isolated computer per conversation | kagent + Substrate | kagent's; not exercised here |
 | 10 | Credentials out of transcript and sandbox | tool servers read secrets from files; production creds only in the server; egress injection in the agent pack | Built; untested on a cluster |
 | 11 | Native components on every surface | `catalogue/`, `server/internal/components`, `workbench_show`, web renderer | Built, tested; DataPart pass-through spike pending |
-| 12 | Reusable skills | `agents/skills` (six skills, OCI plugin) | Authored; not run |
+| 12 | Reusable skills | `agents/skills` (an OCI plugin package; prompt sections for the Gemini agents) | The Gemini agents get their skills as prompt sections (`up.sh`, P2.26 decision). No agent binds the plugin, and its image is not published |
 | 13 | Run on a schedule | kagent ScheduledRunService; web schedules screen; bot schedules recorded as `bot_run` | Built; run history for bot schedules (tested against a fake kagent), not for personal schedules |
 | 14 | Share a conversation | kagent session shares (`X-Share-Token`, which kagent reads natively); web share dialog | Built; tested in mock mode |
 | 15 | Spend limits | `server/internal/usage`, `UsageService`, gateway usage hook; LiteLLM budgets; crews as budget holders | Built, tested; gateway reporter `agents/model-gateway/workbench_usage.py` built, not run against a live LiteLLM |
@@ -131,16 +134,16 @@ reviewed by the platform group; the directory stays a configured OIDC issuer.
 |---|---|---|---|
 | 24 | Crews: members, service identity, budget, tool grants, shared sessions | `internal/crew`, `CrewService`, migration 000002, ADR 0007; web `/crews` | Built, tested. Membership never grants approval rights (tested end to end). Provisioning (namespace, GSA with Workload Identity, LiteLLM key) tested against fakes |
 | 25 | Work ingestion from tickets, CI and alerts | `internal/ingest` (GitLab, Jira + JQL poll, Cloud Monitoring, Grafana, Teams mentions), routing rules `deploy/routing/rules.yaml`, Pub/Sub, `cmd/workbench-ingest` on the always-on pool, `WorkItemService`, migration 000004, ADR 0009; web `/work-items` | Built, tested against fakes; routed items start bots |
-| 26 | Bots that own a responsibility | `internal/bot` (+ `heartbeat`), `BotService`, migration 000005, ADR 0010, `agents/bots/` (CI watcher, MR reviewer, dependency maintainer, ticket triager, on-call investigator); web `/bots` | Built, tested. A bot's change to itself needs someone else's approval (`bot_change`); export never carries memory, transcripts or credentials; heartbeats call the model only on change; grants are refused outside the crew's; no bot may merge, approve or deploy |
+| 26 | Bots that own a responsibility | `internal/bot` (+ `heartbeat`), `BotService`, migration 000005, ADR 0010, `agents/bots/` (CI watcher, MR reviewer, dependency maintainer, on-call investigator; since 11 Dec also Triage, which replaced the ticket triager, and the bots in "Two users and one fleet" below); web `/bots` | Built, tested. A bot's change to itself needs someone else's approval (`bot_change`); export never carries memory, transcripts or credentials; heartbeats call the model only on change; grants are refused outside the crew's; no bot may merge, approve or deploy |
 | 27 | Conductor and work ledger | `internal/ledger`, `WorkService`, `work_plan`/`work_report`/`work_board` tools, migration 000003, ADR 0008; web `/work` board (replaces progress cards) | Built, tested. A task is done only when an independent check passes. Not run against a real kagent |
 | 28 | Results written back with attribution | `internal/writeback` (GitLab, Jira, Teams), `workbench_reply_to_work_item`; `tools/cmd/jira-mcp` | Built, tested against fakes |
 | 29 | Library: agents, skills, MCP servers, workflows, app views | `internal/library`, `LibraryService`, `library_search`, `library_publish` approvals, install by merge request, `cmd/library-seed`, migration 000007, ADR 0012; web `/library` | Built, tested against fakes (OCI push, GitLab) |
 | 30 | App views SDK | `library/manifest.go` (`AppViewManifest`) | Manifest and validation only; renderers and the postMessage bridge not started |
-| 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `agents/verifier.yaml`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Deployed on the test cluster (7 tools) |
-| 32 | Live preview panel | web preview panel with the Verifier's live view; `server/internal/preview` (the preview proxy), `AppService.GetPreviewLink` | Built and tested, including a real browser framing it cross-site; not yet deployed. One shared preview host on the test cluster (see `web/README.md`) |
+| 31 | Verifier uses the running preview | `tools/cmd/browser-mcp` (chromedp, one origin per session, IAP ID token), `deploy/agents/verifier-gemini.yaml.tmpl`, cloudrun-mcp grants `wb-verifier` IAP access, ADR 0016 | Built; browser tests run against a real Chromium. Deployed on the test cluster (7 tools) |
+| 32 | Live preview panel | web preview panel with the Verifier's live view; `server/internal/preview` (the preview proxy), `AppService.GetPreviewLink` | Built and tested, including a real browser framing it cross-site. Deployed 14 Dec (PRs #139, #149: IAP with a signed JWT). One shared preview host on the test cluster (see `web/README.md`) |
 | 33 | Builder phases through the ledger | `ledger.BuilderPlan`: planner, builder, tester, reviewer, Verifier as separate task sessions | Built, tested; ADR 0006 helpers not yet redeployed as standalone agents |
 | 34 | Builder lessons across apps | lessons (37) plus builder prompts | Built; organisation lessons wait for platform activation |
-| 35 | Hand an app to an engineering crew | crews' session sharing and steering | Not built as a flow ("Ask an engineer"); the pieces exist |
+| 35 | Hand an app to an engineering crew | crews' session sharing and steering | Built: "Ask an engineer" hands an app to a crew's Inbox (P5.4, PR #101) |
 | 36 | Maintenance of live apps | dependency maintainer bot | Defined; not run |
 | 37 | Lessons and skill promotion | `internal/lesson` (pgvector, scope-aware recall, consolidation, skill drafts into the Library), `lesson_propose`/`memory_recall`, migration 000006, ADR 0011; web `/lessons` | Built, tested |
 | 38 | `wb` CLI | `server/cmd/wb`, device-code sign-in, `wb call` for any method, ADR 0014, `docs/cli.md` | Built, tested against a fake issuer and server |
@@ -195,24 +198,89 @@ Known gaps in the addendum's work, most important first:
    the test cluster (Google-managed certificates cannot be wildcards): a
    host per app needs a domain with wildcard DNS and certificate. Inside
    the frame an app sees the server's account, not the person.
-3. **Hand-off to a crew** (35) as a single "Ask an engineer" action.
-4. **Verifier evidence storage**: screenshots are referenced by `sha256:`
-   but not stored anywhere a browser can load them.
-5. **jira-mcp needs `requireApproval: true`** (kagent pauses per server);
+3. **jira-mcp needs `requireApproval: true`** (kagent pauses per server);
    with it, transitions and reassignments always ask and reads are ordinary.
-6. **Crew membership uses the groups from a person's last sign-in**, not the
+4. **Crew membership uses the groups from a person's last sign-in**, not the
    current token, outside the ledger API.
-7. App views (30): renderers and the micro-frontend bridge.
-8. Web: bot schedule/heartbeat/milestone editors; work item paging; a few
+5. App views (30): renderers and the micro-frontend bridge.
+6. Web: bot schedule/heartbeat/milestone editors; work item paging; a few
    lookups the UI works around (session → app/goal, crews a session is
    shared with, `caller_may_edit` on lessons).
 
+## Two users and one fleet (ADR 0020, 0021), 11–15 Dec 2026
+
+Built from [docs/plan/two-users-build.md](plan/two-users-build.md), in
+parallel lanes ([docs/plan/parallel-lanes.md](plan/parallel-lanes.md)).
+Everything below is merged and was deployed to the test project by
+15 Dec. The plan's own status column was not kept up; this list goes by
+the merged pull requests.
+
+- **Phase 0, spend is real:** every agent through the model gateway with
+  budgets that stop runs (PR #11), what this project can call on Vertex AI
+  (P0.9), refusing starts over budget, per-bot caps and spend, the Usage
+  screen, a short priced model list and each crew's allowed models
+  (P0.1 to P0.13).
+- **Phase 1, factory basics:** Triage, Implementer and Docs writer bots,
+  MR tools and the autonomy dial; Inbox actions (Start, Assign, Ignore);
+  hand-off once with one GitLab comment; readiness checklists and bots from
+  templates; the bot pack in crew namespaces, set up by the server itself;
+  default, team and "My work" crews; the bot library; the Review panel on
+  Gemini and gpt-oss; two dependency maintainers; review comments that wake
+  a branch's bot (all of P1.1 to P1.30 but P1.14 and P1.20, below).
+- **Phase 2, goal-first chat:** the Concierge (default chat agent), goals
+  with deliverables and a New goal screen, Goal, Board, Table, Chart and
+  Try it cards, the Verifier on the gateway with stored evidence, starting
+  and ignoring work items from chat, the Made screen, the Designer agent
+  and bot, and the design set in the web app (tokens, rail, search, states,
+  phone layouts) (P2.1 to P2.25). P2.26 was decided and deferred: skills
+  stay prompt sections.
+- **Phase 3, reports:** the Analyst (read-only BigQuery), reports designed
+  by the Designer, scheduled reports, ReportCard, Make it a dashboard, the
+  Schedules and on-call screen, and the approval reviewer bot (P3.1, P3.2,
+  P3.5 to P3.7, P3.9, P3.10).
+- **Phase 4, connectors:** the MCP server scaffold, the building-mcp-servers
+  skill, the connector builder, crew secrets and connector listings in the
+  Library (P4.1 to P4.4, P4.7).
+- **Phase 5, bridges and setup:** linking a project as an app, its Inbox,
+  plan as a goal, Ask an engineer, the Routing page with a dry run, routing
+  rules in each repository, presets and the software factory set-up screen,
+  person tools on `/mcp` with `wb` commands, personal tokens and CI keys,
+  the fleet and crew flow graphs, Activity surfaces, the Settings screen and
+  crew conventions on Lessons (P5.1 to P5.16).
+- **Phase 6, workflow canvas:** a crew's workflow graph, compile and
+  publish, the canvas editor, runs on the canvas, the Concierge drafting a
+  workflow from a sentence, and the goal dependency graph (P6.1 to P6.6).
+- **Review fixes, 14–15 Dec:** the first eight fixes from the review fix
+  plan (PRs #141 to #148): approvals decided only by someone who didn't
+  cause them, one role check for every RPC, goals kept to their own crew,
+  deliveries bound to their integration, one always-ask table, crew
+  membership to create a bot, state guarded against a failed download,
+  and agent text kept off the approval card heading.
+
+Not built, or not yet run:
+
+1. **P1.14**, the factory's live run on `workbench-sample`, waits until the
+   merge queue is empty.
+2. **Deferred by Brett:** P1.20 (MR diff preview screen) and P3.4 (data
+   steward check).
+3. **Not in a merged pull request yet:** P3.3 (report delivery in Workbench
+   and Teams), P3.8 (the Approvals screen from the design set), P4.5 (the
+   connector test copy, which needs ADR 0018's draft targets) and P4.6
+   (deploying a connector into the crew namespace with an approver).
+4. **Claude models** have no quota on this project. The Claude builder pack
+   was retired on 15 Dec (`agents/README.md` says how to bring it back), so
+   the Gemini agents in `deploy/agents/` are the only stack.
+5. **The review fix plan's other findings** are still being fixed in lanes
+   R1 to R10, U1 and U2.
+
 ## Not yet done (PRD 1–23), in order of importance
 
-1. **The rest of the agent roster** (ADR 0006): the Verifier is now
-   specified and built (31, above); a Concierge can now be the root
-   conversation starting task sessions over A2A (27), not yet built.
-2. **Preview proxy**: built (32 above); a host per app needs a real domain.
+1. **The agent roster** (ADR 0006): built. The Verifier (31), the
+   Concierge (the default chat agent since 13 Dec), the Analyst, the
+   Designer and the connector builder are described under "Two users and
+   one fleet" below.
+2. **Preview proxy**: built and deployed (32 above); a host per app needs a
+   real domain.
 3. **Progress cards**: replaced by the work board (27).
 4. **The A2UI DataPart spike.** Does kagent pass an agent's DataParts through
    intact? The tool-result carrier works either way.
@@ -225,7 +293,7 @@ Known gaps in the addendum's work, most important first:
 
 ## Web app
 
-All four checks pass (typecheck, lint, 136 tests, build). Every screen was
+CI runs typecheck, lint, the unit tests and the build on every pull request. Every screen was
 run in a browser in mock mode at desktop and phone widths; screenshots are in
 `web/docs/screenshots/`. Addendum screens: work board (`/work`, also in the
 conversation and on the app page), bots (`/bots`), work items
@@ -244,8 +312,10 @@ Not built in the web app yet:
   personal schedules;
 - kagent's resend-and-reattach retry for interrupted chat streams.
 
-The container image (`web/Dockerfile`, nginx) has not been built, and its
-nginx configuration has not been syntax-checked.
+The container image (`web/Dockerfile`, nginx) is built by Cloud Build in
+`up.sh images` and runs on the test cluster as `workbench-web`. The web app
+has changed a great deal since this section was written (the design set,
+P2.13 to P2.25, below); `docs/ux-audit.md` is the latest review of it.
 
 ## How to check
 

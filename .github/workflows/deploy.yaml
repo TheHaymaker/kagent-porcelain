@@ -73,7 +73,12 @@ jobs:
           cache-dependency-path: server/go.sum
 
       - uses: azure/setup-helm@v4
+      # Pinned: with "latest", v4 asks the retired kubernetes-release bucket for
+      # the stable version, which now refuses, and falls back to an old kubectl
+      # that rejects --dry-run=client.
       - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.37.4
 
       - name: Python YAML
         run: python3 -c "import yaml" 2>/dev/null || pip install pyyaml

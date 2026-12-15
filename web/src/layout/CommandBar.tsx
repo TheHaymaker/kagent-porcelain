@@ -193,6 +193,8 @@ function Palette({ pages, onDone }: { pages: NavItem[]; onDone: () => void }) {
                     {heading}
                   </div>
                 )}
+                {/* Focus stays in the input, which names the active option (aria-activedescendant) and handles the keys. */}
+                {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus */}
                 <div
                   id={optionId(i)}
                   role="option"
