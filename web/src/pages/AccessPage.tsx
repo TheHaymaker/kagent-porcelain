@@ -404,8 +404,10 @@ function NewTokenDialog({
       title="New token"
       footer={
         <>
-          <Button onClick={close}>Cancel</Button>
-          <Button variant="primary" disabled={!ready || busy} onClick={() => void submit()}>
+          <Button variant="ghost" onClick={close} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={!ready} busy={busy} onClick={() => void submit()}>
             Make token
           </Button>
         </>

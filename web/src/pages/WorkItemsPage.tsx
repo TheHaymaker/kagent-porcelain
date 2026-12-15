@@ -13,7 +13,7 @@ import type { Integration } from "@/gen/workbench/v1/integrations_pb";
 import { fullTime, relativeTime, type Tone } from "@/lib/format";
 import { SampleItemDialog } from "@/pages/integrations/SampleItemDialog";
 import { Badge } from "@/ui/Badge";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select } from "@/ui/Field";
 import { FilterPills } from "@/ui/FilterPills";
 import { PageHeader } from "@/ui/PageHeader";
@@ -215,13 +215,13 @@ export function WorkItemsPage() {
         actions={
           <>
             {/* The same crew's board when the Inbox is filtered to one (P5.3). */}
-            <Link className="btn btn-secondary" to={crew ? `/board?crew=${crew}` : "/board"}>
+            <ButtonLink to={crew ? `/board?crew=${crew}` : "/board"} variant="secondary">
               Board
-            </Link>
+            </ButtonLink>
             {/* The New goal page comes in phase 2; until then a goal starts in a new chat. */}
-            <Link className="btn btn-primary" to="/">
+            <ButtonLink to="/" variant="primary">
               New goal
-            </Link>
+            </ButtonLink>
           </>
         }
       />
@@ -536,12 +536,12 @@ function InboxRow({
             ) : (
               <>
                 {/* No obvious bot: the item's page offers every active bot of the crew. */}
-                <Link className="btn btn-primary btn-sm" to={`/inbox/${w.id}`}>
+                <ButtonLink to={`/inbox/${w.id}`} variant="primary" size="sm">
                   Start with bot
-                </Link>
-                <Link className="btn btn-secondary btn-sm" to={`/inbox/${w.id}`}>
+                </ButtonLink>
+                <ButtonLink to={`/inbox/${w.id}`} variant="secondary" size="sm">
                   Assign
-                </Link>
+                </ButtonLink>
               </>
             )}
             <Button size="sm" busy={busy === `ignore:${w.id}`} onClick={onIgnore}>
@@ -550,9 +550,9 @@ function InboxRow({
           </div>
         )}
         {state === "ignored" && member && (
-          <button type="button" className="link-btn" disabled={busy === `undo:${w.id}`} onClick={onUndo}>
+          <Button variant="link" className="small" busy={busy === `undo:${w.id}`} onClick={onUndo}>
             Undo
-          </button>
+          </Button>
         )}
       </div>
     </li>

@@ -16,7 +16,7 @@ import { parseLabels } from "@/pages/integrations/IntegrationDetailPage";
 import { SESSIONS_AT_A_TIME } from "@/pages/workItemParts";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
 import { Badge } from "@/ui/Badge";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner, Loading } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
@@ -287,9 +287,9 @@ export function FactorySetupPage() {
             </p>
             {imported?.warning && <p className="muted">{imported.warning}</p>}
             {project?.appId && (
-              <Link to={`/made/${project.appId}?tab=inbox`} className="btn btn-secondary">
+              <ButtonLink to={`/made/${project.appId}?tab=inbox`} variant="secondary">
                 Open the project's Inbox
-              </Link>
+              </ButtonLink>
             )}
           </div>
         ) : (

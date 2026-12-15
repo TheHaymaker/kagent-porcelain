@@ -326,15 +326,11 @@ function RulesTable({ integration: i }: { integration: Integration }) {
             </table>
           </div>
           {others.length > 0 && (
-            <button
-              type="button"
-              className="link-btn small"
-              onClick={() => setAll(!all)}
-            >
+            <Button variant="link" className="small" onClick={() => setAll(!all)}>
               {all
                 ? "Show only rules for this integration"
                 : `Show every rule (${others.length} more can't match this integration)`}
-            </button>
+            </Button>
           )}
         </>
       )}

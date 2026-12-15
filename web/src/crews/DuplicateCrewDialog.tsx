@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import type { Crew, DuplicateCrewResponse } from "@/gen/workbench/v1/crews_pb";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
@@ -54,9 +53,9 @@ export function DuplicateCrewDialog({ crew, open, onClose }: { crew: Crew; open:
             <Button variant="ghost" onClick={close}>
               Close
             </Button>
-            <Link className="btn btn-primary" to={`/crews/${copy.id}`} onClick={close}>
+            <ButtonLink to={`/crews/${copy.id}`} onClick={close} variant="primary">
               Open {copy.name}
-            </Link>
+            </ButtonLink>
           </>
         }
       >

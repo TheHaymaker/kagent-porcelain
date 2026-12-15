@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
 import { CircleCheck, Send, AlertTriangle } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
@@ -14,7 +13,7 @@ import {
   type TestIntegrationResponse,
 } from "@/gen/workbench/v1/integrations_pb";
 import { describeParse, hasUrl, isJiraCloud, KIND_LABEL, looksLikeAddress, sourceName } from "@/integrations/logic";
-import { Button } from "@/ui/Button";
+import { Button, ButtonLink } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextInput } from "@/ui/Field";
 import { ErrorBanner } from "@/ui/States";
@@ -470,9 +469,9 @@ export function AddResult({ created, onClose }: { created: CreateIntegrationResp
         </>
       )}
       <footer className="wizard-footer">
-        <Link to={`/integrations/${i.id}`} className="btn btn-secondary btn-md" onClick={onClose}>
+        <ButtonLink to={`/integrations/${i.id}`} onClick={onClose} variant="secondary">
           <span>Open integration</span>
-        </Link>
+        </ButtonLink>
         <Button variant="primary" onClick={onClose}>
           Done
         </Button>
