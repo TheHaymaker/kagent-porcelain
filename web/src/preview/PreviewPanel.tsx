@@ -294,7 +294,7 @@ function ShotOverlay({ step, live, onClose }: { step: VerifierStep; live: boolea
       <img src={shot.image} alt={shot.caption || step.step} />
       <figcaption>
         <strong>{step.step}</strong>
-        {step.observed && <> — {step.observed}</>}
+        {step.observed && <>: {step.observed}</>}
       </figcaption>
     </figure>
   );

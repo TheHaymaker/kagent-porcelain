@@ -166,7 +166,7 @@ export function LibraryEntryPage() {
 
       <section aria-labelledby="versions-title" className="section">
         <h2 id="versions-title">Versions</h2>
-        <p className="muted small">Draft → in review → published → deprecated → retired. Versions never change once written; a fix is a new version.</p>
+        <p className="muted small">A version goes from draft to in review, then published, deprecated and finally retired. Versions never change once written; a fix is a new version.</p>
         {e.versions.length === 0 && (
           <EmptyState title="No versions yet" action={mayAddVersion(e, viewer) ? <Button onClick={() => setEditorOpen(true)}>Write the first version</Button> : undefined}>
             An entry is installed from a published version.

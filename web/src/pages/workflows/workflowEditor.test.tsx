@@ -213,7 +213,7 @@ describe("drawing", () => {
     await user.click(within(canvas).getByRole("button", { name: "Connect into Triage" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(
-      "Not connected. Triage → Small change? → Docs writer lead back round to Triage, so the work would never finish. To send work back for another try, make the returning edge a retry with a limit.",
+      "Not connected. These steps go round in a loop: Triage, then Small change?, then Docs writer, then back to Triage. The work would never finish. To send work back for another try, make the returning edge a retry with a limit.",
     );
     expect(edges()).toBe(7);
     await user.click(within(alert).getByRole("button", { name: "Connect as a retry" }));

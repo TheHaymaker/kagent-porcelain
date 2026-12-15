@@ -69,7 +69,7 @@ function Identities() {
   return (
     <section className="section card" aria-labelledby="ids-title">
       <h2 id="ids-title">Linked accounts</h2>
-      <p className="muted">Accounts that act as you in Workbench — for example in Microsoft Teams or on your phone. To link one, sign in to Workbench from that app.</p>
+      <p className="muted">Accounts that act as you in Workbench, for example in Microsoft Teams or on your phone. To link one, sign in to Workbench from that app.</p>
       <States
         rpc={list}
         loading={<Skeleton lines={2} label="Loading linked accounts" />}

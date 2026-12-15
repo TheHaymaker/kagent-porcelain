@@ -503,7 +503,7 @@ export function CheckView({ check }: { check: Check }) {
               {s.result === "pass" ? <CheckCircle2 size={13} aria-hidden className="tone-success" /> : <XCircle size={13} aria-hidden className="tone-danger" />}
               <span>
                 {s.step}
-                {s.observed && <span className="muted"> — {s.observed}</span>}
+                {s.observed && <span className="muted">: {s.observed}</span>}
               </span>
             </li>
           ))}

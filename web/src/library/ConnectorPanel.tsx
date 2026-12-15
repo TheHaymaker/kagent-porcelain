@@ -15,6 +15,7 @@ import { ErrorBanner } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { originHost, secretLink, TOOL_CHECK_LABEL, TOOL_CHECK_TONE, toolRows, toolSummary, VERSION_STATUS_LABEL, whoMayUse } from "./logic";
 import { RelativeTime } from "@/ui/RelativeTime";
+import { NONE } from "@/lib/words";
 
 interface CrewOption {
   id: string;
@@ -150,7 +151,7 @@ function ToolChecks({ version }: { version: LibraryVersion }) {
                     <td>
                       <Badge tone={TOOL_CHECK_TONE[outcome]}>{TOOL_CHECK_LABEL[outcome]}</Badge>
                     </td>
-                    <td className="tool-result">{r.check?.summary || <span className="muted">{r.check ? "Nothing recorded" : "—"}</span>}</td>
+                    <td className="tool-result">{r.check?.summary || <span className="muted">{r.check ? "Nothing recorded" : NONE}</span>}</td>
                     <td className="muted small">
                       {r.check ? (
                         <>

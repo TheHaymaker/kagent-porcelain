@@ -25,6 +25,7 @@ import { ConfirmDialog } from "@/ui/ConfirmDialog";
 import { CopyButton } from "@/ui/CopyButton";
 import { ErrorBanner, Skeleton } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
+import { NONE } from "@/lib/words";
 
 /**
  * Routing on an integration's page (P5.5, integrations_routing): the label
@@ -268,7 +269,7 @@ function RulesTable({ integration: i }: { integration: Integration }) {
       </td>
       <td>{targetText(rule)}</td>
       <td className="small">
-        {limitText(rule.target) || <span className="muted">—</span>}
+        {limitText(rule.target) || <span className="muted">{NONE}</span>}
       </td>
     </tr>
   );
@@ -319,7 +320,7 @@ function RulesTable({ integration: i }: { integration: Integration }) {
                   <td className="small muted">
                     {r.default?.action === "ignore"
                       ? "The file's default ignores it first"
-                      : "—"}
+                      : NONE}
                   </td>
                 </tr>
               </tbody>
