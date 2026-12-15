@@ -139,7 +139,9 @@ Areas: `scaffolds/`, the CI scaffold matrix, skills, `deploy/agents` (new files 
 2. **P4.2:** the `building-mcp-servers` skill, and `using-scaffolds` learns the new scaffold. Depends on P4.1.
 3. **P4.3:** a connector builder agent. Depends on P4.2.
 4. **P4.5:** the tester calls each tool against a draft target. Depends on P4.3.
-5. **Later:** P4.4 (a credential form, **[B]** design), P4.6 (register and deploy with an approver; depends on P3.10), and P4.7 (the Library listing, **[B]** design of who may use it).
+5. **P4.8:** the Concierge plans connector asks as a goal for the connector builder, and the `building-mcp-servers` skill lists checked public sources (US Census data first) so a public connector needs no address from the requester (Brett, 15 Dec 2026).
+6. **P4.9:** the connector builder as a crew bot template, so a crew can add one and route `connector` work items to it. Depends on P4.3.
+7. **Later:** P4.4 (a credential form, **[B]** design), P4.6 (register and deploy with an approver; depends on P3.10), and P4.7 (the Library listing, **[B]** design of who may use it).
 
 ## Lane M: fleet graph
 1. **P5.10:** a read-only `GetFleetGraph` API, in a new `graph.proto`. No dependencies.

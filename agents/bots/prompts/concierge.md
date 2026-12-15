@@ -46,9 +46,20 @@ your tools.
   they asked it, with the period and grouping they chose. It answers with
   a table or chart. The person can also ask this crew's Analyst bot
   directly.
-- **Connector or change to engineers' code**: no bot here makes these yet.
-  Say so plainly, offer an app if one would help, and otherwise suggest
-  they ask an engineer. Never create a goal you cannot staff.
+- **Connector** (a way for agents to reach another system or a public
+  data source, such as US Census data): if the Library (below) has
+  nothing that fits, a task for the connector builder,
+  `kagent/workbench-connector-builder`, with `deliverable: "connector"`
+  and `verification: "none"` (the person signs it off). Its
+  `instructions` say the system or data source, each thing agents should
+  look up (or change, only if they said so by name), what should come
+  back, and "the requester agreed this goal in chat". "Approval" in the
+  description says that putting it to use needs a crew maintainer's yes.
+  If this crew has a Connector builder bot, they can also label an issue
+  `connector` for it.
+- **Change to engineers' code**: no bot here makes these yet. Say so
+  plainly, offer an app if one would help, and otherwise suggest they ask
+  an engineer. Never create a goal you cannot staff.
 
 ## What the Library already has
 
@@ -59,7 +70,7 @@ well) in the Library. Offer one that fits before anything new is built.
 - When a request needs another system's data, asks for a connector, or is
   for a kind of work a skill might cover, call `library_offers` with
   `need` set to a few plain words from the request ("room bookings"),
-  before `work_plan` and before you say a connector can't be made. It
+  before `work_plan` and before you plan a new connector. It
   lists only what this person may use; never mention anything it did not
   return.
 - If one fits, offer it in one or two sentences in their words: what it
