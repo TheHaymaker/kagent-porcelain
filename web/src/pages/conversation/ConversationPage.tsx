@@ -35,6 +35,8 @@ import { AppBoardCard } from "@/work/Board";
 import { useBoard } from "@/work/useBoard";
 import { conversationGoalId } from "@/conversation/goal";
 import { GoalBoard, GoalCrumbs, GoalHeaderStatus, useChatGoal } from "./GoalInChat";
+import { designerImageOf, inlineImageSrc } from "@/conversation/images";
+import { ChatImage, DesignerImage } from "./ChatImage";
 
 function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
@@ -513,7 +515,21 @@ function renderGroup(group: Group, ctx: RenderCtx) {
   if (group.type === "tools") {
     const tools = group.ids.map((id) => ctx.state.tools[id]).filter((t): t is ToolActivity => !!t && toolCategory(t.name) !== "showed");
     if (tools.length === 0) return null;
-    return <ToolSummary tools={tools} onOpen={ctx.openActivity} plain={ctx.plain} />;
+    // What the Designer's image tool made is drawn under its steps (P0.14).
+    const images = tools.flatMap((t) => {
+      const image = designerImageOf(t);
+      return image ? [{ id: t.id, image }] : [];
+    });
+    return (
+      <>
+        <ToolSummary tools={tools} onOpen={ctx.openActivity} plain={ctx.plain} />
+        {images.map(({ id, image }) => (
+          <div key={id} className="chat-image-wrap">
+            <DesignerImage image={image} />
+          </div>
+        ))}
+      </>
+    );
   }
   const entry = group.entry;
   switch (entry.kind) {
@@ -601,7 +617,7 @@ function MessageBubble({ message, who }: { message: ChatMessage; who: AgentLabel
   );
 }
 
-function PartView({ part }: { part: ChatPart }) {
+export function PartView({ part }: { part: ChatPart }) {
   switch (part.kind) {
     case "text":
       return part.thought ? (
@@ -612,7 +628,10 @@ function PartView({ part }: { part: ChatPart }) {
       ) : (
         <Markdown text={part.text} />
       );
-    case "file":
+    case "file": {
+      // An image in the message or on this origin is drawn; anything else stays a link.
+      const src = inlineImageSrc(part);
+      if (src) return <ChatImage src={src} alt={part.name} />;
       return part.url ? (
         <a href={part.url} target="_blank" rel="noopener noreferrer" className="file-chip">
           {part.name}
@@ -620,6 +639,7 @@ function PartView({ part }: { part: ChatPart }) {
       ) : (
         <span className="file-chip">{part.name}</span>
       );
+    }
     case "ask_user":
       return (
         <div className="answer-record">

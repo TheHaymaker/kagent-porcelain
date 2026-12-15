@@ -17,6 +17,7 @@
  */
 import { create, toJson, type JsonObject } from "@bufbuild/protobuf";
 import { ValueSchema } from "@bufbuild/protobuf/wkt";
+import { base64Encode } from "@bufbuild/protobuf/wire";
 import {
   MessageSchema,
   Role,
@@ -103,6 +104,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** The largest image whose inline bytes are kept for drawing in the chat. */
+export const INLINE_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+
 /** One A2A part as something the transcript can render. */
 export function toPart(part: A2APart): ChatPart | undefined {
   const content = part.content;
@@ -124,11 +128,22 @@ export function toPart(part: A2APart): ChatPart | undefined {
     return { kind: "data", dataKind, data: value };
   }
   if (content.case === "url") {
+    // An image carried in the URL itself is drawn inline (P0.14); other addresses must be http(s).
+    const dataImage = /^data:(image\/[a-z0-9.+-]+)[;,]/i.exec(content.value);
+    if (dataImage) {
+      return { kind: "file", name: part.filename || "image", mediaType: part.mediaType || dataImage[1]!.toLowerCase(), url: content.value };
+    }
     if (!/^https?:\/\//i.test(content.value)) return undefined;
     return { kind: "file", name: part.filename || content.value.split("/").pop() || "file", mediaType: part.mediaType, url: content.value };
   }
   if (content.case === "raw") {
-    return { kind: "file", name: part.filename || "file", mediaType: part.mediaType || "application/octet-stream" };
+    const mediaType = part.mediaType || "application/octet-stream";
+    // A small image's bytes are kept, as a data: URL, so the chat can draw it inline (P0.14).
+    const type = mediaType.split(";", 1)[0]!.trim().toLowerCase();
+    if (/^image\/[a-z0-9.+-]+$/.test(type) && content.value.length > 0 && content.value.length <= INLINE_IMAGE_MAX_BYTES) {
+      return { kind: "file", name: part.filename || "image", mediaType, url: `data:${type};base64,${base64Encode(content.value)}` };
+    }
+    return { kind: "file", name: part.filename || "file", mediaType };
   }
   return undefined;
 }
