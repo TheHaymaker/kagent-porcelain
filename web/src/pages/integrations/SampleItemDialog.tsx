@@ -39,7 +39,7 @@ function SampleItemForm() {
   if (list.data.notSetUp)
     return (
       <p>
-        Integrations aren't set up on this deployment, so there is no integration to send a sample through. A platform engineer turns them on in Workbench's configuration.
+        Integrations aren't turned on here yet, so there is no integration to send a sample through. Ask a platform engineer to turn them on.
       </p>
     );
   const integrations = list.data.integrations;

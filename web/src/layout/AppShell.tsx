@@ -54,7 +54,7 @@ export const NAV_GROUPS: NavItem[][] = [
   [
     { to: "/audit", label: "Activity" },
     { to: "/usage", label: "Usage", engineer: true },
-    { to: "/access", label: "CLI and /mcp", engineer: true },
+    { to: "/access", label: "Editor and terminal", engineer: true },
     { to: "/settings", label: "Settings" },
   ],
 ];

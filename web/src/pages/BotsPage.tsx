@@ -12,6 +12,7 @@ import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { Field, Select, TextArea } from "@/ui/Field";
 import { PageHeader } from "@/ui/PageHeader";
+import { PiecesGuide } from "@/ui/PiecesGuide";
 import { EmptyState, ErrorBanner, Skeleton, States } from "@/ui/States";
 import { useToast } from "@/ui/Toast";
 import { NewBotDialog } from "@/bots/NewBotDialog";
@@ -53,6 +54,7 @@ export function BotsPage() {
           </>
         }
       />
+      <PiecesGuide />
       <div className="filters" role="search" aria-label="Filter bots">
         <Field label="Status">
           {(id) => (
