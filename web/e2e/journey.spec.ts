@@ -48,6 +48,8 @@ test("a page can be reached by keyboard alone, starting from the skip link", asy
   test.skip(isPhone(page), "phones have no keyboard to tab with");
   // A fresh load, so focus starts at the top of the page.
   await page.goto("/?as=requester");
+  // Wait for the app itself: a Tab pressed while sign-in is still loading lands on a screen that then goes away.
+  await expect(page.getByRole("heading", { name: "What do you want to get done?" })).toBeVisible();
   await settled(page);
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: /skip/i });
