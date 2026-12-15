@@ -13,7 +13,7 @@ import { CheckCircle2, CircleAlert, CircleDashed, Hourglass, KanbanSquare, ListC
 import { api } from "@/api/clients";
 import { useRpc } from "@/api/useRpc";
 import { waitingOn } from "@/approvals/logic";
-import { askWhatHappened, fillComposer } from "@/conversation/composer";
+import { askWhatHappened, useAsk } from "@/conversation/composer";
 import { goalProgress, laneChecks, laneState, type GoalProgress, type LaneStateKey, type LaneWait } from "@/conversation/goal";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { useWorkspace } from "@/layout/Workspace";
@@ -116,6 +116,7 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
   const { board, error, loading, reconnect } = goal.board;
   // The task's own error is for engineers; a maker gets the way to ask about it.
   const engineer = useWorkspace().mode === "engineer";
+  const ask = useAsk();
   const crewBoard = goal.goal?.crewId ? `/board?crew=${encodeURIComponent(goal.goal.crewId)}` : "/board";
 
   return (
@@ -177,9 +178,11 @@ export function GoalBoard({ goal }: { goal: ChatGoal }) {
                 {state.key === "attention" && (
                   <>
                     {engineer && state.error && <p className="muted small goal-lane-detail">{state.error}</p>}
-                    <Button variant="link" size="sm" onClick={() => fillComposer(askWhatHappened(d.title))}>
-                      Ask the builder what happened
-                    </Button>
+                    {ask && (
+                      <Button variant="link" size="sm" onClick={() => ask(askWhatHappened(d.title))}>
+                        Ask the builder what happened
+                      </Button>
+                    )}
                   </>
                 )}
                 <div className="goal-lane-foot">

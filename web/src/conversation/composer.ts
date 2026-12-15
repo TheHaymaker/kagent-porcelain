@@ -1,20 +1,21 @@
+import { createContext, useContext } from "react";
+
 /**
  * Lets a card in the conversation put words in the page's message box for
  * the person to send, such as "Ask the builder what happened". Nothing is
  * sent: the conversation page fills its box and puts the cursor there.
+ *
+ * Only a conversation page provides it, and only while its box takes a
+ * message, so a card shown anywhere else, or while the conversation waits on
+ * an answer or an approval, offers no button that would do nothing.
  */
-const COMPOSE_EVENT = "workbench:compose";
+export type Ask = (text: string) => void;
 
-/** Puts `text` in the conversation's message box, ready to send or edit. */
-export function fillComposer(text: string): void {
-  window.dispatchEvent(new CustomEvent<string>(COMPOSE_EVENT, { detail: text }));
-}
+export const ComposerContext = createContext<Ask | undefined>(undefined);
 
-/** Calls `listener` with the text a card asked to put in the message box. */
-export function onFillComposer(listener: (text: string) => void): () => void {
-  const handle = (e: Event) => listener((e as CustomEvent<string>).detail);
-  window.addEventListener(COMPOSE_EVENT, handle);
-  return () => window.removeEventListener(COMPOSE_EVENT, handle);
+/** The page's way to put text in its message box, or undefined when there is none. */
+export function useAsk(): Ask | undefined {
+  return useContext(ComposerContext);
 }
 
 /** What the person is offered to ask when a part of a goal stopped. */
