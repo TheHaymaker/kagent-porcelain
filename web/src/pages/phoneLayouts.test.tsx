@@ -122,8 +122,8 @@ describe("Approvals on a phone", () => {
     expect(within(cards[0]!).getByRole("link", { name: "Request 1" })).toHaveAttribute("href", "/approvals/apr_0?tab=decide");
     expect(within(cards[0]!).getByText(/^Requested by /)).toBeInTheDocument();
     const names = (card: HTMLElement) => within(card).getAllByRole("button").map((b) => b.textContent);
-    expect(names(cards[0]!)).toEqual(["Request changes", "Approve"]);
-    expect(names(cards[1]!)).toEqual(["Keep private", "Approve sharing"]);
+    expect(names(cards[0]!)).toEqual(["Refuse", "Approve"]);
+    expect(names(cards[1]!)).toEqual(["Refuse", "Approve sharing"]);
     expect(names(cards[2]!)).toEqual(["Refuse", "Approve"]);
   });
 
@@ -137,12 +137,18 @@ describe("Approvals on a phone", () => {
     await waitFor(() => expect(within(screen.getByTestId("topbar")).queryByText(/waiting/)).toBeNull());
   });
 
-  it("refuses from the card", async () => {
+  it("refuses from the card, first asking what should change", async () => {
     const world = mockWorld();
-    waitingOnMe(world, [ActionKind.DATA_SHARING]);
+    waitingOnMe(world, [ActionKind.PRODUCTION_DEPLOY]);
     phonePage("/approvals");
-    fireEvent.click(await screen.findByRole("button", { name: "Keep private" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Refuse" }));
+    expect(world.approvals.get("apr_0")!.state).toBe(ApprovalState.PENDING);
+    const box = screen.getByRole("textbox", { name: "What should change?" });
+    expect(screen.getByText("The person who asked will see this.")).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "Totals are wrong on the test version" } });
+    fireEvent.click(screen.getByRole("button", { name: "Refuse" }));
     await waitFor(() => expect(world.approvals.get("apr_0")!.state).toBe(ApprovalState.REJECTED));
+    expect(world.approvals.get("apr_0")!.reason).toBe("Totals are wrong on the test version");
   });
 
   it("shows no answers on an approval this person may not decide", async () => {
