@@ -35,7 +35,7 @@ interface Screen {
 const SCREENS: Screen[] = [
   { name: "Approvals", ui: () => <ApprovalsPage />, path: "/approvals", reads: ["ListInbox"], loading: "Loading approvals", errorTitle: "Approvals didn't load", empty: "Nothing waiting for you" },
   { name: "Activity", ui: () => <AuditPage />, path: "/audit", reads: ["ListAuditEvents"], loading: "Loading activity", errorTitle: "Activity didn't load", empty: "No activity matches" },
-  { name: "Made", ui: () => <AppsPage />, path: "/made", reads: ["ListApps"], loading: "Loading apps", errorTitle: "Apps didn't load", empty: "No apps yet" },
+  { name: "Made", ui: () => <AppsPage />, path: "/made", reads: ["ListApps"], loading: "Loading apps", errorTitle: "Apps didn't load", empty: "Nothing made yet" },
   { name: "Usage", ui: () => <UsagePage />, path: "/usage", reads: ["GetUsageSummary", "ListLimits"], loading: "Loading limits", errorTitle: "Limits didn't load", empty: /No spending limits? (are set|applies to you)/ },
   { name: "Bots", ui: () => <BotsPage />, path: "/bots", reads: ["ListBots"], loading: "Loading bots", errorTitle: "Bots didn't load", empty: "No bots yet" },
   { name: "Library", ui: () => <LibraryPage />, path: "/library", reads: ["ListLibraryEntries"], loading: "Loading the Library", errorTitle: "The Library didn't load", empty: "Nothing here yet" },
