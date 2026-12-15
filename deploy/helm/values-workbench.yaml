@@ -59,6 +59,16 @@ config:
   # expired conversations then say so instead of opening.
   sessions:
     idleTtl: 0s
+  # kagent's ADK runtime gives every agent built-in bash, list_files and
+  # grep_file tools, whatever its AgentTemplate lists. A crew's tool grant is
+  # meant to be the whole list, so they are off for every agent: the
+  # walkthrough on 15 Dec 2026 found a triage bot reading its environment and
+  # bootstrap bundle with bash. No Workbench agent's prompt uses them.
+  # kagent has no switch for read_file, write_file and edit_file.
+  runtimeDefaults:
+    builtinTools:
+      disableBash: true
+      disableFileSearch: true
   server:
     auth:
       # Ignored: Workbench supplies its own authenticator through the library
