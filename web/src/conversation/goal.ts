@@ -66,6 +66,8 @@ export interface LaneState {
   tone: Tone;
   /** One line saying what is happening, or what it waits for. */
   detail: string;
+  /** Why a part that needs attention stopped, as the task recorded it: for engineers. */
+  error?: string;
   /** The lane's task that is waiting on a person, when key is "waiting". */
   waitingTask?: WorkTask;
 }
@@ -88,7 +90,7 @@ export function laneState(lane: DeliverableLane, all: readonly WorkTask[], waits
   const tasks = lane.tasks;
   const failed = tasks.find((t) => t.status === TaskStatus.FAILED || t.status === TaskStatus.CANCELLED);
   if (failed) {
-    return { key: "attention", label: "Needs attention", tone: "danger", detail: failed.lastError || `${failed.title} did not finish.` };
+    return { key: "attention", label: "Needs attention", tone: "danger", detail: "This part stopped before it finished.", error: failed.lastError || undefined };
   }
   if (tasks.length > 0 && tasks.every((t) => t.status === TaskStatus.DONE)) {
     return { key: "done", label: "Done", tone: "success", detail: "Finished, and every check on it passed." };

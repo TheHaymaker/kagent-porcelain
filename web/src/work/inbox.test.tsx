@@ -164,7 +164,7 @@ describe("Inbox", () => {
     const waiting = await row("Should reminders pause over public holidays?");
     expect(waiting).toHaveTextContent("Triage left it for a person: a product decision, not a code change");
     expect(within(waiting).getByText("Waiting for a person")).toBeInTheDocument();
-    expect(within(waiting).getByRole("button", { name: "Start with bot" })).toBeInTheDocument();
+    expect(within(waiting).getByRole("button", { name: "Start" })).toBeInTheDocument();
     expect(within(waiting).getByRole("button", { name: "Assign" })).toBeInTheDocument();
     expect(within(waiting).getByRole("button", { name: "Ignore" })).toBeInTheDocument();
 
@@ -225,7 +225,7 @@ describe("Inbox", () => {
   it("starts one waiting item with its integration's default bot, and undoes an ignore", async () => {
     open();
     const waiting = await row("Should reminders pause over public holidays?");
-    fireEvent.click(within(waiting).getByRole("button", { name: "Start with bot" }));
+    fireEvent.click(within(waiting).getByRole("button", { name: "Start" }));
     expect(await screen.findByText("Dependency maintainer started on “Should reminders pause over public holidays?”.")).toBeInTheDocument();
     await waitFor(async () => expect(within(await row("Should reminders pause over public holidays?")).getByText("With Dependency maintainer")).toBeInTheDocument());
 
