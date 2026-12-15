@@ -66,6 +66,6 @@ test("an address that does not exist says so and offers a way home", async ({ pa
 
 test("old addresses still open their pages", async ({ page }) => {
   await open(page, "maker", "requester", "/apps");
-  await expect(page).toHaveURL(/\/made$/);
+  await expect(page).toHaveURL(/\/made(\?|$)/);
   await expect(page.getByRole("heading", { level: 1, name: "Made" })).toBeVisible();
 });

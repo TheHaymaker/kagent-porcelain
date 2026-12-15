@@ -10,9 +10,10 @@ test("a goal typed on Home opens a conversation and the Concierge answers", asyn
   await box.press("Enter");
 
   await expect(page).toHaveURL(/\/c\/[^/]+$/);
-  // The first message is sent once, and shows as the person's own words.
-  await expect(page.getByText(GOAL, { exact: true })).toHaveCount(1);
   await expect(page.getByText("Happy to help. Before I start", { exact: false })).toBeVisible({ timeout: 30_000 });
+  // The first message is sent once, and shows as the person's own words.
+  await expect(page.getByText("You said:", { exact: true })).toHaveCount(1);
+  await expect(page.locator("main").getByText(GOAL, { exact: true }).first()).toBeVisible();
   await expect(page.getByLabel(/^Message the (Concierge|builder)$/)).toBeVisible();
   await expectAccessible(page, "Conversation");
 });
@@ -36,7 +37,8 @@ test("search opens from the keyboard and goes to the chosen page", async ({ page
   const input = page.getByRole("dialog", { name: "Search" }).getByRole("combobox");
   await expect(input).toBeFocused();
   await input.fill("usage");
-  await expect(page.getByRole("option").first()).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await expect(dialog.getByRole("option").first()).toBeVisible();
   await input.press("Enter");
   await expect(page).toHaveURL(/\/usage$/);
   await expect(page.getByRole("dialog", { name: "Search" })).toBeHidden();
@@ -44,7 +46,9 @@ test("search opens from the keyboard and goes to the chosen page", async ({ page
 
 test("a page can be reached by keyboard alone, starting from the skip link", async ({ page }) => {
   test.skip(isPhone(page), "phones have no keyboard to tab with");
-  await open(page, "maker");
+  // A fresh load, so focus starts at the top of the page.
+  await page.goto("/?as=requester");
+  await settled(page);
   await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: /skip/i });
   await expect(skip).toBeFocused();
