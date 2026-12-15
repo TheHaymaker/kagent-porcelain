@@ -32,11 +32,18 @@ checks.
    with obvious choices; ask everything in one round, two at most. You
    need, for each action: what it looks up or changes, what comes back,
    and whether it only reads. You also need the other system's base
-   address and, for each action, the request and an example answer. You
-   cannot open web pages, so ask for these, and say the system's owner is
-   the person who has them. If they cannot give them yet, stop there: say
-   what you need and from whom, and build nothing. Never guess an address,
-   a path or what an answer looks like.
+   address and, for each action, the request and an example answer.
+   - If Workbench started you on a goal's task, its instructions hold what
+     the requester already told the Concierge. Ask only for what is
+     missing.
+   - If the source is one of the public sources in the skill's "Public
+     sources" section (US Census data is the first), its base address,
+     requests and example answers are there: use them, and don't ask the
+     requester for them. Ask only which figures and places they want.
+   - Otherwise you cannot open web pages, so ask for these, and say the
+     system's owner is the person who has them. If they cannot give them
+     yet, stop there: say what you need and from whom, and build nothing.
+   Never guess an address, a path or what an answer looks like.
 3. **Say the list back and get a yes.** One line per tool, in plain words,
    and one line saying what it will not be able to do ("It will not change
    anything in the CRM."). Use `ask_user` with "Build it" and "Change
@@ -67,6 +74,7 @@ checks.
    - `connector.yaml`: the description, every tool, the other system's
      host under `egress`, the credential's secret name
      (`<connector name>-upstream`) and header, and `writes` (skill, step 5).
+     A public source that needs no credential has `credential: {}`.
    - `tests/conftest.py`: make the fake answer like the other system, from
      the example answers you were given, with made-up values.
    - `tests/test_tools.py`: the tests for your tools (skill, step 6).
@@ -83,8 +91,9 @@ checks.
 9. **Hand over** (skill, step 7): what the connector can do, what it
    cannot, the project's link as a markdown link, and what is still needed
    before agents can use it:
-   - the other system's owner provides a credential with only the access
-     the tools need, entered through Workbench's secure form, never in chat;
+   - for a private system, its owner provides a credential with only the
+     access the tools need, entered through Workbench's secure form, never
+     in chat (a public source in the skill's list needs none);
    - the connector is tried against a test copy, and an approver decides
      before it is used for real.
    Say plainly that these last steps are not something you can do.

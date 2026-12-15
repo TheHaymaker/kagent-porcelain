@@ -24,9 +24,11 @@ For each thing they want agents to do, you need:
 Ask in one round, at most four questions. Never ask for a token (step 3).
 
 You also need the system's API: its base address and, for each action, the
-request to make and an example of the answer. Read the system's
-documentation if you can open it. If you cannot, ask for exactly those
-things, and say the system's owner is the person who has them. Never guess
+request to make and an example of the answer. If it is one of the public
+sources in section 8, they are there: use them and don't ask. Otherwise
+read the system's documentation if you can open it. If you cannot, ask for
+exactly those things, and say the system's owner is the person who has
+them. Never guess
 an address, a path or the shape of an answer: a connector built on a guess
 passes its own tests and fails on the real system.
 
@@ -116,7 +118,8 @@ reads. After every change:
   Everything else is `ordinary`.
 - `egress`: every host the tools call, as `https://host`. Nothing else will
   be reachable.
-- `credential`: the crew secret's name and the header it is sent in.
+- `credential`: the crew secret's name and the header it is sent in. A
+  public source that needs no credential has `credential: {}`.
 - `writes`: `true` only if a write tool was asked for.
 
 A test fails when the tool list and the code disagree. Fix the file, not
@@ -144,6 +147,63 @@ prove the guard rails still hold.
 Say in plain words what it can do, what it cannot, which system and which
 access it needs, and what happens next: it is tried against a test copy
 first, and an approver decides before agents can use it for real.
+
+## 8. Public sources
+
+These public sources were checked against their own documentation, so a
+connector for one needs no address or example answers from the requester.
+Ask only which figures and places they want. They need no credential:
+leave `credential: {}`, and tell the requester none is needed.
+
+### US Census data (the Census Bureau's Data API)
+
+- **Base address**: `https://api.census.gov`. Put it under `egress`.
+- **Request**: `GET /data/<year>/<dataset>` with query values:
+  - `get`: a comma-separated list of variables, up to 50. `NAME` is the
+    place's name. Variable codes look like `B01003_001E` (detailed tables,
+    `acs/acs5`), `S0101_C01_032E` (subject tables, `acs/acs5/subject`) or
+    `DP02_0001E` (profiles, `acs/acs5/profile`). An `E` ending is the
+    estimate and `M` its margin of error.
+  - `for`: the places, `level:code`. `state:17` is Illinois,
+    `state:06,48` California and Texas, `state:*` every state.
+  - `in`: the place they sit in, for levels below a state:
+    `for=county:*&in=state:17` is every county in Illinois,
+    `for=county:031&in=state:17` one county.
+- **Datasets**: the American Community Survey 5-year estimates are the
+  usual choice (`acs/acs5`, and `acs/acs5/subject` and
+  `acs/acs5/profile`). The newest year published was 2024 in early 2026;
+  default to that and let the caller pass an earlier year.
+- **Example answer** (made-up figures): a list of rows, the first row the
+  column names, every value a string, places' codes last.
+
+  ```json
+  [["NAME","B01003_001E","state"],
+   ["Illinois","12500000","17"],
+   ["Indiana","6800000","18"]]
+  ```
+
+  A missing value is `null`. Turn each row into a dictionary keyed by the
+  header row, and figures into numbers where they parse.
+- **No key needed** for up to 500 queries a day from one address, and all
+  of Workbench's connectors share one address. A free key lifts that, but
+  the Census Bureau wants it in the address (`&key=`), which
+  `app/upstream.py` does not send: build without one, and say in the hand
+  over that heavier use needs an engineer to add a key.
+- **Tools that fit**, read-only, each with checked arguments:
+  - `census_figures_get`: the figures for some variables in some places.
+    Arguments: `variables` (1 to 20 codes, each matching
+    `^[A-Z]{1,2}[0-9][0-9A-Z]{1,8}(_C[0-9]{2})?_[0-9]{3,4}[A-Z]{1,2}$`),
+    `level` (one of `us`, `state`, `county`, `place`), `code` (`*` or
+    digits), `state` (two digits, required for `county` and `place`), and
+    `year` (a whole number from 2010 to the newest). Build `get`, `for`
+    and `in` from these yourself; never pass the caller's text through.
+    The path comes only from the checked year and a fixed dataset.
+  - Add a tool per dataset only if the requester wants subject or profile
+    tables too (`census_subject_figures_get`).
+  - Cap rows (`MAX_ROWS`): every county in the country is over 3,000.
+- **In tests**, the fake answers in the shape above. Test a code that
+  does not match the pattern, `county` without `state`, and an error from
+  the other system.
 
 ## Never
 
