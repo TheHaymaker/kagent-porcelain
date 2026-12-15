@@ -64,6 +64,22 @@ export function useBoard(scope: BoardScope, enabled = true): BoardState {
     };
   }, [goalId, appId, crewId, enabled, attempt]);
 
+  // A lost watch waits RECONNECT_MS before it tries again. When the tab
+  // comes back into view or the network returns, try at once: a laptop that
+  // slept or a redeploy that just finished shouldn't leave the board stale.
+  useEffect(() => {
+    if (!enabled || !error) return;
+    const now = () => {
+      if (document.visibilityState === "visible") setAttempt((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", now);
+    window.addEventListener("online", now);
+    return () => {
+      document.removeEventListener("visibilitychange", now);
+      window.removeEventListener("online", now);
+    };
+  }, [enabled, error]);
+
   const applyTask = useCallback((task: WorkTask) => setBoard((b) => (b ? withTask(b, task) : b)), []);
   const reconnect = useCallback(() => setAttempt((n) => n + 1), []);
   return { board, error, loading, applyTask, reconnect };

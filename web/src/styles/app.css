@@ -761,6 +761,11 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
 .goal-list { list-style: none; display: grid; gap: var(--space-2); }
 .goal-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .goal-title { font-weight: 600; }
+.board-stale { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.goal-planner { display: grid; gap: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4); }
+.goal-planner-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.goal-planner-title { font-size: var(--text-md); font-weight: 600; margin: 0; }
+.goal-planner-form { display: grid; gap: var(--space-3); max-width: 640px; }
 .board-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(244px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); scroll-snap-type: x proximity; align-items: start; }
 .board-column { display: grid; gap: var(--space-2); align-content: start; background: var(--surface-2); border-radius: var(--radius-lg); padding: var(--space-3); min-height: 120px; scroll-snap-align: start; }
 .board-column-head { display: flex; align-items: center; justify-content: space-between; font-size: var(--text-sm); font-weight: 650; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
