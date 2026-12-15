@@ -189,6 +189,16 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # Browser tests of the built app in mock mode: pages, the Home to
+      # conversation journey, the phone menu, and an axe scan of every page.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-e2e-results
+          path: web/test-results
+          retention-days: 7
 
   scaffolds:
     name: Scaffold ${{ matrix.scaffold }}

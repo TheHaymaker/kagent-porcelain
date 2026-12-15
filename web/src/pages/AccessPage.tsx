@@ -155,7 +155,7 @@ export function AccessPage() {
         ) : !info.data ? (
           <Skeleton shape="rows" count={2} label="Loading tools" />
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-labelledby="access-tools" tabIndex={0}>
             <table className="table access-tools" aria-labelledby="access-tools">
               <thead>
                 <tr>
@@ -204,7 +204,7 @@ export function AccessPage() {
             <p>You only need one for a client that can&rsquo;t run wb, or for a pipeline.</p>
           </EmptyState>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-labelledby="access-tokens" tabIndex={0}>
             <table className="table access-tokens" aria-labelledby="access-tokens">
               <thead>
                 <tr>
@@ -260,7 +260,7 @@ export function AccessPage() {
         ) : calls.data.length === 0 ? (
           <p className="muted">Nothing yet. Calls show up here once a client connects.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-labelledby="access-calls" tabIndex={0}>
             <table className="table access-calls" aria-labelledby="access-calls">
               <thead>
                 <tr>

@@ -812,6 +812,8 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--header-h) minmax(0, 1fr); grid-template-areas: "top" "main"; }
   .sidebar { display: none; }
   .menu-btn { display: inline-grid; margin-left: -8px; }
+  /* The top bar's buttons are a finger's width on phones. */
+  .topbar .icon-btn { width: 44px; height: 44px; }
   .me-name { display: none; }
   .page { padding: var(--space-5) var(--space-4) var(--space-10); gap: var(--space-5); }
   h1 { font-size: var(--text-lg); line-height: var(--leading-lg); }
@@ -1124,7 +1126,8 @@ a.list-row:hover { background: var(--surface-2); color: var(--text); }
   border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; font: inherit;
 }
 .tile strong { font-size: var(--text-sm); }
-.tile span { font-size: 0.8125rem; line-height: 1.4; opacity: 0.85; }
+.tile span { font-size: 0.8125rem; line-height: 1.4; }
+.tile[aria-checked="true"] .muted { color: inherit; }
 .tile:hover:not([aria-disabled="true"]) { border-color: var(--accent); }
 .tile[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .tile[aria-disabled="true"] { cursor: not-allowed; }
@@ -1346,7 +1349,7 @@ dd .inbox-mr { margin: 0; }
 /* A finger needs about 44px. Small controls keep their look and grow only on touch screens. */
 @media (pointer: coarse) {
   .btn-sm, .input-sm, .rail-crew, .mode-btn, .search-trigger, .pill, .switch { min-height: 44px; }
-  .seg, .preview-toolbar .icon-btn { min-width: 44px; min-height: 44px; }
+  .icon-btn, .seg, .preview-toolbar .icon-btn { min-width: 44px; min-height: 44px; }
   .chip-remove { position: relative; }
   .chip-remove::after { content: ""; position: absolute; inset: -13px; }
 }
