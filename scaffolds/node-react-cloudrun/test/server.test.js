@@ -59,11 +59,17 @@ describe('server', () => {
     const res = await request(app).post('/api/items').set(ALICE).send({ title: '  ' });
     expect(res.status).toBe(422);
     expect(res.body.error).toMatch(/must not be empty/);
+    // The page shows a plain sentence for the code, never the error text.
+    expect(res.body.code).toBe('title_required');
+    const long = await request(app).post('/api/items').set(ALICE).send({ title: 'x'.repeat(201) });
+    expect(long.body.code).toBe('title_too_long');
   });
 
   it('404s unknown items and API routes', async () => {
     const { app } = setup();
-    expect((await request(app).post('/api/items/9/toggle').set(ALICE)).status).toBe(404);
+    const missing = await request(app).post('/api/items/9/toggle').set(ALICE);
+    expect(missing.status).toBe(404);
+    expect(missing.body.code).toBe('item_missing');
     expect((await request(app).get('/api/nope').set(ALICE)).status).toBe(404);
   });
 

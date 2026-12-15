@@ -13,7 +13,8 @@
     "build": "vite build",
     "start": "node server/index.js",
     "test": "vitest run",
-    "check": "node --check server/index.js && vite build --logLevel error"
+    "lint": "eslint .",
+    "check": "eslint . && node --check server/index.js && vite build --logLevel error"
   },
   "dependencies": {
     "express": "^5.1.0",
@@ -22,8 +23,14 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@testing-library/react": "^16.3.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "jsdom": "^26.0.0",
     "supertest": "^7.1.0",
     "vite": "^7.0.0",
