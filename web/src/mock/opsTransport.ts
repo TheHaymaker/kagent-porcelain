@@ -397,7 +397,7 @@ export function opsServices(router: ConnectRouter, world: World): void {
     if (!botName) throw invalid("choose a bot: the item's integration has no default bot");
     const b = ops.bots.find((x) => x.crewId === w.crewId && x.name === botName && x.status !== BotStatus.RETIRED);
     if (!b) throw invalid(`the item's crew has no bot named ${botName}`);
-    if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${botName} is ${BotStatus[b.status].toLowerCase()}: activate it first`);
+    if (b.status !== BotStatus.ACTIVE) throw invalid(`the bot ${botName} is ${BotStatus[b.status].toLowerCase()}: turn it on first`);
     return botName;
   };
   const startable = (w: WorkItem) => {

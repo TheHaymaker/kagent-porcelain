@@ -101,7 +101,7 @@ export function DefaultBotField({
               return (
                 <option key={b.id} value={b.name} disabled={off && b.name !== kept}>
                   {b.spec?.displayName || b.name}
-                  {off ? ` (${statusWord(b)}: activate it first)` : " (active)"}
+                  {off ? ` (${statusWord(b)}: turn it on first)` : " (active)"}
                 </option>
               );
             })}
