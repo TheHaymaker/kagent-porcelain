@@ -22,7 +22,7 @@ a:hover { color: var(--accent-hover); }
 code, pre, .mono { font-family: var(--font-mono); font-size: var(--text-xs); line-height: 18px; font-weight: 500; }
 .num, table { font-variant-numeric: tabular-nums; }
 button, input, textarea, select { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 ul, ol { margin: 0; padding: 0; }
 .muted { color: var(--text-muted); }
 .small { font-size: var(--text-sm); }
@@ -185,6 +185,7 @@ legend { padding: 0; }
 
 /* ---------- Toasts ---------- */
 .toasts { position: fixed; top: calc(var(--header-h) + var(--space-3)); left: 50%; transform: translateX(-50%); display: grid; gap: var(--space-2); z-index: 200; width: min(420px, calc(100vw - 32px)); }
+.toast-stack { display: contents; }
 .toast { padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--text); color: var(--bg); box-shadow: var(--shadow-lg); font-size: var(--text-sm); }
 .toast-danger { background: var(--danger); color: #fff; }
 .toast-with-action { display: flex; align-items: center; gap: var(--space-3); }
@@ -1331,4 +1332,21 @@ dd .inbox-mr { margin: 0; }
 /* On the narrowest phones the brand's mark alone makes room for a page's pill. */
 @media (max-width: 360px) {
   .topbar:has(.topbar-slot) .brand-name { display: none; }
+}
+
+/* ---------- Phones and keyboards ---------- */
+/* Rings drawn inside the edge, where a scrolling or clipped parent would cut an outside ring off. */
+.tabs .tab:focus-visible, .conv-list :focus-visible, .popover :focus-visible { outline-offset: -2px; }
+/* A tile whose link has keyboard focus shows it on the whole tile. */
+.app-tile:has(:focus-visible) { border-color: var(--accent); }
+@media (max-width: 760px), (pointer: coarse) {
+  .input, .input-sm, .select, .composer-input, .rail-crew, textarea, select,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { font-size: var(--text-input); }
+}
+/* A finger needs about 44px. Small controls keep their look and grow only on touch screens. */
+@media (pointer: coarse) {
+  .btn-sm, .input-sm, .rail-crew, .mode-btn, .search-trigger, .pill, .switch { min-height: 44px; }
+  .seg, .preview-toolbar .icon-btn { min-width: 44px; min-height: 44px; }
+  .chip-remove { position: relative; }
+  .chip-remove::after { content: ""; position: absolute; inset: -13px; }
 }

@@ -77,7 +77,10 @@
 
   /* Elevation: hairline borders, not shadows. Only floating surfaces
      (dialogs, drawers, menus, toasts) keep a shadow. */
-  --focus: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+  /* Two rings: the surface colour, then solid accent, so the ring reads on any background (3:1 or better). */
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  /* Fields are 16px on phones: smaller text makes iOS zoom into the page when a field gets focus. */
+  --text-input: 16px;
   --shadow-sm: none;
   --shadow: none;
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
