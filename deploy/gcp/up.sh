@@ -65,6 +65,7 @@
 #                    their delivery entries in Activity, and the server's delivery log lines (read-only)
 #   up.sh connector-check  every connector's crew, name and status, and crews' copies (read-only)
 #   up.sh drafts-check  connector test copies: pods, events, logs and policies (read-only)
+#   up.sh setup-check   the setup browser: namespace, egress proxy, policies, server config (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
 #                    the Verifier, the Concierge, the Designer, and the Analyst with
 #                    read-only bigquery-mcp (ANALYST_DATASETS: the datasets it may read)
@@ -2059,6 +2060,44 @@ import json, sys
 for p in json.load(sys.stdin)["items"]:
     print(p["metadata"]["name"], json.dumps(p["spec"]))
 '
+}
+
+phase_setup_check() {
+  kubeconfig
+  deploy_hold
+  local ns=workbench-setup
+  say "Namespace $ns"
+  kubectl get namespace "$ns" --show-labels || true
+  say "setup-egress Deployment, pods and Service"
+  kubectl -n "$ns" get deploy,pods,svc -o wide || true
+  kubectl -n "$ns" get deploy setup-egress -o jsonpath='{"image: "}{.spec.template.spec.containers[0].image}{"\nready: "}{.status.readyReplicas}{"/"}{.spec.replicas}{"\n"}' || true
+  say "NetworkPolicies, Role, RoleBinding, LimitRange, ResourceQuota in $ns"
+  kubectl -n "$ns" get networkpolicy,role,rolebinding,limitrange,resourcequota || true
+  say "Events in $ns"
+  kubectl -n "$ns" get events --sort-by=.lastTimestamp 2>/dev/null | tail -20 | cut -c1-300 || true
+  say "setup-egress log lines"
+  kubectl -n "$ns" logs deploy/setup-egress --tail=20 2>&1 | cut -c1-300 || true
+  say "integrations.setupBrowser in the server config"
+  kubectl -n "$NAMESPACE" get configmap workbench-config -o json | python3 -c '
+import json, sys
+d = json.load(sys.stdin).get("data", {})
+found = False
+for k, v in d.items():
+    lines = v.splitlines()
+    for i, l in enumerate(lines):
+        if l.strip().startswith("setupBrowser:"):
+            ind = len(l) - len(l.lstrip())
+            out = [l]
+            for m in lines[i+1:]:
+                if m.strip() and len(m) - len(m.lstrip()) <= ind:
+                    break
+                out.append(m)
+            print("%s:" % k); print("\n".join(out)); found = True
+if not found:
+    print("no setupBrowser in workbench-config")
+'
+  say "Server log: setup browser"
+  kubectl -n "$NAMESPACE" logs deploy/kagent-controller --tail=2000 2>/dev/null | grep -i "setup browser\|guided browser\|setupbrowser" | tail -10 | cut -c1-300 || true
 }
 
 phase_db_rollback() {
@@ -4731,6 +4770,7 @@ case ${1:-} in
   approval-check) phase_check >/dev/null; phase_approval_check ;;
   connector-check) phase_check >/dev/null; phase_connector_check ;;
   drafts-check) phase_check >/dev/null; phase_drafts_check ;;
+  setup-check) phase_check >/dev/null; phase_setup_check ;;
   db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
   bots) phase_check; phase_bots ;;
