@@ -248,6 +248,8 @@ func (d *drawer) component(id string, depth int) []any {
 		return d.goalCard(c)
 	case "BoardCard":
 		return d.boardCard(c)
+	case "SetupCard":
+		return d.setupCard(c)
 	case "CostSummary":
 		return d.costSummary(c)
 	case "Table":
@@ -461,6 +463,20 @@ func (d *drawer) goalCard(c obj) []any {
 		items = append(items, textBlock("Check it and start it in Workbench.", "isSubtle", true),
 			obj{"type": "ActionSet", "actions": []any{
 				openURL("Open the goal", strings.TrimRight(base, "/")+"/board?goal="+url.QueryEscape(id))}})
+	}
+	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
+}
+
+// setupCard names a setup run and links to it in Workbench, where its plan
+// and steps are live and a maintainer presses Start: Teams never starts
+// one, and no token is ever in a card.
+func (d *drawer) setupCard(c obj) []any {
+	id, _ := c["setupId"].(string)
+	items := []any{textBlock(firstNonEmpty(d.s.String(c["title"]), "Connect a GitLab project"), "weight", "Bolder")}
+	if base := d.r.BaseURL; httpsURL(base) && id != "" {
+		items = append(items, textBlock("Check the plan and start it in Workbench.", "isSubtle", true),
+			obj{"type": "ActionSet", "actions": []any{
+				openURL("Open the setup", strings.TrimRight(base, "/")+"/integrations/setup/"+url.PathEscape(id))}})
 	}
 	return []any{obj{"type": "Container", "style": "emphasis", "items": items}}
 }

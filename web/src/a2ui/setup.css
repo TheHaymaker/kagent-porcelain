@@ -1,0 +1,20 @@
+/* The Setup card (ADR 0022). Kept beside the renderer, like goal.css. */
+.a2-setup {
+  display: grid; gap: var(--space-3); min-width: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm);
+}
+.a2-setup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.a2-setup-title { display: grid; gap: 2px; min-width: 0; }
+.a2-setup-name { font-weight: 700; font-size: var(--text-md); overflow-wrap: anywhere; }
+.a2-setup-plan { display: grid; gap: var(--space-1); background: var(--surface-2); border-radius: var(--radius); padding: var(--space-3); font-size: var(--text-sm); }
+.a2-setup-plan ul { display: grid; gap: var(--space-1); padding-left: var(--space-4); }
+.a2-setup-steps { list-style: none; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
+.a2-setup-step { display: flex; align-items: flex-start; flex-wrap: wrap; gap: var(--space-2); }
+.a2-setup-step-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.a2-setup-step-note { flex-basis: 100%; padding-left: calc(16px + var(--space-2)); overflow-wrap: anywhere; }
+.a2-setup-icon { flex: none; margin-top: 2px; color: var(--text-muted); }
+.a2-setup-icon.done { color: var(--success); }
+.a2-setup-icon.running { color: var(--accent-text); }
+.a2-setup-icon.failed { color: var(--danger); }
+.a2-setup-step.state-skipped .a2-setup-step-label { color: var(--text-muted); }
+.a2-setup-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--space-3); border-top: 1px solid var(--border); }

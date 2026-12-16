@@ -110,12 +110,12 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(v.Components()); n != 19 {
+	if n := len(v.Components()); n != 20 {
 		t.Fatalf("the catalogue has %d components; update the Teams mapping and this test", n)
 	}
 	s := messaging.NewSurface("s")
 	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
-		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "preview", "tryit", "goal", "board", "cost", "table", "chart", "report"}},
+		map[string]any{"id": "root", "component": "Column", "children": []any{"text", "row", "card", "div", "link", "btn", "apr", "prog", "dep", "app", "preview", "tryit", "goal", "board", "setup", "cost", "table", "chart", "report"}},
 		map[string]any{"id": "text", "component": "Text", "text": "hi"},
 		map[string]any{"id": "row", "component": "Row", "children": []any{"text"}},
 		map[string]any{"id": "card", "component": "Card", "child": "text"},
@@ -130,6 +130,7 @@ func TestEveryCatalogueComponentIsMapped(t *testing.T) {
 		map[string]any{"id": "tryit", "component": "TryItCard", "appId": "app_1", "steps": []any{"Add one"}},
 		map[string]any{"id": "goal", "component": "GoalCard", "goalId": "g_1"},
 		map[string]any{"id": "board", "component": "BoardCard", "goalId": "g_1"},
+		map[string]any{"id": "setup", "component": "SetupCard", "setupId": "set_1"},
 		map[string]any{"id": "cost", "component": "CostSummary", "totalCents": 5.0},
 		map[string]any{"id": "table", "component": "Table", "columns": []any{map[string]any{"key": "k", "label": "K"}}, "rows": []any{map[string]any{"k": "v"}}},
 		map[string]any{"id": "chart", "component": "Chart", "kind": "bar", "labels": []any{"a"}, "series": []any{map[string]any{"name": "n", "values": []any{1.0}}}},
@@ -220,5 +221,17 @@ func TestReportCard(t *testing.T) {
 		if !strings.Contains(string(out), want) {
 			t.Fatalf("missing %q in %s", want, out)
 		}
+	}
+}
+
+func TestSetupCardLinksToWorkbench(t *testing.T) {
+	s := messaging.NewSurface("s")
+	s.Apply(map[string]any{"updateComponents": map[string]any{"surfaceId": "s", "components": []any{
+		map[string]any{"id": "root", "component": "SetupCard", "setupId": "set_1", "title": "Connect platform/api"},
+	}}})
+	out, _ := Renderer{BaseURL: "https://wb.example.com"}.Render(messaging.OutboundUpdate{Kind: messaging.UpdateSurface, Surface: s})
+	if !strings.Contains(string(out), "Connect platform/api") || !strings.Contains(string(out), "https://wb.example.com/integrations/setup/set_1") ||
+		strings.Contains(string(out), "Action.Submit") {
+		t.Fatalf("%s", out)
 	}
 }

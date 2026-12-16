@@ -178,6 +178,14 @@
       },
       "required": ["goalId"]
     },
+    "SetupCard": {
+      "description": "A setup run the Concierge offered for connecting a project (integration setup, ADR 0022). The agent names the run with the setupId integration_setup_offer returned; the plan, the steps and the Start and Cancel buttons come from the IntegrationService, never from the agent. Start is a crew maintainer's confirmation. It never shows a token.",
+      "properties": {
+        "setupId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["setupId"]
+    },
     "CostSummary": {
       "description": "What something cost, against a limit if one applies.",
       "properties": {
