@@ -130,14 +130,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        server: [gitlab-mcp, cloudrun-mcp, artifactregistry-mcp, build-mcp, bigquery-mcp, jira-mcp, browser-mcp, waker]
+        server: [gitlab-mcp, cloudrun-mcp, artifactregistry-mcp, build-mcp, bigquery-mcp, jira-mcp, browser-mcp, setup-browser, waker]
     steps:
       - uses: actions/checkout@v4
       - name: docker build
         run: |
           target=()
-          # browser-mcp carries Chromium: the Dockerfile's browser target.
-          if [ "${{ matrix.server }}" = browser-mcp ]; then target=(--target browser); fi
+          # browser-mcp and setup-browser carry Chromium: the Dockerfile's browser target.
+          case "${{ matrix.server }}" in browser-mcp|setup-browser) target=(--target browser) ;; esac
           docker build --build-arg SERVER=${{ matrix.server }} "${target[@]}" -t ${{ matrix.server }}:ci tools
 
   model-gateway:
