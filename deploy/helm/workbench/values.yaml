@@ -112,6 +112,8 @@ setupBrowser:
     - gitlab.com
     - "*.gitlab-static.net"
     - challenges.cloudflare.com
+    # The check loads from subdomains too, such as brunhild.challenges.cloudflare.com.
+    - "*.challenges.cloudflare.com"
   # Where the egress proxy may look names up besides kube-dns, on port 53
   # only: NodeLocal DNSCache and Cloud DNS (the metadata server's resolver).
   dnsAddresses:

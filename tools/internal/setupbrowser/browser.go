@@ -233,8 +233,16 @@ func Start(cfg Config, log *slog.Logger) (*Browser, error) {
 func launchFlags(cfg Config) map[string]any {
 	f := map[string]any{
 		"disable-popup-blocking": false,
-		"disable-features":       "Translate,BlinkGenPropertyTrees,MediaRouter,OptimizationHints,PasswordManagerOnboarding,AutofillServerCommunication",
-		"incognito":              true,
+		"disable-features": "Translate,BlinkGenPropertyTrees,MediaRouter,OptimizationHints,PasswordManagerOnboarding,AutofillServerCommunication," +
+			"OptimizationGuideModelDownloading,CertificateTransparencyComponentUpdater,NetworkTimeServiceQuerying",
+		// Chrome's own updates and checks would only be refused by the
+		// egress proxy (update.googleapis.com, clients2.google.com): don't
+		// send them. Its search warm-up to www.google.com has no switch and
+		// is refused there too.
+		"disable-component-update":   true,
+		"disable-domain-reliability": true,
+		"no-pings":                   true,
+		"incognito":                  true,
 		// The person drives this browser, so it doesn't say it is
 		// automated: navigator.webdriver stays false, as in their own
 		// browser. Bot checks such as Cloudflare's refuse a browser that
@@ -490,7 +498,10 @@ func (b *Browser) AgentTurn(ctx context.Context) error {
 // PersonTurn waits until the person has handed the page back, or ctx ends.
 func (b *Browser) PersonTurn(ctx context.Context) error { return b.AgentTurn(ctx) }
 
-// Navigate opens u in the tab; its host must be allowed.
+// Navigate opens u in the tab; its host must be allowed. It waits for the
+// page to load, but a page that is still loading when the wait ends is not
+// an error: the person sees it and can act on it. GitLab.com's Cloudflare
+// check is such a page; ending the run there left the person no turn.
 func (b *Browser) Navigate(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || !b.cfg.allows(u) {
@@ -498,8 +509,36 @@ func (b *Browser) Navigate(raw string) error {
 	}
 	ctx, cancel := context.WithTimeout(b.ctx, b.cfg.ActionTimeout+15*time.Second)
 	defer cancel()
-	_, err = chromedp.Run(ctx, chromedp.NavigateResponse(u.String()))
-	return err
+	began := time.Now()
+	loads := chromedp.Events(ctx, page.LoadEventFired)
+	res, err := chromedp.Call(ctx, page.Navigate, page.NavigateParams{URL: u.String()})
+	if err != nil {
+		b.log.Warn("opening a page failed", "url", shownURL(raw), "after", time.Since(began).Round(time.Second), "err", err)
+		return err
+	}
+	if res.ErrorText != "" {
+		return fmt.Errorf("%s did not open: %s", shownURL(raw), res.ErrorText)
+	}
+	wait := time.NewTimer(b.cfg.ActionTimeout)
+	defer wait.Stop()
+	go func() {
+		select {
+		case <-wait.C:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	for _, err := range loads {
+		if err == nil {
+			return nil
+		}
+		break
+	}
+	if b.ctx.Err() != nil {
+		return b.ctx.Err()
+	}
+	b.log.Info("the page is still loading; carrying on", "url", shownURL(raw), "after", time.Since(began).Round(time.Second))
+	return nil
 }
 
 // Eval runs a script in the page and decodes its result into T.

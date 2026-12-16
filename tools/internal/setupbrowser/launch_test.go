@@ -13,6 +13,9 @@ func TestLaunchFlagsDontSayAutomated(t *testing.T) {
 		if f["enable-automation"] != false || f["disable-blink-features"] != "AutomationControlled" {
 			t.Errorf("display %q: the browser says it is automated: %v", display, f)
 		}
+		if f["disable-component-update"] != true {
+			t.Errorf("display %q: Chrome would fetch its own updates", display)
+		}
 		if f["incognito"] != true {
 			t.Errorf("display %q: not incognito", display)
 		}
