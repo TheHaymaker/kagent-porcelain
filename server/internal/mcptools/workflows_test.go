@@ -260,9 +260,7 @@ func TestWorkflowDraftIsForTheCrewsOwnPeople(t *testing.T) {
 		}
 	}
 	// A crew's display name works as well as its short name.
-	d = bugDraft()
-	d["crew"] = "Payments"
-	if out, isErr := call(t, cs, ToolWorkflowDraft, d); isErr {
+	if out, isErr := call(t, cs, ToolWorkflowBlocks, map[string]any{"crew": "Payments"}); isErr || out["crewId"] != crew.ID {
 		t.Fatalf("display name: %v", out)
 	}
 }
