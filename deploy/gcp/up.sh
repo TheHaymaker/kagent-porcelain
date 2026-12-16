@@ -2136,11 +2136,11 @@ for metric in ("kubernetes.io/container/memory/used_bytes", "kubernetes.io/conta
     except Exception as e:
         print(metric, "error:", str(e)[:200]); continue
     for ts in data.get("timeSeries", []):
-        pod = ts["resource"]["labels"].get("pod_name"); c = ts["resource"]["labels"].get("container_name")
+        rl = ts.get("resource", {}).get("labels", {}); pod = rl.get("pod_name"); c = rl.get("container_name")
         pts = [(p["interval"]["endTime"], int(p["value"].get("int64Value", p["value"].get("doubleValue", 0)))) for p in ts.get("points", [])]
         if not pts: continue
         peak = max(pts, key=lambda x: x[1])
-        extra = ts["metric"]["labels"].get("memory_type", "")
+        extra = ts.get("metric", {}).get("labels", {}).get("memory_type", "")
         print("%s %s %s %s: peak %s at %s (%d points, %s..%s)" % (metric.split("/")[-1], extra, pod, c,
               ("%.0f MiB" % (peak[1] / 1048576)) if "bytes" in metric else peak[1], peak[0], len(pts), pts[-1][0], pts[0][0]))
     if not data.get("timeSeries"):
