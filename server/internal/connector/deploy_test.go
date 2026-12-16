@@ -85,7 +85,8 @@ func TestDeployWaitsForSomeoneOtherThanTheMaker(t *testing.T) {
 		t.Fatalf("deploy before every tool passed: %v", err)
 	}
 	d.tested(t)
-	if _, err := d.svc.RequestDeploy(ctx, d.other, DeployInput{ConnectorID: v.ID, CrewID: d.crew.ID}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "crew's own people") {
+	// Unshared, an outsider cannot see it at all.
+	if _, err := d.svc.RequestDeploy(ctx, d.other, DeployInput{ConnectorID: v.ID, CrewID: d.crew.ID}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("an outsider asked: %v", err)
 	}
 	got, err := d.svc.RequestDeploy(ctx, d.member, DeployInput{ConnectorID: v.ID, CrewID: d.crew.ID, SessionID: "ses_1", Agent: "workbench/connector-builder"})
@@ -262,6 +263,10 @@ func TestSharedConnectorAddedByAnotherCrew(t *testing.T) {
 	list, err := d.svc.List(ctx, d.other, []string{ops.ID}, "census")
 	if err != nil || len(list) != 1 || list[0].Mine || !list[0].Shared || !list[0].Tested || list[0].NeedsCredential != "census-key" {
 		t.Fatalf("list: %+v %v", list, err)
+	}
+	// Shared, it still goes only into crews the asker is in.
+	if _, err := d.svc.RequestDeploy(ctx, d.other, DeployInput{ConnectorID: v.ID, CrewID: d.crew.ID}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "crew's own people") {
+		t.Fatalf("added to someone else's crew: %v", err)
 	}
 	// Others add it as it is; only its maker tests it.
 	if _, err := d.svc.Try(ctx, d.other, v.ID, "get_population", nil); !errors.Is(err, ErrConflict) {
