@@ -63,6 +63,8 @@
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
 #   up.sh approval-check  decided approvals matching APPROVAL_MATCH: delivered or not,
 #                    their delivery entries in Activity, and the server's delivery log lines (read-only)
+#   up.sh connector-check  every connector's crew, name and status, and crews' copies (read-only)
+#   up.sh drafts-check  connector test copies: pods, events, logs and policies (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
 #                    the Verifier, the Concierge, the Designer, and the Analyst with
 #                    read-only bigquery-mcp (ANALYST_DATASETS: the datasets it may read)
@@ -1984,6 +1986,79 @@ SQL
     echo "  \"$pat\": $(grep -c -- "$pat" <<<"$logs" || true)"
   done
   grep -E 'decision not yet delivered|list undelivered decisions|AUDIT WRITE FAILED|mark undeliverable decision' <<<"$logs" | tail -10 | cut -c1-400 || true
+}
+
+# phase_connector_check lists every connector: its crew, name, status and
+# whether it has an approval and a merge request, plus each crew's copy once
+# connectors can be added to several crews (migration 000040). Read-only:
+# every query runs in a read-only transaction. It prints no specs, notes,
+# credentials or merge request links, since the deploy logs are public.
+phase_connector_check() {
+  kubeconfig
+  deploy_hold
+  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
+  local q='PGOPTIONS="-c default_transaction_read_only=on" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -A -F " | " -v ON_ERROR_STOP=1'
+  say "Connectors"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL'
+select c.id, coalesce(cr.slug, '') as crew, c.name, c.status, c.approval_id <> '' as has_approval,
+       c.merge_request_url <> '' as has_merge_request, c.updated_at
+  from workbench.connector c left join workbench.crew cr on cr.id = c.crew_id
+ order by c.updated_at desc limit 100;
+SQL
+  say "Crews' copies (after migration 000040)"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL'
+select case when to_regclass('workbench.connector_deploy') is null then 'no connector_deploy table yet' end as note;
+SQL
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL' 2>/dev/null || true
+select d.id, d.connector_id, coalesce(cr.slug, '') as crew, d.name, d.status, d.approval_id <> '' as has_approval,
+       d.merge_request_url <> '' as has_merge_request, d.created_at
+  from workbench.connector_deploy d left join workbench.crew cr on cr.id = d.crew_id
+ order by d.created_at desc limit 100;
+SQL
+}
+
+# phase_drafts_check shows why connector test copies in DRAFT_NAMESPACE are
+# or are not ready: deployments, pods (node, start, restarts), each pod's
+# state and probe, events, the last log lines and the namespace's
+# NetworkPolicies. Read-only. It prints no environment values or secrets,
+# since the deploy logs are public.
+phase_drafts_check() {
+  kubeconfig
+  deploy_hold
+  local ns=workbench-connector-drafts p
+  say "Deployments and pods in $ns"
+  kubectl -n "$ns" get deploy -o wide || true
+  kubectl -n "$ns" get pods -o wide || true
+  say "Pods: start, restarts, state, probe"
+  kubectl -n "$ns" get pods -o json | python3 -c '
+import json, sys
+for p in json.load(sys.stdin)["items"]:
+    st = p.get("status", {})
+    print("%s node=%s started=%s phase=%s" % (p["metadata"]["name"], p["spec"].get("nodeName"), st.get("startTime"), st.get("phase")))
+    for c in p["spec"]["containers"]:
+        rp = c.get("readinessProbe") or {}
+        print("  container %s image=%s readiness=%s" % (c["name"], c.get("image"), json.dumps({k: rp[k] for k in ("httpGet", "tcpSocket", "exec") if k in rp})))
+        print("    env names: %s" % ",".join(e["name"] for e in c.get("env", [])))
+    for cs in st.get("containerStatuses", []) + st.get("initContainerStatuses", []):
+        print("  status %s ready=%s restarts=%s state=%s last=%s" % (cs["name"], cs.get("ready"), cs.get("restartCount"), json.dumps(cs.get("state")), json.dumps(cs.get("lastState"))[:400]))
+    for cd in st.get("conditions", []):
+        print("  condition %s=%s %s %s" % (cd["type"], cd["status"], cd.get("lastTransitionTime"), cd.get("message", "")[:200]))
+'
+  say "Events in $ns"
+  kubectl -n "$ns" get events --sort-by=.lastTimestamp 2>/dev/null | tail -40 | cut -c1-300 || true
+  for p in $(kubectl -n "$ns" get pods -o name); do
+    say "$p: last log lines"
+    kubectl -n "$ns" logs "$p" --all-containers --tail=30 2>&1 | cut -c1-300 || true
+    echo "--- previous"
+    kubectl -n "$ns" logs "$p" --all-containers --previous --tail=15 2>&1 | cut -c1-300 || true
+  done
+  say "NetworkPolicies in $ns"
+  kubectl -n "$ns" get networkpolicy -o json | python3 -c '
+import json, sys
+for p in json.load(sys.stdin)["items"]:
+    print(p["metadata"]["name"], json.dumps(p["spec"]))
+'
 }
 
 phase_db_rollback() {
@@ -4654,6 +4729,8 @@ case ${1:-} in
   controller-check) phase_check >/dev/null; phase_controller_check ;;
   features-check) phase_check >/dev/null; phase_features_check ;;
   approval-check) phase_check >/dev/null; phase_approval_check ;;
+  connector-check) phase_check >/dev/null; phase_connector_check ;;
+  drafts-check) phase_check >/dev/null; phase_drafts_check ;;
   db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
   bots) phase_check; phase_bots ;;
