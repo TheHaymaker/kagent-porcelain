@@ -258,6 +258,27 @@ func TestOriginsAreEnforced(t *testing.T) {
 	}
 }
 
+// A first page that fails to open takes its browser with it: the caller
+// never got the session id, so it could not close it, and two such failures
+// used to fill a two-browser server until the idle reaper ran (M21).
+func TestFailedFirstOpenClosesItsBrowser(t *testing.T) {
+	ta, m, cs := setup(t, func(c *Config) { c.MaxSessions = 1 })
+	for range 2 {
+		mcpxtest.MustErr(t, cs, "browser_open_page", map[string]any{"url": ta.app.URL + "/leave"}, "stopped")
+		m.mu.Lock()
+		n := len(m.sessions)
+		m.mu.Unlock()
+		if n != 0 {
+			t.Fatalf("%d sessions left open after a failed first page", n)
+		}
+	}
+	var open OpenResult
+	mcpxtest.MustOK(t, cs, "browser_open_page", map[string]any{"url": ta.app.URL + "/"}, &open)
+	// A failed navigation in a session the caller holds leaves it open.
+	mcpxtest.MustErr(t, cs, "browser_open_page", map[string]any{"url": ta.app.URL + "/leave", "session": open.Session}, "stopped")
+	mcpxtest.MustOK(t, cs, "browser_read_text", map[string]any{"session": open.Session}, nil)
+}
+
 func TestIAPTokenGoesOnlyToTheApp(t *testing.T) {
 	var auds []string
 	ta, _, cs := setup(t, func(c *Config) {

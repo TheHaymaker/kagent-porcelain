@@ -259,15 +259,8 @@ func (m *Manager) originList() string {
 
 // New starts a browser pinned to u's origin.
 func (m *Manager) New(u *url.URL) (*Session, error) {
-	m.mu.Lock()
-	if len(m.sessions) >= m.cfg.MaxSessions {
-		m.mu.Unlock()
-		return nil, fmt.Errorf("%d browser sessions are already open; close one with browser_close_session", m.cfg.MaxSessions)
-	}
 	id := newID()
 	s := &Session{ID: id, m: m, origin: &url.URL{Scheme: u.Scheme, Host: u.Host}, used: time.Now()}
-	m.sessions[id] = s
-	m.mu.Unlock()
 
 	opts := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.WindowSize(m.cfg.Width, m.cfg.Height),
@@ -286,6 +279,18 @@ func (m *Manager) New(u *url.URL) (*Session, error) {
 	cctx, ccancel := chromedp.NewContext(actx)
 	s.ctx = cctx
 	s.cancel = func() { ccancel(); acancel() }
+
+	// The session joins the map only once it can be closed: the reaper and
+	// Close may end it at any time from here on. No browser runs yet (the
+	// allocator starts Chromium on the first Run, in start).
+	m.mu.Lock()
+	if len(m.sessions) >= m.cfg.MaxSessions {
+		m.mu.Unlock()
+		s.cancel()
+		return nil, fmt.Errorf("%d browser sessions are already open; close one with browser_close_session", m.cfg.MaxSessions)
+	}
+	m.sessions[id] = s
+	m.mu.Unlock()
 
 	if err := s.start(); err != nil {
 		m.CloseSession(id)

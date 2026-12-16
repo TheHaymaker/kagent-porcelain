@@ -91,15 +91,26 @@ func (m *Manager) open(_ context.Context, _ mcpx.Call, in OpenIn) (OpenResult, e
 	if err != nil {
 		return OpenResult{}, validate.Errorf("url", "%v", err)
 	}
-	var s *Session
 	if in.Session != "" {
-		if s, err = m.Get(in.Session); err != nil {
+		s, err := m.Get(in.Session)
+		if err != nil {
 			return OpenResult{}, err
 		}
-	} else if s, err = m.New(u); err != nil {
+		return s.Open(u)
+	}
+	s, err := m.New(u)
+	if err != nil {
 		return OpenResult{}, err
 	}
-	return s.Open(u)
+	out, err := s.Open(u)
+	if err != nil {
+		// The caller never learns this session's id, so it could never close
+		// it: a failed first page would hold a browser until the idle reaper,
+		// and a few of them would fill MaxSessions.
+		m.CloseSession(s.ID)
+		return OpenResult{}, err
+	}
+	return out, nil
 }
 
 // ElementIn names an element by text or selector.
