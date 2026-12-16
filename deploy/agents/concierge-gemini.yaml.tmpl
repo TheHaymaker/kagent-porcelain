@@ -61,6 +61,10 @@ spec:
           # in a crew they belong to. Neither tool publishes or runs one.
           - workflow_blocks
           - workflow_draft
+          # Integration setup (ADR 0022): offers a setup run and shows it as
+          # a SetupCard. A crew maintainer starts it from the card; the
+          # Concierge never sees or handles a token.
+          - integration_setup_offer
           - memory_recall
           - lesson_propose
     # Report questions go to the Analyst in the same conversation

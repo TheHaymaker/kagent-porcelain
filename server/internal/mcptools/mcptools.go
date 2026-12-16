@@ -21,6 +21,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/images"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ingest"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/library"
@@ -79,6 +80,9 @@ type Tools struct {
 	// Connectors, when set, adds the connector test copy tools
 	// (connectors.go).
 	Connectors *connector.Service
+	// Integrations, when set, adds integration_setup_offer (setup.go): the
+	// Concierge offers a setup run for a project, shown as a SetupCard.
+	Integrations *integration.Service
 	// IsPlatform says whether groups make a platform engineer, who may act
 	// on every crew's work items, as in the web app. Nil means nobody.
 	IsPlatform func(groups []string) bool
@@ -130,6 +134,7 @@ func (t *Tools) Register(s *mcp.Server) error {
 	t.registerReports(s)
 	t.registerImages(s)
 	t.registerConnectors(s)
+	t.registerSetup(s)
 	t.registerPerson(s)
 	return nil
 }

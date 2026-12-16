@@ -384,6 +384,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		return err
 	}
 	tools.Images, server.Images = imageSvc, imageSvc
+	// The Concierge offers integration setup runs (ADR 0022).
+	tools.Integrations = integrations
 	if cfg.Connectors != nil {
 		// Connector test copies (P4.5) run in their own namespace, apart from
 		// the crews' real tools; they need the cluster crews use.
