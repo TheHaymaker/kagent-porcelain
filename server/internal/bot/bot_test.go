@@ -866,6 +866,57 @@ func TestStartWorkTellsTheBotThePipeline(t *testing.T) {
 	}
 }
 
+func TestStartWorkTellsTheBotTheRepository(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	if _, err := e.store.CreateCrew(ctx, store.Crew{ID: "crew_pilot", Slug: "pilot", Name: "Pilot", Namespace: "crew-pilot", CreatedBy: "pat"},
+		[]store.CrewMember{{Kind: store.CrewMemberPerson, Subject: "alice", Role: store.CrewRoleMaint}}); err != nil {
+		t.Fatal(err)
+	}
+	impl, err := e.svc.Create(ctx, alice, "crew_pilot", implementer(store.AutonomyDraft, "gitlab_create_draft_merge_request"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	activate(t, e, impl)
+	integration := func(kind, name, base, target string) store.Integration {
+		t.Helper()
+		i, err := e.store.CreateIntegration(ctx, store.Integration{Kind: kind, Name: name, URL: base + "/" + target, BaseURL: base, Target: target,
+			CrewID: "crew_pilot", Enabled: true, Status: store.IntegrationWaiting, WebhookMode: store.WebhookManual, CreatedBy: "pat"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return i
+	}
+	gl := integration(store.IntegrationGitLab, "census", "https://gitlab.com", "acme/census")
+	if _, err := e.store.LinkApp(ctx, store.App{Name: "census", OwnerID: "alice", RepositoryURL: "https://gitlab.com/acme/census-app", CrewID: "crew_pilot"}, gl.ID); err != nil {
+		t.Fatal(err)
+	}
+	jira := integration(store.IntegrationJira, "ops", "https://x.atlassian.net", "OPS")
+	start := func(n int, integrationID string) string {
+		t.Helper()
+		item := ingest.WorkItem{Source: "jira", Kind: "issue", ExternalID: fmt.Sprintf("OPS-%d", n), DedupeKey: fmt.Sprintf("jira:OPS-%d", n),
+			ThreadKey: fmt.Sprintf("jira:OPS-%d", n), Title: "Census totals are off", IntegrationID: integrationID}
+		if _, err := e.svc.StartWork(ctx, ingest.StartRequest{WorkItemID: fmt.Sprintf("wi_%d", n), Item: item, Bot: "implementer", Crew: "crew_pilot"}); err != nil {
+			t.Fatal(err)
+		}
+		return e.sessions.starts[len(e.sessions.starts)-1].Prompt
+	}
+	// A Jira ticket names no repository: the crew's one linked project is it.
+	if p := start(1, jira.ID); !strings.Contains(p, "Repository: https://gitlab.com/acme/census-app (") || strings.Index(p, "Repository:") > strings.Index(p, "<<<work-item") {
+		t.Fatalf("prompt:\n%s", p)
+	}
+	// With a second GitLab project the bot is given both and works out which.
+	integration(store.IntegrationGitLab, "maps", "https://gitlab.com/", "/acme/maps/")
+	p := start(2, jira.ID)
+	if !strings.Contains(p, "Repositories: ") || !strings.Contains(p, "https://gitlab.com/acme/census-app") || !strings.Contains(p, "https://gitlab.com/acme/maps") {
+		t.Fatalf("prompt:\n%s", p)
+	}
+	// An item from the linked project's own integration is about that project alone.
+	if p := start(3, gl.ID); !strings.Contains(p, "Repository: https://gitlab.com/acme/census-app (") || strings.Contains(p, "acme/maps") {
+		t.Fatalf("prompt:\n%s", p)
+	}
+}
+
 // crewModels allows the listed gateway aliases, like crew.Service.
 type crewModels []string
 
