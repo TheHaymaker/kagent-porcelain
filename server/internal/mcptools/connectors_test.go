@@ -57,7 +57,8 @@ func TestConnectorTestCopyInChat(t *testing.T) {
 
 	out, isErr := call(t, cs, ToolConnectorTestCopy, map[string]any{"project": "research/census-mcp",
 		"commit": "0123456789abcdef0123456789abcdef01234567", "spec": openCensus})
-	if isErr || out["ready"] != true || out["crewId"] != crew.ID || out["tested"] != false {
+	// No crew: the connector is alice's, and it needs no credential.
+	if isErr || out["ready"] != true || out["ownerId"] != "alice" || out["tested"] != false {
 		t.Fatalf("test copy: %v", out)
 	}
 	id := out["connectorId"].(string)
@@ -70,8 +71,17 @@ func TestConnectorTestCopyInChat(t *testing.T) {
 		t.Fatalf("status: %v", st)
 	}
 
+	if l, isErr := call(t, cs, ToolConnectorList, map[string]any{"query": "population"}); isErr || len(l["connectors"].([]any)) != 1 ||
+		l["connectors"].([]any)[0].(map[string]any)["mine"] != true {
+		t.Fatalf("list: %v", l)
+	}
+	// Sharing needs a build of the default branch.
+	if msg, isErr := call(t, cs, ToolConnectorShare, map[string]any{"connectorId": id}); !isErr || !strings.Contains(msg["error"].(string), "default branch") {
+		t.Fatalf("share a merge request's build: %v", msg)
+	}
+
 	// Deploys need the GitOps project; without it the tool says so.
-	if msg, isErr := call(t, cs, ToolConnectorRequestDeploy, map[string]any{"connectorId": id}); !isErr || !strings.Contains(msg["error"].(string), "isn't set up") {
+	if msg, isErr := call(t, cs, ToolConnectorRequestDeploy, map[string]any{"connectorId": id, "crew": crew.Slug}); !isErr || !strings.Contains(msg["error"].(string), "isn't set up") {
 		t.Fatalf("deploy without GitOps: %v", msg)
 	}
 
