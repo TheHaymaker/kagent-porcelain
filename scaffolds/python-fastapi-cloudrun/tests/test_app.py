@@ -133,7 +133,10 @@ def test_static_htmx_is_served(client):
 def test_page_loads_the_stylesheets_and_the_failure_script(client):
     page = client.get("/", headers=IAP_ALICE).text
     for name in ("workbench-app.css", "app.css", "app.js"):
-        assert f"/static/{name}" in page
+        # A path, not an absolute URL: behind a proxy (Workbench's preview)
+        # the Host is the service's own address, and an absolute link would
+        # send the browser there, where the CSP and the sign-in block it.
+        assert f'"/static/{name}"' in page
         assert client.get(f"/static/{name}").status_code == 200
     # app.js shows request failures here (offline, signed out, a crash).
     assert 'id="page-error"' in page
