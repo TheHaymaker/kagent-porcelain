@@ -178,14 +178,19 @@ integrations:
   #   clientId: <application ID>
   #   clientSecretFile: /var/run/secrets/workbench/gitlab-oauth-secret
   # The Setup card's guided browser (ADR 0022, phase 2), for GitLab hosts
-  # without Connect: a browser pod per run in its own namespace, which only
-  # reaches the GitLab host and the sign-in hosts below. Turn it on only
-  # once the namespace's NetworkPolicy is in place (setupBrowser in the
-  # Helm chart). Needs crews.kubernetes.
+  # without Connect: a browser pod per run in its own namespace, whose only
+  # way out is the setup egress proxy there, which opens HTTPS only to the
+  # GitLab host and the sign-in hosts below. Turn it on only once the
+  # cluster enforces NetworkPolicy, with setupBrowser.egress.image set in
+  # the Helm chart. Needs crews.kubernetes. List sign-in hosts exactly
+  # (acme.okta.com, not *.okta.com): a wildcard lets the browser reach
+  # every other company's sign-in page too.
   # setupBrowser:
   #   namespace: workbench-setup
-  #   image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser:<tag>
+  #   image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser@sha256:<digest>
   #   signInHosts: ["sso.acme.example"]
+  #   # Default: setup-egress.<namespace>.svc:3128, the chart's Service.
+  #   # egressProxy: setup-egress.workbench-setup.svc:3128
 
 # Write-back: bots reply where the work came from, with attribution.
 writeBack:

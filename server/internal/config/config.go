@@ -178,6 +178,11 @@ type SetupBrowserConfig struct {
 	// browser may also reach, as host names or *.name; the GitLab host is
 	// always allowed.
 	SignInHosts []string `json:"signInHosts,omitempty"`
+	// EgressProxy is the setup egress proxy every browser request goes
+	// through, as host:port; default setup-egress.<namespace>.svc:3128,
+	// the Service the chart makes. The server looks the name up when it
+	// starts a browser, so the browser pod needs no DNS.
+	EgressProxy string `json:"egressProxy,omitempty"`
 }
 
 // GitLabConnectConfig is Workbench's OAuth application on a GitLab host,
@@ -643,6 +648,12 @@ func (c *Config) validateIntegrations(add func(string, ...any)) {
 		}
 		if !c.Crews.Kubernetes {
 			add("integrations.setupBrowser needs crews.kubernetes: the browser runs in the cluster")
+		}
+		if sb.EgressProxy == "" {
+			sb.EgressProxy = "setup-egress." + sb.Namespace + ".svc:3128"
+		}
+		if host, port, err := net.SplitHostPort(sb.EgressProxy); err != nil || host == "" || port == "" {
+			add("integrations.setupBrowser.egressProxy %q must be host:port, e.g. setup-egress.workbench-setup.svc:3128", sb.EgressProxy)
 		}
 		for _, h := range sb.SignInHosts {
 			if !validSignInHost(h) {

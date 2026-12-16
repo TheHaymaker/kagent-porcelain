@@ -537,6 +537,28 @@ phase_workbench() {
   # below would otherwise only be reported, not stop the run.
   access_list "${WORKBENCH_ADMINS:-}" >/dev/null
   access_list "${WORKBENCH_USERS:-}" >/dev/null
+  setup_browser_sign_in_hosts >/dev/null
+  # The setup browser's only fence from the cluster is NetworkPolicy: the
+  # cluster must enforce it, on every node, before the browser is on.
+  SETUP_BROWSER_IMAGE= SETUP_EGRESS_IMAGE= SETUP_BROWSER_RANGES=
+  if setup_browser_on; then
+    local np npjson nodes calico
+    npjson=$(np_cluster_json)
+    np=$(np_state <<<"$npjson")
+    case $np in
+      autopilot|dataplane-v2) ;;
+      enforced)
+        nodes=$(kubectl get nodes -o name | wc -l | tr -d ' ')
+        calico=$(kubectl get nodes -l "$CALICO_READY_LABEL" -o name | wc -l | tr -d ' ')
+        np_nodes_done yes "$nodes" "$calico" ||
+          die "SETUP_BROWSER is on, but only $calico of $nodes nodes run Calico yet: run the network-policy phase (it waits for every node) first" ;;
+      *) die "SETUP_BROWSER is on, but the cluster does not enforce NetworkPolicy ($np): run the network-policy phase first" ;;
+    esac
+    SETUP_BROWSER_IMAGE=$(setup_browser_image setup-browser) || exit 1
+    SETUP_EGRESS_IMAGE=$(setup_browser_image setup-egress) || exit 1
+    SETUP_BROWSER_RANGES=$(setup_browser_cluster_ranges <<<"$npjson") || exit 1
+    echo "  setup browser: ${SETUP_BROWSER_IMAGE##*@}; egress ${SETUP_EGRESS_IMAGE##*@}; cluster ranges blocked: $SETUP_BROWSER_RANGES"
+  fi
   WAKER_ON=
   has_pool "$SYSTEM_POOL" && has_pool "$WORKLOAD_POOL" && WAKER_ON=1
   cat > "$STATE/workbench-values.yaml" <<V
@@ -546,6 +568,7 @@ web:
 $(web_values)
 $(waker_values)
 $(chart_platform_values)
+$(setup_browser_values)
 config:
 $(identity_values)
 $(teams_issuer)
@@ -1225,6 +1248,87 @@ W
   [[ -z $(connector_repos) ]] || printf 'connectors: {drafts: {enabled: true}}\n'
 }
 
+# setup_browser_on is true when the guided setup browser (ADR 0022, phase 2)
+# is on: SETUP_BROWSER=on, with crews on. Set it only once the cluster
+# enforces NetworkPolicy (Calico): the chart's setup-browser rules render
+# with it, and are all that keeps a browser off the cluster's network.
+setup_browser_on() {
+  [[ -n $PLATFORM && ${SETUP_BROWSER:-} == on ]]
+}
+
+# setup_browser_image NAME is the image NAME this deploy built, pinned by
+# digest, so a later push of the tag cannot change what the setup browser
+# or its egress proxy run.
+setup_browser_image() {
+  local digest
+  digest=$(gc artifacts docker images describe "$REGISTRY/$1:$TAG" --format 'value(image_summary.digest)' 2>/dev/null || true)
+  [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "no digest for $REGISTRY/$1:$TAG: build the images first"
+  printf '%s@%s' "$REGISTRY/$1" "$digest"
+}
+
+# setup_browser_cluster_ranges reads `gcloud container clusters describe
+# --format json` on stdin and prints, comma separated and quoted for a YAML
+# list, the cluster's own ranges the egress proxy must never open: its API
+# server's addresses (public ones too) and its pod and service ranges
+# (GKE's default service range, 34.118.224.0/20, is public address space).
+# (Marker lines for deploy/gcp/test_network_policy.sh.)
+# BEGIN setup_browser_cluster_ranges
+setup_browser_cluster_ranges() {
+  python3 -c '
+import ipaddress, json, sys
+c = json.load(sys.stdin)
+pcc = c.get("privateClusterConfig") or {}
+ipe = ((c.get("controlPlaneEndpointsConfig") or {}).get("ipEndpointsConfig") or {})
+iap = c.get("ipAllocationPolicy") or {}
+seen, out = set(), []
+def add(v):
+    if not v:
+        return
+    try:
+        n = ipaddress.ip_network(v, strict=False)
+    except ValueError:
+        return
+    if n.version == 4 and str(n) not in seen:
+        seen.add(str(n)); out.append(str(n))
+endpoints = [c.get("endpoint"), pcc.get("privateEndpoint"), pcc.get("publicEndpoint"),
+             ipe.get("privateEndpoint"), ipe.get("publicEndpoint")]
+for e in endpoints:
+    add(e)
+if not out:
+    sys.exit("the cluster has no API server address to block")
+for r in (c.get("clusterIpv4Cidr"), c.get("servicesIpv4Cidr"), iap.get("clusterIpv4CidrBlock"),
+          iap.get("servicesIpv4CidrBlock"), pcc.get("masterIpv4CidrBlock")):
+    add(r)
+print(",".join(json.dumps(r) for r in out))
+'
+}
+# END setup_browser_cluster_ranges
+
+# setup_browser_values are the chart's setupBrowser values: the egress
+# proxy's image and the cluster's own ranges (empty while it is off).
+setup_browser_values() {
+  [[ -n ${SETUP_EGRESS_IMAGE:-} ]] || return 0
+  printf 'setupBrowser:\n  egress: {image: %s}\n  extraBlockedRanges: [%s]\n' "$SETUP_EGRESS_IMAGE" "$SETUP_BROWSER_RANGES"
+}
+
+# setup_browser_sign_in_hosts is SETUP_BROWSER_SIGN_IN_HOSTS (comma
+# separated: your company's sign-in hosts, exactly, such as sso.acme.example
+# or acme.okta.com; a wildcard such as *.okta.com would let the browser reach
+# every company's sign-in page) as a YAML list's items. The server checks
+# each one.
+setup_browser_sign_in_hosts() {
+  local h out=() hosts
+  IFS=, read -ra hosts <<<"${SETUP_BROWSER_SIGN_IN_HOSTS:-}"
+  for h in "${hosts[@]}"; do
+    h=${h// /}
+    [[ -n $h ]] || continue
+    [[ $h =~ ^(\*\.)?[A-Za-z0-9.-]+$ ]] || die "SETUP_BROWSER_SIGN_IN_HOSTS: $h is not a host name"
+    out+=("\"$h\"")
+  done
+  local IFS=,
+  printf '%s' "${out[*]}"
+}
+
 # connector_repos is set when connector test copies are on: both
 # repositories named and crews on.
 connector_repos() {
@@ -1342,6 +1446,7 @@ $( [[ -n $HAVE_JIRA_POLL ]] && printf '      pollJql: %s\n      pollInterval: 5m
   integrations:
 $( [[ -n $EXPOSED ]] && printf '    publicUrl: https://%s\n' "$EXPOSE_HOST" )
     credentialKeyFile: /var/run/secrets/workbench/integration-credential-key
+$( [[ -n ${SETUP_BROWSER_IMAGE:-} ]] && printf '    setupBrowser:\n      namespace: workbench-setup\n      image: %s\n      signInHosts: [%s]\n' "$SETUP_BROWSER_IMAGE" "$(setup_browser_sign_in_hosts)" )
   # Every audit event, with its hash-chain link, copied to BigQuery (ADR 0013).
   audit:
     bigQuery:
@@ -4452,6 +4557,10 @@ phase_network_policy_off() {
     autopilot|dataplane-v2) die "a $state cluster always enforces network policy; it cannot be turned off" ;;
     off) echo "Network policy is off already; nothing to do."; return 0 ;;
   esac
+  # The guided setup browser's only fence is network policy: it goes first.
+  if setup_browser_on || kubectl get namespace workbench-setup >/dev/null 2>&1; then
+    die "the guided setup browser is on (SETUP_BROWSER, or its workbench-setup namespace is there), and network policy is all that keeps it off the cluster. Turn it off first: unset SETUP_BROWSER and run the workbench phase, then this one"
+  fi
   deploy_hold
   wait_operations
   if [[ $state == enforced || $state == nodes-only ]]; then

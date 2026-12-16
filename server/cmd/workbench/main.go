@@ -398,7 +398,8 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 			return errors.New("integrations.setupBrowser needs crews.kubernetes: the browser runs in the cluster")
 		}
 		integrations.SetupBrowser = &integration.SetupBrowser{SignInHosts: sb.SignInHosts,
-			Pods: integration.KubeBrowsers{Client: kube.Client, Namespace: sb.Namespace, Image: sb.Image}}
+			Pods: integration.KubeBrowsers{Client: kube.Client, Namespace: sb.Namespace, Image: sb.Image,
+				EgressProxy: sb.EgressProxy}}
 		// Ends runs whose server went away and removes pods no run holds.
 		ingestion.workers = append(ingestion.workers, &integration.BrowserReaper{Service: integrations})
 		log.Info("the Setup card's guided browser is on", "namespace", sb.Namespace)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"sync"
 	"sync/atomic"
@@ -25,6 +26,12 @@ type Config struct {
 	StartURL *url.URL
 	// Hosts are the only hosts the browser may load from.
 	Hosts Hosts
+	// Proxy is the setup egress proxy (host:port, an address, not a name)
+	// every request goes through. Empty sends every host not in Hosts to a
+	// proxy that does not exist and lets the rest out directly (tests and
+	// local runs); in the cluster it is always set, and the proxy, not the
+	// browser, decides which hosts and addresses a tunnel may open.
+	Proxy string
 	// ChromePath is the Chromium binary; empty means look it up.
 	ChromePath string
 	// NoSandbox runs Chromium without its own sandbox (see browser-mcp).
@@ -62,6 +69,12 @@ func (c *Config) Validate() error {
 	}
 	if !c.allows(c.StartURL) {
 		return fmt.Errorf("setup browser: the start URL's host %s is not in the allowed hosts", c.StartURL.Host)
+	}
+	if c.Proxy != "" {
+		ap, err := netip.ParseAddrPort(c.Proxy)
+		if err != nil || ap.Port() == 0 {
+			return fmt.Errorf("setup browser: the proxy %q must be an address and port, e.g. 10.4.0.9:3128", c.Proxy)
+		}
 	}
 	if c.Width <= 0 || c.Height <= 0 {
 		c.Width, c.Height = 1280, 800
@@ -169,10 +182,17 @@ func Start(cfg Config, log *slog.Logger) (*Browser, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	opts := append(chromedp.DefaultExecAllocatorOptions[:],
-		chromedp.WindowSize(cfg.Width, cfg.Height),
+	proxy := []chromedp.ExecAllocatorOption{
 		chromedp.ProxyServer("http://127.0.0.1:9"), // discard port: nothing listens
 		chromedp.Flag("proxy-bypass-list", cfg.Hosts.bypass()),
+	}
+	if cfg.Proxy != "" {
+		// Everything through the egress proxy; nothing bypasses it.
+		proxy = []chromedp.ExecAllocatorOption{chromedp.ProxyServer("http://" + cfg.Proxy)}
+	}
+	opts := append(chromedp.DefaultExecAllocatorOptions[:], proxy...)
+	opts = append(opts,
+		chromedp.WindowSize(cfg.Width, cfg.Height),
 		chromedp.Flag("disable-popup-blocking", false),
 		chromedp.Flag("disable-features", "Translate,BlinkGenPropertyTrees,MediaRouter,OptimizationHints,PasswordManagerOnboarding,AutofillServerCommunication"),
 		chromedp.Flag("incognito", true),

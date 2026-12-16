@@ -182,6 +182,11 @@ jobs:
           # Optional. network-policy stops when a node has too little spare
           # room for Calico; set this variable to 1 to go on anyway.
           NETWORK_POLICY_TIGHT_OK: ${{ vars.NETWORK_POLICY_TIGHT_OK }}
+          # The guided setup browser (ADR 0022, phase 2): "on" only once the
+          # cluster enforces NetworkPolicy (Calico). Sign-in hosts are your
+          # company's SSO hosts, comma separated (GitLab's own needs none).
+          SETUP_BROWSER: ${{ vars.SETUP_BROWSER }}
+          SETUP_BROWSER_SIGN_IN_HOSTS: ${{ vars.SETUP_BROWSER_SIGN_IN_HOSTS }}
         run: |
           if [ -n "$INPUT_TAG" ]; then export TAG="$INPUT_TAG"; fi
           deploy/gcp/up.sh ${{ inputs.phase }}

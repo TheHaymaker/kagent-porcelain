@@ -2,7 +2,10 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/netip"
 	"regexp"
 	"strings"
 	"time"
@@ -59,11 +62,40 @@ const (
 // The pod has no service account token, runs as a non-root user with every
 // capability dropped, and holds only its relay key; the namespace's network
 // rules (deploy) let only Workbench's server reach it and let it reach only
-// public HTTPS.
+// the setup egress proxy, which opens tunnels only to the run's hosts.
 type KubeBrowsers struct {
 	Client    client.Client
 	Namespace string
 	Image     string
+	// EgressProxy is the setup egress proxy as host:port. Its name is
+	// looked up here, so the browser is handed an address and needs no DNS.
+	EgressProxy string
+	// Resolve looks a name up; nil means the system resolver (tests).
+	Resolve func(ctx context.Context, host string) ([]netip.Addr, error)
+}
+
+// proxyAddr is the egress proxy as address:port.
+func (k KubeBrowsers) proxyAddr(ctx context.Context) (string, error) {
+	host, port, err := net.SplitHostPort(k.EgressProxy)
+	if err != nil || host == "" {
+		return "", fmt.Errorf("the setup egress proxy %q is not host:port", k.EgressProxy)
+	}
+	if a, err := netip.ParseAddr(host); err == nil {
+		return net.JoinHostPort(a.String(), port), nil
+	}
+	resolve := k.Resolve
+	if resolve == nil {
+		resolve = func(ctx context.Context, host string) ([]netip.Addr, error) {
+			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+		}
+	}
+	rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	addrs, err := resolve(rctx, host)
+	if err != nil || len(addrs) == 0 {
+		return "", fmt.Errorf("looking up the setup egress proxy %s (is the chart's setup-egress Service there?): %w", host, errors.Join(err, errors.New("no address")))
+	}
+	return net.JoinHostPort(addrs[0].Unmap().String(), port), nil
 }
 
 var podNameUnsafe = regexp.MustCompile(`[^a-z0-9-]+`)
@@ -80,6 +112,10 @@ func BrowserPodName(runID string) string {
 // Launch implements BrowserPods.
 func (k KubeBrowsers) Launch(ctx context.Context, l BrowserLaunch) (string, error) {
 	name := BrowserPodName(l.RunID)
+	proxy, err := k.proxyAddr(ctx)
+	if err != nil {
+		return "", err
+	}
 	labels := map[string]string{browserAppLabel: browserApp, browserRunLabel: strings.TrimPrefix(name, "setup-browser-"),
 		"app.kubernetes.io/part-of": "workbench"}
 	pod := &corev1.Pod{
@@ -102,6 +138,9 @@ func (k KubeBrowsers) Launch(ctx context.Context, l BrowserLaunch) (string, erro
 					{Name: "LISTEN_ADDR", Value: fmt.Sprintf(":%d", browserPort)},
 					{Name: "SETUP_BROWSER_START_URL", Value: l.StartURL},
 					{Name: "SETUP_BROWSER_HOSTS", Value: strings.Join(l.Hosts, ",")},
+					// Every request goes through the egress proxy, and the
+					// browser will not start if it can reach anything else.
+					{Name: "SETUP_BROWSER_PROXY", Value: proxy},
 					{Name: "SETUP_BROWSER_RELAY_KEY_FILE", Value: browserKeyDir + "/relay-key"},
 					// Chromium's own sandbox needs user namespaces this pod
 					// does not get; seccomp, the non-root user and dropped
@@ -110,9 +149,13 @@ func (k KubeBrowsers) Launch(ctx context.Context, l BrowserLaunch) (string, erro
 				},
 				ReadinessProbe: &corev1.Probe{ProbeHandler: corev1.ProbeHandler{HTTPGet: &corev1.HTTPGetAction{Path: "/healthz",
 					Port: intstr.FromString("http")}}, PeriodSeconds: 2},
+				// /tmp is memory: its 512Mi counts against the memory limit,
+				// which leaves Chromium 1.5GiB. Nothing else is written.
 				Resources: corev1.ResourceRequirements{
-					Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("250m"), corev1.ResourceMemory: resource.MustParse("512Mi")},
-					Limits:   corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("1536Mi")},
+					Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("250m"), corev1.ResourceMemory: resource.MustParse("768Mi"),
+						corev1.ResourceEphemeralStorage: resource.MustParse("64Mi")},
+					Limits: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("1"), corev1.ResourceMemory: resource.MustParse("2Gi"),
+						corev1.ResourceEphemeralStorage: resource.MustParse("256Mi")},
 				},
 				SecurityContext: &corev1.SecurityContext{AllowPrivilegeEscalation: ref(false), ReadOnlyRootFilesystem: ref(true),
 					Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}}},

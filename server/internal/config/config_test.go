@@ -196,10 +196,11 @@ func TestIntegrationsConfig(t *testing.T) {
 	}
 	// The guided setup browser: a namespace by default, an image, and
 	// sign-in hosts that are names.
-	browser := strings.Replace(string(b), "  # setupBrowser:\n  #   namespace: workbench-setup\n  #   image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser:<tag>\n  #   signInHosts: [\"sso.acme.example\"]",
+	browser := strings.Replace(string(b), "  # setupBrowser:\n  #   namespace: workbench-setup\n  #   image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser@sha256:<digest>\n  #   signInHosts: [\"sso.acme.example\"]",
 		"  setupBrowser:\n    image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser:v1\n    signInHosts: [\"sso.acme.example\", \"*.okta.com\"]", 1)
 	_ = os.WriteFile(p, []byte(browser), 0o600)
-	if c, err := Load(p); err != nil || c.Integrations.SetupBrowserConfig() == nil || c.Integrations.SetupBrowser.Namespace != "workbench-setup" {
+	if c, err := Load(p); err != nil || c.Integrations.SetupBrowserConfig() == nil || c.Integrations.SetupBrowser.Namespace != "workbench-setup" ||
+		c.Integrations.SetupBrowser.EgressProxy != "setup-egress.workbench-setup.svc:3128" {
 		t.Fatalf("setupBrowser: %v %+v", err, c)
 	}
 	for name, tc := range map[string]struct{ old, new, want string }{
@@ -208,6 +209,7 @@ func TestIntegrationsConfig(t *testing.T) {
 		"url sign-in":   {`"sso.acme.example"`, `"https://sso.acme.example"`, "signInHosts"},
 		"bad namespace": {"  setupBrowser:\n", "  setupBrowser:\n    namespace: Setup_NS\n", "setupBrowser.namespace"},
 		"no kubernetes": {"crews:\n  kubernetes: true\n", "crews:\n  kubernetes: false\n", "needs crews.kubernetes"},
+		"bad proxy":     {"  setupBrowser:\n", "  setupBrowser:\n    egressProxy: setup-egress\n", "egressProxy"},
 	} {
 		_ = os.WriteFile(p, []byte(strings.Replace(browser, tc.old, tc.new, 1)), 0o600)
 		if _, err := Load(p); err == nil || !strings.Contains(err.Error(), tc.want) {

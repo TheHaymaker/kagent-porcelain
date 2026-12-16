@@ -55,6 +55,16 @@ steps:
     name: gcr.io/cloud-builders/docker
     args: [build, --build-arg, SERVER=browser-mcp, --target, browser, -t, "${_REGISTRY}/browser-mcp:${_TAG}", tools]
     waitFor: ["-"]
+  - id: setup-browser
+    # The guided setup browser (ADR 0022, phase 2): Chromium, the browser target.
+    name: gcr.io/cloud-builders/docker
+    args: [build, --build-arg, SERVER=setup-browser, --target, browser, -t, "${_REGISTRY}/setup-browser:${_TAG}", tools]
+    waitFor: ["-"]
+  - id: setup-egress
+    # The setup browsers' only way out (ADR 0022, phase 2): no Chromium.
+    name: gcr.io/cloud-builders/docker
+    args: [build, --build-arg, SERVER=setup-egress, -t, "${_REGISTRY}/setup-egress:${_TAG}", tools]
+    waitFor: ["-"]
   - id: waker
     name: gcr.io/cloud-builders/docker
     args: [build, --build-arg, SERVER=waker, -t, "${_REGISTRY}/waker:${_TAG}", tools]
@@ -77,5 +87,7 @@ images:
   - "${_REGISTRY}/build-mcp:${_TAG}"
   - "${_REGISTRY}/jira-mcp:${_TAG}"
   - "${_REGISTRY}/browser-mcp:${_TAG}"
+  - "${_REGISTRY}/setup-browser:${_TAG}"
+  - "${_REGISTRY}/setup-egress:${_TAG}"
   - "${_REGISTRY}/waker:${_TAG}"
   - "${_REGISTRY}/workbench-postgres:${_TAG}"

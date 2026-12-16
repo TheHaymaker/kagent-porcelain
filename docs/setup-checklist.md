@@ -253,3 +253,53 @@ agents ran and no spend shows.
   that does. Run `up.sh model` to point the platform agents at the gateway; a
   crew's agents are pointed there by the server once
   `crews.liteLLM.agentModel` is set.
+
+## 11. The guided setup browser (after Calico)
+
+The Setup card's guided browser (ADR 0022, phase 2) lets a crew maintainer
+connect a GitLab project without the Connect button: Workbench opens GitLab
+in a browser pod, the person signs in and presses Create and Add webhook
+themselves, and Workbench checks and stores the token. It stays off until
+these are done, in order:
+
+1. **Network policy on the cluster (Calico).** This is the same switch as
+   step 9's network rules: the `network-policy-check`, `backup` and
+   `network-policy` phases, in a quiet window. The browser's namespace
+   denies everything: a browser may reach only the setup egress proxy, the
+   proxy only DNS and HTTPS to public addresses, and only the server
+   reaches a browser, on port 8080. Without enforcement those rules do
+   nothing, so the `workbench` phase stops if `SETUP_BROWSER` is on before
+   enforcement is on every node, `network-policy-off` refuses while it is
+   on, and the browser and the proxy each refuse to start if they can
+   reach what the rules close.
+2. **Merge the setup browser PRs.** The `deploy` workflow then builds the
+   `setup-browser` image with the rest.
+3. **Turn it on.** In the `deploy` environment, set the variable
+   `SETUP_BROWSER` to `on`. If your company signs in to GitLab through its
+   own SSO, also set `SETUP_BROWSER_SIGN_IN_HOSTS` to those hosts, comma
+   separated and exactly (for example `sso.acme.example,acme.okta.com`; a
+   wildcard such as `*.okta.com` would let the browser reach every other
+   company's sign-in page too). GitLab.com's own sign-in needs none. Then
+   run the `workbench` phase. That phase writes `integrations.setupBrowser`
+   into the config and the egress proxy's image (by digest) and the
+   cluster's own public ranges (its API server's address) into the chart,
+   and the chart then makes the `workbench-setup` namespace, the server's
+   rights there, the egress proxy, limits of 5 browsers at once and the
+   CPU and memory they may use, and the network rules.
+4. **Check.** Offer a setup in chat for a GitLab.com project and press Start
+   on the card. The browser appears on the page at GitLab's sign-in.
+   `kubectl -n workbench-setup get pods` shows the two `setup-egress` pods,
+   and one `setup-browser-<run>` pod while a run is open, none once it ends.
+
+**Turning it off** (unsetting `SETUP_BROWSER` and running the `workbench`
+phase) deletes the `workbench-setup` namespace, with any browser in it: a
+setup run in progress ends, and the person starts it again or connects by
+hand. Do this before `network-policy-off`, which refuses while the browser
+is on or its namespace is there.
+
+A browser opens only the GitLab host and the sign-in hosts: it refuses any
+other page itself, and the egress proxy, a separate pod, opens tunnels only
+to those hosts on port 443 and only to public addresses, so the cluster,
+the VPC and the metadata server stay out of reach even if a page took over
+the browser. GitLab.com may show its bot check at sign-in; the person
+answers it on their turn.
