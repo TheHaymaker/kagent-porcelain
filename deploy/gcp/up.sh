@@ -78,6 +78,14 @@
 #                    (web app, waker, GKE's own pods) and a "workload" pool
 #                    the waker pauses after an idle hour (then run workbench
 #                    or expose, so the web app gets the waker)
+#   up.sh network-policy-check  whether the cluster enforces NetworkPolicy, its
+#                    nodes' Calico and spare room, and every policy that would
+#                    apply (read-only)
+#   up.sh network-policy  turn on NetworkPolicy enforcement (Calico) only if
+#                    the cluster lacks it; GKE recreates every node, so run it
+#                    in a quiet window after backup. Never part of all
+#                    (NETWORK_POLICY_WAIT=75 minutes for the nodes)
+#   up.sh network-policy-off  turn enforcement off again (recreates the nodes)
 #   up.sh pause | resume   scale the workload pool to 0 / back by hand
 #                    (phases that use the cluster hold off the waker's pauses
 #                    while they run and wait for the workload pool first:
@@ -4256,6 +4264,286 @@ wait_workload_pool() {
   die "the $WORKLOAD_POOL pool has $ready of $want nodes Ready after $DEPLOY_HOLD_WAIT minutes (a pause may be stuck draining; see up.sh status)"
 }
 
+# --- Network policy enforcement (Calico) --------------------------------------
+# The cluster is created without network policy enforcement, so every
+# NetworkPolicy in it (Workbench's chart, the model gateway, connectors,
+# Substrate's own) is stored but does nothing. network-policy turns
+# enforcement on, only where it is missing:
+#   - Autopilot and GKE Dataplane V2 (ADVANCED_DATAPATH) clusters always
+#     enforce: nothing to do.
+#   - A Standard cluster with enforcement on: nothing to change; it checks
+#     every node runs Calico.
+#   - Otherwise it enables the NetworkPolicy add-on on the control plane, then
+#     enforcement on the nodes. GKE recreates every node of every pool to
+#     install Calico (with each pool's upgrade settings, a pool at a time,
+#     honoring maintenance windows and exclusions), so every pod restarts on
+#     a new node. Expect roughly 10 minutes a node and the web app briefly unavailable while the
+#     always-on node is replaced; a node whose pods' disruption budgets allow
+#     no eviction (Substrate's in ate-system) can take up to an hour, after
+#     which GKE evicts anyway.
+# It is never part of `all`: run it on purpose, in a quiet window, after
+# `backup`. network-policy-check reports the same things and changes
+# nothing; network-policy-off turns enforcement off again (nodes recreated
+# again). See deploy/gcp/README.md, "Network policy enforcement".
+# 75: with the deploy hold's wait it fits the deploy workflow's 120 minutes.
+NETWORK_POLICY_WAIT=${NETWORK_POLICY_WAIT:-75}
+# Calico's documented footprint: about 300 millicores and 128 MB in
+# kube-system. A node with less unreserved than that may have to preempt one
+# of our pods (Calico's pods are system-node-critical).
+NETWORK_POLICY_CPU_M=300
+NETWORK_POLICY_MEM_MI=128
+CALICO_READY_LABEL=projectcalico.org/ds-ready=true
+
+# np_state reads `gcloud container clusters describe --format json` on stdin
+# and prints one word: autopilot, dataplane-v2, enforced (add-on and nodes),
+# addon-only (add-on on, nodes not yet), nodes-only (should not happen) or
+# off. (Marker lines, around np_nodes_done too, for
+# deploy/gcp/test_network_policy.sh.)
+# BEGIN np_state
+np_state() {
+  python3 -c '
+import json, sys
+c = json.load(sys.stdin)
+if (c.get("autopilot") or {}).get("enabled"):
+    print("autopilot"); sys.exit()
+if (c.get("networkConfig") or {}).get("datapathProvider") == "ADVANCED_DATAPATH":
+    print("dataplane-v2"); sys.exit()
+# An enabled add-on reads networkPolicyConfig: {}; a disabled one
+# {disabled: true}; no entry at all means it was never enabled.
+npc = (c.get("addonsConfig") or {}).get("networkPolicyConfig")
+addon = npc is not None and not npc.get("disabled", False)
+nodes = bool((c.get("networkPolicy") or {}).get("enabled"))
+print({(True, True): "enforced", (True, False): "addon-only",
+       (False, True): "nodes-only", (False, False): "off"}[(addon, nodes)])
+'
+}
+# np_nodes_done WANT TOTAL READY: every node runs Calico (WANT=yes) or none
+# does (WANT=no).
+np_nodes_done() {
+  if [[ $1 == yes ]]; then (( $2 > 0 && $3 == $2 )); else (( $3 == 0 )); fi
+}
+# END np_state
+
+np_cluster_json() { gc container clusters describe "$CLUSTER" --zone "$ZONE" --format json; }
+
+# np_report prints, read-only, what network-policy would act on: the
+# cluster's setting, maintenance policy, node pools and their surge settings,
+# CPU quota, Calico on each node, each node's unreserved capacity, the
+# namespace label Substrate's API policy needs, and every NetworkPolicy that
+# applies once enforcement is on.
+np_report() {
+  local json state
+  json=$(np_cluster_json)
+  state=$(np_state <<<"$json")
+  say "Network policy on $CLUSTER: $state"
+  python3 -c '
+import json, sys
+c = json.load(sys.stdin)
+nc = c.get("networkConfig") or {}
+print("  datapath: %s" % (nc.get("datapathProvider") or "LEGACY_DATAPATH (the default)"))
+npc = (c.get("addonsConfig") or {}).get("networkPolicyConfig")
+print("  add-on (control plane): %s" % ("enabled" if npc is not None and not npc.get("disabled", False) else "disabled"))
+np = c.get("networkPolicy") or {}
+print("  enforcement (nodes): %s%s" % ("on" if np.get("enabled") else "off", (" (" + np["provider"] + ")") if np.get("provider") else ""))
+mp = c.get("maintenancePolicy") or {}
+w = mp.get("window") or {}
+if not w:
+    print("  maintenance window: none (GKE recreates the nodes straight away)")
+else:
+    print("  maintenance policy: %s" % json.dumps(w))
+    print("    GKE recreates nodes only inside the window; to do it now, upgrade each pool to the version it runs (see README)")
+for p in c.get("nodePools") or []:
+    u = p.get("upgradeSettings") or {}
+    print("  pool %-10s %-15s initial size %s, version %s, surge %s, unavailable %s" % (
+        p["name"], (p.get("config") or {}).get("machineType", "?"), p.get("initialNodeCount", "?"),
+        p.get("version", "?"), u.get("maxSurge", 1), u.get("maxUnavailable", 0)))
+' <<<"$json"
+  local cpus
+  cpus=$(gc compute regions describe "$REGION" --format json 2>/dev/null | python3 -c '
+import json, sys
+q = [q for q in json.load(sys.stdin).get("quotas", []) if q.get("metric") == "CPUS"]
+print("%d %d" % (q[0]["usage"], q[0]["limit"]) if q else "")' 2>/dev/null || true)
+  if [[ -n $cpus ]]; then
+    echo "  regional CPU quota: ${cpus% *} of ${cpus#* } vCPUs in use (a surge e2-standard-4 node needs 4 more)"
+    (( ${cpus#* } - ${cpus% *} >= 4 )) ||
+      echo "  warning: not enough CPU quota for a surge node; the recreation may stall until quota frees up" >&2
+  fi
+
+  say "Nodes: Calico and unreserved capacity"
+  local nodes pods
+  nodes=$(kubectl get nodes -o json)
+  pods=$(kubectl get pods -A --field-selector=status.phase!=Succeeded,status.phase!=Failed -o json)
+  NODES_JSON=$nodes PODS_JSON=$pods CPU_M=$NETWORK_POLICY_CPU_M MEM_MI=$NETWORK_POLICY_MEM_MI python3 -c '
+import json, os
+def cpu(v):
+    v = str(v)
+    return float(v[:-1]) if v.endswith("m") else float(v) * 1000
+def mem(v):
+    v = str(v)
+    for u, f in {"Ki": 1/1024, "Mi": 1, "Gi": 1024, "K": 1e3/2**20, "M": 1e6/2**20, "G": 1e9/2**20}.items():
+        if v.endswith(u):
+            return float(v[:-len(u)]) * f
+    return float(v) / 2**20
+used = {}
+for p in json.loads(os.environ["PODS_JSON"])["items"]:
+    n = p["spec"].get("nodeName")
+    if not n:
+        continue
+    c = m = 0.0
+    for k in p["spec"]["containers"]:
+        r = (k.get("resources") or {}).get("requests") or {}
+        c += cpu(r.get("cpu", "0")); m += mem(r.get("memory", "0"))
+    uc, um = used.get(n, (0.0, 0.0)); used[n] = (uc + c, um + m)
+tight = 0
+for n in json.loads(os.environ["NODES_JSON"])["items"]:
+    name = n["metadata"]["name"]; labels = n["metadata"].get("labels", {})
+    a = n["status"]["allocatable"]
+    fc = cpu(a["cpu"]) - used.get(name, (0, 0))[0]; fm = mem(a["memory"]) - used.get(name, (0, 0))[1]
+    low = fc < float(os.environ["CPU_M"]) or fm < float(os.environ["MEM_MI"])
+    tight += low
+    print("  %-48s pool %-10s calico %-3s unreserved %5dm CPU %6d Mi%s" % (
+        name, labels.get("cloud.google.com/gke-nodepool", "?"),
+        "yes" if labels.get("projectcalico.org/ds-ready") == "true" else "no", fc, fm, "  <- tight" if low else ""))
+print("TIGHT=%d" % tight)
+' | tee "$STATE/np-nodes.txt" | grep -v '^TIGHT='
+
+  say "Substrate API access for $NAMESPACE"
+  # Substrate's ate-system policies admit API clients only from namespaces
+  # labelled ate.dev/api-access=true; kagent install sets it on its own.
+  if [[ $(kubectl get ns "$NAMESPACE" -o jsonpath='{.metadata.labels.ate\.dev/api-access}' 2>/dev/null) == true ]]; then
+    echo "  $NAMESPACE has ate.dev/api-access=true"
+  else
+    echo "  warning: $NAMESPACE lacks ate.dev/api-access=true; once enforced, Substrate's API refuses the Workbench server (run up.sh kagent to set it)" >&2
+  fi
+
+  say "NetworkPolicies that apply once enforcement is on"
+  kubectl get networkpolicy -A -o json | python3 -c '
+import json, sys
+items = json.load(sys.stdin)["items"]
+if not items:
+    print("  none")
+for p in sorted(items, key=lambda p: (p["metadata"]["namespace"], p["metadata"]["name"])):
+    s = p["spec"]; sel = s.get("podSelector") or {}
+    what = ",".join("%s=%s" % kv for kv in (sel.get("matchLabels") or {}).items()) or ("(expressions)" if sel.get("matchExpressions") else "every pod")
+    print("  %-30s %-40s %-14s %s" % (p["metadata"]["namespace"], p["metadata"]["name"], "/".join(s.get("policyTypes") or ["Ingress"]), what))
+'
+}
+
+np_tight() { sed -n 's/^TIGHT=//p' "$STATE/np-nodes.txt" 2>/dev/null || echo 0; }
+
+# np_wait_nodes waits up to NETWORK_POLICY_WAIT minutes until every node
+# carries Calico's ready label (want=yes) or none does (want=no) and no GKE
+# operation is running. kubeconfig is renewed each round: its token lasts
+# an hour and the wait can be longer.
+np_wait_nodes() {
+  local want=$1 i total ready running
+  for ((i = 0; i < NETWORK_POLICY_WAIT * 2; i++)); do
+    kubeconfig
+    total=$(kubectl get nodes -o name 2>/dev/null | wc -l | tr -d ' ')
+    ready=$(kubectl get nodes -l "$CALICO_READY_LABEL" -o name 2>/dev/null | wc -l | tr -d ' ')
+    running=$(gc container operations list --zone "$ZONE" --filter "status=RUNNING" --format 'value(operationType)' 2>/dev/null | head -1)
+    if [[ -z $running ]] && np_nodes_done "$want" "$total" "$ready"; then
+      echo "  $ready of $total nodes run Calico"
+      return 0
+    fi
+    (( i % 10 == 0 )) && echo "  $(date -u +%H:%M) $ready of $total nodes run Calico${running:+; GKE is running $running}"
+    sleep 30
+  done
+  echo "Running cluster operations:" >&2
+  gc container operations list --zone "$ZONE" --filter "status=RUNNING" \
+    --format 'table(name,operationType,targetLink.basename(),startTime)' >&2 2>/dev/null || true
+  kubectl get nodes -L cloud.google.com/gke-nodepool,projectcalico.org/ds-ready >&2 || true
+  die "the nodes are still being recreated after $NETWORK_POLICY_WAIT minutes. GKE carries on by itself; run this phase again to check (it does not start the change twice). With a maintenance window, see deploy/gcp/README.md"
+}
+
+# np_health lists what is not running or not ready after the change, so a
+# policy that now blocks something shows up straight away. Never fails.
+np_health() {
+  say "Workloads not fully available"
+  kubectl get deploy,statefulset -A -o json | python3 -c '
+import json, sys
+bad = 0
+for d in json.load(sys.stdin)["items"]:
+    want = d["spec"].get("replicas", 1) or 0
+    have = d.get("status", {}).get("readyReplicas", 0) or 0
+    if have < want:
+        bad += 1
+        print("  %s/%s %s: %d of %d ready" % (d["metadata"]["namespace"], d["metadata"]["name"], d["kind"], have, want))
+print("  none" if not bad else "  (pods may still be starting; look again in a few minutes, then run smoke and features-check)")
+' || true
+  kubectl -n kube-system get pods -l k8s-app=calico-node -o wide 2>/dev/null || true
+}
+
+phase_network_policy_check() {
+  kubeconfig
+  np_report
+  has_pool "$WORKLOAD_POOL" && echo "(A paused $WORKLOAD_POOL pool shows no nodes here; network-policy wakes it first.)"
+  local state
+  state=$(np_cluster_json | np_state)
+  case $state in
+    autopilot|dataplane-v2|enforced) echo "Enforced: the policies above apply." ;;
+    *) echo "Not enforced: the policies above are stored but do nothing. up.sh network-policy turns it on (recreates every node)." ;;
+  esac
+}
+
+phase_network_policy() {
+  kubeconfig
+  local state
+  state=$(np_cluster_json | np_state)
+  case $state in
+    autopilot|dataplane-v2)
+      np_report
+      echo "This cluster enforces network policy already ($state); nothing to do."
+      return 0 ;;
+    enforced)
+      np_report
+      echo "Enforcement is already on; checking every node runs Calico."
+      np_wait_nodes yes
+      np_health
+      return 0 ;;
+  esac
+  # Hold off the waker and wake a paused workload pool first, so the report
+  # and the room check see every node that will be recreated.
+  deploy_hold
+  np_report
+  if (( $(np_tight) > 0 )) && [[ ${NETWORK_POLICY_TIGHT_OK:-} != 1 ]]; then
+    die "$(np_tight) node(s) have less than ${NETWORK_POLICY_CPU_M}m CPU or ${NETWORK_POLICY_MEM_MI} Mi unreserved (marked tight above). Calico's pods would preempt ours there. Free some room (or grow the pool), or set NETWORK_POLICY_TIGHT_OK=1 to go on anyway"
+  fi
+  wait_operations
+  if [[ $state == off || $state == nodes-only ]]; then
+    say "Enabling the NetworkPolicy add-on (control plane)"
+    gc container clusters update "$CLUSTER" --zone "$ZONE" --update-addons=NetworkPolicy=ENABLED
+    wait_operations
+  fi
+  say "Enabling network policy enforcement: GKE recreates every node"
+  gc container clusters update "$CLUSTER" --zone "$ZONE" --enable-network-policy
+  np_wait_nodes yes
+  np_health
+  echo "Enforced. Run up.sh smoke and features-check to confirm Workbench works under the policies."
+}
+
+phase_network_policy_off() {
+  kubeconfig
+  local state
+  state=$(np_cluster_json | np_state)
+  case $state in
+    autopilot|dataplane-v2) die "a $state cluster always enforces network policy; it cannot be turned off" ;;
+    off) echo "Network policy is off already; nothing to do."; return 0 ;;
+  esac
+  deploy_hold
+  wait_operations
+  if [[ $state == enforced || $state == nodes-only ]]; then
+    say "Turning network policy enforcement off: GKE recreates every node"
+    gc container clusters update "$CLUSTER" --zone "$ZONE" --no-enable-network-policy
+    np_wait_nodes no
+  fi
+  say "Disabling the NetworkPolicy add-on (control plane)"
+  wait_operations
+  gc container clusters update "$CLUSTER" --zone "$ZONE" --update-addons=NetworkPolicy=DISABLED
+  wait_operations
+  np_health
+}
+
 # phase_backup dumps every database in kagent's bundled PostgreSQL (roles
 # included) to a private, versioned bucket in the project, then reads the
 # object back and checks it: gzip intact, pg_dumpall's closing line present.
@@ -4346,6 +4634,9 @@ case ${1:-} in
   unexpose) phase_check; phase_unexpose ;;
   all) phase_check; phase_infra; phase_images; phase_kagent; phase_workbench; phase_smoke ;;
   resize) phase_check; phase_resize ;;
+  network-policy-check) phase_check >/dev/null; phase_network_policy_check ;;
+  network-policy) phase_check; phase_network_policy ;;
+  network-policy-off) phase_check; phase_network_policy_off ;;
   pause) phase_pause ;;
   resume) phase_resume ;;
   status) phase_status ;;

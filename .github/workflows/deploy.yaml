@@ -8,7 +8,7 @@ on:
       phase:
         description: up.sh phase
         type: choice
-        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, gitlab-sample, connector-ci, integration-access, vertex-models, tools, platform, gateway, gateway-check, gateway-models, image-spend, image-spend-check, image-spend-proof, db-check, db-rollback, controller-check, features-check, approval-check, builder, bots, crew-credentials, web-check, tools-check, expose, access, unexpose, resize, pause, resume, all, status, backup, down]
+        options: [check, infra, images, kagent, workbench, smoke, model, gitlab-find, gitlab-check, gitlab-setup, gitlab-republish, gitlab-sample, connector-ci, integration-access, vertex-models, tools, platform, gateway, gateway-check, gateway-models, image-spend, image-spend-check, image-spend-proof, db-check, db-rollback, controller-check, features-check, approval-check, builder, bots, crew-credentials, web-check, tools-check, expose, access, unexpose, resize, network-policy-check, network-policy, network-policy-off, pause, resume, all, status, backup, down]
         default: check
       project_id:
         description: GCP project
@@ -179,6 +179,9 @@ jobs:
           # turns on connector test copies; a variable overrides the name.
           CONNECTOR_REPOSITORY: ${{ vars.CONNECTOR_REPOSITORY || 'connectors' }}
           CONNECTOR_MR_REPOSITORY: ${{ vars.CONNECTOR_MR_REPOSITORY || 'connectors-mr' }}
+          # Optional. network-policy stops when a node has too little spare
+          # room for Calico; set this variable to 1 to go on anyway.
+          NETWORK_POLICY_TIGHT_OK: ${{ vars.NETWORK_POLICY_TIGHT_OK }}
         run: |
           if [ -n "$INPUT_TAG" ]; then export TAG="$INPUT_TAG"; fi
           deploy/gcp/up.sh ${{ inputs.phase }}
