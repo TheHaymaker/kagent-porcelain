@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { ArrowRight, ArrowUp, BarChart3, Headset, LayoutTemplate, MessageSquare, Share2, Wallet } from "lucide-react";
+import { ArrowRight, ArrowUp, BarChart3, Bot, Headset, LayoutTemplate, MessageSquare, Plug, Share2, Wallet } from "lucide-react";
 import { api } from "@/api/clients";
 import { friendlyError } from "@/api/errors";
 import { useRpc } from "@/api/useRpc";
@@ -33,11 +33,18 @@ import { queueFirstMessage } from "./conversation/firstMessage";
 import "./home.css";
 import { RelativeTime } from "@/ui/RelativeTime";
 
-/** The kinds of thing a goal can deliver; each starts the sentence for the person to finish. */
+/**
+ * The kinds of thing the Concierge can start; each starts the sentence for
+ * the person to finish. An agent and a bot are one thing here (the agent
+ * builder makes it), so they share one chip. The integration chip names
+ * GitLab because that is the one the Concierge can set up in chat.
+ */
 const STARTERS = [
   { label: "An app", icon: LayoutTemplate, text: "I want an app that ", hint: "A tool people use in the browser" },
   { label: "A report", icon: BarChart3, text: "I want a report of ", hint: "Figures from your data, once or every week" },
+  { label: "A bot", icon: Bot, text: "I want a bot that ", hint: "An agent that does one job for your crew, the same way each time" },
   { label: "A connector", icon: Share2, text: "I want a connector to ", hint: "Lets bots read or update another system" },
+  { label: "An integration", icon: Plug, text: "Connect the GitLab project ", hint: "Sends a GitLab project's issues and merge requests to your crew's bots" },
 ] as const;
 
 /** How Workbench works, in four steps, under the starters. */
