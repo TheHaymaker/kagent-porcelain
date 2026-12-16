@@ -262,9 +262,17 @@ phase_images() {
   say "Building images with Cloud Build ($REGISTRY, tag $TAG)"
   # Streaming build logs needs Viewer on Google's default logs bucket, which
   # an Editor account lacks; wait for the result instead and link the logs.
-  local id status
+  local id
   id=$(gc builds submit "$ROOT" --region "$REGION" --config "$ROOT/deploy/gcp/cloudbuild.yaml" \
     --substitutions "_REGISTRY=$REGISTRY,_TAG=$TAG" --async --format='value(id)')
+  build_wait "$id"
+  # The platform agents' skills image, once per skills commit (skills_image).
+  skills_image
+}
+
+# build_wait ID waits for Cloud Build build ID and stops the run if it fails.
+build_wait() {
+  local id=$1 status
   echo "build $id: https://console.cloud.google.com/cloud-build/builds;region=$REGION/$id?project=$PROJECT_ID"
   while :; do
     status=$(gc builds describe "$id" --region "$REGION" --format='value(status)')
@@ -3215,6 +3223,8 @@ phase_builder() {
     return 1
   fi
   apply_verifier
+  # Once here, so each agent's render_agent pipeline reuses it.
+  skills_image
   # The Analyst and the Designer before the Concierge: it hands report
   # questions and screen reviews to them.
   apply_analyst
@@ -3270,41 +3280,62 @@ render_prompt() {
 }
 
 # BEGIN render_agent
-# skills_pin sets SKILLS_GIT_URL and SKILLS_COMMIT, the Git repository and
-# full commit the platform agents load their skills from (P2.26, option D;
-# Brett, 15 Dec 2026). kagent clones that one commit when an agent starts and
-# loads a skill from agents/skills/skills only when the agent asks for it
-# (load_skill). The commit is the last one that changed agents/skills/skills,
-# so a deploy that changes no skill restarts no agent, and a skill changes
-# only through a reviewed pull request. It refuses a working tree whose
-# skills differ from that commit, and a commit GitHub does not have yet.
-# SKILLS_GIT_URL (default: this repository on GitHub) must be readable
-# without credentials.
+# skills_pin sets SKILLS_COMMIT, the last commit that changed agents/skills
+# (P2.26, option D; Brett, 15 Dec 2026). The platform agents' skills image is
+# built from that commit (skills_image), so a deploy that changes no skill
+# restarts no agent, and a skill changes only through a reviewed pull
+# request. It refuses a working tree whose skills differ from that commit,
+# and a commit the remote does not have yet.
 skills_pin() {
   [[ -n ${SKILLS_COMMIT:-} ]] && return 0
-  SKILLS_GIT_URL=${SKILLS_GIT_URL:-https://github.com/TheHaymaker/kagent-porcelain.git}
   [[ $(git -C "$ROOT" rev-parse --is-shallow-repository) == false ]] ||
     die "this checkout is shallow, so the last commit that changed agents/skills is unknown (fetch the full history: actions/checkout fetch-depth: 0)"
-  local dir=agents/skills/skills commit
+  local dir=agents/skills commit
   commit=$(git -C "$ROOT" log -1 --format=%H -- "$dir")
   [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "cannot find the last commit that changed $dir"
   git -C "$ROOT" diff --quiet "$commit" -- "$dir" ||
-    die "$dir has changes that are not committed; commit and push them first (agents load skills from Git)"
+    die "$dir has changes that are not committed; commit and push them first (the skills image is built from a reviewed commit)"
   [[ -z $(git -C "$ROOT" ls-files --others --exclude-standard -- "$dir") ]] ||
-    die "$dir has files that are not committed; commit and push them first (agents load skills from Git)"
+    die "$dir has files that are not committed; commit and push them first (the skills image is built from a reviewed commit)"
   [[ -n $(git -C "$ROOT" branch -r --contains "$commit" 2>/dev/null) ]] ||
-    die "commit $commit (the last change to $dir) is not on the remote yet; push it first (agents load skills from Git)"
+    die "commit $commit (the last change to $dir) is not on the remote yet; push it first (the skills image is built from a reviewed commit)"
   SKILLS_COMMIT=$commit
-  # stderr: render_agent's stdout is the manifest that kubectl applies.
-  echo "  Skills from $SKILLS_GIT_URL at $SKILLS_COMMIT" >&2
+}
+
+# skills_image sets SKILLS_IMAGE, the platform agents' skills image pinned by
+# digest: $REGISTRY/workbench-skills, tagged with SKILLS_COMMIT and built from
+# agents/skills by agents/image/skills.Dockerfile (FROM scratch, plugin.json
+# and skills/). kagent's Substrate mounts it read-only before the agent's
+# golden build, with no download from inside the agent. Git sources would be
+# fetched during that build, which may reach only kagent itself, so the
+# agent crashed (16 Dec 2026). The image is built once per skills commit and
+# reused after, so its digest stays the same until a skill changes. Everything
+# it says goes to stderr: render_agent's stdout is the manifest kubectl applies.
+skills_image() {
+  [[ -n ${SKILLS_IMAGE:-} ]] && return 0
+  skills_pin
+  local repo="$REGISTRY/workbench-skills" digest id status
+  digest=$(gc artifacts docker images describe "$repo:$SKILLS_COMMIT" --format 'value(image_summary.digest)' 2>/dev/null || true)
+  if [[ -z $digest ]]; then
+    echo "  Building the skills image $repo:$SKILLS_COMMIT" >&2
+    id=$(gc builds submit "$ROOT" --region "$REGION" --config "$ROOT/deploy/gcp/skills-cloudbuild.yaml" \
+      --substitutions "_IMAGE=$repo:$SKILLS_COMMIT" --async --format='value(id)')
+    build_wait "$id" >&2
+    digest=$(gc artifacts docker images describe "$repo:$SKILLS_COMMIT" --format 'value(image_summary.digest)')
+  fi
+  [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "no digest for the skills image $repo:$SKILLS_COMMIT"
+  SKILLS_IMAGE="$repo@$digest"
+  echo "  Skills from $SKILLS_IMAGE (agents/skills at ${SKILLS_COMMIT:0:7})" >&2
 }
 
 # render_agent TEMPLATE renders a platform agent's manifest: ${NAMESPACE} and
-# the skills pin (skills_pin). Its stdout is piped into kubectl apply, so it
-# prints the manifest and nothing else (deploy/gcp/test_render_agent.sh).
+# ${SKILLS_IMAGE} (skills_image). Its stdout is piped into kubectl apply, so
+# it prints the manifest and nothing else (deploy/gcp/test_render_agent.sh).
+# Call skills_image first in the calling shell, so a pipeline's subshell does
+# not look the image up again.
 render_agent() {
-  skills_pin
-  NAMESPACE=$NAMESPACE SKILLS_GIT_URL=$SKILLS_GIT_URL SKILLS_COMMIT=$SKILLS_COMMIT \
+  skills_image
+  NAMESPACE=$NAMESPACE SKILLS_IMAGE=$SKILLS_IMAGE \
     python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' < "$1"
 }
 # END render_agent

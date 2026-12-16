@@ -41,8 +41,8 @@ jobs:
       REGION: ${{ inputs.region }}
       STATE_BUCKET: gs://${{ inputs.project_id }}-workbench-state
     steps:
-      # Full history: up.sh pins the platform agents' skills to the last
-      # commit that changed agents/skills/skills (skills_pin).
+      # Full history: up.sh builds the platform agents' skills image from the
+      # last commit that changed agents/skills (skills_pin, skills_image).
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

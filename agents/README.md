@@ -42,18 +42,22 @@ which has the latest prompts), give its agents names of their own, and gate
 Skills reach agents two ways (P2.26 in `docs/plan/two-users-build.md`; Brett
 picked options A and D on 15 Dec 2026):
 
-- **The twelve skills here load from Git (option D).** Each platform agent's
-  AgentTemplate (`deploy/agents/*.yaml.tmpl`) lists its skills by folder,
-  with this repository's URL and a full commit. `up.sh` (`skills_pin`)
-  fills in the last commit that changed `skills/skills`, and refuses to
-  deploy when the working tree differs from it or the remote does not have
-  it yet. kagent clones that one commit when the agent starts. The agent
-  sees each skill's name and description and reads the whole skill only
-  when it calls `load_skill`. So a skill changes on a live agent only
-  through a reviewed pull request and a deploy, and a deploy that changes
-  no skill restarts no agent. The repository must stay readable without
-  credentials (`SKILLS_GIT_URL` can point to another such copy). The skills
-  plugin image (`image/skills.Dockerfile`) is not used.
+- **The twelve skills here reach the platform agents in the skills image
+  (option D, Brett 15 Dec 2026; image first, 16 Dec 2026).** `up.sh`
+  (`skills_pin`, `skills_image`) builds `image/skills.Dockerfile` from this
+  folder in Cloud Build as `$REGISTRY/workbench-skills`, tagged with the last
+  commit that changed `agents/skills`, once per such commit, and refuses
+  when the working tree differs from that commit or the remote does not
+  have it yet. Each platform agent's AgentTemplate (`deploy/agents/*.yaml.tmpl`)
+  lists its skills by folder (`skills/<name>`) in that image, pinned by
+  digest. kagent's Substrate mounts the image before the agent starts, so
+  the agent downloads nothing. The agent sees each skill's name and
+  description and reads the whole skill only when it calls `load_skill`.
+  So a skill changes on a live agent only through a reviewed pull request
+  and a deploy, and a deploy that changes no skill restarts no agent.
+  Skills are not loaded from Git: kagent fetches a Git source during the
+  agent's golden build, which may reach only kagent itself, so the agent
+  crashed there (16 Dec 2026).
 - **Skills made in the Library reach crew bots as prompt sections (option
   A).** Being built: a bot pins a published version, and the server checks
   its digest when it writes the bot's prompt.
