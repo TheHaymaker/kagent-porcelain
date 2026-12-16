@@ -8,6 +8,8 @@ eval "$(sed -n '/^# BEGIN np_state$/,/^# END np_state$/p' "$here/up.sh")"
 declare -F np_state np_nodes_done >/dev/null || { echo "np_state or np_nodes_done not found in up.sh" >&2; exit 1; }
 eval "$(sed -n '/^# BEGIN setup_browser_cluster_ranges$/,/^# END setup_browser_cluster_ranges$/p' "$here/up.sh")"
 declare -F setup_browser_cluster_ranges >/dev/null || { echo "setup_browser_cluster_ranges not found in up.sh" >&2; exit 1; }
+eval "$(sed -n '/^# BEGIN setup_browser_dns_address$/,/^# END setup_browser_dns_address$/p' "$here/up.sh")"
+declare -F setup_browser_dns_address >/dev/null || { echo "setup_browser_dns_address not found in up.sh" >&2; exit 1; }
 
 fails=0
 check() { # check NAME WANT JSON
@@ -49,4 +51,17 @@ ranges_check "private cluster with both endpoints" '"172.16.0.2/32","35.1.2.3/32
 ranges_check "newer endpoint settings" '"10.1.0.5/32","34.9.9.9/32"' \
   '{"controlPlaneEndpointsConfig": {"ipEndpointsConfig": {"publicEndpoint": "34.9.9.9", "privateEndpoint": "10.1.0.5"}}}'
 ranges_check "no API server address" error '{"clusterIpv4Cidr": "10.0.0.0/14"}'
+
+# kube-dns's Service IP for the egress proxy's DNS rule (NodeLocal DNSCache
+# answers on it with no DNAT to the kube-dns pods).
+dns_check() { # dns_check NAME WANT INPUT
+  local got
+  got=$(setup_browser_dns_address <<<"$3" 2>/dev/null) || got=error
+  if [[ $got == "$2" ]]; then echo "ok   $1"; else echo "FAIL $1: want $2, got $got"; fails=1; fi
+}
+dns_check "GKE default service range" '"34.118.224.10/32"' '34.118.224.10'
+dns_check "trailing newline" '"10.96.0.10/32"' $'10.96.0.10\n'
+dns_check "no Service IP" error ''
+dns_check "headless" error 'None'
+dns_check "IPv6" error 'fd00::a'
 exit "$fails"

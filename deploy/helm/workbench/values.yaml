@@ -141,6 +141,11 @@ setupBrowser:
   # fills these in from the cluster. The egress proxy will not start while
   # it can reach the API server.
   extraBlockedRanges: []
+  # More addresses the egress proxy may look names up at, on port 53 only:
+  # kube-dns's Service IP, which node-local-dns answers on itself when
+  # NodeLocal DNSCache is on (the packets are never DNATed to the kube-dns
+  # pods, so the pod rule above doesn't match them). up.sh fills it in.
+  extraDnsAddresses: []
 
 web:
   enabled: true
