@@ -280,6 +280,7 @@ jobs:
         run: |
           bash -n deploy/gcp/up.sh
           bash deploy/gcp/test_secret_missing.sh
+          bash deploy/gcp/test_network_policy.sh
           bash deploy/gcp/test_render_agent.sh
           bash deploy/gcp/test_atelet_values.sh
           bash -n deploy/teams/package.sh

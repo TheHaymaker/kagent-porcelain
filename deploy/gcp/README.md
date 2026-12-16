@@ -37,6 +37,7 @@ deploy/gcp/up.sh smoke       # end-to-end smoke test
 | `model` | the platform agents' gateway key and ModelConfig `workbench-gemini` through the gateway; keeps the old direct key unused until `REVOKE_DIRECT_KEYS=1` ([Usage and limits](#usage-and-limits)) | a model answers through the gateway; a real-model chat |
 | `smoke` | the scripted model and smoke agent (`deploy/smoke`) | the eight checks in `server/cmd/workbench-smoke` |
 | `bots` | the crew bot pack (`agents/bots`: AgentTemplates, Agents, ConfigMap `workbench-bot-prompts`) in every active crew's `crew-<slug>` namespace; `builder` runs it too | per crew, which Agents exist and are Ready; a crew without ModelConfig `workbench-gemini`, Harness `kagent-default` or a bot's RemoteMCPServers is skipped (or just that bot), with the reason |
+| `network-policy` | only when the cluster does not enforce NetworkPolicy yet: the NetworkPolicy add-on, then enforcement (Calico); GKE recreates every node. Never part of `all` ([Network policy enforcement](#network-policy-enforcement)) | every node runs Calico; workloads not fully available afterwards |
 
 `bots` finds crews in Workbench's database (not archived) whose namespace
 carries the provisioner's `workbench.dev/crew` label, renders `agents/bots`
@@ -312,3 +313,88 @@ the platform and we leave them as they are; instead a run holds off pauses:
 - The waker also starts no pause while GKE reports the cluster or the pool
   busy (`RECONCILING`, an operation running), and logs why.
 - A waker image from before holds is only told about the run, as before.
+
+## Network policy enforcement
+
+The cluster is created without network policy enforcement, so the
+NetworkPolicies already in it are stored but do nothing. Connector test
+copies, deployed connectors and the setup agent's streaming browser need them
+to bite. `up.sh network-policy` turns enforcement on, and only when it is
+missing:
+
+| The cluster | What the phase does |
+|---|---|
+| Autopilot, or Standard with GKE Dataplane V2 (`ADVANCED_DATAPATH`) | nothing: it always enforces |
+| Standard, add-on and enforcement on | nothing to change; waits until every node runs Calico |
+| Standard, add-on on, enforcement off | enforcement on the nodes |
+| Standard, neither (this cluster) | the add-on (`--update-addons=NetworkPolicy=ENABLED`), then enforcement (`--enable-network-policy`) |
+
+Run `network-policy-check` first: it changes nothing and shows the
+cluster's setting, its maintenance window, the node pools and their surge
+settings, the regional CPU quota, each node's Calico and spare room, whether
+kagent's namespace has the label Substrate's API policy needs, and every
+NetworkPolicy that will apply. Then, in a quiet window:
+
+1. `backup`.
+2. `network-policy`. It takes a deploy hold (a paused workload pool is
+   started), stops if a node has less than 300m CPU or 128 Mi spare (Calico's
+   documented footprint; `NETWORK_POLICY_TIGHT_OK=1`, a GitHub variable, goes
+   on anyway), enables the add-on, then enforcement, and waits up to
+   `NETWORK_POLICY_WAIT` (75) minutes for every node to carry
+   `projectcalico.org/ds-ready=true`.
+3. `smoke` and `features-check`.
+
+**What restarts.** Enabling the add-on changes the control plane only.
+Enabling enforcement makes GKE recreate every node of every pool, a pool at
+a time, with each pool's upgrade settings (here surge: one extra node, none
+taken away first): a new node starts, the old one is drained, so every pod
+in the cluster restarts once on a new node. The web app is unavailable for a minute
+or two while the single always-on node is replaced; the bundled PostgreSQL
+restarts with its disk. Expect roughly 10 minutes a node, so 30 to 45 minutes
+for the three nodes. A node that runs a pod whose disruption budget allows no
+eviction (Substrate's `ate-api-server` and `ate-idp-server` in `ate-system`)
+can hold for up to an hour before GKE evicts anyway, so the whole change can
+take up to about three hours. If the phase's wait runs out, GKE carries on by
+itself: run `network-policy` again later, which only checks.
+
+**Maintenance window.** GKE recreates the nodes for this change only inside
+a maintenance window (and not during an exclusion), if one is set; the check
+prints it. To do it now, upgrade each pool to the version it already runs:
+
+```sh
+gcloud container clusters upgrade workbench-dev --zone us-central1-a \
+  --node-pool <pool> --cluster-version <the pool's version, from the check>
+```
+
+**What starts applying.** Every NetworkPolicy in the cluster, among them:
+
+- Workbench's chart, in kagent's namespace: `workbench-hooks`,
+  `workbench-preview` and `workbench-messaging` on the controller (the
+  Workbench server), `workbench-waker` on the web app. Once any of them
+  selects the controller, only what they list reaches it: 8083 (API, A2A,
+  health) from anywhere, hooks 8090 from its own namespace and the model
+  gateway, messaging and preview from the web app. Anything else, such as a
+  scraper on kagent's metrics port 8443, is refused.
+- `default-deny-ingress` in `workbench-connector-drafts`, and each connector's
+  own policy (callers in; out only to DNS and public 443, no metadata
+  server).
+- The model gateway (`model-gateway`, `model-gateway-db` in
+  `workbench-system`): in from `ate-system` (Substrate's egress gateway, which
+  carries every agent's model calls), `workbench-system` and the Workbench
+  server.
+- Substrate's own, from its chart and controller: `ate-system` denies all
+  ingress but what its components need (its API only from namespaces
+  labelled `ate.dev/api-access=true`, which `kagent install` sets on
+  kagent's namespace), and every WorkerPool (kagent's and each crew's) gets
+  a policy admitting only Substrate's router.
+
+None of them limits egress except connectors', so Workload Identity and
+outbound calls are unaffected.
+
+**Rolling back.** `network-policy-off` turns enforcement off
+(`--no-enable-network-policy`; the nodes are recreated again, same time as
+above), waits until no node runs Calico, then disables the add-on. To lift
+one policy that blocks something without recreating nodes, delete it
+(`kubectl -n <namespace> delete networkpolicy <name>`); the next deploy
+puts back the ones that up.sh or a chart applies.
+
