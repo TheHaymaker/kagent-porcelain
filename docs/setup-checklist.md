@@ -220,7 +220,21 @@ pull from them, and turns on connector test copies. Two things are left:
   Workbench's images are built, so decide that before going on.
 - **Network rules:** test copies and deployed connectors each get a
   NetworkPolicy, enforced only once the cluster has network policy on
-  (Calico). Turning it on recreates the nodes, so do it in a quiet window.
+  (Calico). The `deploy` workflow does it, in a quiet window:
+  1. `network-policy-check` (changes nothing): the cluster's setting, its
+     maintenance window, each node's spare room, and every policy that will
+     start to apply.
+  2. `backup`.
+  3. `network-policy`: enables the NetworkPolicy add-on, then enforcement,
+     only if the cluster lacks them. GKE recreates every node, one at a
+     time, so every pod restarts once and the web app is down for a minute
+     or two. Allow 30 to 45 minutes, up to about three hours if Substrate's
+     disruption budgets hold a node. If the run's wait ends first, run it
+     again later; it only checks.
+  4. `smoke` and `features-check`.
+
+  To undo it, `network-policy-off` (recreates the nodes again). Details:
+  `deploy/gcp/README.md`, "Network policy enforcement".
 - **Check:** after the first approved connector deploy merges and syncs,
   `kubectl -n crew-<slug> get remotemcpserver` lists the connector's
   tools, which shows kagent sent the Secret-backed `Authorization` header.
@@ -255,10 +269,11 @@ themselves, and Workbench checks and stores the token. It stays off until
 these are done, in order:
 
 1. **Network policy on the cluster (Calico).** This is the same switch as
-   step 9's network rules. It recreates the nodes, so do it in a quiet
-   window. The browser's namespace denies everything but DNS, HTTPS to
-   public addresses, and the server on port 8080; without enforcement those
-   rules do nothing.
+   step 9's network rules: the `network-policy-check`, `backup` and
+   `network-policy` phases, in a quiet window. The browser's namespace
+   denies everything but DNS, HTTPS to public addresses, and the server on
+   port 8080; without enforcement those rules do nothing, so the
+   `workbench` phase stops if `SETUP_BROWSER` is on before enforcement is.
 2. **Merge the setup browser PRs.** The `deploy` workflow then builds the
    `setup-browser` image with the rest.
 3. **Turn it on.** In the `deploy` environment, set the variable

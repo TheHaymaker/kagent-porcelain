@@ -78,6 +78,14 @@
 #                    (web app, waker, GKE's own pods) and a "workload" pool
 #                    the waker pauses after an idle hour (then run workbench
 #                    or expose, so the web app gets the waker)
+#   up.sh network-policy-check  whether the cluster enforces NetworkPolicy, its
+#                    nodes' Calico and spare room, and every policy that would
+#                    apply (read-only)
+#   up.sh network-policy  turn on NetworkPolicy enforcement (Calico) only if
+#                    the cluster lacks it; GKE recreates every node, so run it
+#                    in a quiet window after backup. Never part of all
+#                    (NETWORK_POLICY_WAIT=75 minutes for the nodes)
+#   up.sh network-policy-off  turn enforcement off again (recreates the nodes)
 #   up.sh pause | resume   scale the workload pool to 0 / back by hand
 #                    (phases that use the cluster hold off the waker's pauses
 #                    while they run and wait for the workload pool first:
@@ -262,9 +270,17 @@ phase_images() {
   say "Building images with Cloud Build ($REGISTRY, tag $TAG)"
   # Streaming build logs needs Viewer on Google's default logs bucket, which
   # an Editor account lacks; wait for the result instead and link the logs.
-  local id status
+  local id
   id=$(gc builds submit "$ROOT" --region "$REGION" --config "$ROOT/deploy/gcp/cloudbuild.yaml" \
     --substitutions "_REGISTRY=$REGISTRY,_TAG=$TAG" --async --format='value(id)')
+  build_wait "$id"
+  # The platform agents' skills image, once per skills commit (skills_image).
+  skills_image
+}
+
+# build_wait ID waits for Cloud Build build ID and stops the run if it fails.
+build_wait() {
+  local id=$1 status
   echo "build $id: https://console.cloud.google.com/cloud-build/builds;region=$REGION/$id?project=$PROJECT_ID"
   while :; do
     status=$(gc builds describe "$id" --region "$REGION" --format='value(status)')
@@ -296,6 +312,39 @@ kagent_cli() {
   echo "$bin"
 }
 
+# Substrate's node agent (atelet) pulls the images an agent's golden build
+# mounts, such as the skills image, itself rather than through the kubelet.
+# deploy/gcp/atelet-values.yaml points it at GKE's own registry sign-in
+# helper. Node pools use Workload Identity, so that helper signs in as
+# atelet's Kubernetes service account, which this lets read the workbench
+# repository and nothing else. Without both, the golden build fails with
+# "could not pull image" (16 Dec 2026). Roll back: revert this change and
+# re-run the workbench phase (atelet restarts without the helper), then
+# remove the binding with `gcloud artifacts repositories
+# remove-iam-policy-binding workbench` and the same member and role.
+ATELET_NAMESPACE=ate-system
+ATELET_KSA=atelet
+atelet_registry_access() {
+  say "Substrate's node agent may pull from the workbench repository"
+  retry gc artifacts repositories add-iam-policy-binding workbench --location "$REGION" \
+    --member "$(wi_principal "$ATELET_NAMESPACE" "$ATELET_KSA")" --role roles/artifactregistry.reader --format none >/dev/null
+  echo "  $ATELET_NAMESPACE/$ATELET_KSA may read $REGISTRY"
+}
+
+# atelet_registry_check stops a run that would mount a private image before
+# atelet can sign in to the registry: the workbench phase applies the
+# setting, so a builder run before it fails the same way as on 16 Dec 2026.
+atelet_registry_check() {
+  local sa args
+  sa=$(kubectl -n "$ATELET_NAMESPACE" get daemonset atelet -o jsonpath='{.spec.template.spec.serviceAccountName}' 2>/dev/null) ||
+    die "no atelet DaemonSet in $ATELET_NAMESPACE: run up.sh workbench first"
+  [[ $sa == "$ATELET_KSA" ]] || die "atelet runs as $ATELET_NAMESPACE/$sa, but read access was granted to $ATELET_KSA; update ATELET_KSA in up.sh"
+  args=$(kubectl -n "$ATELET_NAMESPACE" get daemonset atelet -o jsonpath='{.spec.template.spec.containers[*].args}')
+  [[ $args == *--image-credential-provider-config=* ]] ||
+    die "atelet cannot sign in to $REGISTRY yet, so the skills image would not pull: run up.sh workbench first"
+  kubectl -n "$ATELET_NAMESPACE" rollout status daemonset/atelet --timeout 10m >/dev/null
+}
+
 kagent_install() {
   local cli; cli=$(kagent_cli)
   local provider=${MODEL_PROVIDER:-Ollama}
@@ -305,9 +354,10 @@ kagent_install() {
   if [[ $provider == Ollama && -z ${OLLAMA_API_KEY:-} ]]; then
     export OLLAMA_API_KEY=placeholder-no-model-configured
   fi
+  atelet_registry_access
   # The CLI config lists values files in order; later files win.
   # A CLI built from source has no release version, so the chart versions
-  # are explicit.
+  # are explicit. Atelet takes Substrate's version and adds its own values.
   cat > "$STATE/kagent-cli.yaml" <<CFG
 connection:
   namespace: $NAMESPACE
@@ -322,6 +372,8 @@ install:
     valuesFiles: [$1]
   substrate:
     version: $SUBSTRATE_CHART_VERSION
+  atelet:
+    valuesFiles: [$ROOT/deploy/gcp/atelet-values.yaml]
 CFG
   if ! "$cli" --config "$STATE/kagent-cli.yaml" install; then
     # kagent install hides helm's output in case it holds credentials. Our
@@ -478,6 +530,15 @@ phase_workbench() {
   access_list "${WORKBENCH_ADMINS:-}" >/dev/null
   access_list "${WORKBENCH_USERS:-}" >/dev/null
   setup_browser_sign_in_hosts >/dev/null
+  # The setup browser's only fence from the cluster is NetworkPolicy.
+  if setup_browser_on; then
+    local np
+    np=$(np_cluster_json | np_state)
+    case $np in
+      enforced|autopilot|dataplane-v2) ;;
+      *) die "SETUP_BROWSER is on, but the cluster does not enforce NetworkPolicy ($np): run the network-policy phase first" ;;
+    esac
+  fi
   WAKER_ON=
   has_pool "$SYSTEM_POOL" && has_pool "$WORKLOAD_POOL" && WAKER_ON=1
   cat > "$STATE/workbench-values.yaml" <<V
@@ -3217,6 +3278,7 @@ phase_builder() {
   say "The platform agents' model gateway key ($AGENTS_KEY_ALIAS)"
   agents_gateway_key
   kubectl -n "$NAMESPACE" get remotemcpserver gitlab-mcp >/dev/null 2>&1 || die "run up.sh tools first"
+  atelet_registry_check
   say "Builder agent and its helpers (Gemini)"
   local a args=()
   for a in builder planner tester reviewer; do
@@ -3241,6 +3303,8 @@ phase_builder() {
     return 1
   fi
   apply_verifier
+  # Once here, so each agent's render_agent pipeline reuses it.
+  skills_image
   # The Analyst and the Designer before the Concierge: it hands report
   # questions and screen reviews to them.
   apply_analyst
@@ -3296,41 +3360,62 @@ render_prompt() {
 }
 
 # BEGIN render_agent
-# skills_pin sets SKILLS_GIT_URL and SKILLS_COMMIT, the Git repository and
-# full commit the platform agents load their skills from (P2.26, option D;
-# Brett, 15 Dec 2026). kagent clones that one commit when an agent starts and
-# loads a skill from agents/skills/skills only when the agent asks for it
-# (load_skill). The commit is the last one that changed agents/skills/skills,
-# so a deploy that changes no skill restarts no agent, and a skill changes
-# only through a reviewed pull request. It refuses a working tree whose
-# skills differ from that commit, and a commit GitHub does not have yet.
-# SKILLS_GIT_URL (default: this repository on GitHub) must be readable
-# without credentials.
+# skills_pin sets SKILLS_COMMIT, the last commit that changed agents/skills
+# (P2.26, option D; Brett, 15 Dec 2026). The platform agents' skills image is
+# built from that commit (skills_image), so a deploy that changes no skill
+# restarts no agent, and a skill changes only through a reviewed pull
+# request. It refuses a working tree whose skills differ from that commit,
+# and a commit the remote does not have yet.
 skills_pin() {
   [[ -n ${SKILLS_COMMIT:-} ]] && return 0
-  SKILLS_GIT_URL=${SKILLS_GIT_URL:-https://github.com/TheHaymaker/kagent-porcelain.git}
   [[ $(git -C "$ROOT" rev-parse --is-shallow-repository) == false ]] ||
     die "this checkout is shallow, so the last commit that changed agents/skills is unknown (fetch the full history: actions/checkout fetch-depth: 0)"
-  local dir=agents/skills/skills commit
+  local dir=agents/skills commit
   commit=$(git -C "$ROOT" log -1 --format=%H -- "$dir")
   [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "cannot find the last commit that changed $dir"
   git -C "$ROOT" diff --quiet "$commit" -- "$dir" ||
-    die "$dir has changes that are not committed; commit and push them first (agents load skills from Git)"
+    die "$dir has changes that are not committed; commit and push them first (the skills image is built from a reviewed commit)"
   [[ -z $(git -C "$ROOT" ls-files --others --exclude-standard -- "$dir") ]] ||
-    die "$dir has files that are not committed; commit and push them first (agents load skills from Git)"
+    die "$dir has files that are not committed; commit and push them first (the skills image is built from a reviewed commit)"
   [[ -n $(git -C "$ROOT" branch -r --contains "$commit" 2>/dev/null) ]] ||
-    die "commit $commit (the last change to $dir) is not on the remote yet; push it first (agents load skills from Git)"
+    die "commit $commit (the last change to $dir) is not on the remote yet; push it first (the skills image is built from a reviewed commit)"
   SKILLS_COMMIT=$commit
-  # stderr: render_agent's stdout is the manifest that kubectl applies.
-  echo "  Skills from $SKILLS_GIT_URL at $SKILLS_COMMIT" >&2
+}
+
+# skills_image sets SKILLS_IMAGE, the platform agents' skills image pinned by
+# digest: $REGISTRY/workbench-skills, tagged with SKILLS_COMMIT and built from
+# agents/skills by agents/image/skills.Dockerfile (FROM scratch, plugin.json
+# and skills/). kagent's Substrate mounts it read-only before the agent's
+# golden build, with no download from inside the agent. Git sources would be
+# fetched during that build, which may reach only kagent itself, so the
+# agent crashed (16 Dec 2026). The image is built once per skills commit and
+# reused after, so its digest stays the same until a skill changes. Everything
+# it says goes to stderr: render_agent's stdout is the manifest kubectl applies.
+skills_image() {
+  [[ -n ${SKILLS_IMAGE:-} ]] && return 0
+  skills_pin
+  local repo="$REGISTRY/workbench-skills" digest id status
+  digest=$(gc artifacts docker images describe "$repo:$SKILLS_COMMIT" --format 'value(image_summary.digest)' 2>/dev/null || true)
+  if [[ -z $digest ]]; then
+    echo "  Building the skills image $repo:$SKILLS_COMMIT" >&2
+    id=$(gc builds submit "$ROOT" --region "$REGION" --config "$ROOT/deploy/gcp/skills-cloudbuild.yaml" \
+      --substitutions "_IMAGE=$repo:$SKILLS_COMMIT" --async --format='value(id)')
+    build_wait "$id" >&2
+    digest=$(gc artifacts docker images describe "$repo:$SKILLS_COMMIT" --format 'value(image_summary.digest)')
+  fi
+  [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "no digest for the skills image $repo:$SKILLS_COMMIT"
+  SKILLS_IMAGE="$repo@$digest"
+  echo "  Skills from $SKILLS_IMAGE (agents/skills at ${SKILLS_COMMIT:0:7})" >&2
 }
 
 # render_agent TEMPLATE renders a platform agent's manifest: ${NAMESPACE} and
-# the skills pin (skills_pin). Its stdout is piped into kubectl apply, so it
-# prints the manifest and nothing else (deploy/gcp/test_render_agent.sh).
+# ${SKILLS_IMAGE} (skills_image). Its stdout is piped into kubectl apply, so
+# it prints the manifest and nothing else (deploy/gcp/test_render_agent.sh).
+# Call skills_image first in the calling shell, so a pipeline's subshell does
+# not look the image up again.
 render_agent() {
-  skills_pin
-  NAMESPACE=$NAMESPACE SKILLS_GIT_URL=$SKILLS_GIT_URL SKILLS_COMMIT=$SKILLS_COMMIT \
+  skills_image
+  NAMESPACE=$NAMESPACE SKILLS_IMAGE=$SKILLS_IMAGE \
     python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' < "$1"
 }
 # END render_agent
@@ -4214,6 +4299,287 @@ wait_workload_pool() {
   die "the $WORKLOAD_POOL pool has $ready of $want nodes Ready after $DEPLOY_HOLD_WAIT minutes (a pause may be stuck draining; see up.sh status)"
 }
 
+# --- Network policy enforcement (Calico) --------------------------------------
+# The cluster is created without network policy enforcement, so every
+# NetworkPolicy in it (Workbench's chart, the model gateway, connectors,
+# Substrate's own) is stored but does nothing. network-policy turns
+# enforcement on, only where it is missing:
+#   - Autopilot and GKE Dataplane V2 (ADVANCED_DATAPATH) clusters always
+#     enforce: nothing to do.
+#   - A Standard cluster with enforcement on: nothing to change; it checks
+#     every node runs Calico.
+#   - Otherwise it enables the NetworkPolicy add-on on the control plane, then
+#     enforcement on the nodes. GKE recreates every node of every pool to
+#     install Calico (with each pool's upgrade settings, a pool at a time,
+#     honoring maintenance windows and exclusions), so every pod restarts on
+#     a new node. Expect roughly 10 minutes a node and the web app briefly unavailable while the
+#     always-on node is replaced; a node whose pods' disruption budgets allow
+#     no eviction (Substrate's in ate-system) can take up to an hour, after
+#     which GKE evicts anyway.
+# It is never part of `all`: run it on purpose, in a quiet window, after
+# `backup`. network-policy-check reports the same things and changes
+# nothing; network-policy-off turns enforcement off again (nodes recreated
+# again). See deploy/gcp/README.md, "Network policy enforcement".
+# 75: with the deploy hold's wait it fits the deploy workflow's 120 minutes.
+NETWORK_POLICY_WAIT=${NETWORK_POLICY_WAIT:-75}
+# Calico's documented footprint: about 300 millicores and 128 MB in
+# kube-system. A node with less unreserved than that may have to preempt one
+# of our pods (Calico's pods are system-node-critical).
+NETWORK_POLICY_CPU_M=300
+NETWORK_POLICY_MEM_MI=128
+CALICO_READY_LABEL=projectcalico.org/ds-ready=true
+
+# np_state reads `gcloud container clusters describe --format json` on stdin
+# and prints one word: autopilot, dataplane-v2, enforced (add-on and nodes),
+# addon-only (add-on on, nodes not yet), nodes-only (should not happen) or
+# off. (Marker lines, around np_nodes_done too, for
+# deploy/gcp/test_network_policy.sh.)
+# BEGIN np_state
+np_state() {
+  python3 -c '
+import json, sys
+c = json.load(sys.stdin)
+if (c.get("autopilot") or {}).get("enabled"):
+    print("autopilot"); sys.exit()
+if (c.get("networkConfig") or {}).get("datapathProvider") == "ADVANCED_DATAPATH":
+    print("dataplane-v2"); sys.exit()
+# An enabled add-on reads networkPolicyConfig: {}; a disabled one
+# {disabled: true}; no entry at all means it was never enabled.
+npc = (c.get("addonsConfig") or {}).get("networkPolicyConfig")
+addon = npc is not None and not npc.get("disabled", False)
+nodes = bool((c.get("networkPolicy") or {}).get("enabled"))
+print({(True, True): "enforced", (True, False): "addon-only",
+       (False, True): "nodes-only", (False, False): "off"}[(addon, nodes)])
+'
+}
+# np_nodes_done WANT TOTAL READY: every node runs Calico (WANT=yes) or none
+# does (WANT=no).
+np_nodes_done() {
+  if [[ $1 == yes ]]; then (( $2 > 0 && $3 == $2 )); else (( $3 == 0 )); fi
+}
+# END np_state
+
+np_cluster_json() { gc container clusters describe "$CLUSTER" --zone "$ZONE" --format json; }
+
+# np_report prints, read-only, what network-policy would act on: the
+# cluster's setting, maintenance policy, node pools and their surge settings,
+# CPU quota, Calico on each node, each node's unreserved capacity, the
+# namespace label Substrate's API policy needs, and every NetworkPolicy that
+# applies once enforcement is on.
+np_report() {
+  local json state
+  json=$(np_cluster_json)
+  state=$(np_state <<<"$json")
+  say "Network policy on $CLUSTER: $state"
+  python3 -c '
+import json, sys
+c = json.load(sys.stdin)
+nc = c.get("networkConfig") or {}
+print("  datapath: %s" % (nc.get("datapathProvider") or "LEGACY_DATAPATH (the default)"))
+npc = (c.get("addonsConfig") or {}).get("networkPolicyConfig")
+print("  add-on (control plane): %s" % ("enabled" if npc is not None and not npc.get("disabled", False) else "disabled"))
+np = c.get("networkPolicy") or {}
+print("  enforcement (nodes): %s%s" % ("on" if np.get("enabled") else "off", (" (" + np["provider"] + ")") if np.get("provider") else ""))
+mp = c.get("maintenancePolicy") or {}
+w = mp.get("window") or {}
+if not w:
+    print("  maintenance window: none (GKE recreates the nodes straight away)")
+else:
+    print("  maintenance policy: %s" % json.dumps(w))
+    print("    GKE recreates nodes only inside the window; to do it now, upgrade each pool to the version it runs (see README)")
+for p in c.get("nodePools") or []:
+    u = p.get("upgradeSettings") or {}
+    print("  pool %-10s %-15s initial size %s, version %s, surge %s, unavailable %s" % (
+        p["name"], (p.get("config") or {}).get("machineType", "?"), p.get("initialNodeCount", "?"),
+        p.get("version", "?"), u.get("maxSurge", 1), u.get("maxUnavailable", 0)))
+' <<<"$json"
+  local cpus
+  cpus=$(gc compute regions describe "$REGION" --format json 2>/dev/null | python3 -c '
+import json, sys
+q = [q for q in json.load(sys.stdin).get("quotas", []) if q.get("metric") == "CPUS"]
+print("%d %d" % (q[0]["usage"], q[0]["limit"]) if q else "")' 2>/dev/null || true)
+  if [[ -n $cpus ]]; then
+    echo "  regional CPU quota: ${cpus% *} of ${cpus#* } vCPUs in use (a surge e2-standard-4 node needs 4 more)"
+    (( ${cpus#* } - ${cpus% *} >= 4 )) ||
+      echo "  warning: not enough CPU quota for a surge node; the recreation may stall until quota frees up" >&2
+  fi
+
+  say "Nodes: Calico and unreserved capacity"
+  # The node and pod lists go through files: as arguments or environment
+  # variables they pass the kernel's per-string limit (128 KiB) on a full cluster.
+  kubectl get nodes -o json >"$STATE/np-nodes.json"
+  kubectl get pods -A --field-selector=status.phase!=Succeeded,status.phase!=Failed -o json >"$STATE/np-pods.json"
+  NODES_FILE=$STATE/np-nodes.json PODS_FILE=$STATE/np-pods.json CPU_M=$NETWORK_POLICY_CPU_M MEM_MI=$NETWORK_POLICY_MEM_MI python3 -c '
+import json, os
+def cpu(v):
+    v = str(v)
+    return float(v[:-1]) if v.endswith("m") else float(v) * 1000
+def mem(v):
+    v = str(v)
+    for u, f in {"Ki": 1/1024, "Mi": 1, "Gi": 1024, "K": 1e3/2**20, "M": 1e6/2**20, "G": 1e9/2**20}.items():
+        if v.endswith(u):
+            return float(v[:-len(u)]) * f
+    return float(v) / 2**20
+used = {}
+for p in json.load(open(os.environ["PODS_FILE"]))["items"]:
+    n = p["spec"].get("nodeName")
+    if not n:
+        continue
+    c = m = 0.0
+    for k in p["spec"]["containers"]:
+        r = (k.get("resources") or {}).get("requests") or {}
+        c += cpu(r.get("cpu", "0")); m += mem(r.get("memory", "0"))
+    uc, um = used.get(n, (0.0, 0.0)); used[n] = (uc + c, um + m)
+tight = 0
+for n in json.load(open(os.environ["NODES_FILE"]))["items"]:
+    name = n["metadata"]["name"]; labels = n["metadata"].get("labels", {})
+    a = n["status"]["allocatable"]
+    fc = cpu(a["cpu"]) - used.get(name, (0, 0))[0]; fm = mem(a["memory"]) - used.get(name, (0, 0))[1]
+    low = fc < float(os.environ["CPU_M"]) or fm < float(os.environ["MEM_MI"])
+    tight += low
+    print("  %-48s pool %-10s calico %-3s unreserved %5dm CPU %6d Mi%s" % (
+        name, labels.get("cloud.google.com/gke-nodepool", "?"),
+        "yes" if labels.get("projectcalico.org/ds-ready") == "true" else "no", fc, fm, "  <- tight" if low else ""))
+print("TIGHT=%d" % tight)
+' | tee "$STATE/np-nodes.txt" | grep -v '^TIGHT='
+
+  say "Substrate API access for $NAMESPACE"
+  # Substrate's ate-system policies admit API clients only from namespaces
+  # labelled ate.dev/api-access=true; kagent install sets it on its own.
+  if [[ $(kubectl get ns "$NAMESPACE" -o jsonpath='{.metadata.labels.ate\.dev/api-access}' 2>/dev/null) == true ]]; then
+    echo "  $NAMESPACE has ate.dev/api-access=true"
+  else
+    echo "  warning: $NAMESPACE lacks ate.dev/api-access=true; once enforced, Substrate's API refuses the Workbench server (run up.sh kagent to set it)" >&2
+  fi
+
+  say "NetworkPolicies that apply once enforcement is on"
+  kubectl get networkpolicy -A -o json | python3 -c '
+import json, sys
+items = json.load(sys.stdin)["items"]
+if not items:
+    print("  none")
+for p in sorted(items, key=lambda p: (p["metadata"]["namespace"], p["metadata"]["name"])):
+    s = p["spec"]; sel = s.get("podSelector") or {}
+    what = ",".join("%s=%s" % kv for kv in (sel.get("matchLabels") or {}).items()) or ("(expressions)" if sel.get("matchExpressions") else "every pod")
+    print("  %-30s %-40s %-14s %s" % (p["metadata"]["namespace"], p["metadata"]["name"], "/".join(s.get("policyTypes") or ["Ingress"]), what))
+'
+}
+
+np_tight() { sed -n 's/^TIGHT=//p' "$STATE/np-nodes.txt" 2>/dev/null || echo 0; }
+
+# np_wait_nodes waits up to NETWORK_POLICY_WAIT minutes until every node
+# carries Calico's ready label (want=yes) or none does (want=no) and no GKE
+# operation is running. kubeconfig is renewed each round: its token lasts
+# an hour and the wait can be longer.
+np_wait_nodes() {
+  local want=$1 i total ready running
+  for ((i = 0; i < NETWORK_POLICY_WAIT * 2; i++)); do
+    kubeconfig
+    total=$(kubectl get nodes -o name 2>/dev/null | wc -l | tr -d ' ')
+    ready=$(kubectl get nodes -l "$CALICO_READY_LABEL" -o name 2>/dev/null | wc -l | tr -d ' ')
+    running=$(gc container operations list --zone "$ZONE" --filter "status=RUNNING" --format 'value(operationType)' 2>/dev/null | head -1)
+    if [[ -z $running ]] && np_nodes_done "$want" "$total" "$ready"; then
+      echo "  $ready of $total nodes run Calico"
+      return 0
+    fi
+    (( i % 10 == 0 )) && echo "  $(date -u +%H:%M) $ready of $total nodes run Calico${running:+; GKE is running $running}"
+    sleep 30
+  done
+  echo "Running cluster operations:" >&2
+  gc container operations list --zone "$ZONE" --filter "status=RUNNING" \
+    --format 'table(name,operationType,targetLink.basename(),startTime)' >&2 2>/dev/null || true
+  kubectl get nodes -L cloud.google.com/gke-nodepool,projectcalico.org/ds-ready >&2 || true
+  die "the nodes are still being recreated after $NETWORK_POLICY_WAIT minutes. GKE carries on by itself; run this phase again to check (it does not start the change twice). With a maintenance window, see deploy/gcp/README.md"
+}
+
+# np_health lists what is not running or not ready after the change, so a
+# policy that now blocks something shows up straight away. Never fails.
+np_health() {
+  say "Workloads not fully available"
+  kubectl get deploy,statefulset -A -o json | python3 -c '
+import json, sys
+bad = 0
+for d in json.load(sys.stdin)["items"]:
+    want = d["spec"].get("replicas", 1) or 0
+    have = d.get("status", {}).get("readyReplicas", 0) or 0
+    if have < want:
+        bad += 1
+        print("  %s/%s %s: %d of %d ready" % (d["metadata"]["namespace"], d["metadata"]["name"], d["kind"], have, want))
+print("  none" if not bad else "  (pods may still be starting; look again in a few minutes, then run smoke and features-check)")
+' || true
+  kubectl -n kube-system get pods -l k8s-app=calico-node -o wide 2>/dev/null || true
+}
+
+phase_network_policy_check() {
+  kubeconfig
+  np_report
+  has_pool "$WORKLOAD_POOL" && echo "(A paused $WORKLOAD_POOL pool shows no nodes here; network-policy wakes it first.)"
+  local state
+  state=$(np_cluster_json | np_state)
+  case $state in
+    autopilot|dataplane-v2|enforced) echo "Enforced: the policies above apply." ;;
+    *) echo "Not enforced: the policies above are stored but do nothing. up.sh network-policy turns it on (recreates every node)." ;;
+  esac
+}
+
+phase_network_policy() {
+  kubeconfig
+  local state
+  state=$(np_cluster_json | np_state)
+  case $state in
+    autopilot|dataplane-v2)
+      np_report
+      echo "This cluster enforces network policy already ($state); nothing to do."
+      return 0 ;;
+    enforced)
+      np_report
+      echo "Enforcement is already on; checking every node runs Calico."
+      np_wait_nodes yes
+      np_health
+      return 0 ;;
+  esac
+  # Hold off the waker and wake a paused workload pool first, so the report
+  # and the room check see every node that will be recreated.
+  deploy_hold
+  np_report
+  if (( $(np_tight) > 0 )) && [[ ${NETWORK_POLICY_TIGHT_OK:-} != 1 ]]; then
+    die "$(np_tight) node(s) have less than ${NETWORK_POLICY_CPU_M}m CPU or ${NETWORK_POLICY_MEM_MI} Mi unreserved (marked tight above). Calico's pods would preempt ours there. Free some room (or grow the pool), or set NETWORK_POLICY_TIGHT_OK=1 to go on anyway"
+  fi
+  wait_operations
+  if [[ $state == off || $state == nodes-only ]]; then
+    say "Enabling the NetworkPolicy add-on (control plane)"
+    gc container clusters update "$CLUSTER" --zone "$ZONE" --update-addons=NetworkPolicy=ENABLED
+    wait_operations
+  fi
+  say "Enabling network policy enforcement: GKE recreates every node"
+  gc container clusters update "$CLUSTER" --zone "$ZONE" --enable-network-policy
+  np_wait_nodes yes
+  np_health
+  echo "Enforced. Run up.sh smoke and features-check to confirm Workbench works under the policies."
+}
+
+phase_network_policy_off() {
+  kubeconfig
+  local state
+  state=$(np_cluster_json | np_state)
+  case $state in
+    autopilot|dataplane-v2) die "a $state cluster always enforces network policy; it cannot be turned off" ;;
+    off) echo "Network policy is off already; nothing to do."; return 0 ;;
+  esac
+  deploy_hold
+  wait_operations
+  if [[ $state == enforced || $state == nodes-only ]]; then
+    say "Turning network policy enforcement off: GKE recreates every node"
+    gc container clusters update "$CLUSTER" --zone "$ZONE" --no-enable-network-policy
+    np_wait_nodes no
+  fi
+  say "Disabling the NetworkPolicy add-on (control plane)"
+  wait_operations
+  gc container clusters update "$CLUSTER" --zone "$ZONE" --update-addons=NetworkPolicy=DISABLED
+  wait_operations
+  np_health
+}
+
 # phase_backup dumps every database in kagent's bundled PostgreSQL (roles
 # included) to a private, versioned bucket in the project, then reads the
 # object back and checks it: gzip intact, pg_dumpall's closing line present.
@@ -4304,6 +4670,9 @@ case ${1:-} in
   unexpose) phase_check; phase_unexpose ;;
   all) phase_check; phase_infra; phase_images; phase_kagent; phase_workbench; phase_smoke ;;
   resize) phase_check; phase_resize ;;
+  network-policy-check) phase_check >/dev/null; phase_network_policy_check ;;
+  network-policy) phase_check; phase_network_policy ;;
+  network-policy-off) phase_check; phase_network_policy_off ;;
   pause) phase_pause ;;
   resume) phase_resume ;;
   status) phase_status ;;

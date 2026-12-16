@@ -9,7 +9,7 @@
 # the platform agents' key until P0.3 attributes them to the requester.
 #
 # Skills: shaping-a-goal and explaining-in-plain-words (agents/skills), loaded
-# from Git at a pinned commit, rendered by up.sh (render_agent, skills_pin;
+# from the skills image, rendered by up.sh (render_agent, skills_image;
 # P2.26).
 ---
 apiVersion: api.kagent.dev/v1alpha3
@@ -26,17 +26,17 @@ spec:
   systemPromptFrom:
     name: workbench-concierge-prompt
     key: concierge.md
-  # Skills from agents/skills/skills, loaded from Git at a pinned commit
-  # (up.sh skills_pin) and read only when the agent asks (load_skill).
+  # Skills from agents/skills, in the skills image pinned by digest (up.sh
+  # skills_image) and read only when the agent asks (load_skill).
   skills:
     - name: shaping-a-goal
       source:
-        git: {url: "${SKILLS_GIT_URL}", commit: "${SKILLS_COMMIT}"}
-        path: agents/skills/skills/shaping-a-goal
+        oci: "${SKILLS_IMAGE}"
+        path: skills/shaping-a-goal
     - name: explaining-in-plain-words
       source:
-        git: {url: "${SKILLS_GIT_URL}", commit: "${SKILLS_COMMIT}"}
-        path: agents/skills/skills/explaining-in-plain-words
+        oci: "${SKILLS_IMAGE}"
+        path: skills/explaining-in-plain-words
   tools:
     # Only what shaping and following a goal needs. work_plan creates a goal
     # for the requester and never starts it without autoStart, which the

@@ -1,0 +1,14 @@
+# Builds the platform agents' skills image (up.sh skills_image): agents/skills
+# as agents/image/skills.Dockerfile lays it out, tagged with the last commit
+# that changed agents/skills. up.sh pins the agents to its digest.
+#   gcloud builds submit --config deploy/gcp/skills-cloudbuild.yaml \
+#     --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/workbench/workbench-skills:COMMIT .
+substitutions:
+  _IMAGE: ""
+timeout: 600s
+steps:
+  - id: skills
+    name: gcr.io/cloud-builders/docker
+    args: [build, -f, agents/image/skills.Dockerfile, -t, "${_IMAGE}", agents/skills]
+images:
+  - "${_IMAGE}"
