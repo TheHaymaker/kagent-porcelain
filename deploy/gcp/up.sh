@@ -2117,6 +2117,35 @@ for p in json.load(sys.stdin)["items"]:
   kubectl -n kube-system get configmap kube-dns -o jsonpath='{.data}' 2>&1 | cut -c1-400; echo
   gc container clusters describe "$CLUSTER" --zone "$ZONE" --format 'yaml(networkConfig.dnsConfig,addonsConfig.dnsCacheConfig,networkPolicy,addonsConfig.networkPolicyConfig)' 2>&1 || true
   kubectl -n "$ns" get deploy setup-egress -o jsonpath='dnsPolicy={.spec.template.spec.dnsPolicy} dnsConfig={.spec.template.spec.dnsConfig}{"\n"}' || true
+  say "Cloud Monitoring: setup-browser memory, last $since"
+  python3 - "$PROJECT_ID" "$ns" "$since" <<'PY' || true
+import json, subprocess, sys, urllib.parse, urllib.request, datetime
+proj, ns, since = sys.argv[1:4]
+mins = int(since[:-1]) * (60 if since.endswith("h") else 1)
+end = datetime.datetime.now(datetime.timezone.utc)
+start = end - datetime.timedelta(minutes=mins)
+tok = subprocess.run(["gcloud", "auth", "print-access-token"], capture_output=True, text=True, check=True).stdout.strip()
+for metric in ("kubernetes.io/container/memory/used_bytes", "kubernetes.io/container/restart_count"):
+    q = urllib.parse.urlencode({
+        "filter": 'metric.type="%s" AND resource.labels.namespace_name="%s" AND NOT resource.labels.container_name="egress"' % (metric, ns),
+        "interval.startTime": start.isoformat(), "interval.endTime": end.isoformat()})
+    req = urllib.request.Request("https://monitoring.googleapis.com/v3/projects/%s/timeSeries?%s" % (proj, q),
+                                 headers={"Authorization": "Bearer " + tok})
+    try:
+        data = json.load(urllib.request.urlopen(req, timeout=30))
+    except Exception as e:
+        print(metric, "error:", str(e)[:200]); continue
+    for ts in data.get("timeSeries", []):
+        pod = ts["resource"]["labels"].get("pod_name"); c = ts["resource"]["labels"].get("container_name")
+        pts = [(p["interval"]["endTime"], int(p["value"].get("int64Value", p["value"].get("doubleValue", 0)))) for p in ts.get("points", [])]
+        if not pts: continue
+        peak = max(pts, key=lambda x: x[1])
+        extra = ts["metric"]["labels"].get("memory_type", "")
+        print("%s %s %s %s: peak %s at %s (%d points, %s..%s)" % (metric.split("/")[-1], extra, pod, c,
+              ("%.0f MiB" % (peak[1] / 1048576)) if "bytes" in metric else peak[1], peak[0], len(pts), pts[-1][0], pts[0][0]))
+    if not data.get("timeSeries"):
+        print(metric, ": no series")
+PY
   say "Cloud Logging: setup-browser containers in $ns, last $since"
   gc logging read "resource.type=k8s_container AND resource.labels.namespace_name=$ns AND NOT resource.labels.container_name=egress" \
     --freshness "$since" --order asc --limit 200 \
