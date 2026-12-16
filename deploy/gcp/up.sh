@@ -399,6 +399,14 @@ CFG
     fi
     die "kagent install failed"
   fi
+  # kagent's chart installs kagent-api, its own tool server, which takes the
+  # caller's token. The controller lists tools with no caller, gets
+  # Unauthorized and logs a reconciler error every few minutes. kagent's
+  # documented opt-out is this label; agents still list the tools at run
+  # time. No Workbench agent uses kagent-api.
+  if kubectl -n "$NAMESPACE" get remotemcpserver kagent-api >/dev/null 2>&1; then
+    kubectl -n "$NAMESPACE" label remotemcpserver kagent-api kagent.dev/discovery=disabled --overwrite
+  fi
 }
 
 # bash_off_check stops a deploy whose kagent controller would give agents

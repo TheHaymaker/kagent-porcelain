@@ -886,13 +886,10 @@ func (c *Client) commentMergeRequest(ctx context.Context, call mcpx.Call, in Com
 	if err != nil {
 		return Comment{}, err
 	}
-	text := in.Body
-	if ClaimsChecksPassed(text) {
-		// A bot says checks passed: Workbench reads the pipeline itself and
-		// corrects the claim unless the head commit's pipeline succeeded.
-		st, err := c.headPipeline(ctx, p, mr)
-		text = correctChecksClaims(text, st, err)
-	}
+	// Workbench reads the head commit's pipeline itself and, unless it
+	// succeeded, states it under the comment, whatever the comment says.
+	st, err := c.headPipeline(ctx, p, mr)
+	text := withPipelineState(in.Body, st, err)
 	body := strings.TrimRight(text, "\n") + "\n\n" + postedVia(call)
 	var note struct {
 		ID int `json:"id"`

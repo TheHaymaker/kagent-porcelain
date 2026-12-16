@@ -111,9 +111,10 @@ connector's own project, on your own branch, in a draft merge request.
     a person reviews and merges it; for a private system, its owner
     enters a credential with only the access the tools need through
     Workbench's secure form, never in a comment; then a person asks the
-    Workbench connector builder in chat to deploy it, once the default
-    branch's build has passed on a test copy, and the crew's approval
-    reviewer or a maintainer other than them approves it. Say plainly these
+    Workbench connector builder in chat to add it to this crew (or to
+    share it, so other crews can add it too), once the default branch's
+    build has passed on a test copy, and each crew's approval reviewer or
+    a maintainer of that crew other than them approves it. Say plainly these
     steps are not yours. Record
     progress with `bot_milestone`.
 11. **Review.** When woken for a review of your merge request, read it

@@ -169,7 +169,7 @@ the group. Writes then use the numeric id.
 | `gitlab_create_draft_merge_request` | as `gitlab_create_merge_request`, but always a draft (no switch); `issue_iid` adds `Closes #<iid>`. Bots are granted this one, never the other (ADR 0021, autonomy dial) | no | no | no | no | no |
 | `gitlab_list_merge_requests` | the project's merge requests (state, branches, search), newest activity first, paginated | yes | no | yes | no | no |
 | `gitlab_get_merge_request` | one merge request: description, draft state, head pipeline, labels; with `include_diffs`, ≤50 file diffs (≤32 KiB each, ≤256 KiB in all) | yes | no | yes | no | no |
-| `gitlab_comment_merge_request` | adds a comment (≤20,000 bytes) ending "Posted via Workbench by <bot> for crew <crew>" (from `X-Workbench-Bot`/`X-Workbench-Crew`; "for <requester>" when only `X-User-Id` is sent); a claim that checks passed is checked against the latest pipeline on the MR's head commit and struck through with the real state unless it succeeded; never approves or merges | no | no | no | no | no |
+| `gitlab_comment_merge_request` | adds a comment (≤20,000 bytes) ending "Posted via Workbench by <bot> for crew <crew>" (from `X-Workbench-Bot`/`X-Workbench-Crew`; "for <requester>" when only `X-User-Id` is sent); unless the latest pipeline on the MR's head commit succeeded, the comment ends with that pipeline's real state ("Checks, as Workbench read them: …"), whatever its wording, and a recognised claim that checks passed is also struck through; never approves or merges | no | no | no | no | no |
 | `gitlab_mark_merge_request_ready` | removes the draft marker from a merge request Workbench opened for the same requester (author is the token's user, description has the "Opened via Workbench for" line), only once its head pipeline succeeded; never merges | no | no | yes | no | no |
 | `gitlab_get_pipeline_status` | latest pipeline for a ref (or by id) + ≤50 jobs with failure reasons | yes | no | yes | no | no |
 
@@ -369,6 +369,15 @@ to a staging bucket and built as a plain `docker build` of the repository
 root, as a dedicated service account, into the builds repository only.
 Reading build logs needs `roles/logging.viewer` for the server's own identity.
 
+Build starts are bounded, both kinds together, by what Cloud Build reports for
+the builds this server tagged, so the limits hold across restarts: at most 8
+unfinished builds in all, 2 of one app, and 20 started for one app in the
+last hour. A start for a commit whose build of the same kind is still running
+returns that build (`already_running: true`) instead of starting another.
+When Cloud Build can't be asked, nothing starts. Builds stay out of the
+approval classes: bots run checks on every push, and these limits bound the
+spend instead.
+
 | Tool | Does | readOnly | destructive | idempotent | openWorld | Always-ask |
 | --- | --- | --- | --- | --- | --- | --- |
 | `build_start_image` | resolve ref → commit, upload the tree, start the build; returns `build_id` and the `<repo>/<project>:<commit12>` tag | no | no | no | no | no |
@@ -383,6 +392,9 @@ Reading build logs needs `roles/logging.viewer` for the server's own identity.
 | `-repository` | `BUILD_REPOSITORY` | `builds` |
 | `-bucket` | `BUILD_BUCKET` | – |
 | `-service-account` | `BUILD_SERVICE_ACCOUNT` | – |
+| `-max-active` | `BUILD_MAX_ACTIVE` | `8` |
+| `-max-active-per-app` | `BUILD_MAX_ACTIVE_PER_APP` | `2` |
+| `-max-per-hour-per-app` | `BUILD_MAX_PER_HOUR_PER_APP` | `20` |
 
 ## bigquery-mcp
 

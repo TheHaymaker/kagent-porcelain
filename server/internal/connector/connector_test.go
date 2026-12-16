@@ -81,6 +81,9 @@ type fixture struct {
 	member  identity.Caller
 	other   identity.Caller
 	secrets map[string]string
+	// roles and crewSecrets cover crews other than research.
+	roles       map[string]map[string]string
+	crewSecrets map[string]map[string]string
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -94,7 +97,7 @@ func newFixture(t *testing.T) *fixture {
 	f := &fixture{cluster: &MemoryCluster{}, caller: &fakeCaller{tools: []string{"get_population", "list_datasets"},
 		answer: map[string]Result{"get_population": {Text: `{"name":"Iowa","population":3207004}`, Latency: 40 * time.Millisecond}}},
 		rec: &audit.Memory{}, crew: cr, member: identity.Caller{ID: "ava"}, other: identity.Caller{ID: "zed"},
-		secrets: map[string]string{"census-key": "k-123"}}
+		secrets: map[string]string{"census-key": "k-123"}, roles: map[string]map[string]string{}, crewSecrets: map[string]map[string]string{}}
 	f.svc = &Service{Store: s, Cluster: f.cluster, Caller: f.caller, Audit: f.rec, poll: time.Millisecond,
 		Config: Config{DraftNamespace: "workbench-connector-drafts", TestImagePrefixes: []string{testPrefix},
 			DeployImagePrefixes: []string{"us-central1-docker.pkg.dev/proj/workbench/"}, CallerNamespace: "kagent",
@@ -104,13 +107,16 @@ func newFixture(t *testing.T) *fixture {
 			if v, ok := f.secrets[name]; ok && crewID == cr.ID {
 				return []byte(v), nil
 			}
+			if v, ok := f.crewSecrets[crewID][name]; ok {
+				return []byte(v), nil
+			}
 			return nil, store.ErrNotFound
 		},
 		Role: func(_ context.Context, person string, _ []string, crewID string) (string, error) {
 			if person == "ava" && crewID == cr.ID {
 				return store.CrewRoleMember, nil
 			}
-			return "", nil
+			return f.roles[crewID][person], nil
 		},
 	}
 	if err := f.svc.Config.Validate(); err != nil {
@@ -135,7 +141,7 @@ func TestTestCopyRunsApartWithWritesOff(t *testing.T) {
 		t.Fatalf("view: %+v", v)
 	}
 	ns := "workbench-connector-drafts"
-	name := testCopyName("research", "census", v.ID)
+	name := testCopyName("con", "census", v.ID)
 	d, ok := f.cluster.Get("Deployment", ns, name).(*appsv1.Deployment)
 	if !ok {
 		t.Fatalf("no deployment %s in %v", name, f.cluster.Objects)
@@ -193,8 +199,8 @@ func TestTestCopyRefuses(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	in := TestCopyInput{CrewID: f.crew.ID, ImageRef: testPrefix + "census-mcp" + digest, Spec: censusSpec}
-	if _, err := f.svc.TestCopy(ctx, f.other, in); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("outsider: %v", err)
+	if _, err := f.svc.TestCopy(ctx, f.other, in); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "crew the person is in") {
+		t.Fatalf("outsider using the crew's secret: %v", err)
 	}
 	for _, image := range []string{
 		testPrefix + "census-mcp:latest",
@@ -308,18 +314,61 @@ func TestTryFailedCall(t *testing.T) {
 	}
 }
 
-func TestTestCopyRefusedWhileInReview(t *testing.T) {
+// openData is censusSpec without a credential.
+var openData = strings.Replace(strings.Replace(censusSpec, "name: census\n", "name: open-data\n", 1), "credential:\n  secret: census-key\n  header: X-Api-Key\n", "", 1)
+
+func TestTestCopyNeedsACrewOnlyForACredential(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	// The credential is a crew secret, so its test copy names the crew.
+	if _, err := f.svc.TestCopy(ctx, f.member, TestCopyInput{ImageRef: testPrefix + "census-mcp" + digest, Spec: censusSpec}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "crew secrets") {
+		t.Fatalf("credential without a crew: %v", err)
+	}
+	// Without one, the connector belongs to its maker and no crew.
+	v, err := f.svc.TestCopy(ctx, f.member, TestCopyInput{ImageRef: testPrefix + "open-data" + digest, Spec: openData})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.OwnerID != "ava" || v.TestCrew != "" || v.Shared || len(v.Crews) != 0 {
+		t.Fatalf("view: %+v", v)
+	}
+	if f.cluster.Get("Deployment", "workbench-connector-drafts", testCopyName("con", "open-data", v.ID)) == nil {
+		t.Fatalf("no test copy in %v", f.cluster.Objects)
+	}
+	// The credential's crew is kept: a later test copy needn't name it.
+	c, err := f.svc.TestCopy(ctx, f.member, TestCopyInput{CrewID: f.crew.ID, ImageRef: testPrefix + "census-mcp" + digest, Spec: censusSpec})
+	if err != nil || c.TestCrew != "research" {
+		t.Fatalf("census: %+v %v", c, err)
+	}
+	if again, err := f.svc.TestCopy(ctx, f.member, TestCopyInput{ImageRef: testPrefix + "census-mcp" + digest2, Spec: censusSpec}); err != nil || again.ID != c.ID || again.TestCrew != "research" {
+		t.Fatalf("again: %+v %v", again, err)
+	}
+
+	// Someone else neither sees nor tests an unshared connector, and their
+	// own connector of the same name is theirs.
+	if _, err := f.svc.Get(ctx, f.other, v.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("outsider read: %v", err)
+	}
+	theirs, err := f.svc.TestCopy(ctx, f.other, TestCopyInput{ImageRef: testPrefix + "open-data" + digest, Spec: openData})
+	if err != nil || theirs.ID == v.ID || theirs.OwnerID != "zed" {
+		t.Fatalf("their own: %+v %v", theirs, err)
+	}
+}
+
+func TestLegacyCrewConnectorKeepsItsTestCopy(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	v := f.testCopy(t, testPrefix+"census-mcp"+digest)
-	if _, err := f.svc.Store.TransitionConnector(ctx, store.ConnectorTransition{ID: v.ID, From: []string{store.ConnectorTesting}, To: store.ConnectorInReview}); err != nil {
+	// A connector made before connectors left crews still names its crew.
+	if _, err := f.svc.Store.Pool().Exec(ctx, `UPDATE connector SET crew_id = $1 WHERE id = $2`, f.crew.ID, v.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.TestCopy(ctx, f.member, TestCopyInput{CrewID: f.crew.ID, ImageRef: testPrefix + "census-mcp" + digest2, Spec: censusSpec}); !errors.Is(err, ErrConflict) {
-		t.Fatalf("test copy while in review: %v", err)
+	again := f.testCopy(t, testPrefix+"census-mcp"+digest)
+	if again.ID != v.ID {
+		t.Fatalf("new connector %s for %s", again.ID, v.ID)
 	}
-	if _, err := f.svc.Try(ctx, f.member, v.ID, "get_population", nil); !errors.Is(err, ErrConflict) {
-		t.Fatalf("try while in review: %v", err)
+	if f.cluster.Get("Deployment", "workbench-connector-drafts", testCopyName("research", "census", v.ID)) == nil {
+		t.Fatalf("the crew's test copy name changed: %v", f.cluster.Objects)
 	}
 }
 
@@ -341,7 +390,7 @@ func TestTestCopyFromCommitTag(t *testing.T) {
 	}
 	// The same commit rebuilt runs as another digest: the results were for
 	// the old build.
-	name := testCopyName("research", "census", v.ID)
+	name := testCopyName("con", "census", v.ID)
 	f.cluster.Images = map[string]string{name: testPrefix + "census-mcp" + digest2}
 	got, err := f.svc.Get(ctx, f.member, v.ID)
 	if err != nil || got.Tested || got.ImageRef != testPrefix+"census-mcp"+digest2 || got.Tools[0].Outcome != "" {
@@ -359,7 +408,7 @@ func TestTestCopyFromCommitTag(t *testing.T) {
 func TestTryRefusesAnotherImage(t *testing.T) {
 	f := newFixture(t)
 	v := f.testCopy(t, testPrefix+"census-mcp"+digest)
-	f.cluster.Images = map[string]string{testCopyName("research", "census", v.ID): testPrefix + "census-mcp" + digest2}
+	f.cluster.Images = map[string]string{testCopyName("con", "census", v.ID): testPrefix + "census-mcp" + digest2}
 	if _, err := f.svc.Try(context.Background(), f.member, v.ID, "get_population", nil); !errors.Is(err, ErrConflict) {
 		t.Fatalf("try on another image: %v", err)
 	}
@@ -381,7 +430,7 @@ func TestCredentialNeedsDefaultBranchBuild(t *testing.T) {
 	}
 	// A connector with no credential tests from its merge request's build.
 	in.ImageRef = testPrefix + "open-data" + digest
-	in.Spec = strings.Replace(strings.Replace(censusSpec, "name: census\n", "name: open-data\n", 1), "credential:\n  secret: census-key\n  header: X-Api-Key\n", "", 1)
+	in.Spec = openData
 	if _, err := f.svc.TestCopy(ctx, f.member, in); err != nil {
 		t.Fatal(err)
 	}

@@ -47,6 +47,11 @@ func TestBotPrerequisitesCopied(t *testing.T) {
 	r := newRig(t)
 	ctx := context.Background()
 	platformObjects(r.kube, "workbench-api", "gitlab-mcp", "build-mcp", "cloudrun-mcp")
+	// workbench-api needs the Actor's token, so kagent's controller does not
+	// list its tools (deploy/smoke/smoke.yaml.tmpl); its copies say so too.
+	api, _ := r.kube.Object(RemoteMCPServerGVK, "kagent", "workbench-api")
+	api.Labels = map[string]string{DiscoveryLabel: "disabled"}
+	r.kube.PutObject(RemoteMCPServerGVK, "kagent", "workbench-api", api)
 	r.svc.Provisioner.Bots = botPrerequisites()
 	one := int32(1)
 	r.svc.Provisioner.Bots.WorkerPoolReplicas = &one
@@ -82,6 +87,9 @@ func TestBotPrerequisitesCopied(t *testing.T) {
 		got, ok := r.kube.Object(RemoteMCPServerGVK, "crew-payments", s)
 		if !ok || got.Spec["url"] != "http://"+s+".workbench-tools.svc.cluster.local:8080/mcp" {
 			t.Fatalf("%s: %+v", s, got)
+		}
+		if want := map[string]string{"workbench-api": "disabled"}[s]; got.Labels[DiscoveryLabel] != want {
+			t.Fatalf("%s: discovery label %q, want %q", s, got.Labels[DiscoveryLabel], want)
 		}
 		// Each copy tells its tool server which crew calls (P1.30), so a
 		// GitLab comment's footer names the crew instead of "unknown".

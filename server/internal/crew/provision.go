@@ -217,6 +217,21 @@ var (
 // copies it once it exists.
 var ErrPlatformIncomplete = errors.New("the platform namespace lacks some of the bot pack's prerequisites")
 
+// DiscoveryLabel is kagent's opt-out of the controller's own tool listing
+// for a RemoteMCPServer. A server that needs the calling Actor's token
+// (workbench-api) sets it, since the controller has no such token and would
+// fail with Unauthorized; agents still list the tools at run time.
+const DiscoveryLabel = "kagent.dev/discovery"
+
+// discoveryLabel is the platform server's discovery opt-out, for its crew
+// copy: without it the copy fails discovery the same way.
+func discoveryLabel(labels map[string]string) map[string]string {
+	if v, ok := labels[DiscoveryLabel]; ok {
+		return map[string]string{DiscoveryLabel: v}
+	}
+	return nil
+}
+
 // CopyLabels mark an object Workbench copied from the platform namespace.
 // An object of the same name without them was made by hand, and is kept.
 func CopyLabels(from string) map[string]string {
@@ -411,7 +426,7 @@ func (p *Provisioner) SyncBots(ctx context.Context, c store.Crew) ([]string, err
 			case !found:
 				missing = append(missing, "RemoteMCPServer "+name)
 			default:
-				if err := copyObject(RemoteMCPServerGVK, name, WithCrewHeader(runtime.DeepCopyJSON(srv.Spec), c.Slug), nil); err != nil {
+				if err := copyObject(RemoteMCPServerGVK, name, WithCrewHeader(runtime.DeepCopyJSON(srv.Spec), c.Slug), discoveryLabel(srv.Labels)); err != nil {
 					return steps, err
 				}
 			}
