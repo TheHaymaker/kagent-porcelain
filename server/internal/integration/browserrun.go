@@ -356,6 +356,7 @@ func (d *browserDrive) waitReady(ctx context.Context) (string, error) {
 	for {
 		addr, ready, w, err := b.Pods.Address(ctx, d.run.BrowserPod)
 		if errors.Is(err, ErrBrowserGone) {
+			d.log.WarnContext(ctx, "the setup browser stopped before it was ready", "why", w)
 			return "", fmt.Errorf("The setup browser stopped before it was ready (%s). Nothing was made; press Start to try again.", w)
 		}
 		if ready {
@@ -365,6 +366,7 @@ func (d *browserDrive) waitReady(ctx context.Context) (string, error) {
 			why = w
 		}
 		if time.Now().After(deadline) {
+			d.log.WarnContext(ctx, "the setup browser didn't start in time", "why", why)
 			return "", fmt.Errorf("The setup browser didn't start in time (%s). Nothing was made; ask a platform engineer to check the setup namespace.", why)
 		}
 		select {

@@ -540,7 +540,7 @@ phase_workbench() {
   setup_browser_sign_in_hosts >/dev/null
   # The setup browser's only fence from the cluster is NetworkPolicy: the
   # cluster must enforce it, on every node, before the browser is on.
-  SETUP_BROWSER_IMAGE= SETUP_EGRESS_IMAGE= SETUP_BROWSER_RANGES=
+  SETUP_BROWSER_IMAGE= SETUP_EGRESS_IMAGE= SETUP_BROWSER_RANGES= SETUP_BROWSER_DNS=
   if setup_browser_on; then
     local np npjson nodes calico
     npjson=$(np_cluster_json)
@@ -557,7 +557,9 @@ phase_workbench() {
     SETUP_BROWSER_IMAGE=$(setup_browser_image setup-browser) || exit 1
     SETUP_EGRESS_IMAGE=$(setup_browser_image setup-egress) || exit 1
     SETUP_BROWSER_RANGES=$(setup_browser_cluster_ranges <<<"$npjson") || exit 1
-    echo "  setup browser: ${SETUP_BROWSER_IMAGE##*@}; egress ${SETUP_EGRESS_IMAGE##*@}; cluster ranges blocked: $SETUP_BROWSER_RANGES"
+    SETUP_BROWSER_DNS=$(kubectl -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}' | setup_browser_dns_address) ||
+      die "could not read kube-dns's Service IP (kubectl -n kube-system get svc kube-dns): the setup egress proxy needs it to look names up"
+    echo "  setup browser: ${SETUP_BROWSER_IMAGE##*@}; egress ${SETUP_EGRESS_IMAGE##*@}; cluster ranges blocked: $SETUP_BROWSER_RANGES; DNS also at $SETUP_BROWSER_DNS"
   fi
   WAKER_ON=
   has_pool "$SYSTEM_POOL" && has_pool "$WORKLOAD_POOL" && WAKER_ON=1
@@ -1304,11 +1306,35 @@ print(",".join(json.dumps(r) for r in out))
 }
 # END setup_browser_cluster_ranges
 
+# setup_browser_dns_address reads kube-dns's Service IP on stdin and prints
+# it as a quoted /32 for the setup egress proxy's DNS rule. With NodeLocal
+# DNSCache, node-local-dns answers on that address itself (no DNAT to the
+# kube-dns pods), so NetworkPolicy has to allow the address, not only the
+# pods; without it the proxy can't look gitlab.com up and every tunnel fails.
+# (Marker lines for deploy/gcp/test_network_policy.sh.)
+# BEGIN setup_browser_dns_address
+setup_browser_dns_address() {
+  python3 -c '
+import ipaddress, json, sys
+v = sys.stdin.read().strip()
+try:
+    a = ipaddress.ip_address(v)
+except ValueError:
+    sys.exit("kube-dns has no Service IP")
+if a.version != 4:
+    sys.exit("kube-dns Service IP is not IPv4")
+print(json.dumps(str(a) + "/32"))
+'
+}
+# END setup_browser_dns_address
+
 # setup_browser_values are the chart's setupBrowser values: the egress
-# proxy's image and the cluster's own ranges (empty while it is off).
+# proxy's image, the cluster's own ranges and kube-dns's Service IP (empty
+# while it is off).
 setup_browser_values() {
   [[ -n ${SETUP_EGRESS_IMAGE:-} ]] || return 0
-  printf 'setupBrowser:\n  egress: {image: %s}\n  extraBlockedRanges: [%s]\n' "$SETUP_EGRESS_IMAGE" "$SETUP_BROWSER_RANGES"
+  printf 'setupBrowser:\n  egress: {image: %s}\n  extraBlockedRanges: [%s]\n  extraDnsAddresses: [%s]\n' \
+    "$SETUP_EGRESS_IMAGE" "$SETUP_BROWSER_RANGES" "${SETUP_BROWSER_DNS:-}"
 }
 
 # setup_browser_sign_in_hosts is SETUP_BROWSER_SIGN_IN_HOSTS (comma

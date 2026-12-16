@@ -246,7 +246,7 @@ jobs:
                "crews": {"rbac": True}, "messaging": {"enabled": True},
                "connectors": {"drafts": {"enabled": True}},
                "preview": {"enabled": True, "host": "preview.workbench.example.com"},
-               "setupBrowser": {"egress": {"image": "setup-egress:ci"}, "extraBlockedRanges": ["34.1.2.3/32"]}}
+               "setupBrowser": {"egress": {"image": "setup-egress:ci"}, "extraBlockedRanges": ["34.1.2.3/32"], "extraDnsAddresses": ["34.118.224.10/32"]}}
           v["web"]["host"] = "workbench.example.com"
           v["config"]["preview"] = {"origin": "https://preview.workbench.example.com"}
           v["config"]["integrations"]["setupBrowser"] = {"image": "setup-browser:ci", "signInHosts": ["sso.acme.example"]}
@@ -289,7 +289,7 @@ jobs:
                                                                     "ports": [{"protocol": "TCP", "port": 3128}]}]
           out = pols["setup-egress-out"]["egress"]
           dns = [r for r in out if {"protocol": "UDP", "port": 53} in r["ports"]][0]
-          assert [t["ipBlock"]["cidr"] for t in dns["to"] if "ipBlock" in t] == ["169.254.20.10/32", "169.254.169.254/32"], dns
+          assert [t["ipBlock"]["cidr"] for t in dns["to"] if "ipBlock" in t] == ["169.254.20.10/32", "169.254.169.254/32", "34.118.224.10/32"], dns
           assert all(p["port"] == 53 for p in dns["ports"]), dns
           https = [r for r in out if r["ports"] == [{"protocol": "TCP", "port": 443}]][0]
           block = https["to"][0]["ipBlock"]

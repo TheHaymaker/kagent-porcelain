@@ -240,7 +240,10 @@ spec:
 # The egress proxy looks names up (kube-dns, or NodeLocal DNSCache and
 # Cloud DNS at their link-local addresses, on port 53 only) and opens HTTPS
 # to public addresses only: never the cluster, its API server, the VPC,
-# other private or reserved ranges or the metadata server.
+# other private or reserved ranges or the metadata server. With NodeLocal
+# DNSCache, node-local-dns answers on kube-dns's Service IP itself, with no
+# DNAT to the kube-dns pods, so that Service IP is allowed too
+# (extraDnsAddresses, which up.sh fills in from the cluster).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -259,7 +262,7 @@ spec:
           podSelector:
             matchLabels:
               k8s-app: kube-dns
-        {{- range $v.dnsAddresses }}
+        {{- range concat $v.dnsAddresses ($v.extraDnsAddresses | default list) }}
         - ipBlock: {cidr: {{ . }}}
         {{- end }}
       ports:
