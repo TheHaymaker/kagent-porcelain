@@ -197,3 +197,43 @@ func TestBrowserMasksSecrets(t *testing.T) {
 		t.Errorf("check with the mask stripped = %v, %v; want false", ok, err)
 	}
 }
+
+func TestNavigateDoesntEndOnAPageStillLoading(t *testing.T) {
+	chrome := chromePath(t)
+	hang := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/slow.png" {
+			select { // like a bot check's page, it never finishes loading
+			case <-hang:
+			case <-r.Context().Done():
+			}
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<!doctype html><title>Checking</title><body><p id="c">Checking your browser</p><img src="/slow.png"></body>`)
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(hang) })
+	start, _ := url.Parse(srv.URL + "/")
+	hs, _ := ParseHosts([]string{"gitlab.com"})
+	b, err := Start(Config{StartURL: start, Hosts: hs, ChromePath: chrome, NoSandbox: true, Width: 800, Height: 600,
+		Display: os.Getenv("BROWSER_TEST_DISPLAY"), ActionTimeout: 2 * time.Second, testOrigin: srv.URL}, nil)
+	if err != nil {
+		t.Fatalf("a page still loading ended the start: %v", err)
+	}
+	t.Cleanup(b.Close)
+	t0 := time.Now()
+	if err := b.Navigate(srv.URL + "/again"); err != nil {
+		t.Fatalf("a page still loading ended the navigation: %v", err)
+	}
+	if d := time.Since(t0); d > 10*time.Second {
+		t.Errorf("Navigate waited %s", d)
+	}
+	ok, err := Eval[bool](context.Background(), b, `!!document.getElementById('c')`)
+	if err != nil || !ok {
+		t.Errorf("the page isn't there to act on: %v %v", ok, err)
+	}
+	if err := b.Navigate("https://example.org/"); err == nil {
+		t.Error("navigating off the hosts should fail")
+	}
+}
