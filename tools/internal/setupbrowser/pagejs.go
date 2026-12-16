@@ -252,7 +252,7 @@ func (r *Runner) tickKind(ctx context.Context, kind, want string) error {
 }
 
 // tokenFindScript returns the one new token on the page, or "" when there
-// is none or more than one.
+// is none or more than one. It reads fields and shown text, never scripts.
 func tokenFindScript(patterns []string) string {
 	b, _ := json.Marshal(patterns)
 	return fmt.Sprintf(`(function(ps){
@@ -261,8 +261,11 @@ func tokenFindScript(patterns []string) string {
   const look = s => { if (!s) return; for (const p of pats) { const m = p.exec(s); if (m) seen.add(m[0]); } };
   for (const el of document.querySelectorAll('input, textarea')) look(el.value);
   for (const el of document.querySelectorAll('[data-clipboard-text]')) look(el.getAttribute('data-clipboard-text'));
+  // Text in scripts, styles and templates is never shown, and pages carry
+  // their own code there: only text a person could read counts.
+  const unseen = {SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1};
   const w = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT);
-  for (let t = w.nextNode(); t; t = w.nextNode()) look(t.nodeValue);
+  for (let t = w.nextNode(); t; t = w.nextNode()) if (!(t.parentElement && unseen[t.parentElement.tagName])) look(t.nodeValue);
   return seen.size === 1 ? Array.from(seen)[0] : '';
 })(%s)`, b)
 }
