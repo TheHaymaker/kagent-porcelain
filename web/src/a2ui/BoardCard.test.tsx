@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { create } from "@bufbuild/protobuf";
 import { setApiTransport } from "@/api/transport";
-import { onFillComposer } from "@/conversation/composer";
+import { ComposerContext } from "@/conversation/composer";
 import { BoardColumnSchema, BoardSchema, GoalSchema, GoalStatus, TaskStatus, WorkService, WorkTaskSchema, type WorkTask } from "@/gen/workbench/v1/work_pb";
 import { checkCounts, goalLanes } from "@/work/logic";
 import { renderWithRouter, useServices } from "@/test/render";
@@ -28,13 +28,14 @@ function boardOf(tasks: WorkTask[]) {
   });
 }
 
-function card() {
+function card(ask?: (text: string) => void) {
   const store = new SurfaceStore();
   store.apply([
     { createSurface: { surfaceId: "s", catalogId: "https://workbench.dev/catalogs/workbench/v1/catalog.json" } },
     { updateComponents: { surfaceId: "s", components: [{ id: "root", component: "BoardCard", goalId: "g_1", title: "agent title" }] } },
   ]);
-  return renderWithRouter(<A2uiSurface store={store} surfaceId="s" />);
+  const surface = <A2uiSurface store={store} surfaceId="s" />;
+  return renderWithRouter(ask ? <ComposerContext.Provider value={ask}>{surface}</ComposerContext.Provider> : surface);
 }
 
 describe("BoardCard", () => {
@@ -64,16 +65,23 @@ describe("BoardCard", () => {
   it("adds a Failed or cancelled lane with the error when a step fails", async () => {
     const failed = task({ id: "f", title: "Deploy the preview", position: 5, status: TaskStatus.FAILED, lastError: "The build failed twice." });
     useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: boardOf([...plan(), failed]) }; } }));
-    card();
+    const asked: string[] = [];
+    card((text) => asked.push(text));
     expect(await screen.findByRole("listitem", { name: "Failed or cancelled: 1" })).toBeInTheDocument();
     expect(screen.getByText("This part stopped before it finished.")).toBeInTheDocument();
     // The raw error is for engineers (the default mode here).
     expect(screen.getByText("The build failed twice.")).toBeInTheDocument();
-    const asked: string[] = [];
-    const off = onFillComposer((text) => asked.push(text));
     fireEvent.click(screen.getByRole("button", { name: "Ask the builder what happened" }));
-    off();
     expect(asked).toEqual(['What happened with "Deploy the preview"? It stopped before it finished.']);
+  });
+
+  it("links to the step's conversation instead of offering Ask where nothing can be asked", async () => {
+    const failed = task({ id: "f", title: "Deploy the preview", position: 5, status: TaskStatus.FAILED, lastError: "The build failed twice.", sessionId: "sess_1" });
+    useServices((r) => r.service(WorkService, { async *watchBoard() { yield { board: boardOf([...plan(), failed]) }; } }));
+    card();
+    expect(await screen.findByRole("listitem", { name: "Failed or cancelled: 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ask the builder what happened" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open its conversation" })).toHaveAttribute("href", expect.stringContaining("sess_1"));
   });
 
   it("says so when nothing is planned yet", async () => {

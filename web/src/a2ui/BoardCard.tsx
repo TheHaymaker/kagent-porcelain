@@ -14,7 +14,7 @@ import { Badge } from "@/ui/Badge";
 import { StaleNotice } from "@/work/StaleNotice";
 import { Button } from "@/ui/Button";
 import { Meter } from "@/ui/Meter";
-import { askWhatHappened, fillComposer } from "@/conversation/composer";
+import { askWhatHappened, useAsk } from "@/conversation/composer";
 import { useWorkspace } from "@/layout/Workspace";
 import { TaskError } from "@/work/TaskError";
 import "./board.css";
@@ -31,6 +31,9 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
   const link = `/board?goal=${encodeURIComponent(goalId)}`;
   // The step's own error is for engineers; a maker gets the way to ask about it.
   const engineer = useWorkspace().mode === "engineer";
+  // Only a conversation that takes a message can be asked; elsewhere the
+  // step's own conversation is where to look.
+  const ask = useAsk();
 
   return (
     <section className="a2-board" aria-label={`Board: ${name}`}>
@@ -76,9 +79,17 @@ export function BoardCardView({ goalId, title }: { goalId: string; title: string
                       {lane.key === "attention" && (
                         <>
                           <TaskError error={t.lastError} showRaw={engineer} fallback="This part stopped before it finished." />
-                          <Button variant="link" size="sm" onClick={() => fillComposer(askWhatHappened(t.title))}>
-                            Ask the builder what happened
-                          </Button>
+                          {ask ? (
+                            <Button variant="link" size="sm" onClick={() => ask(askWhatHappened(t.title))}>
+                              Ask the builder what happened
+                            </Button>
+                          ) : (
+                            t.sessionId && (
+                              <RouterLink to={`/c/${encodeURIComponent(t.sessionId)}`} className="a2-link small">
+                                Open its conversation
+                              </RouterLink>
+                            )
+                          )}
                         </>
                       )}
                     </li>

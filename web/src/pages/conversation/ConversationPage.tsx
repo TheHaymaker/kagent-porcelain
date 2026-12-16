@@ -11,7 +11,7 @@ import type { ChatMessage, ChatPart } from "@/api/chat/types";
 import { friendlyError } from "@/api/errors";
 import { activeTurn, completedTurnEnds, type Entry, type ToolActivity } from "@/conversation/state";
 import { useConversation } from "@/conversation/useConversation";
-import { onFillComposer } from "@/conversation/composer";
+import { ComposerContext } from "@/conversation/composer";
 import { Markdown } from "@/a2ui/markdown";
 import { ApprovalState } from "@/gen/workbench/v1/approvals_pb";
 import { humanToolName, plainStep, plainStepText, stepLabel, toolCategory } from "@/lib/tools";
@@ -90,15 +90,6 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const { me } = useAuth();
   const [forking, setForking] = useState<string>();
   const [draft, setDraft] = useState("");
-  // A card's "Ask the builder what happened" puts its question here, for the person to send.
-  useEffect(
-    () =>
-      onFillComposer((text) => {
-        setDraft(text);
-        document.getElementById("composer-input")?.focus();
-      }),
-    [],
-  );
   // The person pressed Stop on the reply now ending.
   const [stopped, setStopped] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -197,6 +188,14 @@ function Conversation({ sessionId }: { sessionId: string }) {
           ? `The ${who.concierge ? "Concierge" : "builder"} needs something this page can't show. Stop it and ask again.`
           : undefined;
 
+  // A card's "Ask the builder what happened" puts its question in the box,
+  // for the person to send. Offered only while the box takes a message.
+  const ask = useCallback((text: string) => {
+    setDraft(text);
+    document.getElementById("composer-input")?.focus();
+  }, []);
+  const askWhileOpen = blockedReason ? undefined : ask;
+
   // How its latest reply ended: said once to screen readers when the agent
   // stops (P2.14), never per token.
   const lastTurn = state.turns[state.turnOrder.at(-1) ?? ""];
@@ -261,236 +260,238 @@ function Conversation({ sessionId }: { sessionId: string }) {
   const runningCount = tools.filter((t) => t.status === "running").length;
 
   return (
-    <div
-      className={`convo ${showPanel ? "with-panel" : ""} ${showPreview ? "with-preview" : ""}`}
-      style={showPreview ? ({ "--preview-w": `${previewWidth}px` } as CSSProperties) : undefined}
-    >
-      <div className="convo-main">
-        <header className={`convo-header ${chatGoal ? "has-goal" : ""}`}>
-          {chatGoal ? (
-            <GoalCrumbs goal={chatGoal} />
-          ) : (
-            <nav aria-label="Breadcrumb" className="crumbs">
-              <Link to="/">Home</Link>
-              <ChevronRight size={14} aria-hidden />
-            </nav>
-          )}
-          <h1 className="convo-title">{title}</h1>
-          {chatGoal && <GoalHeaderStatus goal={chatGoal} />}
-          <div className="convo-actions">
-            <Button size="sm" variant="ghost" icon={<Share2 size={16} />} onClick={() => setShareOpen(true)}>
-              Share
-            </Button>
-            {previewApp && (hasPreview || previewOpen) && (
-              <Button
-                size="sm"
-                variant={showPreview ? "secondary" : "ghost"}
-                icon={<MonitorPlay size={16} />}
-                aria-expanded={isNarrow ? previewDrawer : previewOpen}
-                aria-controls="preview-panel"
-                onClick={() => (isNarrow ? setPreviewDrawer(true) : setPreviewOpen((o) => !o))}
-              >
-                Preview
+    <ComposerContext.Provider value={askWhileOpen}>
+      <div
+        className={`convo ${showPanel ? "with-panel" : ""} ${showPreview ? "with-preview" : ""}`}
+        style={showPreview ? ({ "--preview-w": `${previewWidth}px` } as CSSProperties) : undefined}
+      >
+        <div className="convo-main">
+          <header className={`convo-header ${chatGoal ? "has-goal" : ""}`}>
+            {chatGoal ? (
+              <GoalCrumbs goal={chatGoal} />
+            ) : (
+              <nav aria-label="Breadcrumb" className="crumbs">
+                <Link to="/">Home</Link>
+                <ChevronRight size={14} aria-hidden />
+              </nav>
+            )}
+            <h1 className="convo-title">{title}</h1>
+            {chatGoal && <GoalHeaderStatus goal={chatGoal} />}
+            <div className="convo-actions">
+              <Button size="sm" variant="ghost" icon={<Share2 size={16} />} onClick={() => setShareOpen(true)}>
+                Share
               </Button>
-            )}
-            <Button
-              size="sm"
-              variant={showPanel ? "secondary" : "ghost"}
-              icon={<ListChecks size={16} />}
-              aria-expanded={isNarrow ? drawerOpen : showPanel}
-              aria-controls="activity-panel"
-              onClick={() => {
-                if (isNarrow) return setDrawerOpen(true);
-                if (showPreview) {
-                  setPreviewOpen(false);
-                  setActivityOpen(true);
-                } else setActivityOpen(!activityOpen);
-              }}
-            >
-              Steps{runningCount > 0 ? ` (${runningCount})` : ""}
-            </Button>
-          </div>
-        </header>
-
-        <div
-          className="timeline-scroll"
-          ref={scrollRef}
-          onScroll={(e) => {
-            // Only the reader scrolling *up* unpins; content growing under a
-            // programmatic scroll must not.
-            const el = e.currentTarget;
-            const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-            const movedUp = el.scrollTop < lastTop.current - 2;
-            atBottom.current = near || (atBottom.current && !movedUp);
-            lastTop.current = el.scrollTop;
-          }}
-        >
-          {/* Not a live region: a reply arrives token by token. The status below speaks once, when it ends. */}
-          <div className="timeline" aria-busy={busy}>
-            {convo.loading && <Loading label="Opening conversation" />}
-            {convo.loadError && <ErrorBanner message={convo.loadError} />}
-            {chatGoal && <GoalBoard goal={chatGoal} />}
-            {handoffs?.previous && (
-              <div className="timeline-item">
-                <HandedOverCard handoff={handoffs.previous} workItemId={handoffs.workItemId} />
-              </div>
-            )}
-            {groups.map((group, index) => {
-              const end = turnEnds.get(group.lastIndex);
-              return (
-                <div key={group.key} className="timeline-item">
-                  {renderGroup(group, {
-                    state,
-                    store,
-                    cardApprovals,
-                    approvals: convo.approvals,
-                    busy: busy || !!convo.streaming,
-                    who,
-                    onAnswer: (request, answers) => {
-                      setStopped(false);
-                      atBottom.current = true;
-                      return convo.answer(request, answers);
-                    },
-                    onApprovalSettled: (approval) => {
-                      // The reader just acted: follow the agent as it carries on.
-                      atBottom.current = true;
-                      convo.onApprovalSettled(approval);
-                    },
-                    openActivity: () => (isNarrow ? setDrawerOpen(true) : setActivityOpen(true)),
-                    plain: maker,
-                    boardCard,
-                    boardSurface,
-                  })}
-                  {index === handoffGroup && handedTo}
-                  {end && !busy && (
-                    <div className="turn-end">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        icon={<RotateCcw size={14} />}
-                        busy={forking === end}
-                        title="Opens a new conversation that continues from this point. This one stays as it is."
-                        onClick={() => void tryAgain(end)}
-                      >
-                        Start over from here
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {handedTo && handoffGroup < 0 && !convo.loading && <div className="timeline-item">{handedTo}</div>}
-            {boardCard && !boardSurface && <div className="timeline-item surface-wrap">{boardCard}</div>}
-            {busy && !awaiting && (
-              <ReplyWorking
-                who={who}
-                detail={workingOn ? (maker ? plainStep(workingOn.name, workingOn.args).doing : humanToolName(workingOn.name).toLowerCase()) : undefined}
-                onStop={() => {
-                  setStopped(true);
-                  void convo.stop();
-                }}
-              />
-            )}
-            {failed && <ReplyFailed who={who} detail={convo.replyFailed ? convo.error : undefined} onRetry={retryText ? retry : undefined} />}
-            {canceled && <ReplyStopped who={who} byYou={stopped} onRetry={retryText ? retry : undefined} />}
-            {/* The one place that says so, with the way out beside it; the composer stays quiet. */}
-            {awaiting?.kind === "unknown" && (
-              <div className="banner banner-info" role="status">
-                <Clock size={18} aria-hidden />
-                <span>
-                  {blockedReason}
-                  {!maker && state.awaitingText && <span className="muted small"> It said: {state.awaitingText}</span>}
-                </span>
+              {previewApp && (hasPreview || previewOpen) && (
                 <Button
                   size="sm"
-                  variant="secondary"
-                  onClick={() => {
+                  variant={showPreview ? "secondary" : "ghost"}
+                  icon={<MonitorPlay size={16} />}
+                  aria-expanded={isNarrow ? previewDrawer : previewOpen}
+                  aria-controls="preview-panel"
+                  onClick={() => (isNarrow ? setPreviewDrawer(true) : setPreviewOpen((o) => !o))}
+                >
+                  Preview
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant={showPanel ? "secondary" : "ghost"}
+                icon={<ListChecks size={16} />}
+                aria-expanded={isNarrow ? drawerOpen : showPanel}
+                aria-controls="activity-panel"
+                onClick={() => {
+                  if (isNarrow) return setDrawerOpen(true);
+                  if (showPreview) {
+                    setPreviewOpen(false);
+                    setActivityOpen(true);
+                  } else setActivityOpen(!activityOpen);
+                }}
+              >
+                Steps{runningCount > 0 ? ` (${runningCount})` : ""}
+              </Button>
+            </div>
+          </header>
+
+          <div
+            className="timeline-scroll"
+            ref={scrollRef}
+            onScroll={(e) => {
+              // Only the reader scrolling *up* unpins; content growing under a
+              // programmatic scroll must not.
+              const el = e.currentTarget;
+              const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+              const movedUp = el.scrollTop < lastTop.current - 2;
+              atBottom.current = near || (atBottom.current && !movedUp);
+              lastTop.current = el.scrollTop;
+            }}
+          >
+            {/* Not a live region: a reply arrives token by token. The status below speaks once, when it ends. */}
+            <div className="timeline" aria-busy={busy}>
+              {convo.loading && <Loading label="Opening conversation" />}
+              {convo.loadError && <ErrorBanner message={convo.loadError} />}
+              {chatGoal && <GoalBoard goal={chatGoal} />}
+              {handoffs?.previous && (
+                <div className="timeline-item">
+                  <HandedOverCard handoff={handoffs.previous} workItemId={handoffs.workItemId} />
+                </div>
+              )}
+              {groups.map((group, index) => {
+                const end = turnEnds.get(group.lastIndex);
+                return (
+                  <div key={group.key} className="timeline-item">
+                    {renderGroup(group, {
+                      state,
+                      store,
+                      cardApprovals,
+                      approvals: convo.approvals,
+                      busy: busy || !!convo.streaming,
+                      who,
+                      onAnswer: (request, answers) => {
+                        setStopped(false);
+                        atBottom.current = true;
+                        return convo.answer(request, answers);
+                      },
+                      onApprovalSettled: (approval) => {
+                        // The reader just acted: follow the agent as it carries on.
+                        atBottom.current = true;
+                        convo.onApprovalSettled(approval);
+                      },
+                      openActivity: () => (isNarrow ? setDrawerOpen(true) : setActivityOpen(true)),
+                      plain: maker,
+                      boardCard,
+                      boardSurface,
+                    })}
+                    {index === handoffGroup && handedTo}
+                    {end && !busy && (
+                      <div className="turn-end">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={<RotateCcw size={14} />}
+                          busy={forking === end}
+                          title="Opens a new conversation that continues from this point. This one stays as it is."
+                          onClick={() => void tryAgain(end)}
+                        >
+                          Start over from here
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {handedTo && handoffGroup < 0 && !convo.loading && <div className="timeline-item">{handedTo}</div>}
+              {boardCard && !boardSurface && <div className="timeline-item surface-wrap">{boardCard}</div>}
+              {busy && !awaiting && (
+                <ReplyWorking
+                  who={who}
+                  detail={workingOn ? (maker ? plainStep(workingOn.name, workingOn.args).doing : humanToolName(workingOn.name).toLowerCase()) : undefined}
+                  onStop={() => {
                     setStopped(true);
                     void convo.stop();
                   }}
-                >
-                  Stop
-                </Button>
+                />
+              )}
+              {failed && <ReplyFailed who={who} detail={convo.replyFailed ? convo.error : undefined} onRetry={retryText ? retry : undefined} />}
+              {canceled && <ReplyStopped who={who} byYou={stopped} onRetry={retryText ? retry : undefined} />}
+              {/* The one place that says so, with the way out beside it; the composer stays quiet. */}
+              {awaiting?.kind === "unknown" && (
+                <div className="banner banner-info" role="status">
+                  <Clock size={18} aria-hidden />
+                  <span>
+                    {blockedReason}
+                    {!maker && state.awaitingText && <span className="muted small"> It said: {state.awaitingText}</span>}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setStopped(true);
+                      void convo.stop();
+                    }}
+                  >
+                    Stop
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="sr-only" role="status" aria-live="polite" data-testid="reply-announcement">
+              {announcement}
+            </div>
+          </div>
+
+          <div className="composer-wrap">
+            {convo.error && !convo.replyFailed && (
+              <div className="composer-error">
+                <ErrorBanner message={convo.error} onRetry={() => void convo.retryError()} />
               </div>
             )}
-          </div>
-          <div className="sr-only" role="status" aria-live="polite" data-testid="reply-announcement">
-            {announcement}
+            {blockedReason && awaiting?.kind !== "unknown" && (
+              <p className="composer-note" role="status">
+                <Clock size={14} aria-hidden /> {blockedReason}
+              </p>
+            )}
+            <form
+              className="composer"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submit();
+              }}
+            >
+              <label htmlFor="composer-input" className="sr-only">
+                {who.concierge ? "Message the Concierge" : "Message the builder"}
+              </label>
+              <textarea
+                id="composer-input"
+                rows={1}
+                className="composer-input"
+                placeholder={
+                  blockedReason
+                    ? `Type now, send when the ${who.concierge ? "Concierge" : "builder"} is ready`
+                    : (composerHint ?? (who.concierge ? "Ask to adjust the goal or answer in your own words…" : "Ask for a change, or tell the builder more…"))
+                }
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={onKey}
+              />
+              <button type="submit" className="composer-btn" aria-label="Send" disabled={busy || !draft.trim() || !!blockedReason}>
+                <ArrowUp size={18} />
+              </button>
+            </form>
           </div>
         </div>
 
-        <div className="composer-wrap">
-          {convo.error && !convo.replyFailed && (
-            <div className="composer-error">
-              <ErrorBanner message={convo.error} onRetry={() => void convo.retryError()} />
+        {showPanel && (
+          <aside id="activity-panel" className="activity-panel" aria-label="Steps">
+            <div className="panel-head">
+              <h2>Steps</h2>
             </div>
-          )}
-          {blockedReason && awaiting?.kind !== "unknown" && (
-            <p className="composer-note" role="status">
-              <Clock size={14} aria-hidden /> {blockedReason}
-            </p>
-          )}
-          <form
-            className="composer"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            <label htmlFor="composer-input" className="sr-only">
-              {who.concierge ? "Message the Concierge" : "Message the builder"}
-            </label>
-            <textarea
-              id="composer-input"
-              rows={1}
-              className="composer-input"
-              placeholder={
-                blockedReason
-                  ? `Type now, send when the ${who.concierge ? "Concierge" : "builder"} is ready`
-                  : (composerHint ?? (who.concierge ? "Ask to adjust the goal or answer in your own words…" : "Ask for a change, or tell the builder more…"))
-              }
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={onKey}
-            />
-            <button type="submit" className="composer-btn" aria-label="Send" disabled={busy || !draft.trim() || !!blockedReason}>
-              <ArrowUp size={18} />
-            </button>
-          </form>
-        </div>
+            <ActivityPanel tools={tools} plain={maker} />
+          </aside>
+        )}
+        {showPreview && previewApp && (
+          <aside id="preview-panel" className="preview-panel" aria-label="Preview">
+            <ResizeHandle width={previewWidth} onResize={setPreviewWidth} />
+            <PreviewPanel app={previewApp} onClose={() => setPreviewOpen(false)} />
+          </aside>
+        )}
+        {isNarrow && (
+          <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Steps" variant="drawer">
+            <ActivityPanel tools={tools} plain={maker} />
+          </Dialog>
+        )}
+        {isNarrow && previewApp && (
+          <Dialog open={previewDrawer} onClose={() => setPreviewDrawer(false)} title={`Preview · ${previewApp.name}`} variant="drawer">
+            <PreviewPanel app={previewApp} />
+          </Dialog>
+        )}
+        <ShareDialog
+          sessionId={sessionId}
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          canShareWithCrew={!!convo.session && convo.session.creator === me?.person?.id}
+        />
       </div>
-
-      {showPanel && (
-        <aside id="activity-panel" className="activity-panel" aria-label="Steps">
-          <div className="panel-head">
-            <h2>Steps</h2>
-          </div>
-          <ActivityPanel tools={tools} plain={maker} />
-        </aside>
-      )}
-      {showPreview && previewApp && (
-        <aside id="preview-panel" className="preview-panel" aria-label="Preview">
-          <ResizeHandle width={previewWidth} onResize={setPreviewWidth} />
-          <PreviewPanel app={previewApp} onClose={() => setPreviewOpen(false)} />
-        </aside>
-      )}
-      {isNarrow && (
-        <Dialog open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Steps" variant="drawer">
-          <ActivityPanel tools={tools} plain={maker} />
-        </Dialog>
-      )}
-      {isNarrow && previewApp && (
-        <Dialog open={previewDrawer} onClose={() => setPreviewDrawer(false)} title={`Preview · ${previewApp.name}`} variant="drawer">
-          <PreviewPanel app={previewApp} />
-        </Dialog>
-      )}
-      <ShareDialog
-        sessionId={sessionId}
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        canShareWithCrew={!!convo.session && convo.session.creator === me?.person?.id}
-      />
-    </div>
+    </ComposerContext.Provider>
   );
 }
 
