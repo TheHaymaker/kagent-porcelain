@@ -8,10 +8,10 @@
      busy indicator is the .busy class in workbench-app.css. #}
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
   <title>{% block title %}workbench-app{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='workbench-app.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', path='app.css') }}">
-  <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
-  <script src="{{ url_for('static', path='app.js') }}" defer></script>
+  <link rel="stylesheet" href="{{ url_for('static', path='workbench-app.css').path }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css').path }}">
+  <script src="{{ url_for('static', path='htmx.min.js').path }}" defer></script>
+  <script src="{{ url_for('static', path='app.js').path }}" defer></script>
 </head>
 <body>
   {# One screen needs no navigation. With more than one, add

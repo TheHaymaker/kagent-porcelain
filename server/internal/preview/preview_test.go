@@ -1,9 +1,11 @@
 package preview
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -411,5 +413,57 @@ func TestSignedJWT(t *testing.T) {
 	if _, err := s.Token(context.Background(), "https://wb-preview-tracker-abc123-uc.a.run.app"); err == nil ||
 		!strings.Contains(err.Error(), "serviceAccountTokenCreator") || !strings.Contains(err.Error(), "signJwt denied") {
 		t.Fatalf("a missing grant must say which: %v", err)
+	}
+}
+
+// A framework that writes absolute links from the request's Host (FastAPI's
+// url_for) links its stylesheets to the test version's own address; the
+// proxy points them back to the preview origin, or the page shows with no
+// styles.
+func TestProxyKeepsAPagesLinksOnThePreviewOrigin(t *testing.T) {
+	page := func(host string) string {
+		return `<link rel="stylesheet" href="https://` + host + `/static/app.css"><script src="//` + host +
+			`/static/app.js"></script><script>var u="https:\/\/` + host + `/api"</script>`
+	}
+	w := newWorld(t, "https://preview.example.com", func(rw http.ResponseWriter, r *http.Request) {
+		rw.Header().Set("ETag", `"v1"`)
+		switch r.URL.Path {
+		case "/static/app.css":
+			rw.Header().Set("Content-Type", "text/css")
+			_, _ = io.WriteString(rw, "body{color:red} /* https://"+r.Host+" */")
+		case "/gz":
+			if r.Header.Get("Accept-Encoding") != "gzip" {
+				http.Error(rw, "the proxy asks for gzip only: "+r.Header.Get("Accept-Encoding"), http.StatusBadRequest)
+				return
+			}
+			rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+			rw.Header().Set("Content-Encoding", "gzip")
+			zw := gzip.NewWriter(rw)
+			_, _ = io.WriteString(zw, page(r.Host))
+			_ = zw.Close()
+		default:
+			rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = io.WriteString(rw, page(r.Host))
+		}
+	})
+	cookie := w.open(t, "app_1", "tracker", "preview.example.com")
+	want := page("preview.example.com")
+
+	resp := w.do("GET", "https://preview.example.com/", http.Header{"Cookie": {cookie}})
+	body, _ := io.ReadAll(resp.Body)
+	if string(body) != want || resp.Header.Get("Content-Length") != fmt.Sprint(len(want)) || resp.Header.Get("ETag") != "" {
+		t.Fatalf("page: %q %v", body, resp.Header)
+	}
+	resp = w.do("GET", "https://preview.example.com/gz", http.Header{"Cookie": {cookie}, "Accept-Encoding": {"br, gzip, zstd"}})
+	body, _ = io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 || string(body) != want || resp.Header.Get("Content-Encoding") != "" {
+		t.Fatalf("gzip page: %d %q %v", resp.StatusCode, body, resp.Header)
+	}
+	// Anything but a page passes through as the app sent it.
+	resp = w.do("GET", "https://preview.example.com/static/app.css", http.Header{"Cookie": {cookie}})
+	body, _ = io.ReadAll(resp.Body)
+	up, _ := url.Parse(w.upstream.URL)
+	if string(body) != "body{color:red} /* https://"+up.Host+" */" || resp.Header.Get("ETag") != `"v1"` || resp.Header.Get("Content-Type") != "text/css" {
+		t.Fatalf("stylesheet: %q %v", body, resp.Header)
 	}
 }

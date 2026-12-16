@@ -1,11 +1,14 @@
 package preview
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"fmt"
 	"html"
 	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
@@ -75,6 +78,8 @@ type targetKey struct{}
 type target struct {
 	upstream *url.URL
 	token    string
+	// host is the preview origin's host, as the browser asked for it.
+	host string
 }
 
 func (p *Proxy) init() {
@@ -134,7 +139,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.page(w, http.StatusBadGateway, "This preview can't be shown here", err.Error())
 		return
 	}
-	t := target{upstream: up}
+	t := target{upstream: up, host: r.Host}
 	if p.IDToken != nil {
 		aud := p.Audience
 		if aud == "" {
@@ -271,6 +276,11 @@ func (p *Proxy) rewrite(pr *httputil.ProxyRequest) {
 		}
 	}
 	h.Del("Proxy-Authorization")
+	// The proxy may rewrite a page's body (ownURLs), which it can only do
+	// for a body it can read: plain or gzip.
+	if h.Get("Accept-Encoding") != "" {
+		h.Set("Accept-Encoding", "gzip")
+	}
 	if t.token != "" {
 		// IAP reads either header; an app that sends its own Authorization keeps it.
 		if h.Get("Authorization") == "" {
@@ -315,6 +325,9 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 		}
 	}
 	p.frameHeaders(h)
+	if err := ownURLs(resp, t); err != nil {
+		return err
+	}
 	// The app's cookies: bound to this host, and usable inside the frame.
 	if cookies := h.Values("Set-Cookie"); len(cookies) > 0 {
 		h.Del("Set-Cookie")
@@ -324,6 +337,68 @@ func (p *Proxy) modifyResponse(resp *http.Response) error {
 			}
 		}
 	}
+	return nil
+}
+
+// maxRewrite is the largest page whose links the proxy rewrites; a bigger
+// one passes through as the app sent it.
+const maxRewrite = 8 << 20
+
+// ownURLs points a page's links to the app's own address at the preview
+// origin instead. The app sees its own address as the Host (Cloud Run
+// routes by it), so a framework that writes absolute links from the
+// request (FastAPI's url_for, Django's build_absolute_uri) links its
+// stylesheets and scripts to the test version's own address. The browser
+// would then fetch them from there, outside the preview: the page's
+// Content-Security-Policy ('self') blocks them, and the test version's
+// sign-in would refuse them anyway. The page shows with no styles.
+func ownURLs(resp *http.Response, t target) error {
+	mt, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if mt != "text/html" || t.host == "" || resp.Body == nil || resp.Body == http.NoBody ||
+		resp.Request.Method == http.MethodHead || resp.StatusCode == http.StatusNotModified {
+		return nil
+	}
+	src := io.Reader(resp.Body)
+	switch strings.ToLower(strings.TrimSpace(resp.Header.Get("Content-Encoding"))) {
+	case "", "identity":
+	case "gzip":
+		zr, err := gzip.NewReader(resp.Body)
+		if err != nil {
+			return fmt.Errorf("the test version's page: %w", err)
+		}
+		src = zr
+	default:
+		return nil
+	}
+	b, err := io.ReadAll(io.LimitReader(src, maxRewrite+1))
+	if err != nil {
+		return fmt.Errorf("the test version's page: %w", err)
+	}
+	h := resp.Header
+	h.Del("Content-Encoding")
+	h.Del("Content-Length")
+	if len(b) > maxRewrite {
+		resp.Body = struct {
+			io.Reader
+			io.Closer
+		}{io.MultiReader(bytes.NewReader(b), src), resp.Body}
+		resp.ContentLength = -1
+		return nil
+	}
+	_ = resp.Body.Close()
+	up, own := t.upstream.Host, t.host
+	if bytes.Contains(b, []byte(up)) {
+		b = []byte(strings.NewReplacer(
+			"https://"+up, "https://"+own, "http://"+up, "https://"+own,
+			`https:\/\/`+up, `https:\/\/`+own, `http:\/\/`+up, `https:\/\/`+own,
+			"//"+up, "//"+own,
+		).Replace(string(b)))
+		// The page differs from the app's, so its validator no longer fits.
+		h.Del("ETag")
+	}
+	resp.Body = io.NopCloser(bytes.NewReader(b))
+	resp.ContentLength = int64(len(b))
+	h.Set("Content-Length", fmt.Sprint(len(b)))
 	return nil
 }
 
