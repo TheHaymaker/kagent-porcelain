@@ -21,7 +21,11 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -41,7 +45,20 @@ type Config struct {
 	CloudBuildURL  string // default https://cloudbuild.googleapis.com
 	StorageURL     string // default https://storage.googleapis.com
 	LoggingURL     string // default https://logging.googleapis.com
+
+	// Limits on the builds this server starts (both kinds count). Zero means
+	// the default.
+	MaxActive        int // unfinished builds in all; default 8
+	MaxActivePerApp  int // unfinished builds of one app; default 2
+	MaxPerHourPerApp int // builds of one app started in the last hour; default 20
 }
+
+// Default build limits.
+const (
+	DefaultMaxActive        = 8
+	DefaultMaxActivePerApp  = 2
+	DefaultMaxPerHourPerApp = 20
+)
 
 var (
 	projectRe = regexp.MustCompile(`^[a-z][a-z0-9-]{4,28}[a-z0-9]$`)
@@ -65,6 +82,15 @@ func (c *Config) Validate() error {
 	if c.LoggingURL == "" {
 		c.LoggingURL = "https://logging.googleapis.com"
 	}
+	if c.MaxActive <= 0 {
+		c.MaxActive = DefaultMaxActive
+	}
+	if c.MaxActivePerApp <= 0 {
+		c.MaxActivePerApp = DefaultMaxActivePerApp
+	}
+	if c.MaxPerHourPerApp <= 0 {
+		c.MaxPerHourPerApp = DefaultMaxPerHourPerApp
+	}
 	c.LoggingURL = strings.TrimRight(c.LoggingURL, "/")
 	c.CloudBuildURL = strings.TrimRight(c.CloudBuildURL, "/")
 	c.StorageURL = strings.TrimRight(c.StorageURL, "/")
@@ -86,11 +112,16 @@ type Client struct {
 	cfg  Config
 	src  Source
 	http httpx.Doer
+	now  func() time.Time
+
+	// startMu makes the limit check and the build start one step, so two
+	// calls at once cannot both take the last place.
+	startMu sync.Mutex
 }
 
 // NewClient builds a client. cfg must have been validated.
 func NewClient(cfg Config, src Source, d httpx.Doer) *Client {
-	return &Client{cfg: cfg, src: src, http: d}
+	return &Client{cfg: cfg, src: src, http: d, now: time.Now}
 }
 
 // Instructions is advertised to MCP clients.
@@ -131,6 +162,9 @@ type StartOut struct {
 	Commit  string `json:"commit"`
 	Image   string `json:"image" jsonschema:"tagged reference the build will push"`
 	LogURL  string `json:"log_url,omitempty"`
+	// AlreadyRunning is set when this commit's build was already running:
+	// build_id is that build, and no new one was started.
+	AlreadyRunning bool `json:"already_running,omitempty" jsonschema:"true when build_id is a build of this commit that was already running; no new build was started"`
 }
 
 func (c *Client) start(ctx context.Context, call mcpx.Call, in StartIn) (StartOut, error) {
@@ -146,10 +180,19 @@ func (c *Client) start(ctx context.Context, call mcpx.Call, in StartIn) (StartOu
 		return StartOut{}, validate.Errorf("project", "%q cannot be used as an image name", validate.Clip(snap.Name, 80))
 	}
 	object := "sources/" + name + "/" + snap.SHA + ".tgz"
+	image := c.cfg.ImagePrefix() + name + ":" + snap.SHA[:12]
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	running, err := c.admit(ctx, name, object, tagImage)
+	if err != nil {
+		return StartOut{}, err
+	}
+	if running != nil {
+		return StartOut{BuildID: running.ID, Project: snap.Project, Commit: snap.SHA, Image: image, LogURL: running.LogURL, AlreadyRunning: true}, nil
+	}
 	if err := c.upload(ctx, object, snap.Tarball); err != nil {
 		return StartOut{}, fmt.Errorf("uploading the source: %w", err)
 	}
-	image := c.cfg.ImagePrefix() + name + ":" + snap.SHA[:12]
 	body := map[string]any{
 		"source": map[string]any{"storageSource": map[string]any{"bucket": c.cfg.Bucket, "object": object}},
 		"steps": []map[string]any{{
@@ -253,6 +296,8 @@ type ChecksOut struct {
 	Commit  string   `json:"commit"`
 	Checks  []string `json:"checks" jsonschema:"the checks that run, in order"`
 	LogURL  string   `json:"log_url,omitempty"`
+	// AlreadyRunning: as in StartOut.
+	AlreadyRunning bool `json:"already_running,omitempty" jsonschema:"true when build_id is a check run of this commit that was already running; no new one was started"`
 }
 
 func (c *Client) checks(ctx context.Context, call mcpx.Call, in StartIn) (ChecksOut, error) {
@@ -275,19 +320,30 @@ func (c *Client) checks(ctx context.Context, call mcpx.Call, in StartIn) (Checks
 	if err != nil {
 		return ChecksOut{}, err
 	}
+	names := make([]string, 0, len(plan))
+	for _, st := range plan {
+		names = append(names, st.id)
+	}
 	object := "sources/" + name + "/" + snap.SHA + ".tgz"
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	running, err := c.admit(ctx, name, object, tagChecks)
+	if err != nil {
+		return ChecksOut{}, err
+	}
+	if running != nil {
+		return ChecksOut{BuildID: running.ID, Project: snap.Project, Commit: snap.SHA, Checks: names, LogURL: running.LogURL, AlreadyRunning: true}, nil
+	}
 	if err := c.upload(ctx, object, snap.Tarball); err != nil {
 		return ChecksOut{}, fmt.Errorf("uploading the source: %w", err)
 	}
 	steps := make([]map[string]any, 0, len(plan))
-	names := make([]string, 0, len(plan))
 	for _, st := range plan {
 		steps = append(steps, map[string]any{
 			"id": st.id, "name": st.image, "entrypoint": "sh", "args": []string{"-c", st.script},
 			// No Python downloads: the image's interpreter is the one CI uses.
 			"env": []string{"UV_PYTHON_DOWNLOADS=never", "CI=true"},
 		})
-		names = append(names, st.id)
 	}
 	body := map[string]any{
 		"source":         map[string]any{"storageSource": map[string]any{"bucket": c.cfg.Bucket, "object": object}},
@@ -302,6 +358,79 @@ func (c *Client) checks(ctx context.Context, call mcpx.Call, in StartIn) (Checks
 		return ChecksOut{}, err
 	}
 	return ChecksOut{BuildID: id, Project: snap.Project, Commit: snap.SHA, Checks: names, LogURL: logURL}, nil
+}
+
+// listedBuild is what admit reads of a build in a list.
+type listedBuild struct {
+	ID     string   `json:"id"`
+	LogURL string   `json:"logUrl"`
+	Tags   []string `json:"tags"`
+	Source struct {
+		StorageSource struct {
+			Object string `json:"object"`
+		} `json:"storageSource"`
+	} `json:"source"`
+}
+
+// unfinished is the Cloud Build filter for builds that have not ended.
+const unfinished = `(status="QUEUED" OR status="WORKING" OR status="PENDING")`
+
+// admit decides whether a build of an app's commit may start. When a build
+// of the same kind is already running on the same source (the object names
+// the commit) it returns that build, and nothing new should start. It
+// refuses when the server already runs MaxActive builds, the app
+// MaxActivePerApp, or the app has started MaxPerHourPerApp in the last hour.
+// The counts come from Cloud Build itself, by the tags every build carries,
+// so they hold across restarts. If Cloud Build cannot be asked, no build
+// starts. The caller holds startMu.
+func (c *Client) admit(ctx context.Context, app, object, kind string) (*listedBuild, error) {
+	active, more, err := c.list(ctx, `tags="workbench" AND `+unfinished, 100)
+	if err != nil {
+		return nil, fmt.Errorf("checking the builds already running: %w", err)
+	}
+	appTag := "wb-" + app
+	var ofApp []string
+	for i := range active {
+		b := &active[i]
+		if !slices.Contains(b.Tags, appTag) {
+			continue
+		}
+		if b.Source.StorageSource.Object == object && slices.Contains(b.Tags, kind) {
+			return b, nil
+		}
+		ofApp = append(ofApp, b.ID)
+	}
+	if len(ofApp) >= c.cfg.MaxActivePerApp {
+		return nil, fmt.Errorf("%s already has %d builds running (%s), the most one app may run at once; "+
+			"wait for one to finish with build_get_status, then start this one", app, len(ofApp), strings.Join(ofApp, ", "))
+	}
+	if more || len(active) >= c.cfg.MaxActive {
+		return nil, fmt.Errorf("Workbench already has %d builds running, the most it runs at once; wait a few minutes and start this one again", len(active))
+	}
+	since := c.now().Add(-time.Hour).UTC().Format(time.RFC3339)
+	recent, more, err := c.list(ctx, `tags="`+appTag+`" AND create_time>"`+since+`"`, c.cfg.MaxPerHourPerApp)
+	if err != nil {
+		return nil, fmt.Errorf("checking the builds started in the last hour: %w", err)
+	}
+	if more || len(recent) >= c.cfg.MaxPerHourPerApp {
+		return nil, fmt.Errorf("%s has started %d builds in the last hour, the most one app may start in an hour; "+
+			"start this one later, or reuse a finished build's result", app, c.cfg.MaxPerHourPerApp)
+	}
+	return nil, nil
+}
+
+// list returns up to size builds matching filter, and whether there are more.
+func (c *Client) list(ctx context.Context, filter string, size int) ([]listedBuild, bool, error) {
+	q := url.Values{"filter": {filter}, "pageSize": {strconv.Itoa(size)}}
+	var res struct {
+		Builds        []listedBuild `json:"builds"`
+		NextPageToken string        `json:"nextPageToken"`
+	}
+	u := c.cfg.CloudBuildURL + "/v1/projects/" + c.cfg.Project + "/builds?" + q.Encode()
+	if _, err := httpx.Do(ctx, c.http, httpx.Request{Method: http.MethodGet, URL: u}, &res); err != nil {
+		return nil, false, err
+	}
+	return res.Builds, res.NextPageToken != "", nil
 }
 
 // upload stores a commit's source once. Objects are named by commit, so an
