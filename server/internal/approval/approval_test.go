@@ -35,6 +35,8 @@ type fakeKagent struct {
 	// hang makes sends into these tasks wait until the attempt runs out
 	// of time.
 	hang map[string]bool
+	// slow makes sends into these tasks take this long first.
+	slow map[string]time.Duration
 
 	sessionReads []string
 }
@@ -61,6 +63,13 @@ func (f *fakeKagent) Send(ctx context.Context, as, actor, agent string, msg hitl
 	if f.hang[msg.TaskID] {
 		<-ctx.Done()
 		return ctx.Err()
+	}
+	if d := f.slow[msg.TaskID]; d > 0 {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(d):
+		}
 	}
 	if f.fail != nil {
 		return f.fail
@@ -402,15 +411,45 @@ func (c ctxAudit) Record(ctx context.Context, ev store.AuditEvent) {
 func TestTimedOutAttemptIsStillRecorded(t *testing.T) {
 	e := setup(t)
 	e.svc.Audit = ctxAudit{e.audit}
-	e.svc.timeout = 20 * time.Millisecond
+	// The attempt outlasts a record's own deadline, as in production (30s
+	// against 10s): the record's clock must start once the attempt ends.
+	e.svc.timeout = 60 * time.Millisecond
+	e.svc.recordWithin = 20 * time.Millisecond
 	ctx := context.Background()
 	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "a", Name: "deploy_preview"}))
 	e.k.hang = map[string]bool{"t1": true}
 	if _, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
 		t.Fatal(err)
 	}
-	if e.audit.Types()[len(e.audit.Events)-1] != audit.ApprovalDeliveryFailed {
-		t.Fatalf("an attempt that ran out of time must show in Activity: %v", e.audit.Types())
+	last := e.audit.Events[len(e.audit.Events)-1]
+	if last.Type != audit.ApprovalDeliveryFailed || !strings.Contains(last.Detail["error"].(string), "waking it from a pause") {
+		t.Fatalf("an attempt that ran out of time must show in Activity: %v %+v", e.audit.Types(), last.Detail)
+	}
+}
+
+// Redeliver waits longer than the attempt made as the decision was taken:
+// kagent may have to wake the session's runtime first.
+func TestRedeliverWaitsLongerForASlowSession(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	e.svc.now = func() time.Time { return now }
+	e.svc.timeout = 20 * time.Millisecond
+	e.svc.retryTimeout = 2 * time.Second
+	a := e.observe(t, "t1", pause("t1", hitl.Tool{ID: "a", Name: "deploy_preview"}))
+	slow := 200 * time.Millisecond
+	e.k.slow = map[string]time.Duration{"t1": slow}
+	if _, err := e.svc.Decide(ctx, alice, Decision{ApprovalID: a.ID, Approved: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.s.GetApproval(ctx, a.ID); got.Delivered {
+		t.Fatal("delivered within the short attempt")
+	}
+	now = now.Add(time.Hour)
+	e.svc.redeliver(ctx)
+	got, _ := e.s.GetApproval(ctx, a.ID)
+	if !got.Delivered || len(e.k.sent) != 1 {
+		t.Fatalf("a session that answers within the retry's time must get the decision: %+v %d", got, len(e.k.sent))
 	}
 }
 
