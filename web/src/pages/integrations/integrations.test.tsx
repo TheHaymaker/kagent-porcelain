@@ -136,6 +136,13 @@ describe("adding an integration", () => {
     expect(await within(dialog).findByText("GitLab project platform/api on code.acme.dev")).toBeInTheDocument();
   });
 
+  it("opens Add integration on the address a Setup card links with", async () => {
+    renderPage("/integrations?add=" + encodeURIComponent("https://gitlab.com/platform/api"), "platform");
+    const dialog = await screen.findByRole("dialog", { hidden: true });
+    expect(within(dialog).getByLabelText("Project address")).toHaveValue("https://gitlab.com/platform/api");
+    expect(await within(dialog).findByText(/GitLab project platform\/api/)).toBeInTheDocument();
+  });
+
   it("adds the webhook with a token and offers a test", async () => {
     renderPage("/integrations");
     const dialog = await openAdd();

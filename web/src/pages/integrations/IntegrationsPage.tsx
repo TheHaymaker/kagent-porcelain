@@ -37,7 +37,9 @@ export function IntegrationsPage() {
   const platform = isPlatform(me);
   const [search, setSearch] = useSearchParams();
   const crew = search.get("crew") ?? "";
-  const [addOpen, setAddOpen] = useState(false);
+  // ?add=<url> opens Add integration on that address, as a Setup card in chat links here.
+  const addUrl = search.get("add") ?? "";
+  const [addOpen, setAddOpen] = useState(addUrl !== "");
   const crews = useRpc(async (signal) => (await api.crews.listCrews({}, { signal })).crews, []);
   const managed = useManagedCrews(platform);
   const list = useRpc(
@@ -185,7 +187,21 @@ export function IntegrationsPage() {
           </aside>
         </>
       )}
-      <AddIntegrationDialog open={addOpen} onClose={() => setAddOpen(false)} platform={platform} onAdded={list.reload} />
+      <AddIntegrationDialog
+        open={addOpen && mayAdd}
+        onClose={() => {
+          setAddOpen(false);
+          if (addUrl) {
+            const next = new URLSearchParams(search);
+            next.delete("add");
+            setSearch(next, { replace: true });
+          }
+        }}
+        platform={platform}
+        onAdded={list.reload}
+        crewId={addUrl ? crew || undefined : undefined}
+        url={addUrl || undefined}
+      />
     </div>
   );
 }

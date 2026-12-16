@@ -2,7 +2,7 @@
  * Our renderer for the Workbench A2UI catalogue (v0.9.1). It draws exactly the
  * catalogue's components; anything else becomes a quiet fallback. Every string
  * is rendered as text, links must be https, and domain components
- * (ApprovalCard, AppCard, PreviewCard, TryItCard, GoalCard, BoardCard) read their truth from the server, never the agent.
+ * (ApprovalCard, AppCard, PreviewCard, TryItCard, GoalCard, BoardCard, SetupCard) read their truth from the server, never the agent.
  * Table and Chart live in DataViews.tsx, ReportCard in ReportCard.tsx.
  */
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -21,6 +21,7 @@ import { Meter } from "@/ui/Meter";
 import { BoardCardView } from "./BoardCard";
 import { ChartView, readColumns, readRows, readSeries, TableView } from "./DataViews";
 import { GoalCardView } from "./GoalCard";
+import { SetupCardView } from "./SetupCard";
 import { Markdown } from "./markdown";
 import { PreviewCardView } from "./PreviewCard";
 import { ReportCardView } from "./ReportCard";
@@ -49,6 +50,7 @@ export const CATALOG_COMPONENTS = [
   "Chart",
   "BoardCard",
   "ReportCard",
+  "SetupCard",
 ] as const;
 
 export interface ActionEvent {
@@ -222,6 +224,9 @@ function Dispatch({ component, depth, trail }: { component: A2uiComponent; depth
     case "GoalCard":
       if (typeof c.goalId !== "string" || c.goalId === "") return <Fallback reason="A goal card is missing its goal." />;
       return <GoalCardView goalId={c.goalId} title={resolveString(c.title, dm)} summary={resolveString(c.summary, dm)} />;
+    case "SetupCard":
+      if (typeof c.setupId !== "string" || c.setupId === "") return <Fallback reason="A setup card is missing its setup." />;
+      return <SetupCardView setupId={c.setupId} title={resolveString(c.title, dm)} />;
     case "BoardCard":
       if (typeof c.goalId !== "string" || c.goalId === "") return <Fallback reason="A board card is missing its goal." />;
       return <BoardCardView goalId={c.goalId} title={resolveString(c.title, dm)} />;

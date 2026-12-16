@@ -164,31 +164,48 @@ function useParse(url: string, kind: IntegrationKind, enabled: boolean) {
   return { result, error, parsing };
 }
 
-/** `crewId` starts the dialog on that crew, as from a crew's own page. */
+/**
+ * `crewId` starts the dialog on that crew, as from a crew's own page; `url`
+ * starts it on that address, as from a Setup card in chat.
+ */
 export function AddIntegrationDialog({
   open,
   onClose,
   platform,
   onAdded,
   crewId,
+  url,
 }: {
   open: boolean;
   onClose: () => void;
   platform: boolean;
   onAdded: () => void;
   crewId?: string;
+  url?: string;
 }) {
   return (
     <Dialog open={open} onClose={onClose} title="Add integration">
-      {open && <AddIntegrationFlow onClose={onClose} platform={platform} onAdded={onAdded} initialCrewId={crewId} />}
+      {open && <AddIntegrationFlow onClose={onClose} platform={platform} onAdded={onAdded} initialCrewId={crewId} initialUrl={url} />}
     </Dialog>
   );
 }
 
-function AddIntegrationFlow({ onClose, platform, onAdded, initialCrewId }: { onClose: () => void; platform: boolean; onAdded: () => void; initialCrewId?: string }) {
+function AddIntegrationFlow({
+  onClose,
+  platform,
+  onAdded,
+  initialCrewId,
+  initialUrl,
+}: {
+  onClose: () => void;
+  platform: boolean;
+  onAdded: () => void;
+  initialCrewId?: string;
+  initialUrl?: string;
+}) {
   const [step, setStep] = useState<Step>(1);
   const [source, setSource] = useState<Source>("url");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialUrl ?? "");
   const [chosenKind, setChosenKind] = useState(IntegrationKind.UNSPECIFIED);
   const parse = useParse(url, chosenKind, source === "url");
   const [name, setName] = useState("");

@@ -86,6 +86,8 @@ func TestRejects(t *testing.T) {
 		"tryit agent checks":  `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"TryItCard","appId":"a","steps":[],"checksPassed":true}]}}]`,
 		"board without id":    `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"BoardCard","title":"x"}]}}]`,
 		"board agent lanes":   `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"BoardCard","goalId":"g","lanes":[]}]}}]`,
+		"setup without id":    `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"SetupCard","title":"x"}]}}]`,
+		"setup agent token":   `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"SetupCard","setupId":"set_1","token":"glpat-x"}]}}]`,
 		"chart kind":          `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"pie","labels":["x"],"series":[{"name":"n","values":[1]}]}]}}]`,
 		"chart text value":    `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"bar","labels":["x"],"series":[{"name":"n","values":["1"]}]}]}}]`,
 		"chart 7 series":      `[{"updateComponents":{"surfaceId":"s","components":[{"id":"a","component":"Chart","kind":"line","labels":[],"series":[{"name":"1","values":[]},{"name":"2","values":[]},{"name":"3","values":[]},{"name":"4","values":[]},{"name":"5","values":[]},{"name":"6","values":[]},{"name":"7","values":[]}]}]}}]`,
