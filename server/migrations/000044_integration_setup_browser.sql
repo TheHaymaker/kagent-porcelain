@@ -10,9 +10,8 @@
 -- in its own Secret. browser_lease_until is how long the server driving
 -- the run has before another may decide it stopped: the driver renews it,
 -- and a run whose lease runs out fails and its pod is removed. All three
--- are cleared when the run ends.
-ALTER TABLE integration_setup DROP CONSTRAINT integration_setup_way_in_check;
-ALTER TABLE integration_setup ADD CONSTRAINT integration_setup_way_in_check CHECK (way_in IN ('connect', 'manual', 'browser'));
+-- are cleared when the run ends. 000041 already allows the 'browser'
+-- way in, so this migration only adds.
 ALTER TABLE integration_setup
     ADD COLUMN browser_pod TEXT NOT NULL DEFAULT '',
     ADD COLUMN browser_key BYTEA,
@@ -25,6 +24,3 @@ CREATE INDEX integration_setup_browser_lease ON integration_setup (browser_lease
 DROP INDEX integration_setup_browser_lease;
 ALTER TABLE integration_setup DROP CONSTRAINT integration_setup_browser_check;
 ALTER TABLE integration_setup DROP COLUMN browser_lease_until, DROP COLUMN browser_key, DROP COLUMN browser_pod;
-UPDATE integration_setup SET way_in = 'manual' WHERE way_in = 'browser';
-ALTER TABLE integration_setup DROP CONSTRAINT integration_setup_way_in_check;
-ALTER TABLE integration_setup ADD CONSTRAINT integration_setup_way_in_check CHECK (way_in IN ('connect', 'manual'));
