@@ -19,7 +19,7 @@ CREATE TABLE integration_setup (
     url                 TEXT NOT NULL,
     base_url            TEXT NOT NULL CHECK (base_url <> ''),
     target              TEXT NOT NULL CHECK (target <> ''),
-    way_in              TEXT NOT NULL CHECK (way_in IN ('connect', 'manual')),
+    way_in              TEXT NOT NULL CHECK (way_in IN ('connect', 'manual', 'browser')),
     token_name          TEXT NOT NULL CHECK (token_name <> ''),
     token_role          TEXT NOT NULL CHECK (token_role IN ('guest', 'reporter', 'developer')),
     token_scopes        TEXT[] NOT NULL CHECK (cardinality(token_scopes) > 0),
