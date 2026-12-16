@@ -33,11 +33,19 @@ type Config struct {
 	// is not merged yet, and a test copy can reach any public host.
 	CredentialsForUnreviewedBuilds bool `json:"credentialsForUnreviewedBuilds,omitempty"`
 	// ReadyTimeout is how long a test copy is waited for before the call
-	// returns with it still starting (default 2m).
+	// returns with it still starting (default and most MaxReadyTimeout).
 	ReadyTimeout time.Duration `json:"-"`
 	// ReadyTimeoutSeconds sets ReadyTimeout from configuration.
 	ReadyTimeoutSeconds int `json:"readyTimeoutSeconds,omitempty"`
 }
+
+// MaxReadyTimeout bounds the wait for a test copy inside one tool call. An
+// agent calls these tools through kagent, whose RemoteMCPServer waits 30s
+// for an answer by default; waiting longer here made a slow start fail as
+// "Client.Timeout exceeded while awaiting headers" instead of returning
+// "still starting". The rest of the call (applying the copy, reading its
+// tools) has the remaining 10s.
+const MaxReadyTimeout = 20 * time.Second
 
 // Validate checks the setting and fills its defaults.
 func (c *Config) Validate() error {
@@ -61,8 +69,8 @@ func (c *Config) Validate() error {
 	if c.ReadyTimeoutSeconds > 0 {
 		c.ReadyTimeout = time.Duration(c.ReadyTimeoutSeconds) * time.Second
 	}
-	if c.ReadyTimeout <= 0 {
-		c.ReadyTimeout = 2 * time.Minute
+	if c.ReadyTimeout <= 0 || c.ReadyTimeout > MaxReadyTimeout {
+		c.ReadyTimeout = MaxReadyTimeout
 	}
 	return nil
 }

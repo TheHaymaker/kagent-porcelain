@@ -416,7 +416,10 @@ func (s *Service) Try(ctx context.Context, c identity.Caller, id, tool string, a
 	w := s.workload(cr, con, spec)
 	ready, why, err := s.waitReady(ctx, w, s.Config.ReadyTimeout)
 	if err != nil || !ready {
-		return TryResult{}, fmt.Errorf("%w: the test copy of %s is not ready (%s); start it again with connector_test_copy", ErrConflict, con.Name,
+		if err == nil && why != "" {
+			return TryResult{}, fmt.Errorf("%w: the test copy of %s is still starting (%s); try the tool again in a minute, or read connector_status first", ErrConflict, con.Name, why)
+		}
+		return TryResult{}, fmt.Errorf("%w: the test copy of %s is not running (%s); start it again with connector_test_copy", ErrConflict, con.Name,
 			firstNonEmpty(why, "not running"))
 	}
 	// Results count only for the build they ran against.
