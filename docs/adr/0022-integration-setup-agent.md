@@ -1,0 +1,65 @@
+# ADR 0022: Integration setup from chat
+
+Status: accepted by Brett, 16 Dec 2026 (the plan "Integration setup agent",
+his five decisions). This ADR covers phase 1. The guided browser (phase 2)
+gets its own section here when it is built.
+
+Someone asks the Concierge to connect a GitLab project. Today the
+Concierge can only point them to the Integrations page, where a maintainer
+makes a token at GitLab by hand, pastes it and adds the webhook. Phase 1
+lets the Concierge offer a **setup run** in chat, shown as a Setup card,
+that a crew maintainer starts with one press.
+
+## Decisions
+
+1. **Two ways in.** The Connect button signs the maintainer in to GitLab
+   (OAuth) and Workbench makes the token over GitLab's API. A guided
+   browser comes later, for providers or settings the API can't reach.
+   While Workbench has no OAuth application for a host, a run is **by
+   hand**: the card links to the Add integration page and finishes when
+   the project shows up there.
+2. **The person presses Start every time.** The Concierge only offers.
+   Any crew member may ask for a run; only the crew's maintainers and
+   platform engineers start one, because it makes a credential for the
+   crew.
+3. **The default token** is a GitLab project access token named
+   `workbench-<crew>`, with the Developer role and the `api` scope,
+   lasting 90 days. The webhook is added under the maintainer's own
+   sign-in. The token is sealed into the integration (ADR 0017) and stored
+   as the crew secret `gitlab-token` for the crew's bots.
+4. **The plan is fixed when the run is offered.** The card shows it before
+   anyone presses Start, and nothing changes it later: what the person
+   agreed to is what Workbench makes.
+5. **No model in the token path.** Phase 1 has no setup agent: the
+   Connect flow is plain server code. The Concierge's part ends at the
+   offer. The token never reaches the chat, a model or a log; a run
+   records only the token's name, scopes, expiry and provider ID.
+6. **GitLab.com first**, with the base address configurable for
+   self-managed GitLab. GitHub comes before Bitbucket.
+
+## The setup run
+
+A row in `integration_setup` (migration 000041): the crew, the project,
+the way in, the plan, a status (offered, started, finished, failed,
+cancelled) and the steps the card shows. Updates are optimistic on the
+status the caller read, so two presses can't both act. A sign-in in flight
+keeps only the SHA-256 of its OAuth state and the sealed PKCE verifier,
+and only while the run is started. Offering twice for the same project
+shows the same run; offering for a project the crew already has is
+refused.
+
+Audit events, with names and IDs only: `integration_setup.offered`,
+`.started`, `.token_created`, `.secret_stored`, `.finished`, `.failed`,
+`.cancelled`.
+
+## Caveats
+
+- On GitLab.com, project access tokens need a Premium or Ultimate
+  namespace. On Free, the run fails at the token step and says so; the
+  person adds the project by hand.
+- GitLab documents the project token endpoint with a personal access
+  token. Whether an OAuth token may call it is checked on the first live
+  run; if not, the run fails clearly at that step.
+- Workbench's OAuth application has to be registered at GitLab.com by a
+  person, with the redirect `<publicUrl>/integrations/setup/gitlab/callback`
+  and the `api` scope.

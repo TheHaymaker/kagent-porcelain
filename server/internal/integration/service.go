@@ -81,6 +81,9 @@ type Service struct {
 	// the poller publish to the same one). Without it no sample is sent.
 	Publisher ingest.Publisher
 	Log       *slog.Logger
+	// ConnectReady says whether the Connect way in of a setup run is set
+	// up for a provider host (setuprun.go). Nil means it is set up nowhere.
+	ConnectReady func(kind, baseURL string) bool
 
 	once   sync.Once
 	client *http.Client

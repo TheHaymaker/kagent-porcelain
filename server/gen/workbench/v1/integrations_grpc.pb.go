@@ -19,17 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IntegrationService_ParseIntegrationURL_FullMethodName = "/workbench.v1.IntegrationService/ParseIntegrationURL"
-	IntegrationService_CreateIntegration_FullMethodName   = "/workbench.v1.IntegrationService/CreateIntegration"
-	IntegrationService_GetIntegration_FullMethodName      = "/workbench.v1.IntegrationService/GetIntegration"
-	IntegrationService_ListIntegrations_FullMethodName    = "/workbench.v1.IntegrationService/ListIntegrations"
-	IntegrationService_UpdateIntegration_FullMethodName   = "/workbench.v1.IntegrationService/UpdateIntegration"
-	IntegrationService_RotateWebhookSecret_FullMethodName = "/workbench.v1.IntegrationService/RotateWebhookSecret"
-	IntegrationService_GetWebhookSetup_FullMethodName     = "/workbench.v1.IntegrationService/GetWebhookSetup"
-	IntegrationService_TestIntegration_FullMethodName     = "/workbench.v1.IntegrationService/TestIntegration"
-	IntegrationService_SendSampleWorkItem_FullMethodName  = "/workbench.v1.IntegrationService/SendSampleWorkItem"
-	IntegrationService_ImportOpenIssues_FullMethodName    = "/workbench.v1.IntegrationService/ImportOpenIssues"
-	IntegrationService_DeleteIntegration_FullMethodName   = "/workbench.v1.IntegrationService/DeleteIntegration"
+	IntegrationService_ParseIntegrationURL_FullMethodName    = "/workbench.v1.IntegrationService/ParseIntegrationURL"
+	IntegrationService_CreateIntegration_FullMethodName      = "/workbench.v1.IntegrationService/CreateIntegration"
+	IntegrationService_GetIntegration_FullMethodName         = "/workbench.v1.IntegrationService/GetIntegration"
+	IntegrationService_ListIntegrations_FullMethodName       = "/workbench.v1.IntegrationService/ListIntegrations"
+	IntegrationService_UpdateIntegration_FullMethodName      = "/workbench.v1.IntegrationService/UpdateIntegration"
+	IntegrationService_RotateWebhookSecret_FullMethodName    = "/workbench.v1.IntegrationService/RotateWebhookSecret"
+	IntegrationService_GetWebhookSetup_FullMethodName        = "/workbench.v1.IntegrationService/GetWebhookSetup"
+	IntegrationService_TestIntegration_FullMethodName        = "/workbench.v1.IntegrationService/TestIntegration"
+	IntegrationService_SendSampleWorkItem_FullMethodName     = "/workbench.v1.IntegrationService/SendSampleWorkItem"
+	IntegrationService_ImportOpenIssues_FullMethodName       = "/workbench.v1.IntegrationService/ImportOpenIssues"
+	IntegrationService_DeleteIntegration_FullMethodName      = "/workbench.v1.IntegrationService/DeleteIntegration"
+	IntegrationService_GetIntegrationSetup_FullMethodName    = "/workbench.v1.IntegrationService/GetIntegrationSetup"
+	IntegrationService_CancelIntegrationSetup_FullMethodName = "/workbench.v1.IntegrationService/CancelIntegrationSetup"
 )
 
 // IntegrationServiceClient is the client API for IntegrationService service.
@@ -88,6 +90,15 @@ type IntegrationServiceClient interface {
 	// Workbench added (best effort) and forgets the credential. Work items it
 	// brought in stay.
 	DeleteIntegration(ctx context.Context, in *DeleteIntegrationRequest, opts ...grpc.CallOption) (*DeleteIntegrationResponse, error)
+	// GetIntegrationSetup returns a setup run (integration setup agent): the
+	// plan the Concierge offered in chat and how it is going. The Setup card
+	// polls it. Members of the run's crew and platform engineers see it. A
+	// run by hand finishes once the project shows up in the crew's
+	// integrations. A run never holds a token.
+	GetIntegrationSetup(ctx context.Context, in *GetIntegrationSetupRequest, opts ...grpc.CallOption) (*GetIntegrationSetupResponse, error)
+	// CancelIntegrationSetup stops a run that has not finished. Whoever asked
+	// for it and the crew's maintainers may cancel it; audited.
+	CancelIntegrationSetup(ctx context.Context, in *CancelIntegrationSetupRequest, opts ...grpc.CallOption) (*CancelIntegrationSetupResponse, error)
 }
 
 type integrationServiceClient struct {
@@ -208,6 +219,26 @@ func (c *integrationServiceClient) DeleteIntegration(ctx context.Context, in *De
 	return out, nil
 }
 
+func (c *integrationServiceClient) GetIntegrationSetup(ctx context.Context, in *GetIntegrationSetupRequest, opts ...grpc.CallOption) (*GetIntegrationSetupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetIntegrationSetupResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_GetIntegrationSetup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) CancelIntegrationSetup(ctx context.Context, in *CancelIntegrationSetupRequest, opts ...grpc.CallOption) (*CancelIntegrationSetupResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelIntegrationSetupResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_CancelIntegrationSetup_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IntegrationServiceServer is the server API for IntegrationService service.
 // All implementations must embed UnimplementedIntegrationServiceServer
 // for forward compatibility.
@@ -264,6 +295,15 @@ type IntegrationServiceServer interface {
 	// Workbench added (best effort) and forgets the credential. Work items it
 	// brought in stay.
 	DeleteIntegration(context.Context, *DeleteIntegrationRequest) (*DeleteIntegrationResponse, error)
+	// GetIntegrationSetup returns a setup run (integration setup agent): the
+	// plan the Concierge offered in chat and how it is going. The Setup card
+	// polls it. Members of the run's crew and platform engineers see it. A
+	// run by hand finishes once the project shows up in the crew's
+	// integrations. A run never holds a token.
+	GetIntegrationSetup(context.Context, *GetIntegrationSetupRequest) (*GetIntegrationSetupResponse, error)
+	// CancelIntegrationSetup stops a run that has not finished. Whoever asked
+	// for it and the crew's maintainers may cancel it; audited.
+	CancelIntegrationSetup(context.Context, *CancelIntegrationSetupRequest) (*CancelIntegrationSetupResponse, error)
 	mustEmbedUnimplementedIntegrationServiceServer()
 }
 
@@ -306,6 +346,12 @@ func (UnimplementedIntegrationServiceServer) ImportOpenIssues(context.Context, *
 }
 func (UnimplementedIntegrationServiceServer) DeleteIntegration(context.Context, *DeleteIntegrationRequest) (*DeleteIntegrationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteIntegration not implemented")
+}
+func (UnimplementedIntegrationServiceServer) GetIntegrationSetup(context.Context, *GetIntegrationSetupRequest) (*GetIntegrationSetupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetIntegrationSetup not implemented")
+}
+func (UnimplementedIntegrationServiceServer) CancelIntegrationSetup(context.Context, *CancelIntegrationSetupRequest) (*CancelIntegrationSetupResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelIntegrationSetup not implemented")
 }
 func (UnimplementedIntegrationServiceServer) mustEmbedUnimplementedIntegrationServiceServer() {}
 func (UnimplementedIntegrationServiceServer) testEmbeddedByValue()                            {}
@@ -526,6 +572,42 @@ func _IntegrationService_DeleteIntegration_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IntegrationService_GetIntegrationSetup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetIntegrationSetupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).GetIntegrationSetup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_GetIntegrationSetup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).GetIntegrationSetup(ctx, req.(*GetIntegrationSetupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_CancelIntegrationSetup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelIntegrationSetupRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).CancelIntegrationSetup(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_CancelIntegrationSetup_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).CancelIntegrationSetup(ctx, req.(*CancelIntegrationSetupRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IntegrationService_ServiceDesc is the grpc.ServiceDesc for IntegrationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -576,6 +658,14 @@ var IntegrationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteIntegration",
 			Handler:    _IntegrationService_DeleteIntegration_Handler,
+		},
+		{
+			MethodName: "GetIntegrationSetup",
+			Handler:    _IntegrationService_GetIntegrationSetup_Handler,
+		},
+		{
+			MethodName: "CancelIntegrationSetup",
+			Handler:    _IntegrationService_CancelIntegrationSetup_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

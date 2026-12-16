@@ -59,6 +59,16 @@ service IntegrationService {
   // Workbench added (best effort) and forgets the credential. Work items it
   // brought in stay.
   rpc DeleteIntegration(DeleteIntegrationRequest) returns (DeleteIntegrationResponse);
+
+  // GetIntegrationSetup returns a setup run (integration setup agent): the
+  // plan the Concierge offered in chat and how it is going. The Setup card
+  // polls it. Members of the run's crew and platform engineers see it. A
+  // run by hand finishes once the project shows up in the crew's
+  // integrations. A run never holds a token.
+  rpc GetIntegrationSetup(GetIntegrationSetupRequest) returns (GetIntegrationSetupResponse);
+  // CancelIntegrationSetup stops a run that has not finished. Whoever asked
+  // for it and the crew's maintainers may cancel it; audited.
+  rpc CancelIntegrationSetup(CancelIntegrationSetupRequest) returns (CancelIntegrationSetupResponse);
 }
 
 enum IntegrationKind {
@@ -353,3 +363,110 @@ message DeleteIntegrationRequest {
 }
 
 message DeleteIntegrationResponse {}
+
+// IntegrationSetupStatus is where a setup run stands.
+enum IntegrationSetupStatus {
+  INTEGRATION_SETUP_STATUS_UNSPECIFIED = 0;
+  // Offered in chat; nobody has started it.
+  INTEGRATION_SETUP_STATUS_OFFERED = 1;
+  // A maintainer started it and it is running.
+  INTEGRATION_SETUP_STATUS_STARTED = 2;
+  // The project is connected.
+  INTEGRATION_SETUP_STATUS_FINISHED = 3;
+  // It stopped; detail says why.
+  INTEGRATION_SETUP_STATUS_FAILED = 4;
+  INTEGRATION_SETUP_STATUS_CANCELLED = 5;
+}
+
+// IntegrationSetupWayIn is how the project gets connected.
+enum IntegrationSetupWayIn {
+  INTEGRATION_SETUP_WAY_IN_UNSPECIFIED = 0;
+  // The Connect button: the maintainer signs in to the provider and
+  // Workbench makes the planned token over its API.
+  INTEGRATION_SETUP_WAY_IN_CONNECT = 1;
+  // By hand on the Integrations page, while Connect is not set up for the
+  // provider's host.
+  INTEGRATION_SETUP_WAY_IN_MANUAL = 2;
+}
+
+enum IntegrationSetupStepState {
+  INTEGRATION_SETUP_STEP_STATE_UNSPECIFIED = 0;
+  INTEGRATION_SETUP_STEP_STATE_PENDING = 1;
+  INTEGRATION_SETUP_STEP_STATE_RUNNING = 2;
+  INTEGRATION_SETUP_STEP_STATE_DONE = 3;
+  INTEGRATION_SETUP_STEP_STATE_FAILED = 4;
+  INTEGRATION_SETUP_STEP_STATE_SKIPPED = 5;
+}
+
+// IntegrationSetupStep is one line of a run's progress.
+message IntegrationSetupStep {
+  // sign_in, token, integration, webhook, secret; add_by_hand, check.
+  string key = 1;
+  string label = 2;
+  IntegrationSetupStepState state = 3;
+  // For the person; never holds a token.
+  string note = 4;
+}
+
+// IntegrationSetupPlan is the token Workbench may make and where it keeps
+// it. It is set when the run is offered and never changes.
+message IntegrationSetupPlan {
+  // The token's name at the provider: workbench-<crew>.
+  string token_name = 1;
+  // The project role: guest, reporter or developer.
+  string token_role = 2;
+  repeated string token_scopes = 3;
+  // How long the token lasts, in days.
+  int32 token_days = 4;
+  // The crew secret the token is stored as, for the crew's bots.
+  string secret_name = 5;
+}
+
+message IntegrationSetup {
+  string id = 1;
+  IntegrationKind kind = 2;
+  // The URL as asked for, its base address and the project path.
+  string url = 3;
+  string base_url = 4;
+  string target = 5;
+  string crew_id = 6;
+  string crew_slug = 7;
+  IntegrationSetupWayIn way_in = 8;
+  IntegrationSetupPlan plan = 9;
+  IntegrationSetupStatus status = 10;
+  repeated IntegrationSetupStep steps = 11;
+  // Why it failed, for the person.
+  string detail = 12;
+  Person offered_by = 13;
+  Person started_by = 14;
+  google.protobuf.Timestamp started_at = 15;
+  // The integration it made or found, once finished.
+  string integration_id = 16;
+  // When the token Workbench made expires, as YYYY-MM-DD; empty if it
+  // made none.
+  string token_expires_on = 17;
+  // The crew secret the token was stored as, once stored.
+  string stored_secret_name = 18;
+  // Whether the caller may press Start (a maintainer, on an offered run
+  // whose way in is Connect) and Cancel.
+  bool can_start = 19;
+  bool can_cancel = 20;
+  google.protobuf.Timestamp created_at = 21;
+  google.protobuf.Timestamp updated_at = 22;
+}
+
+message GetIntegrationSetupRequest {
+  string id = 1;
+}
+
+message GetIntegrationSetupResponse {
+  IntegrationSetup setup = 1;
+}
+
+message CancelIntegrationSetupRequest {
+  string id = 1;
+}
+
+message CancelIntegrationSetupResponse {
+  IntegrationSetup setup = 1;
+}
