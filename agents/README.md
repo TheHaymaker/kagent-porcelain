@@ -51,7 +51,10 @@ picked options A and D on 15 Dec 2026):
   have it yet. Each platform agent's AgentTemplate (`deploy/agents/*.yaml.tmpl`)
   lists its skills by folder (`skills/<name>`) in that image, pinned by
   digest. kagent's Substrate mounts the image before the agent starts, so
-  the agent downloads nothing. The agent sees each skill's name and
+  the agent downloads nothing. Substrate's node agent (atelet) pulls it
+  itself, signed in through GKE's registry helper as `ate-system/atelet`,
+  which may read only the workbench repository
+  (`deploy/gcp/atelet-values.yaml`, up.sh `atelet_registry_access`). The agent sees each skill's name and
   description and reads the whole skill only when it calls `load_skill`.
   So a skill changes on a live agent only through a reviewed pull request
   and a deploy, and a deploy that changes no skill restarts no agent.
