@@ -305,7 +305,7 @@ jobs:
                                    {"apiGroups": [""], "resources": ["secrets"], "verbs": ["create", "delete"]}], role
           dep = [d for d in sb if d["kind"] == "Deployment"][0]["spec"]["template"]["spec"]
           env = {e["name"]: e["value"] for e in dep["containers"][0]["env"]}
-          assert env["SETUP_EGRESS_HOSTS"].split(",") == ["gitlab.com", "*.gitlab-static.net", "sso.acme.example"], env
+          assert env["SETUP_EGRESS_HOSTS"].split(",") == ["gitlab.com", "*.gitlab-static.net", "challenges.cloudflare.com", "sso.acme.example"], env
           assert "34.1.2.3/32" in env["SETUP_EGRESS_BLOCKED"].split(","), env
           assert dep["automountServiceAccountToken"] is False and dep["containers"][0]["image"] == "setup-egress:ci"
           svc = [d for d in sb if d["kind"] == "Service"][0]

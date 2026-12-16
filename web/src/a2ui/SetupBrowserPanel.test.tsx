@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { setApiTransport } from "@/api/transport";
 import {
   IntegrationService,
@@ -217,6 +218,28 @@ describe("SetupCard on the browser way in", () => {
     expect(screen.getByText(/Workbench didn't open evil.example/)).toBeInTheDocument();
     expect(screen.getByLabelText("Not HTTPS")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hand back" })).toBeInTheDocument();
+  });
+
+  it("waits quietly while the browser is still starting", async () => {
+    let calls = 0;
+    useServices((r) =>
+      r.service(IntegrationService, {
+        getIntegrationSetup() {
+          return { setup: run({ status: IntegrationSetupStatus.STARTED, browserLive: true }) };
+        },
+        async *watchSetupBrowser(_req, ctx) {
+          calls++;
+          if (calls === 1) throw new ConnectError("the setup browser is starting", Code.Unavailable);
+          yield { event: { case: "state" as const, value: browserState({ driver: SetupBrowserDriver.PERSON, prompt: "Your turn: sign in" }) } };
+          await untilAborted(ctx.signal);
+        },
+      }),
+    );
+    card();
+    await waitFor(() => expect(calls).toBe(1));
+    expect(screen.queryByText(/went wrong/i)).toBeNull();
+    expect(await screen.findByText("Your turn: sign in", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText(/went wrong/i)).toBeNull();
   });
 
   it("maps clicks to the page and sends mouse moves about 30 times a second", async () => {
