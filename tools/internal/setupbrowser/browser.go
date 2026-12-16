@@ -112,6 +112,11 @@ type State struct {
 	Step string `json:"step,omitempty"`
 	// TokenReady is true once a new token is on the page to capture.
 	TokenReady bool `json:"token_ready,omitempty"`
+	// Recipe is the recipe under way or last run; RecipeDone and
+	// RecipeError say how it ended.
+	Recipe      string `json:"recipe,omitempty"`
+	RecipeDone  bool   `json:"recipe_done,omitempty"`
+	RecipeError string `json:"recipe_error,omitempty"`
 	// Ended is true once the browser has closed.
 	Ended bool `json:"ended,omitempty"`
 }
@@ -444,7 +449,7 @@ func (b *Browser) Navigate(raw string) error {
 func Eval[T any](ctx context.Context, b *Browser, expr string) (T, error) {
 	bctx, cancel := b.stepCtx(ctx)
 	defer cancel()
-	return chromedp.Run(bctx, chromedp.Evaluate[T](expr))
+	return chromedp.Run(bctx, chromedp.Evaluate[T](expr, chromedp.EvalAwaitPromise))
 }
 
 // Type types text into an element with real key events.
