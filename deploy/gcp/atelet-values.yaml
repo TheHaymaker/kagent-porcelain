@@ -1,0 +1,12 @@
+# Values for Substrate's substrate-atelet chart, passed by up.sh's
+# kagent_install through the kagent CLI's install.atelet.valuesFiles.
+#
+# atelet pulls the images an agent's golden build mounts (the skills image)
+# itself, not through the kubelet. These two host paths are GKE's own kubelet
+# credential provider, as Substrate's chart documents for GKE; atelet mounts
+# them read-only and runs auth-provider-gcp for *.pkg.dev images. With node
+# pools on Workload Identity it signs in as ate-system/atelet, which up.sh's
+# atelet_registry_access lets read the workbench repository only.
+atelet:
+  imageCredentialProviderConfig: /etc/srv/kubernetes/cri_auth_config.yaml
+  imageCredentialProviderBinDir: /home/kubernetes/bin

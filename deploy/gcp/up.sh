@@ -304,6 +304,39 @@ kagent_cli() {
   echo "$bin"
 }
 
+# Substrate's node agent (atelet) pulls the images an agent's golden build
+# mounts, such as the skills image, itself rather than through the kubelet.
+# deploy/gcp/atelet-values.yaml points it at GKE's own registry sign-in
+# helper. Node pools use Workload Identity, so that helper signs in as
+# atelet's Kubernetes service account, which this lets read the workbench
+# repository and nothing else. Without both, the golden build fails with
+# "could not pull image" (16 Dec 2026). Roll back: revert this change and
+# re-run the workbench phase (atelet restarts without the helper), then
+# remove the binding with `gcloud artifacts repositories
+# remove-iam-policy-binding workbench` and the same member and role.
+ATELET_NAMESPACE=ate-system
+ATELET_KSA=atelet
+atelet_registry_access() {
+  say "Substrate's node agent may pull from the workbench repository"
+  retry gc artifacts repositories add-iam-policy-binding workbench --location "$REGION" \
+    --member "$(wi_principal "$ATELET_NAMESPACE" "$ATELET_KSA")" --role roles/artifactregistry.reader --format none >/dev/null
+  echo "  $ATELET_NAMESPACE/$ATELET_KSA may read $REGISTRY"
+}
+
+# atelet_registry_check stops a run that would mount a private image before
+# atelet can sign in to the registry: the workbench phase applies the
+# setting, so a builder run before it fails the same way as on 16 Dec 2026.
+atelet_registry_check() {
+  local sa args
+  sa=$(kubectl -n "$ATELET_NAMESPACE" get daemonset atelet -o jsonpath='{.spec.template.spec.serviceAccountName}' 2>/dev/null) ||
+    die "no atelet DaemonSet in $ATELET_NAMESPACE: run up.sh workbench first"
+  [[ $sa == "$ATELET_KSA" ]] || die "atelet runs as $ATELET_NAMESPACE/$sa, but read access was granted to $ATELET_KSA; update ATELET_KSA in up.sh"
+  args=$(kubectl -n "$ATELET_NAMESPACE" get daemonset atelet -o jsonpath='{.spec.template.spec.containers[*].args}')
+  [[ $args == *--image-credential-provider-config=* ]] ||
+    die "atelet cannot sign in to $REGISTRY yet, so the skills image would not pull: run up.sh workbench first"
+  kubectl -n "$ATELET_NAMESPACE" rollout status daemonset/atelet --timeout 10m >/dev/null
+}
+
 kagent_install() {
   local cli; cli=$(kagent_cli)
   local provider=${MODEL_PROVIDER:-Ollama}
@@ -313,9 +346,10 @@ kagent_install() {
   if [[ $provider == Ollama && -z ${OLLAMA_API_KEY:-} ]]; then
     export OLLAMA_API_KEY=placeholder-no-model-configured
   fi
+  atelet_registry_access
   # The CLI config lists values files in order; later files win.
   # A CLI built from source has no release version, so the chart versions
-  # are explicit.
+  # are explicit. Atelet takes Substrate's version and adds its own values.
   cat > "$STATE/kagent-cli.yaml" <<CFG
 connection:
   namespace: $NAMESPACE
@@ -330,6 +364,8 @@ install:
     valuesFiles: [$1]
   substrate:
     version: $SUBSTRATE_CHART_VERSION
+  atelet:
+    valuesFiles: [$ROOT/deploy/gcp/atelet-values.yaml]
 CFG
   if ! "$cli" --config "$STATE/kagent-cli.yaml" install; then
     # kagent install hides helm's output in case it holds credentials. Our
@@ -3199,6 +3235,7 @@ phase_builder() {
   say "The platform agents' model gateway key ($AGENTS_KEY_ALIAS)"
   agents_gateway_key
   kubectl -n "$NAMESPACE" get remotemcpserver gitlab-mcp >/dev/null 2>&1 || die "run up.sh tools first"
+  atelet_registry_check
   say "Builder agent and its helpers (Gemini)"
   local a args=()
   for a in builder planner tester reviewer; do
