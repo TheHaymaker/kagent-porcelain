@@ -447,6 +447,19 @@ func artifactFiles(e store.LibraryEntry, v store.LibraryVersion) (map[string]str
 	return files, nil
 }
 
+// artifactAnnotations are the annotations a version's artifact is built
+// with. Its digest depends on them, so PinnedSkill rebuilds with the same.
+func artifactAnnotations(e store.LibraryEntry, v store.LibraryVersion) map[string]string {
+	return map[string]string{
+		"org.opencontainers.image.title":   e.Name,
+		"org.opencontainers.image.version": v.Semver,
+		"org.opencontainers.image.authors": v.AuthorID,
+		"dev.workbench.library.kind":       e.Kind,
+		"dev.workbench.library.entry":      e.ID,
+		"dev.workbench.library.scope":      e.Scope,
+	}
+}
+
 // SubmitForReview freezes a draft: it is pushed as an OCI artifact, and a
 // library_publish approval for exactly that digest is opened. The version
 // is published when, and only if, the approval is decided approved.
@@ -472,14 +485,7 @@ func (s *Service) SubmitForReview(ctx context.Context, c identity.Caller, versio
 	if err != nil {
 		return v, store.Approval{}, err
 	}
-	art, err := BuildArtifact(files, map[string]string{
-		"org.opencontainers.image.title":   e.Name,
-		"org.opencontainers.image.version": v.Semver,
-		"org.opencontainers.image.authors": v.AuthorID,
-		"dev.workbench.library.kind":       e.Kind,
-		"dev.workbench.library.entry":      e.ID,
-		"dev.workbench.library.scope":      e.Scope,
-	})
+	art, err := BuildArtifact(files, artifactAnnotations(e, v))
 	if err != nil {
 		return v, store.Approval{}, err
 	}

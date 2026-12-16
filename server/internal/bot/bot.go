@@ -100,6 +100,9 @@ type Service struct {
 	// implements it. Nil starts runs whatever
 	// the crew has spent.
 	Budget Budget
+	// Skills resolves the Library skills bots pin (plan P2.26, option A);
+	// *library.Service implements it. Nil refuses a bot with skills.
+	Skills SkillSource
 	Now    func() time.Time
 	Log    *slog.Logger
 }
@@ -302,6 +305,9 @@ func (s *Service) checked(ctx context.Context, p Person, crewID string, d Defini
 	if err := s.checkModel(ctx, b); err != nil {
 		return b, err
 	}
+	if err := s.checkSkills(ctx, &b); err != nil {
+		return b, err
+	}
 	return b, nil
 }
 
@@ -426,6 +432,11 @@ func (s *Service) applyChange(ctx context.Context, b store.Bot, c Change, ev sto
 	}
 	if c.Model != nil {
 		if err := s.checkModel(ctx, next); err != nil {
+			return b, err
+		}
+	}
+	if c.Skills != nil {
+		if err := s.checkSkills(ctx, &next); err != nil {
 			return b, err
 		}
 	}

@@ -365,7 +365,8 @@ func (s *Service) bring(ctx context.Context, actor, surface string, u store.BotL
 		milestones = append(milestones, store.BotMilestone{ID: m.ID, Title: m.Title})
 	}
 	ch := bot.Change{Goal: &d.Spec.Goal, Model: &d.Spec.Model, ToolGrants: &grants, Schedules: &schedules, Triggers: ptr(slices.Clone(d.Spec.Triggers)),
-		DisplayName: &d.Metadata.DisplayName, Milestones: &milestones, Handoff: &d.Spec.Handoff}
+		DisplayName: &d.Metadata.DisplayName, Milestones: &milestones, Handoff: &d.Spec.Handoff,
+		Skills: ptr(slices.Clone(d.Spec.Skills))}
 	if d.Spec.MemoryScope != "" {
 		ch.MemoryScope = &d.Spec.MemoryScope
 	}

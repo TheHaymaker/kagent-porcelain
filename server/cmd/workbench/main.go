@@ -405,6 +405,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	}
 	if lib != nil {
 		server.Library, tools.Library = lib, lib
+		// Library skills on bots (P2.26 option A): each pin is resolved and
+		// its digest checked when it is set and whenever the Agent is applied.
+		bots.Skills = lib
 		approvals.Decided = append(approvals.Decided, lib.ApprovalDecided)
 		consolidator.Library = library.LessonSkills{Library: lib}
 		// Crew conventions (P5.15) are drafted into the Library as a skill.
