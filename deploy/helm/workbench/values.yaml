@@ -106,10 +106,12 @@ setupBrowser:
     replicas: 2
   # The hosts a browser may open besides the company's sign-in hosts
   # (config.integrations.setupBrowser.signInHosts) and
-  # config.integrations.gitlabConnect's host: GitLab.com and its assets.
+  # config.integrations.gitlabConnect's host: GitLab.com, its assets and
+  # the Cloudflare check GitLab.com shows before sign-in.
   gitlabHosts:
     - gitlab.com
     - "*.gitlab-static.net"
+    - challenges.cloudflare.com
   # Where the egress proxy may look names up besides kube-dns, on port 53
   # only: NodeLocal DNSCache and Cloud DNS (the metadata server's resolver).
   dnsAddresses:

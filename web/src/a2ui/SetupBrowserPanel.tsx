@@ -71,6 +71,9 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
   const frameRef = useRef<Frame | undefined>(undefined);
   const screenRef = useRef<HTMLDivElement>(null);
   const onEndedRef = useRef(onEnded);
+  // Whether the browser has answered yet: until it has, "not ready" is
+  // the pod still starting, not something to show.
+  const answeredRef = useRef(false);
   onEndedRef.current = onEnded;
 
   // Watch the browser: state and frames, reconnecting while the run lives.
@@ -78,6 +81,7 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let over = false;
+    let starting = false;
     setConnecting(true);
     void (async () => {
       try {
@@ -86,6 +90,7 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
           setError(undefined);
           const ev = res.event;
           if (ev.case === "state") {
+            answeredRef.current = true;
             setState(ev.value);
             if (ev.value.ended) over = true;
           } else if (ev.case === "frame") {
@@ -101,11 +106,13 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
         over = true;
       } catch (err) {
         if (controller.signal.aborted || isAbort(err)) return;
-        if (ConnectError.from(err).code === Code.FailedPrecondition) over = true;
+        const code = ConnectError.from(err).code;
+        if (code === Code.FailedPrecondition) over = true;
+        else if (code === Code.Unavailable && !answeredRef.current) starting = true;
         else setError(friendlyError(err));
       }
       if (controller.signal.aborted) return;
-      setConnecting(false);
+      setConnecting(starting);
       if (over) {
         onEndedRef.current();
         return;
