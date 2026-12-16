@@ -63,9 +63,8 @@ Agents call it; people never do, so there is no sign-in page.
 
 | Identity | Can | Roles |
 | --- | --- | --- |
-| GitLab CI via Workload Identity Federation (`up.sh connector-ci`) | start builds and read its images | a custom role on the build project with only `cloudbuild.builds.create` and `cloudbuild.builds.get`; on its own kind's build bucket, `roles/storage.admin`; act as its own kind's build service account only |
-| `connector-builds@` (reviewed builds) | push images | `roles/artifactregistry.writer` on the `connectors` repository |
-| `connector-mr-builds@` (merge-request builds) | push images | `roles/artifactregistry.writer` on the `connectors-mr` repository |
+| GitLab CI via Workload Identity Federation (`up.sh connector-ci`), reviewed pipelines | build in the runner and push images | `roles/artifactregistry.writer` on the `connectors` repository, nothing else |
+| GitLab CI via Workload Identity Federation, merge-request pipelines | build in the runner and push images | `roles/artifactregistry.writer` on the `connectors-mr` repository, nothing else |
 | Workbench | deploy a **test copy**, kept apart from the crew's real tools | write access to draft targets only |
 | A reviewed merge request in the crew's GitOps project | deploy the **real** connector | applied by the cluster's GitOps sync; Workbench has no write access there |
 
@@ -80,26 +79,21 @@ edit `.gitlab-ci.yml` itself. So what limits it is IAM, not the CI file:
   `assertion.ref_protected=="true"` and the pipeline is not a merge
   request's, and accepts only tokens for projects in the apps group.
 - `principalSet://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/attribute.reviewed/true`
-  may act as `connector-builds@`, the only account that may write to
-  `AR_REPOSITORY`.
-- `attribute.reviewed/false` may act only as `connector-mr-builds@`, which
-  may write only to `AR_MR_REPOSITORY`, a separate repository whose images
-  are deleted after 7 days. The preview tool can deploy from it (its image
-  prefix); production deploys only images from `AR_REPOSITORY`.
-- Each kind has its own source and log bucket, so an unreviewed pipeline
-  can't change a reviewed build's source while it waits to run.
-- A build started with no service account runs as the project's default
-  build account. `up.sh connector-ci` stops before granting anything if
-  that default is the legacy Cloud Build account, if the legacy account
-  holds project roles (starting a build as it needs no actAs), or if the
-  pool holds any project role other than its own or any role on the
-  default account. Otherwise starting a build as the default needs actAs
-  on it, which no connector pipeline has.
+  may write only to `AR_REPOSITORY`.
+- `attribute.reviewed/false` may write only to `AR_MR_REPOSITORY`, a
+  separate repository whose images are deleted after 7 days. The preview
+  tool can deploy from it (its image prefix); production deploys only
+  images from `AR_REPOSITORY`.
+- The pool holds no project role and no service account: the image is
+  built by Docker in the GitLab runner, and the pipeline's own federated
+  identity pushes it. Cloud Build isn't used, so the project's default
+  build accounts can't be reached from a connector pipeline.
+  `up.sh connector-ci` stops if the pool holds any project role.
 
 Until `AR_MR_REPOSITORY` is set, merge-request builds still push to
 `AR_REPOSITORY` and the pipeline prints a warning.
 
 ## Required APIs
 
-`artifactregistry.googleapis.com`, `cloudbuild.googleapis.com` (CI),
-`logging.googleapis.com`.
+`artifactregistry.googleapis.com`, and for CI `iam.googleapis.com`,
+`iamcredentials.googleapis.com` and `sts.googleapis.com`.

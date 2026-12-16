@@ -8,21 +8,18 @@
 # (deploy/gitlab/connector_ci.py). Each CONNECTOR_* name is read first, then
 # the plain name, so connectors and apps can share a group: the app
 # scaffolds read the plain names, with their own values.
-#   CONNECTOR_GCP_PROJECT_ID   project holding Artifact Registry and Cloud Build
+#   CONNECTOR_GCP_PROJECT_ID   project holding Artifact Registry
 #   CONNECTOR_GCP_REGION       e.g. us-central1
 #   CONNECTOR_AR_REPOSITORY    Docker repository for reviewed builds (protected
 #                              refs), e.g. connectors
 #   CONNECTOR_AR_MR_REPOSITORY Docker repository for merge requests and other
 #                              unprotected refs, with a short cleanup policy,
 #                              e.g. connectors-mr
-#   CONNECTOR_CLOUDBUILD_SERVICE_ACCOUNT, CONNECTOR_CLOUDBUILD_MR_SERVICE_ACCOUNT
-#                              (optional) the service accounts each kind of
-#                              build runs as (IAM.md)
-#   CONNECTOR_BUILD_BUCKET, CONNECTOR_MR_BUILD_BUCKET
-#                              (optional) each kind of build's source and log
-#                              bucket, so one kind can't touch the other's
 # and the group's Google Cloud IAM integration (Workload Identity Federation),
-# so `identity: google_cloud` gives jobs short-lived credentials. No JSON keys.
+# so `identity: google_cloud` gives jobs short-lived credentials. No JSON keys,
+# no service account: Google Cloud grants this pipeline's own identity write
+# access to one repository (IAM.md), and the image is built here, in the
+# GitLab runner, not by Cloud Build.
 
 stages: [test, build]
 
@@ -54,18 +51,23 @@ test:
 
 build-image:
   stage: build
-  image: gcr.io/google.com/cloudsdktool/google-cloud-cli:stable
+  image: docker:27.5
+  services: [docker:27.5-dind]
   identity: google_cloud
   needs: [test]
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
   script:
     # A merge request's code, its Dockerfile included, is not reviewed yet,
     # so its build pushes only to the merge-request repository. Only a
     # protected branch or tag pushes to AR_REPOSITORY. Editing this file
-    # can't change that: IAM.md grants unprotected refs' identity no access
-    # to AR_REPOSITORY.
+    # can't change that: the identity Google Cloud gives an unprotected ref
+    # or a merge request may write only to AR_MR_REPOSITORY (IAM.md).
     - |
-      for v in GCP_PROJECT_ID GCP_REGION AR_REPOSITORY AR_MR_REPOSITORY \
-        CLOUDBUILD_SERVICE_ACCOUNT CLOUDBUILD_MR_SERVICE_ACCOUNT BUILD_BUCKET MR_BUILD_BUCKET; do
+      for v in GCP_PROJECT_ID GCP_REGION AR_REPOSITORY AR_MR_REPOSITORY; do
         eval "c=\${CONNECTOR_$v:-}"
         if [ -n "$c" ]; then export "$v=$c"; fi
       done
@@ -73,37 +75,46 @@ build-image:
         echo "ERROR: CONNECTOR_GCP_PROJECT_ID, CONNECTOR_GCP_REGION and CONNECTOR_AR_REPOSITORY are not set (up.sh connector-ci)"
         exit 1
       fi
-      BUILD_ARGS=""
-      SA="" BUCKET=""
+      if [ -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" ] || [ ! -f "$GOOGLE_APPLICATION_CREDENTIALS" ]; then
+        echo "ERROR: no Google credentials: the group's Google Cloud IAM integration isn't set up (up.sh connector-ci)"
+        exit 1
+      fi
       if [ "$CI_COMMIT_REF_PROTECTED" = "true" ] && [ "$CI_PIPELINE_SOURCE" != "merge_request_event" ]; then
         REPO="$AR_REPOSITORY"
-        SA="${CLOUDBUILD_SERVICE_ACCOUNT:-}" BUCKET="${BUILD_BUCKET:-}"
       elif [ -n "${AR_MR_REPOSITORY:-}" ]; then
         REPO="$AR_MR_REPOSITORY"
-        SA="${CLOUDBUILD_MR_SERVICE_ACCOUNT:-}" BUCKET="${MR_BUILD_BUCKET:-}"
       else
         echo "WARNING: AR_MR_REPOSITORY is not set, so this unreviewed build pushes to $AR_REPOSITORY (IAM.md)"
         REPO="$AR_REPOSITORY"
       fi
-      if [ -n "$SA" ]; then
-        BUILD_ARGS="--service-account=projects/$GCP_PROJECT_ID/serviceAccounts/$SA"
+      REGISTRY="${GCP_REGION}-docker.pkg.dev"
+      IMAGE="${REGISTRY}/${GCP_PROJECT_ID}/${REPO}/${CI_PROJECT_NAME}"
+    # Trade GitLab's token for a short-lived Google access token (Workload
+    # Identity Federation, no service account) and log Docker in with it.
+    - apk add --no-cache curl jq >/dev/null
+    - |
+      CRED="$GOOGLE_APPLICATION_CREDENTIALS"
+      FILE=$(jq -r '.credential_source.file // empty' "$CRED")
+      if [ -z "$FILE" ]; then echo "ERROR: unexpected Google credential file from GitLab (no credential_source.file)"; exit 1; fi
+      if [ "$(jq -r '.credential_source.format.type // "text"' "$CRED")" = "json" ]; then
+        SUBJECT=$(jq -r --arg f "$(jq -r '.credential_source.format.subject_token_field_name' "$CRED")" '.[$f]' "$FILE")
+      else
+        SUBJECT=$(cat "$FILE")
       fi
-      if [ -n "$BUCKET" ]; then
-        BUILD_ARGS="$BUILD_ARGS --gcs-source-staging-dir=gs://$BUCKET/source --gcs-log-dir=gs://$BUCKET/logs"
-      fi
-      IMAGE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${REPO}/${CI_PROJECT_NAME}"
-    # Cloud Build builds the Dockerfile remotely and pushes to Artifact
-    # Registry: no Docker daemon or privileged runner needed.
-    - >
-      gcloud builds submit .
-      --project "$GCP_PROJECT_ID" --region "$GCP_REGION"
-      --tag "$IMAGE:$CI_COMMIT_SHA"
-      --default-buckets-behavior=regional-user-owned-bucket
-      --suppress-logs $BUILD_ARGS
-    - >
-      DIGEST=$(gcloud artifacts docker images describe "$IMAGE:$CI_COMMIT_SHA"
-      --project "$GCP_PROJECT_ID" --format='value(image_summary.digest)')
-    - echo "IMAGE_REF=$IMAGE@$DIGEST" | tee image.env
+      TOKEN=$(curl -fsS "$(jq -r '.token_url // "https://sts.googleapis.com/v1/token"' "$CRED")" \
+        --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+        --data-urlencode "audience=$(jq -r .audience "$CRED")" \
+        --data-urlencode "scope=https://www.googleapis.com/auth/cloud-platform" \
+        --data-urlencode "requested_token_type=urn:ietf:params:oauth:token-type:access_token" \
+        --data-urlencode "subject_token_type=$(jq -r .subject_token_type "$CRED")" \
+        --data-urlencode "subject_token=$SUBJECT" | jq -r .access_token)
+      if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then echo "ERROR: Google refused GitLab's token (up.sh connector-ci)"; exit 1; fi
+      printf '%s' "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://$REGISTRY"
+      unset TOKEN SUBJECT
+    - docker build --pull -t "$IMAGE:$CI_COMMIT_SHA" .
+    - docker push "$IMAGE:$CI_COMMIT_SHA"
+    - REF=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$CI_COMMIT_SHA")
+    - echo "IMAGE_REF=$REF" | tee image.env
   artifacts:
     reports:
       dotenv: image.env
