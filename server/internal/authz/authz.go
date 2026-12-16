@@ -101,8 +101,30 @@ var auditorAccess = map[string][]auth.Verb{
 // namespaced types are limited to AgentNamespaces for requesters.
 var namespaced = map[string]bool{"Agent": true, "Session": true, "ScheduledRun": true}
 
+// controlPlane reports whether a call is kagent's own in-process
+// controller, such as the one that runs scheduled runs. kagent marks those
+// calls on the context with an empty principal; nothing that arrives from
+// outside the process can set that mark, since every request's session
+// comes from Workbench's authenticator. kagent's own default authorizer
+// allows these calls, and denying them leaves every scheduled run failing
+// with "permission denied" on each poll.
+func controlPlane(ctx context.Context, p auth.Principal) bool {
+	if p.ID != "" || p.RuntimeBinding != nil || len(p.Claims) != 0 {
+		return false
+	}
+	s, ok := auth.AuthSessionFrom(ctx)
+	if !ok {
+		return false
+	}
+	_, is := s.(auth.ControlPlaneSession)
+	return is
+}
+
 // Check decides one action.
-func (a *Authorizer) Check(_ context.Context, p auth.Principal, verb auth.Verb, r auth.Resource) error {
+func (a *Authorizer) Check(ctx context.Context, p auth.Principal, verb auth.Verb, r auth.Resource) error {
+	if controlPlane(ctx, p) {
+		return nil
+	}
 	// An access token (P5.14) reaches only Workbench's person-facing tools
 	// on /mcp, never kagent's own resources.
 	if p.ID == "" || identity.HasToken(p) {
@@ -126,8 +148,11 @@ func (a *Authorizer) Check(_ context.Context, p auth.Principal, verb auth.Verb, 
 }
 
 // Scope narrows a listing.
-func (a *Authorizer) Scope(_ context.Context, p auth.Principal, verb auth.Verb, resourceType string) (authorization.AuthorizationScope, error) {
+func (a *Authorizer) Scope(ctx context.Context, p auth.Principal, verb auth.Verb, resourceType string) (authorization.AuthorizationScope, error) {
 	none := authorization.AuthorizationScope{Kind: authorization.ScopeNone}
+	if controlPlane(ctx, p) {
+		return authorization.AuthorizationScope{Kind: authorization.ScopeAll}, nil
+	}
 	if p.ID == "" || identity.HasToken(p) {
 		return none, nil
 	}
