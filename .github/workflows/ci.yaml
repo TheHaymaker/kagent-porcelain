@@ -136,8 +136,8 @@ jobs:
       - name: docker build
         run: |
           target=()
-          # browser-mcp and setup-browser carry Chromium: the Dockerfile's browser target.
-          case "${{ matrix.server }}" in browser-mcp|setup-browser) target=(--target browser) ;; esac
+          # browser-mcp and setup-browser carry Chromium: their own Dockerfile targets.
+          case "${{ matrix.server }}" in browser-mcp) target=(--target browser) ;; setup-browser) target=(--target setup-browser) ;; esac
           docker build --build-arg SERVER=${{ matrix.server }} "${target[@]}" -t ${{ matrix.server }}:ci tools
 
   model-gateway:

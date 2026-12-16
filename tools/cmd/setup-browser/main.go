@@ -36,6 +36,7 @@ func main() {
 	proxy := config.String(fs, "proxy", "SETUP_BROWSER_PROXY", "", "the setup egress proxy as address:port; every request goes through it")
 	probe := config.String(fs, "probe", "SETUP_BROWSER_PROBE", "", "comma list of host:port that must not be reachable (default: the API server and 1.1.1.1:443)")
 	chrome := config.String(fs, "chrome", "BROWSER_CHROME_PATH", "", "Chromium binary (default: look it up)")
+	xvfb := config.String(fs, "xvfb", "SETUP_BROWSER_XVFB", "", "Xvfb binary: run Chromium with a window on a virtual screen instead of headless (bot checks refuse headless browsers)")
 	noSandbox := config.Bool(fs, "no-sandbox", "BROWSER_NO_SANDBOX", false, "run Chromium without its sandbox (containers without user namespaces)")
 	width := config.Int64(fs, "width", "SETUP_BROWSER_WIDTH", 1280, "viewport width in CSS pixels")
 	height := config.Int64(fs, "height", "SETUP_BROWSER_HEIGHT", 800, "viewport height in CSS pixels")
@@ -82,8 +83,20 @@ func main() {
 	}
 	cfg := setupbrowser.Config{StartURL: u, Hosts: hs, Proxy: *proxy, ChromePath: *chrome, NoSandbox: *noSandbox,
 		Width: int(*width), Height: int(*height), Quality: int(*quality), MaskSelectors: config.List(*masks)}
+	var screen *setupbrowser.Xvfb
+	if *xvfb != "" {
+		xctx, xcancel := context.WithTimeout(context.Background(), 15*time.Second)
+		screen, err = setupbrowser.StartXvfb(xctx, *xvfb, 99, cfg.Width, cfg.Height)
+		xcancel()
+		if err != nil {
+			app.Fatal(name, err)
+		}
+		defer screen.Stop()
+		cfg.Display = screen.Display
+	}
 	b, err := setupbrowser.Start(cfg, log)
 	if err != nil {
+		screen.Stop()
 		app.Fatal(name, err)
 	}
 	defer b.Close()

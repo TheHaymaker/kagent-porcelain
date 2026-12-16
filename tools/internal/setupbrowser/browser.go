@@ -13,6 +13,7 @@ import (
 
 	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/cdproto/page"
@@ -36,6 +37,11 @@ type Config struct {
 	ChromePath string
 	// NoSandbox runs Chromium without its own sandbox (see browser-mcp).
 	NoSandbox bool
+	// Display is an X display (such as ":99", a virtual screen from Xvfb)
+	// to run Chromium on with a window, as a person's browser runs,
+	// instead of headless. GitLab.com's Cloudflare check never passes a
+	// headless browser. Empty runs headless (tests and local runs).
+	Display string
 	// Width and Height are the viewport in CSS pixels.
 	Width, Height int
 	// Quality is the JPEG quality of the frames (1 to 100).
@@ -191,12 +197,13 @@ func Start(cfg Config, log *slog.Logger) (*Browser, error) {
 		proxy = []chromedp.ExecAllocatorOption{chromedp.ProxyServer("http://" + cfg.Proxy)}
 	}
 	opts := append(chromedp.DefaultExecAllocatorOptions[:], proxy...)
-	opts = append(opts,
-		chromedp.WindowSize(cfg.Width, cfg.Height),
-		chromedp.Flag("disable-popup-blocking", false),
-		chromedp.Flag("disable-features", "Translate,BlinkGenPropertyTrees,MediaRouter,OptimizationHints,PasswordManagerOnboarding,AutofillServerCommunication"),
-		chromedp.Flag("incognito", true),
-	)
+	opts = append(opts, chromedp.WindowSize(cfg.Width, cfg.Height))
+	for name, v := range launchFlags(cfg) {
+		opts = append(opts, chromedp.Flag(name, v))
+	}
+	if cfg.Display != "" {
+		opts = append(opts, chromedp.Env("DISPLAY="+cfg.Display))
+	}
 	if cfg.ChromePath != "" {
 		opts = append(opts, chromedp.ExecPath(cfg.ChromePath))
 	}
@@ -221,6 +228,27 @@ func Start(cfg Config, log *slog.Logger) (*Browser, error) {
 	return b, nil
 }
 
+// launchFlags are the Chromium flags set over chromedp's defaults. A
+// false value removes a default.
+func launchFlags(cfg Config) map[string]any {
+	f := map[string]any{
+		"disable-popup-blocking": false,
+		"disable-features":       "Translate,BlinkGenPropertyTrees,MediaRouter,OptimizationHints,PasswordManagerOnboarding,AutofillServerCommunication",
+		"incognito":              true,
+		// The person drives this browser, so it doesn't say it is
+		// automated: navigator.webdriver stays false, as in their own
+		// browser. Bot checks such as Cloudflare's refuse a browser that
+		// says it is automated.
+		"enable-automation":      false,
+		"disable-blink-features": "AutomationControlled",
+	}
+	if cfg.Display != "" {
+		f["headless"] = false
+		f["ozone-platform"] = "x11"
+	}
+	return f
+}
+
 func (b *Browser) start() error {
 	if err := chromedp.Do(b.ctx); err != nil { // starts the browser; no timeout
 		return err
@@ -231,6 +259,15 @@ func (b *Browser) start() error {
 	}
 	ctx, cancel := context.WithTimeout(b.ctx, b.cfg.ActionTimeout)
 	defer cancel()
+	if b.cfg.Display != "" {
+		// With a window, the browser's own toolbar takes part of the
+		// window: pin the page to the size the person's panel draws.
+		if _, err := chromedp.Call(ctx, emulation.SetDeviceMetricsOverride, emulation.SetDeviceMetricsOverrideParams{
+			Width: int64(b.cfg.Width), Height: int64(b.cfg.Height), DeviceScaleFactor: 1,
+			ScreenWidth: int64(b.cfg.Width), ScreenHeight: int64(b.cfg.Height)}); err != nil {
+			return err
+		}
+	}
 	if _, err := chromedp.Call(ctx, page.AddScriptToEvaluateOnNewDocument,
 		page.AddScriptToEvaluateOnNewDocumentParams{Source: maskScript(b.cfg.mask())}); err != nil {
 		return err
