@@ -52,7 +52,7 @@ func (f *fakeBrowser) serve(w http.ResponseWriter, r *http.Request) {
 	switch r.URL.Path {
 	case "/v1/state":
 		f.looks++
-		if f.st.Recipe == "gitlab_token" && !f.st.RecipeDone && !f.hold {
+		if f.st.Recipe == RecipeGitLabToken && !f.st.RecipeDone && !f.hold {
 			switch {
 			case f.looks == 2:
 				f.st.Step = StepToken
@@ -60,7 +60,7 @@ func (f *fakeBrowser) serve(w http.ResponseWriter, r *http.Request) {
 				f.st.TokenReady, f.st.RecipeDone = true, true
 			}
 		}
-		if f.st.Recipe == "gitlab_webhook" && !f.st.RecipeDone && f.looks >= 2 {
+		if f.st.Recipe == RecipeGitLabWebhook && !f.st.RecipeDone && f.looks >= 2 {
 			if f.failHook {
 				f.st.RecipeError = "the webhook form wasn't there"
 			} else {
@@ -71,6 +71,11 @@ func (f *fakeBrowser) serve(w http.ResponseWriter, r *http.Request) {
 	case "/v1/recipe":
 		var in map[string]any
 		_ = json.NewDecoder(r.Body).Decode(&in)
+		// The real browser knows only these two (tools/internal/setupbrowser).
+		if name, _ := in["recipe"].(string); name != RecipeGitLabToken && name != RecipeGitLabWebhook {
+			http.Error(w, "unknown recipe", http.StatusBadRequest)
+			return
+		}
 		f.recipes = append(f.recipes, in)
 		f.st.Recipe, f.st.RecipeDone, f.st.RecipeError, f.st.Step = in["recipe"].(string), false, "", StepSignIn
 		f.looks = 0
@@ -337,7 +342,7 @@ func TestSetupBrowser(t *testing.T) {
 	pods.waitRemoved(t, started.BrowserPod)
 	// The recipes got the plan and the webhook its address and secret.
 	recipes := f.recipesOf(t, pods)
-	if len(recipes) != 2 || recipes[0]["recipe"] != "gitlab_token" || recipes[1]["recipe"] != "gitlab_webhook" {
+	if len(recipes) != 2 || recipes[0]["recipe"] != RecipeGitLabToken || recipes[1]["recipe"] != RecipeGitLabWebhook {
 		t.Fatalf("recipes %v", recipes)
 	}
 	tp := recipes[0]["params"].(map[string]any)

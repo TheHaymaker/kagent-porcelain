@@ -36,6 +36,12 @@ type BrowserState struct {
 	Ended       bool   `json:"ended,omitempty"`
 }
 
+// The setup browser's recipes (tools/internal/setupbrowser).
+const (
+	RecipeGitLabToken   = "gitlab-project-token"
+	RecipeGitLabWebhook = "gitlab-webhook"
+)
+
 // Browser drivers.
 const (
 	BrowserDriverAgent  = "agent"

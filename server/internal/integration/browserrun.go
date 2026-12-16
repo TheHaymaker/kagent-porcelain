@@ -290,7 +290,7 @@ func (d *browserDrive) drive(ctx context.Context, key string) error {
 	}
 
 	expires := time.Now().UTC().AddDate(0, 0, d.run.TokenDays).Format(time.DateOnly)
-	if err := d.c.Recipe(ctx, "gitlab_token", map[string]any{"base_url": d.run.BaseURL, "project": d.run.Target, "name": d.run.TokenName,
+	if err := d.c.Recipe(ctx, RecipeGitLabToken, map[string]any{"base_url": d.run.BaseURL, "project": d.run.Target, "name": d.run.TokenName,
 		"role": d.run.TokenRole, "scopes": d.run.TokenScopes, "expires": expires}); err != nil {
 		return fmt.Errorf("The setup browser didn't start filling in the token form (%s). Nothing was made.", firstLineOf(err))
 	}
@@ -516,14 +516,14 @@ var hookEvents = []string{"pipeline", "merge_requests", "issues", "note"}
 // webhook with their own sign-in, since the project token is a Developer's.
 func (d *browserDrive) addHook(ctx context.Context, i store.Integration) (store.Integration, string, string) {
 	d.step = StepWebhook
-	err := d.c.Recipe(ctx, "gitlab_webhook", map[string]any{"base_url": d.run.BaseURL, "project": d.run.Target,
+	err := d.c.Recipe(ctx, RecipeGitLabWebhook, map[string]any{"base_url": d.run.BaseURL, "project": d.run.Target,
 		"url": d.s.WebhookURL(i), "secret": d.s.secret(i), "events": hookEvents})
 	if err != nil {
 		return i, store.StepFailed, fmt.Sprintf("The setup browser didn't start the webhook form (%s). Add the webhook by hand from the integration's setup.", firstLineOf(err))
 	}
 	setStep(&d.run, StepWebhook, store.StepRunning, stepNotes[StepWebhook])
 	_ = d.save(ctx)
-	if _, err := d.follow(ctx, hookWait, func(st BrowserState) bool { return st.Recipe == "gitlab_webhook" && st.RecipeDone }); err != nil {
+	if _, err := d.follow(ctx, hookWait, func(st BrowserState) bool { return st.Recipe == RecipeGitLabWebhook && st.RecipeDone }); err != nil {
 		return i, store.StepFailed, clipNote(err.Error()) + ". Add the webhook by hand from the integration's setup."
 	}
 	return i, store.StepDone, "Added in GitLab. The first event from GitLab will show it works."
