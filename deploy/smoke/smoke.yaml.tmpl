@@ -64,11 +64,17 @@ spec:
 # Workbench's tools. The URL's origin is kagent's control-plane URL, for
 # which Substrate replaces the Authorization header with the Actor's runtime
 # token; the literal value is only a placeholder for it to replace.
+# kagent's controller lists a server's tools from outside any Actor, so it
+# sends the placeholder and Workbench answers Unauthorized every few
+# minutes. The discovery label turns that listing off: each agent's runtime
+# lists the tools itself, inside its Actor, as it already does. Crew copies
+# carry the label too (crew.SyncBots).
 apiVersion: api.kagent.dev/v1alpha3
 kind: RemoteMCPServer
 metadata:
   name: workbench-api
   namespace: ${NAMESPACE}
+  labels: {kagent.dev/discovery: disabled}
 spec:
   description: Workbench tools (smoke test binding)
   protocol: STREAMABLE_HTTP
