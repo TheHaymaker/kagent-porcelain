@@ -2046,6 +2046,8 @@ for p in json.load(sys.stdin)["items"]:
     for cd in st.get("conditions", []):
         print("  condition %s=%s %s %s" % (cd["type"], cd["status"], cd.get("lastTransitionTime"), cd.get("message", "")[:200]))
 '
+  say "setup-egress-out rules"
+  kubectl -n "$ns" get networkpolicy setup-egress-out -o jsonpath='{.spec.egress}' || true; echo
   say "Events in $ns"
   kubectl -n "$ns" get events --sort-by=.lastTimestamp 2>/dev/null | tail -40 | cut -c1-300 || true
   for p in $(kubectl -n "$ns" get pods -o name); do
