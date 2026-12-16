@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestParseSpec(t *testing.T) {
@@ -84,5 +85,25 @@ func TestBuildImage(t *testing.T) {
 		if _, err := c.buildImage(bad[0], bad[1], bad[2]); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%v: %v", bad, err)
 		}
+	}
+}
+
+// A test copy is waited for inside one tool call, and kagent gives a tool
+// call 30s by default: waiting longer timed the call out instead of
+// answering "still starting".
+func TestReadyWaitFitsInAToolCall(t *testing.T) {
+	for in, want := range map[int]time.Duration{0: MaxReadyTimeout, 10: 10 * time.Second, 120: MaxReadyTimeout} {
+		c := Config{DraftNamespace: "workbench-connector-drafts", TestImagePrefixes: []string{testPrefix},
+			DeployImagePrefixes: []string{"us-central1-docker.pkg.dev/proj/workbench/"}, CallerNamespace: "kagent",
+			CallerPodLabels: map[string]string{"a": "b"}, ReadyTimeoutSeconds: in}
+		if err := c.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		if c.ReadyTimeout != want {
+			t.Errorf("readyTimeoutSeconds %d: waits %s, want %s", in, c.ReadyTimeout, want)
+		}
+	}
+	if MaxReadyTimeout >= 30*time.Second {
+		t.Errorf("MaxReadyTimeout %s leaves no room inside kagent's 30s tool call", MaxReadyTimeout)
 	}
 }

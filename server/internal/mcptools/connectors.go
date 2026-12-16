@@ -66,7 +66,8 @@ func (t *Tools) registerConnectors(s *mcp.Server) {
 			"Pass the project, the commit whose GitLab pipeline passed (its build-image job pushed the image) and which kind of build it is, and the project's connector.yaml as committed. Writes are always off in a test copy. " +
 			"If the connector needs a credential, the crew must already hold it as a secret, stored by the system's owner with the secure form on the crew's page; never ask for it in chat. " +
 			"Calling it again with a new image moves the same test copy to it and clears the earlier results. " +
-			"Returns whether the copy is running, each tool with its last result, and any difference between connector.yaml and what the copy serves; fix those first.",
+			"Returns whether the copy is running, each tool with its last result, and any difference between connector.yaml and what the copy serves; fix those first. " +
+			"It waits only a little for the copy to start: if it comes back still starting, read connector_status in a minute rather than calling this again.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: no, IdempotentHint: true, OpenWorldHint: no}}, t.connectorTestCopy)
 	mcp.AddTool(s, &mcp.Tool{Name: ToolConnectorTryTool, Title: "Try a connector tool",
 		Description: "Call one read-only tool of a connector's test copy with real arguments and record what came back. " +
