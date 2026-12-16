@@ -369,6 +369,15 @@ to a staging bucket and built as a plain `docker build` of the repository
 root, as a dedicated service account, into the builds repository only.
 Reading build logs needs `roles/logging.viewer` for the server's own identity.
 
+Build starts are bounded, both kinds together, by what Cloud Build reports for
+the builds this server tagged, so the limits hold across restarts: at most 8
+unfinished builds in all, 2 of one app, and 20 started for one app in the
+last hour. A start for a commit whose build of the same kind is still running
+returns that build (`already_running: true`) instead of starting another.
+When Cloud Build can't be asked, nothing starts. Builds stay out of the
+approval classes: bots run checks on every push, and these limits bound the
+spend instead.
+
 | Tool | Does | readOnly | destructive | idempotent | openWorld | Always-ask |
 | --- | --- | --- | --- | --- | --- | --- |
 | `build_start_image` | resolve ref → commit, upload the tree, start the build; returns `build_id` and the `<repo>/<project>:<commit12>` tag | no | no | no | no | no |
@@ -383,6 +392,9 @@ Reading build logs needs `roles/logging.viewer` for the server's own identity.
 | `-repository` | `BUILD_REPOSITORY` | `builds` |
 | `-bucket` | `BUILD_BUCKET` | – |
 | `-service-account` | `BUILD_SERVICE_ACCOUNT` | – |
+| `-max-active` | `BUILD_MAX_ACTIVE` | `8` |
+| `-max-active-per-app` | `BUILD_MAX_ACTIVE_PER_APP` | `2` |
+| `-max-per-hour-per-app` | `BUILD_MAX_PER_HOUR_PER_APP` | `20` |
 
 ## bigquery-mcp
 

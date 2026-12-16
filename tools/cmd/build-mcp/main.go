@@ -31,6 +31,9 @@ func main() {
 	repo := config.String(fs, "repository", "BUILD_REPOSITORY", "builds", "builds repository id")
 	bucket := config.String(fs, "bucket", "BUILD_BUCKET", "", "staging bucket for build sources")
 	sa := config.String(fs, "service-account", "BUILD_SERVICE_ACCOUNT", "", "service account builds run as")
+	maxActive := config.Int64(fs, "max-active", "BUILD_MAX_ACTIVE", build.DefaultMaxActive, "unfinished builds at once, in all")
+	maxPerApp := config.Int64(fs, "max-active-per-app", "BUILD_MAX_ACTIVE_PER_APP", build.DefaultMaxActivePerApp, "unfinished builds of one app at once")
+	maxPerHour := config.Int64(fs, "max-per-hour-per-app", "BUILD_MAX_PER_HOUR_PER_APP", build.DefaultMaxPerHourPerApp, "builds one app may start in an hour")
 	_ = fs.Parse(os.Args[1:])
 
 	gcfg := gitlab.Config{BaseURL: *baseURL, AllowedGroup: *group, TemplateGroup: *tmplGroup, TokenFile: *tokenFile}
@@ -41,7 +44,8 @@ func main() {
 	if _, err := tok(); err != nil {
 		app.Fatal(name, err)
 	}
-	cfg := build.Config{Project: *project, Location: *location, Repository: *repo, Bucket: *bucket, ServiceAccount: *sa}
+	cfg := build.Config{Project: *project, Location: *location, Repository: *repo, Bucket: *bucket, ServiceAccount: *sa,
+		MaxActive: int(*maxActive), MaxActivePerApp: int(*maxPerApp), MaxPerHourPerApp: int(*maxPerHour)}
 	if err := cfg.Validate(); err != nil {
 		app.Fatal(name, err)
 	}

@@ -7,13 +7,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -61,6 +66,10 @@ type fakeGCP struct {
 	mu       sync.Mutex
 	uploaded map[string]string
 	created  map[string]any
+	creates  int
+	builds   []fakeBuild // what builds.list sees, oldest first
+	listErr  bool
+	filters  []string
 	status   string
 	tags     []string
 	steps    []map[string]any
@@ -88,7 +97,51 @@ func (f *fakeGCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{}`))
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/projects/wb-builds/builds":
 		_ = json.NewDecoder(r.Body).Decode(&f.created)
-		_ = json.NewEncoder(w).Encode(map[string]any{"metadata": map[string]any{"build": map[string]any{"id": buildID, "logUrl": "https://console/logs"}}})
+		id := buildID
+		if f.creates > 0 {
+			id = fmt.Sprintf("%08d-2222-3333-4444-555555555555", f.creates)
+		}
+		f.creates++
+		var tags []string
+		for _, t := range f.created["tags"].([]any) {
+			tags = append(tags, t.(string))
+		}
+		obj := f.created["source"].(map[string]any)["storageSource"].(map[string]any)["object"].(string)
+		f.builds = append(f.builds, fakeBuild{id: id, tags: tags, object: obj, status: "WORKING", created: fakeNow})
+		_ = json.NewEncoder(w).Encode(map[string]any{"metadata": map[string]any{"build": map[string]any{"id": id, "logUrl": "https://console/logs"}}})
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/projects/wb-builds/builds":
+		if f.listErr {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		filter := r.URL.Query().Get("filter")
+		f.filters = append(f.filters, filter)
+		size, _ := strconv.Atoi(r.URL.Query().Get("pageSize"))
+		tag := regexp.MustCompile(`tags="([^"]+)"`).FindStringSubmatch(filter)[1]
+		var since time.Time
+		if m := regexp.MustCompile(`create_time>"([^"]+)"`).FindStringSubmatch(filter); m != nil {
+			since, _ = time.Parse(time.RFC3339, m[1])
+		}
+		var out []map[string]any
+		for _, b := range f.builds {
+			if !slices.Contains(b.tags, tag) {
+				continue
+			}
+			if strings.Contains(filter, "status=") && b.status != "QUEUED" && b.status != "WORKING" && b.status != "PENDING" {
+				continue
+			}
+			if !since.IsZero() && !b.created.After(since) {
+				continue
+			}
+			out = append(out, map[string]any{"id": b.id, "tags": b.tags, "logUrl": "https://console/" + b.id,
+				"source": map[string]any{"storageSource": map[string]any{"bucket": "wb-staging", "object": b.object}}})
+		}
+		res := map[string]any{}
+		if len(out) > size {
+			out, res["nextPageToken"] = out[:size], "more"
+		}
+		res["builds"] = out
+		_ = json.NewEncoder(w).Encode(res)
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/projects/wb-builds/builds/"+buildID:
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"id": buildID, "status": f.status, "statusDetail": "step 0 failed", "tags": f.tags, "steps": f.steps,
@@ -103,6 +156,33 @@ func (f *fakeGCP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"entries": entries})
 	default:
 		w.WriteHeader(404)
+	}
+}
+
+// fakeBuild is a build as builds.list reports it.
+type fakeBuild struct {
+	id, object, status string
+	tags               []string
+	created            time.Time
+}
+
+var fakeNow = time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+
+// seed adds n builds of app at another commit, created at the given time.
+func (f *fakeGCP) seed(app, status string, created time.Time, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range n {
+		f.builds = append(f.builds, fakeBuild{id: fmt.Sprintf("seed-%s-%d-%d", app, len(f.builds), i), status: status, created: created,
+			tags: []string{"workbench", tagChecks, "wb-" + app}, object: "sources/" + app + "/other" + strconv.Itoa(i) + ".tgz"})
+	}
+}
+
+func (f *fakeGCP) finishAll() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.builds {
+		f.builds[i].status = "SUCCESS"
 	}
 }
 
@@ -121,7 +201,9 @@ func setup(t *testing.T) (*fakeGCP, *mcp.ClientSession) {
 		"node-app": tgz(t, "package-lock.json", "package.json"),
 		"bare-app": tgz(t, "README.md", "sub/uv.lock"),
 	}}
-	Register(s, NewClient(cfg, src, srv.Client()))
+	c := NewClient(cfg, src, srv.Client())
+	c.now = func() time.Time { return fakeNow }
+	Register(s, c)
 	return f, mcpxtest.Connect(t, s, "alice")
 }
 
@@ -190,8 +272,13 @@ func TestRunChecksChoosesStepsFromTheProject(t *testing.T) {
 	if strings.Contains(string(b), `"images"`) {
 		t.Errorf("a check run must push no image: %s", b)
 	}
-	// A second run at the same commit reuses the uploaded source.
+	// A second run at the same commit, once the first has finished, reuses
+	// the uploaded source.
+	f.finishAll()
 	mcpxtest.MustOK(t, cs, "build_run_checks", map[string]any{"project": "py-app"}, &out)
+	if out.AlreadyRunning || f.creates != 2 {
+		t.Fatalf("a finished run is not reused: %+v, %d builds", out, f.creates)
+	}
 	mcpxtest.MustOK(t, cs, "build_run_checks", map[string]any{"project": "node-app"}, &out)
 	if strings.Join(out.Checks, ",") != "install,lint,tests" {
 		t.Fatalf("%+v", out)
@@ -217,5 +304,67 @@ func TestStatusOfChecksReturnsOutputAndTheFailedStep(t *testing.T) {
 	mcpxtest.MustOK(t, cs, "build_get_status", map[string]any{"build_id": buildID}, &out)
 	if out.FailedStep != "lint" || !strings.Contains(out.Output, "F401") {
 		t.Fatalf("%+v", out)
+	}
+}
+
+// A build of a commit that is already running is returned rather than
+// started again; the other kind of build of the same commit still starts.
+func TestARunningBuildOfTheCommitIsReused(t *testing.T) {
+	f, cs := setup(t)
+	var first, again StartOut
+	mcpxtest.MustOK(t, cs, "build_start_image", map[string]any{"project": "expense-tracker"}, &first)
+	mcpxtest.MustOK(t, cs, "build_start_image", map[string]any{"project": "expense-tracker"}, &again)
+	if !again.AlreadyRunning || again.BuildID != first.BuildID || again.Image != first.Image || f.creates != 1 {
+		t.Fatalf("first %+v, again %+v, %d builds started", first, again, f.creates)
+	}
+	if first.AlreadyRunning {
+		t.Fatalf("the first build is new: %+v", first)
+	}
+	var checks ChecksOut
+	mcpxtest.MustOK(t, cs, "build_run_checks", map[string]any{"project": "py-app"}, &checks)
+	mcpxtest.MustOK(t, cs, "build_run_checks", map[string]any{"project": "py-app"}, &checks)
+	if !checks.AlreadyRunning || strings.Join(checks.Checks, ",") != "install,lint,format,tests" || f.creates != 2 {
+		t.Fatalf("%+v, %d builds started", checks, f.creates)
+	}
+	for _, fl := range f.filters {
+		if !strings.Contains(fl, `tags="`) {
+			t.Errorf("every list is filtered by a Workbench tag: %s", fl)
+		}
+	}
+}
+
+// Build starts are bounded per app at once, in all at once, and per app per
+// hour, from what Cloud Build reports; when it cannot be asked, nothing
+// starts (L12).
+func TestBuildStartsAreBounded(t *testing.T) {
+	start := map[string]any{"project": "py-app"}
+	for _, c := range []struct {
+		name string
+		prep func(f *fakeGCP)
+		err  string
+	}{
+		{"two of the app running", func(f *fakeGCP) { f.seed("py-app", "WORKING", fakeNow, 2) }, "py-app already has 2 builds running"},
+		{"one of the app running", func(f *fakeGCP) { f.seed("py-app", "QUEUED", fakeNow, 1) }, ""},
+		{"eight running in all", func(f *fakeGCP) { f.seed("node-app", "WORKING", fakeNow, 4); f.seed("other", "PENDING", fakeNow, 4) },
+			"Workbench already has 8 builds running"},
+		{"twenty this hour", func(f *fakeGCP) { f.seed("py-app", "SUCCESS", fakeNow.Add(-50*time.Minute), 20) }, "py-app has started 20 builds in the last hour"},
+		{"twenty earlier", func(f *fakeGCP) { f.seed("py-app", "FAILURE", fakeNow.Add(-61*time.Minute), 20) }, ""},
+		{"Cloud Build cannot be asked", func(f *fakeGCP) { f.listErr = true }, "checking the builds already running"},
+	} {
+		f, cs := setup(t)
+		c.prep(f)
+		if c.err == "" {
+			var out ChecksOut
+			mcpxtest.MustOK(t, cs, "build_run_checks", start, &out)
+			if out.AlreadyRunning || f.creates != 1 {
+				t.Errorf("%s: %+v, %d builds started", c.name, out, f.creates)
+			}
+			continue
+		}
+		mcpxtest.MustErr(t, cs, "build_run_checks", start, c.err)
+		mcpxtest.MustErr(t, cs, "build_start_image", map[string]any{"project": "py-app"}, c.err)
+		if f.creates != 0 || len(f.uploaded) != 0 {
+			t.Errorf("%s: refused, yet %d builds started and %d sources uploaded", c.name, f.creates, len(f.uploaded))
+		}
 	}
 }
