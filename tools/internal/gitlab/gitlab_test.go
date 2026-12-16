@@ -807,7 +807,8 @@ func TestCommentFooterNamesBotAndCrew(t *testing.T) {
 	} {
 		f, cs := setupWith(t, c.headers)
 		f.handlers["GET /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) {
-			_ = json.NewEncoder(w).Encode(map[string]any{"iid": 7, "project_id": 42, "state": "opened"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"iid": 7, "project_id": 42, "state": "opened", "sha": "abc",
+				"head_pipeline": map[string]any{"id": 1, "status": "success", "sha": "abc"}})
 		}
 		f.handlers["POST /api/v4/projects/42/merge_requests/7/notes"] = func(w http.ResponseWriter, r *http.Request) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"id": 55})
@@ -819,11 +820,14 @@ func TestCommentFooterNamesBotAndCrew(t *testing.T) {
 	}
 }
 
-// A comment claiming checks passed is posted as the head commit's pipeline
-// really is: corrected when it failed, is running or never ran, left alone
-// when it succeeded, and never dropped.
+// A merge request comment is posted with the head commit's pipeline as it
+// really is, whatever its wording (L13): unless the pipeline succeeded, the
+// real state follows the comment, and a claim that checks passed is struck
+// through. A comment on a merge request whose pipeline succeeded is left as
+// written, and no comment is ever dropped.
 func TestCommentChecksClaimIsCorrected(t *testing.T) {
 	const head = "2c3a18e8aa11bb22cc33dd44ee55ff6677889900"
+	const state = "**Checks, as Workbench read them:** "
 	for _, c := range []struct {
 		name     string
 		pipeline any    // the merge request's head_pipeline
@@ -833,17 +837,26 @@ func TestCommentChecksClaimIsCorrected(t *testing.T) {
 		keep     bool
 	}{
 		{name: "failed", pipeline: map[string]any{"id": 900, "status": "failed", "sha": head}, body: "Fixed the date. All checks passed.",
-			want: []string{"~~All checks passed~~", "not so: GitLab pipeline #900 on 2c3a18e8: failed (jobs: test, lint)", "Fixed the date."}},
+			want: []string{"~~All checks passed~~", "not so: GitLab pipeline #900 on 2c3a18e8: failed (jobs: test, lint)", "Fixed the date.",
+				state + "GitLab pipeline #900 on 2c3a18e8: failed (jobs: test, lint)."}},
+		{name: "reworded", pipeline: map[string]any{"id": 900, "status": "failed", "sha": head},
+			body: "Everything is green ✅ and the suite came back clean. Ready to merge.",
+			want: []string{"Everything is green ✅ and the suite came back clean. Ready to merge.\n\n" + state +
+				"GitLab pipeline #900 on 2c3a18e8: failed (jobs: test, lint)."}},
+		{name: "reworded, pipeline succeeded", pipeline: map[string]any{"id": 902, "status": "success", "sha": head},
+			body: "Everything is green ✅. Ready to merge.", keep: true},
 		{name: "running", pipeline: map[string]any{"id": 901, "status": "running", "sha": head}, body: "CI is green now.",
-			want: []string{"~~CI is green~~", "GitLab pipeline #901 on 2c3a18e8: running"}},
+			want: []string{"~~CI is green~~", "GitLab pipeline #901 on 2c3a18e8: running", state + "GitLab pipeline #901 on 2c3a18e8: running."}},
 		{name: "older head pipeline, none on the head commit", pipeline: map[string]any{"id": 800, "status": "success", "sha": "0ld"}, list: `[]`,
-			body: "the pipeline passed", want: []string{"~~pipeline passed~~", "no GitLab pipeline has run on 2c3a18e8 yet"}},
+			body: "the pipeline passed", want: []string{"~~pipeline passed~~", "no GitLab pipeline has run on 2c3a18e8 yet", state + "no GitLab pipeline has run on 2c3a18e8 yet."}},
 		{name: "found among the MR's pipelines", pipeline: nil, list: `[{"id":905,"status":"success","sha":"` + head + `"}]`,
 			body: "Checks pass.", keep: true},
 		{name: "succeeded", pipeline: map[string]any{"id": 902, "status": "success", "sha": head}, body: "All checks passed.", keep: true},
 		{name: "lookup fails", pipeline: nil, list: "", body: "All checks passed.",
-			want: []string{"~~All checks passed~~", "Workbench could not read the GitLab pipeline on 2c3a18e8 to confirm this"}},
-		{name: "no claim", pipeline: map[string]any{"id": 903, "status": "failed", "sha": head}, body: "The checks failed on test.", keep: true},
+			want: []string{"~~All checks passed~~", "Workbench could not read the GitLab pipeline on 2c3a18e8 to confirm this",
+				state + "Workbench could not read the GitLab pipeline on 2c3a18e8."}},
+		{name: "no claim", pipeline: map[string]any{"id": 903, "status": "failed", "sha": head}, body: "The checks failed on test.",
+			want: []string{"The checks failed on test.\n\n" + state + "GitLab pipeline #903 on 2c3a18e8: failed."}},
 	} {
 		f, cs := setup(t)
 		f.handlers["GET /api/v4/projects/42/merge_requests/7"] = func(w http.ResponseWriter, r *http.Request) {

@@ -130,10 +130,11 @@ func short(sha string) string {
 
 // String is the pipeline's real state in one phrase.
 func (p pipelineState) String() string {
+	on := cmpOr(short(p.SHA), "the head commit")
 	if !p.Found {
-		return "no GitLab pipeline has run on " + short(p.SHA) + " yet"
+		return "no GitLab pipeline has run on " + on + " yet"
 	}
-	s := fmt.Sprintf("GitLab pipeline #%d on %s: %s", p.ID, short(p.SHA), p.Status)
+	s := fmt.Sprintf("GitLab pipeline #%d on %s: %s", p.ID, on, p.Status)
 	if len(p.FailedJobs) > 0 {
 		s += " (jobs: " + strings.Join(p.FailedJobs, ", ") + ")"
 	}
@@ -161,6 +162,24 @@ func correctChecksClaims(body string, p pipelineState, lookupErr error) string {
 	return checksClaim.ReplaceAllStringFunc(body, func(m string) string {
 		return "~~" + m + "~~ **(" + note + ")**"
 	})
+}
+
+// withPipelineState is a merge request comment as posted: unless the head
+// commit's pipeline succeeded, it ends with that pipeline's real state, so
+// no wording can leave a reader thinking the checks passed (L13). The
+// phrase matching in correctChecksClaims is only the second line of
+// defence: it strikes through the claims it recognises. A comment on a
+// merge request whose pipeline succeeded is posted as written.
+func withPipelineState(body string, p pipelineState, lookupErr error) string {
+	if lookupErr == nil && p.Found && p.Status == "success" {
+		return body
+	}
+	body = strings.TrimRight(correctChecksClaims(body, p, lookupErr), "\n")
+	state := p.String()
+	if lookupErr != nil {
+		state = "Workbench could not read the GitLab pipeline on " + cmpOr(short(p.SHA), "the head commit")
+	}
+	return body + "\n\n**Checks, as Workbench read them:** " + state + "."
 }
 
 // headPipeline reads the latest pipeline on a merge request's head commit:
