@@ -61,6 +61,8 @@
 #   up.sh db-rollback  the bundled PostgreSQL back on kagent's own image
 #   up.sh controller-check  kagent's controller (the Workbench server): pods, events, logs (read-only)
 #   up.sh features-check  schema version, pgvector, tables, server errors, gateway, ingest (read-only)
+#   up.sh approval-check  decided approvals matching APPROVAL_MATCH: delivered or not,
+#                    their delivery entries in Activity, and the server's delivery log lines (read-only)
 #   up.sh builder    the Gemini builder agent and its planner, tester and reviewer helpers,
 #                    the Verifier, the Concierge, the Designer, and the Analyst with
 #                    read-only bigquery-mcp (ANALYST_DATASETS: the datasets it may read)
@@ -1739,6 +1741,55 @@ print("  team %s: $%.3f spent of $%s (%s), resets %s, models %s" % (sys.argv[1],
 # phase_db_rollback puts kagent's bundled PostgreSQL back on kagent's own
 # image (every container, as the pgvector switch changed every container),
 # waits for it, then for kagent's controller to answer again.
+# phase_approval_check shows whether decided approvals reached their paused
+# task: approvals decided in the last APPROVAL_DAYS days (default 3) whose
+# agent, hint or tool calls mention APPROVAL_MATCH (default
+# office-locations-hours), their delivery entries in Activity, the count of
+# all decided approvals still undelivered, and the server's log lines about
+# delivery from the last hour. Read-only: every query runs in a read-only
+# transaction. It prints no reasons, decisions or tool arguments, since the
+# deploy logs are public.
+phase_approval_check() {
+  kubeconfig
+  deploy_hold
+  local match=${APPROVAL_MATCH:-office-locations-hours} days=${APPROVAL_DAYS:-3}
+  [[ $match =~ ^[A-Za-z0-9._-]+$ ]] || die "APPROVAL_MATCH may hold only letters, digits, dots, dashes and underscores"
+  [[ $days =~ ^[0-9]{1,2}$ ]] || die "APPROVAL_DAYS must be a whole number of days, up to 99"
+  local pg; pg=$(kubectl -n "$NAMESPACE" get pod -l app.kubernetes.io/name=kagent,app.kubernetes.io/component=database --field-selector=status.phase=Running -o name | head -1)
+  [[ -n $pg ]] || die "cannot find kagent's bundled PostgreSQL pod"
+  local q='PGOPTIONS="-c default_transaction_read_only=on" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -A -F " | " -v ON_ERROR_STOP=1'
+  say "Decided approvals in the last $days days matching $match"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<SQL
+select id, state, delivered, decided_at, agent, kind, left(hint, 80) as hint
+  from workbench.approval
+ where state in ('approved', 'rejected') and decided_at > now() - interval '$days days'
+   and (agent ilike '%$match%' or hint ilike '%$match%' or calls::text ilike '%$match%')
+ order by decided_at desc limit 20;
+SQL
+  say "Their delivery entries in Activity"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<SQL
+select e.time, e.approval_id, e.type, left(e.summary, 120) as summary, left(coalesce(e.detail->>'error', e.detail->>'state', ''), 200) as detail
+  from workbench.audit_event e
+  join workbench.approval a on a.id = e.approval_id
+ where a.state in ('approved', 'rejected') and a.decided_at > now() - interval '$days days'
+   and (a.agent ilike '%$match%' or a.hint ilike '%$match%' or a.calls::text ilike '%$match%')
+   and e.type like 'approval.%'
+ order by e.seq desc limit 40;
+SQL
+  say "All decided approvals not yet delivered"
+  kubectl -n "$NAMESPACE" exec -i "$pg" -c postgresql -- sh -c "$q" <<'SQL'
+select count(*) as undelivered, min(decided_at) as oldest, max(decided_at) as newest
+  from workbench.approval where state in ('approved', 'rejected') and not delivered;
+SQL
+  say "Server log lines about delivery, last hour"
+  local logs; logs=$(kubectl -n "$NAMESPACE" logs deploy/kagent-controller --since=60m 2>&1 || true)
+  local pat
+  for pat in 'decision not yet delivered' 'list undelivered decisions' 'AUDIT WRITE FAILED' 'mark undeliverable decision'; do
+    echo "  \"$pat\": $(grep -c -- "$pat" <<<"$logs" || true)"
+  done
+  grep -E 'decision not yet delivered|list undelivered decisions|AUDIT WRITE FAILED|mark undeliverable decision' <<<"$logs" | tail -10 | cut -c1-400 || true
+}
+
 phase_db_rollback() {
   kubeconfig
   deploy_hold
@@ -4169,6 +4220,7 @@ case ${1:-} in
   db-check) phase_check >/dev/null; phase_db_check ;;
   controller-check) phase_check >/dev/null; phase_controller_check ;;
   features-check) phase_check >/dev/null; phase_features_check ;;
+  approval-check) phase_check >/dev/null; phase_approval_check ;;
   db-rollback) phase_check; phase_db_rollback ;;
   builder) phase_check; phase_builder ;;
   bots) phase_check; phase_bots ;;
