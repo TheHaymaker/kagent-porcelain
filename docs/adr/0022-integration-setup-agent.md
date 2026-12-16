@@ -78,6 +78,41 @@ by hand.
 A step after the token that fails is marked on the card, and the run still
 finishes with what worked.
 
+## The setup browser (phase 2)
+
+Where Connect is not set up for a host, the run's way in is the guided
+browser (`integrations.setupBrowser`): a headless Chromium in the cluster
+that the Setup card shows as a small, movable picture of the page.
+
+- **One pod per run** (`setup-browser-<run>`), in its own namespace, with
+  no service account token, a read-only root filesystem, no capabilities,
+  a 75 minute deadline and a relay key in a Secret that only the server
+  knows (sealed in the run row). The browser itself only opens HTTPS
+  pages on the GitLab host (`gitlab.com` and `*.gitlab-static.net` for
+  GitLab.com) and the configured sign-in hosts; the namespace's
+  NetworkPolicy blocks cluster, private and metadata addresses and lets
+  only Workbench's server pods in.
+- **Start** (a maintainer, on an offered run) launches the pod and the
+  server drives it. The person signs in themselves; Workbench never sees
+  their password. Then Workbench fills in the project token page with the
+  plan and asks the person to press Create; the browser takes the token
+  off the page once, and Workbench checks it against the plan with
+  GitLab's API (name, scopes, expiry, role) before using it, revoking it
+  if it is not what was planned. It connects the project with the token
+  (phase 1's steps), fills in the webhook page with the address and
+  secret and asks the person to press Add webhook, stores the token as
+  the crew secret, and closes the browser.
+- **Watching and control**: only the person who pressed Start can watch
+  (`WatchSetupBrowser`, pictures and the page's real address), take
+  control and hand it back (`SetSetupBrowserControl`, audited) and send
+  input on their turn (`SendSetupBrowserInput`, never logged or kept).
+  Workbench drives only between their turns.
+- **Leases**: the driving server renews the run's lease; if it goes away,
+  any server's reaper fails the run and removes its pod, and removes pods
+  no run holds. Cancelling the run closes the browser.
+- No session is recorded; secrets on the token page are masked before a
+  picture is made.
+
 ## Caveats
 
 - On GitLab.com, project access tokens need a Premium or Ultimate
@@ -92,3 +127,9 @@ finishes with what worked.
 - Later webhook changes (rotating, deleting) use the integration's
   Developer token, which GitLab refuses for webhooks; those are done by
   hand from the integration's setup for now.
+- The setup browser is a real, undisguised headless browser. GitLab.com
+  may show it a bot check at sign-in; the person answers it on their turn,
+  and a check whose pages are on hosts the browser may not open shows as
+  blocked. Sign-in hosts for single sign-on go in `signInHosts`.
+- Phase 2 waits on the cluster's NetworkPolicy support (Calico): the
+  browser's own host list is not enough on its own.

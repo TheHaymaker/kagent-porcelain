@@ -84,6 +84,28 @@ func (g GitLab) TokenScopes(ctx context.Context) ([]string, error) {
 	return t.Scopes, err
 }
 
+// GitLabTokenSelf is what GitLab says of the token a client holds.
+type GitLabTokenSelf struct {
+	ID        int64    `json:"id"`
+	Name      string   `json:"name"`
+	Scopes    []string `json:"scopes"`
+	ExpiresAt string   `json:"expires_at"`
+	Active    bool     `json:"active"`
+	Revoked   bool     `json:"revoked"`
+}
+
+// TokenSelf asks GitLab about the client's own token.
+func (g GitLab) TokenSelf(ctx context.Context) (GitLabTokenSelf, error) {
+	var t GitLabTokenSelf
+	err := g.do(ctx, http.MethodGet, "/personal_access_tokens/self", nil, &t)
+	return t, err
+}
+
+// RevokeSelf revokes the client's own token.
+func (g GitLab) RevokeSelf(ctx context.Context) error {
+	return g.do(ctx, http.MethodDelete, "/personal_access_tokens/self", nil, nil)
+}
+
 // Access reports what a GitLab integration's stored token may do on its
 // project: reading issues needs Reporter; bots that comment and open merge
 // requests need the api scope and Developer. It never returns the token. It

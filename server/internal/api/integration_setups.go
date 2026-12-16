@@ -22,6 +22,7 @@ var setupStatusToProto = map[string]wb.IntegrationSetupStatus{
 var setupWayInToProto = map[string]wb.IntegrationSetupWayIn{
 	store.WayInConnect: wb.IntegrationSetupWayIn_INTEGRATION_SETUP_WAY_IN_CONNECT,
 	store.WayInManual:  wb.IntegrationSetupWayIn_INTEGRATION_SETUP_WAY_IN_MANUAL,
+	store.WayInBrowser: wb.IntegrationSetupWayIn_INTEGRATION_SETUP_WAY_IN_BROWSER,
 }
 
 var setupStepStateToProto = map[string]wb.IntegrationSetupStepState{
@@ -46,7 +47,7 @@ func (p people) integrationSetupOut(v integration.SetupView) *wb.IntegrationSetu
 		Status: setupStatusToProto[v.Status], Steps: steps, Detail: v.Detail, OfferedBy: p.person(v.OfferedBy),
 		StartedBy: p.person(v.StartedBy), StartedAt: tsp(v.StartedAt), IntegrationId: v.IntegrationID,
 		StoredSecretName: v.StoredSecretName, CanStart: v.CanStart, CanCancel: v.CanCancel, CreatedAt: tsp(v.CreatedAt),
-		UpdatedAt: tsp(v.UpdatedAt)}
+		UpdatedAt: tsp(v.UpdatedAt), BrowserLive: v.BrowserLive}
 	if !v.ProviderTokenExpires.IsZero() {
 		out.TokenExpiresOn = v.ProviderTokenExpires.Format("2006-01-02")
 	}
@@ -88,6 +89,19 @@ func (s *Server) StartIntegrationSetup(ctx context.Context, req *wb.StartIntegra
 	a, err := s.integrationActor(ctx)
 	if err != nil {
 		return nil, err
+	}
+	run, err := s.Integrations.GetSetupRun(ctx, a, req.GetId())
+	if err != nil {
+		return nil, integrationStatus(err)
+	}
+	if run.WayIn == store.WayInBrowser {
+		// The guided browser: Workbench opens it and drives it; the Setup
+		// card shows it. No address to go to.
+		v, err := s.Integrations.StartSetupBrowser(ctx, a, req.GetId())
+		if err != nil {
+			return nil, setupBrowserStatus(err)
+		}
+		return &wb.StartIntegrationSetupResponse{Setup: s.integrationSetupOut(ctx, v)}, nil
 	}
 	v, signIn, err := s.Integrations.StartSetupConnect(ctx, a, req.GetId())
 	if err != nil {

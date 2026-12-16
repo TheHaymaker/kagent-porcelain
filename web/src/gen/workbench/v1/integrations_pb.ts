@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/integrations.proto.
  */
 export const file_workbench_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("Ch93b3JrYmVuY2gvdjEvaW50ZWdyYXRpb25zLnByb3RvEgx3b3JrYmVuY2gudjEi/AQKC0ludGVncmF0aW9uEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEgwKBG5hbWUYAyABKAkSCwoDdXJsGAQgASgJEhAKCGJhc2VfdXJsGAUgASgJEg4KBnRhcmdldBgGIAEoCRIPCgdjcmV3X2lkGAcgASgJEhMKC2RlZmF1bHRfYm90GAggASgJEhYKDmhhc19jcmVkZW50aWFsGAkgASgIEhcKD2NyZWRlbnRpYWxfaGludBgKIAEoCRIvCgx3ZWJob29rX21vZGUYCyABKA4yGS53b3JrYmVuY2gudjEuV2ViaG9va01vZGUSLwoGc3RhdHVzGAwgASgOMh8ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU3RhdHVzEhUKDXN0YXR1c19kZXRhaWwYDSABKAkSEwoLd2ViaG9va191cmwYDiABKAkSNAoQbGFzdF9kZWxpdmVyeV9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKAoKY3JlYXRlZF9ieRgQIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SLgoKY3JlYXRlZF9hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKY2FuX21hbmFnZRgTIAEoCBIYChBoYW5kb2ZmX2NvbW1lbnRzGBQgASgIEhQKDGxhYmVsX2ZpbHRlchgVIAMoCRIOCgZhcHBfaWQYFiABKAkidAoMV2ViaG9va1NldHVwEgsKA3VybBgBIAEoCRIOCgZzZWNyZXQYAiABKAkSGwoTc291cmNlX3NldHRpbmdzX3VybBgDIAEoCRINCgVzdGVwcxgEIAMoCRIbChNhZGRlZF9hdXRvbWF0aWNhbGx5GAUgASgIIjgKFUludGVncmF0aW9uQ3JlZGVudGlhbBIQCgh1c2VybmFtZRgBIAEoCRINCgV0b2tlbhgCIAEoCSJWChpQYXJzZUludGVncmF0aW9uVVJMUmVxdWVzdBILCgN1cmwYASABKAkSKwoEa2luZBgCIAEoDjIdLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbktpbmQirgEKG1BhcnNlSW50ZWdyYXRpb25VUkxSZXNwb25zZRIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBIQCghiYXNlX3VybBgCIAEoCRIOCgZ0YXJnZXQYAyABKAkSFgoOc3VnZ2VzdGVkX25hbWUYBCABKAkSDwoHcHJvYmxlbRgFIAEoCRIXCg9jcmVkZW50aWFsX2hlbHAYBiABKAki1gEKGENyZWF0ZUludGVncmF0aW9uUmVxdWVzdBIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBILCgN1cmwYAiABKAkSDAoEbmFtZRgDIAEoCRIPCgdjcmV3X2lkGAQgASgJEhMKC2RlZmF1bHRfYm90GAUgASgJEjcKCmNyZWRlbnRpYWwYBiABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhMKC2FkZF93ZWJob29rGAcgASgIInYKGUNyZWF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SKQoFc2V0dXAYAiABKAsyGi53b3JrYmVuY2gudjEuV2ViaG9va1NldHVwIiMKFUdldEludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJIChZHZXRJbnRlZ3JhdGlvblJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uIoABChdMaXN0SW50ZWdyYXRpb25zUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEicKBHBhZ2UYAyABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QidQoYTGlzdEludGVncmF0aW9uc1Jlc3BvbnNlEi8KDGludGVncmF0aW9ucxgBIAMoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLpAQoYVXBkYXRlSW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhMKC3VwZGF0ZV9tYXNrGAIgAygJEgwKBG5hbWUYAyABKAkSDwoHY3Jld19pZBgEIAEoCRITCgtkZWZhdWx0X2JvdBgFIAEoCRIPCgdlbmFibGVkGAYgASgIEjcKCmNyZWRlbnRpYWwYByABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhgKEGhhbmRvZmZfY29tbWVudHMYCCABKAgSFAoMbGFiZWxfZmlsdGVyGAkgAygJIksKGVVwZGF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24iKAoaUm90YXRlV2ViaG9va1NlY3JldFJlcXVlc3QSCgoCaWQYASABKAkieAobUm90YXRlV2ViaG9va1NlY3JldFJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEikKBXNldHVwGAIgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZHZXRXZWJob29rU2V0dXBSZXF1ZXN0EgoKAmlkGAEgASgJIkQKF0dldFdlYmhvb2tTZXR1cFJlc3BvbnNlEikKBXNldHVwGAEgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZUZXN0SW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIlcKEEludGVncmF0aW9uQ2hlY2sSMgoFc3RhdGUYASABKA4yIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DaGVja1N0YXRlEg8KB21lc3NhZ2UYAiABKAkizAEKF1Rlc3RJbnRlZ3JhdGlvblJlc3BvbnNlEgoKAm9rGAEgASgIEg8KB3Jlc3VsdHMYAiADKAkSLgoLaW50ZWdyYXRpb24YAyABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SLgoGY2hlY2tzGAQgAygLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uQ2hlY2sSNAoHb3V0Y29tZRgFIAEoDjIjLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbkNoZWNrU3RhdGUiJwoZU2VuZFNhbXBsZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKEAQoaU2VuZFNhbXBsZVdvcmtJdGVtUmVzcG9uc2USDQoFdGl0bGUYASABKAkSEgoKZGVkdXBlX2tleRgCIAEoCRITCgtleHRlcm5hbF9pZBgDIAEoCRIuCgtpbnRlZ3JhdGlvbhgEIAEoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbiIlChdJbXBvcnRPcGVuSXNzdWVzUmVxdWVzdBIKCgJpZBgBIAEoCSLaAQoYSW1wb3J0T3Blbklzc3Vlc1Jlc3BvbnNlEg0KBWZvdW5kGAEgASgFEg4KBnF1ZXVlZBgCIAEoBRIXCg9hbHJlYWR5X3ByZXNlbnQYAyABKAUSDwoHc2tpcHBlZBgEIAEoBRIOCgZjYXBwZWQYBSABKAgSEQoJYW5vbnltb3VzGAYgASgIEi4KC2ludGVncmF0aW9uGAcgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEhEKCXJlbWFpbmluZxgIIAEoBRIPCgd3YXJuaW5nGAkgASgJIiYKGERlbGV0ZUludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIbChlEZWxldGVJbnRlZ3JhdGlvblJlc3BvbnNlIngKFEludGVncmF0aW9uU2V0dXBTdGVwEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRI2CgVzdGF0ZRgDIAEoDjInLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwU3RlcFN0YXRlEgwKBG5vdGUYBCABKAkifQoUSW50ZWdyYXRpb25TZXR1cFBsYW4SEgoKdG9rZW5fbmFtZRgBIAEoCRISCgp0b2tlbl9yb2xlGAIgASgJEhQKDHRva2VuX3Njb3BlcxgDIAMoCRISCgp0b2tlbl9kYXlzGAQgASgFEhMKC3NlY3JldF9uYW1lGAUgASgJItcFChBJbnRlZ3JhdGlvblNldHVwEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEgsKA3VybBgDIAEoCRIQCghiYXNlX3VybBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSDwoHY3Jld19pZBgGIAEoCRIRCgljcmV3X3NsdWcYByABKAkSMwoGd2F5X2luGAggASgOMiMud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBXYXlJbhIwCgRwbGFuGAkgASgLMiIud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBQbGFuEjQKBnN0YXR1cxgKIAEoDjIkLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwU3RhdHVzEjEKBXN0ZXBzGAsgAygLMiIud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBTdGVwEg4KBmRldGFpbBgMIAEoCRIoCgpvZmZlcmVkX2J5GA0gASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIoCgpzdGFydGVkX2J5GA4gASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIuCgpzdGFydGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5pbnRlZ3JhdGlvbl9pZBgQIAEoCRIYChB0b2tlbl9leHBpcmVzX29uGBEgASgJEhoKEnN0b3JlZF9zZWNyZXRfbmFtZRgSIAEoCRIRCgljYW5fc3RhcnQYEyABKAgSEgoKY2FuX2NhbmNlbBgUIAEoCBIuCgpjcmVhdGVkX2F0GBUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIoChpHZXRJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBIKCgJpZBgBIAEoCSJMChtHZXRJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2USLQoFc2V0dXAYASABKAsyHi53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25TZXR1cCIrCh1DYW5jZWxJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBIKCgJpZBgBIAEoCSJPCh5DYW5jZWxJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2USLQoFc2V0dXAYASABKAsyHi53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25TZXR1cCIqChxTdGFydEludGVncmF0aW9uU2V0dXBSZXF1ZXN0EgoKAmlkGAEgASgJImMKHVN0YXJ0SW50ZWdyYXRpb25TZXR1cFJlc3BvbnNlEi0KBXNldHVwGAEgASgLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXASEwoLc2lnbl9pbl91cmwYAiABKAkiTQofQ29tcGxldGVJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBINCgVzdGF0ZRgBIAEoCRIMCgRjb2RlGAIgASgJEg0KBWVycm9yGAMgASgJIlEKIENvbXBsZXRlSW50ZWdyYXRpb25TZXR1cFJlc3BvbnNlEi0KBXNldHVwGAEgASgLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXAqsAEKD0ludGVncmF0aW9uS2luZBIgChxJTlRFR1JBVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASGwoXSU5URUdSQVRJT05fS0lORF9HSVRMQUIQARIZChVJTlRFR1JBVElPTl9LSU5EX0pJUkEQAhIlCiFJTlRFR1JBVElPTl9LSU5EX0NMT1VEX01PTklUT1JJTkcQAxIcChhJTlRFR1JBVElPTl9LSU5EX0dSQUZBTkEQBCrCAQoRSW50ZWdyYXRpb25TdGF0dXMSIgoeSU5URUdSQVRJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASHgoaSU5URUdSQVRJT05fU1RBVFVTX1dBSVRJTkcQARIgChxJTlRFR1JBVElPTl9TVEFUVVNfQ09OTkVDVEVEEAISJgoiSU5URUdSQVRJT05fU1RBVFVTX05FRURTX0FUVEVOVElPThADEh8KG0lOVEVHUkFUSU9OX1NUQVRVU19ESVNBQkxFRBAEKmAKC1dlYmhvb2tNb2RlEhwKGFdFQkhPT0tfTU9ERV9VTlNQRUNJRklFRBAAEhoKFldFQkhPT0tfTU9ERV9BVVRPTUFUSUMQARIXChNXRUJIT09LX01PREVfTUFOVUFMEAIqrQEKFUludGVncmF0aW9uQ2hlY2tTdGF0ZRInCiNJTlRFR1JBVElPTl9DSEVDS19TVEFURV9VTlNQRUNJRklFRBAAEiIKHklOVEVHUkFUSU9OX0NIRUNLX1NUQVRFX1BBU1NFRBABEiIKHklOVEVHUkFUSU9OX0NIRUNLX1NUQVRFX0ZBSUxFRBACEiMKH0lOVEVHUkFUSU9OX0NIRUNLX1NUQVRFX1NLSVBQRUQQAyqCAgoWSW50ZWdyYXRpb25TZXR1cFN0YXR1cxIoCiRJTlRFR1JBVElPTl9TRVRVUF9TVEFUVVNfVU5TUEVDSUZJRUQQABIkCiBJTlRFR1JBVElPTl9TRVRVUF9TVEFUVVNfT0ZGRVJFRBABEiQKIElOVEVHUkFUSU9OX1NFVFVQX1NUQVRVU19TVEFSVEVEEAISJQohSU5URUdSQVRJT05fU0VUVVBfU1RBVFVTX0ZJTklTSEVEEAMSIwofSU5URUdSQVRJT05fU0VUVVBfU1RBVFVTX0ZBSUxFRBAEEiYKIklOVEVHUkFUSU9OX1NFVFVQX1NUQVRVU19DQU5DRUxMRUQQBSqMAQoVSW50ZWdyYXRpb25TZXR1cFdheUluEigKJElOVEVHUkFUSU9OX1NFVFVQX1dBWV9JTl9VTlNQRUNJRklFRBAAEiQKIElOVEVHUkFUSU9OX1NFVFVQX1dBWV9JTl9DT05ORUNUEAESIwofSU5URUdSQVRJT05fU0VUVVBfV0FZX0lOX01BTlVBTBACKpcCChlJbnRlZ3JhdGlvblNldHVwU3RlcFN0YXRlEiwKKElOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfVU5TUEVDSUZJRUQQABIoCiRJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX1BFTkRJTkcQARIoCiRJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX1JVTk5JTkcQAhIlCiFJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX0RPTkUQAxInCiNJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX0ZBSUxFRBAEEigKJElOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfU0tJUFBFRBAFMrgMChJJbnRlZ3JhdGlvblNlcnZpY2USagoTUGFyc2VJbnRlZ3JhdGlvblVSTBIoLndvcmtiZW5jaC52MS5QYXJzZUludGVncmF0aW9uVVJMUmVxdWVzdBopLndvcmtiZW5jaC52MS5QYXJzZUludGVncmF0aW9uVVJMUmVzcG9uc2USZAoRQ3JlYXRlSW50ZWdyYXRpb24SJi53b3JrYmVuY2gudjEuQ3JlYXRlSW50ZWdyYXRpb25SZXF1ZXN0Gicud29ya2JlbmNoLnYxLkNyZWF0ZUludGVncmF0aW9uUmVzcG9uc2USWwoOR2V0SW50ZWdyYXRpb24SIy53b3JrYmVuY2gudjEuR2V0SW50ZWdyYXRpb25SZXF1ZXN0GiQud29ya2JlbmNoLnYxLkdldEludGVncmF0aW9uUmVzcG9uc2USYQoQTGlzdEludGVncmF0aW9ucxIlLndvcmtiZW5jaC52MS5MaXN0SW50ZWdyYXRpb25zUmVxdWVzdBomLndvcmtiZW5jaC52MS5MaXN0SW50ZWdyYXRpb25zUmVzcG9uc2USZAoRVXBkYXRlSW50ZWdyYXRpb24SJi53b3JrYmVuY2gudjEuVXBkYXRlSW50ZWdyYXRpb25SZXF1ZXN0Gicud29ya2JlbmNoLnYxLlVwZGF0ZUludGVncmF0aW9uUmVzcG9uc2USagoTUm90YXRlV2ViaG9va1NlY3JldBIoLndvcmtiZW5jaC52MS5Sb3RhdGVXZWJob29rU2VjcmV0UmVxdWVzdBopLndvcmtiZW5jaC52MS5Sb3RhdGVXZWJob29rU2VjcmV0UmVzcG9uc2USXgoPR2V0V2ViaG9va1NldHVwEiQud29ya2JlbmNoLnYxLkdldFdlYmhvb2tTZXR1cFJlcXVlc3QaJS53b3JrYmVuY2gudjEuR2V0V2ViaG9va1NldHVwUmVzcG9uc2USXgoPVGVzdEludGVncmF0aW9uEiQud29ya2JlbmNoLnYxLlRlc3RJbnRlZ3JhdGlvblJlcXVlc3QaJS53b3JrYmVuY2gudjEuVGVzdEludGVncmF0aW9uUmVzcG9uc2USZwoSU2VuZFNhbXBsZVdvcmtJdGVtEicud29ya2JlbmNoLnYxLlNlbmRTYW1wbGVXb3JrSXRlbVJlcXVlc3QaKC53b3JrYmVuY2gudjEuU2VuZFNhbXBsZVdvcmtJdGVtUmVzcG9uc2USYQoQSW1wb3J0T3Blbklzc3VlcxIlLndvcmtiZW5jaC52MS5JbXBvcnRPcGVuSXNzdWVzUmVxdWVzdBomLndvcmtiZW5jaC52MS5JbXBvcnRPcGVuSXNzdWVzUmVzcG9uc2USZAoRRGVsZXRlSW50ZWdyYXRpb24SJi53b3JrYmVuY2gudjEuRGVsZXRlSW50ZWdyYXRpb25SZXF1ZXN0Gicud29ya2JlbmNoLnYxLkRlbGV0ZUludGVncmF0aW9uUmVzcG9uc2USagoTR2V0SW50ZWdyYXRpb25TZXR1cBIoLndvcmtiZW5jaC52MS5HZXRJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBopLndvcmtiZW5jaC52MS5HZXRJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2UScwoWQ2FuY2VsSW50ZWdyYXRpb25TZXR1cBIrLndvcmtiZW5jaC52MS5DYW5jZWxJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBosLndvcmtiZW5jaC52MS5DYW5jZWxJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2UScAoVU3RhcnRJbnRlZ3JhdGlvblNldHVwEioud29ya2JlbmNoLnYxLlN0YXJ0SW50ZWdyYXRpb25TZXR1cFJlcXVlc3QaKy53b3JrYmVuY2gudjEuU3RhcnRJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2USeQoYQ29tcGxldGVJbnRlZ3JhdGlvblNldHVwEi0ud29ya2JlbmNoLnYxLkNvbXBsZXRlSW50ZWdyYXRpb25TZXR1cFJlcXVlc3QaLi53b3JrYmVuY2gudjEuQ29tcGxldGVJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2VCTVpLZ2l0aHViLmNvbS90aGVoYXltYWtlci9rYWdlbnQtcG9yY2VsYWluL3NlcnZlci9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Ch93b3JrYmVuY2gvdjEvaW50ZWdyYXRpb25zLnByb3RvEgx3b3JrYmVuY2gudjEi/AQKC0ludGVncmF0aW9uEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEgwKBG5hbWUYAyABKAkSCwoDdXJsGAQgASgJEhAKCGJhc2VfdXJsGAUgASgJEg4KBnRhcmdldBgGIAEoCRIPCgdjcmV3X2lkGAcgASgJEhMKC2RlZmF1bHRfYm90GAggASgJEhYKDmhhc19jcmVkZW50aWFsGAkgASgIEhcKD2NyZWRlbnRpYWxfaGludBgKIAEoCRIvCgx3ZWJob29rX21vZGUYCyABKA4yGS53b3JrYmVuY2gudjEuV2ViaG9va01vZGUSLwoGc3RhdHVzGAwgASgOMh8ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU3RhdHVzEhUKDXN0YXR1c19kZXRhaWwYDSABKAkSEwoLd2ViaG9va191cmwYDiABKAkSNAoQbGFzdF9kZWxpdmVyeV9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKAoKY3JlYXRlZF9ieRgQIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SLgoKY3JlYXRlZF9hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKY2FuX21hbmFnZRgTIAEoCBIYChBoYW5kb2ZmX2NvbW1lbnRzGBQgASgIEhQKDGxhYmVsX2ZpbHRlchgVIAMoCRIOCgZhcHBfaWQYFiABKAkidAoMV2ViaG9va1NldHVwEgsKA3VybBgBIAEoCRIOCgZzZWNyZXQYAiABKAkSGwoTc291cmNlX3NldHRpbmdzX3VybBgDIAEoCRINCgVzdGVwcxgEIAMoCRIbChNhZGRlZF9hdXRvbWF0aWNhbGx5GAUgASgIIjgKFUludGVncmF0aW9uQ3JlZGVudGlhbBIQCgh1c2VybmFtZRgBIAEoCRINCgV0b2tlbhgCIAEoCSJWChpQYXJzZUludGVncmF0aW9uVVJMUmVxdWVzdBILCgN1cmwYASABKAkSKwoEa2luZBgCIAEoDjIdLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbktpbmQirgEKG1BhcnNlSW50ZWdyYXRpb25VUkxSZXNwb25zZRIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBIQCghiYXNlX3VybBgCIAEoCRIOCgZ0YXJnZXQYAyABKAkSFgoOc3VnZ2VzdGVkX25hbWUYBCABKAkSDwoHcHJvYmxlbRgFIAEoCRIXCg9jcmVkZW50aWFsX2hlbHAYBiABKAki1gEKGENyZWF0ZUludGVncmF0aW9uUmVxdWVzdBIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBILCgN1cmwYAiABKAkSDAoEbmFtZRgDIAEoCRIPCgdjcmV3X2lkGAQgASgJEhMKC2RlZmF1bHRfYm90GAUgASgJEjcKCmNyZWRlbnRpYWwYBiABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhMKC2FkZF93ZWJob29rGAcgASgIInYKGUNyZWF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SKQoFc2V0dXAYAiABKAsyGi53b3JrYmVuY2gudjEuV2ViaG9va1NldHVwIiMKFUdldEludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJIChZHZXRJbnRlZ3JhdGlvblJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uIoABChdMaXN0SW50ZWdyYXRpb25zUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEicKBHBhZ2UYAyABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QidQoYTGlzdEludGVncmF0aW9uc1Jlc3BvbnNlEi8KDGludGVncmF0aW9ucxgBIAMoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLpAQoYVXBkYXRlSW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhMKC3VwZGF0ZV9tYXNrGAIgAygJEgwKBG5hbWUYAyABKAkSDwoHY3Jld19pZBgEIAEoCRITCgtkZWZhdWx0X2JvdBgFIAEoCRIPCgdlbmFibGVkGAYgASgIEjcKCmNyZWRlbnRpYWwYByABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhgKEGhhbmRvZmZfY29tbWVudHMYCCABKAgSFAoMbGFiZWxfZmlsdGVyGAkgAygJIksKGVVwZGF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24iKAoaUm90YXRlV2ViaG9va1NlY3JldFJlcXVlc3QSCgoCaWQYASABKAkieAobUm90YXRlV2ViaG9va1NlY3JldFJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEikKBXNldHVwGAIgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZHZXRXZWJob29rU2V0dXBSZXF1ZXN0EgoKAmlkGAEgASgJIkQKF0dldFdlYmhvb2tTZXR1cFJlc3BvbnNlEikKBXNldHVwGAEgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZUZXN0SW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIlcKEEludGVncmF0aW9uQ2hlY2sSMgoFc3RhdGUYASABKA4yIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DaGVja1N0YXRlEg8KB21lc3NhZ2UYAiABKAkizAEKF1Rlc3RJbnRlZ3JhdGlvblJlc3BvbnNlEgoKAm9rGAEgASgIEg8KB3Jlc3VsdHMYAiADKAkSLgoLaW50ZWdyYXRpb24YAyABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SLgoGY2hlY2tzGAQgAygLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uQ2hlY2sSNAoHb3V0Y29tZRgFIAEoDjIjLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbkNoZWNrU3RhdGUiJwoZU2VuZFNhbXBsZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKEAQoaU2VuZFNhbXBsZVdvcmtJdGVtUmVzcG9uc2USDQoFdGl0bGUYASABKAkSEgoKZGVkdXBlX2tleRgCIAEoCRITCgtleHRlcm5hbF9pZBgDIAEoCRIuCgtpbnRlZ3JhdGlvbhgEIAEoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbiIlChdJbXBvcnRPcGVuSXNzdWVzUmVxdWVzdBIKCgJpZBgBIAEoCSLaAQoYSW1wb3J0T3Blbklzc3Vlc1Jlc3BvbnNlEg0KBWZvdW5kGAEgASgFEg4KBnF1ZXVlZBgCIAEoBRIXCg9hbHJlYWR5X3ByZXNlbnQYAyABKAUSDwoHc2tpcHBlZBgEIAEoBRIOCgZjYXBwZWQYBSABKAgSEQoJYW5vbnltb3VzGAYgASgIEi4KC2ludGVncmF0aW9uGAcgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEhEKCXJlbWFpbmluZxgIIAEoBRIPCgd3YXJuaW5nGAkgASgJIiYKGERlbGV0ZUludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIbChlEZWxldGVJbnRlZ3JhdGlvblJlc3BvbnNlIngKFEludGVncmF0aW9uU2V0dXBTdGVwEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRI2CgVzdGF0ZRgDIAEoDjInLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwU3RlcFN0YXRlEgwKBG5vdGUYBCABKAkifQoUSW50ZWdyYXRpb25TZXR1cFBsYW4SEgoKdG9rZW5fbmFtZRgBIAEoCRISCgp0b2tlbl9yb2xlGAIgASgJEhQKDHRva2VuX3Njb3BlcxgDIAMoCRISCgp0b2tlbl9kYXlzGAQgASgFEhMKC3NlY3JldF9uYW1lGAUgASgJIu0FChBJbnRlZ3JhdGlvblNldHVwEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEgsKA3VybBgDIAEoCRIQCghiYXNlX3VybBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSDwoHY3Jld19pZBgGIAEoCRIRCgljcmV3X3NsdWcYByABKAkSMwoGd2F5X2luGAggASgOMiMud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBXYXlJbhIwCgRwbGFuGAkgASgLMiIud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBQbGFuEjQKBnN0YXR1cxgKIAEoDjIkLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwU3RhdHVzEjEKBXN0ZXBzGAsgAygLMiIud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBTdGVwEg4KBmRldGFpbBgMIAEoCRIoCgpvZmZlcmVkX2J5GA0gASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIoCgpzdGFydGVkX2J5GA4gASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIuCgpzdGFydGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5pbnRlZ3JhdGlvbl9pZBgQIAEoCRIYChB0b2tlbl9leHBpcmVzX29uGBEgASgJEhoKEnN0b3JlZF9zZWNyZXRfbmFtZRgSIAEoCRIRCgljYW5fc3RhcnQYEyABKAgSEgoKY2FuX2NhbmNlbBgUIAEoCBIuCgpjcmVhdGVkX2F0GBUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxicm93c2VyX2xpdmUYFyABKAgiKAoaR2V0SW50ZWdyYXRpb25TZXR1cFJlcXVlc3QSCgoCaWQYASABKAkiTAobR2V0SW50ZWdyYXRpb25TZXR1cFJlc3BvbnNlEi0KBXNldHVwGAEgASgLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXAiKwodQ2FuY2VsSW50ZWdyYXRpb25TZXR1cFJlcXVlc3QSCgoCaWQYASABKAkiTwoeQ2FuY2VsSW50ZWdyYXRpb25TZXR1cFJlc3BvbnNlEi0KBXNldHVwGAEgASgLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXAiKgocU3RhcnRJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBIKCgJpZBgBIAEoCSJjCh1TdGFydEludGVncmF0aW9uU2V0dXBSZXNwb25zZRItCgVzZXR1cBgBIAEoCzIeLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwEhMKC3NpZ25faW5fdXJsGAIgASgJIk0KH0NvbXBsZXRlSW50ZWdyYXRpb25TZXR1cFJlcXVlc3QSDQoFc3RhdGUYASABKAkSDAoEY29kZRgCIAEoCRINCgVlcnJvchgDIAEoCSJRCiBDb21wbGV0ZUludGVncmF0aW9uU2V0dXBSZXNwb25zZRItCgVzZXR1cBgBIAEoCzIeLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwIk0KEVNldHVwQnJvd3NlckZyYW1lEgwKBGpwZWcYASABKAwSDQoFd2lkdGgYAiABKAUSDgoGaGVpZ2h0GAMgASgFEgsKA3NlcRgEIAEoAyLLAQoRU2V0dXBCcm93c2VyU3RhdGUSCwoDdXJsGAEgASgJEgwKBGhvc3QYAiABKAkSDgoGc2VjdXJlGAMgASgIEg0KBXRpdGxlGAQgASgJEjAKBmRyaXZlchgFIAEoDjIgLndvcmtiZW5jaC52MS5TZXR1cEJyb3dzZXJEcml2ZXISDgoGcHJvbXB0GAYgASgJEgwKBGhlbGQYByABKAgSDwoHYmxvY2tlZBgIIAEoCRIMCgRzdGVwGAkgASgJEg0KBWVuZGVkGAogASgIIiYKGFdhdGNoU2V0dXBCcm93c2VyUmVxdWVzdBIKCgJpZBgBIAEoCSKdAQoZV2F0Y2hTZXR1cEJyb3dzZXJSZXNwb25zZRIwCgVmcmFtZRgBIAEoCzIfLndvcmtiZW5jaC52MS5TZXR1cEJyb3dzZXJGcmFtZUgAEjAKBXN0YXRlGAIgASgLMh8ud29ya2JlbmNoLnYxLlNldHVwQnJvd3NlclN0YXRlSAASEwoJa2VlcGFsaXZlGAMgASgISABCBwoFZXZlbnQiywEKEVNldHVwQnJvd3NlcklucHV0EgwKBGtpbmQYASABKAkSDAoEdHlwZRgCIAEoCRIJCgF4GAMgASgBEgkKAXkYBCABKAESDgoGYnV0dG9uGAUgASgJEg4KBmNsaWNrcxgGIAEoBRIKCgJkeBgHIAEoARIKCgJkeRgIIAEoARILCgNrZXkYCSABKAkSDAoEY29kZRgKIAEoCRIQCghrZXlfY29kZRgLIAEoBRIMCgR0ZXh0GAwgASgJEhEKCW1vZGlmaWVycxgNIAEoBSJaChxTZW5kU2V0dXBCcm93c2VySW5wdXRSZXF1ZXN0EgoKAmlkGAEgASgJEi4KBWlucHV0GAIgASgLMh8ud29ya2JlbmNoLnYxLlNldHVwQnJvd3NlcklucHV0Ih8KHVNlbmRTZXR1cEJyb3dzZXJJbnB1dFJlc3BvbnNlIjkKHVNldFNldHVwQnJvd3NlckNvbnRyb2xSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHRha2UYAiABKAgiUAoeU2V0U2V0dXBCcm93c2VyQ29udHJvbFJlc3BvbnNlEi4KBXN0YXRlGAEgASgLMh8ud29ya2JlbmNoLnYxLlNldHVwQnJvd3NlclN0YXRlKrABCg9JbnRlZ3JhdGlvbktpbmQSIAocSU5URUdSQVRJT05fS0lORF9VTlNQRUNJRklFRBAAEhsKF0lOVEVHUkFUSU9OX0tJTkRfR0lUTEFCEAESGQoVSU5URUdSQVRJT05fS0lORF9KSVJBEAISJQohSU5URUdSQVRJT05fS0lORF9DTE9VRF9NT05JVE9SSU5HEAMSHAoYSU5URUdSQVRJT05fS0lORF9HUkFGQU5BEAQqwgEKEUludGVncmF0aW9uU3RhdHVzEiIKHklOVEVHUkFUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEh4KGklOVEVHUkFUSU9OX1NUQVRVU19XQUlUSU5HEAESIAocSU5URUdSQVRJT05fU1RBVFVTX0NPTk5FQ1RFRBACEiYKIklOVEVHUkFUSU9OX1NUQVRVU19ORUVEU19BVFRFTlRJT04QAxIfChtJTlRFR1JBVElPTl9TVEFUVVNfRElTQUJMRUQQBCpgCgtXZWJob29rTW9kZRIcChhXRUJIT09LX01PREVfVU5TUEVDSUZJRUQQABIaChZXRUJIT09LX01PREVfQVVUT01BVElDEAESFwoTV0VCSE9PS19NT0RFX01BTlVBTBACKq0BChVJbnRlZ3JhdGlvbkNoZWNrU3RhdGUSJwojSU5URUdSQVRJT05fQ0hFQ0tfU1RBVEVfVU5TUEVDSUZJRUQQABIiCh5JTlRFR1JBVElPTl9DSEVDS19TVEFURV9QQVNTRUQQARIiCh5JTlRFR1JBVElPTl9DSEVDS19TVEFURV9GQUlMRUQQAhIjCh9JTlRFR1JBVElPTl9DSEVDS19TVEFURV9TS0lQUEVEEAMqggIKFkludGVncmF0aW9uU2V0dXBTdGF0dXMSKAokSU5URUdSQVRJT05fU0VUVVBfU1RBVFVTX1VOU1BFQ0lGSUVEEAASJAogSU5URUdSQVRJT05fU0VUVVBfU1RBVFVTX09GRkVSRUQQARIkCiBJTlRFR1JBVElPTl9TRVRVUF9TVEFUVVNfU1RBUlRFRBACEiUKIUlOVEVHUkFUSU9OX1NFVFVQX1NUQVRVU19GSU5JU0hFRBADEiMKH0lOVEVHUkFUSU9OX1NFVFVQX1NUQVRVU19GQUlMRUQQBBImCiJJTlRFR1JBVElPTl9TRVRVUF9TVEFUVVNfQ0FOQ0VMTEVEEAUqsgEKFUludGVncmF0aW9uU2V0dXBXYXlJbhIoCiRJTlRFR1JBVElPTl9TRVRVUF9XQVlfSU5fVU5TUEVDSUZJRUQQABIkCiBJTlRFR1JBVElPTl9TRVRVUF9XQVlfSU5fQ09OTkVDVBABEiMKH0lOVEVHUkFUSU9OX1NFVFVQX1dBWV9JTl9NQU5VQUwQAhIkCiBJTlRFR1JBVElPTl9TRVRVUF9XQVlfSU5fQlJPV1NFUhADKpcCChlJbnRlZ3JhdGlvblNldHVwU3RlcFN0YXRlEiwKKElOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfVU5TUEVDSUZJRUQQABIoCiRJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX1BFTkRJTkcQARIoCiRJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX1JVTk5JTkcQAhIlCiFJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX0RPTkUQAxInCiNJTlRFR1JBVElPTl9TRVRVUF9TVEVQX1NUQVRFX0ZBSUxFRBAEEigKJElOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfU0tJUFBFRBAFKnsKElNldHVwQnJvd3NlckRyaXZlchIkCiBTRVRVUF9CUk9XU0VSX0RSSVZFUl9VTlNQRUNJRklFRBAAEh4KGlNFVFVQX0JST1dTRVJfRFJJVkVSX0FHRU5UEAESHwobU0VUVVBfQlJPV1NFUl9EUklWRVJfUEVSU09OEAIyhw8KEkludGVncmF0aW9uU2VydmljZRJqChNQYXJzZUludGVncmF0aW9uVVJMEigud29ya2JlbmNoLnYxLlBhcnNlSW50ZWdyYXRpb25VUkxSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlBhcnNlSW50ZWdyYXRpb25VUkxSZXNwb25zZRJkChFDcmVhdGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5DcmVhdGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuQ3JlYXRlSW50ZWdyYXRpb25SZXNwb25zZRJbCg5HZXRJbnRlZ3JhdGlvbhIjLndvcmtiZW5jaC52MS5HZXRJbnRlZ3JhdGlvblJlcXVlc3QaJC53b3JrYmVuY2gudjEuR2V0SW50ZWdyYXRpb25SZXNwb25zZRJhChBMaXN0SW50ZWdyYXRpb25zEiUud29ya2JlbmNoLnYxLkxpc3RJbnRlZ3JhdGlvbnNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkxpc3RJbnRlZ3JhdGlvbnNSZXNwb25zZRJkChFVcGRhdGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5VcGRhdGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuVXBkYXRlSW50ZWdyYXRpb25SZXNwb25zZRJqChNSb3RhdGVXZWJob29rU2VjcmV0Eigud29ya2JlbmNoLnYxLlJvdGF0ZVdlYmhvb2tTZWNyZXRSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlJvdGF0ZVdlYmhvb2tTZWNyZXRSZXNwb25zZRJeCg9HZXRXZWJob29rU2V0dXASJC53b3JrYmVuY2gudjEuR2V0V2ViaG9va1NldHVwUmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRXZWJob29rU2V0dXBSZXNwb25zZRJeCg9UZXN0SW50ZWdyYXRpb24SJC53b3JrYmVuY2gudjEuVGVzdEludGVncmF0aW9uUmVxdWVzdBolLndvcmtiZW5jaC52MS5UZXN0SW50ZWdyYXRpb25SZXNwb25zZRJnChJTZW5kU2FtcGxlV29ya0l0ZW0SJy53b3JrYmVuY2gudjEuU2VuZFNhbXBsZVdvcmtJdGVtUmVxdWVzdBooLndvcmtiZW5jaC52MS5TZW5kU2FtcGxlV29ya0l0ZW1SZXNwb25zZRJhChBJbXBvcnRPcGVuSXNzdWVzEiUud29ya2JlbmNoLnYxLkltcG9ydE9wZW5Jc3N1ZXNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkltcG9ydE9wZW5Jc3N1ZXNSZXNwb25zZRJkChFEZWxldGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5EZWxldGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuRGVsZXRlSW50ZWdyYXRpb25SZXNwb25zZRJqChNHZXRJbnRlZ3JhdGlvblNldHVwEigud29ya2JlbmNoLnYxLkdldEludGVncmF0aW9uU2V0dXBSZXF1ZXN0Gikud29ya2JlbmNoLnYxLkdldEludGVncmF0aW9uU2V0dXBSZXNwb25zZRJzChZDYW5jZWxJbnRlZ3JhdGlvblNldHVwEisud29ya2JlbmNoLnYxLkNhbmNlbEludGVncmF0aW9uU2V0dXBSZXF1ZXN0Giwud29ya2JlbmNoLnYxLkNhbmNlbEludGVncmF0aW9uU2V0dXBSZXNwb25zZRJwChVTdGFydEludGVncmF0aW9uU2V0dXASKi53b3JrYmVuY2gudjEuU3RhcnRJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBorLndvcmtiZW5jaC52MS5TdGFydEludGVncmF0aW9uU2V0dXBSZXNwb25zZRJ5ChhDb21wbGV0ZUludGVncmF0aW9uU2V0dXASLS53b3JrYmVuY2gudjEuQ29tcGxldGVJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBouLndvcmtiZW5jaC52MS5Db21wbGV0ZUludGVncmF0aW9uU2V0dXBSZXNwb25zZRJmChFXYXRjaFNldHVwQnJvd3NlchImLndvcmtiZW5jaC52MS5XYXRjaFNldHVwQnJvd3NlclJlcXVlc3QaJy53b3JrYmVuY2gudjEuV2F0Y2hTZXR1cEJyb3dzZXJSZXNwb25zZTABEnAKFVNlbmRTZXR1cEJyb3dzZXJJbnB1dBIqLndvcmtiZW5jaC52MS5TZW5kU2V0dXBCcm93c2VySW5wdXRSZXF1ZXN0Gisud29ya2JlbmNoLnYxLlNlbmRTZXR1cEJyb3dzZXJJbnB1dFJlc3BvbnNlEnMKFlNldFNldHVwQnJvd3NlckNvbnRyb2wSKy53b3JrYmVuY2gudjEuU2V0U2V0dXBCcm93c2VyQ29udHJvbFJlcXVlc3QaLC53b3JrYmVuY2gudjEuU2V0U2V0dXBCcm93c2VyQ29udHJvbFJlc3BvbnNlQk1aS2dpdGh1Yi5jb20vdGhlaGF5bWFrZXIva2FnZW50LXBvcmNlbGFpbi9zZXJ2ZXIvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.Integration
@@ -1124,6 +1124,13 @@ export type IntegrationSetup = Message<"workbench.v1.IntegrationSetup"> & {
    * @generated from field: google.protobuf.Timestamp updated_at = 22;
    */
   updatedAt?: Timestamp | undefined;
+
+  /**
+   * Whether the run's setup browser is up (way in browser, under way).
+   *
+   * @generated from field: bool browser_live = 23;
+   */
+  browserLive: boolean;
 };
 
 /**
@@ -1287,6 +1294,333 @@ export type CompleteIntegrationSetupResponse = Message<"workbench.v1.CompleteInt
  */
 export const CompleteIntegrationSetupResponseSchema: GenMessage<CompleteIntegrationSetupResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_integrations, 36);
+
+/**
+ * SetupBrowserFrame is one picture of the page. width and height are the
+ * page's size in CSS pixels, the units input uses.
+ *
+ * @generated from message workbench.v1.SetupBrowserFrame
+ */
+export type SetupBrowserFrame = Message<"workbench.v1.SetupBrowserFrame"> & {
+  /**
+   * @generated from field: bytes jpeg = 1;
+   */
+  jpeg: Uint8Array;
+
+  /**
+   * @generated from field: int32 width = 2;
+   */
+  width: number;
+
+  /**
+   * @generated from field: int32 height = 3;
+   */
+  height: number;
+
+  /**
+   * @generated from field: int64 seq = 4;
+   */
+  seq: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.SetupBrowserFrame.
+ * Use `create(SetupBrowserFrameSchema)` to create a new message.
+ */
+export const SetupBrowserFrameSchema: GenMessage<SetupBrowserFrame> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 37);
+
+/**
+ * SetupBrowserState is where the setup browser stands.
+ *
+ * @generated from message workbench.v1.SetupBrowserState
+ */
+export type SetupBrowserState = Message<"workbench.v1.SetupBrowserState"> & {
+  /**
+   * The page's real address and host, and whether it is HTTPS.
+   *
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * @generated from field: string host = 2;
+   */
+  host: string;
+
+  /**
+   * @generated from field: bool secure = 3;
+   */
+  secure: boolean;
+
+  /**
+   * @generated from field: string title = 4;
+   */
+  title: string;
+
+  /**
+   * @generated from field: workbench.v1.SetupBrowserDriver driver = 5;
+   */
+  driver: SetupBrowserDriver;
+
+  /**
+   * What Workbench asks the person to do now, such as pressing Create.
+   *
+   * @generated from field: string prompt = 6;
+   */
+  prompt: string;
+
+  /**
+   * Whether Workbench is waiting on the person.
+   *
+   * @generated from field: bool held = 7;
+   */
+  held: boolean;
+
+  /**
+   * A page the browser refused to open, because its host is not allowed.
+   *
+   * @generated from field: string blocked = 8;
+   */
+  blocked: string;
+
+  /**
+   * Where the run is: sign_in, token or webhook.
+   *
+   * @generated from field: string step = 9;
+   */
+  step: string;
+
+  /**
+   * @generated from field: bool ended = 10;
+   */
+  ended: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.SetupBrowserState.
+ * Use `create(SetupBrowserStateSchema)` to create a new message.
+ */
+export const SetupBrowserStateSchema: GenMessage<SetupBrowserState> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 38);
+
+/**
+ * @generated from message workbench.v1.WatchSetupBrowserRequest
+ */
+export type WatchSetupBrowserRequest = Message<"workbench.v1.WatchSetupBrowserRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message workbench.v1.WatchSetupBrowserRequest.
+ * Use `create(WatchSetupBrowserRequestSchema)` to create a new message.
+ */
+export const WatchSetupBrowserRequestSchema: GenMessage<WatchSetupBrowserRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 39);
+
+/**
+ * @generated from message workbench.v1.WatchSetupBrowserResponse
+ */
+export type WatchSetupBrowserResponse = Message<"workbench.v1.WatchSetupBrowserResponse"> & {
+  /**
+   * @generated from oneof workbench.v1.WatchSetupBrowserResponse.event
+   */
+  event: {
+    /**
+     * @generated from field: workbench.v1.SetupBrowserFrame frame = 1;
+     */
+    value: SetupBrowserFrame;
+    case: "frame";
+  } | {
+    /**
+     * @generated from field: workbench.v1.SetupBrowserState state = 2;
+     */
+    value: SetupBrowserState;
+    case: "state";
+  } | {
+    /**
+     * keepalive is sent when nothing else has been for a while.
+     *
+     * @generated from field: bool keepalive = 3;
+     */
+    value: boolean;
+    case: "keepalive";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message workbench.v1.WatchSetupBrowserResponse.
+ * Use `create(WatchSetupBrowserResponseSchema)` to create a new message.
+ */
+export const WatchSetupBrowserResponseSchema: GenMessage<WatchSetupBrowserResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 40);
+
+/**
+ * SetupBrowserInput is one event from the person's panel. Coordinates are
+ * CSS pixels of the page.
+ *
+ * @generated from message workbench.v1.SetupBrowserInput
+ */
+export type SetupBrowserInput = Message<"workbench.v1.SetupBrowserInput"> & {
+  /**
+   * mouse, wheel, key or text.
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * mouse: down, up or move; key: down or up.
+   *
+   * @generated from field: string type = 2;
+   */
+  type: string;
+
+  /**
+   * @generated from field: double x = 3;
+   */
+  x: number;
+
+  /**
+   * @generated from field: double y = 4;
+   */
+  y: number;
+
+  /**
+   * left, middle or right.
+   *
+   * @generated from field: string button = 5;
+   */
+  button: string;
+
+  /**
+   * @generated from field: int32 clicks = 6;
+   */
+  clicks: number;
+
+  /**
+   * @generated from field: double dx = 7;
+   */
+  dx: number;
+
+  /**
+   * @generated from field: double dy = 8;
+   */
+  dy: number;
+
+  /**
+   * @generated from field: string key = 9;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string code = 10;
+   */
+  code: string;
+
+  /**
+   * @generated from field: int32 key_code = 11;
+   */
+  keyCode: number;
+
+  /**
+   * @generated from field: string text = 12;
+   */
+  text: string;
+
+  /**
+   * Alt=1, Ctrl=2, Meta=4, Shift=8.
+   *
+   * @generated from field: int32 modifiers = 13;
+   */
+  modifiers: number;
+};
+
+/**
+ * Describes the message workbench.v1.SetupBrowserInput.
+ * Use `create(SetupBrowserInputSchema)` to create a new message.
+ */
+export const SetupBrowserInputSchema: GenMessage<SetupBrowserInput> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 41);
+
+/**
+ * @generated from message workbench.v1.SendSetupBrowserInputRequest
+ */
+export type SendSetupBrowserInputRequest = Message<"workbench.v1.SendSetupBrowserInputRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: workbench.v1.SetupBrowserInput input = 2;
+   */
+  input?: SetupBrowserInput | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SendSetupBrowserInputRequest.
+ * Use `create(SendSetupBrowserInputRequestSchema)` to create a new message.
+ */
+export const SendSetupBrowserInputRequestSchema: GenMessage<SendSetupBrowserInputRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 42);
+
+/**
+ * @generated from message workbench.v1.SendSetupBrowserInputResponse
+ */
+export type SendSetupBrowserInputResponse = Message<"workbench.v1.SendSetupBrowserInputResponse"> & {
+};
+
+/**
+ * Describes the message workbench.v1.SendSetupBrowserInputResponse.
+ * Use `create(SendSetupBrowserInputResponseSchema)` to create a new message.
+ */
+export const SendSetupBrowserInputResponseSchema: GenMessage<SendSetupBrowserInputResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 43);
+
+/**
+ * @generated from message workbench.v1.SetSetupBrowserControlRequest
+ */
+export type SetSetupBrowserControlRequest = Message<"workbench.v1.SetSetupBrowserControlRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * true takes control; false hands it back to Workbench.
+   *
+   * @generated from field: bool take = 2;
+   */
+  take: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.SetSetupBrowserControlRequest.
+ * Use `create(SetSetupBrowserControlRequestSchema)` to create a new message.
+ */
+export const SetSetupBrowserControlRequestSchema: GenMessage<SetSetupBrowserControlRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 44);
+
+/**
+ * @generated from message workbench.v1.SetSetupBrowserControlResponse
+ */
+export type SetSetupBrowserControlResponse = Message<"workbench.v1.SetSetupBrowserControlResponse"> & {
+  /**
+   * @generated from field: workbench.v1.SetupBrowserState state = 1;
+   */
+  state?: SetupBrowserState | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SetSetupBrowserControlResponse.
+ * Use `create(SetSetupBrowserControlResponseSchema)` to create a new message.
+ */
+export const SetSetupBrowserControlResponseSchema: GenMessage<SetSetupBrowserControlResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 45);
 
 /**
  * @generated from enum workbench.v1.IntegrationKind
@@ -1523,6 +1857,15 @@ export enum IntegrationSetupWayIn {
    * @generated from enum value: INTEGRATION_SETUP_WAY_IN_MANUAL = 2;
    */
   MANUAL = 2,
+
+  /**
+   * A guided browser in the cluster: the maintainer signs in to the
+   * provider in it, Workbench fills in the token and webhook pages, and the
+   * person presses Create.
+   *
+   * @generated from enum value: INTEGRATION_SETUP_WAY_IN_BROWSER = 3;
+   */
+  BROWSER = 3,
 }
 
 /**
@@ -1571,6 +1914,38 @@ export enum IntegrationSetupStepState {
  */
 export const IntegrationSetupStepStateSchema: GenEnum<IntegrationSetupStepState> = /*@__PURE__*/
   enumDesc(file_workbench_v1_integrations, 6);
+
+/**
+ * SetupBrowserDriver is who is using the setup browser.
+ *
+ * @generated from enum workbench.v1.SetupBrowserDriver
+ */
+export enum SetupBrowserDriver {
+  /**
+   * @generated from enum value: SETUP_BROWSER_DRIVER_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Workbench is filling in a page; the person watches.
+   *
+   * @generated from enum value: SETUP_BROWSER_DRIVER_AGENT = 1;
+   */
+  AGENT = 1,
+
+  /**
+   * The person has control: their input goes to the page.
+   *
+   * @generated from enum value: SETUP_BROWSER_DRIVER_PERSON = 2;
+   */
+  PERSON = 2,
+}
+
+/**
+ * Describes the enum workbench.v1.SetupBrowserDriver.
+ */
+export const SetupBrowserDriverSchema: GenEnum<SetupBrowserDriver> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_integrations, 7);
 
 /**
  * IntegrationService connects a ticket tracker, a GitLab project or an alert
@@ -1740,8 +2115,10 @@ export const IntegrationService: GenService<{
   },
   /**
    * StartIntegrationSetup starts a Connect run, or signs in again for one
-   * the caller started, and returns the GitLab address to sign in at. Only
-   * a maintainer of the crew may start one; audited.
+   * the caller started, and returns the GitLab address to sign in at. On
+   * the browser way in it opens the run's setup browser instead, and
+   * returns no address. Only a maintainer of the crew may start one;
+   * audited.
    *
    * @generated from rpc workbench.v1.IntegrationService.StartIntegrationSetup
    */
@@ -1764,6 +2141,42 @@ export const IntegrationService: GenService<{
     methodKind: "unary";
     input: typeof CompleteIntegrationSetupRequestSchema;
     output: typeof CompleteIntegrationSetupResponseSchema;
+  },
+  /**
+   * WatchSetupBrowser streams the setup browser of a run on the browser way
+   * in: pictures of the page and where it stands (the real address, who is
+   * driving, what Workbench asks the person to do). Only the person who
+   * pressed Start may watch it, while the run is under way. The stream ends
+   * when the run does.
+   *
+   * @generated from rpc workbench.v1.IntegrationService.WatchSetupBrowser
+   */
+  watchSetupBrowser: {
+    methodKind: "server_streaming";
+    input: typeof WatchSetupBrowserRequestSchema;
+    output: typeof WatchSetupBrowserResponseSchema;
+  },
+  /**
+   * SendSetupBrowserInput is one mouse, wheel, key or text event from the
+   * person, on their turn only. Input is never logged or kept.
+   *
+   * @generated from rpc workbench.v1.IntegrationService.SendSetupBrowserInput
+   */
+  sendSetupBrowserInput: {
+    methodKind: "unary";
+    input: typeof SendSetupBrowserInputRequestSchema;
+    output: typeof SendSetupBrowserInputResponseSchema;
+  },
+  /**
+   * SetSetupBrowserControl is the person taking control of the setup
+   * browser or handing it back to Workbench; audited.
+   *
+   * @generated from rpc workbench.v1.IntegrationService.SetSetupBrowserControl
+   */
+  setSetupBrowserControl: {
+    methodKind: "unary";
+    input: typeof SetSetupBrowserControlRequestSchema;
+    output: typeof SetSetupBrowserControlResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_integrations, 0);

@@ -54,6 +54,7 @@ import (
 	"github.com/thehaymaker/kagent-porcelain/server/internal/hooks"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/identity"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/images"
+	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/kagent"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/ledger"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/lesson"
@@ -389,6 +390,19 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 	tools.Images, server.Images = imageSvc, imageSvc
 	// The Concierge offers integration setup runs (ADR 0022).
 	tools.Integrations = integrations
+	if sb := cfg.Integrations.SetupBrowserConfig(); sb != nil && integrations != nil {
+		// The guided setup browser (phase 2): one pod per run, in its own
+		// namespace, which only reaches the GitLab host and sign-in hosts.
+		kube, ok := provisionerKube(provisioner)
+		if !ok {
+			return errors.New("integrations.setupBrowser needs crews.kubernetes: the browser runs in the cluster")
+		}
+		integrations.SetupBrowser = &integration.SetupBrowser{SignInHosts: sb.SignInHosts,
+			Pods: integration.KubeBrowsers{Client: kube.Client, Namespace: sb.Namespace, Image: sb.Image}}
+		// Ends runs whose server went away and removes pods no run holds.
+		ingestion.workers = append(ingestion.workers, &integration.BrowserReaper{Service: integrations})
+		log.Info("the Setup card's guided browser is on", "namespace", sb.Namespace)
+	}
 	if cfg.Connectors != nil {
 		// Connector test copies (P4.5) run in their own namespace, apart from
 		// the crews' real tools; they need the cluster crews use.

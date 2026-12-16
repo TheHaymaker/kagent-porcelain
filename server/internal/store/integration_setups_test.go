@@ -85,3 +85,67 @@ func TestIntegrationSetupLifecycle(t *testing.T) {
 		t.Fatalf("get %+v %v", got, err)
 	}
 }
+
+func TestIntegrationSetupBrowser(t *testing.T) {
+	s := testdb.New(t)
+	crew, err := s.CreateCrew(ctx, store.Crew{Slug: "payments", Name: "Payments", Namespace: "crew-payments", CreatedBy: "pat"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := store.IntegrationSetup{CrewID: crew.ID, Kind: store.IntegrationGitLab, URL: "https://gitlab.com/platform/api",
+		BaseURL: "https://gitlab.com", Target: "platform/api", WayIn: store.WayInBrowser, TokenName: "workbench-payments",
+		TokenRole: "developer", TokenScopes: []string{"api"}, TokenDays: 90, SecretName: "gitlab-token", OfferedBy: "alice"}
+	run, err := s.CreateIntegrationSetup(ctx, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.WayIn != store.WayInBrowser || run.BrowserPod != "" || run.BrowserKey != nil {
+		t.Fatalf("created %+v", run)
+	}
+	lease := time.Now().Add(time.Minute)
+	run.Status, run.StartedBy, run.StartedAt = store.SetupStarted, "alice", time.Now()
+	run.BrowserPod, run.BrowserKey, run.BrowserLeaseUntil = "setup-browser-x", []byte{9}, lease
+	started, err := s.UpdateIntegrationSetup(ctx, run, store.SetupOffered)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if started.BrowserPod != "setup-browser-x" || len(started.BrowserKey) != 1 || started.BrowserLeaseUntil.IsZero() {
+		t.Fatalf("started %+v", started)
+	}
+	list, err := s.ListIntegrationSetupBrowsers(ctx)
+	if err != nil || len(list) != 1 || list[0].ID != run.ID {
+		t.Fatalf("list %v %+v", err, list)
+	}
+	if err := s.RenewIntegrationSetupBrowser(ctx, run.ID, "setup-browser-x", lease.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RenewIntegrationSetupBrowser(ctx, run.ID, "another-pod", lease); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("renew on another pod: %v", err)
+	}
+	// Ending the run lets go of the browser, whatever the caller left set.
+	started.Status = store.SetupCancelled
+	ended, err := s.UpdateIntegrationSetup(ctx, started, store.SetupStarted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ended.BrowserPod != "" || ended.BrowserKey != nil || !ended.BrowserLeaseUntil.IsZero() {
+		t.Fatalf("ended %+v", ended)
+	}
+	if err := s.RenewIntegrationSetupBrowser(ctx, run.ID, "setup-browser-x", lease); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("renew after end: %v", err)
+	}
+	if list, _ := s.ListIntegrationSetupBrowsers(ctx); len(list) != 0 {
+		t.Fatalf("list after end %+v", list)
+	}
+	// Only a started browser run holds a pod.
+	other := plan
+	other.WayIn, other.Target = store.WayInManual, "platform/web"
+	o, err := s.CreateIntegrationSetup(ctx, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Status, o.StartedBy, o.BrowserPod = store.SetupStarted, "alice", "setup-browser-y"
+	if _, err := s.UpdateIntegrationSetup(ctx, o, store.SetupOffered); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("manual run with a pod: %v", err)
+	}
+}

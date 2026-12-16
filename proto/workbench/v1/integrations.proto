@@ -70,8 +70,10 @@ service IntegrationService {
   // for it and the crew's maintainers may cancel it; audited.
   rpc CancelIntegrationSetup(CancelIntegrationSetupRequest) returns (CancelIntegrationSetupResponse);
   // StartIntegrationSetup starts a Connect run, or signs in again for one
-  // the caller started, and returns the GitLab address to sign in at. Only
-  // a maintainer of the crew may start one; audited.
+  // the caller started, and returns the GitLab address to sign in at. On
+  // the browser way in it opens the run's setup browser instead, and
+  // returns no address. Only a maintainer of the crew may start one;
+  // audited.
   rpc StartIntegrationSetup(StartIntegrationSetupRequest) returns (StartIntegrationSetupResponse);
   // CompleteIntegrationSetup is the person coming back from GitLab with the
   // state and code (or GitLab's error). Only the person who pressed Start
@@ -80,6 +82,18 @@ service IntegrationService {
   // the token as the crew secret and ends the sign-in. No token is in the
   // answer.
   rpc CompleteIntegrationSetup(CompleteIntegrationSetupRequest) returns (CompleteIntegrationSetupResponse);
+  // WatchSetupBrowser streams the setup browser of a run on the browser way
+  // in: pictures of the page and where it stands (the real address, who is
+  // driving, what Workbench asks the person to do). Only the person who
+  // pressed Start may watch it, while the run is under way. The stream ends
+  // when the run does.
+  rpc WatchSetupBrowser(WatchSetupBrowserRequest) returns (stream WatchSetupBrowserResponse);
+  // SendSetupBrowserInput is one mouse, wheel, key or text event from the
+  // person, on their turn only. Input is never logged or kept.
+  rpc SendSetupBrowserInput(SendSetupBrowserInputRequest) returns (SendSetupBrowserInputResponse);
+  // SetSetupBrowserControl is the person taking control of the setup
+  // browser or handing it back to Workbench; audited.
+  rpc SetSetupBrowserControl(SetSetupBrowserControlRequest) returns (SetSetupBrowserControlResponse);
 }
 
 enum IntegrationKind {
@@ -398,6 +412,10 @@ enum IntegrationSetupWayIn {
   // By hand on the Integrations page, while Connect is not set up for the
   // provider's host.
   INTEGRATION_SETUP_WAY_IN_MANUAL = 2;
+  // A guided browser in the cluster: the maintainer signs in to the
+  // provider in it, Workbench fills in the token and webhook pages, and the
+  // person presses Create.
+  INTEGRATION_SETUP_WAY_IN_BROWSER = 3;
 }
 
 enum IntegrationSetupStepState {
@@ -464,6 +482,8 @@ message IntegrationSetup {
   bool can_cancel = 20;
   google.protobuf.Timestamp created_at = 21;
   google.protobuf.Timestamp updated_at = 22;
+  // Whether the run's setup browser is up (way in browser, under way).
+  bool browser_live = 23;
 }
 
 message GetIntegrationSetupRequest {
@@ -501,4 +521,93 @@ message CompleteIntegrationSetupRequest {
 
 message CompleteIntegrationSetupResponse {
   IntegrationSetup setup = 1;
+}
+
+// SetupBrowserDriver is who is using the setup browser.
+enum SetupBrowserDriver {
+  SETUP_BROWSER_DRIVER_UNSPECIFIED = 0;
+  // Workbench is filling in a page; the person watches.
+  SETUP_BROWSER_DRIVER_AGENT = 1;
+  // The person has control: their input goes to the page.
+  SETUP_BROWSER_DRIVER_PERSON = 2;
+}
+
+// SetupBrowserFrame is one picture of the page. width and height are the
+// page's size in CSS pixels, the units input uses.
+message SetupBrowserFrame {
+  bytes jpeg = 1;
+  int32 width = 2;
+  int32 height = 3;
+  int64 seq = 4;
+}
+
+// SetupBrowserState is where the setup browser stands.
+message SetupBrowserState {
+  // The page's real address and host, and whether it is HTTPS.
+  string url = 1;
+  string host = 2;
+  bool secure = 3;
+  string title = 4;
+  SetupBrowserDriver driver = 5;
+  // What Workbench asks the person to do now, such as pressing Create.
+  string prompt = 6;
+  // Whether Workbench is waiting on the person.
+  bool held = 7;
+  // A page the browser refused to open, because its host is not allowed.
+  string blocked = 8;
+  // Where the run is: sign_in, token or webhook.
+  string step = 9;
+  bool ended = 10;
+}
+
+message WatchSetupBrowserRequest {
+  string id = 1;
+}
+
+message WatchSetupBrowserResponse {
+  oneof event {
+    SetupBrowserFrame frame = 1;
+    SetupBrowserState state = 2;
+    // keepalive is sent when nothing else has been for a while.
+    bool keepalive = 3;
+  }
+}
+
+// SetupBrowserInput is one event from the person's panel. Coordinates are
+// CSS pixels of the page.
+message SetupBrowserInput {
+  // mouse, wheel, key or text.
+  string kind = 1;
+  // mouse: down, up or move; key: down or up.
+  string type = 2;
+  double x = 3;
+  double y = 4;
+  // left, middle or right.
+  string button = 5;
+  int32 clicks = 6;
+  double dx = 7;
+  double dy = 8;
+  string key = 9;
+  string code = 10;
+  int32 key_code = 11;
+  string text = 12;
+  // Alt=1, Ctrl=2, Meta=4, Shift=8.
+  int32 modifiers = 13;
+}
+
+message SendSetupBrowserInputRequest {
+  string id = 1;
+  SetupBrowserInput input = 2;
+}
+
+message SendSetupBrowserInputResponse {}
+
+message SetSetupBrowserControlRequest {
+  string id = 1;
+  // true takes control; false hands it back to Workbench.
+  bool take = 2;
+}
+
+message SetSetupBrowserControlResponse {
+  SetupBrowserState state = 1;
 }

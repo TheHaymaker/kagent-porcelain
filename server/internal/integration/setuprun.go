@@ -60,6 +60,9 @@ type SetupView struct {
 	CanStart bool
 	// CanCancel says whether this person may cancel it.
 	CanCancel bool
+	// BrowserLive says whether the run's setup browser is up for this person
+	// to watch and use: they started it and it is under way.
+	BrowserLive bool
 }
 
 // NewSetup is what the Concierge asks for.
@@ -81,6 +84,15 @@ func (s *Service) connectReady(kind, baseURL string) bool {
 }
 
 func planSteps(wayIn, target string) []store.SetupStep {
+	if wayIn == store.WayInBrowser {
+		return []store.SetupStep{
+			{Key: StepSignIn, Label: "Sign in to GitLab in the setup browser", State: store.StepPending},
+			{Key: StepToken, Label: "Make a project token for " + target + " (you press Create)", State: store.StepPending},
+			{Key: StepIntegration, Label: "Connect " + target + " to Workbench", State: store.StepPending},
+			{Key: StepWebhook, Label: "Add the webhook (you press Add webhook)", State: store.StepPending},
+			{Key: StepSecret, Label: "Store the token for the crew's bots", State: store.StepPending},
+		}
+	}
 	if wayIn == store.WayInConnect {
 		return []store.SetupStep{
 			{Key: StepSignIn, Label: "Sign in to GitLab", State: store.StepPending},
@@ -142,8 +154,11 @@ func (s *Service) OfferSetup(ctx context.Context, a Actor, n NewSetup) (SetupVie
 		return SetupView{}, err
 	}
 	wayIn := store.WayInManual
-	if s.connectReady(n.Kind, p.BaseURL) {
+	switch {
+	case s.connectReady(n.Kind, p.BaseURL):
 		wayIn = store.WayInConnect
+	case s.browserReady(n.Kind):
+		wayIn = store.WayInBrowser
 	}
 	run, err := s.Store.CreateIntegrationSetup(ctx, store.IntegrationSetup{CrewID: crew.ID, Kind: n.Kind, URL: strings.TrimSpace(n.URL),
 		BaseURL: p.BaseURL, Target: p.Target, WayIn: wayIn, TokenName: tokenName(crew.Slug), TokenRole: DefaultTokenRole,
@@ -256,7 +271,7 @@ func (s *Service) CancelSetupRun(ctx context.Context, a Actor, id string) (Setup
 	if run.Status != store.SetupOffered && run.Status != store.SetupStarted {
 		return SetupView{}, invalid("this setup has already %s", run.Status)
 	}
-	from := run.Status
+	from, pod := run.Status, run.BrowserPod
 	run.Status = store.SetupCancelled
 	run.OAuthStateHash, run.OAuthVerifier = nil, nil
 	run.OAuthExpiresAt = time.Time{}
@@ -272,6 +287,9 @@ func (s *Service) CancelSetupRun(ctx context.Context, a Actor, id string) (Setup
 		return SetupView{}, err
 	}
 	s.recordSetup(ctx, a, EventSetupCancelled, run, fmt.Sprintf("Setup cancelled for %s", run.Target), nil)
+	// The server driving a browser run notices and stops; removing the pod
+	// here closes the browser at once.
+	s.removeBrowser(ctx, run.ID, pod)
 	return s.setupView(run, a, roles, crew), nil
 }
 
@@ -287,8 +305,10 @@ func (s *Service) setupView(run store.IntegrationSetup, a Actor, roles map[strin
 		// Start again signs in again, for whoever started a run that waits
 		// on their GitLab sign-in.
 		CanStart: run.WayIn == store.WayInConnect && manages(a, roles, run.CrewID) &&
-			(run.Status == store.SetupOffered || signInPending(run) && run.StartedBy == a.ID),
-		CanCancel: open && canCancel(a, roles, run),
+			(run.Status == store.SetupOffered || signInPending(run) && run.StartedBy == a.ID) ||
+			run.WayIn == store.WayInBrowser && manages(a, roles, run.CrewID) && run.Status == store.SetupOffered,
+		BrowserLive: run.WayIn == store.WayInBrowser && run.Status == store.SetupStarted && run.BrowserPod != "" && run.StartedBy == a.ID,
+		CanCancel:   open && canCancel(a, roles, run),
 	}
 }
 

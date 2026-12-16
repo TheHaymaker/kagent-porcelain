@@ -29,8 +29,10 @@ type IntegrationSetupOffer struct {
 	SetupID string `json:"setupId"`
 	Project string `json:"project"`
 	Crew    string `json:"crew"`
-	// WayIn is connect (a maintainer presses Start and signs in to GitLab)
-	// or manual (a maintainer adds it on the Integrations page).
+	// WayIn is connect (a maintainer presses Start and signs in to GitLab),
+	// browser (a maintainer presses Start and signs in to GitLab in the
+	// setup browser on the card) or manual (a maintainer adds it on the
+	// Integrations page).
 	WayIn  string `json:"wayIn"`
 	Status string `json:"status"`
 	// Token is the plan in words: the token Workbench would make.
@@ -82,6 +84,9 @@ func (t *Tools) integrationSetupOffer(ctx context.Context, _ *mcp.CallToolReques
 		out.Next = "This setup has " + v.Status + "; show the card so the person sees how it went."
 	case v.WayIn == store.WayInManual:
 		out.Next = "Workbench can't sign in to GitLab for the person yet. Show the card: a maintainer of the crew adds the project on the Integrations page from its link, and the card turns to Connected."
+	case v.CanStart && v.WayIn == store.WayInBrowser:
+		out.Next = "Show the card. The person maintains the crew: they check the plan and press Start. A browser opens on the card: they sign in to GitLab there " +
+			"themselves, Workbench fills in the token form, and they check it and press Create. They press Add webhook the same way."
 	case v.CanStart:
 		out.Next = "Show the card. The person maintains the crew: they check the plan and press Start, then sign in to GitLab in the window that opens."
 	default:
