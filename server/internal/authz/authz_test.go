@@ -132,3 +132,63 @@ func TestAccessTokensReachNothingOfKagents(t *testing.T) {
 		}
 	}
 }
+
+// anonymous is a request session with no identity, as an unauthenticated
+// caller would present.
+type anonymous struct{}
+
+func (anonymous) Principal() auth.Principal { return auth.Principal{} }
+
+// kagent's scheduled-run controller calls as auth.ControlPlaneSession. Those
+// calls were denied, so every scheduled run failed with "permission denied"
+// on each poll and never finished.
+func TestControlPlaneRunsScheduledRuns(t *testing.T) {
+	a := newAuthz(t)
+	ctx := auth.AuthSessionTo(context.Background(), auth.ControlPlaneSession{})
+	p := auth.ControlPlaneSession{}.Principal()
+	for _, c := range []struct {
+		v auth.Verb
+		r auth.Resource
+	}{
+		{auth.VerbGet, auth.Resource{Type: "Session", Name: "0198c2a1-0000-7000-8000-000000000001"}},
+		{auth.VerbCreate, auth.Resource{Type: "Session", Namespace: "crew-e2e"}},
+		{auth.VerbUpdate, auth.Resource{Type: "Session", Name: "0198c2a1-0000-7000-8000-000000000001"}},
+		{auth.VerbList, auth.Resource{Type: "Session"}},
+		{auth.VerbGet, auth.Resource{Type: "Agent", Namespace: "crew-e2e", Name: "builder"}},
+		{auth.VerbUpdate, auth.Resource{Type: "ScheduledRun", Namespace: "crew-e2e"}},
+	} {
+		if err := a.Check(ctx, p, c.v, c.r); err != nil {
+			t.Errorf("control plane %s %+v: %v", c.v, c.r, err)
+		}
+	}
+	s, err := a.Scope(ctx, p, auth.VerbList, "Session")
+	if err != nil || s.Kind != authorization.ScopeAll {
+		t.Errorf("control plane scope = %+v, %v; want all", s, err)
+	}
+}
+
+// Only kagent's own mark counts: an empty principal on any other session,
+// or with no session at all, is still refused, and a person's call is not
+// widened by the mark.
+func TestEmptyPrincipalIsStillDenied(t *testing.T) {
+	a := newAuthz(t)
+	r := auth.Resource{Type: "Session", Namespace: "workbench"}
+	for name, ctx := range map[string]context.Context{
+		"no session":        context.Background(),
+		"anonymous session": auth.AuthSessionTo(context.Background(), anonymous{}),
+	} {
+		if err := a.Check(ctx, auth.Principal{}, auth.VerbGet, r); err == nil {
+			t.Errorf("%s: empty principal allowed", name)
+		}
+		if s, _ := a.Scope(ctx, auth.Principal{}, auth.VerbList, "Session"); s.Kind != authorization.ScopeNone {
+			t.Errorf("%s: empty principal scope = %v", name, s.Kind)
+		}
+	}
+	cp := auth.AuthSessionTo(context.Background(), auth.ControlPlaneSession{})
+	if err := a.Check(cp, principal("requesters"), auth.VerbCreate, auth.Resource{Type: "ToolServer"}); err == nil {
+		t.Error("a person's call was widened by the control-plane mark")
+	}
+	if err := a.Check(cp, auth.Principal{RuntimeBinding: &auth.RuntimeBinding{SessionID: "s"}}, auth.VerbCreate, auth.Resource{Type: "ToolServer"}); err == nil {
+		t.Error("a runtime caller was widened by the control-plane mark")
+	}
+}
