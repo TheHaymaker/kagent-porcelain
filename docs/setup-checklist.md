@@ -198,26 +198,20 @@ pull from them, and turns on connector test copies. Two things are left:
 - **CI pushes:** run the `connector-ci` phase, then `gitlab-republish`.
   `connector-ci` makes a Workload Identity pool (`gitlab-connectors`)
   whose provider accepts only GitLab's tokens for projects directly in
-  `thehaymaker-workbench/apps`, two build service accounts and two
-  build buckets, and the grants: a reviewed build (a protected branch or
-  tag, not a merge request) may push only to `connectors`, anything else
-  only to `connectors-mr`, each running as its own account. Then it
-  turns on GitLab's Google Cloud IAM integration for the apps group and
-  sets the `CONNECTOR_*` CI variables there; the app scaffolds read
-  other names, so they're unaffected. It needs a GitLab token with the
-  Owner or Maintainer role on the apps group. `gitlab-republish` gives
-  new connector projects the scaffold CI that reads those variables;
-  a connector project made before then needs that CI file copied in.
+  `thehaymaker-workbench/apps`, and two grants: a reviewed pipeline (a
+  protected branch or tag, not a merge request) may push only to
+  `connectors`, anything else only to `connectors-mr`. Images are built
+  with Docker in the GitLab runner, so no Cloud Build or service account
+  is involved and the project's default build accounts stay as they are.
+  Then it turns on GitLab's Google Cloud IAM integration for the apps
+  group, sets the `CONNECTOR_*` CI variables there (the app scaffolds
+  read other names, so they're unaffected), and opens a merge request in
+  each connector project whose CI file is older than the scaffold's. It
+  merges nothing: each of those merge requests is reviewed and merged in
+  its own project, and its pipeline already builds with the new file. It
+  needs a GitLab token with the Owner or Maintainer role on the apps
+  group. `gitlab-republish` gives new connector projects the scaffold CI.
   Until both have run, a test copy reports that the image isn't there.
-  Connector pipelines may only start builds and read their status, not
-  list, cancel or retry other builds. A build started without a service
-  account runs as the project's default build account, so the phase
-  first checks that no connector pipeline could use it, and stops before
-  granting anything if one could: when that default, or an account a
-  pipeline could name, is the legacy Cloud Build account. Getting past
-  that stop means moving Workbench's own image builds to their own
-  account and making every build name its account, which changes how
-  Workbench's images are built, so decide that before going on.
 - **Network rules:** test copies and deployed connectors each get a
   NetworkPolicy, enforced only once the cluster has network policy on
   (Calico). The `deploy` workflow does it, in a quiet window:

@@ -4,6 +4,7 @@
 """
 
 import argparse
+import base64
 import io
 import re
 import unittest
@@ -13,9 +14,7 @@ import connector_ci
 
 ARGS = dict(group="top", gcp_project="p", gcp_project_number="123", region="us-central1",
             pool="gitlab-connectors", provider="gitlab", repository="connectors",
-            mr_repository="connectors-mr", build_sa="b@p.iam.gserviceaccount.com",
-            mr_build_sa="m@p.iam.gserviceaccount.com", build_bucket="p-connector-builds",
-            mr_build_bucket="p-connector-mr-builds")
+            mr_repository="connectors-mr", ci="new ci\n")
 
 
 class FakeGitLab:
@@ -24,6 +23,12 @@ class FakeGitLab:
         self.variables = {}
         self.integration = None
         self.calls = []
+        # project id -> {"path", "files": {branch: {path: text}}, "mrs": [...]}
+        self.projects = {}
+        self.commits = []
+
+    def add_project(self, pid, path, files):
+        self.projects[pid] = {"path": path, "files": {"main": dict(files)}, "mrs": []}
 
     def get(self, path):
         return self.call("GET", path)
@@ -47,7 +52,38 @@ class FakeGitLab:
             if method == "PUT":
                 self.variables[m[1]].update(body)
             return 200, self.variables[m[1]]
+        if re.fullmatch(r"/groups/2/projects\?.*", path):
+            return 200, [{"id": pid, "path_with_namespace": p["path"], "default_branch": "main",
+                          "namespace": {"id": 2}} for pid, p in self.projects.items()]
+        if m := re.fullmatch(r"/projects/(\d+)/(.*)", path):
+            return self.project_call(self.projects[int(m[1])], method, m[2], body)
         return 404, {"message": f"unexpected {method} {path}"}
+
+    def project_call(self, p, method, rest, body):
+        from urllib.parse import unquote
+        if m := re.fullmatch(r"repository/files/([^?]+)\?ref=(.+)", rest):
+            branch = p["files"].get(unquote(m[2]))
+            text = branch.get(unquote(m[1])) if branch is not None else None
+            if text is None:
+                return 404, {"message": "404 File Not Found"}
+            return 200, {"content": base64.b64encode(text.encode()).decode()}
+        if m := re.fullmatch(r"merge_requests\?state=opened&source_branch=(.+)", rest):
+            return 200, [mr for mr in p["mrs"] if mr["source_branch"] == unquote(m[1])]
+        if m := re.fullmatch(r"repository/branches/(.+)", rest):
+            return (200, {}) if unquote(m[1]) in p["files"] else (404, {})
+        if m := re.fullmatch(r"repository/branches\?branch=(.+)&ref=(.+)", rest):
+            p["files"][unquote(m[1])] = dict(p["files"][unquote(m[2])])
+            return 201, {}
+        if rest == "repository/commits" and method == "POST":
+            for a in body["actions"]:
+                p["files"][body["branch"]][a["file_path"]] = a["content"]
+            self.commits.append((p["path"], body["branch"]))
+            return 201, {}
+        if rest == "merge_requests" and method == "POST":
+            mr = dict(body, web_url=f"https://gitlab.example/{p['path']}/-/merge_requests/1")
+            p["mrs"].append(mr)
+            return 201, mr
+        return 404, {"message": f"unexpected {method} {rest}"}
 
 
 def run(gl, **over):
@@ -69,7 +105,7 @@ class ConnectorCITest(unittest.TestCase):
             self.assertTrue(v["key"].startswith("CONNECTOR_"))
             self.assertFalse(v["protected"])
             self.assertFalse(v["masked"])
-        self.assertEqual(len(gl.variables), 8)
+        self.assertEqual(len(gl.variables), 4)
         self.assertIn("created", out)
 
     def test_rerun_changes_nothing_and_updates_a_changed_value(self):
@@ -81,6 +117,26 @@ class ConnectorCITest(unittest.TestCase):
         out = run(gl, mr_repository="other-mr")
         self.assertIn("CONNECTOR_AR_MR_REPOSITORY=other-mr: updated", out)
         self.assertEqual(gl.variables["CONNECTOR_AR_MR_REPOSITORY"]["value"], "other-mr")
+
+    def test_opens_one_ci_merge_request_per_outdated_connector(self):
+        gl = FakeGitLab()
+        gl.add_project(10, "top/apps/census-lookup", {"connector.yaml": "x", ".gitlab-ci.yml": "old ci\n"})
+        gl.add_project(11, "top/apps/fresh", {"connector.yaml": "x", ".gitlab-ci.yml": "new ci\n"})
+        gl.add_project(12, "top/apps/some-app", {".gitlab-ci.yml": "app ci\n"})
+        out = run(gl)
+        self.assertIn("top/apps/census-lookup: CI file merge request opened", out)
+        self.assertIn("top/apps/fresh: CI file up to date", out)
+        self.assertNotIn("some-app", out)
+        census = gl.projects[10]
+        self.assertEqual(census["files"]["main"][".gitlab-ci.yml"], "old ci\n")  # nothing merged
+        self.assertEqual(census["files"][connector_ci.CI_BRANCH][".gitlab-ci.yml"], "new ci\n")
+        self.assertEqual(len(census["mrs"]), 1)
+        self.assertEqual(gl.projects[12]["files"], {"main": {".gitlab-ci.yml": "app ci\n"}})
+        # A rerun leaves the open merge request as it is.
+        out = run(gl)
+        self.assertIn("CI file merge request already open", out)
+        self.assertEqual(len(census["mrs"]), 1)
+        self.assertEqual(gl.commits, [("top/apps/census-lookup", connector_ci.CI_BRANCH)])
 
     def test_missing_apps_group_stops(self):
         gl = FakeGitLab()
