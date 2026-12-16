@@ -2098,6 +2098,28 @@ if not found:
 '
   say "Server log: setup browser"
   kubectl -n "$NAMESPACE" logs deploy/kagent-controller --tail=2000 2>/dev/null | grep -i "setup browser\|guided browser\|setupbrowser" | tail -10 | cut -c1-300 || true
+  say "Pods in $ns, with how each container ended"
+  kubectl -n "$ns" get pods -o json | python3 -c '
+import json, sys
+for p in json.load(sys.stdin)["items"]:
+    st = p.get("status", {})
+    print("%s phase=%s reason=%s started=%s" % (p["metadata"]["name"], st.get("phase"), st.get("reason"), st.get("startTime")))
+    for cs in st.get("containerStatuses", []) + st.get("initContainerStatuses", []):
+        print("  %s ready=%s restarts=%s state=%s last=%s" % (cs["name"], cs.get("ready"), cs.get("restartCount"), json.dumps(cs.get("state"))[:600], json.dumps(cs.get("lastState"))[:400]))
+'
+  local since=${SETUP_CHECK_SINCE:-2h}
+  say "Cloud Logging: setup-browser containers in $ns, last $since"
+  gc logging read "resource.type=k8s_container AND resource.labels.namespace_name=$ns AND NOT resource.labels.container_name=egress" \
+    --freshness "$since" --order asc --limit 200 \
+    --format 'value(timestamp,resource.labels.pod_name,resource.labels.container_name,severity,textPayload,jsonPayload)' 2>&1 | cut -c1-500 || true
+  say "Cloud Logging: Kubernetes events in $ns, last $since"
+  gc logging read "logName=\"projects/$PROJECT_ID/logs/events\" AND jsonPayload.involvedObject.namespace=$ns" \
+    --freshness "$since" --order asc --limit 100 \
+    --format 'value(timestamp,jsonPayload.involvedObject.name,jsonPayload.reason,jsonPayload.message)' 2>&1 | cut -c1-400 || true
+  say "Cloud Logging: server lines about the setup browser, last $since"
+  gc logging read "resource.type=k8s_container AND resource.labels.namespace_name=$NAMESPACE AND resource.labels.pod_name:\"kagent-controller\" AND (textPayload:\"browser\" OR jsonPayload.msg:\"browser\" OR textPayload:\"integration_setup\" OR jsonPayload.msg:\"setup\")" \
+    --freshness "$since" --order asc --limit 100 \
+    --format 'value(timestamp,severity,textPayload,jsonPayload)' 2>&1 | cut -c1-500 || true
 }
 
 phase_db_rollback() {
