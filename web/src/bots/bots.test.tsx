@@ -264,3 +264,37 @@ describe("bot cap (P0.13)", () => {
     expect(screen.getByText(/starts nothing more this month/)).toBeInTheDocument();
   });
 });
+
+describe("Library skills on a bot (P2.26 option A)", () => {
+  it("shows a pinned skill, says a newer version is published, and moves to it through UpdateBot", async () => {
+    renderAt("/bots/bot_fin_impl", "/bots/:botId", <BotDetailPage />);
+    const list = await screen.findByRole("list", { name: "Library skills" });
+    expect(within(list).getByRole("link", { name: "merge-request-descriptions" })).toHaveAttribute("href", "/library/lib_mr_descriptions");
+    expect(within(list).getByText("1.0.0")).toBeInTheDocument();
+    expect(await within(list).findByText(/Version 1.1.0 is published/)).toBeInTheDocument();
+
+    const updated = vi.spyOn(api.bots, "updateBot");
+    fireEvent.click(within(list).getByRole("button", { name: "Move to 1.1.0" }));
+    await waitFor(() => expect(updated).toHaveBeenCalled());
+    expect(updated.mock.calls[0]![0]).toMatchObject({ updateMask: { paths: ["skills"] }, spec: { skills: [{ entry: "lib_mr_descriptions", version: "1.1.0", digest: "" }] } });
+    expect(await within(await screen.findByRole("list", { name: "Library skills" })).findByText("1.1.0")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Version 1.1.0 is published/)).toBeNull());
+  });
+
+  it("pins a published skill the crew may use at its newest version", async () => {
+    renderAt("/bots/bot_fin_docs", "/bots/:botId", <BotDetailPage />);
+    expect(await screen.findByText(/No Library skills pinned/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add a skill" }));
+    const pick = await screen.findByLabelText("Published skill");
+    await waitFor(() => expect(within(pick).getByRole("option", { name: "merge-request-descriptions 1.1.0" })).toBeInTheDocument());
+    // Drafts and skills in review are not offered.
+    expect(within(pick).queryByRole("option", { name: /billing-export-guardrails|firestore-in-europe/ })).toBeNull();
+    fireEvent.change(pick, { target: { value: "lib_mr_descriptions" } });
+    const updated = vi.spyOn(api.bots, "updateBot");
+    fireEvent.click(screen.getByRole("button", { name: "Pin it" }));
+    await waitFor(() => expect(updated).toHaveBeenCalled());
+    expect(updated.mock.calls[0]![0]).toMatchObject({ spec: { skills: [{ entry: "lib_mr_descriptions", version: "1.1.0" }] } });
+    const list = await screen.findByRole("list", { name: "Library skills" });
+    expect(within(list).getByRole("link", { name: "merge-request-descriptions" })).toBeInTheDocument();
+  });
+});

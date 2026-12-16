@@ -8,8 +8,9 @@ import { useRpc } from "@/api/useRpc";
 import { useAuth } from "@/auth/AuthContext";
 import { abilities } from "@/auth/roles";
 import { ApprovalState, InboxView } from "@/gen/workbench/v1/approvals_pb";
-import { BotStatus, type Bot, type BotRun, type GetBotResponse, type ListBotModelsResponse } from "@/gen/workbench/v1/bots_pb";
+import { BotStatus, type Bot, type BotRun, type BotSkillStatus, type GetBotResponse, type ListBotModelsResponse } from "@/gen/workbench/v1/bots_pb";
 import { CrewRole, type Crew } from "@/gen/workbench/v1/crews_pb";
+import { LibraryEntryKind, LibraryScope } from "@/gen/workbench/v1/library_pb";
 import { LimitSubject } from "@/gen/workbench/v1/usage_pb";
 import { ReadinessKind } from "@/gen/workbench/v1/readiness_pb";
 import { ReadinessPanel } from "@/readiness/ReadinessPanel";
@@ -293,7 +294,7 @@ export function BotDetailPage() {
             canSetCap={abilities(me).platform || crew?.callerRole === CrewRole.MAINTAINER}
           />
           <BotLibraryCard bot={b} canManage={abilities(me).platform || crew?.callerRole === CrewRole.MAINTAINER} onBot={setBot} />
-          <SkillsCard lessons={spec?.lessons ?? []} />
+          <SkillsCard bot={b} statuses={loaded.data?.skills ?? []} canChange={canManage && !retired} onChanged={loaded.reload} />
           <section aria-labelledby="tools-title" className="card bot-card">
             <h2 id="tools-title">Tools granted</h2>
             {spec?.toolGrants.length ? (
@@ -673,8 +674,11 @@ function SpendCard({ bot, runs, crew, model, canSetCap }: { bot: Bot; runs?: Bot
   );
 }
 
-/** The lessons it works under, as chips. Its skills come with its agent, so they're in the Library, not here. */
-function SkillsCard({ lessons }: { lessons: string[] }) {
+/** The Library skills it is pinned to (ADR 0010), and the lessons it works under. */
+function SkillsCard({ bot, statuses, canChange, onChanged }: { bot: Bot; statuses: BotSkillStatus[]; canChange: boolean; onChanged: () => void }) {
+  const toast = useToast();
+  const lessons = bot.spec?.lessons ?? [];
+  const pins = bot.spec?.skills ?? [];
   const loaded = useRpc(
     async (signal) =>
       Promise.all(lessons.map((id) => api.lessons.getLesson({ id }, { signal }).then((r) => ({ id, text: r.lesson?.text ?? id }), () => ({ id, text: id })))),
@@ -682,9 +686,129 @@ function SkillsCard({ lessons }: { lessons: string[] }) {
     { enabled: lessons.length > 0 },
   );
   const shown = loaded.data ?? lessons.map((id) => ({ id, text: id }));
+  const [adding, setAdding] = useState(false);
+  const [picked, setPicked] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const offered = useRpc(
+    async (signal) => (await api.library.listLibraryEntries({ kind: LibraryEntryKind.SKILL, publishedOnly: true, query: "" }, { signal })).entries,
+    [bot.crewId],
+    { enabled: adding },
+  );
+  // Skills this crew may use: the organisation's, and its own.
+  const choices = (offered.data ?? []).filter(
+    (e) => !!e.latestPublished && !pins.some((p) => p.entry === e.id) && (e.scope === LibraryScope.ORGANISATION || (e.scope === LibraryScope.CREW && e.scopeId === bot.crewId)),
+  );
+
+  const save = async (next: { entry: string; version: string; digest: string }[], done: string) => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await api.bots.updateBot({ id: bot.id, version: bot.version, spec: { skills: next }, updateMask: { paths: ["skills"] } });
+      setAdding(false);
+      setPicked("");
+      onChanged();
+      toast(`${done} The change is in the audit trail.`, "success");
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Pins that stay keep their digest, so a changed version is refused.
+  const kept = (except: string) => pins.filter((p) => p.entry !== except).map((p) => ({ entry: p.entry, version: p.version, digest: p.digest }));
+  const moveTo = (entry: string, version: string, name: string) =>
+    save(
+      pins.map((p) => (p.entry === entry ? { entry, version, digest: "" } : { entry: p.entry, version: p.version, digest: p.digest })),
+      `Moved ${name} to ${version}.`,
+    );
+  const remove = (entry: string, name: string) => save(kept(entry), `Took ${name} off.`);
+  const add = () => {
+    const e = choices.find((c) => c.id === picked);
+    if (!e?.latestPublished) return;
+    void save([...kept(e.id), { entry: e.id, version: e.latestPublished.semver, digest: "" }], `Added ${e.name} ${e.latestPublished.semver}.`);
+  };
+
   return (
     <section aria-labelledby="skills-title" className="card bot-card">
-      <h2 id="skills-title">Lessons it follows</h2>
+      <h2 id="skills-title">Skills it uses</h2>
+      {pins.length > 0 ? (
+        <ul className="stack" aria-label="Library skills">
+          {pins.map((p) => {
+            const st = statuses.find((s) => s.entry === p.entry);
+            const name = p.name || st?.name || p.entry;
+            return (
+              <li key={p.entry} className="small">
+                <Link to={`/library/${p.entry}`}>
+                  <strong>{name}</strong>
+                </Link>{" "}
+                <Badge tone="neutral">{p.version}</Badge>
+                {st?.problem && (
+                  <p className="field-hint" role="alert">
+                    It no longer loads: {st.problem}. Its agent keeps the version it has until this is fixed.
+                  </p>
+                )}
+                {st?.newerVersion && (
+                  <p className="muted">
+                    Version {st.newerVersion} is published.{" "}
+                    {canChange && (
+                      <Button size="sm" variant="ghost" disabled={busy} onClick={() => void moveTo(p.entry, st.newerVersion, name)}>
+                        Move to {st.newerVersion}
+                      </Button>
+                    )}
+                  </p>
+                )}
+                {canChange && (
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove(p.entry, name)} aria-label={`Take ${name} off`}>
+                    Take off
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="small">
+          No Library skills pinned. Skills that come with its agent are in the <Link to="/library">Library</Link>.
+        </p>
+      )}
+      {canChange && !adding && pins.length < 8 && (
+        <Button size="sm" disabled={busy} onClick={() => setAdding(true)}>
+          Add a skill
+        </Button>
+      )}
+      {adding && (
+        <div className="stack">
+          {offered.error && <ErrorBanner message={offered.error} onRetry={offered.reload} />}
+          <Field label="Published skill" hint="It is pinned at its newest published version; newer versions wait until someone moves it.">
+            {(id, hintId) => (
+              <Select id={id} value={picked} onChange={(e) => setPicked(e.target.value)} aria-describedby={hintId} disabled={!offered.data}>
+                <option value="">{offered.data ? (choices.length ? "Choose a skill" : "No other published skills") : "Loading…"}</option>
+                {choices.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} {c.latestPublished?.semver}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <div className="row">
+            <Button size="sm" variant="primary" disabled={!picked || busy} onClick={add}>
+              Pin it
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setAdding(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {error && (
+        <p className="field-hint" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="muted small">A skill is guidance in its prompt: it gives no tool and changes none of its rules.</p>
+      <h3 className="small">Lessons it follows</h3>
       {shown.length > 0 ? (
         <ul className="chips" aria-label="Lessons it follows">
           {shown.map((l) => (
@@ -696,11 +820,9 @@ function SkillsCard({ lessons }: { lessons: string[] }) {
           ))}
         </ul>
       ) : (
-        <p className="small">No lessons yet. Lessons come from review comments on the crew's merge requests.</p>
+        <p className="small">No lessons yet.</p>
       )}
-      <p className="muted small">
-        Skills come with its agent. Find them in the <Link to="/library">Library</Link>.
-      </p>
+      <p className="muted small">Lessons come from review comments on the crew's merge requests.</p>
     </section>
   );
 }

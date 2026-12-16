@@ -432,7 +432,8 @@ function makeTask(init: {
   });
 }
 
-function spec(init: Partial<Omit<BotSpec, "$typeName" | "heartbeat" | "schedules" | "toolGrants" | "milestones">> & {
+function spec(init: Partial<Omit<BotSpec, "$typeName" | "heartbeat" | "schedules" | "toolGrants" | "milestones" | "skills">> & {
+  skills?: { entry: string; name: string; version: string }[];
   heartbeat?: { seconds: number; watcher: string; config: JsonObject };
   schedules?: { name: string; cron: string; timeZone: string; prompt: string }[];
   toolGrants?: Record<string, string[]>;
@@ -461,6 +462,7 @@ function spec(init: Partial<Omit<BotSpec, "$typeName" | "heartbeat" | "schedules
     schedules: (init.schedules ?? []).map((s) => ({ $typeName: "workbench.v1.BotSchedule", ...s, scheduledRunId: `sr_${s.name}` })),
     toolGrants: Object.entries(init.toolGrants ?? {}).map(([server, tools]) => ({ $typeName: "workbench.v1.ToolGrant", server, tools })),
     milestones: (init.milestones ?? []).map((m, i) => ({ $typeName: "workbench.v1.BotMilestone", id: `ms_${i + 1}`, title: m.title, status: m.status, note: m.note ?? "", updatedAt: ago(m.minutesAgo) })),
+    skills: (init.skills ?? []).map((k) => ({ $typeName: "workbench.v1.SkillPin", ...k, digest: "" })),
   };
 }
 
@@ -953,6 +955,8 @@ function seedFactory(
         memoryScope: "crew",
         autonomy: "draft",
         lessons: ["les_uv", "les_sender"],
+        // Pinned to the older version, so the page offers 1.1.0.
+        skills: [{ entry: "lib_mr_descriptions", name: "merge-request-descriptions", version: "1.0.0" }],
         toolGrants: {
           "gitlab-mcp": [...read, "gitlab_list_branches", "gitlab_create_branch", "gitlab_commit_files", "gitlab_create_draft_merge_request", ...mr],
           "build-mcp": ["build_run_checks", "build_get_status"],

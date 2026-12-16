@@ -6,7 +6,7 @@
  */
 import { create, type JsonObject } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ConnectRouter } from "@connectrpc/connect";
-import { BotSchema, BotService, BotStatus, BotWorkSourceSchema, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
+import { BotSchema, BotService, BotStatus, BotWorkSourceSchema, SkillPinSchema, type Bot, type BotSpec } from "@/gen/workbench/v1/bots_pb";
 import { BOT_MODELS, BOT_TEMPLATES, DEFAULT_BOT_MODEL, TOOL_AUTONOMY } from "./botTemplates";
 import { CrewRole } from "@/gen/workbench/v1/crews_pb";
 import {
@@ -28,6 +28,7 @@ import { crewModels } from "./settings";
 import { ME, now, type World } from "./world";
 import { botLibraryHandlers } from "./botLibrary";
 import { uuid } from "./runtime";
+import { resolveSkillPin, skillStatuses } from "./library";
 
 const notFound = (what: string) => new ConnectError(`${what} not found`, Code.NotFound);
 const denied = (why: string) => new ConnectError(why, Code.PermissionDenied);
@@ -232,7 +233,8 @@ export function opsServices(router: ConnectRouter, world: World): void {
     },
     async getBot(req) {
       const bot = botFor(req.id);
-      return { bot, takesWorkFrom: takesWorkFrom(bot) };
+      const skills = bot.spec?.skills.length ? skillStatuses(world, bot.crewId, bot.spec.skills) : [];
+      return { bot, takesWorkFrom: takesWorkFrom(bot), skills };
     },
     async listBotTemplates() {
       return { templates: BOT_TEMPLATES, toolAutonomy: TOOL_AUTONOMY };
@@ -293,8 +295,18 @@ export function opsServices(router: ConnectRouter, world: World): void {
         tool_grants: "toolGrants",
         autonomy: "autonomy",
         handoff: "handoff",
+        skills: "skills",
       };
       const paths = req.updateMask?.paths ?? [];
+      if (paths.includes("skills")) {
+        if (next.skills.length > 8) throw invalid("spec.skills: at most 8 skills");
+        const seen = new Set<string>();
+        next.skills = next.skills.map((p) => {
+          if (seen.has(p.entry)) throw invalid(`spec.skills: ${p.entry} is pinned twice`);
+          seen.add(p.entry);
+          return create(SkillPinSchema, resolveSkillPin(world, b.crewId, p));
+        });
+      }
       // The server's rules: the level within the crew's ceiling, and no tool above the level.
       const level = paths.includes("autonomy") ? next.autonomy || "suggest" : b.spec.autonomy || "suggest";
       const ceiling = ops.crewCeiling(b.crewId) || "draft";
@@ -718,6 +730,7 @@ export function exportDocument(b: Bot, crew: string): string {
       memoryScope: s?.memoryScope ?? "",
       toolGrants: (s?.toolGrants ?? []).map((g) => ({ server: g.server, tools: g.tools })),
       lessons: s?.lessons ?? [],
+      ...(s?.skills.length ? { skills: s.skills.map((k) => ({ entry: k.entry, name: k.name, version: k.version, digest: k.digest })) } : {}),
     },
   };
   return `${toYaml(doc, 0)}\n`;

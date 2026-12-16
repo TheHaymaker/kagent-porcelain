@@ -111,7 +111,18 @@ func specOut(b store.Bot) *wb.BotSpec {
 	for _, g := range b.ToolGrants {
 		sp.ToolGrants = append(sp.ToolGrants, &wb.ToolGrant{Server: g.Server, Tools: g.Tools})
 	}
+	for _, p := range b.Skills {
+		sp.Skills = append(sp.Skills, &wb.SkillPin{Entry: p.Entry, Name: p.Name, Version: p.Version, Digest: p.Digest})
+	}
 	return sp
+}
+
+func skillsIn(in []*wb.SkillPin) []store.SkillPin {
+	out := []store.SkillPin{}
+	for _, p := range in {
+		out = append(out, store.SkillPin{Entry: p.GetEntry(), Version: p.GetVersion(), Digest: p.GetDigest()})
+	}
+	return out
 }
 
 func schedulesIn(in []*wb.BotSchedule) []store.BotSchedule {
@@ -148,7 +159,7 @@ func milestonesIn(in []*wb.BotMilestone) []store.BotMilestone {
 func definitionIn(name string, sp *wb.BotSpec) bot.Definition {
 	d := bot.Definition{APIVersion: bot.APIVersion, Kind: bot.KindBot, Metadata: bot.Metadata{Name: name, DisplayName: sp.GetDisplayName()},
 		Spec: bot.Spec{Goal: sp.GetGoal(), Agent: sp.GetAgent(), Model: sp.GetModel(), Triggers: sp.GetTriggers(), MemoryScope: sp.GetMemoryScope(),
-			ToolGrants: grantsIn(sp.GetToolGrants()), Lessons: sp.GetLessons(), Autonomy: sp.GetAutonomy(), Handoff: sp.GetHandoff(),
+			ToolGrants: grantsIn(sp.GetToolGrants()), Lessons: sp.GetLessons(), Skills: skillsIn(sp.GetSkills()), Autonomy: sp.GetAutonomy(), Handoff: sp.GetHandoff(),
 			MaxRunsPerMergeRequest: int(sp.GetMaxRunsPerMergeRequest())}}
 	for _, x := range schedulesIn(sp.GetSchedules()) {
 		d.Spec.Schedules = append(d.Spec.Schedules, bot.Schedule{Name: x.Name, Cron: x.Cron, TimeZone: x.TimeZone, Prompt: x.Prompt})
@@ -187,6 +198,9 @@ func changeIn(sp *wb.BotSpec, paths []string) (bot.Change, error) {
 		case "lessons":
 			l := append([]string{}, sp.GetLessons()...)
 			c.Lessons = &l
+		case "skills":
+			k := skillsIn(sp.GetSkills())
+			c.Skills = &k
 		case "schedules":
 			x := schedulesIn(sp.GetSchedules())
 			c.Schedules = &x
@@ -281,6 +295,15 @@ func (s *Server) GetBot(ctx context.Context, req *wb.GetBotRequest) (*wb.GetBotR
 	out := &wb.GetBotResponse{Bot: s.botsOut(ctx, []store.Bot{b})[0]}
 	for _, w := range sources {
 		out.TakesWorkFrom = append(out.TakesWorkFrom, &wb.BotWorkSource{Kind: w.Kind, Id: w.ID, Name: w.Name})
+	}
+	if len(b.Skills) > 0 && s.Library != nil {
+		skills, err := s.Library.SkillStatuses(ctx, b.CrewID, b.Skills)
+		if err != nil {
+			return nil, botErr(err)
+		}
+		for _, k := range skills {
+			out.Skills = append(out.Skills, &wb.BotSkillStatus{Entry: k.Entry, Name: k.Name, Version: k.Version, NewerVersion: k.NewerVersion, Problem: k.Problem})
+		}
 	}
 	return out, nil
 }

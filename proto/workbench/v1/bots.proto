@@ -148,6 +148,37 @@ message BotSpec {
   // How many times the bot may be set to work on one merge request before
   // the merge request waits for a person; 0 is no limit.
   int32 max_runs_per_merge_request = 14;
+  // Library skills the bot works with, each pinned to one published
+  // version. Their text is added to the bot's prompt; a skill grants no
+  // tool. Only a person sets them (update_mask "skills").
+  repeated SkillPin skills = 15;
+}
+
+// SkillPin pins a bot to one published version of a Library skill.
+message SkillPin {
+  // The Library entry's ID.
+  string entry = 1;
+  // The skill's name; the server fills it in.
+  string name = 2;
+  // The published version, like 1.2.0.
+  string version = 3;
+  // The digest of the version's reviewed artifact. Leave it empty to pin
+  // the version's own; the server fills it in and checks it on every
+  // apply.
+  string digest = 4;
+}
+
+// BotSkillStatus says where one of a bot's pinned skills stands.
+message BotSkillStatus {
+  string entry = 1;
+  string name = 2;
+  // The pinned version.
+  string version = 3;
+  // The newest published version, when it is not the pinned one.
+  string newer_version = 4;
+  // Why the pin no longer resolves (retired, changed since review, no
+  // longer the crew's to use); empty when it does.
+  string problem = 5;
 }
 
 message Bot {
@@ -185,6 +216,9 @@ message GetBotResponse {
   // Where the bot takes work from: the integrations it is the default bot
   // of and the routing rules that name it. Computed, never stored.
   repeated BotWorkSource takes_work_from = 2;
+  // Where each pinned skill stands, in the order of spec.skills. Computed,
+  // never stored.
+  repeated BotSkillStatus skills = 3;
 }
 
 // BotWorkSource is one place a bot takes work from.
