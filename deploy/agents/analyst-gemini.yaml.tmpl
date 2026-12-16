@@ -6,8 +6,8 @@
 # it as a Shared subagent (transfer_to_agent), so its cards appear in the
 # person's chat; it is also its own Agent, for a goal's report task and,
 # later, scheduled reports (P3.2). Default harness, workbench-gemini through
-# the gateway. Its prompt ends with the building-reports skill, appended by
-# up.sh until default-harness agents can bind the skills plugin (P2.26).
+# the gateway. Its skill (building-reports) loads from Git at a pinned
+# commit, rendered by up.sh (render_agent, skills_pin; P2.26).
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -23,6 +23,13 @@ spec:
   systemPromptFrom:
     name: workbench-analyst-prompt
     key: analyst.md
+  # Skills from agents/skills/skills, loaded from Git at a pinned commit
+  # (up.sh skills_pin) and read only when the agent asks (load_skill).
+  skills:
+    - name: building-reports
+      source:
+        git: {url: "${SKILLS_GIT_URL}", commit: "${SKILLS_COMMIT}"}
+        path: agents/skills/skills/building-reports
   tools:
     # Read-only: the create and delete tools are left out, and the default
     # harness enforces this list. bigquery-mcp's own identity can only read.

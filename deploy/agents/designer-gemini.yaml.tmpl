@@ -9,9 +9,9 @@
 # image-spend team with its 20-dollar monthly budget. The Concierge hands "how does my app look?" to it as a Shared
 # subagent, so its review appears in the person's chat; it is also its own
 # Agent, for a goal's review task. Default harness, workbench-gemini
-# through the gateway. Its prompt ends with the designing-screens and
-# explaining-in-plain-words skills, appended by up.sh until default-harness
-# agents can bind the skills plugin (P2.26).
+# through the gateway. Its skills (designing-screens and
+# explaining-in-plain-words) load from Git at a pinned commit, rendered by
+# up.sh (render_agent, skills_pin; P2.26).
 ---
 apiVersion: api.kagent.dev/v1alpha3
 kind: AgentTemplate
@@ -28,6 +28,17 @@ spec:
   systemPromptFrom:
     name: workbench-designer-prompt
     key: designer.md
+  # Skills from agents/skills/skills, loaded from Git at a pinned commit
+  # (up.sh skills_pin) and read only when the agent asks (load_skill).
+  skills:
+    - name: designing-screens
+      source:
+        git: {url: "${SKILLS_GIT_URL}", commit: "${SKILLS_COMMIT}"}
+        path: agents/skills/skills/designing-screens
+    - name: explaining-in-plain-words
+      source:
+        git: {url: "${SKILLS_GIT_URL}", commit: "${SKILLS_COMMIT}"}
+        path: agents/skills/skills/explaining-in-plain-words
   tools:
     # The browser, without browser_take_screenshot: the default harness
     # passes a tool's images to the model as a placeholder line, so a

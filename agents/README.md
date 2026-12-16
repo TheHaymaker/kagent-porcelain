@@ -5,7 +5,7 @@ What lives here now:
 | Path | What it is |
 | --- | --- |
 | `skills/plugin.json` + `skills/skills/*/SKILL.md` | The twelve skills (below), as one [Agent Plugins](https://agent-plugins.org) package. |
-| `image/skills.Dockerfile` | `FROM scratch` OCI artifact holding `skills/`, in the layout `server/internal/library/oci.go` also builds. Nothing builds it today (P2.26, below). |
+| `image/skills.Dockerfile` | `FROM scratch` OCI artifact holding `skills/`, in the layout `server/internal/library/oci.go` also builds. Not used: the platform agents load skills from Git (P2.26, below). |
 | `prompts/verifier.md` | The Verifier's prompt. `deploy/gcp/up.sh builder` puts it in the `workbench-builder-prompt` ConfigMap for `deploy/agents/verifier-gemini.yaml.tmpl`. |
 | `bots/` | The crew bot pack (ADR 0010, 0021), applied to every crew's namespace by `up.sh bots`. |
 | `crews/` | The default crews (P1.25). |
@@ -39,8 +39,24 @@ which has the latest prompts), give its agents names of their own, and gate
 
 ## Skills
 
-No deployed agent binds the skills plugin (P2.26 in
-`docs/plan/two-users-build.md`, deferred on 13 Dec 2026 and being revisited).
+Skills reach agents two ways (P2.26 in `docs/plan/two-users-build.md`; Brett
+picked options A and D on 15 Dec 2026):
+
+- **The twelve skills here load from Git (option D).** Each platform agent's
+  AgentTemplate (`deploy/agents/*.yaml.tmpl`) lists its skills by folder,
+  with this repository's URL and a full commit. `up.sh` (`skills_pin`)
+  fills in the last commit that changed `skills/skills`, and refuses to
+  deploy when the working tree differs from it or the remote does not have
+  it yet. kagent clones that one commit when the agent starts. The agent
+  sees each skill's name and description and reads the whole skill only
+  when it calls `load_skill`. So a skill changes on a live agent only
+  through a reviewed pull request and a deploy, and a deploy that changes
+  no skill restarts no agent. The repository must stay readable without
+  credentials (`SKILLS_GIT_URL` can point to another such copy). The skills
+  plugin image (`image/skills.Dockerfile`) is not used.
+- **Skills made in the Library reach crew bots as prompt sections (option
+  A).** Being built: a bot pins a published version, and the server checks
+  its digest when it writes the bot's prompt.
 
 **No agent has bash (Brett, 15 Dec 2026).** kagent's default (ADK) harness
 gives every agent `bash`, `list_files` and `grep_file`, with skills or
@@ -57,12 +73,16 @@ give the agent an MCP tool for that job, bound with `requireApproval`**, so it
 pauses for a person in Workbench chat like any other approval. Never turn
 bash back on for a skill.
 
-Today `deploy/gcp/up.sh` (`prompt_with_skills`) appends an agent's skills to
-its prompt: `building-reports` to the Analyst's, `designing-screens` and
-`explaining-in-plain-words` to the Designer's, `shaping-a-goal` and
-`explaining-in-plain-words` to the Concierge's, `building-mcp-servers` to
-the connector builder's, and `building-bots` and `explaining-in-plain-words`
-to the agent builder's. The builder's prompt (`deploy/agents/builder-gemini.md`)
+Which agent loads which skill: `building-reports` the Analyst,
+`designing-screens` and `explaining-in-plain-words` the Designer,
+`shaping-a-goal` and `explaining-in-plain-words` the Concierge,
+`building-mcp-servers` the connector builder, and `building-bots` and
+`explaining-in-plain-words` the agent builder. Their prompts tell them to
+load these with `load_skill`. `server/internal/library` (`TestRepoSkillsLoad`)
+checks that every skill here loads with the ADK skill reader kagent uses and
+that each template names a skill that exists. To give a platform agent a
+skill, add it to the agent's `skills:` list the same way; do not paste it
+into the prompt. The builder's prompt (`deploy/agents/builder-gemini.md`)
 carries its own version of the rest, so the skills below that only the retired
 pack selected reach no agent as written; keep the two in step when you change
 either.
@@ -70,14 +90,14 @@ either.
 | Skill | Used for |
 | --- | --- |
 | `building-internal-apps` | Talking to non-engineers: which questions, how to ask (ask-user), keeping them informed, handing over |
-| `explaining-in-plain-words` | Writing for people who are not engineers: short, their words, what happened and what next. Also appended to the Gemini Concierge's and Designer's prompts by `deploy/gcp/up.sh` |
+| `explaining-in-plain-words` | Writing for people who are not engineers: short, their words, what happened and what next. Loaded by the Gemini Concierge and Designer |
 | `using-scaffolds` | Choosing a scaffold from `scaffold.yaml` (apps, and the connector scaffold), copying/renaming (incl. lockfile refresh), repo/branch rules |
 | `designing-app-screens` | Building the app's screens: start from the person's task, one primary action, the five states of a data view, forms, tables, phones and keyboards, accessibility, plain wording, the shared stylesheet (`../scaffolds/_shared/workbench-app.css`), and a self-check before every preview |
 | `deploying-previews` | MR → CI → image digest → `cloudrun_deploy_preview` → verify → `workbench_record_deployment` → DeployPreview |
 | `requesting-production` | Readiness checklist, `workbench_request_promotion`, ApprovalCard, after the decision |
 | `emitting-components` | `workbench_show` with exact A2UI v0.9.1 messages for Progress, DeployPreview, PreviewCard, TryItCard, ApprovalCard, AppCard, CostSummary, GoalCard, BoardCard, Table, Chart (validated against `../catalogue/catalog.json`) |
 | `working-with-bigquery-data` | Schemas, dry-runs, parameterised read-only queries, maximum bytes billed, access requests |
-| `building-reports` | Answering a question from data as a Table or Chart card: one safe read-only query, cost checked first, a caption saying where the figures came from. Also appended to the Gemini Analyst's prompt by `deploy/gcp/up.sh` |
+| `building-reports` | Answering a question from data as a Table or Chart card: one safe read-only query, cost checked first, a caption saying where the figures came from. Loaded by the Gemini Analyst |
 | `shaping-a-goal` | The Concierge's: turning a request into a goal. It tells its reader to plan and never build |
 | `designing-screens` | The Designer's: reviewing a test version's screens against the standard `designing-app-screens` builds to, and suggesting changes |
 | `building-mcp-servers` | The connector builder's: connectors from the `python-mcp-server` scaffold, one tool per described action, read-only unless a write was asked for, the credential never in chat |

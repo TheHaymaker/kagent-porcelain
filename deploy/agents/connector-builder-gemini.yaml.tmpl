@@ -10,9 +10,9 @@
 # registers or grants anything, and none that reads or stores a
 # credential: the approved deploy is P4.6.
 #
-# Default harness, workbench-gemini through the gateway. Its prompt ends with
-# the building-mcp-servers skill (agents/skills), appended by up.sh until
-# default-harness agents can bind the skills plugin (P2.26).
+# Default harness, workbench-gemini through the gateway. Its skill
+# (building-mcp-servers, agents/skills) loads from Git at a pinned commit,
+# rendered by up.sh (render_agent, skills_pin; P2.26).
 #
 # The reviewer is a Shared subagent (ADR 0006): kagent compiles it into the
 # connector builder's runtime with only its own, read-only tools.
@@ -49,6 +49,13 @@ spec:
   systemPromptFrom:
     name: workbench-connector-builder-prompt
     key: connector-builder.md
+  # Skills from agents/skills/skills, loaded from Git at a pinned commit
+  # (up.sh skills_pin) and read only when the agent asks (load_skill).
+  skills:
+    - name: building-mcp-servers
+      source:
+        git: {url: "${SKILLS_GIT_URL}", commit: "${SKILLS_COMMIT}"}
+        path: agents/skills/skills/building-mcp-servers
   tools:
     # Only what building and checking a project needs, and the default
     # harness enforces these lists. No merge request, image build, Cloud Run
