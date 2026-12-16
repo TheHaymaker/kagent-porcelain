@@ -248,6 +248,7 @@ jobs:
                "preview": {"enabled": True, "host": "preview.workbench.example.com"}}
           v["web"]["host"] = "workbench.example.com"
           v["config"]["preview"] = {"origin": "https://preview.workbench.example.com"}
+          v["config"]["integrations"]["setupBrowser"] = {"image": "setup-browser:ci", "signInHosts": ["sso.acme.example"]}
           yaml.safe_dump(v, open("/tmp/all.yaml", "w"))
           PY
           helm lint deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml
@@ -270,7 +271,25 @@ jobs:
           import json
           cfg = [d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "workbench-web-config"][0]
           assert json.loads(cfg["data"]["config.json"])["previewOrigin"] == "https://preview.workbench.example.com"
+          # The setup browser (ADR 0022): its namespace is restricted and
+          # denies everything but DNS, public HTTPS and the server.
+          sb = [d for d in docs if d["metadata"].get("namespace") == "workbench-setup"]
+          ns = [d for d in docs if d["kind"] == "Namespace" and d["metadata"]["name"] == "workbench-setup"][0]
+          assert ns["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
+          pols = {d["metadata"]["name"]: d["spec"] for d in sb if d["kind"] == "NetworkPolicy"}
+          assert pols["default-deny"] == {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]}, pols
+          https = [r for r in pols["setup-browser-egress"]["egress"] if r["ports"] == [{"protocol": "TCP", "port": 443}]][0]
+          block = https["to"][0]["ipBlock"]
+          assert block["cidr"] == "0.0.0.0/0" and {"10.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16"} <= set(block["except"]), block
+          assert pols["setup-browser-from-server"]["ingress"][0]["ports"] == [{"protocol": "TCP", "port": 8080}]
+          role = [d for d in sb if d["kind"] == "Role"][0]
+          assert role["rules"] == [{"apiGroups": [""], "resources": ["pods"], "verbs": ["create", "get", "list", "delete"]},
+                                   {"apiGroups": [""], "resources": ["secrets"], "verbs": ["create", "delete"]}], role
           PY
+          # Without config.integrations.setupBrowser, none of it renders.
+          if helm template wb deploy/helm/workbench -f /tmp/values.yaml | grep -q 'workbench-setup'; then
+            echo "the setup browser rendered without config.integrations.setupBrowser" >&2; exit 1
+          fi
       - name: Kustomizations render
         run: |
           for k in agents/model-gateway agents/bots tools/deploy deploy/gateway; do

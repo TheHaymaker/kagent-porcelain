@@ -1,0 +1,128 @@
+{{- $sb := dig "integrations" "setupBrowser" (dict) (.Values.config | default (dict)) }}
+{{- if $sb }}
+{{- $sa := .Values.crews.serviceAccount | default (printf "%s-controller" .Values.kagent.fullname) }}
+{{- $ns := $sb.namespace | default "workbench-setup" }}
+{{- if or (hasPrefix "crew-" $ns) (eq $ns .Release.Namespace) }}
+{{- fail "config.integrations.setupBrowser.namespace must be a namespace of its own: not a crew's and not Workbench's" }}
+{{- end }}
+# The setup browser (ADR 0022, phase 2): one pod per guided setup run,
+# a headless Chromium the person signs in to GitLab with. It renders only
+# when config.integrations.setupBrowser is set, so the server never starts
+# a browser in a namespace these rules don't guard.
+#
+# The server, running as kagent's controller, may start, read, list and
+# remove pods here, and make and remove each pod's relay-key Secret. It
+# has no other rights in this namespace, and none in crew namespaces from
+# this file. NetworkPolicy is enforced only once the cluster has network
+# policy on (Calico): until then, leave config.integrations.setupBrowser
+# unset.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    app.kubernetes.io/part-of: workbench
+    workbench.dev/purpose: setup-browser
+    # The pod runs as a non-root user with no capabilities and no token.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workbench-setup-browser
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, get, list, delete]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workbench-setup-browser
+  namespace: {{ $ns }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: workbench-setup-browser}
+subjects:
+  - {kind: ServiceAccount, name: {{ $sa }}, namespace: {{ .Release.Namespace }}}
+---
+# At most this many browsers at once: each is a Chromium of up to 1.5 GiB.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: setup-browsers
+  namespace: {{ $ns }}
+spec:
+  hard:
+    pods: {{ .Values.setupBrowser.maxBrowsers | quote }}
+---
+# Nothing in or out unless a policy below lets it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ $ns }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Only the Workbench server reaches a browser, on its relay port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: setup-browser-from-server
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: setup-browser
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kagent
+              app.kubernetes.io/instance: {{ .Values.kagent.release }}
+              app.kubernetes.io/component: controller
+      ports:
+        - {protocol: TCP, port: 8080}
+---
+# A browser looks up names, and opens HTTPS to public addresses only: never
+# the cluster, the VPC, other private ranges or the metadata server. Which
+# public hosts it may open (the GitLab host and the sign-in hosts) the
+# browser itself enforces.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: setup-browser-egress
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: setup-browser
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml .Values.setupBrowser.blockedRanges | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 443}
+{{- end }}

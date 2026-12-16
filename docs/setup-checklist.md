@@ -245,3 +245,36 @@ agents ran and no spend shows.
   that does. Run `up.sh model` to point the platform agents at the gateway; a
   crew's agents are pointed there by the server once
   `crews.liteLLM.agentModel` is set.
+
+## 11. The guided setup browser (after Calico)
+
+The Setup card's guided browser (ADR 0022, phase 2) lets a crew maintainer
+connect a GitLab project without the Connect button: Workbench opens GitLab
+in a browser pod, the person signs in and presses Create and Add webhook
+themselves, and Workbench checks and stores the token. It stays off until
+these are done, in order:
+
+1. **Network policy on the cluster (Calico).** This is the same switch as
+   step 9's network rules. It recreates the nodes, so do it in a quiet
+   window. The browser's namespace denies everything but DNS, HTTPS to
+   public addresses, and the server on port 8080; without enforcement those
+   rules do nothing.
+2. **Merge the setup browser PRs.** The `deploy` workflow then builds the
+   `setup-browser` image with the rest.
+3. **Turn it on.** In the `deploy` environment, set the variable
+   `SETUP_BROWSER` to `on`. If your company signs in to GitLab through its
+   own SSO, also set `SETUP_BROWSER_SIGN_IN_HOSTS` to those hosts, comma
+   separated (for example `sso.acme.example,*.okta.com`). GitLab.com's own
+   sign-in needs none. Then run the `workbench` phase. That phase writes
+   `integrations.setupBrowser` into the config, and the chart then makes
+   the `workbench-setup` namespace, the server's rights there, a limit of
+   5 browsers at once and the network rules.
+4. **Check.** Offer a setup in chat for a GitLab.com project and press Start
+   on the card. The browser appears on the page at GitLab's sign-in.
+   `kubectl -n workbench-setup get pods` shows one `setup-browser-<run>` pod
+   while it runs, and none once the run ends.
+
+A browser opens only the GitLab host and the sign-in hosts; it refuses any
+other page, and the network rules keep it off the cluster, the VPC and the
+metadata server. GitLab.com may show its bot check at sign-in; the person
+answers it on their turn.

@@ -477,6 +477,7 @@ phase_workbench() {
   # below would otherwise only be reported, not stop the run.
   access_list "${WORKBENCH_ADMINS:-}" >/dev/null
   access_list "${WORKBENCH_USERS:-}" >/dev/null
+  setup_browser_sign_in_hosts >/dev/null
   WAKER_ON=
   has_pool "$SYSTEM_POOL" && has_pool "$WORKLOAD_POOL" && WAKER_ON=1
   cat > "$STATE/workbench-values.yaml" <<V
@@ -1165,6 +1166,30 @@ W
   [[ -z $(connector_repos) ]] || printf 'connectors: {drafts: {enabled: true}}\n'
 }
 
+# setup_browser_on is true when the guided setup browser (ADR 0022, phase 2)
+# is on: SETUP_BROWSER=on, with crews on. Set it only once the cluster
+# enforces NetworkPolicy (Calico): the chart's setup-browser rules render
+# with it, and are all that keeps a browser off the cluster's network.
+setup_browser_on() {
+  [[ -n $PLATFORM && ${SETUP_BROWSER:-} == on ]]
+}
+
+# setup_browser_sign_in_hosts is SETUP_BROWSER_SIGN_IN_HOSTS (comma
+# separated: your company's sign-in hosts, such as sso.acme.example or
+# *.okta.com) as a YAML list's items. The server checks each one.
+setup_browser_sign_in_hosts() {
+  local h out=() hosts
+  IFS=, read -ra hosts <<<"${SETUP_BROWSER_SIGN_IN_HOSTS:-}"
+  for h in "${hosts[@]}"; do
+    h=${h// /}
+    [[ -n $h ]] || continue
+    [[ $h =~ ^(\*\.)?[A-Za-z0-9.-]+$ ]] || die "SETUP_BROWSER_SIGN_IN_HOSTS: $h is not a host name"
+    out+=("\"$h\"")
+  done
+  local IFS=,
+  printf '%s' "${out[*]}"
+}
+
 # connector_repos is set when connector test copies are on: both
 # repositories named and crews on.
 connector_repos() {
@@ -1282,6 +1307,7 @@ $( [[ -n $HAVE_JIRA_POLL ]] && printf '      pollJql: %s\n      pollInterval: 5m
   integrations:
 $( [[ -n $EXPOSED ]] && printf '    publicUrl: https://%s\n' "$EXPOSE_HOST" )
     credentialKeyFile: /var/run/secrets/workbench/integration-credential-key
+$( setup_browser_on && printf '    setupBrowser:\n      namespace: workbench-setup\n      image: %s\n      signInHosts: [%s]\n' "$REGISTRY/setup-browser:$TAG" "$(setup_browser_sign_in_hosts)" )
   # Every audit event, with its hash-chain link, copied to BigQuery (ADR 0013).
   audit:
     bigQuery:

@@ -93,6 +93,24 @@ connectors:
     enabled: false
     namespace: workbench-connector-drafts
 
+# The setup browser (ADR 0022, phase 2): its namespace, the server's rights
+# there and its network rules (templates/setup-browser.yaml). It renders
+# only when config.integrations.setupBrowser is set.
+setupBrowser:
+  # Browsers running at once.
+  maxBrowsers: 5
+  # Addresses a browser may never open, on top of default-deny: private
+  # ranges (the cluster, the VPC, peered networks), carrier NAT, loopback
+  # and link-local, which holds the metadata server (169.254.169.254).
+  blockedRanges:
+    - 10.0.0.0/8
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 0.0.0.0/8
+
 web:
   enabled: true
   replicas: 2

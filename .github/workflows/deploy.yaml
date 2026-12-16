@@ -179,6 +179,11 @@ jobs:
           # turns on connector test copies; a variable overrides the name.
           CONNECTOR_REPOSITORY: ${{ vars.CONNECTOR_REPOSITORY || 'connectors' }}
           CONNECTOR_MR_REPOSITORY: ${{ vars.CONNECTOR_MR_REPOSITORY || 'connectors-mr' }}
+          # The guided setup browser (ADR 0022, phase 2): "on" only once the
+          # cluster enforces NetworkPolicy (Calico). Sign-in hosts are your
+          # company's SSO hosts, comma separated (GitLab's own needs none).
+          SETUP_BROWSER: ${{ vars.SETUP_BROWSER }}
+          SETUP_BROWSER_SIGN_IN_HOSTS: ${{ vars.SETUP_BROWSER_SIGN_IN_HOSTS }}
         run: |
           if [ -n "$INPUT_TAG" ]; then export TAG="$INPUT_TAG"; fi
           deploy/gcp/up.sh ${{ inputs.phase }}
