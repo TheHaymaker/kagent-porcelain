@@ -211,7 +211,7 @@ func TestGitLabTokenRecipe(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Workbench fills the form, then hands it over for Create.
-	waitFor(t, "the Create turn", func() bool { st := b.State(); return st.Driver == DriverPerson && st.Step == "token" })
+	waitPage(t, b, "the Create turn", func() bool { st := b.State(); return st.Driver == DriverPerson && st.Step == "token" })
 	if p := b.State().Prompt; p != "Your turn: check the token and press Create project access token" {
 		t.Errorf("prompt = %q (something was left unfilled)", p)
 	}
@@ -286,5 +286,21 @@ func TestGitLabWebhookRecipe(t *testing.T) {
 	waitFor(t, "the webhook", func() bool { return b.State().RecipeDone })
 	if strings.Contains(fmt.Sprint(b.State()), secret) {
 		t.Error("the webhook secret leaked into the state")
+	}
+}
+
+// waitPage is waitFor that says, on a timeout, where the browser and the
+// recipe got to.
+func waitPage(t *testing.T, b *Browser, what string, f func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for !f() {
+		if time.Now().After(deadline) {
+			type where struct{ URL, Title, Cookie, Body string }
+			w, err := Eval[where](context.Background(), b, `({URL: location.href, Title: document.title, Cookie: document.cookie,
+  Body: (document.body ? document.body.innerText : '').slice(0, 300)})`)
+			t.Fatalf("timed out waiting for %s\nstate: %+v\npage: %+v (%v)", what, b.State(), w, err)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
