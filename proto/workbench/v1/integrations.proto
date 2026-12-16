@@ -69,6 +69,17 @@ service IntegrationService {
   // CancelIntegrationSetup stops a run that has not finished. Whoever asked
   // for it and the crew's maintainers may cancel it; audited.
   rpc CancelIntegrationSetup(CancelIntegrationSetupRequest) returns (CancelIntegrationSetupResponse);
+  // StartIntegrationSetup starts a Connect run, or signs in again for one
+  // the caller started, and returns the GitLab address to sign in at. Only
+  // a maintainer of the crew may start one; audited.
+  rpc StartIntegrationSetup(StartIntegrationSetupRequest) returns (StartIntegrationSetupResponse);
+  // CompleteIntegrationSetup is the person coming back from GitLab with the
+  // state and code (or GitLab's error). Only the person who pressed Start
+  // may complete it, and each state works once. Workbench then makes the
+  // planned project token, connects the project, adds the webhook, stores
+  // the token as the crew secret and ends the sign-in. No token is in the
+  // answer.
+  rpc CompleteIntegrationSetup(CompleteIntegrationSetupRequest) returns (CompleteIntegrationSetupResponse);
 }
 
 enum IntegrationKind {
@@ -468,5 +479,26 @@ message CancelIntegrationSetupRequest {
 }
 
 message CancelIntegrationSetupResponse {
+  IntegrationSetup setup = 1;
+}
+
+message StartIntegrationSetupRequest {
+  string id = 1;
+}
+
+message StartIntegrationSetupResponse {
+  IntegrationSetup setup = 1;
+  // sign_in_url is GitLab's sign-in page for this run; it holds no secret.
+  string sign_in_url = 2;
+}
+
+message CompleteIntegrationSetupRequest {
+  // state, code and error are the query GitLab sent the person back with.
+  string state = 1;
+  string code = 2;
+  string error = 3;
+}
+
+message CompleteIntegrationSetupResponse {
   IntegrationSetup setup = 1;
 }

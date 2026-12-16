@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+	"strings"
 
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 
@@ -121,6 +123,20 @@ func setupIntegrations(cfg *config.Config, in *ingestion, db *store.Store, rec a
 	}
 	svc := &integration.Service{Store: db, Audit: rec, PublicURL: ic.PublicURL, IntegrationKey: in.integrationKey, Sealer: sealer,
 		Guard: integration.Guard{AllowedHosts: ic.AllowedHosts, AllowInsecure: ic.AllowInsecure}, Publisher: in.queue, Log: log}
+	if gc := ic.GitLabConnect; gc != nil {
+		b, err := os.ReadFile(gc.ClientSecretFile)
+		if err != nil {
+			return nil, fmt.Errorf("integrations.gitlabConnect.clientSecretFile: %w", err)
+		}
+		secret := strings.TrimSpace(string(b))
+		if secret == "" {
+			return nil, fmt.Errorf("integrations.gitlabConnect.clientSecretFile is empty")
+		}
+		// The crew secret writer (the API server) is set once it exists.
+		svc.GitLabConnect = &integration.GitLabConnect{BaseURL: gc.BaseURL, ClientID: gc.ClientID, ClientSecret: secret,
+			RedirectURL: strings.TrimRight(cfg.PublicURL, "/") + integration.CallbackPath}
+		log.Info("the Setup card's Connect button is on", "gitlab", gc.BaseURL)
+	}
 	in.workers = append(in.workers, &integration.Pollers{Service: svc, Publisher: in.queue, Log: log})
 	// Linked repositories keep their own routing rules (P5.16): the
 	// consumer routes by them, and the syncer re-reads them.

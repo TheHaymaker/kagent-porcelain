@@ -72,6 +72,11 @@ type NewSetup struct {
 // connectReady says whether the Connect way in is set up for this host.
 // Until Workbench has an OAuth application there, a run is by hand.
 func (s *Service) connectReady(kind, baseURL string) bool {
+	if kind == KindGitLab {
+		if _, ok := s.gitlabApp(baseURL); ok {
+			return true
+		}
+	}
 	return s.ConnectReady != nil && s.ConnectReady(kind, baseURL)
 }
 
@@ -185,6 +190,9 @@ func (s *Service) GetSetupRun(ctx context.Context, a Actor, id string) (SetupVie
 	if err != nil {
 		return SetupView{}, err
 	}
+	if run, err = s.expireSignIn(ctx, run); err != nil {
+		return SetupView{}, err
+	}
 	if run.Status == store.SetupOffered && run.WayIn == store.WayInManual {
 		if found, ok, err := s.connected(ctx, run); err != nil {
 			return SetupView{}, err
@@ -276,8 +284,11 @@ func (s *Service) setupView(run store.IntegrationSetup, a Actor, roles map[strin
 	return SetupView{
 		IntegrationSetup: run,
 		CrewSlug:         crew.Slug,
-		CanStart:         run.Status == store.SetupOffered && run.WayIn == store.WayInConnect && manages(a, roles, run.CrewID),
-		CanCancel:        open && canCancel(a, roles, run),
+		// Start again signs in again, for whoever started a run that waits
+		// on their GitLab sign-in.
+		CanStart: run.WayIn == store.WayInConnect && manages(a, roles, run.CrewID) &&
+			(run.Status == store.SetupOffered || signInPending(run) && run.StartedBy == a.ID),
+		CanCancel: open && canCancel(a, roles, run),
 	}
 }
 

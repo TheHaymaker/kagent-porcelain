@@ -215,3 +215,26 @@ func TestCrewSecretNeedsAKey(t *testing.T) {
 		t.Fatalf("%v %+v", err, list)
 	}
 }
+
+func TestStoreSetupSecretNeverReplaces(t *testing.T) {
+	srv, _, as, crew := secretServer(t)
+	ctx := context.Background()
+	*as = identity.Caller{ID: "bob", Surface: "web"}
+	if _, err := srv.PutCrewSecret(ctx, &wb.PutCrewSecretRequest{CrewId: crew.ID, Name: "gitlab-token", Value: "glpat-someone-elses-0000"}); err != nil {
+		t.Fatal(err)
+	}
+	name, err := srv.StoreSetupSecret(ctx, crew.ID, "gitlab-token", "GitLab project token", testSecret, "bob", "web")
+	if err != nil || name != "gitlab-token-2" {
+		t.Fatalf("%q %v", name, err)
+	}
+	if v, err := srv.CrewSecretValue(ctx, crew.ID, "gitlab-token-2"); err != nil || string(v) != testSecret {
+		t.Fatalf("stored %v", err)
+	}
+	if v, _ := srv.CrewSecretValue(ctx, crew.ID, "gitlab-token"); string(v) != "glpat-someone-elses-0000" {
+		t.Fatal("the existing secret changed")
+	}
+	events, _ := json.Marshal(srv.Audit.(*audit.Memory).Events)
+	if strings.Contains(string(events), testSecret) {
+		t.Fatalf("the value reached the audit trail: %s", events)
+	}
+}

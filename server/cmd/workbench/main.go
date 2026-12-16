@@ -365,6 +365,9 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		// Crew secrets (P4.4) are sealed with the integrations' credential
 		// key, each under its own prefixed ID.
 		server.Secrets = integrations.Sealer
+		// A setup run's Connect button stores the token it makes as a
+		// crew secret through the same sealing (ADR 0022).
+		integrations.CrewSecrets = server
 	}
 	server.Schedules = &schedule.Service{Kagent: kc, Bots: db, Audit: recorder, Reports: db, ReportAgent: cfg.Work.ReportAgent}
 	// Personal tokens and CI keys (P5.14): checked on every request, and

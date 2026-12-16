@@ -23,18 +23,20 @@ import (
 func TestIntegrationMethodPolicies(t *testing.T) {
 	p := MethodPolicies()
 	for m, want := range map[string]auth.AccessMode{
-		"/workbench.v1.IntegrationService/ParseIntegrationURL":    auth.AccessRead,
-		"/workbench.v1.IntegrationService/CreateIntegration":      auth.AccessCreate,
-		"/workbench.v1.IntegrationService/ListIntegrations":       auth.AccessRead,
-		"/workbench.v1.IntegrationService/GetWebhookSetup":        auth.AccessRead,
-		"/workbench.v1.IntegrationService/UpdateIntegration":      auth.AccessUpdate,
-		"/workbench.v1.IntegrationService/RotateWebhookSecret":    auth.AccessUpdate,
-		"/workbench.v1.IntegrationService/TestIntegration":        auth.AccessUpdate,
-		"/workbench.v1.IntegrationService/SendSampleWorkItem":     auth.AccessUpdate,
-		"/workbench.v1.IntegrationService/ImportOpenIssues":       auth.AccessCreate,
-		"/workbench.v1.IntegrationService/DeleteIntegration":      auth.AccessDelete,
-		"/workbench.v1.IntegrationService/GetIntegrationSetup":    auth.AccessRead,
-		"/workbench.v1.IntegrationService/CancelIntegrationSetup": auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/ParseIntegrationURL":      auth.AccessRead,
+		"/workbench.v1.IntegrationService/CreateIntegration":        auth.AccessCreate,
+		"/workbench.v1.IntegrationService/ListIntegrations":         auth.AccessRead,
+		"/workbench.v1.IntegrationService/GetWebhookSetup":          auth.AccessRead,
+		"/workbench.v1.IntegrationService/UpdateIntegration":        auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/RotateWebhookSecret":      auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/TestIntegration":          auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/SendSampleWorkItem":       auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/ImportOpenIssues":         auth.AccessCreate,
+		"/workbench.v1.IntegrationService/DeleteIntegration":        auth.AccessDelete,
+		"/workbench.v1.IntegrationService/GetIntegrationSetup":      auth.AccessRead,
+		"/workbench.v1.IntegrationService/CancelIntegrationSetup":   auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/StartIntegrationSetup":    auth.AccessUpdate,
+		"/workbench.v1.IntegrationService/CompleteIntegrationSetup": auth.AccessUpdate,
 	} {
 		if p[m] != want {
 			t.Errorf("%s: %v, want %v", m, p[m], want)

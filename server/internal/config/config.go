@@ -145,6 +145,22 @@ type IntegrationsConfig struct {
 	// AllowInsecure lets Workbench call http and private addresses. For
 	// tests only; refused with publicExposure.
 	AllowInsecure bool `json:"allowInsecure,omitempty"`
+	// GitLabConnect turns on the Setup card's Connect button for GitLab
+	// projects (ADR 0022). Omitted, setup runs are done by hand.
+	GitLabConnect *GitLabConnectConfig `json:"gitlabConnect,omitempty"`
+}
+
+// GitLabConnectConfig is Workbench's OAuth application on a GitLab host,
+// registered with the redirect <publicUrl>/integrations/setup/gitlab/callback
+// and the api scope.
+type GitLabConnectConfig struct {
+	// BaseURL is the GitLab host; default https://gitlab.com.
+	BaseURL string `json:"baseUrl,omitempty"`
+	// ClientID is the application's ID.
+	ClientID string `json:"clientId"`
+	// ClientSecretFile holds the application's secret. Only the server
+	// reads it.
+	ClientSecretFile string `json:"clientSecretFile"`
 }
 
 // CrewsConfig says which of a crew's resources Workbench provisions.
@@ -568,6 +584,22 @@ func (c *Config) validateIntegrations(add func(string, ...any)) {
 	}
 	if in.AllowInsecure && c.PublicExposure {
 		add("integrations.allowInsecure is for tests; it is refused with publicExposure")
+	}
+	if gc := in.GitLabConnect; gc != nil {
+		if gc.BaseURL == "" {
+			gc.BaseURL = "https://gitlab.com"
+		}
+		gc.BaseURL = strings.TrimRight(gc.BaseURL, "/")
+		b, err := url.Parse(gc.BaseURL)
+		if err != nil || b.Host == "" || b.Path != "" || b.RawQuery != "" || !(b.Scheme == "https" || b.Scheme == "http" && in.AllowInsecure) {
+			add("integrations.gitlabConnect.baseUrl must be the https address of the GitLab host, e.g. https://gitlab.com")
+		}
+		if gc.ClientID == "" || gc.ClientSecretFile == "" {
+			add("integrations.gitlabConnect needs clientId and clientSecretFile")
+		}
+		if c.PublicURL == "" {
+			add("integrations.gitlabConnect needs publicUrl: GitLab sends people back to the web app there")
+		}
 	}
 	for _, h := range in.AllowedHosts {
 		if _, err := path.Match(h, "x"); err != nil || h == "" || strings.ContainsAny(h, "/: ") || h != strings.ToLower(h) {

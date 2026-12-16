@@ -169,6 +169,14 @@ integrations:
   credentialKeyFile: /var/run/secrets/workbench/integration-credential-key
   # Hosts Workbench may call with a credential; empty means any public host.
   allowedHosts: ["*.atlassian.net", "gitlab.com"]
+  # The Setup card's Connect button (ADR 0022): Workbench's OAuth
+  # application on GitLab, registered with the redirect
+  # <publicUrl>/integrations/setup/gitlab/callback and the api scope.
+  # Omit to have setup runs done by hand on the Integrations page.
+  # gitlabConnect:
+  #   baseUrl: https://gitlab.com
+  #   clientId: <application ID>
+  #   clientSecretFile: /var/run/secrets/workbench/gitlab-oauth-secret
 
 # Write-back: bots reply where the work came from, with attribution.
 writeBack:

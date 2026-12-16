@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { setApiTransport } from "@/api/transport";
@@ -127,6 +127,47 @@ describe("SetupCard", () => {
     expect(await screen.findByRole("link", { name: "Open the integration" })).toHaveAttribute("href", "/integrations/int_1");
     expect(screen.getByText(/lasts until 2027-03-16/)).toBeInTheDocument();
     expect(screen.queryByText("What Workbench will make")).toBeNull();
+  });
+
+  it("lets a maintainer start a Connect run in a window of its own", async () => {
+    let started = "";
+    const popup = { opener: {} as unknown, location: { href: "" }, close: vi.fn() };
+    const open = vi.spyOn(window, "open").mockReturnValue(popup as unknown as Window);
+    useServices((r) =>
+      r.service(IntegrationService, {
+        getIntegrationSetup() {
+          return { setup: run({ wayIn: IntegrationSetupWayIn.CONNECT, canStart: true }) };
+        },
+        startIntegrationSetup(req) {
+          started = req.id;
+          return {
+            setup: run({ wayIn: IntegrationSetupWayIn.CONNECT, status: IntegrationSetupStatus.STARTED, canStart: true }),
+            signInUrl: "https://gitlab.com/oauth/authorize?client_id=app-1&state=set_1.x",
+          };
+        },
+      }),
+    );
+    card();
+    fireEvent.click(await screen.findByRole("button", { name: "Start" }));
+    expect(open).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(popup.location.href).toBe("https://gitlab.com/oauth/authorize?client_id=app-1&state=set_1.x"));
+    expect(started).toBe("set_1");
+    expect(popup.opener).toBeNull();
+    expect(await screen.findByRole("button", { name: "Sign in again" })).toBeInTheDocument();
+    open.mockRestore();
+  });
+
+  it("tells a member who presses Start", async () => {
+    useServices((r) =>
+      r.service(IntegrationService, {
+        getIntegrationSetup() {
+          return { setup: run({ wayIn: IntegrationSetupWayIn.CONNECT, canStart: false }) };
+        },
+      }),
+    );
+    card();
+    expect(await screen.findByText("A maintainer of the crew presses Start and signs in to GitLab.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start" })).toBeNull();
   });
 
   it("says when the run can't be loaded", async () => {

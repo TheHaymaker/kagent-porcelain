@@ -84,6 +84,11 @@ type Service struct {
 	// ConnectReady says whether the Connect way in of a setup run is set
 	// up for a provider host (setuprun.go). Nil means it is set up nowhere.
 	ConnectReady func(kind, baseURL string) bool
+	// GitLabConnect is Workbench's GitLab OAuth application, for the
+	// Connect button (connect.go). Nil: setup runs are by hand.
+	GitLabConnect *GitLabConnect
+	// CrewSecrets stores the token a Connect run makes as a crew secret.
+	CrewSecrets CrewSecretWriter
 
 	once   sync.Once
 	client *http.Client
