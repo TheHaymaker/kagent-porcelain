@@ -83,19 +83,28 @@ describe("New goal", () => {
     expect(screen.getByRole("textbox", { name: "Tell the Concierge what you want to get done" })).toBeEnabled();
   });
 
-  it("starts the sentence from an app, report or connector chip", async () => {
+  it("starts the sentence from an app, report, bot, connector or integration chip", async () => {
     useMockWorld();
     home();
     const chips = screen.getByRole("group", { name: "Start from a kind of thing" });
-    expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual(["An app", "A report", "A connector"]);
+    expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual(["An app", "A report", "A bot", "A connector", "An integration"]);
     // Each chip says what that kind of thing is.
     expect(within(chips).getByRole("button", { name: "An app" })).toHaveAccessibleDescription("A tool people use in the browser");
     expect(within(chips).getByRole("button", { name: "A report" })).toHaveAccessibleDescription("Figures from your data, once or every week");
     expect(within(chips).getByRole("button", { name: "A connector" })).toHaveAccessibleDescription("Lets bots read or update another system");
+    expect(within(chips).getByRole("button", { name: "A bot" })).toHaveAccessibleDescription("An agent that does one job for your crew, the same way each time");
+    expect(within(chips).getByRole("button", { name: "An integration" })).toHaveAccessibleDescription(
+      "Sends a GitLab project's issues and merge requests to your crew's bots",
+    );
     fireEvent.click(within(chips).getByRole("button", { name: "A report" }));
     const box = screen.getByRole("textbox", { name: "Tell the Concierge what you want to get done" });
     expect(box).toHaveValue("I want a report of ");
     expect(box).toHaveFocus();
+    // The bot and integration chips start the words the Concierge sends to the agent builder and the GitLab setup.
+    fireEvent.click(within(chips).getByRole("button", { name: "A bot" }));
+    expect(box).toHaveValue("I want a bot that ");
+    fireEvent.click(within(chips).getByRole("button", { name: "An integration" }));
+    expect(box).toHaveValue("Connect the GitLab project ");
   });
 
   it("opens a conversation with the Concierge and hands it the request", async () => {
