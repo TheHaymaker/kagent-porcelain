@@ -4370,10 +4370,11 @@ print("%d %d" % (q[0]["usage"], q[0]["limit"]) if q else "")' 2>/dev/null || tru
   fi
 
   say "Nodes: Calico and unreserved capacity"
-  local nodes pods
-  nodes=$(kubectl get nodes -o json)
-  pods=$(kubectl get pods -A --field-selector=status.phase!=Succeeded,status.phase!=Failed -o json)
-  NODES_JSON=$nodes PODS_JSON=$pods CPU_M=$NETWORK_POLICY_CPU_M MEM_MI=$NETWORK_POLICY_MEM_MI python3 -c '
+  # The node and pod lists go through files: as arguments or environment
+  # variables they pass the kernel's per-string limit (128 KiB) on a full cluster.
+  kubectl get nodes -o json >"$STATE/np-nodes.json"
+  kubectl get pods -A --field-selector=status.phase!=Succeeded,status.phase!=Failed -o json >"$STATE/np-pods.json"
+  NODES_FILE=$STATE/np-nodes.json PODS_FILE=$STATE/np-pods.json CPU_M=$NETWORK_POLICY_CPU_M MEM_MI=$NETWORK_POLICY_MEM_MI python3 -c '
 import json, os
 def cpu(v):
     v = str(v)
@@ -4385,7 +4386,7 @@ def mem(v):
             return float(v[:-len(u)]) * f
     return float(v) / 2**20
 used = {}
-for p in json.loads(os.environ["PODS_JSON"])["items"]:
+for p in json.load(open(os.environ["PODS_FILE"]))["items"]:
     n = p["spec"].get("nodeName")
     if not n:
         continue
@@ -4395,7 +4396,7 @@ for p in json.loads(os.environ["PODS_JSON"])["items"]:
         c += cpu(r.get("cpu", "0")); m += mem(r.get("memory", "0"))
     uc, um = used.get(n, (0.0, 0.0)); used[n] = (uc + c, um + m)
 tight = 0
-for n in json.loads(os.environ["NODES_JSON"])["items"]:
+for n in json.load(open(os.environ["NODES_FILE"]))["items"]:
     name = n["metadata"]["name"]; labels = n["metadata"].get("labels", {})
     a = n["status"]["allocatable"]
     fc = cpu(a["cpu"]) - used.get(name, (0, 0))[0]; fm = mem(a["memory"]) - used.get(name, (0, 0))[1]
