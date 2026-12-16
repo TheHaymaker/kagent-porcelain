@@ -39,16 +39,25 @@ which has the latest prompts), give its agents names of their own, and gate
 
 ## Skills
 
-No deployed agent binds the skills plugin. Brett deferred that on 13 Dec 2026
-(P2.26 in `docs/plan/two-users-build.md`): kagent's default harness can only
-pull a plugin anonymously, and binding any skill also gives the agent
-`bash` and file tools in its sandbox, which could print its gateway key.
-(kagent's ADK runtime in fact adds `bash`, `list_files` and `grep_file` to
-every agent, skills or not. Since 15 Dec 2026 they are off for all agents
-through kagent's `runtimeDefaults.builtinTools` in
-`deploy/helm/values-workbench.yaml`; `read_file`, `write_file` and
-`edit_file` have no switch and stay.)
-Instead `deploy/gcp/up.sh` (`prompt_with_skills`) appends an agent's skills to
+No deployed agent binds the skills plugin (P2.26 in
+`docs/plan/two-users-build.md`, deferred on 13 Dec 2026 and being revisited).
+
+**No agent has bash (Brett, 15 Dec 2026).** kagent's default (ADK) harness
+gives every agent `bash`, `list_files` and `grep_file`, with skills or
+without, and `bash` runs with no approval. The gateway key itself never enters the sandbox (Substrate adds it
+on the way out), but from bash an agent could call the model gateway or any
+MCP server it is bound to directly and step around its tool list. So
+`deploy/helm/values-workbench.yaml` sets
+`config.runtimeDefaults.builtinTools.disableBash` and `disableFileSearch`
+(#211), and up.sh's workbench phase (`bash_off_check`) fails if the
+controller's configuration does not turn bash off. `read_file`, `write_file`
+and `edit_file` have no switch and stay; they work only in the agent's own
+workspace. **When a skill needs to run code,
+give the agent an MCP tool for that job, bound with `requireApproval`**, so it
+pauses for a person in Workbench chat like any other approval. Never turn
+bash back on for a skill.
+
+Today `deploy/gcp/up.sh` (`prompt_with_skills`) appends an agent's skills to
 its prompt: `building-reports` to the Analyst's, `designing-screens` and
 `explaining-in-plain-words` to the Designer's, `shaping-a-goal` and
 `explaining-in-plain-words` to the Concierge's, `building-mcp-servers` to

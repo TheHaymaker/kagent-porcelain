@@ -65,6 +65,12 @@ config:
   # walkthrough on 15 Dec 2026 found a triage bot reading its environment and
   # bootstrap bundle with bash. No Workbench agent's prompt uses them.
   # kagent has no switch for read_file, write_file and edit_file.
+  # Bash stays off for good (Brett, 15 Dec 2026): from it an agent could call
+  # the model gateway or any MCP server it is bound to directly, with
+  # Substrate adding the credentials. Code a skill needs to run is an MCP
+  # tool bound with requireApproval, which pauses for a person in chat.
+  # up.sh's workbench phase (bash_off_check) refuses a controller whose
+  # configuration turns bash back on.
   runtimeDefaults:
     builtinTools:
       disableBash: true
