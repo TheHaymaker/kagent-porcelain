@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -511,5 +512,27 @@ func TestBrowserPodName(t *testing.T) {
 		if got := BrowserPodName(in); got != want || len(got) > 63 {
 			t.Errorf("%s: %s", in, got)
 		}
+	}
+}
+
+func TestBrowserHostsTakeCloudflareChecks(t *testing.T) {
+	s := &Service{SetupBrowser: &SetupBrowser{SignInHosts: []string{"sso.acme.example"}}}
+	hosts, err := s.browserHosts("https://gitlab.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// GitLab.com's check loads from challenges.cloudflare.com and from
+	// its subdomains, such as brunhild.challenges.cloudflare.com.
+	for _, want := range []string{"gitlab.com", "challenges.cloudflare.com", "*.challenges.cloudflare.com", "sso.acme.example"} {
+		if !slices.Contains(hosts, want) {
+			t.Errorf("hosts %v lack %s", hosts, want)
+		}
+	}
+	own, err := s.browserHosts("https://gitlab.acme.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(own, "*.challenges.cloudflare.com") {
+		t.Errorf("a company's own GitLab got GitLab.com's hosts: %v", own)
 	}
 }

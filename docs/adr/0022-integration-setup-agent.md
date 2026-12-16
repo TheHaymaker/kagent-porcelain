@@ -89,7 +89,7 @@ window on Xvfb (a screen in memory), that the Setup card shows as a small, movab
   a 75 minute deadline and a relay key in a Secret that only the server
   knows (sealed in the run row). The browser itself only opens HTTPS
   pages on the GitLab host (`gitlab.com`, `*.gitlab-static.net` and
-  the `challenges.cloudflare.com` sign-in check for GitLab.com) and the configured sign-in hosts; the namespace's
+  the Cloudflare sign-in check for GitLab.com, `challenges.cloudflare.com` and its subdomains) and the configured sign-in hosts; the namespace's
   NetworkPolicy blocks cluster, private and metadata addresses and lets
   only Workbench's server pods in.
 - **Start** (a maintainer, on an offered run) launches the pod and the

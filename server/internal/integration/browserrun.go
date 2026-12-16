@@ -79,7 +79,7 @@ func or[T comparable](v, d T) T {
 
 // gitlabStaticHosts are the hosts GitLab.com loads its pages from:
 // its assets, and the Cloudflare check it puts in front of sign-in.
-var gitlabStaticHosts = []string{"*.gitlab-static.net", "challenges.cloudflare.com"}
+var gitlabStaticHosts = []string{"*.gitlab-static.net", "challenges.cloudflare.com", "*.challenges.cloudflare.com"}
 
 func (s *Service) browserReady(kind string) bool {
 	b := s.SetupBrowser

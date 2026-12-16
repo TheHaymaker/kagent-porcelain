@@ -101,7 +101,7 @@ func main() {
 	}
 	defer b.Close()
 
-	runner := &setupbrowser.Runner{P: b}
+	runner := &setupbrowser.Runner{P: b, Log: log}
 	api := &setupbrowser.API{C: b, RelayKey: relayKey, Log: log, Extra: runner.Handler()}
 	srv := &http.Server{Addr: *common.Listen, Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {

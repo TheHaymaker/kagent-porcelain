@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -165,6 +166,9 @@ type Runner struct {
 	captured bool
 	// SignInWait bounds how long a recipe waits for the person.
 	SignInWait time.Duration
+	// Log, if set, says how each recipe ended, with the step and page it
+	// was on, so a run that stops can be read back from the pod's log.
+	Log *slog.Logger
 }
 
 // ErrBusy means a recipe is already under way.
@@ -180,8 +184,10 @@ func (r *Runner) Start(name string, run func(ctx context.Context) error) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	r.run = cancel
 	r.P.update(func(s *State) { s.Recipe, s.RecipeDone, s.RecipeError = name, false, "" })
+	began := time.Now()
 	go func() {
 		err := run(ctx)
+		r.logEnd(name, began, err)
 		r.mu.Lock()
 		r.run = nil
 		r.mu.Unlock()
@@ -197,6 +203,21 @@ func (r *Runner) Start(name string, run func(ctx context.Context) error) error {
 		})
 	}()
 	return nil
+}
+
+// logEnd writes how a recipe ended. The page's URL in State has no query,
+// so no code or token in one reaches the log.
+func (r *Runner) logEnd(name string, began time.Time, err error) {
+	if r.Log == nil {
+		return
+	}
+	st := r.P.State()
+	attrs := []any{"recipe", name, "step", st.Step, "url", st.URL, "after", time.Since(began).Round(time.Second)}
+	if err != nil {
+		r.Log.Warn("recipe ended with an error", append(attrs, "err", err)...)
+		return
+	}
+	r.Log.Info("recipe done", attrs...)
 }
 
 // Stop ends the recipe under way.
