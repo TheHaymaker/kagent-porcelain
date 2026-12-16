@@ -3269,6 +3269,7 @@ render_prompt() {
   NAMESPACE=$NAMESPACE python3 -c 'import os,sys; open(sys.argv[2], "w").write(open(sys.argv[1]).read().replace("${NAMESPACE}", os.environ["NAMESPACE"]))' "$2" "$1"
 }
 
+# BEGIN render_agent
 # skills_pin sets SKILLS_GIT_URL and SKILLS_COMMIT, the Git repository and
 # full commit the platform agents load their skills from (P2.26, option D;
 # Brett, 15 Dec 2026). kagent clones that one commit when an agent starts and
@@ -3294,16 +3295,19 @@ skills_pin() {
   [[ -n $(git -C "$ROOT" branch -r --contains "$commit" 2>/dev/null) ]] ||
     die "commit $commit (the last change to $dir) is not on the remote yet; push it first (agents load skills from Git)"
   SKILLS_COMMIT=$commit
-  echo "  Skills from $SKILLS_GIT_URL at $SKILLS_COMMIT"
+  # stderr: render_agent's stdout is the manifest that kubectl applies.
+  echo "  Skills from $SKILLS_GIT_URL at $SKILLS_COMMIT" >&2
 }
 
 # render_agent TEMPLATE renders a platform agent's manifest: ${NAMESPACE} and
-# the skills pin (skills_pin).
+# the skills pin (skills_pin). Its stdout is piped into kubectl apply, so it
+# prints the manifest and nothing else (deploy/gcp/test_render_agent.sh).
 render_agent() {
   skills_pin
   NAMESPACE=$NAMESPACE SKILLS_GIT_URL=$SKILLS_GIT_URL SKILLS_COMMIT=$SKILLS_COMMIT \
     python3 -c 'import os,string,sys; print(string.Template(sys.stdin.read()).substitute(os.environ))' < "$1"
 }
+# END render_agent
 
 # apply_analyst deploys the Analyst (P3.1): bigquery-mcp, read-only
 # (deploy/tools/bigquery.yaml.tmpl), and the Analyst agent
