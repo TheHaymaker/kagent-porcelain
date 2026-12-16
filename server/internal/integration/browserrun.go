@@ -166,8 +166,11 @@ func (s *Service) StartSetupBrowser(ctx context.Context, a Actor, id string) (Se
 			"tokenDays": saved.TokenDays})
 	s.recordSetup(ctx, a, EventSetupBrowserStarted, saved, fmt.Sprintf("Setup browser started for %s", saved.Target),
 		map[string]any{"hosts": hosts})
-	// The run outlives the request that started it.
-	go s.driveBrowser(context.WithoutCancel(ctx), a, saved, key)
+	// The run outlives the request that started it. The drive gets its own
+	// copy of the steps, since it changes them while this view is read.
+	driven := saved
+	driven.Steps = slices.Clone(saved.Steps)
+	go s.driveBrowser(context.WithoutCancel(ctx), a, driven, key)
 	return s.setupView(saved, a, roles, crew), nil
 }
 
