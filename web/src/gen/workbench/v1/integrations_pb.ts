@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/integrations.proto.
  */
 export const file_workbench_v1_integrations: GenFile = /*@__PURE__*/
-  fileDesc("Ch93b3JrYmVuY2gvdjEvaW50ZWdyYXRpb25zLnByb3RvEgx3b3JrYmVuY2gudjEi/AQKC0ludGVncmF0aW9uEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEgwKBG5hbWUYAyABKAkSCwoDdXJsGAQgASgJEhAKCGJhc2VfdXJsGAUgASgJEg4KBnRhcmdldBgGIAEoCRIPCgdjcmV3X2lkGAcgASgJEhMKC2RlZmF1bHRfYm90GAggASgJEhYKDmhhc19jcmVkZW50aWFsGAkgASgIEhcKD2NyZWRlbnRpYWxfaGludBgKIAEoCRIvCgx3ZWJob29rX21vZGUYCyABKA4yGS53b3JrYmVuY2gudjEuV2ViaG9va01vZGUSLwoGc3RhdHVzGAwgASgOMh8ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU3RhdHVzEhUKDXN0YXR1c19kZXRhaWwYDSABKAkSEwoLd2ViaG9va191cmwYDiABKAkSNAoQbGFzdF9kZWxpdmVyeV9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKAoKY3JlYXRlZF9ieRgQIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SLgoKY3JlYXRlZF9hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKY2FuX21hbmFnZRgTIAEoCBIYChBoYW5kb2ZmX2NvbW1lbnRzGBQgASgIEhQKDGxhYmVsX2ZpbHRlchgVIAMoCRIOCgZhcHBfaWQYFiABKAkidAoMV2ViaG9va1NldHVwEgsKA3VybBgBIAEoCRIOCgZzZWNyZXQYAiABKAkSGwoTc291cmNlX3NldHRpbmdzX3VybBgDIAEoCRINCgVzdGVwcxgEIAMoCRIbChNhZGRlZF9hdXRvbWF0aWNhbGx5GAUgASgIIjgKFUludGVncmF0aW9uQ3JlZGVudGlhbBIQCgh1c2VybmFtZRgBIAEoCRINCgV0b2tlbhgCIAEoCSJWChpQYXJzZUludGVncmF0aW9uVVJMUmVxdWVzdBILCgN1cmwYASABKAkSKwoEa2luZBgCIAEoDjIdLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbktpbmQirgEKG1BhcnNlSW50ZWdyYXRpb25VUkxSZXNwb25zZRIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBIQCghiYXNlX3VybBgCIAEoCRIOCgZ0YXJnZXQYAyABKAkSFgoOc3VnZ2VzdGVkX25hbWUYBCABKAkSDwoHcHJvYmxlbRgFIAEoCRIXCg9jcmVkZW50aWFsX2hlbHAYBiABKAki1gEKGENyZWF0ZUludGVncmF0aW9uUmVxdWVzdBIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBILCgN1cmwYAiABKAkSDAoEbmFtZRgDIAEoCRIPCgdjcmV3X2lkGAQgASgJEhMKC2RlZmF1bHRfYm90GAUgASgJEjcKCmNyZWRlbnRpYWwYBiABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhMKC2FkZF93ZWJob29rGAcgASgIInYKGUNyZWF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SKQoFc2V0dXAYAiABKAsyGi53b3JrYmVuY2gudjEuV2ViaG9va1NldHVwIiMKFUdldEludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJIChZHZXRJbnRlZ3JhdGlvblJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uIoABChdMaXN0SW50ZWdyYXRpb25zUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEicKBHBhZ2UYAyABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QidQoYTGlzdEludGVncmF0aW9uc1Jlc3BvbnNlEi8KDGludGVncmF0aW9ucxgBIAMoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLpAQoYVXBkYXRlSW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhMKC3VwZGF0ZV9tYXNrGAIgAygJEgwKBG5hbWUYAyABKAkSDwoHY3Jld19pZBgEIAEoCRITCgtkZWZhdWx0X2JvdBgFIAEoCRIPCgdlbmFibGVkGAYgASgIEjcKCmNyZWRlbnRpYWwYByABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhgKEGhhbmRvZmZfY29tbWVudHMYCCABKAgSFAoMbGFiZWxfZmlsdGVyGAkgAygJIksKGVVwZGF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24iKAoaUm90YXRlV2ViaG9va1NlY3JldFJlcXVlc3QSCgoCaWQYASABKAkieAobUm90YXRlV2ViaG9va1NlY3JldFJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEikKBXNldHVwGAIgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZHZXRXZWJob29rU2V0dXBSZXF1ZXN0EgoKAmlkGAEgASgJIkQKF0dldFdlYmhvb2tTZXR1cFJlc3BvbnNlEikKBXNldHVwGAEgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZUZXN0SW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIlcKEEludGVncmF0aW9uQ2hlY2sSMgoFc3RhdGUYASABKA4yIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DaGVja1N0YXRlEg8KB21lc3NhZ2UYAiABKAkizAEKF1Rlc3RJbnRlZ3JhdGlvblJlc3BvbnNlEgoKAm9rGAEgASgIEg8KB3Jlc3VsdHMYAiADKAkSLgoLaW50ZWdyYXRpb24YAyABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SLgoGY2hlY2tzGAQgAygLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uQ2hlY2sSNAoHb3V0Y29tZRgFIAEoDjIjLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbkNoZWNrU3RhdGUiJwoZU2VuZFNhbXBsZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKEAQoaU2VuZFNhbXBsZVdvcmtJdGVtUmVzcG9uc2USDQoFdGl0bGUYASABKAkSEgoKZGVkdXBlX2tleRgCIAEoCRITCgtleHRlcm5hbF9pZBgDIAEoCRIuCgtpbnRlZ3JhdGlvbhgEIAEoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbiIlChdJbXBvcnRPcGVuSXNzdWVzUmVxdWVzdBIKCgJpZBgBIAEoCSLaAQoYSW1wb3J0T3Blbklzc3Vlc1Jlc3BvbnNlEg0KBWZvdW5kGAEgASgFEg4KBnF1ZXVlZBgCIAEoBRIXCg9hbHJlYWR5X3ByZXNlbnQYAyABKAUSDwoHc2tpcHBlZBgEIAEoBRIOCgZjYXBwZWQYBSABKAgSEQoJYW5vbnltb3VzGAYgASgIEi4KC2ludGVncmF0aW9uGAcgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEhEKCXJlbWFpbmluZxgIIAEoBRIPCgd3YXJuaW5nGAkgASgJIiYKGERlbGV0ZUludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIbChlEZWxldGVJbnRlZ3JhdGlvblJlc3BvbnNlKrABCg9JbnRlZ3JhdGlvbktpbmQSIAocSU5URUdSQVRJT05fS0lORF9VTlNQRUNJRklFRBAAEhsKF0lOVEVHUkFUSU9OX0tJTkRfR0lUTEFCEAESGQoVSU5URUdSQVRJT05fS0lORF9KSVJBEAISJQohSU5URUdSQVRJT05fS0lORF9DTE9VRF9NT05JVE9SSU5HEAMSHAoYSU5URUdSQVRJT05fS0lORF9HUkFGQU5BEAQqwgEKEUludGVncmF0aW9uU3RhdHVzEiIKHklOVEVHUkFUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEh4KGklOVEVHUkFUSU9OX1NUQVRVU19XQUlUSU5HEAESIAocSU5URUdSQVRJT05fU1RBVFVTX0NPTk5FQ1RFRBACEiYKIklOVEVHUkFUSU9OX1NUQVRVU19ORUVEU19BVFRFTlRJT04QAxIfChtJTlRFR1JBVElPTl9TVEFUVVNfRElTQUJMRUQQBCpgCgtXZWJob29rTW9kZRIcChhXRUJIT09LX01PREVfVU5TUEVDSUZJRUQQABIaChZXRUJIT09LX01PREVfQVVUT01BVElDEAESFwoTV0VCSE9PS19NT0RFX01BTlVBTBACKq0BChVJbnRlZ3JhdGlvbkNoZWNrU3RhdGUSJwojSU5URUdSQVRJT05fQ0hFQ0tfU1RBVEVfVU5TUEVDSUZJRUQQABIiCh5JTlRFR1JBVElPTl9DSEVDS19TVEFURV9QQVNTRUQQARIiCh5JTlRFR1JBVElPTl9DSEVDS19TVEFURV9GQUlMRUQQAhIjCh9JTlRFR1JBVElPTl9DSEVDS19TVEFURV9TS0lQUEVEEAMy6ggKEkludGVncmF0aW9uU2VydmljZRJqChNQYXJzZUludGVncmF0aW9uVVJMEigud29ya2JlbmNoLnYxLlBhcnNlSW50ZWdyYXRpb25VUkxSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlBhcnNlSW50ZWdyYXRpb25VUkxSZXNwb25zZRJkChFDcmVhdGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5DcmVhdGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuQ3JlYXRlSW50ZWdyYXRpb25SZXNwb25zZRJbCg5HZXRJbnRlZ3JhdGlvbhIjLndvcmtiZW5jaC52MS5HZXRJbnRlZ3JhdGlvblJlcXVlc3QaJC53b3JrYmVuY2gudjEuR2V0SW50ZWdyYXRpb25SZXNwb25zZRJhChBMaXN0SW50ZWdyYXRpb25zEiUud29ya2JlbmNoLnYxLkxpc3RJbnRlZ3JhdGlvbnNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkxpc3RJbnRlZ3JhdGlvbnNSZXNwb25zZRJkChFVcGRhdGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5VcGRhdGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuVXBkYXRlSW50ZWdyYXRpb25SZXNwb25zZRJqChNSb3RhdGVXZWJob29rU2VjcmV0Eigud29ya2JlbmNoLnYxLlJvdGF0ZVdlYmhvb2tTZWNyZXRSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlJvdGF0ZVdlYmhvb2tTZWNyZXRSZXNwb25zZRJeCg9HZXRXZWJob29rU2V0dXASJC53b3JrYmVuY2gudjEuR2V0V2ViaG9va1NldHVwUmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRXZWJob29rU2V0dXBSZXNwb25zZRJeCg9UZXN0SW50ZWdyYXRpb24SJC53b3JrYmVuY2gudjEuVGVzdEludGVncmF0aW9uUmVxdWVzdBolLndvcmtiZW5jaC52MS5UZXN0SW50ZWdyYXRpb25SZXNwb25zZRJnChJTZW5kU2FtcGxlV29ya0l0ZW0SJy53b3JrYmVuY2gudjEuU2VuZFNhbXBsZVdvcmtJdGVtUmVxdWVzdBooLndvcmtiZW5jaC52MS5TZW5kU2FtcGxlV29ya0l0ZW1SZXNwb25zZRJhChBJbXBvcnRPcGVuSXNzdWVzEiUud29ya2JlbmNoLnYxLkltcG9ydE9wZW5Jc3N1ZXNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkltcG9ydE9wZW5Jc3N1ZXNSZXNwb25zZRJkChFEZWxldGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5EZWxldGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuRGVsZXRlSW50ZWdyYXRpb25SZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Ch93b3JrYmVuY2gvdjEvaW50ZWdyYXRpb25zLnByb3RvEgx3b3JrYmVuY2gudjEi/AQKC0ludGVncmF0aW9uEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEgwKBG5hbWUYAyABKAkSCwoDdXJsGAQgASgJEhAKCGJhc2VfdXJsGAUgASgJEg4KBnRhcmdldBgGIAEoCRIPCgdjcmV3X2lkGAcgASgJEhMKC2RlZmF1bHRfYm90GAggASgJEhYKDmhhc19jcmVkZW50aWFsGAkgASgIEhcKD2NyZWRlbnRpYWxfaGludBgKIAEoCRIvCgx3ZWJob29rX21vZGUYCyABKA4yGS53b3JrYmVuY2gudjEuV2ViaG9va01vZGUSLwoGc3RhdHVzGAwgASgOMh8ud29ya2JlbmNoLnYxLkludGVncmF0aW9uU3RhdHVzEhUKDXN0YXR1c19kZXRhaWwYDSABKAkSEwoLd2ViaG9va191cmwYDiABKAkSNAoQbGFzdF9kZWxpdmVyeV9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKAoKY3JlYXRlZF9ieRgQIAEoCzIULndvcmtiZW5jaC52MS5QZXJzb24SLgoKY3JlYXRlZF9hdBgRIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKY2FuX21hbmFnZRgTIAEoCBIYChBoYW5kb2ZmX2NvbW1lbnRzGBQgASgIEhQKDGxhYmVsX2ZpbHRlchgVIAMoCRIOCgZhcHBfaWQYFiABKAkidAoMV2ViaG9va1NldHVwEgsKA3VybBgBIAEoCRIOCgZzZWNyZXQYAiABKAkSGwoTc291cmNlX3NldHRpbmdzX3VybBgDIAEoCRINCgVzdGVwcxgEIAMoCRIbChNhZGRlZF9hdXRvbWF0aWNhbGx5GAUgASgIIjgKFUludGVncmF0aW9uQ3JlZGVudGlhbBIQCgh1c2VybmFtZRgBIAEoCRINCgV0b2tlbhgCIAEoCSJWChpQYXJzZUludGVncmF0aW9uVVJMUmVxdWVzdBILCgN1cmwYASABKAkSKwoEa2luZBgCIAEoDjIdLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbktpbmQirgEKG1BhcnNlSW50ZWdyYXRpb25VUkxSZXNwb25zZRIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBIQCghiYXNlX3VybBgCIAEoCRIOCgZ0YXJnZXQYAyABKAkSFgoOc3VnZ2VzdGVkX25hbWUYBCABKAkSDwoHcHJvYmxlbRgFIAEoCRIXCg9jcmVkZW50aWFsX2hlbHAYBiABKAki1gEKGENyZWF0ZUludGVncmF0aW9uUmVxdWVzdBIrCgRraW5kGAEgASgOMh0ud29ya2JlbmNoLnYxLkludGVncmF0aW9uS2luZBILCgN1cmwYAiABKAkSDAoEbmFtZRgDIAEoCRIPCgdjcmV3X2lkGAQgASgJEhMKC2RlZmF1bHRfYm90GAUgASgJEjcKCmNyZWRlbnRpYWwYBiABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhMKC2FkZF93ZWJob29rGAcgASgIInYKGUNyZWF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SKQoFc2V0dXAYAiABKAsyGi53b3JrYmVuY2gudjEuV2ViaG9va1NldHVwIiMKFUdldEludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJIChZHZXRJbnRlZ3JhdGlvblJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uIoABChdMaXN0SW50ZWdyYXRpb25zUmVxdWVzdBIPCgdjcmV3X2lkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEicKBHBhZ2UYAyABKAsyGS53b3JrYmVuY2gudjEuUGFnZVJlcXVlc3QidQoYTGlzdEludGVncmF0aW9uc1Jlc3BvbnNlEi8KDGludGVncmF0aW9ucxgBIAMoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbhIoCgRwYWdlGAIgASgLMhoud29ya2JlbmNoLnYxLlBhZ2VSZXNwb25zZSLpAQoYVXBkYXRlSW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJEhMKC3VwZGF0ZV9tYXNrGAIgAygJEgwKBG5hbWUYAyABKAkSDwoHY3Jld19pZBgEIAEoCRITCgtkZWZhdWx0X2JvdBgFIAEoCRIPCgdlbmFibGVkGAYgASgIEjcKCmNyZWRlbnRpYWwYByABKAsyIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DcmVkZW50aWFsEhgKEGhhbmRvZmZfY29tbWVudHMYCCABKAgSFAoMbGFiZWxfZmlsdGVyGAkgAygJIksKGVVwZGF0ZUludGVncmF0aW9uUmVzcG9uc2USLgoLaW50ZWdyYXRpb24YASABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24iKAoaUm90YXRlV2ViaG9va1NlY3JldFJlcXVlc3QSCgoCaWQYASABKAkieAobUm90YXRlV2ViaG9va1NlY3JldFJlc3BvbnNlEi4KC2ludGVncmF0aW9uGAEgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEikKBXNldHVwGAIgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZHZXRXZWJob29rU2V0dXBSZXF1ZXN0EgoKAmlkGAEgASgJIkQKF0dldFdlYmhvb2tTZXR1cFJlc3BvbnNlEikKBXNldHVwGAEgASgLMhoud29ya2JlbmNoLnYxLldlYmhvb2tTZXR1cCIkChZUZXN0SW50ZWdyYXRpb25SZXF1ZXN0EgoKAmlkGAEgASgJIlcKEEludGVncmF0aW9uQ2hlY2sSMgoFc3RhdGUYASABKA4yIy53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25DaGVja1N0YXRlEg8KB21lc3NhZ2UYAiABKAkizAEKF1Rlc3RJbnRlZ3JhdGlvblJlc3BvbnNlEgoKAm9rGAEgASgIEg8KB3Jlc3VsdHMYAiADKAkSLgoLaW50ZWdyYXRpb24YAyABKAsyGS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb24SLgoGY2hlY2tzGAQgAygLMh4ud29ya2JlbmNoLnYxLkludGVncmF0aW9uQ2hlY2sSNAoHb3V0Y29tZRgFIAEoDjIjLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbkNoZWNrU3RhdGUiJwoZU2VuZFNhbXBsZVdvcmtJdGVtUmVxdWVzdBIKCgJpZBgBIAEoCSKEAQoaU2VuZFNhbXBsZVdvcmtJdGVtUmVzcG9uc2USDQoFdGl0bGUYASABKAkSEgoKZGVkdXBlX2tleRgCIAEoCRITCgtleHRlcm5hbF9pZBgDIAEoCRIuCgtpbnRlZ3JhdGlvbhgEIAEoCzIZLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvbiIlChdJbXBvcnRPcGVuSXNzdWVzUmVxdWVzdBIKCgJpZBgBIAEoCSLaAQoYSW1wb3J0T3Blbklzc3Vlc1Jlc3BvbnNlEg0KBWZvdW5kGAEgASgFEg4KBnF1ZXVlZBgCIAEoBRIXCg9hbHJlYWR5X3ByZXNlbnQYAyABKAUSDwoHc2tpcHBlZBgEIAEoBRIOCgZjYXBwZWQYBSABKAgSEQoJYW5vbnltb3VzGAYgASgIEi4KC2ludGVncmF0aW9uGAcgASgLMhkud29ya2JlbmNoLnYxLkludGVncmF0aW9uEhEKCXJlbWFpbmluZxgIIAEoBRIPCgd3YXJuaW5nGAkgASgJIiYKGERlbGV0ZUludGVncmF0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSIbChlEZWxldGVJbnRlZ3JhdGlvblJlc3BvbnNlIngKFEludGVncmF0aW9uU2V0dXBTdGVwEgsKA2tleRgBIAEoCRINCgVsYWJlbBgCIAEoCRI2CgVzdGF0ZRgDIAEoDjInLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwU3RlcFN0YXRlEgwKBG5vdGUYBCABKAkifQoUSW50ZWdyYXRpb25TZXR1cFBsYW4SEgoKdG9rZW5fbmFtZRgBIAEoCRISCgp0b2tlbl9yb2xlGAIgASgJEhQKDHRva2VuX3Njb3BlcxgDIAMoCRISCgp0b2tlbl9kYXlzGAQgASgFEhMKC3NlY3JldF9uYW1lGAUgASgJItcFChBJbnRlZ3JhdGlvblNldHVwEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25LaW5kEgsKA3VybBgDIAEoCRIQCghiYXNlX3VybBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSDwoHY3Jld19pZBgGIAEoCRIRCgljcmV3X3NsdWcYByABKAkSMwoGd2F5X2luGAggASgOMiMud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBXYXlJbhIwCgRwbGFuGAkgASgLMiIud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBQbGFuEjQKBnN0YXR1cxgKIAEoDjIkLndvcmtiZW5jaC52MS5JbnRlZ3JhdGlvblNldHVwU3RhdHVzEjEKBXN0ZXBzGAsgAygLMiIud29ya2JlbmNoLnYxLkludGVncmF0aW9uU2V0dXBTdGVwEg4KBmRldGFpbBgMIAEoCRIoCgpvZmZlcmVkX2J5GA0gASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIoCgpzdGFydGVkX2J5GA4gASgLMhQud29ya2JlbmNoLnYxLlBlcnNvbhIuCgpzdGFydGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5pbnRlZ3JhdGlvbl9pZBgQIAEoCRIYChB0b2tlbl9leHBpcmVzX29uGBEgASgJEhoKEnN0b3JlZF9zZWNyZXRfbmFtZRgSIAEoCRIRCgljYW5fc3RhcnQYEyABKAgSEgoKY2FuX2NhbmNlbBgUIAEoCBIuCgpjcmVhdGVkX2F0GBUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIoChpHZXRJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBIKCgJpZBgBIAEoCSJMChtHZXRJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2USLQoFc2V0dXAYASABKAsyHi53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25TZXR1cCIrCh1DYW5jZWxJbnRlZ3JhdGlvblNldHVwUmVxdWVzdBIKCgJpZBgBIAEoCSJPCh5DYW5jZWxJbnRlZ3JhdGlvblNldHVwUmVzcG9uc2USLQoFc2V0dXAYASABKAsyHi53b3JrYmVuY2gudjEuSW50ZWdyYXRpb25TZXR1cCqwAQoPSW50ZWdyYXRpb25LaW5kEiAKHElOVEVHUkFUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIbChdJTlRFR1JBVElPTl9LSU5EX0dJVExBQhABEhkKFUlOVEVHUkFUSU9OX0tJTkRfSklSQRACEiUKIUlOVEVHUkFUSU9OX0tJTkRfQ0xPVURfTU9OSVRPUklORxADEhwKGElOVEVHUkFUSU9OX0tJTkRfR1JBRkFOQRAEKsIBChFJbnRlZ3JhdGlvblN0YXR1cxIiCh5JTlRFR1JBVElPTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIeChpJTlRFR1JBVElPTl9TVEFUVVNfV0FJVElORxABEiAKHElOVEVHUkFUSU9OX1NUQVRVU19DT05ORUNURUQQAhImCiJJTlRFR1JBVElPTl9TVEFUVVNfTkVFRFNfQVRURU5USU9OEAMSHwobSU5URUdSQVRJT05fU1RBVFVTX0RJU0FCTEVEEAQqYAoLV2ViaG9va01vZGUSHAoYV0VCSE9PS19NT0RFX1VOU1BFQ0lGSUVEEAASGgoWV0VCSE9PS19NT0RFX0FVVE9NQVRJQxABEhcKE1dFQkhPT0tfTU9ERV9NQU5VQUwQAiqtAQoVSW50ZWdyYXRpb25DaGVja1N0YXRlEicKI0lOVEVHUkFUSU9OX0NIRUNLX1NUQVRFX1VOU1BFQ0lGSUVEEAASIgoeSU5URUdSQVRJT05fQ0hFQ0tfU1RBVEVfUEFTU0VEEAESIgoeSU5URUdSQVRJT05fQ0hFQ0tfU1RBVEVfRkFJTEVEEAISIwofSU5URUdSQVRJT05fQ0hFQ0tfU1RBVEVfU0tJUFBFRBADKoICChZJbnRlZ3JhdGlvblNldHVwU3RhdHVzEigKJElOVEVHUkFUSU9OX1NFVFVQX1NUQVRVU19VTlNQRUNJRklFRBAAEiQKIElOVEVHUkFUSU9OX1NFVFVQX1NUQVRVU19PRkZFUkVEEAESJAogSU5URUdSQVRJT05fU0VUVVBfU1RBVFVTX1NUQVJURUQQAhIlCiFJTlRFR1JBVElPTl9TRVRVUF9TVEFUVVNfRklOSVNIRUQQAxIjCh9JTlRFR1JBVElPTl9TRVRVUF9TVEFUVVNfRkFJTEVEEAQSJgoiSU5URUdSQVRJT05fU0VUVVBfU1RBVFVTX0NBTkNFTExFRBAFKowBChVJbnRlZ3JhdGlvblNldHVwV2F5SW4SKAokSU5URUdSQVRJT05fU0VUVVBfV0FZX0lOX1VOU1BFQ0lGSUVEEAASJAogSU5URUdSQVRJT05fU0VUVVBfV0FZX0lOX0NPTk5FQ1QQARIjCh9JTlRFR1JBVElPTl9TRVRVUF9XQVlfSU5fTUFOVUFMEAIqlwIKGUludGVncmF0aW9uU2V0dXBTdGVwU3RhdGUSLAooSU5URUdSQVRJT05fU0VUVVBfU1RFUF9TVEFURV9VTlNQRUNJRklFRBAAEigKJElOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfUEVORElORxABEigKJElOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfUlVOTklORxACEiUKIUlOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfRE9ORRADEicKI0lOVEVHUkFUSU9OX1NFVFVQX1NURVBfU1RBVEVfRkFJTEVEEAQSKAokSU5URUdSQVRJT05fU0VUVVBfU1RFUF9TVEFURV9TS0lQUEVEEAUyywoKEkludGVncmF0aW9uU2VydmljZRJqChNQYXJzZUludGVncmF0aW9uVVJMEigud29ya2JlbmNoLnYxLlBhcnNlSW50ZWdyYXRpb25VUkxSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlBhcnNlSW50ZWdyYXRpb25VUkxSZXNwb25zZRJkChFDcmVhdGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5DcmVhdGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuQ3JlYXRlSW50ZWdyYXRpb25SZXNwb25zZRJbCg5HZXRJbnRlZ3JhdGlvbhIjLndvcmtiZW5jaC52MS5HZXRJbnRlZ3JhdGlvblJlcXVlc3QaJC53b3JrYmVuY2gudjEuR2V0SW50ZWdyYXRpb25SZXNwb25zZRJhChBMaXN0SW50ZWdyYXRpb25zEiUud29ya2JlbmNoLnYxLkxpc3RJbnRlZ3JhdGlvbnNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkxpc3RJbnRlZ3JhdGlvbnNSZXNwb25zZRJkChFVcGRhdGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5VcGRhdGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuVXBkYXRlSW50ZWdyYXRpb25SZXNwb25zZRJqChNSb3RhdGVXZWJob29rU2VjcmV0Eigud29ya2JlbmNoLnYxLlJvdGF0ZVdlYmhvb2tTZWNyZXRSZXF1ZXN0Gikud29ya2JlbmNoLnYxLlJvdGF0ZVdlYmhvb2tTZWNyZXRSZXNwb25zZRJeCg9HZXRXZWJob29rU2V0dXASJC53b3JrYmVuY2gudjEuR2V0V2ViaG9va1NldHVwUmVxdWVzdBolLndvcmtiZW5jaC52MS5HZXRXZWJob29rU2V0dXBSZXNwb25zZRJeCg9UZXN0SW50ZWdyYXRpb24SJC53b3JrYmVuY2gudjEuVGVzdEludGVncmF0aW9uUmVxdWVzdBolLndvcmtiZW5jaC52MS5UZXN0SW50ZWdyYXRpb25SZXNwb25zZRJnChJTZW5kU2FtcGxlV29ya0l0ZW0SJy53b3JrYmVuY2gudjEuU2VuZFNhbXBsZVdvcmtJdGVtUmVxdWVzdBooLndvcmtiZW5jaC52MS5TZW5kU2FtcGxlV29ya0l0ZW1SZXNwb25zZRJhChBJbXBvcnRPcGVuSXNzdWVzEiUud29ya2JlbmNoLnYxLkltcG9ydE9wZW5Jc3N1ZXNSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkltcG9ydE9wZW5Jc3N1ZXNSZXNwb25zZRJkChFEZWxldGVJbnRlZ3JhdGlvbhImLndvcmtiZW5jaC52MS5EZWxldGVJbnRlZ3JhdGlvblJlcXVlc3QaJy53b3JrYmVuY2gudjEuRGVsZXRlSW50ZWdyYXRpb25SZXNwb25zZRJqChNHZXRJbnRlZ3JhdGlvblNldHVwEigud29ya2JlbmNoLnYxLkdldEludGVncmF0aW9uU2V0dXBSZXF1ZXN0Gikud29ya2JlbmNoLnYxLkdldEludGVncmF0aW9uU2V0dXBSZXNwb25zZRJzChZDYW5jZWxJbnRlZ3JhdGlvblNldHVwEisud29ya2JlbmNoLnYxLkNhbmNlbEludGVncmF0aW9uU2V0dXBSZXF1ZXN0Giwud29ya2JlbmNoLnYxLkNhbmNlbEludGVncmF0aW9uU2V0dXBSZXNwb25zZUJNWktnaXRodWIuY29tL3RoZWhheW1ha2VyL2thZ2VudC1wb3JjZWxhaW4vc2VydmVyL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.Integration
@@ -912,6 +912,296 @@ export const DeleteIntegrationResponseSchema: GenMessage<DeleteIntegrationRespon
   messageDesc(file_workbench_v1_integrations, 25);
 
 /**
+ * IntegrationSetupStep is one line of a run's progress.
+ *
+ * @generated from message workbench.v1.IntegrationSetupStep
+ */
+export type IntegrationSetupStep = Message<"workbench.v1.IntegrationSetupStep"> & {
+  /**
+   * sign_in, token, integration, webhook, secret; add_by_hand, check.
+   *
+   * @generated from field: string key = 1;
+   */
+  key: string;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * @generated from field: workbench.v1.IntegrationSetupStepState state = 3;
+   */
+  state: IntegrationSetupStepState;
+
+  /**
+   * For the person; never holds a token.
+   *
+   * @generated from field: string note = 4;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message workbench.v1.IntegrationSetupStep.
+ * Use `create(IntegrationSetupStepSchema)` to create a new message.
+ */
+export const IntegrationSetupStepSchema: GenMessage<IntegrationSetupStep> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 26);
+
+/**
+ * IntegrationSetupPlan is the token Workbench may make and where it keeps
+ * it. It is set when the run is offered and never changes.
+ *
+ * @generated from message workbench.v1.IntegrationSetupPlan
+ */
+export type IntegrationSetupPlan = Message<"workbench.v1.IntegrationSetupPlan"> & {
+  /**
+   * The token's name at the provider: workbench-<crew>.
+   *
+   * @generated from field: string token_name = 1;
+   */
+  tokenName: string;
+
+  /**
+   * The project role: guest, reporter or developer.
+   *
+   * @generated from field: string token_role = 2;
+   */
+  tokenRole: string;
+
+  /**
+   * @generated from field: repeated string token_scopes = 3;
+   */
+  tokenScopes: string[];
+
+  /**
+   * How long the token lasts, in days.
+   *
+   * @generated from field: int32 token_days = 4;
+   */
+  tokenDays: number;
+
+  /**
+   * The crew secret the token is stored as, for the crew's bots.
+   *
+   * @generated from field: string secret_name = 5;
+   */
+  secretName: string;
+};
+
+/**
+ * Describes the message workbench.v1.IntegrationSetupPlan.
+ * Use `create(IntegrationSetupPlanSchema)` to create a new message.
+ */
+export const IntegrationSetupPlanSchema: GenMessage<IntegrationSetupPlan> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 27);
+
+/**
+ * @generated from message workbench.v1.IntegrationSetup
+ */
+export type IntegrationSetup = Message<"workbench.v1.IntegrationSetup"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: workbench.v1.IntegrationKind kind = 2;
+   */
+  kind: IntegrationKind;
+
+  /**
+   * The URL as asked for, its base address and the project path.
+   *
+   * @generated from field: string url = 3;
+   */
+  url: string;
+
+  /**
+   * @generated from field: string base_url = 4;
+   */
+  baseUrl: string;
+
+  /**
+   * @generated from field: string target = 5;
+   */
+  target: string;
+
+  /**
+   * @generated from field: string crew_id = 6;
+   */
+  crewId: string;
+
+  /**
+   * @generated from field: string crew_slug = 7;
+   */
+  crewSlug: string;
+
+  /**
+   * @generated from field: workbench.v1.IntegrationSetupWayIn way_in = 8;
+   */
+  wayIn: IntegrationSetupWayIn;
+
+  /**
+   * @generated from field: workbench.v1.IntegrationSetupPlan plan = 9;
+   */
+  plan?: IntegrationSetupPlan | undefined;
+
+  /**
+   * @generated from field: workbench.v1.IntegrationSetupStatus status = 10;
+   */
+  status: IntegrationSetupStatus;
+
+  /**
+   * @generated from field: repeated workbench.v1.IntegrationSetupStep steps = 11;
+   */
+  steps: IntegrationSetupStep[];
+
+  /**
+   * Why it failed, for the person.
+   *
+   * @generated from field: string detail = 12;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: workbench.v1.Person offered_by = 13;
+   */
+  offeredBy?: Person | undefined;
+
+  /**
+   * @generated from field: workbench.v1.Person started_by = 14;
+   */
+  startedBy?: Person | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp started_at = 15;
+   */
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * The integration it made or found, once finished.
+   *
+   * @generated from field: string integration_id = 16;
+   */
+  integrationId: string;
+
+  /**
+   * When the token Workbench made expires, as YYYY-MM-DD; empty if it
+   * made none.
+   *
+   * @generated from field: string token_expires_on = 17;
+   */
+  tokenExpiresOn: string;
+
+  /**
+   * The crew secret the token was stored as, once stored.
+   *
+   * @generated from field: string stored_secret_name = 18;
+   */
+  storedSecretName: string;
+
+  /**
+   * Whether the caller may press Start (a maintainer, on an offered run
+   * whose way in is Connect) and Cancel.
+   *
+   * @generated from field: bool can_start = 19;
+   */
+  canStart: boolean;
+
+  /**
+   * @generated from field: bool can_cancel = 20;
+   */
+  canCancel: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 21;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp updated_at = 22;
+   */
+  updatedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.IntegrationSetup.
+ * Use `create(IntegrationSetupSchema)` to create a new message.
+ */
+export const IntegrationSetupSchema: GenMessage<IntegrationSetup> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 28);
+
+/**
+ * @generated from message workbench.v1.GetIntegrationSetupRequest
+ */
+export type GetIntegrationSetupRequest = Message<"workbench.v1.GetIntegrationSetupRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetIntegrationSetupRequest.
+ * Use `create(GetIntegrationSetupRequestSchema)` to create a new message.
+ */
+export const GetIntegrationSetupRequestSchema: GenMessage<GetIntegrationSetupRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 29);
+
+/**
+ * @generated from message workbench.v1.GetIntegrationSetupResponse
+ */
+export type GetIntegrationSetupResponse = Message<"workbench.v1.GetIntegrationSetupResponse"> & {
+  /**
+   * @generated from field: workbench.v1.IntegrationSetup setup = 1;
+   */
+  setup?: IntegrationSetup | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.GetIntegrationSetupResponse.
+ * Use `create(GetIntegrationSetupResponseSchema)` to create a new message.
+ */
+export const GetIntegrationSetupResponseSchema: GenMessage<GetIntegrationSetupResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 30);
+
+/**
+ * @generated from message workbench.v1.CancelIntegrationSetupRequest
+ */
+export type CancelIntegrationSetupRequest = Message<"workbench.v1.CancelIntegrationSetupRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message workbench.v1.CancelIntegrationSetupRequest.
+ * Use `create(CancelIntegrationSetupRequestSchema)` to create a new message.
+ */
+export const CancelIntegrationSetupRequestSchema: GenMessage<CancelIntegrationSetupRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 31);
+
+/**
+ * @generated from message workbench.v1.CancelIntegrationSetupResponse
+ */
+export type CancelIntegrationSetupResponse = Message<"workbench.v1.CancelIntegrationSetupResponse"> & {
+  /**
+   * @generated from field: workbench.v1.IntegrationSetup setup = 1;
+   */
+  setup?: IntegrationSetup | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.CancelIntegrationSetupResponse.
+ * Use `create(CancelIntegrationSetupResponseSchema)` to create a new message.
+ */
+export const CancelIntegrationSetupResponseSchema: GenMessage<CancelIntegrationSetupResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_integrations, 32);
+
+/**
  * @generated from enum workbench.v1.IntegrationKind
  */
 export enum IntegrationKind {
@@ -1070,6 +1360,132 @@ export const IntegrationCheckStateSchema: GenEnum<IntegrationCheckState> = /*@__
   enumDesc(file_workbench_v1_integrations, 3);
 
 /**
+ * IntegrationSetupStatus is where a setup run stands.
+ *
+ * @generated from enum workbench.v1.IntegrationSetupStatus
+ */
+export enum IntegrationSetupStatus {
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Offered in chat; nobody has started it.
+   *
+   * @generated from enum value: INTEGRATION_SETUP_STATUS_OFFERED = 1;
+   */
+  OFFERED = 1,
+
+  /**
+   * A maintainer started it and it is running.
+   *
+   * @generated from enum value: INTEGRATION_SETUP_STATUS_STARTED = 2;
+   */
+  STARTED = 2,
+
+  /**
+   * The project is connected.
+   *
+   * @generated from enum value: INTEGRATION_SETUP_STATUS_FINISHED = 3;
+   */
+  FINISHED = 3,
+
+  /**
+   * It stopped; detail says why.
+   *
+   * @generated from enum value: INTEGRATION_SETUP_STATUS_FAILED = 4;
+   */
+  FAILED = 4,
+
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STATUS_CANCELLED = 5;
+   */
+  CANCELLED = 5,
+}
+
+/**
+ * Describes the enum workbench.v1.IntegrationSetupStatus.
+ */
+export const IntegrationSetupStatusSchema: GenEnum<IntegrationSetupStatus> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_integrations, 4);
+
+/**
+ * IntegrationSetupWayIn is how the project gets connected.
+ *
+ * @generated from enum workbench.v1.IntegrationSetupWayIn
+ */
+export enum IntegrationSetupWayIn {
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_WAY_IN_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The Connect button: the maintainer signs in to the provider and
+   * Workbench makes the planned token over its API.
+   *
+   * @generated from enum value: INTEGRATION_SETUP_WAY_IN_CONNECT = 1;
+   */
+  CONNECT = 1,
+
+  /**
+   * By hand on the Integrations page, while Connect is not set up for the
+   * provider's host.
+   *
+   * @generated from enum value: INTEGRATION_SETUP_WAY_IN_MANUAL = 2;
+   */
+  MANUAL = 2,
+}
+
+/**
+ * Describes the enum workbench.v1.IntegrationSetupWayIn.
+ */
+export const IntegrationSetupWayInSchema: GenEnum<IntegrationSetupWayIn> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_integrations, 5);
+
+/**
+ * @generated from enum workbench.v1.IntegrationSetupStepState
+ */
+export enum IntegrationSetupStepState {
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STEP_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STEP_STATE_PENDING = 1;
+   */
+  PENDING = 1,
+
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STEP_STATE_RUNNING = 2;
+   */
+  RUNNING = 2,
+
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STEP_STATE_DONE = 3;
+   */
+  DONE = 3,
+
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STEP_STATE_FAILED = 4;
+   */
+  FAILED = 4,
+
+  /**
+   * @generated from enum value: INTEGRATION_SETUP_STEP_STATE_SKIPPED = 5;
+   */
+  SKIPPED = 5,
+}
+
+/**
+ * Describes the enum workbench.v1.IntegrationSetupStepState.
+ */
+export const IntegrationSetupStepStateSchema: GenEnum<IntegrationSetupStepState> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_integrations, 6);
+
+/**
  * IntegrationService connects a ticket tracker, a GitLab project or an alert
  * source to Workbench from inside the app (ADR 0017): paste a Jira or GitLab
  * URL, choose the crew (and bot) its work goes to, and Workbench checks
@@ -1209,6 +1625,31 @@ export const IntegrationService: GenService<{
     methodKind: "unary";
     input: typeof DeleteIntegrationRequestSchema;
     output: typeof DeleteIntegrationResponseSchema;
+  },
+  /**
+   * GetIntegrationSetup returns a setup run (integration setup agent): the
+   * plan the Concierge offered in chat and how it is going. The Setup card
+   * polls it. Members of the run's crew and platform engineers see it. A
+   * run by hand finishes once the project shows up in the crew's
+   * integrations. A run never holds a token.
+   *
+   * @generated from rpc workbench.v1.IntegrationService.GetIntegrationSetup
+   */
+  getIntegrationSetup: {
+    methodKind: "unary";
+    input: typeof GetIntegrationSetupRequestSchema;
+    output: typeof GetIntegrationSetupResponseSchema;
+  },
+  /**
+   * CancelIntegrationSetup stops a run that has not finished. Whoever asked
+   * for it and the crew's maintainers may cancel it; audited.
+   *
+   * @generated from rpc workbench.v1.IntegrationService.CancelIntegrationSetup
+   */
+  cancelIntegrationSetup: {
+    methodKind: "unary";
+    input: typeof CancelIntegrationSetupRequestSchema;
+    output: typeof CancelIntegrationSetupResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workbench_v1_integrations, 0);

@@ -250,6 +250,181 @@ func (IntegrationCheckState) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{3}
 }
 
+// IntegrationSetupStatus is where a setup run stands.
+type IntegrationSetupStatus int32
+
+const (
+	IntegrationSetupStatus_INTEGRATION_SETUP_STATUS_UNSPECIFIED IntegrationSetupStatus = 0
+	// Offered in chat; nobody has started it.
+	IntegrationSetupStatus_INTEGRATION_SETUP_STATUS_OFFERED IntegrationSetupStatus = 1
+	// A maintainer started it and it is running.
+	IntegrationSetupStatus_INTEGRATION_SETUP_STATUS_STARTED IntegrationSetupStatus = 2
+	// The project is connected.
+	IntegrationSetupStatus_INTEGRATION_SETUP_STATUS_FINISHED IntegrationSetupStatus = 3
+	// It stopped; detail says why.
+	IntegrationSetupStatus_INTEGRATION_SETUP_STATUS_FAILED    IntegrationSetupStatus = 4
+	IntegrationSetupStatus_INTEGRATION_SETUP_STATUS_CANCELLED IntegrationSetupStatus = 5
+)
+
+// Enum value maps for IntegrationSetupStatus.
+var (
+	IntegrationSetupStatus_name = map[int32]string{
+		0: "INTEGRATION_SETUP_STATUS_UNSPECIFIED",
+		1: "INTEGRATION_SETUP_STATUS_OFFERED",
+		2: "INTEGRATION_SETUP_STATUS_STARTED",
+		3: "INTEGRATION_SETUP_STATUS_FINISHED",
+		4: "INTEGRATION_SETUP_STATUS_FAILED",
+		5: "INTEGRATION_SETUP_STATUS_CANCELLED",
+	}
+	IntegrationSetupStatus_value = map[string]int32{
+		"INTEGRATION_SETUP_STATUS_UNSPECIFIED": 0,
+		"INTEGRATION_SETUP_STATUS_OFFERED":     1,
+		"INTEGRATION_SETUP_STATUS_STARTED":     2,
+		"INTEGRATION_SETUP_STATUS_FINISHED":    3,
+		"INTEGRATION_SETUP_STATUS_FAILED":      4,
+		"INTEGRATION_SETUP_STATUS_CANCELLED":   5,
+	}
+)
+
+func (x IntegrationSetupStatus) Enum() *IntegrationSetupStatus {
+	p := new(IntegrationSetupStatus)
+	*p = x
+	return p
+}
+
+func (x IntegrationSetupStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IntegrationSetupStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_integrations_proto_enumTypes[4].Descriptor()
+}
+
+func (IntegrationSetupStatus) Type() protoreflect.EnumType {
+	return &file_workbench_v1_integrations_proto_enumTypes[4]
+}
+
+func (x IntegrationSetupStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IntegrationSetupStatus.Descriptor instead.
+func (IntegrationSetupStatus) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{4}
+}
+
+// IntegrationSetupWayIn is how the project gets connected.
+type IntegrationSetupWayIn int32
+
+const (
+	IntegrationSetupWayIn_INTEGRATION_SETUP_WAY_IN_UNSPECIFIED IntegrationSetupWayIn = 0
+	// The Connect button: the maintainer signs in to the provider and
+	// Workbench makes the planned token over its API.
+	IntegrationSetupWayIn_INTEGRATION_SETUP_WAY_IN_CONNECT IntegrationSetupWayIn = 1
+	// By hand on the Integrations page, while Connect is not set up for the
+	// provider's host.
+	IntegrationSetupWayIn_INTEGRATION_SETUP_WAY_IN_MANUAL IntegrationSetupWayIn = 2
+)
+
+// Enum value maps for IntegrationSetupWayIn.
+var (
+	IntegrationSetupWayIn_name = map[int32]string{
+		0: "INTEGRATION_SETUP_WAY_IN_UNSPECIFIED",
+		1: "INTEGRATION_SETUP_WAY_IN_CONNECT",
+		2: "INTEGRATION_SETUP_WAY_IN_MANUAL",
+	}
+	IntegrationSetupWayIn_value = map[string]int32{
+		"INTEGRATION_SETUP_WAY_IN_UNSPECIFIED": 0,
+		"INTEGRATION_SETUP_WAY_IN_CONNECT":     1,
+		"INTEGRATION_SETUP_WAY_IN_MANUAL":      2,
+	}
+)
+
+func (x IntegrationSetupWayIn) Enum() *IntegrationSetupWayIn {
+	p := new(IntegrationSetupWayIn)
+	*p = x
+	return p
+}
+
+func (x IntegrationSetupWayIn) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IntegrationSetupWayIn) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_integrations_proto_enumTypes[5].Descriptor()
+}
+
+func (IntegrationSetupWayIn) Type() protoreflect.EnumType {
+	return &file_workbench_v1_integrations_proto_enumTypes[5]
+}
+
+func (x IntegrationSetupWayIn) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IntegrationSetupWayIn.Descriptor instead.
+func (IntegrationSetupWayIn) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{5}
+}
+
+type IntegrationSetupStepState int32
+
+const (
+	IntegrationSetupStepState_INTEGRATION_SETUP_STEP_STATE_UNSPECIFIED IntegrationSetupStepState = 0
+	IntegrationSetupStepState_INTEGRATION_SETUP_STEP_STATE_PENDING     IntegrationSetupStepState = 1
+	IntegrationSetupStepState_INTEGRATION_SETUP_STEP_STATE_RUNNING     IntegrationSetupStepState = 2
+	IntegrationSetupStepState_INTEGRATION_SETUP_STEP_STATE_DONE        IntegrationSetupStepState = 3
+	IntegrationSetupStepState_INTEGRATION_SETUP_STEP_STATE_FAILED      IntegrationSetupStepState = 4
+	IntegrationSetupStepState_INTEGRATION_SETUP_STEP_STATE_SKIPPED     IntegrationSetupStepState = 5
+)
+
+// Enum value maps for IntegrationSetupStepState.
+var (
+	IntegrationSetupStepState_name = map[int32]string{
+		0: "INTEGRATION_SETUP_STEP_STATE_UNSPECIFIED",
+		1: "INTEGRATION_SETUP_STEP_STATE_PENDING",
+		2: "INTEGRATION_SETUP_STEP_STATE_RUNNING",
+		3: "INTEGRATION_SETUP_STEP_STATE_DONE",
+		4: "INTEGRATION_SETUP_STEP_STATE_FAILED",
+		5: "INTEGRATION_SETUP_STEP_STATE_SKIPPED",
+	}
+	IntegrationSetupStepState_value = map[string]int32{
+		"INTEGRATION_SETUP_STEP_STATE_UNSPECIFIED": 0,
+		"INTEGRATION_SETUP_STEP_STATE_PENDING":     1,
+		"INTEGRATION_SETUP_STEP_STATE_RUNNING":     2,
+		"INTEGRATION_SETUP_STEP_STATE_DONE":        3,
+		"INTEGRATION_SETUP_STEP_STATE_FAILED":      4,
+		"INTEGRATION_SETUP_STEP_STATE_SKIPPED":     5,
+	}
+)
+
+func (x IntegrationSetupStepState) Enum() *IntegrationSetupStepState {
+	p := new(IntegrationSetupStepState)
+	*p = x
+	return p
+}
+
+func (x IntegrationSetupStepState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (IntegrationSetupStepState) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_integrations_proto_enumTypes[6].Descriptor()
+}
+
+func (IntegrationSetupStepState) Type() protoreflect.EnumType {
+	return &file_workbench_v1_integrations_proto_enumTypes[6]
+}
+
+func (x IntegrationSetupStepState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use IntegrationSetupStepState.Descriptor instead.
+func (IntegrationSetupStepState) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{6}
+}
+
 type Integration struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -2000,6 +2175,555 @@ func (*DeleteIntegrationResponse) Descriptor() ([]byte, []int) {
 	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{25}
 }
 
+// IntegrationSetupStep is one line of a run's progress.
+type IntegrationSetupStep struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// sign_in, token, integration, webhook, secret; add_by_hand, check.
+	Key   string                    `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Label string                    `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	State IntegrationSetupStepState `protobuf:"varint,3,opt,name=state,proto3,enum=workbench.v1.IntegrationSetupStepState" json:"state,omitempty"`
+	// For the person; never holds a token.
+	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntegrationSetupStep) Reset() {
+	*x = IntegrationSetupStep{}
+	mi := &file_workbench_v1_integrations_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntegrationSetupStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntegrationSetupStep) ProtoMessage() {}
+
+func (x *IntegrationSetupStep) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_integrations_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntegrationSetupStep.ProtoReflect.Descriptor instead.
+func (*IntegrationSetupStep) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *IntegrationSetupStep) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *IntegrationSetupStep) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *IntegrationSetupStep) GetState() IntegrationSetupStepState {
+	if x != nil {
+		return x.State
+	}
+	return IntegrationSetupStepState_INTEGRATION_SETUP_STEP_STATE_UNSPECIFIED
+}
+
+func (x *IntegrationSetupStep) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+// IntegrationSetupPlan is the token Workbench may make and where it keeps
+// it. It is set when the run is offered and never changes.
+type IntegrationSetupPlan struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The token's name at the provider: workbench-<crew>.
+	TokenName string `protobuf:"bytes,1,opt,name=token_name,json=tokenName,proto3" json:"token_name,omitempty"`
+	// The project role: guest, reporter or developer.
+	TokenRole   string   `protobuf:"bytes,2,opt,name=token_role,json=tokenRole,proto3" json:"token_role,omitempty"`
+	TokenScopes []string `protobuf:"bytes,3,rep,name=token_scopes,json=tokenScopes,proto3" json:"token_scopes,omitempty"`
+	// How long the token lasts, in days.
+	TokenDays int32 `protobuf:"varint,4,opt,name=token_days,json=tokenDays,proto3" json:"token_days,omitempty"`
+	// The crew secret the token is stored as, for the crew's bots.
+	SecretName    string `protobuf:"bytes,5,opt,name=secret_name,json=secretName,proto3" json:"secret_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntegrationSetupPlan) Reset() {
+	*x = IntegrationSetupPlan{}
+	mi := &file_workbench_v1_integrations_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntegrationSetupPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntegrationSetupPlan) ProtoMessage() {}
+
+func (x *IntegrationSetupPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_integrations_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntegrationSetupPlan.ProtoReflect.Descriptor instead.
+func (*IntegrationSetupPlan) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *IntegrationSetupPlan) GetTokenName() string {
+	if x != nil {
+		return x.TokenName
+	}
+	return ""
+}
+
+func (x *IntegrationSetupPlan) GetTokenRole() string {
+	if x != nil {
+		return x.TokenRole
+	}
+	return ""
+}
+
+func (x *IntegrationSetupPlan) GetTokenScopes() []string {
+	if x != nil {
+		return x.TokenScopes
+	}
+	return nil
+}
+
+func (x *IntegrationSetupPlan) GetTokenDays() int32 {
+	if x != nil {
+		return x.TokenDays
+	}
+	return 0
+}
+
+func (x *IntegrationSetupPlan) GetSecretName() string {
+	if x != nil {
+		return x.SecretName
+	}
+	return ""
+}
+
+type IntegrationSetup struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind  IntegrationKind        `protobuf:"varint,2,opt,name=kind,proto3,enum=workbench.v1.IntegrationKind" json:"kind,omitempty"`
+	// The URL as asked for, its base address and the project path.
+	Url      string                  `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	BaseUrl  string                  `protobuf:"bytes,4,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	Target   string                  `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	CrewId   string                  `protobuf:"bytes,6,opt,name=crew_id,json=crewId,proto3" json:"crew_id,omitempty"`
+	CrewSlug string                  `protobuf:"bytes,7,opt,name=crew_slug,json=crewSlug,proto3" json:"crew_slug,omitempty"`
+	WayIn    IntegrationSetupWayIn   `protobuf:"varint,8,opt,name=way_in,json=wayIn,proto3,enum=workbench.v1.IntegrationSetupWayIn" json:"way_in,omitempty"`
+	Plan     *IntegrationSetupPlan   `protobuf:"bytes,9,opt,name=plan,proto3" json:"plan,omitempty"`
+	Status   IntegrationSetupStatus  `protobuf:"varint,10,opt,name=status,proto3,enum=workbench.v1.IntegrationSetupStatus" json:"status,omitempty"`
+	Steps    []*IntegrationSetupStep `protobuf:"bytes,11,rep,name=steps,proto3" json:"steps,omitempty"`
+	// Why it failed, for the person.
+	Detail    string                 `protobuf:"bytes,12,opt,name=detail,proto3" json:"detail,omitempty"`
+	OfferedBy *Person                `protobuf:"bytes,13,opt,name=offered_by,json=offeredBy,proto3" json:"offered_by,omitempty"`
+	StartedBy *Person                `protobuf:"bytes,14,opt,name=started_by,json=startedBy,proto3" json:"started_by,omitempty"`
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// The integration it made or found, once finished.
+	IntegrationId string `protobuf:"bytes,16,opt,name=integration_id,json=integrationId,proto3" json:"integration_id,omitempty"`
+	// When the token Workbench made expires, as YYYY-MM-DD; empty if it
+	// made none.
+	TokenExpiresOn string `protobuf:"bytes,17,opt,name=token_expires_on,json=tokenExpiresOn,proto3" json:"token_expires_on,omitempty"`
+	// The crew secret the token was stored as, once stored.
+	StoredSecretName string `protobuf:"bytes,18,opt,name=stored_secret_name,json=storedSecretName,proto3" json:"stored_secret_name,omitempty"`
+	// Whether the caller may press Start (a maintainer, on an offered run
+	// whose way in is Connect) and Cancel.
+	CanStart      bool                   `protobuf:"varint,19,opt,name=can_start,json=canStart,proto3" json:"can_start,omitempty"`
+	CanCancel     bool                   `protobuf:"varint,20,opt,name=can_cancel,json=canCancel,proto3" json:"can_cancel,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *IntegrationSetup) Reset() {
+	*x = IntegrationSetup{}
+	mi := &file_workbench_v1_integrations_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *IntegrationSetup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*IntegrationSetup) ProtoMessage() {}
+
+func (x *IntegrationSetup) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_integrations_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use IntegrationSetup.ProtoReflect.Descriptor instead.
+func (*IntegrationSetup) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *IntegrationSetup) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetKind() IntegrationKind {
+	if x != nil {
+		return x.Kind
+	}
+	return IntegrationKind_INTEGRATION_KIND_UNSPECIFIED
+}
+
+func (x *IntegrationSetup) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetBaseUrl() string {
+	if x != nil {
+		return x.BaseUrl
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetCrewId() string {
+	if x != nil {
+		return x.CrewId
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetCrewSlug() string {
+	if x != nil {
+		return x.CrewSlug
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetWayIn() IntegrationSetupWayIn {
+	if x != nil {
+		return x.WayIn
+	}
+	return IntegrationSetupWayIn_INTEGRATION_SETUP_WAY_IN_UNSPECIFIED
+}
+
+func (x *IntegrationSetup) GetPlan() *IntegrationSetupPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+func (x *IntegrationSetup) GetStatus() IntegrationSetupStatus {
+	if x != nil {
+		return x.Status
+	}
+	return IntegrationSetupStatus_INTEGRATION_SETUP_STATUS_UNSPECIFIED
+}
+
+func (x *IntegrationSetup) GetSteps() []*IntegrationSetupStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *IntegrationSetup) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetOfferedBy() *Person {
+	if x != nil {
+		return x.OfferedBy
+	}
+	return nil
+}
+
+func (x *IntegrationSetup) GetStartedBy() *Person {
+	if x != nil {
+		return x.StartedBy
+	}
+	return nil
+}
+
+func (x *IntegrationSetup) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *IntegrationSetup) GetIntegrationId() string {
+	if x != nil {
+		return x.IntegrationId
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetTokenExpiresOn() string {
+	if x != nil {
+		return x.TokenExpiresOn
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetStoredSecretName() string {
+	if x != nil {
+		return x.StoredSecretName
+	}
+	return ""
+}
+
+func (x *IntegrationSetup) GetCanStart() bool {
+	if x != nil {
+		return x.CanStart
+	}
+	return false
+}
+
+func (x *IntegrationSetup) GetCanCancel() bool {
+	if x != nil {
+		return x.CanCancel
+	}
+	return false
+}
+
+func (x *IntegrationSetup) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *IntegrationSetup) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type GetIntegrationSetupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetIntegrationSetupRequest) Reset() {
+	*x = GetIntegrationSetupRequest{}
+	mi := &file_workbench_v1_integrations_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetIntegrationSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetIntegrationSetupRequest) ProtoMessage() {}
+
+func (x *GetIntegrationSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_integrations_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetIntegrationSetupRequest.ProtoReflect.Descriptor instead.
+func (*GetIntegrationSetupRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *GetIntegrationSetupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type GetIntegrationSetupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Setup         *IntegrationSetup      `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetIntegrationSetupResponse) Reset() {
+	*x = GetIntegrationSetupResponse{}
+	mi := &file_workbench_v1_integrations_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetIntegrationSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetIntegrationSetupResponse) ProtoMessage() {}
+
+func (x *GetIntegrationSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_integrations_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetIntegrationSetupResponse.ProtoReflect.Descriptor instead.
+func (*GetIntegrationSetupResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetIntegrationSetupResponse) GetSetup() *IntegrationSetup {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
+}
+
+type CancelIntegrationSetupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelIntegrationSetupRequest) Reset() {
+	*x = CancelIntegrationSetupRequest{}
+	mi := &file_workbench_v1_integrations_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelIntegrationSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelIntegrationSetupRequest) ProtoMessage() {}
+
+func (x *CancelIntegrationSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_integrations_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelIntegrationSetupRequest.ProtoReflect.Descriptor instead.
+func (*CancelIntegrationSetupRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CancelIntegrationSetupRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type CancelIntegrationSetupResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Setup         *IntegrationSetup      `protobuf:"bytes,1,opt,name=setup,proto3" json:"setup,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelIntegrationSetupResponse) Reset() {
+	*x = CancelIntegrationSetupResponse{}
+	mi := &file_workbench_v1_integrations_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelIntegrationSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelIntegrationSetupResponse) ProtoMessage() {}
+
+func (x *CancelIntegrationSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_integrations_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelIntegrationSetupResponse.ProtoReflect.Descriptor instead.
+func (*CancelIntegrationSetupResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_integrations_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *CancelIntegrationSetupResponse) GetSetup() *IntegrationSetup {
+	if x != nil {
+		return x.Setup
+	}
+	return nil
+}
+
 var File_workbench_v1_integrations_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_integrations_proto_rawDesc = "" +
@@ -2139,7 +2863,60 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\awarning\x18\t \x01(\tR\awarning\"*\n" +
 	"\x18DeleteIntegrationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
-	"\x19DeleteIntegrationResponse*\xb0\x01\n" +
+	"\x19DeleteIntegrationResponse\"\x91\x01\n" +
+	"\x14IntegrationSetupStep\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12=\n" +
+	"\x05state\x18\x03 \x01(\x0e2'.workbench.v1.IntegrationSetupStepStateR\x05state\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"\xb7\x01\n" +
+	"\x14IntegrationSetupPlan\x12\x1d\n" +
+	"\n" +
+	"token_name\x18\x01 \x01(\tR\ttokenName\x12\x1d\n" +
+	"\n" +
+	"token_role\x18\x02 \x01(\tR\ttokenRole\x12!\n" +
+	"\ftoken_scopes\x18\x03 \x03(\tR\vtokenScopes\x12\x1d\n" +
+	"\n" +
+	"token_days\x18\x04 \x01(\x05R\ttokenDays\x12\x1f\n" +
+	"\vsecret_name\x18\x05 \x01(\tR\n" +
+	"secretName\"\xaa\a\n" +
+	"\x10IntegrationSetup\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1d.workbench.v1.IntegrationKindR\x04kind\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\x12\x19\n" +
+	"\bbase_url\x18\x04 \x01(\tR\abaseUrl\x12\x16\n" +
+	"\x06target\x18\x05 \x01(\tR\x06target\x12\x17\n" +
+	"\acrew_id\x18\x06 \x01(\tR\x06crewId\x12\x1b\n" +
+	"\tcrew_slug\x18\a \x01(\tR\bcrewSlug\x12:\n" +
+	"\x06way_in\x18\b \x01(\x0e2#.workbench.v1.IntegrationSetupWayInR\x05wayIn\x126\n" +
+	"\x04plan\x18\t \x01(\v2\".workbench.v1.IntegrationSetupPlanR\x04plan\x12<\n" +
+	"\x06status\x18\n" +
+	" \x01(\x0e2$.workbench.v1.IntegrationSetupStatusR\x06status\x128\n" +
+	"\x05steps\x18\v \x03(\v2\".workbench.v1.IntegrationSetupStepR\x05steps\x12\x16\n" +
+	"\x06detail\x18\f \x01(\tR\x06detail\x123\n" +
+	"\n" +
+	"offered_by\x18\r \x01(\v2\x14.workbench.v1.PersonR\tofferedBy\x123\n" +
+	"\n" +
+	"started_by\x18\x0e \x01(\v2\x14.workbench.v1.PersonR\tstartedBy\x129\n" +
+	"\n" +
+	"started_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12%\n" +
+	"\x0eintegration_id\x18\x10 \x01(\tR\rintegrationId\x12(\n" +
+	"\x10token_expires_on\x18\x11 \x01(\tR\x0etokenExpiresOn\x12,\n" +
+	"\x12stored_secret_name\x18\x12 \x01(\tR\x10storedSecretName\x12\x1b\n" +
+	"\tcan_start\x18\x13 \x01(\bR\bcanStart\x12\x1d\n" +
+	"\n" +
+	"can_cancel\x18\x14 \x01(\bR\tcanCancel\x129\n" +
+	"\n" +
+	"created_at\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\",\n" +
+	"\x1aGetIntegrationSetupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"S\n" +
+	"\x1bGetIntegrationSetupResponse\x124\n" +
+	"\x05setup\x18\x01 \x01(\v2\x1e.workbench.v1.IntegrationSetupR\x05setup\"/\n" +
+	"\x1dCancelIntegrationSetupRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"V\n" +
+	"\x1eCancelIntegrationSetupResponse\x124\n" +
+	"\x05setup\x18\x01 \x01(\v2\x1e.workbench.v1.IntegrationSetupR\x05setup*\xb0\x01\n" +
 	"\x0fIntegrationKind\x12 \n" +
 	"\x1cINTEGRATION_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17INTEGRATION_KIND_GITLAB\x10\x01\x12\x19\n" +
@@ -2160,7 +2937,26 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"#INTEGRATION_CHECK_STATE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eINTEGRATION_CHECK_STATE_PASSED\x10\x01\x12\"\n" +
 	"\x1eINTEGRATION_CHECK_STATE_FAILED\x10\x02\x12#\n" +
-	"\x1fINTEGRATION_CHECK_STATE_SKIPPED\x10\x032\xea\b\n" +
+	"\x1fINTEGRATION_CHECK_STATE_SKIPPED\x10\x03*\x82\x02\n" +
+	"\x16IntegrationSetupStatus\x12(\n" +
+	"$INTEGRATION_SETUP_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
+	" INTEGRATION_SETUP_STATUS_OFFERED\x10\x01\x12$\n" +
+	" INTEGRATION_SETUP_STATUS_STARTED\x10\x02\x12%\n" +
+	"!INTEGRATION_SETUP_STATUS_FINISHED\x10\x03\x12#\n" +
+	"\x1fINTEGRATION_SETUP_STATUS_FAILED\x10\x04\x12&\n" +
+	"\"INTEGRATION_SETUP_STATUS_CANCELLED\x10\x05*\x8c\x01\n" +
+	"\x15IntegrationSetupWayIn\x12(\n" +
+	"$INTEGRATION_SETUP_WAY_IN_UNSPECIFIED\x10\x00\x12$\n" +
+	" INTEGRATION_SETUP_WAY_IN_CONNECT\x10\x01\x12#\n" +
+	"\x1fINTEGRATION_SETUP_WAY_IN_MANUAL\x10\x02*\x97\x02\n" +
+	"\x19IntegrationSetupStepState\x12,\n" +
+	"(INTEGRATION_SETUP_STEP_STATE_UNSPECIFIED\x10\x00\x12(\n" +
+	"$INTEGRATION_SETUP_STEP_STATE_PENDING\x10\x01\x12(\n" +
+	"$INTEGRATION_SETUP_STEP_STATE_RUNNING\x10\x02\x12%\n" +
+	"!INTEGRATION_SETUP_STEP_STATE_DONE\x10\x03\x12'\n" +
+	"#INTEGRATION_SETUP_STEP_STATE_FAILED\x10\x04\x12(\n" +
+	"$INTEGRATION_SETUP_STEP_STATE_SKIPPED\x10\x052\xcb\n" +
+	"\n" +
 	"\x12IntegrationService\x12j\n" +
 	"\x13ParseIntegrationURL\x12(.workbench.v1.ParseIntegrationURLRequest\x1a).workbench.v1.ParseIntegrationURLResponse\x12d\n" +
 	"\x11CreateIntegration\x12&.workbench.v1.CreateIntegrationRequest\x1a'.workbench.v1.CreateIntegrationResponse\x12[\n" +
@@ -2172,7 +2968,9 @@ const file_workbench_v1_integrations_proto_rawDesc = "" +
 	"\x0fTestIntegration\x12$.workbench.v1.TestIntegrationRequest\x1a%.workbench.v1.TestIntegrationResponse\x12g\n" +
 	"\x12SendSampleWorkItem\x12'.workbench.v1.SendSampleWorkItemRequest\x1a(.workbench.v1.SendSampleWorkItemResponse\x12a\n" +
 	"\x10ImportOpenIssues\x12%.workbench.v1.ImportOpenIssuesRequest\x1a&.workbench.v1.ImportOpenIssuesResponse\x12d\n" +
-	"\x11DeleteIntegration\x12&.workbench.v1.DeleteIntegrationRequest\x1a'.workbench.v1.DeleteIntegrationResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\x11DeleteIntegration\x12&.workbench.v1.DeleteIntegrationRequest\x1a'.workbench.v1.DeleteIntegrationResponse\x12j\n" +
+	"\x13GetIntegrationSetup\x12(.workbench.v1.GetIntegrationSetupRequest\x1a).workbench.v1.GetIntegrationSetupResponse\x12s\n" +
+	"\x16CancelIntegrationSetup\x12+.workbench.v1.CancelIntegrationSetupRequest\x1a,.workbench.v1.CancelIntegrationSetupResponseBMZKgithub.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_integrations_proto_rawDescOnce sync.Once
@@ -2186,101 +2984,128 @@ func file_workbench_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_integrations_proto_rawDescData
 }
 
-var file_workbench_v1_integrations_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_workbench_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_workbench_v1_integrations_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_workbench_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_workbench_v1_integrations_proto_goTypes = []any{
-	(IntegrationKind)(0),                // 0: workbench.v1.IntegrationKind
-	(IntegrationStatus)(0),              // 1: workbench.v1.IntegrationStatus
-	(WebhookMode)(0),                    // 2: workbench.v1.WebhookMode
-	(IntegrationCheckState)(0),          // 3: workbench.v1.IntegrationCheckState
-	(*Integration)(nil),                 // 4: workbench.v1.Integration
-	(*WebhookSetup)(nil),                // 5: workbench.v1.WebhookSetup
-	(*IntegrationCredential)(nil),       // 6: workbench.v1.IntegrationCredential
-	(*ParseIntegrationURLRequest)(nil),  // 7: workbench.v1.ParseIntegrationURLRequest
-	(*ParseIntegrationURLResponse)(nil), // 8: workbench.v1.ParseIntegrationURLResponse
-	(*CreateIntegrationRequest)(nil),    // 9: workbench.v1.CreateIntegrationRequest
-	(*CreateIntegrationResponse)(nil),   // 10: workbench.v1.CreateIntegrationResponse
-	(*GetIntegrationRequest)(nil),       // 11: workbench.v1.GetIntegrationRequest
-	(*GetIntegrationResponse)(nil),      // 12: workbench.v1.GetIntegrationResponse
-	(*ListIntegrationsRequest)(nil),     // 13: workbench.v1.ListIntegrationsRequest
-	(*ListIntegrationsResponse)(nil),    // 14: workbench.v1.ListIntegrationsResponse
-	(*UpdateIntegrationRequest)(nil),    // 15: workbench.v1.UpdateIntegrationRequest
-	(*UpdateIntegrationResponse)(nil),   // 16: workbench.v1.UpdateIntegrationResponse
-	(*RotateWebhookSecretRequest)(nil),  // 17: workbench.v1.RotateWebhookSecretRequest
-	(*RotateWebhookSecretResponse)(nil), // 18: workbench.v1.RotateWebhookSecretResponse
-	(*GetWebhookSetupRequest)(nil),      // 19: workbench.v1.GetWebhookSetupRequest
-	(*GetWebhookSetupResponse)(nil),     // 20: workbench.v1.GetWebhookSetupResponse
-	(*TestIntegrationRequest)(nil),      // 21: workbench.v1.TestIntegrationRequest
-	(*IntegrationCheck)(nil),            // 22: workbench.v1.IntegrationCheck
-	(*TestIntegrationResponse)(nil),     // 23: workbench.v1.TestIntegrationResponse
-	(*SendSampleWorkItemRequest)(nil),   // 24: workbench.v1.SendSampleWorkItemRequest
-	(*SendSampleWorkItemResponse)(nil),  // 25: workbench.v1.SendSampleWorkItemResponse
-	(*ImportOpenIssuesRequest)(nil),     // 26: workbench.v1.ImportOpenIssuesRequest
-	(*ImportOpenIssuesResponse)(nil),    // 27: workbench.v1.ImportOpenIssuesResponse
-	(*DeleteIntegrationRequest)(nil),    // 28: workbench.v1.DeleteIntegrationRequest
-	(*DeleteIntegrationResponse)(nil),   // 29: workbench.v1.DeleteIntegrationResponse
-	(*timestamppb.Timestamp)(nil),       // 30: google.protobuf.Timestamp
-	(*Person)(nil),                      // 31: workbench.v1.Person
-	(*PageRequest)(nil),                 // 32: workbench.v1.PageRequest
-	(*PageResponse)(nil),                // 33: workbench.v1.PageResponse
+	(IntegrationKind)(0),                   // 0: workbench.v1.IntegrationKind
+	(IntegrationStatus)(0),                 // 1: workbench.v1.IntegrationStatus
+	(WebhookMode)(0),                       // 2: workbench.v1.WebhookMode
+	(IntegrationCheckState)(0),             // 3: workbench.v1.IntegrationCheckState
+	(IntegrationSetupStatus)(0),            // 4: workbench.v1.IntegrationSetupStatus
+	(IntegrationSetupWayIn)(0),             // 5: workbench.v1.IntegrationSetupWayIn
+	(IntegrationSetupStepState)(0),         // 6: workbench.v1.IntegrationSetupStepState
+	(*Integration)(nil),                    // 7: workbench.v1.Integration
+	(*WebhookSetup)(nil),                   // 8: workbench.v1.WebhookSetup
+	(*IntegrationCredential)(nil),          // 9: workbench.v1.IntegrationCredential
+	(*ParseIntegrationURLRequest)(nil),     // 10: workbench.v1.ParseIntegrationURLRequest
+	(*ParseIntegrationURLResponse)(nil),    // 11: workbench.v1.ParseIntegrationURLResponse
+	(*CreateIntegrationRequest)(nil),       // 12: workbench.v1.CreateIntegrationRequest
+	(*CreateIntegrationResponse)(nil),      // 13: workbench.v1.CreateIntegrationResponse
+	(*GetIntegrationRequest)(nil),          // 14: workbench.v1.GetIntegrationRequest
+	(*GetIntegrationResponse)(nil),         // 15: workbench.v1.GetIntegrationResponse
+	(*ListIntegrationsRequest)(nil),        // 16: workbench.v1.ListIntegrationsRequest
+	(*ListIntegrationsResponse)(nil),       // 17: workbench.v1.ListIntegrationsResponse
+	(*UpdateIntegrationRequest)(nil),       // 18: workbench.v1.UpdateIntegrationRequest
+	(*UpdateIntegrationResponse)(nil),      // 19: workbench.v1.UpdateIntegrationResponse
+	(*RotateWebhookSecretRequest)(nil),     // 20: workbench.v1.RotateWebhookSecretRequest
+	(*RotateWebhookSecretResponse)(nil),    // 21: workbench.v1.RotateWebhookSecretResponse
+	(*GetWebhookSetupRequest)(nil),         // 22: workbench.v1.GetWebhookSetupRequest
+	(*GetWebhookSetupResponse)(nil),        // 23: workbench.v1.GetWebhookSetupResponse
+	(*TestIntegrationRequest)(nil),         // 24: workbench.v1.TestIntegrationRequest
+	(*IntegrationCheck)(nil),               // 25: workbench.v1.IntegrationCheck
+	(*TestIntegrationResponse)(nil),        // 26: workbench.v1.TestIntegrationResponse
+	(*SendSampleWorkItemRequest)(nil),      // 27: workbench.v1.SendSampleWorkItemRequest
+	(*SendSampleWorkItemResponse)(nil),     // 28: workbench.v1.SendSampleWorkItemResponse
+	(*ImportOpenIssuesRequest)(nil),        // 29: workbench.v1.ImportOpenIssuesRequest
+	(*ImportOpenIssuesResponse)(nil),       // 30: workbench.v1.ImportOpenIssuesResponse
+	(*DeleteIntegrationRequest)(nil),       // 31: workbench.v1.DeleteIntegrationRequest
+	(*DeleteIntegrationResponse)(nil),      // 32: workbench.v1.DeleteIntegrationResponse
+	(*IntegrationSetupStep)(nil),           // 33: workbench.v1.IntegrationSetupStep
+	(*IntegrationSetupPlan)(nil),           // 34: workbench.v1.IntegrationSetupPlan
+	(*IntegrationSetup)(nil),               // 35: workbench.v1.IntegrationSetup
+	(*GetIntegrationSetupRequest)(nil),     // 36: workbench.v1.GetIntegrationSetupRequest
+	(*GetIntegrationSetupResponse)(nil),    // 37: workbench.v1.GetIntegrationSetupResponse
+	(*CancelIntegrationSetupRequest)(nil),  // 38: workbench.v1.CancelIntegrationSetupRequest
+	(*CancelIntegrationSetupResponse)(nil), // 39: workbench.v1.CancelIntegrationSetupResponse
+	(*timestamppb.Timestamp)(nil),          // 40: google.protobuf.Timestamp
+	(*Person)(nil),                         // 41: workbench.v1.Person
+	(*PageRequest)(nil),                    // 42: workbench.v1.PageRequest
+	(*PageResponse)(nil),                   // 43: workbench.v1.PageResponse
 }
 var file_workbench_v1_integrations_proto_depIdxs = []int32{
 	0,  // 0: workbench.v1.Integration.kind:type_name -> workbench.v1.IntegrationKind
 	2,  // 1: workbench.v1.Integration.webhook_mode:type_name -> workbench.v1.WebhookMode
 	1,  // 2: workbench.v1.Integration.status:type_name -> workbench.v1.IntegrationStatus
-	30, // 3: workbench.v1.Integration.last_delivery_at:type_name -> google.protobuf.Timestamp
-	31, // 4: workbench.v1.Integration.created_by:type_name -> workbench.v1.Person
-	30, // 5: workbench.v1.Integration.created_at:type_name -> google.protobuf.Timestamp
-	30, // 6: workbench.v1.Integration.updated_at:type_name -> google.protobuf.Timestamp
+	40, // 3: workbench.v1.Integration.last_delivery_at:type_name -> google.protobuf.Timestamp
+	41, // 4: workbench.v1.Integration.created_by:type_name -> workbench.v1.Person
+	40, // 5: workbench.v1.Integration.created_at:type_name -> google.protobuf.Timestamp
+	40, // 6: workbench.v1.Integration.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 7: workbench.v1.ParseIntegrationURLRequest.kind:type_name -> workbench.v1.IntegrationKind
 	0,  // 8: workbench.v1.ParseIntegrationURLResponse.kind:type_name -> workbench.v1.IntegrationKind
 	0,  // 9: workbench.v1.CreateIntegrationRequest.kind:type_name -> workbench.v1.IntegrationKind
-	6,  // 10: workbench.v1.CreateIntegrationRequest.credential:type_name -> workbench.v1.IntegrationCredential
-	4,  // 11: workbench.v1.CreateIntegrationResponse.integration:type_name -> workbench.v1.Integration
-	5,  // 12: workbench.v1.CreateIntegrationResponse.setup:type_name -> workbench.v1.WebhookSetup
-	4,  // 13: workbench.v1.GetIntegrationResponse.integration:type_name -> workbench.v1.Integration
+	9,  // 10: workbench.v1.CreateIntegrationRequest.credential:type_name -> workbench.v1.IntegrationCredential
+	7,  // 11: workbench.v1.CreateIntegrationResponse.integration:type_name -> workbench.v1.Integration
+	8,  // 12: workbench.v1.CreateIntegrationResponse.setup:type_name -> workbench.v1.WebhookSetup
+	7,  // 13: workbench.v1.GetIntegrationResponse.integration:type_name -> workbench.v1.Integration
 	0,  // 14: workbench.v1.ListIntegrationsRequest.kind:type_name -> workbench.v1.IntegrationKind
-	32, // 15: workbench.v1.ListIntegrationsRequest.page:type_name -> workbench.v1.PageRequest
-	4,  // 16: workbench.v1.ListIntegrationsResponse.integrations:type_name -> workbench.v1.Integration
-	33, // 17: workbench.v1.ListIntegrationsResponse.page:type_name -> workbench.v1.PageResponse
-	6,  // 18: workbench.v1.UpdateIntegrationRequest.credential:type_name -> workbench.v1.IntegrationCredential
-	4,  // 19: workbench.v1.UpdateIntegrationResponse.integration:type_name -> workbench.v1.Integration
-	4,  // 20: workbench.v1.RotateWebhookSecretResponse.integration:type_name -> workbench.v1.Integration
-	5,  // 21: workbench.v1.RotateWebhookSecretResponse.setup:type_name -> workbench.v1.WebhookSetup
-	5,  // 22: workbench.v1.GetWebhookSetupResponse.setup:type_name -> workbench.v1.WebhookSetup
+	42, // 15: workbench.v1.ListIntegrationsRequest.page:type_name -> workbench.v1.PageRequest
+	7,  // 16: workbench.v1.ListIntegrationsResponse.integrations:type_name -> workbench.v1.Integration
+	43, // 17: workbench.v1.ListIntegrationsResponse.page:type_name -> workbench.v1.PageResponse
+	9,  // 18: workbench.v1.UpdateIntegrationRequest.credential:type_name -> workbench.v1.IntegrationCredential
+	7,  // 19: workbench.v1.UpdateIntegrationResponse.integration:type_name -> workbench.v1.Integration
+	7,  // 20: workbench.v1.RotateWebhookSecretResponse.integration:type_name -> workbench.v1.Integration
+	8,  // 21: workbench.v1.RotateWebhookSecretResponse.setup:type_name -> workbench.v1.WebhookSetup
+	8,  // 22: workbench.v1.GetWebhookSetupResponse.setup:type_name -> workbench.v1.WebhookSetup
 	3,  // 23: workbench.v1.IntegrationCheck.state:type_name -> workbench.v1.IntegrationCheckState
-	4,  // 24: workbench.v1.TestIntegrationResponse.integration:type_name -> workbench.v1.Integration
-	22, // 25: workbench.v1.TestIntegrationResponse.checks:type_name -> workbench.v1.IntegrationCheck
+	7,  // 24: workbench.v1.TestIntegrationResponse.integration:type_name -> workbench.v1.Integration
+	25, // 25: workbench.v1.TestIntegrationResponse.checks:type_name -> workbench.v1.IntegrationCheck
 	3,  // 26: workbench.v1.TestIntegrationResponse.outcome:type_name -> workbench.v1.IntegrationCheckState
-	4,  // 27: workbench.v1.SendSampleWorkItemResponse.integration:type_name -> workbench.v1.Integration
-	4,  // 28: workbench.v1.ImportOpenIssuesResponse.integration:type_name -> workbench.v1.Integration
-	7,  // 29: workbench.v1.IntegrationService.ParseIntegrationURL:input_type -> workbench.v1.ParseIntegrationURLRequest
-	9,  // 30: workbench.v1.IntegrationService.CreateIntegration:input_type -> workbench.v1.CreateIntegrationRequest
-	11, // 31: workbench.v1.IntegrationService.GetIntegration:input_type -> workbench.v1.GetIntegrationRequest
-	13, // 32: workbench.v1.IntegrationService.ListIntegrations:input_type -> workbench.v1.ListIntegrationsRequest
-	15, // 33: workbench.v1.IntegrationService.UpdateIntegration:input_type -> workbench.v1.UpdateIntegrationRequest
-	17, // 34: workbench.v1.IntegrationService.RotateWebhookSecret:input_type -> workbench.v1.RotateWebhookSecretRequest
-	19, // 35: workbench.v1.IntegrationService.GetWebhookSetup:input_type -> workbench.v1.GetWebhookSetupRequest
-	21, // 36: workbench.v1.IntegrationService.TestIntegration:input_type -> workbench.v1.TestIntegrationRequest
-	24, // 37: workbench.v1.IntegrationService.SendSampleWorkItem:input_type -> workbench.v1.SendSampleWorkItemRequest
-	26, // 38: workbench.v1.IntegrationService.ImportOpenIssues:input_type -> workbench.v1.ImportOpenIssuesRequest
-	28, // 39: workbench.v1.IntegrationService.DeleteIntegration:input_type -> workbench.v1.DeleteIntegrationRequest
-	8,  // 40: workbench.v1.IntegrationService.ParseIntegrationURL:output_type -> workbench.v1.ParseIntegrationURLResponse
-	10, // 41: workbench.v1.IntegrationService.CreateIntegration:output_type -> workbench.v1.CreateIntegrationResponse
-	12, // 42: workbench.v1.IntegrationService.GetIntegration:output_type -> workbench.v1.GetIntegrationResponse
-	14, // 43: workbench.v1.IntegrationService.ListIntegrations:output_type -> workbench.v1.ListIntegrationsResponse
-	16, // 44: workbench.v1.IntegrationService.UpdateIntegration:output_type -> workbench.v1.UpdateIntegrationResponse
-	18, // 45: workbench.v1.IntegrationService.RotateWebhookSecret:output_type -> workbench.v1.RotateWebhookSecretResponse
-	20, // 46: workbench.v1.IntegrationService.GetWebhookSetup:output_type -> workbench.v1.GetWebhookSetupResponse
-	23, // 47: workbench.v1.IntegrationService.TestIntegration:output_type -> workbench.v1.TestIntegrationResponse
-	25, // 48: workbench.v1.IntegrationService.SendSampleWorkItem:output_type -> workbench.v1.SendSampleWorkItemResponse
-	27, // 49: workbench.v1.IntegrationService.ImportOpenIssues:output_type -> workbench.v1.ImportOpenIssuesResponse
-	29, // 50: workbench.v1.IntegrationService.DeleteIntegration:output_type -> workbench.v1.DeleteIntegrationResponse
-	40, // [40:51] is the sub-list for method output_type
-	29, // [29:40] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	7,  // 27: workbench.v1.SendSampleWorkItemResponse.integration:type_name -> workbench.v1.Integration
+	7,  // 28: workbench.v1.ImportOpenIssuesResponse.integration:type_name -> workbench.v1.Integration
+	6,  // 29: workbench.v1.IntegrationSetupStep.state:type_name -> workbench.v1.IntegrationSetupStepState
+	0,  // 30: workbench.v1.IntegrationSetup.kind:type_name -> workbench.v1.IntegrationKind
+	5,  // 31: workbench.v1.IntegrationSetup.way_in:type_name -> workbench.v1.IntegrationSetupWayIn
+	34, // 32: workbench.v1.IntegrationSetup.plan:type_name -> workbench.v1.IntegrationSetupPlan
+	4,  // 33: workbench.v1.IntegrationSetup.status:type_name -> workbench.v1.IntegrationSetupStatus
+	33, // 34: workbench.v1.IntegrationSetup.steps:type_name -> workbench.v1.IntegrationSetupStep
+	41, // 35: workbench.v1.IntegrationSetup.offered_by:type_name -> workbench.v1.Person
+	41, // 36: workbench.v1.IntegrationSetup.started_by:type_name -> workbench.v1.Person
+	40, // 37: workbench.v1.IntegrationSetup.started_at:type_name -> google.protobuf.Timestamp
+	40, // 38: workbench.v1.IntegrationSetup.created_at:type_name -> google.protobuf.Timestamp
+	40, // 39: workbench.v1.IntegrationSetup.updated_at:type_name -> google.protobuf.Timestamp
+	35, // 40: workbench.v1.GetIntegrationSetupResponse.setup:type_name -> workbench.v1.IntegrationSetup
+	35, // 41: workbench.v1.CancelIntegrationSetupResponse.setup:type_name -> workbench.v1.IntegrationSetup
+	10, // 42: workbench.v1.IntegrationService.ParseIntegrationURL:input_type -> workbench.v1.ParseIntegrationURLRequest
+	12, // 43: workbench.v1.IntegrationService.CreateIntegration:input_type -> workbench.v1.CreateIntegrationRequest
+	14, // 44: workbench.v1.IntegrationService.GetIntegration:input_type -> workbench.v1.GetIntegrationRequest
+	16, // 45: workbench.v1.IntegrationService.ListIntegrations:input_type -> workbench.v1.ListIntegrationsRequest
+	18, // 46: workbench.v1.IntegrationService.UpdateIntegration:input_type -> workbench.v1.UpdateIntegrationRequest
+	20, // 47: workbench.v1.IntegrationService.RotateWebhookSecret:input_type -> workbench.v1.RotateWebhookSecretRequest
+	22, // 48: workbench.v1.IntegrationService.GetWebhookSetup:input_type -> workbench.v1.GetWebhookSetupRequest
+	24, // 49: workbench.v1.IntegrationService.TestIntegration:input_type -> workbench.v1.TestIntegrationRequest
+	27, // 50: workbench.v1.IntegrationService.SendSampleWorkItem:input_type -> workbench.v1.SendSampleWorkItemRequest
+	29, // 51: workbench.v1.IntegrationService.ImportOpenIssues:input_type -> workbench.v1.ImportOpenIssuesRequest
+	31, // 52: workbench.v1.IntegrationService.DeleteIntegration:input_type -> workbench.v1.DeleteIntegrationRequest
+	36, // 53: workbench.v1.IntegrationService.GetIntegrationSetup:input_type -> workbench.v1.GetIntegrationSetupRequest
+	38, // 54: workbench.v1.IntegrationService.CancelIntegrationSetup:input_type -> workbench.v1.CancelIntegrationSetupRequest
+	11, // 55: workbench.v1.IntegrationService.ParseIntegrationURL:output_type -> workbench.v1.ParseIntegrationURLResponse
+	13, // 56: workbench.v1.IntegrationService.CreateIntegration:output_type -> workbench.v1.CreateIntegrationResponse
+	15, // 57: workbench.v1.IntegrationService.GetIntegration:output_type -> workbench.v1.GetIntegrationResponse
+	17, // 58: workbench.v1.IntegrationService.ListIntegrations:output_type -> workbench.v1.ListIntegrationsResponse
+	19, // 59: workbench.v1.IntegrationService.UpdateIntegration:output_type -> workbench.v1.UpdateIntegrationResponse
+	21, // 60: workbench.v1.IntegrationService.RotateWebhookSecret:output_type -> workbench.v1.RotateWebhookSecretResponse
+	23, // 61: workbench.v1.IntegrationService.GetWebhookSetup:output_type -> workbench.v1.GetWebhookSetupResponse
+	26, // 62: workbench.v1.IntegrationService.TestIntegration:output_type -> workbench.v1.TestIntegrationResponse
+	28, // 63: workbench.v1.IntegrationService.SendSampleWorkItem:output_type -> workbench.v1.SendSampleWorkItemResponse
+	30, // 64: workbench.v1.IntegrationService.ImportOpenIssues:output_type -> workbench.v1.ImportOpenIssuesResponse
+	32, // 65: workbench.v1.IntegrationService.DeleteIntegration:output_type -> workbench.v1.DeleteIntegrationResponse
+	37, // 66: workbench.v1.IntegrationService.GetIntegrationSetup:output_type -> workbench.v1.GetIntegrationSetupResponse
+	39, // 67: workbench.v1.IntegrationService.CancelIntegrationSetup:output_type -> workbench.v1.CancelIntegrationSetupResponse
+	55, // [55:68] is the sub-list for method output_type
+	42, // [42:55] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_integrations_proto_init() }
@@ -2294,8 +3119,8 @@ func file_workbench_v1_integrations_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_integrations_proto_rawDesc), len(file_workbench_v1_integrations_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   26,
+			NumEnums:      7,
+			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
