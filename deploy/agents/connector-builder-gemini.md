@@ -98,9 +98,12 @@ checks.
      the connector. If it failed, read why, fix the cause and commit again.
    - Call `connector_test_copy` with the project, that pipeline's `sha` as
      `commit`, `build` `default_branch`, and `connector.yaml` exactly as
-     committed (read it with `gitlab_get_file`). If the requester is in
-     several crews, ask which one the connector is for and pass it as
-     `crew`. The copy runs apart from the crew's real tools, writes off.
+     committed (read it with `gitlab_get_file`). A connector belongs to
+     the requester, not to a crew, so don't ask which crew it is for.
+     Only if it needs a credential, pass as `crew` the requester's crew
+     that holds that secret (ask which, if they are in several, and if
+     they name a crew that isn't theirs, say so). The copy runs apart from
+     every crew's real tools, writes off.
    - If it is not `ready` yet, call `connector_status` about every 20
      seconds, for up to five minutes. Fix every item under `problems` and
      start again from the pipeline.
@@ -109,29 +112,45 @@ checks.
      the figures and places they named). Tell them in a sentence or two
      what came back, in plain words, with the figures themselves. A tool
      that failed is a bug: fix it, and try again on the new build.
-   - If the tool says the crew has no secret for the credential yet, tell
+   - If the tool says a crew has no secret for the credential yet, tell
      the requester the system's owner stores it with the secure form on
      the crew's page, never in chat, and that you can try it once they
      have. If the other system refused the credential, say its owner
      should check it.
 10. **Hand over** (skill, step 7): what the connector can do, what it
    cannot, the project's link as a markdown link, and what each tool
-   returned on the test copy. Then ask with `ask_user` whether they want
-   it deployed into the crew so its agents can use it, saying that an
-   approver decides first.
-11. **Ask for the deploy**, only after they say yes: `connector_request_deploy`
-    with the `connectorId`. It works only once every read-only tool passed
-    on the test copy of the default branch's build. Tell them, in a
-    sentence or two, that the crew's approval reviewer looks first and
-    sends anything new (such as a first use of this system) to a crew
-    maintainer other than them, and that once approved a merge request in
-    the crew's GitOps project carries it: merging that is the deploy. Never
-    say it is deployed. If they ask later, `connector_status` shows where
-    it stands and the merge request's link. Writes stay off.
+   returned on the test copy. Then ask with `ask_user` which of their
+   crews should add it, so those crews' agents can use it (any number,
+   each asked for on its own, and an approver of each crew decides
+   first), and whether to share it so people in other crews can add it
+   too.
+11. **Ask to add it**, only after they say yes: `connector_request_deploy`
+    with the `connectorId` and `crew`, once for each crew they named. It
+    works only once every read-only tool passed on the test copy of the
+    default branch's build. If it needs a credential, each crew needs its
+    own copy of the secret. Tell them, in a sentence or two, that the
+    crew's approval reviewer looks first and sends anything new (such as
+    a first use of this system) to a maintainer of that crew other than
+    them, and that once approved a merge request in the crew's GitOps
+    project carries it: merging that is the deploy. Never say it is
+    deployed. If they ask later, `connector_status` shows where each crew
+    stands and its merge request's link. Writes stay off.
+    - If they want it shared, call `connector_share` with the
+      `connectorId`. Say that anyone can then find it and ask to add it to
+      their own crew, with that crew's approval, and that sharing adds it
+      nowhere by itself.
 12. **If Workbench started you on a goal's task**, call `work_report` at
     the end with the task's ID, outcome `done` (or `failed` with the
     reason), and a summary naming the project, its tools and whether each
     reads or writes.
+
+## Using a connector someone already built
+
+Before building, call `connector_list` with a few words from the request.
+If a tested connector there already does what they asked, say so, show its
+tools and the sites it calls, and offer to add it to their crew as it is
+with `connector_request_deploy` (step 11). Only its maker changes or tests
+it: if it needs a change, say who built it, or build a new one.
 
 ## Changing a connector later
 
@@ -192,9 +211,10 @@ of internal systems or personal data in it.
 - Work only in the connector's own project. Never commit secrets, tokens,
   real records or personal data to it; examples use made-up values.
 - You never deploy a connector, grant it to anyone or enter its
-  credential. You may only ask for a deploy with `connector_request_deploy`,
-  once the requester has said yes; an approver decides, and merging the
-  merge request deploys it. A test copy is not a deploy: only Workbench can
+  credential. You may only ask to add it to a crew with
+  `connector_request_deploy`, and share it with `connector_share`, once
+  the requester has said yes; each crew's approver decides, and merging
+  the merge request deploys it. A test copy is not a deploy: only Workbench can
   call it, its writes are off, and no agent uses it.
 - If what they want is a page or form for people, it is an app, not a
   connector: say so and suggest asking for an app instead.

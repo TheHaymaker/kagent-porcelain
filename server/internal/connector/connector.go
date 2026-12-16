@@ -72,6 +72,9 @@ type Service struct {
 
 // TestCopyInput asks for a test copy of a connector.
 type TestCopyInput struct {
+	// CrewID is the crew whose stored secret the test copy uses: needed
+	// only for a connector with a credential, since credentials are crew
+	// secrets. A connector itself belongs to no crew.
 	CrewID string
 	// Project is the connector's GitLab project, for the record and the
 	// approver.
@@ -100,12 +103,29 @@ type ToolState struct {
 	Current bool `json:"current,omitempty"`
 }
 
+// CrewCopy is one crew's copy of a connector, as someone who may see that
+// crew sees it.
+type CrewCopy struct {
+	CrewID string `json:"crewId"`
+	Crew   string `json:"crew"`
+	// Status: in_review (waiting for the crew's approval), approved (its
+	// merge request is open or merged), refused or reversed.
+	Status          string `json:"status"`
+	ImageRef        string `json:"imageRef"`
+	MergeRequestURL string `json:"mergeRequestUrl,omitempty"`
+	Note            string `json:"note,omitempty"`
+}
+
 // View is a connector as the agent and the person see it.
 type View struct {
 	ID      string `json:"connectorId"`
-	CrewID  string `json:"crewId"`
+	OwnerID string `json:"ownerId"`
 	Name    string `json:"name"`
 	Project string `json:"project,omitempty"`
+	// Shared: anyone may find it and ask to add it to one of their crews.
+	Shared bool `json:"shared"`
+	// TestCrew is the crew whose secret the test copy uses, if it needs one.
+	TestCrew string `json:"testCrew,omitempty"`
 	// ImageSource is the image asked for; ImageRef the digest it runs as,
 	// which every result and deploy names.
 	ImageSource string `json:"imageSource"`
@@ -117,12 +137,13 @@ type View struct {
 	Starting string      `json:"starting,omitempty"`
 	Tools    []ToolState `json:"tools"`
 	// Problems are differences between connector.yaml and what the test
-	// copy serves; each must be fixed before a deploy can be asked for.
+	// copy serves; each must be fixed before a crew can add it.
 	Problems []string `json:"problems,omitempty"`
 	// Tested: every tool the test copy serves passed against this image.
-	Tested          bool   `json:"tested"`
-	MergeRequestURL string `json:"mergeRequestUrl,omitempty"`
-	Note            string `json:"note,omitempty"`
+	Tested bool `json:"tested"`
+	// Crews are the crews that added it or asked to: all of them for its
+	// maker, only the viewer's own for anyone else.
+	Crews []CrewCopy `json:"crews"`
 }
 
 func (s *Service) log() *slog.Logger {
@@ -136,7 +157,7 @@ func (s *Service) role(ctx context.Context, c identity.Caller, crewID string) (s
 	if s.IsPlatform != nil && s.IsPlatform(c.Groups) {
 		return store.CrewRoleMaint, nil
 	}
-	if s.Role == nil || c.ID == "" {
+	if s.Role == nil || c.ID == "" || crewID == "" {
 		return "", nil
 	}
 	return s.Role(ctx, c.ID, c.Groups, crewID)
@@ -154,40 +175,112 @@ func (s *Service) member(ctx context.Context, c identity.Caller, crewID string) 
 	return nil
 }
 
-// get returns a connector the caller's crew owns.
-func (s *Service) get(ctx context.Context, c identity.Caller, id string) (store.Connector, Spec, error) {
-	con, err := s.Store.GetConnector(ctx, id)
-	if errors.Is(err, store.ErrNotFound) {
-		return con, Spec{}, ErrNotFound
-	}
-	if err != nil {
-		return con, Spec{}, err
-	}
-	if err := s.member(ctx, c, con.CrewID); err != nil {
-		return con, Spec{}, err
-	}
-	spec, err := SpecFromJSON(con.Spec)
-	return con, spec, err
+func (s *Service) platform(c identity.Caller) bool {
+	return s.IsPlatform != nil && s.IsPlatform(c.Groups)
 }
 
-// workload is a connector's test copy.
-func (s *Service) workload(cr store.Crew, con store.Connector, spec Spec) Workload {
-	return Workload{Namespace: s.Config.DraftNamespace, Name: testCopyName(cr.Slug, con.Name, con.ID), CrewSlug: cr.Slug, Spec: spec,
+// mayEdit: the connector's maker tests it, and so does a platform engineer;
+// a crew's members keep testing a connector it had before connectors were
+// shared.
+func (s *Service) mayEdit(ctx context.Context, c identity.Caller, con store.Connector) (bool, error) {
+	if (c.ID != "" && c.ID == con.OwnerID) || s.platform(c) {
+		return true, nil
+	}
+	if con.CrewID == "" {
+		return false, nil
+	}
+	r, err := s.role(ctx, c, con.CrewID)
+	return r != "", err
+}
+
+// mayView: whoever may test it, anyone once it is shared, and the members
+// of a crew that added it or asked to.
+func (s *Service) mayView(ctx context.Context, c identity.Caller, con store.Connector, deploys []store.ConnectorDeploy) (bool, error) {
+	if ok, err := s.mayEdit(ctx, c, con); ok || err != nil {
+		return ok, err
+	}
+	if con.Shared {
+		return true, nil
+	}
+	for _, d := range deploys {
+		if r, err := s.role(ctx, c, d.CrewID); err != nil || r != "" {
+			return r != "", err
+		}
+	}
+	return false, nil
+}
+
+// get returns a connector the caller may see, with its crews' copies.
+func (s *Service) get(ctx context.Context, c identity.Caller, id string) (store.Connector, Spec, []store.ConnectorDeploy, error) {
+	con, err := s.Store.GetConnector(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return con, Spec{}, nil, ErrNotFound
+	}
+	if err != nil {
+		return con, Spec{}, nil, err
+	}
+	deploys, err := s.Store.ConnectorDeploys(ctx, con.ID)
+	if err != nil {
+		return con, Spec{}, nil, err
+	}
+	if ok, err := s.mayView(ctx, c, con, deploys); err != nil || !ok {
+		return con, Spec{}, nil, firstErr(err, ErrNotFound)
+	}
+	spec, err := SpecFromJSON(con.Spec)
+	return con, spec, deploys, err
+}
+
+// edit returns a connector the caller may test.
+func (s *Service) edit(ctx context.Context, c identity.Caller, id string) (store.Connector, Spec, []store.ConnectorDeploy, error) {
+	con, spec, deploys, err := s.get(ctx, c, id)
+	if err != nil {
+		return con, spec, deploys, err
+	}
+	if ok, err := s.mayEdit(ctx, c, con); err != nil || !ok {
+		return con, spec, deploys, firstErr(err, fmt.Errorf("%w: only %s's maker tests it; ask them, or add it to your crew as it is", ErrConflict, con.Name))
+	}
+	return con, spec, deploys, nil
+}
+
+func firstErr(errs ...error) error {
+	for _, e := range errs {
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+// crewSlug is a crew's short name, "" for none or one that is gone.
+func (s *Service) crewSlug(ctx context.Context, id string) string {
+	if id == "" {
+		return ""
+	}
+	cr, err := s.Store.GetCrew(ctx, id)
+	if err != nil {
+		return ""
+	}
+	return cr.Slug
+}
+
+// workload is a connector's test copy. A connector a crew had before
+// connectors were shared keeps its crew's name on it, so its running copy
+// keeps its name too.
+func (s *Service) workload(ctx context.Context, con store.Connector, spec Spec) Workload {
+	prefix := "con"
+	if slug := s.crewSlug(ctx, con.CrewID); slug != "" {
+		prefix = slug
+	}
+	return Workload{Namespace: s.Config.DraftNamespace, Name: testCopyName(prefix, con.Name, con.ID), CrewSlug: s.crewSlug(ctx, con.TestCrewID), Spec: spec,
 		ImageRef: con.ImageSource, Purpose: purposeTestCopy, IngressNamespace: s.Config.CallerNamespace, IngressLabels: s.Config.CallerPodLabels}
 }
 
-// TestCopy runs a test copy of a crew's connector, or moves the one it has
-// to a new image or connector.yaml. A connector waiting for or holding a
-// deploy approval keeps its test copy as it is. Writes are always off in a
-// test copy.
+// TestCopy runs a test copy of a connector its caller builds, or moves the
+// one it has to a new image or connector.yaml. No crew is needed, except
+// the crew whose stored secret a connector with a credential uses. Crews
+// that added the connector keep running the build they asked for. Writes
+// are always off in a test copy.
 func (s *Service) TestCopy(ctx context.Context, c identity.Caller, in TestCopyInput) (View, error) {
-	if err := s.member(ctx, c, in.CrewID); err != nil {
-		return View{}, err
-	}
-	cr, err := s.Store.GetCrew(ctx, in.CrewID)
-	if err != nil {
-		return View{}, err
-	}
 	spec, err := ParseSpec(in.Spec)
 	if err != nil {
 		return View{}, err
@@ -202,37 +295,49 @@ func (s *Service) TestCopy(ctx context.Context, c identity.Caller, in TestCopyIn
 		return View{}, invalid("image %q must be the connector's own CI build, tagged with its full commit SHA or pinned by digest (…@sha256:<64 hex>), under %s",
 			clip(ref, 120), strings.Join(s.Config.TestImagePrefixes, " or "))
 	}
+	have, found, err := s.find(ctx, c, spec.Name, in.CrewID)
+	if err != nil {
+		return View{}, err
+	}
+	con := store.Connector{ID: store.NewID("con"), OwnerID: c.ID, Name: spec.Name, Project: clip(strings.TrimSpace(in.Project), 200), ImageSource: ref,
+		Spec: spec.JSON(), RequesterID: c.ID}
+	if found {
+		con.ID, con.OwnerID, con.CrewID = have.ID, have.OwnerID, have.CrewID
+	}
 	var credential []byte
 	if cred := spec.Credential; cred != nil {
 		if !s.Config.CredentialsForUnreviewedBuilds && !imageFrom(ref, s.Config.DeployImagePrefixes) {
-			return View{}, invalid("%s needs the crew's %s credential, so its test copy runs only a build of the project's default branch, never a merge request's: merge it first, then test the default branch's build",
+			return View{}, invalid("%s needs the %s credential, so its test copy runs only a build of the project's default branch, never a merge request's: merge it first, then test the default branch's build",
 				spec.Name, cred.Secret)
 		}
 		if s.SecretValue == nil {
 			return View{}, invalid("credentials can't be read here, so a connector that needs one can't be tested yet")
 		}
-		credential, err = s.SecretValue(ctx, cr.ID, cred.Secret)
+		con.TestCrewID = firstNonEmpty(strings.TrimSpace(in.CrewID), have.TestCrewID, have.CrewID)
+		if con.TestCrewID == "" {
+			return View{}, invalid("%s needs the %s credential, and credentials are kept as crew secrets: ask the person which of their crews holds it, or will, and pass that crew; the connector itself still belongs to no crew",
+				spec.Name, cred.Secret)
+		}
+		if err := s.member(ctx, c, con.TestCrewID); err != nil {
+			return View{}, invalid("the test copy can use only the secret of a crew the person is in")
+		}
+		credential, err = s.SecretValue(ctx, con.TestCrewID, cred.Secret)
 		if errors.Is(err, store.ErrNotFound) {
-			return View{}, invalid("the crew has no secret called %s yet: the system's owner stores it with the secure form on the crew's page, never in chat", cred.Secret)
+			return View{}, invalid("crew %s has no secret called %s yet: the system's owner stores it with the secure form on the crew's page, never in chat",
+				firstNonEmpty(s.crewSlug(ctx, con.TestCrewID), con.TestCrewID), cred.Secret)
 		}
 		if err != nil {
 			return View{}, fmt.Errorf("open the crew secret %s: %w", cred.Secret, err)
 		}
 	}
-	id := store.NewID("con")
-	if have, err := s.Store.GetConnectorByName(ctx, cr.ID, spec.Name); err == nil {
-		id = have.ID
-	}
-	con := store.Connector{ID: id, CrewID: cr.ID, Name: spec.Name, Project: clip(strings.TrimSpace(in.Project), 200), ImageSource: ref,
-		Spec: spec.JSON(), RequesterID: c.ID}
 	if _, pinned, _ := splitImage(ref); pinned {
 		con.ImageRef = ref
 	}
-	w := s.workload(cr, con, spec)
+	w := s.workload(ctx, con, spec)
 	con.TestURL = w.URL()
 	saved, err := s.Store.PutConnectorTestCopy(ctx, con)
 	if errors.Is(err, store.ErrConflict) {
-		return View{}, fmt.Errorf("%w: %s is waiting for, or has, a deploy approval; its test copy stays as it was approved", ErrConflict, spec.Name)
+		return View{}, fmt.Errorf("%w: a test copy of %s was started at the same moment; read it with connector_status", ErrConflict, spec.Name)
 	}
 	if err != nil {
 		return View{}, err
@@ -256,28 +361,74 @@ func (s *Service) TestCopy(ctx context.Context, c identity.Caller, in TestCopyIn
 	}
 	s.Audit.Record(ctx, store.AuditEvent{Type: AuditTestCopy, ActorID: c.ID, Surface: c.Surface,
 		Summary: fmt.Sprintf("Started a test copy of the connector %s", spec.Name),
-		Detail:  map[string]any{"connector": saved.ID, "crew": cr.ID, "image": ref, "project": saved.Project, "origins": spec.Origins()}})
-	return s.view(ctx, cr, saved, spec, s.Config.ReadyTimeout)
+		Detail: map[string]any{"connector": saved.ID, "owner": saved.OwnerID, "secretFromCrew": saved.TestCrewID, "image": ref, "project": saved.Project,
+			"origins": spec.Origins()}})
+	deploys, err := s.Store.ConnectorDeploys(ctx, saved.ID)
+	if err != nil {
+		return View{}, err
+	}
+	return s.view(ctx, c, saved, spec, deploys, s.Config.ReadyTimeout)
 }
 
-// Get returns a connector with its test copy's state and its checks.
+// find is the caller's connector of that name: their own, else one the
+// crew given had before connectors were shared, if they may test it.
+func (s *Service) find(ctx context.Context, c identity.Caller, name, crewID string) (store.Connector, bool, error) {
+	have, err := s.Store.FindConnector(ctx, c.ID, name)
+	if err == nil {
+		return have, true, nil
+	}
+	if !errors.Is(err, store.ErrNotFound) {
+		return have, false, err
+	}
+	if crewID = strings.TrimSpace(crewID); crewID == "" {
+		return store.Connector{}, false, nil
+	}
+	list, err := s.Store.ListConnectors(ctx, store.ConnectorFilter{CrewIDs: []string{crewID}, Name: name})
+	if err != nil {
+		return store.Connector{}, false, err
+	}
+	for _, con := range list {
+		if con.CrewID != crewID {
+			continue
+		}
+		if ok, err := s.mayEdit(ctx, c, con); err != nil || ok {
+			return con, ok, err
+		}
+	}
+	return store.Connector{}, false, nil
+}
+
+// Get returns a connector with its test copy's state, its checks and the
+// crews' copies.
 func (s *Service) Get(ctx context.Context, c identity.Caller, id string) (View, error) {
-	con, spec, err := s.get(ctx, c, id)
+	con, spec, deploys, err := s.get(ctx, c, id)
 	if err != nil {
 		return View{}, err
 	}
-	cr, err := s.Store.GetCrew(ctx, con.CrewID)
-	if err != nil {
-		return View{}, err
+	for i := range deploys {
+		deploys[i] = s.settle(ctx, deploys[i])
 	}
-	return s.view(ctx, cr, s.settle(ctx, con), spec, 0)
+	return s.view(ctx, c, con, spec, deploys, 0)
 }
 
 // view waits up to wait for the test copy, then describes the connector.
-func (s *Service) view(ctx context.Context, cr store.Crew, con store.Connector, spec Spec, wait time.Duration) (View, error) {
-	v := View{ID: con.ID, CrewID: con.CrewID, Name: con.Name, Project: con.Project, ImageSource: con.ImageSource, Status: con.Status,
-		MergeRequestURL: con.MergeRequestURL, Note: con.Note}
-	w := s.workload(cr, con, spec)
+func (s *Service) view(ctx context.Context, c identity.Caller, con store.Connector, spec Spec, deploys []store.ConnectorDeploy, wait time.Duration) (View, error) {
+	v := View{ID: con.ID, OwnerID: con.OwnerID, Name: con.Name, Project: con.Project, Shared: con.Shared, TestCrew: s.crewSlug(ctx, con.TestCrewID),
+		ImageSource: con.ImageSource, Status: con.Status, Crews: []CrewCopy{}}
+	all, err := s.mayEdit(ctx, c, con)
+	if err != nil {
+		return v, err
+	}
+	for _, d := range deploys {
+		if !all {
+			if r, err := s.role(ctx, c, d.CrewID); err != nil || r == "" {
+				continue
+			}
+		}
+		v.Crews = append(v.Crews, CrewCopy{CrewID: d.CrewID, Crew: firstNonEmpty(s.crewSlug(ctx, d.CrewID), d.CrewID), Status: d.Status, ImageRef: d.ImageRef,
+			MergeRequestURL: d.MergeRequestURL, Note: d.Note})
+	}
+	w := s.workload(ctx, con, spec)
 	ready, why, err := s.waitReady(ctx, w, wait)
 	if err != nil {
 		v.Starting = "the test copy is not running"
@@ -297,22 +448,31 @@ func (s *Service) view(ctx context.Context, cr store.Crew, con store.Connector, 
 	if err != nil {
 		return v, err
 	}
+	v.Tools, v.Tested = toolStates(spec, con, checks)
+	v.Tested = v.Tested && len(v.Problems) == 0
+	return v, nil
+}
+
+// toolStates lists each tool with its last result, and whether every tool
+// a test copy serves passed on the connector's current image.
+func toolStates(spec Spec, con store.Connector, checks []store.ConnectorCheck) ([]ToolState, bool) {
 	byTool := map[string]store.ConnectorCheck{}
 	for _, ch := range checks {
 		byTool[ch.Tool] = ch
 	}
-	v.Tested = len(v.Problems) == 0 && con.ImageRef != ""
+	tested := con.ImageRef != ""
+	var out []ToolState
 	for _, t := range spec.Tools {
 		st := ToolState{Name: t.Name, ReadOnly: t.ReadOnly, Served: t.ReadOnly}
 		if ch, ok := byTool[t.Name]; ok {
 			st.Outcome, st.Summary, st.Current = ch.Outcome, ch.Summary, ch.ImageRef == con.ImageRef
 		}
 		if st.Served && !(st.Current && st.Outcome == OutcomePassed) {
-			v.Tested = false
+			tested = false
 		}
-		v.Tools = append(v.Tools, st)
+		out = append(out, st)
 	}
-	return v, nil
+	return out, tested
 }
 
 // resolve records the digest a ready test copy runs. It must be the
@@ -389,7 +549,7 @@ type TryResult struct {
 
 // Try calls one tool of a connector's test copy and records what came back.
 func (s *Service) Try(ctx context.Context, c identity.Caller, id, tool string, args map[string]any) (TryResult, error) {
-	con, spec, err := s.get(ctx, c, id)
+	con, spec, deploys, err := s.edit(ctx, c, id)
 	if err != nil {
 		return TryResult{}, err
 	}
@@ -409,11 +569,7 @@ func (s *Service) Try(ctx context.Context, c identity.Caller, id, tool string, a
 	if b, err := json.Marshal(args); err != nil || len(b) > maxArgsBytes {
 		return TryResult{}, invalid("the arguments must be a JSON object of at most %d KB", maxArgsBytes>>10)
 	}
-	cr, err := s.Store.GetCrew(ctx, con.CrewID)
-	if err != nil {
-		return TryResult{}, err
-	}
-	w := s.workload(cr, con, spec)
+	w := s.workload(ctx, con, spec)
 	ready, why, err := s.waitReady(ctx, w, s.Config.ReadyTimeout)
 	if err != nil || !ready {
 		if err == nil && why != "" {
@@ -450,7 +606,7 @@ func (s *Service) Try(ctx context.Context, c identity.Caller, id, tool string, a
 		Summary: fmt.Sprintf("Tried %s on the test copy of %s: %s", tool, con.Name, out.Outcome),
 		// The arguments' names only: their values can be the person's data.
 		Detail: map[string]any{"connector": con.ID, "tool": tool, "outcome": out.Outcome, "image": con.ImageRef, "arguments": keys(args)}})
-	if v, err := s.view(ctx, cr, con, spec, 0); err == nil {
+	if v, err := s.view(ctx, c, con, spec, deploys, 0); err == nil {
 		out.Tested = v.Tested
 	}
 	return out, nil
