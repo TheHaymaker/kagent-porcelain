@@ -2112,6 +2112,10 @@ for p in json.load(sys.stdin)["items"]:
   gc logging read "resource.type=k8s_container AND resource.labels.namespace_name=$ns AND NOT resource.labels.container_name=egress" \
     --freshness "$since" --order asc --limit 200 \
     --format 'value(timestamp,resource.labels.pod_name,resource.labels.container_name,severity,textPayload,jsonPayload)' 2>&1 | cut -c1-500 || true
+  say "Cloud Logging: setup-egress lines other than its start, last $since"
+  gc logging read "resource.type=k8s_container AND resource.labels.namespace_name=$ns AND resource.labels.container_name=egress AND NOT jsonPayload.msg=\"setup egress started\"" \
+    --freshness "$since" --order asc --limit 100 \
+    --format 'value(timestamp,resource.labels.pod_name,severity,textPayload,jsonPayload)' 2>&1 | cut -c1-500 || true
   say "Cloud Logging: Kubernetes events in $ns, last $since"
   gc logging read "logName=\"projects/$PROJECT_ID/logs/events\" AND jsonPayload.involvedObject.namespace=$ns" \
     --freshness "$since" --order asc --limit 100 \
