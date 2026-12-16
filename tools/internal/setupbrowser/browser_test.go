@@ -48,8 +48,10 @@ func startTest(t *testing.T) *Browser {
 	t.Cleanup(srv.Close)
 	start, _ := url.Parse(srv.URL + "/tokens")
 	hs, _ := ParseHosts([]string{"gitlab.com"})
+	// BROWSER_TEST_DISPLAY (an X display, such as Xvfb's) runs the
+	// tests with a window, as the setup browser runs in the cluster.
 	b, err := Start(Config{StartURL: start, Hosts: hs, ChromePath: chrome, NoSandbox: true, Width: 800, Height: 600,
-		testOrigin: srv.URL}, nil)
+		Display: os.Getenv("BROWSER_TEST_DISPLAY"), testOrigin: srv.URL}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,6 +93,37 @@ func TestBrowserStreamsAndRefusesOtherHosts(t *testing.T) {
 	}
 	if err := b.Navigate("https://example.org/"); err == nil {
 		t.Error("navigating off the hosts should fail")
+	}
+}
+
+func TestBrowserDoesntSayItIsAutomated(t *testing.T) {
+	b := startTest(t)
+	waitFor(t, "the page", func() bool {
+		ok, _ := Eval[bool](context.Background(), b, `!!document.getElementById('name')`)
+		return ok
+	})
+	webdriver, err := Eval[bool](context.Background(), b, "navigator.webdriver === true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if webdriver {
+		t.Error("navigator.webdriver is true: bot checks refuse the browser")
+	}
+	if os.Getenv("BROWSER_TEST_DISPLAY") != "" {
+		size, err := Eval[string](context.Background(), b, "innerWidth + 'x' + innerHeight")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if size != "800x600" {
+			t.Errorf("with a window the page is %s, not the panel's 800x600", size)
+		}
+		ua, err := Eval[string](context.Background(), b, "navigator.userAgent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(ua, "Headless") {
+			t.Errorf("with a window the browser still says it is headless: %s", ua)
+		}
 	}
 }
 

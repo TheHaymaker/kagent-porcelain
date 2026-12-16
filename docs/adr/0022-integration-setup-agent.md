@@ -81,8 +81,8 @@ finishes with what worked.
 ## The setup browser (phase 2)
 
 Where Connect is not set up for a host, the run's way in is the guided
-browser (`integrations.setupBrowser`): a headless Chromium in the cluster
-that the Setup card shows as a small, movable picture of the page.
+browser (`integrations.setupBrowser`): Chrome in the cluster, drawing its
+window on Xvfb (a screen in memory), that the Setup card shows as a small, movable picture of the page.
 
 - **One pod per run** (`setup-browser-<run>`), in its own namespace, with
   no service account token, a read-only root filesystem, no capabilities,
@@ -127,9 +127,13 @@ that the Setup card shows as a small, movable picture of the page.
 - Later webhook changes (rotating, deleting) use the integration's
   Developer token, which GitLab refuses for webhooks; those are done by
   hand from the integration's setup for now.
-- The setup browser is a real, undisguised headless browser. GitLab.com
-  may show it a bot check at sign-in; the person answers it on their turn,
-  and a check whose pages are on hosts the browser may not open shows as
-  blocked. Sign-in hosts for single sign-on go in `signInHosts`.
+- The setup browser is a real, undisguised browser. GitLab.com may show
+  it a bot check at sign-in; the person answers it on their turn, and a
+  check whose pages are on hosts the browser may not open shows as
+  blocked. GitLab.com's Cloudflare check never passed headless Chromium
+  that said it was automated (16 Dec 2026: the box ignored the click), so
+  the image runs full Chrome for Testing with a window on Xvfb, and the
+  browser drops `--enable-automation`, so `navigator.webdriver` is false.
+  It still says who it is: its user agent is Chrome's own. Sign-in hosts for single sign-on go in `signInHosts`.
 - Phase 2 waits on the cluster's NetworkPolicy support (Calico): the
   browser's own host list is not enough on its own.
