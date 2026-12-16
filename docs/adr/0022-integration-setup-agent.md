@@ -52,6 +52,32 @@ Audit events, with names and IDs only: `integration_setup.offered`,
 `.started`, `.token_created`, `.secret_stored`, `.finished`, `.failed`,
 `.cancelled`.
 
+## The Connect button
+
+Configured by `integrations.gitlabConnect` (base URL, default
+https://gitlab.com; client ID; client secret file). Without it every run is
+by hand.
+
+1. **Start** (`StartIntegrationSetup`, a crew maintainer): the run moves to
+   started with a fresh state (`<run id>.<random>`) and PKCE verifier, and
+   the card opens GitLab's sign-in in a window of its own. The person has
+   ten minutes; an unfinished sign-in puts the run back to offered.
+2. **Back from GitLab** (`CompleteIntegrationSetup`, only the person who
+   pressed Start): the state is used up in one update, so it works once.
+   The server then, with the person's sign-in:
+   - checks they are a Maintainer of the project (the token and the
+     webhook both need it), and stops making nothing if not;
+   - makes the planned project token (name, role, scopes, expiry);
+   - connects the project with it (the integration's sealed credential),
+     revoking the token if that fails;
+   - adds the webhook and sends GitLab's test event;
+   - stores the token as the crew secret (`gitlab-token`, or the first
+     free `gitlab-token-2` … `-9`; it never replaces a secret);
+   - revokes the sign-in, however the run ended.
+
+A step after the token that fails is marked on the card, and the run still
+finishes with what worked.
+
 ## Caveats
 
 - On GitLab.com, project access tokens need a Premium or Ultimate
@@ -63,3 +89,6 @@ Audit events, with names and IDs only: `integration_setup.offered`,
 - Workbench's OAuth application has to be registered at GitLab.com by a
   person, with the redirect `<publicUrl>/integrations/setup/gitlab/callback`
   and the `api` scope.
+- Later webhook changes (rotating, deleting) use the integration's
+  Developer token, which GitLab refuses for webhooks; those are done by
+  hand from the integration's setup for now.

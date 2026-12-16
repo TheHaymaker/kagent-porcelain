@@ -177,6 +177,23 @@ func TestIntegrationsConfig(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// The Connect button: GitLab.com unless said otherwise, and both halves of the application.
+	connect := strings.Replace(string(b), "  # gitlabConnect:\n  #   baseUrl: https://gitlab.com\n  #   clientId: <application ID>\n  #   clientSecretFile:",
+		"  gitlabConnect:\n    clientId: app-1\n    clientSecretFile:", 1)
+	_ = os.WriteFile(p, []byte(connect), 0o600)
+	if c, err := Load(p); err != nil || c.Integrations.GitLabConnect == nil || c.Integrations.GitLabConnect.BaseURL != "https://gitlab.com" {
+		t.Fatalf("gitlabConnect: %v %+v", err, c)
+	}
+	for name, tc := range map[string]struct{ old, new, want string }{
+		"no client id":  {"    clientId: app-1\n", "", "clientId and clientSecretFile"},
+		"http base url": {"  gitlabConnect:\n", "  gitlabConnect:\n    baseUrl: http://gitlab.example.com\n", "gitlabConnect.baseUrl"},
+		"base url path": {"  gitlabConnect:\n", "  gitlabConnect:\n    baseUrl: https://gitlab.example.com/gitlab/x\n", "gitlabConnect.baseUrl"},
+	} {
+		_ = os.WriteFile(p, []byte(strings.Replace(connect, tc.old, tc.new, 1)), 0o600)
+		if _, err := Load(p); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 	// publicUrl defaults to the web app's.
 	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "  publicUrl: https://workbench.example.com\n  # Encrypts", "  # Encrypts", 1)), 0o600)
 	if c, err := Load(p); err != nil || c.Integrations.PublicURL != "https://workbench.example.com" {

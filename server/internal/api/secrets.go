@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode"
@@ -260,4 +261,52 @@ func (s *Server) CrewSecretValue(ctx context.Context, crewID, name string) ([]by
 		return nil, err
 	}
 	return s.Secrets.Open(secretSealID(cs.ID), cs.Sealed)
+}
+
+// StoreSetupSecret stores the token a setup run made as a crew secret
+// (integration.CrewSecretWriter, ADR 0022). It never replaces a secret: if
+// name is taken it uses the first free name-2 … name-9. The value is
+// sealed, and the audit entry names the secret only. It is not an RPC; the
+// setup run has already checked that by maintains the crew.
+func (s *Server) StoreSetupSecret(ctx context.Context, crewID, name, purpose, value, by, surface string) (string, error) {
+	if s.Secrets == nil {
+		return "", errors.New("no credential key is configured")
+	}
+	if _, err := checkSecretValue(value); err != nil {
+		return "", errors.New("the token GitLab made isn't one Workbench can store")
+	}
+	if r := []rune(purpose); len(r) > maxSecretPurpose {
+		purpose = string(r[:maxSecretPurpose])
+	}
+	for n := 1; n <= 9; n++ {
+		try := name
+		if n > 1 {
+			try = fmt.Sprintf("%s-%d", name, n)
+		}
+		if !secretNameRE.MatchString(try) {
+			return "", fmt.Errorf("%q is not a secret name", try)
+		}
+		if _, err := s.Store.CrewSecret(ctx, crewID, try); err == nil {
+			continue
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return "", err
+		}
+		id := store.NewID("sec")
+		sealed, err := s.Secrets.Seal(secretSealID(id), []byte(value))
+		if err != nil {
+			return "", errors.New("the secret could not be sealed")
+		}
+		saved, err := s.Store.CreateCrewSecret(ctx, store.CrewSecret{ID: id, CrewID: crewID, Name: try, Purpose: purpose,
+			Sealed: sealed, Hint: secretHint(value), CreatedBy: by})
+		if errors.Is(err, store.ErrConflict) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		s.Audit.Record(ctx, store.AuditEvent{Type: audit.CrewSecretSet, ActorID: by, Surface: surface, Summary: "Stored the secret " + try + " from a setup",
+			Detail: map[string]any{"crew": saved.CrewID, "secret": saved.ID, "name": saved.Name}})
+		return saved.Name, nil
+	}
+	return "", fmt.Errorf("the crew already has secrets %s to %s-9", name, name)
 }

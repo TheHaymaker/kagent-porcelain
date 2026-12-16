@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -195,4 +196,18 @@ func (s *Store) FindOpenIntegrationSetup(ctx context.Context, crewID, baseURL, t
 	return scanSetup(s.pool.QueryRow(ctx, `SELECT `+setupColumns+` FROM integration_setup
 		WHERE crew_id = $1 AND base_url = $2 AND target = $3 AND status IN ('offered', 'started')
 		ORDER BY created_at DESC, id LIMIT 1`, crewID, baseURL, target))
+}
+
+// ClaimIntegrationSetupSignIn uses up a run's provider sign-in: if the run
+// is started, its state hash is stateHash and the sign-in has not expired,
+// it clears the sign-in and returns the run with the sealed verifier it
+// held. Any other run, including one whose sign-in was already claimed,
+// gives ErrNotFound, so a state works once.
+func (s *Store) ClaimIntegrationSetupSignIn(ctx context.Context, id string, stateHash []byte) (IntegrationSetup, error) {
+	returning := strings.Replace(setupColumns, "oauth_verifier,", "old.v AS oauth_verifier,", 1)
+	return scanSetup(s.pool.QueryRow(ctx, `
+		UPDATE integration_setup SET oauth_state_hash = NULL, oauth_verifier = NULL, oauth_expires_at = NULL, updated_at = now()
+		FROM (SELECT id AS oid, oauth_verifier AS v FROM integration_setup WHERE id = $1 FOR UPDATE) old
+		WHERE integration_setup.id = old.oid AND status = 'started' AND oauth_state_hash = $2 AND oauth_expires_at > now()
+		RETURNING `+returning, id, stateHash))
 }

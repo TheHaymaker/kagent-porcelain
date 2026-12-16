@@ -111,6 +111,35 @@ export function SetupCardView({ setupId, title }: { setupId: string; title: stri
   const open = setup?.status === IntegrationSetupStatus.OFFERED;
   const byHand = setup?.wayIn === IntegrationSetupWayIn.MANUAL;
 
+  /**
+   * Start opens GitLab's sign-in in a window of its own. The window is
+   * opened on the click itself, so the browser allows it, and pointed at
+   * GitLab once Workbench answers; without one, this tab goes there.
+   */
+  async function start() {
+    setBusy(true);
+    setError(undefined);
+    const w = window.open("", "workbench-gitlab-sign-in", "popup,width=640,height=760");
+    try {
+      const res = await api.integrations.startIntegrationSetup({ id: setupId });
+      if (res.setup) rpc.setData(res.setup);
+      if (!res.signInUrl.startsWith("https://") && !res.signInUrl.startsWith("http://")) throw new Error("Workbench didn't send a sign-in address");
+      if (w) {
+        // GitLab's page gets no handle on this one.
+        w.opener = null;
+        w.location.href = res.signInUrl;
+      } else {
+        window.location.assign(res.signInUrl);
+      }
+    } catch (err) {
+      w?.close();
+      setError(friendlyError(err));
+      rpc.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function cancel() {
     setBusy(true);
     setError(undefined);
@@ -181,8 +210,14 @@ export function SetupCardView({ setupId, title }: { setupId: string; title: stri
               {error}
             </p>
           )}
-          {(open || setup.canCancel) && (
+          {open && !byHand && !setup.canStart && <p className="muted small">A maintainer of the crew presses Start and signs in to GitLab.</p>}
+          {(open || setup.canCancel || setup.canStart) && (
             <div className="a2-setup-actions">
+              {setup.canStart && (
+                <Button variant="primary" onClick={() => void start()} disabled={busy}>
+                  {open ? "Start" : "Sign in again"}
+                </Button>
+              )}
               {open && byHand && (
                 <ButtonLink to={addByHandLink(setup)} variant="primary">
                   Add it on Integrations

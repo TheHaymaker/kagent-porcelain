@@ -3,6 +3,9 @@ package api
 import (
 	"context"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	wb "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/integration"
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
@@ -79,3 +82,37 @@ func (s *Server) CancelIntegrationSetup(ctx context.Context, req *wb.CancelInteg
 	}
 	return &wb.CancelIntegrationSetupResponse{Setup: s.integrationSetupOut(ctx, v)}, nil
 }
+
+// StartIntegrationSetup implements IntegrationService.
+func (s *Server) StartIntegrationSetup(ctx context.Context, req *wb.StartIntegrationSetupRequest) (*wb.StartIntegrationSetupResponse, error) {
+	a, err := s.integrationActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v, signIn, err := s.Integrations.StartSetupConnect(ctx, a, req.GetId())
+	if err != nil {
+		return nil, integrationStatus(err)
+	}
+	return &wb.StartIntegrationSetupResponse{Setup: s.integrationSetupOut(ctx, v), SignInUrl: signIn}, nil
+}
+
+// maxSignInField bounds what GitLab's redirect may carry back.
+const maxSignInField = 2048
+
+// CompleteIntegrationSetup implements IntegrationService.
+func (s *Server) CompleteIntegrationSetup(ctx context.Context, req *wb.CompleteIntegrationSetupRequest) (*wb.CompleteIntegrationSetupResponse, error) {
+	a, err := s.integrationActor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(req.GetState()) > maxSignInField || len(req.GetCode()) > maxSignInField || len(req.GetError()) > maxSignInField {
+		return nil, status.Error(codes.InvalidArgument, "this sign-in wasn't started from a Workbench setup")
+	}
+	v, err := s.Integrations.CompleteSetupConnect(ctx, a, req.GetState(), req.GetCode(), req.GetError())
+	if err != nil {
+		return nil, integrationStatus(err)
+	}
+	return &wb.CompleteIntegrationSetupResponse{Setup: s.integrationSetupOut(ctx, v)}, nil
+}
+
+var _ integration.CrewSecretWriter = (*Server)(nil)

@@ -122,7 +122,10 @@ func errorMessage(b []byte) string {
 type GitLab struct {
 	BaseURL string
 	Token   string
-	HTTP    *http.Client
+	// Bearer sends Token as an OAuth access token (Authorization: Bearer),
+	// for the person's own sign-in during setup (ADR 0022).
+	Bearer bool
+	HTTP   *http.Client
 }
 
 // GitLabProject is a project as the API returns it.
@@ -140,6 +143,9 @@ func (g GitLab) url(p string) string {
 func (g GitLab) header() http.Header {
 	if g.Token == "" {
 		return http.Header{}
+	}
+	if g.Bearer {
+		return http.Header{"Authorization": {"Bearer " + g.Token}}
 	}
 	return http.Header{"Private-Token": {g.Token}}
 }

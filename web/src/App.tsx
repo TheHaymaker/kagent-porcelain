@@ -36,6 +36,7 @@ import { WorkItemDetailPage } from "./pages/WorkItemDetailPage";
 import { IntegrationsPage } from "./pages/integrations/IntegrationsPage";
 import { IntegrationDetailPage } from "./pages/integrations/IntegrationDetailPage";
 import { IntegrationSetupPage } from "./pages/integrations/IntegrationSetupPage";
+import { IntegrationSetupCallbackPage } from "./pages/integrations/IntegrationSetupCallbackPage";
 import { ConfirmProvider } from "./ui/useConfirm";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 
@@ -61,6 +62,7 @@ function Protected() {
         <Route path="/inbox/:itemId" element={<WorkItemDetailPage />} />
         <Route path="/integrations" element={<IntegrationsPage />} />
         <Route path="/integrations/:integrationId" element={<IntegrationDetailPage />} />
+        <Route path="/integrations/setup/gitlab/callback" element={<IntegrationSetupCallbackPage />} />
         <Route path="/integrations/setup/:setupId" element={<IntegrationSetupPage />} />
         <Route path="/schedules" element={<SchedulesPage />} />
         <Route path="/audit" element={<AuditPage />} />
