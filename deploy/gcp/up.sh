@@ -2046,8 +2046,6 @@ for p in json.load(sys.stdin)["items"]:
     for cd in st.get("conditions", []):
         print("  condition %s=%s %s %s" % (cd["type"], cd["status"], cd.get("lastTransitionTime"), cd.get("message", "")[:200]))
 '
-  say "setup-egress-out rules"
-  kubectl -n "$ns" get networkpolicy setup-egress-out -o jsonpath='{.spec.egress}' || true; echo
   say "Events in $ns"
   kubectl -n "$ns" get events --sort-by=.lastTimestamp 2>/dev/null | tail -40 | cut -c1-300 || true
   for p in $(kubectl -n "$ns" get pods -o name); do
@@ -2075,6 +2073,8 @@ phase_setup_check() {
   kubectl -n "$ns" get deploy setup-egress -o jsonpath='{"image: "}{.spec.template.spec.containers[0].image}{"\nready: "}{.status.readyReplicas}{"/"}{.spec.replicas}{"\n"}' || true
   say "NetworkPolicies, Role, RoleBinding, LimitRange, ResourceQuota in $ns"
   kubectl -n "$ns" get networkpolicy,role,rolebinding,limitrange,resourcequota || true
+  say "setup-egress-out rules"
+  kubectl -n "$ns" get networkpolicy setup-egress-out -o jsonpath='{.spec.egress}' || true; echo
   say "Events in $ns"
   kubectl -n "$ns" get events --sort-by=.lastTimestamp 2>/dev/null | tail -20 | cut -c1-300 || true
   say "setup-egress log lines"
