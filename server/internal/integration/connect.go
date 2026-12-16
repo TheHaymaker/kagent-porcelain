@@ -332,7 +332,36 @@ func (s *Service) runConnect(ctx context.Context, a Actor, roles map[string]stri
 		return s.stopped(ctx, a, roles, crew, run, err)
 	}
 
-	v, _, err := s.Create(ctx, a, NewIntegration{Kind: run.Kind, URL: run.URL, CrewID: run.CrewID, Credential: &Credential{Token: pat.Token}})
+	// The webhook is added with the person's own sign-in: the project token
+	// is a Developer's, and GitLab lets only maintainers add webhooks.
+	return s.connectWithToken(ctx, a, roles, crew, run, pat.Token, revokeToken, func(ctx context.Context, i store.Integration) (store.Integration, string, string) {
+		hookID, err := me.AddHook(ctx, i.Target, s.WebhookURL(i), s.secret(i))
+		if err != nil {
+			return i, store.StepFailed, fmt.Sprintf("GitLab didn't let Workbench add the webhook (%v). Add it by hand from the integration's setup.", err)
+		}
+		i.WebhookMode, i.ExternalHookID = store.WebhookAutomatic, hookID
+		saved, err := s.Store.UpdateIntegration(ctx, i)
+		if err != nil {
+			return i, store.StepFailed, "The webhook was added in GitLab, but Workbench couldn't note it. Check the integration's setup."
+		}
+		if err := me.TestHook(ctx, saved.Target, hookID); err != nil {
+			return saved, store.StepDone, fmt.Sprintf("Added. GitLab didn't send the test event (%v); the first real event will show it works.", err)
+		}
+		return saved, store.StepDone, "Added, and GitLab sent a test event."
+	})
+}
+
+// hookAdder adds the run's webhook for an integration and says how it went:
+// the integration as now saved, the webhook step's state and its note.
+type hookAdder func(ctx context.Context, i store.Integration) (store.Integration, string, string)
+
+// connectWithToken carries a run on from a token that matches its plan: it
+// connects the project with the token, adds the webhook, stores the token
+// as the crew's secret and finishes the run. revokeToken is called if the
+// project can't be connected, so an unused token doesn't linger.
+func (s *Service) connectWithToken(ctx context.Context, a Actor, roles map[string]string, crew store.Crew, run store.IntegrationSetup,
+	token string, revokeToken func(why string), addHook hookAdder) (SetupView, error) {
+	v, _, err := s.Create(ctx, a, NewIntegration{Kind: run.Kind, URL: run.URL, CrewID: run.CrewID, Credential: &Credential{Token: token}})
 	if err != nil {
 		revokeToken("integration not created")
 		return s.failRun(ctx, a, roles, crew, run, StepIntegration, fmt.Sprintf("Workbench couldn't connect %s (%s). The token it made was revoked.", run.Target, firstLineOf(err)))
@@ -344,30 +373,19 @@ func (s *Service) runConnect(ctx context.Context, a Actor, roles map[string]stri
 		setStep(&run, StepIntegration, store.StepDone, "")
 	}
 
-	// The webhook is added with the person's own sign-in: the project token
-	// is a Developer's, and GitLab lets only maintainers add webhooks.
 	i := v.Integration
 	setStep(&run, StepWebhook, store.StepRunning, "")
-	if hookID, err := me.AddHook(ctx, i.Target, s.WebhookURL(i), s.secret(i)); err != nil {
-		setStep(&run, StepWebhook, store.StepFailed, fmt.Sprintf("GitLab didn't let Workbench add the webhook (%v). Add it by hand from the integration's setup.", err))
-	} else {
-		i.WebhookMode, i.ExternalHookID = store.WebhookAutomatic, hookID
-		if saved, err := s.Store.UpdateIntegration(ctx, i); err != nil {
-			setStep(&run, StepWebhook, store.StepFailed, "The webhook was added in GitLab, but Workbench couldn't note it. Check the integration's setup.")
-		} else {
-			i = saved
-			if err := me.TestHook(ctx, i.Target, hookID); err != nil {
-				setStep(&run, StepWebhook, store.StepDone, fmt.Sprintf("Added. GitLab didn't send the test event (%v); the first real event will show it works.", err))
-			} else {
-				setStep(&run, StepWebhook, store.StepDone, "Added, and GitLab sent a test event.")
-			}
-		}
+	if err := s.progress(ctx, &run); err != nil {
+		// The integration exists whatever the run says.
+		return s.stopped(ctx, a, roles, crew, run, err)
 	}
+	_, hookState, hookNote := addHook(ctx, i)
+	setStep(&run, StepWebhook, hookState, hookNote)
 
 	setStep(&run, StepSecret, store.StepRunning, "")
 	stored, err := s.CrewSecrets.StoreSetupSecret(ctx, run.CrewID, run.SecretName,
 		fmt.Sprintf("GitLab project token for %s, made by setup (expires %s)", run.Target, run.ProviderTokenExpires.Format(time.DateOnly)),
-		pat.Token, a.ID, a.Surface)
+		token, a.ID, a.Surface)
 	if err != nil {
 		setStep(&run, StepSecret, store.StepFailed, fmt.Sprintf("Workbench couldn't store the token for the crew's bots (%s). The project is connected; the bots that need it can't use it yet.", firstLineOf(err)))
 	} else {

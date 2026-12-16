@@ -194,6 +194,26 @@ func TestIntegrationsConfig(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+	// The guided setup browser: a namespace by default, an image, and
+	// sign-in hosts that are names.
+	browser := strings.Replace(string(b), "  # setupBrowser:\n  #   namespace: workbench-setup\n  #   image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser:<tag>\n  #   signInHosts: [\"sso.acme.example\"]",
+		"  setupBrowser:\n    image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser:v1\n    signInHosts: [\"sso.acme.example\", \"*.okta.com\"]", 1)
+	_ = os.WriteFile(p, []byte(browser), 0o600)
+	if c, err := Load(p); err != nil || c.Integrations.SetupBrowserConfig() == nil || c.Integrations.SetupBrowser.Namespace != "workbench-setup" {
+		t.Fatalf("setupBrowser: %v %+v", err, c)
+	}
+	for name, tc := range map[string]struct{ old, new, want string }{
+		"no image":      {"    image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser:v1\n", "", "setupBrowser needs image"},
+		"ip sign-in":    {`"sso.acme.example"`, `"10.0.0.1"`, "signInHosts"},
+		"url sign-in":   {`"sso.acme.example"`, `"https://sso.acme.example"`, "signInHosts"},
+		"bad namespace": {"  setupBrowser:\n", "  setupBrowser:\n    namespace: Setup_NS\n", "setupBrowser.namespace"},
+		"no kubernetes": {"crews:\n  kubernetes: true\n", "crews:\n  kubernetes: false\n", "needs crews.kubernetes"},
+	} {
+		_ = os.WriteFile(p, []byte(strings.Replace(browser, tc.old, tc.new, 1)), 0o600)
+		if _, err := Load(p); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
 	// publicUrl defaults to the web app's.
 	_ = os.WriteFile(p, []byte(strings.Replace(string(b), "  publicUrl: https://workbench.example.com\n  # Encrypts", "  # Encrypts", 1)), 0o600)
 	if c, err := Load(p); err != nil || c.Integrations.PublicURL != "https://workbench.example.com" {

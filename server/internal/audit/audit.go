@@ -5,6 +5,7 @@ package audit
 import (
 	"context"
 	"log/slog"
+	"sync"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/store"
 )
@@ -73,13 +74,30 @@ func (r StoreRecorder) Record(ctx context.Context, e store.AuditEvent) {
 }
 
 // Memory collects events, for tests.
-type Memory struct{ Events []store.AuditEvent }
+type Memory struct {
+	mu     sync.Mutex
+	Events []store.AuditEvent
+}
 
-// Record implements Recorder.
-func (m *Memory) Record(_ context.Context, e store.AuditEvent) { m.Events = append(m.Events, e) }
+// Record implements Recorder. It is safe to call from several goroutines.
+func (m *Memory) Record(_ context.Context, e store.AuditEvent) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Events = append(m.Events, e)
+}
+
+// All returns a copy of the recorded events, safe to read while work that
+// records is still running.
+func (m *Memory) All() []store.AuditEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]store.AuditEvent(nil), m.Events...)
+}
 
 // Types returns the recorded event types in order.
 func (m *Memory) Types() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	out := make([]string, len(m.Events))
 	for i, e := range m.Events {
 		out[i] = e.Type

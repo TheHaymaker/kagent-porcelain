@@ -34,6 +34,9 @@ const (
 	IntegrationService_CancelIntegrationSetup_FullMethodName   = "/workbench.v1.IntegrationService/CancelIntegrationSetup"
 	IntegrationService_StartIntegrationSetup_FullMethodName    = "/workbench.v1.IntegrationService/StartIntegrationSetup"
 	IntegrationService_CompleteIntegrationSetup_FullMethodName = "/workbench.v1.IntegrationService/CompleteIntegrationSetup"
+	IntegrationService_WatchSetupBrowser_FullMethodName        = "/workbench.v1.IntegrationService/WatchSetupBrowser"
+	IntegrationService_SendSetupBrowserInput_FullMethodName    = "/workbench.v1.IntegrationService/SendSetupBrowserInput"
+	IntegrationService_SetSetupBrowserControl_FullMethodName   = "/workbench.v1.IntegrationService/SetSetupBrowserControl"
 )
 
 // IntegrationServiceClient is the client API for IntegrationService service.
@@ -102,8 +105,10 @@ type IntegrationServiceClient interface {
 	// for it and the crew's maintainers may cancel it; audited.
 	CancelIntegrationSetup(ctx context.Context, in *CancelIntegrationSetupRequest, opts ...grpc.CallOption) (*CancelIntegrationSetupResponse, error)
 	// StartIntegrationSetup starts a Connect run, or signs in again for one
-	// the caller started, and returns the GitLab address to sign in at. Only
-	// a maintainer of the crew may start one; audited.
+	// the caller started, and returns the GitLab address to sign in at. On
+	// the browser way in it opens the run's setup browser instead, and
+	// returns no address. Only a maintainer of the crew may start one;
+	// audited.
 	StartIntegrationSetup(ctx context.Context, in *StartIntegrationSetupRequest, opts ...grpc.CallOption) (*StartIntegrationSetupResponse, error)
 	// CompleteIntegrationSetup is the person coming back from GitLab with the
 	// state and code (or GitLab's error). Only the person who pressed Start
@@ -112,6 +117,18 @@ type IntegrationServiceClient interface {
 	// the token as the crew secret and ends the sign-in. No token is in the
 	// answer.
 	CompleteIntegrationSetup(ctx context.Context, in *CompleteIntegrationSetupRequest, opts ...grpc.CallOption) (*CompleteIntegrationSetupResponse, error)
+	// WatchSetupBrowser streams the setup browser of a run on the browser way
+	// in: pictures of the page and where it stands (the real address, who is
+	// driving, what Workbench asks the person to do). Only the person who
+	// pressed Start may watch it, while the run is under way. The stream ends
+	// when the run does.
+	WatchSetupBrowser(ctx context.Context, in *WatchSetupBrowserRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchSetupBrowserResponse], error)
+	// SendSetupBrowserInput is one mouse, wheel, key or text event from the
+	// person, on their turn only. Input is never logged or kept.
+	SendSetupBrowserInput(ctx context.Context, in *SendSetupBrowserInputRequest, opts ...grpc.CallOption) (*SendSetupBrowserInputResponse, error)
+	// SetSetupBrowserControl is the person taking control of the setup
+	// browser or handing it back to Workbench; audited.
+	SetSetupBrowserControl(ctx context.Context, in *SetSetupBrowserControlRequest, opts ...grpc.CallOption) (*SetSetupBrowserControlResponse, error)
 }
 
 type integrationServiceClient struct {
@@ -272,6 +289,45 @@ func (c *integrationServiceClient) CompleteIntegrationSetup(ctx context.Context,
 	return out, nil
 }
 
+func (c *integrationServiceClient) WatchSetupBrowser(ctx context.Context, in *WatchSetupBrowserRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchSetupBrowserResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &IntegrationService_ServiceDesc.Streams[0], IntegrationService_WatchSetupBrowser_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[WatchSetupBrowserRequest, WatchSetupBrowserResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type IntegrationService_WatchSetupBrowserClient = grpc.ServerStreamingClient[WatchSetupBrowserResponse]
+
+func (c *integrationServiceClient) SendSetupBrowserInput(ctx context.Context, in *SendSetupBrowserInputRequest, opts ...grpc.CallOption) (*SendSetupBrowserInputResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendSetupBrowserInputResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_SendSetupBrowserInput_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) SetSetupBrowserControl(ctx context.Context, in *SetSetupBrowserControlRequest, opts ...grpc.CallOption) (*SetSetupBrowserControlResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetSetupBrowserControlResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_SetSetupBrowserControl_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IntegrationServiceServer is the server API for IntegrationService service.
 // All implementations must embed UnimplementedIntegrationServiceServer
 // for forward compatibility.
@@ -338,8 +394,10 @@ type IntegrationServiceServer interface {
 	// for it and the crew's maintainers may cancel it; audited.
 	CancelIntegrationSetup(context.Context, *CancelIntegrationSetupRequest) (*CancelIntegrationSetupResponse, error)
 	// StartIntegrationSetup starts a Connect run, or signs in again for one
-	// the caller started, and returns the GitLab address to sign in at. Only
-	// a maintainer of the crew may start one; audited.
+	// the caller started, and returns the GitLab address to sign in at. On
+	// the browser way in it opens the run's setup browser instead, and
+	// returns no address. Only a maintainer of the crew may start one;
+	// audited.
 	StartIntegrationSetup(context.Context, *StartIntegrationSetupRequest) (*StartIntegrationSetupResponse, error)
 	// CompleteIntegrationSetup is the person coming back from GitLab with the
 	// state and code (or GitLab's error). Only the person who pressed Start
@@ -348,6 +406,18 @@ type IntegrationServiceServer interface {
 	// the token as the crew secret and ends the sign-in. No token is in the
 	// answer.
 	CompleteIntegrationSetup(context.Context, *CompleteIntegrationSetupRequest) (*CompleteIntegrationSetupResponse, error)
+	// WatchSetupBrowser streams the setup browser of a run on the browser way
+	// in: pictures of the page and where it stands (the real address, who is
+	// driving, what Workbench asks the person to do). Only the person who
+	// pressed Start may watch it, while the run is under way. The stream ends
+	// when the run does.
+	WatchSetupBrowser(*WatchSetupBrowserRequest, grpc.ServerStreamingServer[WatchSetupBrowserResponse]) error
+	// SendSetupBrowserInput is one mouse, wheel, key or text event from the
+	// person, on their turn only. Input is never logged or kept.
+	SendSetupBrowserInput(context.Context, *SendSetupBrowserInputRequest) (*SendSetupBrowserInputResponse, error)
+	// SetSetupBrowserControl is the person taking control of the setup
+	// browser or handing it back to Workbench; audited.
+	SetSetupBrowserControl(context.Context, *SetSetupBrowserControlRequest) (*SetSetupBrowserControlResponse, error)
 	mustEmbedUnimplementedIntegrationServiceServer()
 }
 
@@ -402,6 +472,15 @@ func (UnimplementedIntegrationServiceServer) StartIntegrationSetup(context.Conte
 }
 func (UnimplementedIntegrationServiceServer) CompleteIntegrationSetup(context.Context, *CompleteIntegrationSetupRequest) (*CompleteIntegrationSetupResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompleteIntegrationSetup not implemented")
+}
+func (UnimplementedIntegrationServiceServer) WatchSetupBrowser(*WatchSetupBrowserRequest, grpc.ServerStreamingServer[WatchSetupBrowserResponse]) error {
+	return status.Error(codes.Unimplemented, "method WatchSetupBrowser not implemented")
+}
+func (UnimplementedIntegrationServiceServer) SendSetupBrowserInput(context.Context, *SendSetupBrowserInputRequest) (*SendSetupBrowserInputResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SendSetupBrowserInput not implemented")
+}
+func (UnimplementedIntegrationServiceServer) SetSetupBrowserControl(context.Context, *SetSetupBrowserControlRequest) (*SetSetupBrowserControlResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetSetupBrowserControl not implemented")
 }
 func (UnimplementedIntegrationServiceServer) mustEmbedUnimplementedIntegrationServiceServer() {}
 func (UnimplementedIntegrationServiceServer) testEmbeddedByValue()                            {}
@@ -694,6 +773,53 @@ func _IntegrationService_CompleteIntegrationSetup_Handler(srv interface{}, ctx c
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IntegrationService_WatchSetupBrowser_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(WatchSetupBrowserRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(IntegrationServiceServer).WatchSetupBrowser(m, &grpc.GenericServerStream[WatchSetupBrowserRequest, WatchSetupBrowserResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type IntegrationService_WatchSetupBrowserServer = grpc.ServerStreamingServer[WatchSetupBrowserResponse]
+
+func _IntegrationService_SendSetupBrowserInput_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SendSetupBrowserInputRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).SendSetupBrowserInput(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_SendSetupBrowserInput_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).SendSetupBrowserInput(ctx, req.(*SendSetupBrowserInputRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_SetSetupBrowserControl_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetSetupBrowserControlRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).SetSetupBrowserControl(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_SetSetupBrowserControl_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).SetSetupBrowserControl(ctx, req.(*SetSetupBrowserControlRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IntegrationService_ServiceDesc is the grpc.ServiceDesc for IntegrationService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -761,7 +887,21 @@ var IntegrationService_ServiceDesc = grpc.ServiceDesc{
 			MethodName: "CompleteIntegrationSetup",
 			Handler:    _IntegrationService_CompleteIntegrationSetup_Handler,
 		},
+		{
+			MethodName: "SendSetupBrowserInput",
+			Handler:    _IntegrationService_SendSetupBrowserInput_Handler,
+		},
+		{
+			MethodName: "SetSetupBrowserControl",
+			Handler:    _IntegrationService_SetSetupBrowserControl_Handler,
+		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "WatchSetupBrowser",
+			Handler:       _IntegrationService_WatchSetupBrowser_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "workbench/v1/integrations.proto",
 }

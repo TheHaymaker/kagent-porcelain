@@ -89,6 +89,9 @@ type Service struct {
 	GitLabConnect *GitLabConnect
 	// CrewSecrets stores the token a Connect run makes as a crew secret.
 	CrewSecrets CrewSecretWriter
+	// SetupBrowser turns on the setup browser way in (browserrun.go). Nil:
+	// a host without Connect is set up by hand.
+	SetupBrowser *SetupBrowser
 
 	once   sync.Once
 	client *http.Client

@@ -5,6 +5,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"path"
@@ -14,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/yaml"
 
 	"github.com/thehaymaker/kagent-porcelain/server/internal/audit"
@@ -148,6 +150,34 @@ type IntegrationsConfig struct {
 	// GitLabConnect turns on the Setup card's Connect button for GitLab
 	// projects (ADR 0022). Omitted, setup runs are done by hand.
 	GitLabConnect *GitLabConnectConfig `json:"gitlabConnect,omitempty"`
+	// SetupBrowser turns on the Setup card's guided browser for GitLab
+	// hosts without Connect (ADR 0022, phase 2): one browser pod per run,
+	// in its own namespace. It needs crews.kubernetes, and the namespace's
+	// NetworkPolicy (deploy/helm) in place before it is turned on.
+	SetupBrowser *SetupBrowserConfig `json:"setupBrowser,omitempty"`
+}
+
+// SetupBrowserConfig returns integrations.setupBrowser, nil when
+// integrations or the browser are off.
+func (c *IntegrationsConfig) SetupBrowserConfig() *SetupBrowserConfig {
+	if c == nil {
+		return nil
+	}
+	return c.SetupBrowser
+}
+
+// SetupBrowserConfig is where setup browser pods run.
+type SetupBrowserConfig struct {
+	// Namespace the pods run in; default workbench-setup. The server's
+	// service account needs to create, get, list and delete pods and
+	// secrets there.
+	Namespace string `json:"namespace,omitempty"`
+	// Image is the setup-browser image, pinned by digest or tag.
+	Image string `json:"image"`
+	// SignInHosts are the company's sign-in hosts (single sign-on) the
+	// browser may also reach, as host names or *.name; the GitLab host is
+	// always allowed.
+	SignInHosts []string `json:"signInHosts,omitempty"`
 }
 
 // GitLabConnectConfig is Workbench's OAuth application on a GitLab host,
@@ -601,6 +631,25 @@ func (c *Config) validateIntegrations(add func(string, ...any)) {
 			add("integrations.gitlabConnect needs publicUrl: GitLab sends people back to the web app there")
 		}
 	}
+	if sb := in.SetupBrowser; sb != nil {
+		if sb.Namespace == "" {
+			sb.Namespace = "workbench-setup"
+		}
+		if errs := validation.IsDNS1123Label(sb.Namespace); len(errs) > 0 {
+			add("integrations.setupBrowser.namespace %q is not a namespace name", sb.Namespace)
+		}
+		if sb.Image == "" || strings.ContainsAny(sb.Image, " \t") {
+			add("integrations.setupBrowser needs image: the setup-browser image")
+		}
+		if !c.Crews.Kubernetes {
+			add("integrations.setupBrowser needs crews.kubernetes: the browser runs in the cluster")
+		}
+		for _, h := range sb.SignInHosts {
+			if !validSignInHost(h) {
+				add("integrations.setupBrowser.signInHosts: %q must be a lower-case host name or *.name, e.g. sso.example.com", h)
+			}
+		}
+	}
 	for _, h := range in.AllowedHosts {
 		if _, err := path.Match(h, "x"); err != nil || h == "" || strings.ContainsAny(h, "/: ") || h != strings.ToLower(h) {
 			add("integrations.allowedHosts: %q must be a lower-case host name or glob, e.g. *.atlassian.net", h)
@@ -774,4 +823,14 @@ func (c *Config) Validate() error {
 		return fmt.Errorf("workbench config:\n  %s", strings.Join(errs, "\n  "))
 	}
 	return nil
+}
+
+// validSignInHost is a host name the setup browser accepts: name.tld or
+// *.name.tld, no IP address, port or path.
+func validSignInHost(h string) bool {
+	n := strings.TrimPrefix(h, "*.")
+	if n == "" || n != strings.ToLower(n) || !strings.Contains(n, ".") || net.ParseIP(n) != nil {
+		return false
+	}
+	return len(validation.IsDNS1123Subdomain(n)) == 0
 }
