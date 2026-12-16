@@ -18,3 +18,36 @@
 .a2-setup-icon.failed { color: var(--danger); }
 .a2-setup-step.state-skipped .a2-setup-step-label { color: var(--text-muted); }
 .a2-setup-actions { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+
+/* The setup browser (phase 2): a picture-in-picture view of the run's
+   browser. It floats at the bottom right by default, about 480 by 320;
+   it can sit in the card or grow, and fills the screen on phones. */
+.a2-browser {
+  display: grid; gap: var(--space-2); background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg); padding: var(--space-2); box-shadow: var(--shadow-lg, 0 12px 32px rgb(0 0 0 / 0.25));
+}
+.a2-browser.layout-float { position: fixed; right: var(--space-4); bottom: var(--space-4); width: 480px; z-index: 60; }
+.a2-browser.layout-expanded { position: fixed; inset: var(--space-5); z-index: 60; grid-template-rows: auto auto 1fr auto; }
+.a2-browser.layout-docked { position: relative; width: 100%; box-shadow: none; }
+.a2-browser-head { display: flex; align-items: center; gap: var(--space-2); min-width: 0; touch-action: none; }
+.a2-browser.layout-float .a2-browser-head { cursor: grab; }
+.a2-browser-host { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; font-family: var(--font-mono); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a2-browser-host.secure { color: var(--success); }
+.a2-browser-host.insecure { color: var(--warning); }
+.a2-browser-host span { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.a2-browser-tools { margin-left: auto; display: inline-flex; gap: var(--space-1); }
+.a2-browser-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-sm); color: var(--text-muted); background: transparent; border: 0; cursor: pointer; }
+.a2-browser-icon:hover { background: var(--surface-2); color: var(--text); }
+.a2-browser-prompt { font-size: var(--text-sm); font-weight: 600; background: var(--accent-soft); color: var(--accent-text); border-radius: var(--radius); padding: var(--space-1) var(--space-2); }
+.a2-browser-screen { position: relative; display: grid; place-items: center; background: var(--surface-3); border-radius: var(--radius); overflow: hidden; aspect-ratio: 3 / 2; outline: none; user-select: none; }
+.a2-browser.layout-expanded .a2-browser-screen { aspect-ratio: auto; min-height: 0; }
+.a2-browser-screen img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.a2-browser-screen.live { cursor: default; box-shadow: inset 0 0 0 2px var(--accent); touch-action: none; }
+.a2-browser-screen.live:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
+.a2-browser-screen.watching { cursor: not-allowed; }
+.a2-browser-wait { padding: var(--space-4); }
+.a2-browser-actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
+@media (max-width: 760px) {
+  .a2-browser.layout-float, .a2-browser.layout-expanded { inset: 0; width: auto; border-radius: 0; transform: none !important; grid-template-rows: auto auto 1fr auto; }
+  .a2-browser.layout-float .a2-browser-screen, .a2-browser.layout-expanded .a2-browser-screen { aspect-ratio: auto; min-height: 0; }
+}

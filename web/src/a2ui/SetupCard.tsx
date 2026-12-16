@@ -4,7 +4,8 @@
  * and whether this person may start or cancel it come from
  * IntegrationService.GetIntegrationSetup, never from the agent. It shows
  * exactly what token Workbench would make before anyone presses Start, and
- * never shows a token.
+ * never shows a token. On the browser way in, a live run shows the setup
+ * browser (SetupBrowserPanel) on the page.
  */
 import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router";
@@ -22,6 +23,7 @@ import {
 import type { Tone } from "@/lib/format";
 import { Badge } from "@/ui/Badge";
 import { Button, ButtonLink } from "@/ui/Button";
+import { SetupBrowserPanel } from "./SetupBrowserPanel";
 import "./setup.css";
 
 export const SETUP_STATUS_LABEL: Record<IntegrationSetupStatus, string> = {
@@ -110,6 +112,7 @@ export function SetupCardView({ setupId, title }: { setupId: string; title: stri
   const target = setup?.target || title || "this project";
   const open = setup?.status === IntegrationSetupStatus.OFFERED;
   const byHand = setup?.wayIn === IntegrationSetupWayIn.MANUAL;
+  const inBrowser = setup?.wayIn === IntegrationSetupWayIn.BROWSER;
 
   /**
    * Start opens GitLab's sign-in in a window of its own. The window is
@@ -117,6 +120,7 @@ export function SetupCardView({ setupId, title }: { setupId: string; title: stri
    * GitLab once Workbench answers; without one, this tab goes there.
    */
   async function start() {
+    if (inBrowser) return startBrowser();
     setBusy(true);
     setError(undefined);
     const w = window.open("", "workbench-gitlab-sign-in", "popup,width=640,height=760");
@@ -133,6 +137,21 @@ export function SetupCardView({ setupId, title }: { setupId: string; title: stri
       }
     } catch (err) {
       w?.close();
+      setError(friendlyError(err));
+      rpc.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Start on the browser way in opens the setup browser on this page: no window. */
+  async function startBrowser() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const res = await api.integrations.startIntegrationSetup({ id: setupId });
+      if (res.setup) rpc.setData(res.setup);
+    } catch (err) {
       setError(friendlyError(err));
       rpc.reload();
     } finally {
@@ -187,6 +206,12 @@ export function SetupCardView({ setupId, title }: { setupId: string; title: stri
               </li>
             ))}
           </ol>
+          {open && inBrowser && setup.canStart && (
+            <p className="muted small">
+              Start opens GitLab in a setup browser on this page. You sign in yourself, check what Workbench filled in, and press Create and Add webhook yourself.
+            </p>
+          )}
+          {setup.browserLive && <SetupBrowserPanel setupId={setupId} onStop={() => void cancel()} onEnded={() => rpc.reload()} />}
           {setup.detail && (
             <p className="a2-error" role="alert">
               {setup.detail}
@@ -211,11 +236,14 @@ export function SetupCardView({ setupId, title }: { setupId: string; title: stri
             </p>
           )}
           {open && !byHand && !setup.canStart && <p className="muted small">A maintainer of the crew presses Start and signs in to GitLab.</p>}
+          {setup.status === IntegrationSetupStatus.STARTED && inBrowser && !setup.browserLive && (
+            <p className="muted small">The setup browser is open for the person who started this run.</p>
+          )}
           {(open || setup.canCancel || setup.canStart) && (
             <div className="a2-setup-actions">
               {setup.canStart && (
                 <Button variant="primary" onClick={() => void start()} disabled={busy}>
-                  {open ? "Start" : "Sign in again"}
+                  {open || inBrowser ? "Start" : "Sign in again"}
                 </Button>
               )}
               {open && byHand && (
