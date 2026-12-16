@@ -99,17 +99,48 @@ connectors:
 setupBrowser:
   # Browsers running at once.
   maxBrowsers: 5
-  # Addresses a browser may never open, on top of default-deny: private
-  # ranges (the cluster, the VPC, peered networks), carrier NAT, loopback
-  # and link-local, which holds the metadata server (169.254.169.254).
+  # The setup egress proxy, the browsers' only way out: its image (pinned by
+  # digest; required) and how many run.
+  egress:
+    image: ""
+    replicas: 2
+  # The hosts a browser may open besides the company's sign-in hosts
+  # (config.integrations.setupBrowser.signInHosts) and
+  # config.integrations.gitlabConnect's host: GitLab.com and its assets.
+  gitlabHosts:
+    - gitlab.com
+    - "*.gitlab-static.net"
+  # Where the egress proxy may look names up besides kube-dns, on port 53
+  # only: NodeLocal DNSCache and Cloud DNS (the metadata server's resolver).
+  dnsAddresses:
+    - 169.254.20.10/32
+    - 169.254.169.254/32
+  # Addresses the egress proxy may never open (it also refuses them
+  # itself): private ranges (the cluster, the VPC, peered networks),
+  # carrier NAT, loopback, link-local (the metadata server,
+  # 169.254.169.254), and the reserved, benchmarking, multicast and
+  # documentation ranges.
   blockedRanges:
+    - 0.0.0.0/8
     - 10.0.0.0/8
-    - 172.16.0.0/12
-    - 192.168.0.0/16
     - 100.64.0.0/10
     - 127.0.0.0/8
     - 169.254.0.0/16
-    - 0.0.0.0/8
+    - 172.16.0.0/12
+    - 192.0.0.0/24
+    - 192.0.2.0/24
+    - 192.88.99.0/24
+    - 192.168.0.0/16
+    - 198.18.0.0/15
+    - 198.51.100.0/24
+    - 203.0.113.0/24
+    - 224.0.0.0/4
+    - 240.0.0.0/4
+  # The cluster's own ranges when they are public: its API server's
+  # address, and pod or service ranges outside the private ones. up.sh
+  # fills these in from the cluster. The egress proxy will not start while
+  # it can reach the API server.
+  extraBlockedRanges: []
 
 web:
   enabled: true

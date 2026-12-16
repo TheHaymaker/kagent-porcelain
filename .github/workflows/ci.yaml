@@ -130,7 +130,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        server: [gitlab-mcp, cloudrun-mcp, artifactregistry-mcp, build-mcp, bigquery-mcp, jira-mcp, browser-mcp, setup-browser, waker]
+        server: [gitlab-mcp, cloudrun-mcp, artifactregistry-mcp, build-mcp, bigquery-mcp, jira-mcp, browser-mcp, setup-browser, setup-egress, waker]
     steps:
       - uses: actions/checkout@v4
       - name: docker build
@@ -245,7 +245,8 @@ jobs:
                "ingest": {"enabled": True, "image": "workbench-ingest:ci", "gke": {"securityPolicy": "workbench-ingest"}},
                "crews": {"rbac": True}, "messaging": {"enabled": True},
                "connectors": {"drafts": {"enabled": True}},
-               "preview": {"enabled": True, "host": "preview.workbench.example.com"}}
+               "preview": {"enabled": True, "host": "preview.workbench.example.com"},
+               "setupBrowser": {"egress": {"image": "setup-egress:ci"}, "extraBlockedRanges": ["34.1.2.3/32"]}}
           v["web"]["host"] = "workbench.example.com"
           v["config"]["preview"] = {"origin": "https://preview.workbench.example.com"}
           v["config"]["integrations"]["setupBrowser"] = {"image": "setup-browser:ci", "signInHosts": ["sso.acme.example"]}
@@ -272,20 +273,59 @@ jobs:
           cfg = [d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "workbench-web-config"][0]
           assert json.loads(cfg["data"]["config.json"])["previewOrigin"] == "https://preview.workbench.example.com"
           # The setup browser (ADR 0022): its namespace is restricted and
-          # denies everything but DNS, public HTTPS and the server.
+          # denies everything; browsers reach only the egress proxy, the
+          # proxy only DNS and public HTTPS, and only the server reaches a
+          # browser.
           sb = [d for d in docs if d["metadata"].get("namespace") == "workbench-setup"]
           ns = [d for d in docs if d["kind"] == "Namespace" and d["metadata"]["name"] == "workbench-setup"][0]
           assert ns["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
           pols = {d["metadata"]["name"]: d["spec"] for d in sb if d["kind"] == "NetworkPolicy"}
+          assert set(pols) == {"default-deny", "setup-browser-from-server", "setup-browser-egress",
+                               "setup-egress-from-browsers", "setup-egress-out"}, sorted(pols)
           assert pols["default-deny"] == {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]}, pols
-          https = [r for r in pols["setup-browser-egress"]["egress"] if r["ports"] == [{"protocol": "TCP", "port": 443}]][0]
+          assert pols["setup-browser-egress"]["egress"] == [{"to": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "setup-egress"}}}],
+                                                             "ports": [{"protocol": "TCP", "port": 3128}]}], pols["setup-browser-egress"]
+          assert pols["setup-egress-from-browsers"]["ingress"] == [{"from": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "setup-browser"}}}],
+                                                                    "ports": [{"protocol": "TCP", "port": 3128}]}]
+          out = pols["setup-egress-out"]["egress"]
+          dns = [r for r in out if {"protocol": "UDP", "port": 53} in r["ports"]][0]
+          assert [t["ipBlock"]["cidr"] for t in dns["to"] if "ipBlock" in t] == ["169.254.20.10/32", "169.254.169.254/32"], dns
+          assert all(p["port"] == 53 for p in dns["ports"]), dns
+          https = [r for r in out if r["ports"] == [{"protocol": "TCP", "port": 443}]][0]
           block = https["to"][0]["ipBlock"]
-          assert block["cidr"] == "0.0.0.0/0" and {"10.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16"} <= set(block["except"]), block
-          assert pols["setup-browser-from-server"]["ingress"][0]["ports"] == [{"protocol": "TCP", "port": 8080}]
+          assert block["cidr"] == "0.0.0.0/0" and {"10.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+                  "100.64.0.0/10", "198.18.0.0/15", "224.0.0.0/4", "240.0.0.0/4", "34.1.2.3/32"} <= set(block["except"]), block
+          assert len(out) == 2, out
+          frm = pols["setup-browser-from-server"]["ingress"][0]
+          assert frm["ports"] == [{"protocol": "TCP", "port": 8080}]
+          assert frm["from"] == [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "default"}},
+                                  "podSelector": {"matchLabels": {"app.kubernetes.io/name": "kagent", "app.kubernetes.io/component": "controller"}}}], frm
           role = [d for d in sb if d["kind"] == "Role"][0]
           assert role["rules"] == [{"apiGroups": [""], "resources": ["pods"], "verbs": ["create", "get", "list", "delete"]},
                                    {"apiGroups": [""], "resources": ["secrets"], "verbs": ["create", "delete"]}], role
+          dep = [d for d in sb if d["kind"] == "Deployment"][0]["spec"]["template"]["spec"]
+          env = {e["name"]: e["value"] for e in dep["containers"][0]["env"]}
+          assert env["SETUP_EGRESS_HOSTS"].split(",") == ["gitlab.com", "*.gitlab-static.net", "sso.acme.example"], env
+          assert "34.1.2.3/32" in env["SETUP_EGRESS_BLOCKED"].split(","), env
+          assert dep["automountServiceAccountToken"] is False and dep["containers"][0]["image"] == "setup-egress:ci"
+          svc = [d for d in sb if d["kind"] == "Service"][0]
+          assert svc["metadata"]["name"] == "setup-egress" and svc["spec"]["ports"][0]["port"] == 3128
+          quota = [d for d in sb if d["kind"] == "ResourceQuota"][0]["spec"]["hard"]
+          assert quota == {"pods": "7", "limits.cpu": "6000m", "limits.memory": "10752Mi", "limits.ephemeral-storage": "1408Mi"}, quota
+          assert [d for d in sb if d["kind"] == "LimitRange"], "no LimitRange"
           PY
+          # Without the egress image, or in a namespace that is not its own,
+          # it does not render at all.
+          python3 -c "import yaml; v = yaml.safe_load(open('/tmp/all.yaml')); v['setupBrowser']['egress']['image'] = ''; yaml.safe_dump(v, open('/tmp/noegress.yaml', 'w'))"
+          if helm template wb deploy/helm/workbench -f /tmp/noegress.yaml --set-file routingRules=deploy/routing/rules.yaml > /dev/null 2>&1; then
+            echo "the setup browser rendered without an egress image" >&2; exit 1
+          fi
+          for bad in default kube-public workbench-connector-drafts crew-a; do
+            if helm template wb deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml \
+                 --set "config.integrations.setupBrowser.namespace=$bad" > /dev/null 2>&1; then
+              echo "the setup browser rendered in namespace $bad" >&2; exit 1
+            fi
+          done
           # Without config.integrations.setupBrowser, none of it renders.
           if helm template wb deploy/helm/workbench -f /tmp/values.yaml | grep -q 'workbench-setup'; then
             echo "the setup browser rendered without config.integrations.setupBrowser" >&2; exit 1

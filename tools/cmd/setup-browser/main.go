@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -32,6 +33,8 @@ func main() {
 	start := config.String(fs, "start-url", "SETUP_BROWSER_START_URL", "", "the first page, e.g. https://gitlab.com/users/sign_in")
 	hosts := config.String(fs, "hosts", "SETUP_BROWSER_HOSTS", "", "comma list of the only hosts the browser may load from, e.g. gitlab.com,*.gitlab-static.net,login.example.com")
 	keyFile := config.String(fs, "relay-key-file", "SETUP_BROWSER_RELAY_KEY_FILE", "/var/run/setup-browser/relay-key", "file holding the run's relay key (the server's bearer token)")
+	proxy := config.String(fs, "proxy", "SETUP_BROWSER_PROXY", "", "the setup egress proxy as address:port; every request goes through it")
+	probe := config.String(fs, "probe", "SETUP_BROWSER_PROBE", "", "comma list of host:port that must not be reachable (default: the API server and 1.1.1.1:443)")
 	chrome := config.String(fs, "chrome", "BROWSER_CHROME_PATH", "", "Chromium binary (default: look it up)")
 	noSandbox := config.Bool(fs, "no-sandbox", "BROWSER_NO_SANDBOX", false, "run Chromium without its sandbox (containers without user namespaces)")
 	width := config.Int64(fs, "width", "SETUP_BROWSER_WIDTH", 1280, "viewport width in CSS pixels")
@@ -51,6 +54,24 @@ func main() {
 	if err != nil {
 		app.Fatal(name, err)
 	}
+	// The pod's own fence is NetworkPolicy: it may reach the egress proxy
+	// and nothing else. If it can reach the API server or the internet,
+	// the cluster is not enforcing that, so the browser does not start.
+	targets := config.List(*probe)
+	if len(targets) == 0 {
+		targets = []string{"1.1.1.1:443"}
+		if h, p := os.Getenv("KUBERNETES_SERVICE_HOST"), os.Getenv("KUBERNETES_SERVICE_PORT"); h != "" && p != "" {
+			targets = append(targets, net.JoinHostPort(h, p))
+		}
+	}
+	if *proxy != "" {
+		pctx, pcancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err := setupbrowser.ProbeClosed(pctx, 3*time.Second, targets...)
+		pcancel()
+		if err != nil {
+			app.Fatal(name, err)
+		}
+	}
 	key, err := os.ReadFile(*keyFile)
 	if err != nil {
 		app.Fatal(name, err)
@@ -59,7 +80,7 @@ func main() {
 	if len(relayKey) < setupbrowser.MinRelayKey {
 		app.Fatal(name, errors.New("the relay key is too short"))
 	}
-	cfg := setupbrowser.Config{StartURL: u, Hosts: hs, ChromePath: *chrome, NoSandbox: *noSandbox,
+	cfg := setupbrowser.Config{StartURL: u, Hosts: hs, Proxy: *proxy, ChromePath: *chrome, NoSandbox: *noSandbox,
 		Width: int(*width), Height: int(*height), Quality: int(*quality), MaskSelectors: config.List(*masks)}
 	b, err := setupbrowser.Start(cfg, log)
 	if err != nil {
