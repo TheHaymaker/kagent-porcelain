@@ -141,6 +141,10 @@ func (t *Tools) workflowCrew(ctx context.Context, c identity.Caller, ref string)
 
 // crewFor is workflowCrew for anything that belongs to one crew; what
 // names it ("a workflow", "a bot") in what the model is told.
+//
+// When the crew is unclear, or the person names one they are not in, the
+// error says what to ask them, with their own crews to choose from, so the
+// agent asks rather than showing the error.
 func (t *Tools) crewFor(ctx context.Context, c identity.Caller, ref, what string) (store.Crew, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" && t.Bots != nil {
@@ -149,42 +153,76 @@ func (t *Tools) crewFor(ctx context.Context, c identity.Caller, ref, what string
 		}
 	}
 	if ref == "" {
-		p, _ := t.Store.GetPerson(ctx, c.CreatorID)
-		rows, err := t.Store.MembershipsFor(ctx, c.CreatorID, p.Groups)
+		mine, err := t.creatorCrews(ctx, c.CreatorID)
 		if err != nil {
-			return store.Crew{}, errors.New("the person's crews could not be read just now")
+			return store.Crew{}, err
 		}
-		var ids []string
-		for _, m := range rows {
-			if !slices.Contains(ids, m.CrewID) {
-				ids = append(ids, m.CrewID)
-			}
-		}
-		switch len(ids) {
+		switch len(mine) {
 		case 0:
-			return store.Crew{}, fmt.Errorf("the person is not in a crew, and %s belongs to one", what)
+			return store.Crew{}, fmt.Errorf("the person is not in a crew, and %s belongs to one. %s", what, newCrewHint)
 		case 1:
-			ref = ids[0]
+			return mine[0], nil
 		default:
-			var names []string
-			for _, id := range ids {
-				if cr, err := t.Store.GetCrew(ctx, id); err == nil && !cr.Archived {
-					names = append(names, cr.Slug)
-				}
-			}
-			slices.Sort(names)
-			return store.Crew{}, fmt.Errorf("the person is in several crews (%s): ask which one %s is for, then pass it as crew", strings.Join(names, ", "), what)
+			return store.Crew{}, fmt.Errorf("ask the person which of their crews %s is for (%s), then call again with that crew's short name as crew. "+
+				"If they name a crew that is not one of these, tell them it does not exist yet. %s", what, crewSlugs(mine), newCrewHint)
 		}
 	}
 	cr, err := t.Store.GetCrew(ctx, ref)
 	if errors.Is(err, store.ErrNotFound) {
 		cr, err = t.Store.GetCrewBySlug(ctx, ref)
 	}
-	if err != nil || cr.Archived || !t.inCrew(ctx, c.CreatorID, cr.ID) {
-		// Not saying which: a crew the person is not in is not theirs to learn of.
-		return store.Crew{}, fmt.Errorf("the person has no crew called %q", ref)
+	if err == nil && !cr.Archived && t.inCrew(ctx, c.CreatorID, cr.ID) {
+		return cr, nil
 	}
-	return cr, nil
+	// Not saying whether such a crew exists: a crew the person is not in is
+	// not theirs to learn of. Their own crews are, and a crew's display name
+	// ("My work") is accepted for its short name.
+	mine, lerr := t.creatorCrews(ctx, c.CreatorID)
+	if lerr != nil {
+		return store.Crew{}, lerr
+	}
+	for _, m := range mine {
+		if strings.EqualFold(m.Name, ref) || strings.EqualFold(m.Slug, ref) {
+			return m, nil
+		}
+	}
+	if len(mine) == 0 {
+		return store.Crew{}, fmt.Errorf("the person has no crew called %q and is not in any crew. Tell them so; %s", ref, newCrewHint)
+	}
+	return store.Crew{}, fmt.Errorf("the person has no crew called %q. Tell them so, and ask whether %s is for one of their crews (%s) instead. %s",
+		ref, what, crewSlugs(mine), newCrewHint)
+}
+
+// newCrewHint says how a crew is made: there is no tool for it.
+const newCrewHint = "A new crew is made on Workbench's Crews page with New crew, by a platform engineer; no tool here makes one, so do not try to."
+
+// creatorCrews lists the crews a person is in, directly or through a
+// directory group, by short name, leaving out archived ones.
+func (t *Tools) creatorCrews(ctx context.Context, personID string) ([]store.Crew, error) {
+	p, _ := t.Store.GetPerson(ctx, personID)
+	rows, err := t.Store.MembershipsFor(ctx, personID, p.Groups)
+	if err != nil {
+		return nil, errors.New("the person's crews could not be read just now")
+	}
+	var out []store.Crew
+	for _, m := range rows {
+		if slices.ContainsFunc(out, func(c store.Crew) bool { return c.ID == m.CrewID }) {
+			continue
+		}
+		if cr, err := t.Store.GetCrew(ctx, m.CrewID); err == nil && !cr.Archived {
+			out = append(out, cr)
+		}
+	}
+	slices.SortFunc(out, func(a, b store.Crew) int { return strings.Compare(a.Slug, b.Slug) })
+	return out, nil
+}
+
+func crewSlugs(crews []store.Crew) string {
+	names := make([]string, len(crews))
+	for i, c := range crews {
+		names[i] = c.Slug
+	}
+	return strings.Join(names, ", ")
 }
 
 func (t *Tools) workflowBlocks(ctx context.Context, _ *mcp.CallToolRequest, in WorkflowBlocksInput) (*mcp.CallToolResult, WorkflowBlocksOutput, error) {

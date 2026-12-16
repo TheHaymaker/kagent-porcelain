@@ -241,4 +241,28 @@ func TestWorkflowDraftIsForTheCrewsOwnPeople(t *testing.T) {
 	if out, isErr := call(t, cs, ToolWorkflowDraft, d); isErr {
 		t.Fatal(out)
 	}
+
+	// A crew they name that is not theirs, or does not exist yet, is
+	// answered with their own crews to pick from and how a crew is made,
+	// never with whether someone else's crew exists.
+	if _, err := s.CreateCrew(ctx, store.Crew{Slug: "secret-ops", Name: "Secret ops", Namespace: "crew-secret-ops", CreatedBy: "bob"}, []store.CrewMember{
+		{Kind: store.CrewMemberPerson, Subject: "bob", Role: store.CrewRoleMaint, AddedBy: "bob"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []string{"office-tools", "secret-ops"} {
+		d := bugDraft()
+		d["crew"] = ref
+		out, isErr := call(t, cs, ToolWorkflowDraft, d)
+		msg, _ := out["error"].(string)
+		if !isErr || !strings.Contains(msg, `no crew called "`+ref+`"`) || !strings.Contains(msg, "(payments, search)") ||
+			!strings.Contains(msg, "Crews page") || strings.Contains(msg, "Secret ops") {
+			t.Fatalf("crew %q: %v", ref, out)
+		}
+	}
+	// A crew's display name works as well as its short name.
+	d = bugDraft()
+	d["crew"] = "Payments"
+	if out, isErr := call(t, cs, ToolWorkflowDraft, d); isErr {
+		t.Fatalf("display name: %v", out)
+	}
 }
