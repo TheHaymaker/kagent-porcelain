@@ -67,7 +67,8 @@ func main() {
 	}
 	defer b.Close()
 
-	api := &setupbrowser.API{C: b, RelayKey: relayKey, Log: log}
+	runner := &setupbrowser.Runner{P: b}
+	api := &setupbrowser.API{C: b, RelayKey: relayKey, Log: log, Extra: runner.Handler()}
 	srv := &http.Server{Addr: *common.Listen, Handler: api.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
