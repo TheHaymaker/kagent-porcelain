@@ -80,9 +80,34 @@ afterEach(() => setApiTransport(undefined));
 
 describe("setup browser helpers", () => {
   it("maps a point on the drawn frame to the page", () => {
-    expect(pagePoint(150, 60, { left: 100, top: 50, width: 480, height: 320 }, { width: 1280, height: 800 })).toEqual({ x: (50 / 480) * 1280, y: 25 });
+    // A box the page's own shape: no bars, a straight scale.
+    expect(pagePoint(150, 75, { left: 100, top: 50, width: 640, height: 400 }, { width: 1280, height: 800 })).toEqual({ x: 100, y: 50 });
     // Points off the frame stay on the page.
-    expect(pagePoint(0, 900, { left: 100, top: 50, width: 480, height: 320 }, { width: 1280, height: 800 })).toEqual({ x: 0, y: 800 });
+    expect(pagePoint(0, 900, { left: 100, top: 50, width: 640, height: 400 }, { width: 1280, height: 800 })).toEqual({ x: 0, y: 800 });
+  });
+  it("maps against the letterboxed picture, not the whole box", () => {
+    // The panel's 3:2 box around a 16:10 page: the picture is 480x300,
+    // with 10px bars above and below.
+    const box = { left: 100, top: 50, width: 480, height: 320 };
+    const page = { width: 1280, height: 800 };
+    expect(pagePoint(100, 60, box, page)).toEqual({ x: 0, y: 0 });
+    expect(pagePoint(340, 210, box, page)).toEqual({ x: 640, y: 400 });
+    expect(pagePoint(580, 360, box, page)).toEqual({ x: 1280, y: 800 });
+    // A tap on a bar lands on the page's nearest edge.
+    expect(pagePoint(340, 52, box, page)).toEqual({ x: 640, y: 0 });
+  });
+  it("maps a tap on a tall phone screen to where the person sees it", () => {
+    // A 390x700 phone panel: the page draws 390x243.75, centred, so a
+    // checkbox at page (40, 290) shows about 316px down the screen.
+    const box = { left: 0, top: 0, width: 390, height: 700 };
+    const page = { width: 1280, height: 800 };
+    const scale = 390 / 1280;
+    const p = pagePoint(40 * scale, (700 - 800 * scale) / 2 + 290 * scale, box, page);
+    expect(p.x).toBeCloseTo(40);
+    expect(p.y).toBeCloseTo(290);
+  });
+  it("maps nothing on an empty frame", () => {
+    expect(pagePoint(10, 10, { left: 0, top: 0, width: 480, height: 320 }, { width: 0, height: 0 })).toEqual({ x: 0, y: 0 });
   });
   it("sends the browser's modifier bits", () => {
     expect(modifierBits({ altKey: true, ctrlKey: false, metaKey: true, shiftKey: true })).toBe(13);

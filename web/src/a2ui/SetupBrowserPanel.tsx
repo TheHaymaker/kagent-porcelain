@@ -32,13 +32,24 @@ export function modifierBits(e: { altKey: boolean; ctrlKey: boolean; metaKey: bo
   return (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
 }
 
-/** Where a point on the drawn frame falls on the page, in the page's own pixels. */
+/**
+ * Where a point on the drawn frame falls on the page, in the page's own
+ * pixels. The frame is drawn with object-fit: contain, so when the box's
+ * shape differs from the page's (a 3:2 box around a 16:10 page, or a tall
+ * phone screen) the picture is letterboxed: it fills the box one way and is
+ * centred the other. Points are mapped against the picture, not the box,
+ * so a tap lands where the person sees it; points on the bars stay on the
+ * page's nearest edge.
+ */
 export function pagePoint(clientX: number, clientY: number, rect: { left: number; top: number; width: number; height: number }, frame: { width: number; height: number }) {
-  if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 };
+  if (rect.width <= 0 || rect.height <= 0 || frame.width <= 0 || frame.height <= 0) return { x: 0, y: 0 };
+  const scale = Math.min(rect.width / frame.width, rect.height / frame.height);
+  const left = rect.left + (rect.width - frame.width * scale) / 2;
+  const top = rect.top + (rect.height - frame.height * scale) / 2;
   const clamp = (v: number, max: number) => Math.min(Math.max(v, 0), max);
   return {
-    x: clamp(((clientX - rect.left) / rect.width) * frame.width, frame.width),
-    y: clamp(((clientY - rect.top) / rect.height) * frame.height, frame.height),
+    x: clamp((clientX - left) / scale, frame.width),
+    y: clamp((clientY - top) / scale, frame.height),
   };
 }
 
