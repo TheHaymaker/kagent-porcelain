@@ -1473,6 +1473,7 @@ $( [[ -n $HAVE_JIRA_POLL ]] && printf '      pollJql: %s\n      pollInterval: 5m
 $( [[ -n $EXPOSED ]] && printf '    publicUrl: https://%s\n' "$EXPOSE_HOST" )
     credentialKeyFile: /var/run/secrets/workbench/integration-credential-key
 $( [[ -n ${SETUP_BROWSER_IMAGE:-} ]] && printf '    setupBrowser:\n      namespace: workbench-setup\n      image: %s\n      signInHosts: [%s]\n' "$SETUP_BROWSER_IMAGE" "$(setup_browser_sign_in_hosts)" )
+$( [[ -n ${SETUP_BROWSER_IMAGE:-} && ${SETUP_BROWSER_HEADLESS:-} == true ]] && printf '      headless: true\n' )
   # Every audit event, with its hash-chain link, copied to BigQuery (ADR 0013).
   audit:
     bigQuery:

@@ -183,6 +183,12 @@ type SetupBrowserConfig struct {
 	// the Service the chart makes. The server looks the name up when it
 	// starts a browser, so the browser pod needs no DNS.
 	EgressProxy string `json:"egressProxy,omitempty"`
+	// Headless runs the browser without its virtual screen, as a headless
+	// browser. It is off by default and is only for trying whether a bot
+	// check (GitLab.com's Cloudflare check) passes a headless browser;
+	// headless Chrome tells pages it is automated, and bot checks refused
+	// it before the virtual screen came in.
+	Headless bool `json:"headless,omitempty"`
 }
 
 // GitLabConnectConfig is Workbench's OAuth application on a GitLab host,

@@ -399,10 +399,10 @@ func run(ctx context.Context, kagentPath, wbPath string, check bool) error {
 		}
 		integrations.SetupBrowser = &integration.SetupBrowser{SignInHosts: sb.SignInHosts,
 			Pods: integration.KubeBrowsers{Client: kube.Client, Namespace: sb.Namespace, Image: sb.Image,
-				EgressProxy: sb.EgressProxy}}
+				EgressProxy: sb.EgressProxy, Headless: sb.Headless}}
 		// Ends runs whose server went away and removes pods no run holds.
 		ingestion.workers = append(ingestion.workers, &integration.BrowserReaper{Service: integrations})
-		log.Info("the Setup card's guided browser is on", "namespace", sb.Namespace)
+		log.Info("the Setup card's guided browser is on", "namespace", sb.Namespace, "headless", sb.Headless)
 	}
 	if cfg.Connectors != nil {
 		// Connector test copies (P4.5) run in their own namespace, apart from

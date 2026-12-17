@@ -49,6 +49,30 @@ func TestKubeBrowsersLaunch(t *testing.T) {
 	if *pod.Spec.AutomountServiceAccountToken || *pod.Spec.EnableServiceLinks {
 		t.Error("the pod has a token or service links")
 	}
+	if _, ok := env["SETUP_BROWSER_XVFB"]; ok {
+		t.Error("the browser runs headless by default; it should use the image's virtual screen")
+	}
+
+	// The headless test: the pod clears the image's Xvfb path.
+	k.Headless = true
+	name, err = k.Launch(context.Background(), BrowserLaunch{RunID: "run-headless", Key: "k", StartURL: "https://gitlab.com/", Hosts: []string{"gitlab.com"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pod = &corev1.Pod{}
+	if err := c.Get(context.Background(), client.ObjectKey{Namespace: "workbench-setup", Name: name}, pod); err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range pod.Spec.Containers[0].Env {
+		if e.Name == "SETUP_BROWSER_XVFB" {
+			found = e.Value == ""
+		}
+	}
+	if !found {
+		t.Error("a headless launch should set SETUP_BROWSER_XVFB to empty")
+	}
+	k.Headless = false
 
 	// No proxy address, no browser: it would have no way out but the one
 	// the policy is meant to close.
