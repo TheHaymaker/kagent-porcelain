@@ -4627,8 +4627,20 @@ phase_backup() {
   say "Dumping ${pg#pod/} (pg_dumpall)"
   local tmp; tmp=$(mktemp -d); chmod 700 "$tmp"
   trap 'rm -rf "$tmp"' RETURN
-  kubectl -n "$NAMESPACE" exec "$pg" -c postgresql -- sh -c 'pg_dumpall -U "$POSTGRES_USER"' \
-    | gzip -9 > "$tmp/dump.sql.gz" || die "pg_dumpall failed"
+  # The dump streams through kubectl exec, whose connection to the API
+  # server is sometimes reset mid-dump; try again rather than fail the run.
+  # Only a dump that ends with pg_dumpall's closing line counts.
+  local try
+  for try in 1 2 3; do
+    if kubectl -n "$NAMESPACE" exec "$pg" -c postgresql -- sh -c 'pg_dumpall -U "$POSTGRES_USER"' \
+        | gzip -9 > "$tmp/dump.sql.gz" &&
+      [[ $(gzip -dc "$tmp/dump.sql.gz" | tail -5) == *"PostgreSQL database cluster dump complete"* ]]; then
+      break
+    fi
+    (( try < 3 )) || die "pg_dumpall failed (3 tries)"
+    echo "  the dump was cut off (try $try of 3); trying again in 10s" >&2
+    sleep 10
+  done
   gcloud storage cp --quiet "$tmp/dump.sql.gz" "$obj"
 
   say "Reading the backup back"
