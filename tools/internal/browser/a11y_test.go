@@ -67,6 +67,7 @@ func TestScreenSizeAndAccessibility(t *testing.T) {
 	if v.Width != 390 || !v.Mobile || v.LayoutWidth <= 390 || len(v.Notes) == 0 || !strings.Contains(v.Notes[0], "viewport meta tag") {
 		t.Fatalf("phone = %+v", v)
 	}
+	v = ViewportResult{} // a fresh value: absent notes would not clear the old ones
 	mcpxtest.MustOK(t, cs, "browser_set_screen_size", map[string]any{"session": sess, "preset": "desktop"}, &v)
 	if v.LayoutWidth != 1280 || v.Mobile || len(v.Notes) != 0 {
 		t.Fatalf("desktop = %+v", v)
@@ -102,6 +103,7 @@ func TestScreenSizeAndAccessibility(t *testing.T) {
 	}
 
 	// One part of the page: the heading breaks no rule.
+	a = A11yResult{}
 	mcpxtest.MustOK(t, cs, "browser_check_accessibility", map[string]any{"session": sess, "selector": "h1"}, &a)
 	if len(a.Violations) != 0 {
 		t.Errorf("h1 violations = %+v", a.Violations)
