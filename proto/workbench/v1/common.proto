@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// Person is a Workbench user as other people see them.
+message Person {
+  // Principal ID, as kagent's authenticator issues it.
+  string id = 1;
+  string email = 2;
+  string display_name = 3;
+}
+
+message PageRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message PageResponse {
+  string next_page_token = 1;
+}
+
+// CreateOffer is a crew or bot that a routing rule, a handoff or an
+// integration names but Workbench does not have, which pressing Create
+// (CrewService.CreateMissing) makes from the standard templates (P1.24).
+// Nothing is created until someone presses it.
+message CreateOffer {
+  // The crew: its slug when it is missing (new_crew), else its ID.
+  string crew = 1;
+  // The bot the rule names.
+  string bot = 2;
+  // What names them, such as "rule failed-pipelines".
+  string rule = 3;
+  // True when Create makes the crew too.
+  bool new_crew = 4;
+  // The bots Create would make, in order.
+  repeated string bots = 5;
+  // Whether the caller may press Create; why_not says why not.
+  bool can_create = 6;
+  string why_not = 7;
+}

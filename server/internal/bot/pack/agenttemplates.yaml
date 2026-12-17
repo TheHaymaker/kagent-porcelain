@@ -1,0 +1,429 @@
+# AgentTemplates for the crew bots: the first bots (ADR 0010) and the
+# software factory's Triage, Implementer and Docs writer (ADR 0021). Fields
+# from go/api/v1alpha3/agenttemplate_types.go at kagent v1.0.1.
+#
+# Every binding lists its tools one by one, and every bot runs on kagent's
+# default (ADK) harness, which enforces that selection. The Claude harness
+# does not (agents/README.md, "What kagent cannot express today"), so bots
+# do not use it: a bot must never be able to reach a tool its Workbench
+# record does not grant. The tool lists here are exactly the toolGrants in
+# seeds/*.bot.yaml; server/internal/bot's tests check that they match and
+# that none merges, approves, deploys, changes access or deletes, and that
+# each bot's tools fit its autonomy (suggest, draft or ready).
+#
+# Every template uses the ModelConfig workbench-gemini. Phase 0 of the
+# two-users plan (P0.4) moves them all, in one change, to the crew's gateway
+# ModelConfig.
+#
+# Tools marked "assumed" are added by other workstreams (GitLab write-back,
+# jira-mcp, lessons); rename them here and in the seeds if they land under
+# other names.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: ci-watcher
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: ci-watcher}
+spec:
+  description: >-
+    Watches CI. On a failed pipeline it reads the log, classifies the failure
+    (flaky, dependency, real), comments on the merge request, and proposes a
+    fix branch for real failures. Never merges or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: ci-watcher.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item] # memory_recall, lesson_propose assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_get_status, build_run_checks]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_get_pipeline_status
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_create_branch
+          - gitlab_commit_files
+          - gitlab_create_draft_merge_request
+          - gitlab_comment_merge_request
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: mr-reviewer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: mr-reviewer}
+spec:
+  description: >-
+    Reviews merge requests against the crew's lessons and decisions. Comments
+    and requests changes, and hands a bot's own merge request back to that
+    bot to fix; never approves or merges.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: mr-reviewer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff, workbench_reply_to_work_item] # memory_recall, lesson_propose assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_get_pipeline_status
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: dependency-maintainer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: dependency-maintainer}
+spec:
+  description: >-
+    The Maintainer from ADR 0006. Weekly, it reports the outdated and
+    vulnerable dependencies of live apps and templates and the upgrades it
+    suggests. On makers' apps it is report-only (P1.22); a factory crew's own
+    maintainer drafts merge requests on the crew's linked repositories. It
+    never merges or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: dependency-maintainer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show, workbench_reply_to_work_item] # lesson tools assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_list_merge_requests
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_run_checks, build_get_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: oncall-investigator
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: oncall-investigator}
+spec:
+  description: >-
+    Starts from an alert, investigates read-only, records what it ruled out,
+    and hands the next shift its notes. Never changes or deploys anything.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: oncall-investigator.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, workbench_get_app, memory_recall, lesson_propose, workbench_show] # lesson tools assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: cloudrun-mcp}
+        tools: [cloudrun_get_service, cloudrun_list_revisions, cloudrun_read_logs]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_pipeline_status]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_get_status]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: jira-mcp}
+        tools: [jira_search, jira_get_issue, jira_add_comment] # assumed (jira-mcp)
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: triage
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: triage}
+spec:
+  description: >-
+    The integration's default bot. Reads each new item, decides which of the
+    crew's bots should take it, and hands it over once with a one-line
+    reason, or leaves it for a person. Changes no code; never closes issues.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: triage.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - work_item_handoff
+          - work_item_ignore
+          - workbench_reply_to_work_item
+          - memory_recall
+          - bot_request_change
+          - bot_milestone
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: implementer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: implementer}
+spec:
+  description: >-
+    ADR 0020's "fix" template. Takes an issue handed to it and works on its
+    own branch: small work as a draft merge request linked to the issue,
+    with the checks run; big work as a goal on the board. Never merges,
+    approves or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: implementer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - bot_request_change
+          - bot_milestone
+          - memory_recall
+          - lesson_propose # assumed (lessons)
+          - workbench_reply_to_work_item
+          - work_plan
+          - work_board
+          - work_report
+          - workbench_show
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_create_branch
+          - gitlab_commit_files
+          - gitlab_create_draft_merge_request
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request
+          - gitlab_get_pipeline_status
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_run_checks, build_get_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: docs-writer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: docs-writer}
+spec:
+  description: >-
+    ADR 0020's "docs" template. Keeps documentation true to the code. On
+    suggest (the default) it comments with exactly what to change; it never
+    merges, approves or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: docs-writer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item] # lesson_propose assumed (lessons)
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: approval-reviewer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: approval-reviewer}
+spec:
+  description: >-
+    P3.10's approval reviewer. Reviews the crew's data sharing, connector
+    deploy and workflow publish requests first: approves the routine ones
+    and sends risky ones to a crew maintainer. It holds no tool that
+    changes code, access or data, and never decides production deploys,
+    IAM, deletions, merges or bot changes.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: approval-reviewer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [approval_review_get, approval_review_decide, memory_recall, bot_milestone]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: concierge
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: concierge}
+spec:
+  description: >-
+    The Concierge of a maker's "My work" crew (P1.25): turns what a person
+    wants into a goal they can start, and says how it is going. Starts
+    nothing and builds nothing itself; never merges, approves or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: concierge.md}
+  tools:
+    # work_plan creates a goal for the bot's owner, the maker, and never
+    # starts it without autoStart, which the prompt forbids.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [workbench_get_requester, workbench_get_app, workbench_show, work_plan, work_board, library_offers, workflow_blocks, workflow_draft, memory_recall, lesson_propose, bot_request_change, bot_milestone]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: analyst
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: analyst}
+spec:
+  description: >-
+    The Analyst of a maker's "My work" crew (P1.25): answers questions from
+    company data in BigQuery with read-only queries, shown as table and
+    chart cards. Changes no data.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: analyst.md}
+  tools:
+    # Read-only: the create and delete tools are left out, and bigquery-mcp's
+    # own identity can only read.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: bigquery-mcp}
+        tools: [bigquery_list_datasets, bigquery_list_tables, bigquery_get_schema, bigquery_dry_run_query, bigquery_run_query]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [workbench_get_requester, workbench_show, work_report, memory_recall, lesson_propose, bot_request_change, bot_milestone]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: review-panel
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: review-panel}
+spec:
+  description: >-
+    One reviewer of the Review panel (P1.19), on Gemini 4 Neon (the record's spec.model). Reviews a merge
+    request when a crew member asks, independently of the other panel
+    reviewer, and reports its findings to Workbench. Reads only; never
+    comments, approves or merges.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: review-panel.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [work_report, memory_recall, bot_request_change]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_merge_request, gitlab_get_pipeline_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: review-panel-oss
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: review-panel-oss}
+spec:
+  description: >-
+    One reviewer of the Review panel (P1.19), on gpt-oss-120b (the record's spec.model). Reviews a merge
+    request when a crew member asks, independently of the other panel
+    reviewer, and reports its findings to Workbench. Reads only; never
+    comments, approves or merges.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: review-panel.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [work_report, memory_recall, bot_request_change]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file, gitlab_get_merge_request, gitlab_get_pipeline_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: designer
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: designer}
+spec:
+  description: >-
+    The Designer on a crew (P2.17). Answers design items with two or three
+    layout options and reviews a draft merge request's screens against the
+    design brief using the Verifier's verdict. Comments only; never
+    commits.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: designer.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item, workbench_get_app, work_board]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_merge_requests
+          - gitlab_get_merge_request
+          - gitlab_comment_merge_request
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: connector-builder
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: connector-builder}
+spec:
+  description: >-
+    Builds connectors for the crew: a new GitLab project from the
+    python-mcp-server template with one tool per agreed action, read-only
+    unless a write was asked for, on its own branch as a draft merge request
+    with its checks run and its tools tried on a test copy. Never merges,
+    approves, deploys or registers one, and never sees its credential.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: connector-builder.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item, connector_test_copy, connector_try_tool, connector_status]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools:
+          - gitlab_list_templates
+          - gitlab_create_project
+          - gitlab_get_project
+          - gitlab_list_files
+          - gitlab_get_file
+          - gitlab_list_branches
+          - gitlab_create_branch
+          - gitlab_commit_files
+          - gitlab_restore_from_template
+          - gitlab_create_draft_merge_request
+          - gitlab_get_merge_request
+          - gitlab_get_pipeline_status
+    - mcp:
+        server: {kind: RemoteMCPServer, name: build-mcp}
+        tools: [build_run_checks, build_get_status]
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: agent-builder
+  namespace: crew-pilot
+  labels: {app.kubernetes.io/part-of: workbench, workbench.dev/bot: agent-builder}
+spec:
+  description: >-
+    Helps people in the crew make a bot of their own: answers new-bot items
+    with one proposed bot checked against the crew's tools, models and
+    autonomy ceiling, for the person who asked to import as a draft. Saves,
+    activates and grants nothing, and never merges, approves or deploys.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom: {name: workbench-bot-prompts, key: agent-builder.md}
+  tools:
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, workbench_reply_to_work_item, bot_options, bot_draft]

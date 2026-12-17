@@ -1,0 +1,47 @@
+# The model gateway (agents/model-gateway) for the GKE test cluster, with a
+# small PostgreSQL for LiteLLM's virtual keys and spend. deploy/gcp/up.sh
+# renders this with `kubectl kustomize` and fills the ${...} placeholders
+# (Python string.Template) before applying it.
+#
+# The gateway's Google identity is its Kubernetes service account's own
+# Workload Identity principal, granted Vertex AI User by up.sh, so the base's
+# GSA annotation is removed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../agents/model-gateway
+  - postgres.yaml
+patches:
+  - target: {kind: ServiceAccount, name: model-gateway}
+    patch: |-
+      - op: remove
+        path: /metadata/annotations
+  - target: {kind: Deployment, name: model-gateway}
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: model-gateway
+        namespace: workbench-system
+      spec:
+        replicas: 1
+        template:
+          spec:
+            containers:
+              - name: litellm
+                image: ${LITELLM_IMAGE}
+                # One worker on the small test cluster: it fits the workload
+                # pool and starts faster.
+                args: ["--config", "/etc/litellm/config.yaml", "--port", "4000", "--num_workers", "1"]
+                resources:
+                  requests: {cpu: 250m, memory: 768Mi}
+                  limits: {memory: 1536Mi}
+                env:
+                  - {name: VERTEX_PROJECT, value: "${PROJECT_ID}"}
+                  - {name: VERTEX_REGION, value: "${REGION}"}
+                  - {name: WORKBENCH_USAGE_URL, value: "http://workbench-hooks.${NAMESPACE}.svc.cluster.local:8090/hooks/usage"}
+  - target: {kind: NetworkPolicy, name: model-gateway}
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/2/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: ${NAMESPACE}

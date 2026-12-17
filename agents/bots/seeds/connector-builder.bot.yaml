@@ -1,0 +1,61 @@
+# Workbench bot record for the Connector builder on a crew (P4.9): the
+# platform connector builder (P4.3, deploy/agents/connector-builder-gemini)
+# as a template a crew can add. It takes work items labelled `connector`
+# (route them to it with a routing rule) or handed off by Triage, and builds
+# a connector, an MCP server with one tool per described action, as a new
+# GitLab project from the python-mcp-server template, read-only unless a
+# write was asked for by name. Draft only: the code lands on its own branch
+# as a draft merge request with its checks run, and its tools tried on a
+# test copy that runs apart from the crew's real tools, with writes off
+# (P4.5). It never deploys, registers or grants a connector, and never sees
+# its credential: deploying one into the crew needs a crew maintainer's
+# approval (P4.6). Import with
+# BotService.ImportBot; it arrives as a draft owned by whoever imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: connector-builder
+  displayName: Connector builder
+spec:
+  goal: >-
+    Turn each connector item handed to you into a tested, read-only
+    connector (an MCP server with one tool per agreed action) on your own
+    branch as a draft merge request, with its checks run. A person reviews
+    and merges, and a crew maintainer approves any deploy. Never merge,
+    approve, deploy, register a connector or handle its credential.
+  agent: crew-pilot/connector-builder
+  # Its own project, its own branch and draft merge requests (decision 5).
+  autonomy: draft
+  milestones:
+    - {id: questions-asked, title: Missing details asked for within a day of the handoff}
+    - {id: first-draft, title: A draft merge request with passing checks within two days}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools:
+        - bot_request_change
+        - bot_milestone
+        - memory_recall
+        - lesson_propose
+        - workbench_reply_to_work_item
+        # The test copy (P4.5): run the connector apart from the crew's
+        # real tools and try each read-only tool before anyone deploys it.
+        - connector_test_copy
+        - connector_try_tool
+        - connector_status
+    - server: gitlab-mcp
+      tools:
+        - gitlab_list_templates
+        - gitlab_create_project
+        - gitlab_get_project
+        - gitlab_list_files
+        - gitlab_get_file
+        - gitlab_list_branches
+        - gitlab_create_branch
+        - gitlab_commit_files
+        - gitlab_restore_from_template
+        - gitlab_create_draft_merge_request
+        - gitlab_get_merge_request
+        - gitlab_get_pipeline_status
+    - server: build-mcp
+      tools: [build_run_checks, build_get_status]

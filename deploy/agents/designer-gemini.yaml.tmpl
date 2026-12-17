@@ -1,0 +1,82 @@
+# The Workbench Designer (P2.16, ADR 0021) on Gemini, for the GKE test
+# cluster. Rendered by deploy/gcp/up.sh (apply_designer): ${NAMESPACE}.
+#
+# Reviews an app's screens and comments on them: it walks the test version
+# in browser-mcp and reads the app's styles and templates in GitLab. It
+# makes no Figma files and changes nothing (Brett, 13 Dec 2026). It makes
+# an image when the person asks for one (plan P0.14, Brett 15 Dec 2026),
+# through workbench-api's design_make_image, paid from the gateway's
+# image-spend team with its 20-dollar monthly budget. The Concierge hands "how does my app look?" to it as a Shared
+# subagent, so its review appears in the person's chat; it is also its own
+# Agent, for a goal's review task. Default harness, workbench-gemini
+# through the gateway. Its skills (designing-screens and
+# explaining-in-plain-words) load from the skills image, rendered by
+# up.sh (render_agent, skills_image; P2.26).
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-designer
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Reviews an app's screens (words, forms, flow, and its styles in the
+    code) and says what would make them clearer, and designs how a report
+    is laid out and worded before the Analyst builds it. Changes nothing.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-designer-prompt
+    key: designer.md
+  # Skills from agents/skills, in the skills image pinned by digest (up.sh
+  # skills_image) and read only when the agent asks (load_skill).
+  skills:
+    - name: designing-screens
+      source:
+        oci: "${SKILLS_IMAGE}"
+        path: skills/designing-screens
+    - name: explaining-in-plain-words
+      source:
+        oci: "${SKILLS_IMAGE}"
+        path: skills/explaining-in-plain-words
+  tools:
+    # The browser, without browser_take_screenshot: the default harness
+    # passes a tool's images to the model as a placeholder line, so a
+    # screenshot would only cost tokens. Test versions only, as wb-verifier.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: browser-mcp}
+        tools:
+          - browser_open_page
+          - browser_read_text
+          - browser_click_element
+          - browser_fill_field
+          - browser_wait_for
+          - browser_set_screen_size
+          - browser_check_accessibility
+          - browser_close_session
+    # Read only: PLAN.md, the stylesheet and templates. The default harness
+    # enforces this list, so the Designer cannot commit.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: gitlab-mcp}
+        tools: [gitlab_get_project, gitlab_list_files, gitlab_get_file]
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - workbench_get_app
+          - work_report
+          - memory_recall
+          - lesson_propose
+          # The only agent tool that makes images; refused for bots and
+          # for any session not under the Designer or the Concierge.
+          - design_make_image
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-designer
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-designer}
+  harnessRef: {name: kagent-default}

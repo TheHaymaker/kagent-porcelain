@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  {# The CSP allows no inline styles, so HTMX must not inject its own; the
+     busy indicator is the .busy class in workbench-app.css. #}
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
+  <title>{% block title %}workbench-app{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='workbench-app.css').path }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='app.css').path }}">
+  <script src="{{ url_for('static', path='htmx.min.js').path }}" defer></script>
+  <script src="{{ url_for('static', path='app.js').path }}" defer></script>
+</head>
+<body>
+  {# One screen needs no navigation. With more than one, add
+     <a class="skip-link" href="#main">Skip to content</a> as the first thing
+     in <body> and <nav class="app-nav" aria-label="Main"> inside the header. #}
+  <header class="app-header">
+    <h1 class="app-name">workbench-app</h1>
+    {% if user %}<p class="who">Signed in as {{ user.email }}</p>{% endif %}
+  </header>
+  <main id="main">
+    {# app.js writes here when a request fails without an answer to show. #}
+    <p id="page-error" role="alert" hidden></p>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

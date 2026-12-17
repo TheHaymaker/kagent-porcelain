@@ -1,0 +1,6 @@
+/* This app's own styles. Loads after workbench-app.css, which already styles
+   the page shell, buttons, forms, tables, lists and the loading / empty /
+   error states: use its classes and variables (see the comment at its top)
+   and add here only what is particular to this app. */
+.section-head { display: flex; align-items: baseline; gap: var(--space-3); }
+.section-head h2 { margin-top: 0; }

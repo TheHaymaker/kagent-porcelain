@@ -1,0 +1,32 @@
+# The organisation's model list (ADR 0019 decision 2; plan P0.10): the
+# gateway aliases agents and bots are offered, a short list per family.
+# Every entry is an alias in agents/model-gateway/litellm-config.yaml with
+# its price set there, so a key's budget stops it.
+#
+# deploy/gcp/up.sh model reads the names (the "  - name:" lines), asks each
+# for one word through the gateway, and for those that answer writes a
+# ModelConfig workbench-model-<alias> in kagent's namespace with the
+# platform agents' key. up.sh workbench hands the same names to the server
+# (crews.liteLLM.models), which writes one in every crew's namespace with
+# the crew's key and offers them on the bot form. MODEL_LIST in the
+# environment replaces the names for one deploy.
+#
+# An alias joins the list only once `up.sh vertex-models` shows it answering
+# with a price (plan P0.9). Waiting on Brett's steps: claude-sonnet-5-5 and
+# claude-haiku-5-5 (Vertex AI quota), kimi-k2-thinking-maas (Model Garden
+# terms). gemini-nano-banana-3 is served for the platform Designer only,
+# behind the image-spend team's $20 monthly cap (plan P0.14), and is never
+# on this list, which every crew's bots are offered.
+models:
+  - name: gemini-3.8-flash
+    family: gemini
+    use: The default for bots and the builder's helpers.
+  - name: gemini-3.5-flash-lite
+    family: gemini
+    use: Triage, merging lessons and other cheap passes.
+  - name: gemini-4-neon
+    family: gemini
+    use: The builder and reviews.
+  - name: gpt-oss-120b
+    family: gpt-oss
+    use: A cheap open model; a second family for the Review panel.

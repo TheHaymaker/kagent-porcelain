@@ -1,0 +1,63 @@
+# The Workbench agent builder on Gemini, for the GKE test cluster. Rendered
+# by deploy/gcp/up.sh (apply_agent_builder): ${NAMESPACE}.
+#
+# Helps a person make a bot of their own: it interviews them about the job,
+# fits it to what their crew may use, writes the bot's instructions, checks
+# it and saves it as a draft they own in their crew (bot_draft), exactly as
+# Bots > New bot does. It never turns a bot on, and it grants only tools
+# the crew already has: a missing tool is a crew maintainer's to add in the
+# Library (crews are a security boundary). The Concierge hands "make me a
+# bot" to it as a Shared subagent, so the interview happens in the person's
+# chat. Default harness, workbench-gemini through the gateway. Its
+# building-bots and explaining-in-plain-words skills load from the skills
+# image, rendered by up.sh (render_agent, skills_image; P2.26 option D).
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-agent-builder
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Helps a person make a bot of their own for their crew: works out the
+    job, its tools and instructions, checks it and saves it as a draft
+    they own. Turns nothing on and grants only tools the crew already has.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-agent-builder-prompt
+    key: agent-builder.md
+  skills:
+    - name: building-bots
+      source:
+        oci: "${SKILLS_IMAGE}"
+        path: skills/building-bots
+    - name: explaining-in-plain-words
+      source:
+        oci: "${SKILLS_IMAGE}"
+        path: skills/explaining-in-plain-words
+  tools:
+    # Only what drafting a bot needs. bot_draft saves drafts owned by the
+    # requester, in a crew they belong to, and refuses bots' own
+    # conversations; no tool here activates a bot, changes a crew's tools
+    # or routing rules, or reads a credential.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - bot_options
+          - bot_draft
+          - library_offers
+          - workbench_get_requester
+          - memory_recall
+          - lesson_propose
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-agent-builder
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-agent-builder}
+  harnessRef: {name: kagent-default}

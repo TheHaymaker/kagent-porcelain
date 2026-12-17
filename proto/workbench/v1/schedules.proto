@@ -1,0 +1,120 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// ScheduleService changes kagent scheduled runs on the caller's behalf and
+// records each change in the audit trail (schedule.created, .updated,
+// .paused, .resumed, .deleted), which kagent's own ScheduledRunService does
+// not. Calls reach kagent as the caller, so kagent's authorization applies;
+// reads (list, executions) and Run now stay on kagent's API. A schedule a
+// bot owns is changed through BotService instead (ADR 0010).
+service ScheduleService {
+  rpc CreateSchedule(CreateScheduleRequest) returns (CreateScheduleResponse);
+  // UpdateSchedule changes the fields in update_mask; pausing and resuming
+  // are updates of "paused".
+  rpc UpdateSchedule(UpdateScheduleRequest) returns (UpdateScheduleResponse);
+  rpc DeleteSchedule(DeleteScheduleRequest) returns (DeleteScheduleResponse);
+  // ListReportSchedules lists the caller's scheduled reports (P3.2): saved
+  // read-only queries sent on a schedule. A report is put on a schedule
+  // from chat (the Analyst's report_schedule tool); its run is an ordinary
+  // schedule, paused, changed and deleted with the calls above.
+  rpc ListReportSchedules(ListReportSchedulesRequest) returns (ListReportSchedulesResponse);
+}
+
+// ScheduleConfig is what a schedule does and when.
+message ScheduleConfig {
+  string name = 1;
+  // Five-field cron expression.
+  string cron = 2;
+  // IANA time zone the cron expression is read in; empty means UTC.
+  string time_zone = 3;
+  // What the agent is asked each time.
+  string prompt = 4;
+  bool paused = 5;
+}
+
+// Schedule is a kagent scheduled run as Workbench returns it.
+message Schedule {
+  // kagent's scheduled run ID.
+  string id = 1;
+  // namespace/name of the agent it runs.
+  string agent = 2;
+  ScheduleConfig config = 3;
+}
+
+message CreateScheduleRequest {
+  // namespace/name of the agent to run.
+  string agent = 1;
+  ScheduleConfig config = 2;
+}
+
+message CreateScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message UpdateScheduleRequest {
+  // kagent's scheduled run ID.
+  string schedule_id = 1;
+  // Fields of ScheduleConfig to change: "name", "cron", "time_zone",
+  // "prompt", "paused".
+  repeated string update_mask = 2;
+  ScheduleConfig config = 3;
+}
+
+message UpdateScheduleResponse {
+  Schedule schedule = 1;
+}
+
+message DeleteScheduleRequest {
+  string schedule_id = 1;
+}
+
+message DeleteScheduleResponse {}
+
+// ReportCardKind is how a scheduled report shows its answer.
+enum ReportCardKind {
+  REPORT_CARD_KIND_UNSPECIFIED = 0;
+  REPORT_CARD_KIND_TABLE = 1;
+  REPORT_CARD_KIND_BAR = 2;
+  REPORT_CARD_KIND_LINE = 3;
+}
+
+// ReportSchedule is a saved read-only query and its card, sent on a kagent
+// scheduled run for its owner.
+message ReportSchedule {
+  string id = 1;
+  string owner_id = 2;
+  string title = 3;
+  // What the report answers, in the person's words.
+  string question = 4;
+  // The saved read-only query, run as written each time.
+  string query = 5;
+  // The dataset.table the query reads.
+  string source = 6;
+  ReportCardKind card_kind = 7;
+  // number, cents or percent.
+  string card_format = 8;
+  // namespace/name of the agent that runs it.
+  string agent = 9;
+  // kagent's scheduled run ID: pause, change or delete it with
+  // UpdateSchedule and DeleteSchedule; its executions are kagent's.
+  string schedule_id = 10;
+  // Copies of the run's cron expression and time zone.
+  string cron = 11;
+  string time_zone = 12;
+  // The conversation it was scheduled from.
+  string session_id = 13;
+  // Set while the report is held back, with why.
+  string hold_reason = 14;
+  google.protobuf.Timestamp created_at = 15;
+}
+
+message ListReportSchedulesRequest {}
+
+message ListReportSchedulesResponse {
+  repeated ReportSchedule report_schedules = 1;
+}

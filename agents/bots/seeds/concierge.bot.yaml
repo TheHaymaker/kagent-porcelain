@@ -1,0 +1,28 @@
+# Workbench bot record for the Concierge as a crew bot (P1.25): the first
+# bot of a maker's "My work" crew. It turns what the person wants into a
+# goal they start themselves and says how it is going, as the platform
+# Concierge does (deploy/agents/concierge-gemini.*, P2.4), but in the
+# crew's namespace, on the crew's budget. It starts nothing and builds
+# nothing itself. Import with BotService.ImportBot; it arrives as a draft
+# owned by whoever imports it.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: concierge
+  displayName: Concierge
+spec:
+  goal: >-
+    Turn what the person wants done into a goal they can start with one
+    click, with one task per deliverable assigned to who makes it, and
+    tell them how it is going. Never start a goal, build, change code,
+    query data, merge or deploy yourself.
+  agent: crew-pilot/concierge
+  # It changes no code: work_plan creates a goal for the person, who
+  # starts it.
+  autonomy: suggest
+  milestones:
+    - {id: goal-shaped, title: Every request shaped into a goal the person can start or answered}
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [workbench_get_requester, workbench_get_app, workbench_show, work_plan, work_board, library_offers, workflow_blocks, workflow_draft, memory_recall, lesson_propose, bot_request_change, bot_milestone]

@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "workbench/v1/library.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// SearchService answers the command bar (P2.21): goals, bots and Library
+// items (connectors among them) that match a query, in the person's current
+// crew, filtered by what the person may see. Pages are matched in the web
+// app, which knows the rail.
+service SearchService {
+  rpc Search(SearchRequest) returns (SearchResponse);
+}
+
+enum SearchResultKind {
+  SEARCH_RESULT_KIND_UNSPECIFIED = 0;
+  SEARCH_RESULT_KIND_GOAL = 1;
+  SEARCH_RESULT_KIND_BOT = 2;
+  SEARCH_RESULT_KIND_LIBRARY_ENTRY = 3;
+}
+
+message SearchRequest {
+  // Matched against names, titles and descriptions, ignoring case.
+  string query = 1;
+  // The crew to search, usually the one chosen in the rail. Empty searches
+  // goals and bots everywhere the person can see.
+  string crew_id = 2;
+  // At most this many results of each kind; 0 means 8.
+  int32 limit_per_kind = 3;
+}
+
+message SearchResult {
+  SearchResultKind kind = 1;
+  string id = 2;
+  string title = 3;
+  // One line under the title: a status, a description, or a kind.
+  string detail = 4;
+  // For a Library entry: its kind (a connector is an MCP server).
+  LibraryEntryKind library_kind = 5;
+}
+
+message SearchResponse {
+  repeated SearchResult results = 1;
+  // The crew searched, as asked; echoed so the bar can say which.
+  string crew_id = 2;
+}

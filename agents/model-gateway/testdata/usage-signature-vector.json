@@ -1,0 +1,34 @@
+{
+  "comment": "Shared test vector for the gateway usage report signature. Read by agents/model-gateway/test_workbench_usage.py and server/internal/hooks/hooks_test.go; regenerate both expectations together.",
+  "secret": "workbench-usage-test-secret",
+  "payload": [
+    {
+      "personId": "alice",
+      "crewId": "",
+      "botId": "",
+      "sessionId": "ctx-1",
+      "appId": "app_expenses",
+      "model": "claude-opus-5-5",
+      "inputTokens": 1200,
+      "outputTokens": 340,
+      "costMicros": 27150,
+      "requestId": "chatcmpl-vector-1",
+      "time": "2026-12-03T10:00:00.123456Z"
+    },
+    {
+      "personId": "",
+      "crewId": "crew_payments",
+      "botId": "bot_reviewer",
+      "sessionId": "",
+      "appId": "",
+      "model": "claude-opus-5-5",
+      "inputTokens": 50,
+      "outputTokens": 7,
+      "costMicros": 925,
+      "requestId": "chatcmpl-vector-2",
+      "time": "2026-12-03T10:00:01Z"
+    }
+  ],
+  "body": "[{\"appId\":\"app_expenses\",\"botId\":\"\",\"costMicros\":27150,\"crewId\":\"\",\"inputTokens\":1200,\"model\":\"claude-opus-5-5\",\"outputTokens\":340,\"personId\":\"alice\",\"requestId\":\"chatcmpl-vector-1\",\"sessionId\":\"ctx-1\",\"time\":\"2026-12-03T10:00:00.123456Z\"},{\"appId\":\"\",\"botId\":\"bot_reviewer\",\"costMicros\":925,\"crewId\":\"crew_payments\",\"inputTokens\":50,\"model\":\"claude-opus-5-5\",\"outputTokens\":7,\"personId\":\"\",\"requestId\":\"chatcmpl-vector-2\",\"sessionId\":\"\",\"time\":\"2026-12-03T10:00:01Z\"}]",
+  "signature": "sha256=988c24636cf2b586b5e7f599018e24fae47b211918ba7e6bcfd38b8797542e16"
+}

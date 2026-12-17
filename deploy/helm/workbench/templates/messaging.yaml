@@ -1,0 +1,41 @@
+{{- if .Values.messaging.enabled }}
+# The channel webhook listener (ADR 0015): the Teams bot's messaging
+# endpoint. Only the web app's nginx reaches it, at /bot/teams/messages on
+# the public host; there is no Ingress of its own, and the hooks listener
+# stays internal.
+apiVersion: v1
+kind: Service
+metadata:
+  name: workbench-messaging
+  labels:
+    app.kubernetes.io/name: workbench-messaging
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kagent
+    app.kubernetes.io/instance: {{ .Values.kagent.release }}
+    app.kubernetes.io/component: controller
+  ports:
+    - name: messaging
+      port: {{ .Values.messaging.port }}
+      targetPort: {{ .Values.messaging.port }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: workbench-messaging
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kagent
+      app.kubernetes.io/instance: {{ .Values.kagent.release }}
+      app.kubernetes.io/component: controller
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: workbench-web
+      ports:
+        - port: {{ .Values.messaging.port }}
+{{- end }}

@@ -1,0 +1,52 @@
+# A real model for Workbench's agents: Gemini on Vertex AI through the model
+# gateway (LiteLLM, up.sh gateway), and a minimal agent that uses it for the
+# real-model check (workbench-smoke chat).
+# Rendered by deploy/gcp/up.sh (Python string.Template): ${NAMESPACE}
+# ${GEMINI_MODEL} ${GATEWAY_AGENT_URL} ${AGENTS_KEY_SECRET}.
+#
+# ADR 0019, phase 0: every agent's model calls go through the gateway with a
+# key Workbench can attribute, so they are metered (the Usage page) and stop
+# at the key's budget. kagent's OpenAI provider is pointed at the gateway's
+# OpenAI-compatible API; GEMINI_MODEL is a gateway alias
+# (agents/model-gateway/litellm-config.yaml), not a provider model.
+# The key is the platform agents' gateway key (alias workbench-agents,
+# attributed to Workbench itself), in the Secret ${AGENTS_KEY_SECRET} that
+# up.sh writes (never committed). Substrate's egress proxy adds it to the
+# agent's requests as "Authorization: Bearer", so it never enters the
+# agent's microVM. Vertex AI is reached only by the gateway, with its own
+# Workload Identity; no provider key reaches an agent.
+apiVersion: api.kagent.dev/v1alpha3
+kind: ModelConfig
+metadata:
+  name: workbench-gemini
+  namespace: ${NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: workbench
+    workbench.dev/metering: gateway
+spec:
+  provider: OpenAI
+  model: ${GEMINI_MODEL}
+  apiKeySecret: ${AGENTS_KEY_SECRET}
+  apiKeySecretKey: api-key
+  openAI:
+    baseUrl: ${GATEWAY_AGENT_URL}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-gemini-check
+  namespace: ${NAMESPACE}
+spec:
+  description: Real-model connectivity check for Workbench
+  modelConfig: {name: workbench-gemini}
+  systemPrompt: You are a terse assistant. Follow the user's formatting instructions exactly.
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-gemini-check
+  namespace: ${NAMESPACE}
+spec:
+  template:
+    ref: {name: workbench-gemini-check}
+  harnessRef: {name: kagent-default}

@@ -1,0 +1,19 @@
+{# The form and the list. Re-rendered as a whole after adding, so the form
+   resets or shows what was wrong with the input still in place, without
+   inline scripts (the Content-Security-Policy forbids them). #}
+<section id="board" aria-label="Items">
+  <form hx-post="/items" hx-target="#board" hx-swap="outerHTML"
+        hx-indicator="#busy" hx-disabled-elt="find button" novalidate>
+    <div class="field">
+      <label for="title">New item</label>
+      <div class="form-row">
+        <input id="title" name="title" maxlength="200" autocomplete="off" value="{{ title or '' }}"
+               {% if error %}aria-invalid="true" aria-describedby="title-error"{% endif %}
+               {% if focus_title %}autofocus{% endif %}>
+        <button type="submit">Add</button>
+      </div>
+      {% if error %}<p id="title-error" class="field-error" role="alert">{{ error }}</p>{% endif %}
+    </div>
+  </form>
+  {% include "_items.html" %}
+</section>

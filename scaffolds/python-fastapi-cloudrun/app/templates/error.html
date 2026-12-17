@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ heading }}</h2>
+<p>{{ message }}</p>
+<p><a class="button" href="{{ url_for('index').path }}">Back to the start</a></p>
+{% endblock %}

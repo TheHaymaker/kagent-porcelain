@@ -1,0 +1,61 @@
+{
+  "attachments": [
+    {
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "body": [
+          {
+            "items": [
+              {
+                "text": "Phase 1: log and see supplier issues",
+                "type": "TextBlock",
+                "weight": "Bolder",
+                "wrap": true
+              },
+              {
+                "isSubtle": true,
+                "text": "You can try",
+                "type": "TextBlock",
+                "wrap": true
+              },
+              {
+                "text": "1. Add an issue for Acme: \"Late delivery\"",
+                "type": "TextBlock",
+                "wrap": true
+              },
+              {
+                "text": "2. See it at the top of the open issues",
+                "type": "TextBlock",
+                "wrap": true
+              },
+              {
+                "text": "3. Mark it resolved and see it leave the list",
+                "type": "TextBlock",
+                "wrap": true
+              },
+              {
+                "actions": [
+                  {
+                    "title": "Try it in Workbench",
+                    "type": "Action.OpenUrl",
+                    "url": "https://wb.example.com/apps/app_01"
+                  }
+                ],
+                "type": "ActionSet"
+              }
+            ],
+            "style": "emphasis",
+            "type": "Container"
+          }
+        ],
+        "msteams": {
+          "width": "Full"
+        },
+        "type": "AdaptiveCard",
+        "version": "1.5"
+      },
+      "contentType": "application/vnd.microsoft.card.adaptive"
+    }
+  ],
+  "type": "message"
+}

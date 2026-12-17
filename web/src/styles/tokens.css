@@ -1,0 +1,143 @@
+/* Workbench design tokens, from the design set's workbench_design_system.md (v2.1).
+   Light by default. Dark is a setting only: <html data-theme="dark">, see src/lib/theme.ts. */
+:root {
+  color-scheme: light;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+
+  /* Spacing: a 4px / 8px scale. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Shapes: sm nav items and tags, md buttons and inputs, lg cards, xl large panels. */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 9999px;
+
+  /* Type scale in px; body is 14px. */
+  --text-2xs: 11px;  /* label-sm */
+  --text-xs: 12px;   /* label-md, mono-sm */
+  --text-sm: 13px;   /* body-sm */
+  --text-md: 14px;   /* body-md, label-lg */
+  --text-title: 15px; /* title-md */
+  --text-lg: 18px;   /* headline-md */
+  --text-xl: 24px;   /* headline-lg: page titles */
+  --text-2xl: 28px;  /* display-lg on phones */
+  --text-3xl: 36px;  /* display-lg */
+  --leading-2xs: 14px;
+  --leading-xs: 16px;
+  --leading-sm: 19px;
+  --leading-md: 21px;
+  --leading-title: 22px;
+  --leading-lg: 26px;
+  --leading-xl: 32px;
+  --leading-2xl: 36px;
+  --leading-3xl: 44px;
+
+  /* Colours. */
+  --bg: #f6f7f9;              /* surface: page ground */
+  --surface: #ffffff;         /* surface-container-lowest: cards */
+  --surface-low: #f9fafb;     /* surface-container-low */
+  --surface-2: #f1f3f6;       /* surface-container: wells, table headers */
+  --surface-3: #e8ebf0;       /* surface-container-high */
+  --border: #dde1e7;          /* outline-variant: hairlines */
+  --border-strong: #c3c9d2;   /* outline */
+  --border-input: #878f9c;    /* a field's edge: 3:1 against the page and cards, so a field can be found */
+  --text: #1b1f27;            /* on-surface */
+  --text-nav: #3b4250;        /* on-surface-secondary: nav labels */
+  --text-muted: #5a6372;      /* on-surface-variant: metadata, wait reasons */
+  --text-subtle: #5a6372;
+
+  --accent: #3b5bdb;
+  --accent-hover: #2f48b0;
+  --accent-soft: #edf1ff;
+  --accent-text: #2f48b0;
+  --on-accent: #ffffff;
+
+  --success: #1f7a4d;
+  --success-soft: #e6f4ec;
+  --success-text: #1f7a4d;
+  --warning: #8a5300;
+  --on-warning: #ffffff;      /* text on a solid warning fill */
+  --warning-soft: #fff3dc;
+  --warning-text: #8a5300;
+  --danger: #ba1a1a;          /* error */
+  --on-danger: #ffffff;       /* text on a solid danger fill */
+  --danger-soft: #ffdad6;     /* error-container */
+  --danger-text: #93000a;     /* on-error-container */
+  --info: #1d5fa8;
+  --info-soft: #e7f0fb;
+  --info-text: #1d5fa8;
+
+  /* Elevation: hairline borders, not shadows. Only floating surfaces
+     (dialogs, drawers, menus, toasts) keep a shadow. */
+  /* Two rings: the surface colour, then solid accent, so the ring reads on any background (3:1 or better). */
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  /* Fields are 16px on phones: smaller text makes iOS zoom into the page when a field gets focus. */
+  --text-input: 16px;
+  --shadow-sm: none;
+  --shadow: none;
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --scrim: rgba(10, 14, 22, 0.45);   /* behind dialogs and the phone menu */
+  --device-bezel: #1b1f27;           /* the frame drawn around a phone preview */
+
+  /* Motion. */
+  --dur-state: 120ms;
+  --ease-state: ease-out;
+  --dur-surface: 200ms;
+  --ease-surface: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout. */
+  --header-h: 60px;
+  --sidebar-w: 224px;
+  --page-pad: 32px;
+  --content-max: 1080px;
+  --chat-max: 760px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1217;
+  --surface: #171b22;
+  --surface-low: #1a1e26;
+  --surface-2: #1e232c;
+  --surface-3: #272d38;
+  --border: #2b323d;
+  --border-strong: #3c4553;
+  --border-input: #6f7887;
+  --text: #e7eaf0;
+  --text-nav: #c4cad5;
+  --text-muted: #a3acba;
+  --text-subtle: #8f99a8;
+  --accent: #7b93f5;
+  --accent-hover: #93a7f8;
+  --accent-soft: #1f2a4d;
+  --accent-text: #a9b8fa;
+  --on-accent: #0d1220;
+  --success: #5cc98f;
+  --success-soft: #15301f;
+  --success-text: #5cc98f;
+  --warning: #f0b453;
+  --on-warning: #1f1400;
+  --warning-soft: #33270f;
+  --warning-text: #f0b453;
+  --danger: #f2877d;
+  --on-danger: #2b0906;
+  --danger-soft: #3a1714;
+  --danger-text: #f6a59d;
+  --info: #79b0ef;
+  --info-soft: #14263b;
+  --info-text: #79b0ef;
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --device-bezel: #3a414d;
+}

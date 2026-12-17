@@ -1,0 +1,70 @@
+/* New goal (P2.14, design maker_home_concierge.html). Kept beside the page;
+   the list and section styles it shares are in styles/app.css. */
+.home { gap: var(--space-8); }
+.home-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4);
+  padding-bottom: var(--space-4); border-bottom: 1px solid var(--border);
+}
+.home-hello { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.home-hello h1 { font-size: var(--text-xl); line-height: var(--leading-xl); font-weight: 700; }
+.home-concierge {
+  display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text); font-size: var(--text-xs); font-weight: 600;
+}
+.budget-pill {
+  display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface);
+  font-size: var(--text-sm); font-variant-numeric: tabular-nums;
+}
+.budget-pill strong { font-size: var(--text-xs); font-weight: 600; }
+.budget-pill.is-spent { background: var(--warning-soft); color: var(--warning-text); font-size: var(--text-xs); font-weight: 600; }
+
+.home .hero {
+  display: grid; gap: var(--space-4); max-width: none; width: 100%; margin: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-6);
+}
+.hero-words { display: grid; gap: var(--space-1); }
+.home .hero h2 { font-size: var(--text-3xl); line-height: var(--leading-3xl); font-weight: 700; letter-spacing: -0.75px; text-wrap: balance; text-align: left; }
+.hero-words p { max-width: 65ch; text-wrap: pretty; }
+.prompt-form { display: grid; gap: var(--space-2); }
+.home .prompt-box {
+  display: flex; align-items: flex-end; gap: var(--space-3); padding: var(--space-3);
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  transition: border-color var(--dur-state) var(--ease-state);
+}
+.home .prompt-box.is-off { background: var(--surface-2); border-color: var(--border); }
+.home .prompt-input { flex: 1; min-height: 0; font-size: var(--text-md); line-height: var(--leading-md); }
+.home .prompt-input:disabled { cursor: not-allowed; color: var(--text-muted); }
+.home .prompt-box .btn { min-height: 40px; }
+.starters { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.starter { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text); font-size: var(--text-xs); font-weight: 600; }
+.starter svg { color: var(--accent); }
+/* How Workbench works (T1-1): four numbered steps under the starters. */
+.how-it-works {
+  display: grid; gap: var(--space-3); padding: var(--space-5);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.how-it-works:focus { outline: none; }
+.how-it-works:focus-visible { box-shadow: var(--focus); }
+.how-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.how-head h2 { font-size: var(--text-title); line-height: var(--leading-title); }
+.how-steps { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-3); }
+.how-steps li { display: flex; align-items: flex-start; gap: var(--space-2); font-size: var(--text-sm); text-wrap: pretty; }
+.how-num {
+  flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent-soft); color: var(--accent-text); font-size: var(--text-xs); font-weight: 700;
+}
+.home-concierge .tip-wrap { margin: -2px -6px -2px 0; }
+.home-concierge .info-hint { color: inherit; }
+.budget-spent {
+  display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-4);
+  border-radius: var(--radius); background: var(--warning-soft); color: var(--text);
+}
+.budget-spent > svg { flex: none; color: var(--warning); }
+.budget-spent > div { display: grid; gap: var(--space-1); }
+.budget-spent h3 { font-size: var(--text-title); line-height: var(--leading-title); font-weight: 600; color: var(--warning-text); }
+.budget-spent p { text-wrap: pretty; }
+/* 16px keeps phones from zooming into the field when it gets focus. */
+@media (max-width: 760px), (pointer: coarse) {
+  .home .prompt-input { font-size: var(--text-input); }
+}

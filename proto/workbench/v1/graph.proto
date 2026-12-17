@@ -1,0 +1,244 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/work.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// FleetGraphService draws how work flows through the fleet (P5.10): where
+// work comes in, the routing rules that send it on, the bots that take it,
+// what they may use and what they write back. It is read-only and computed
+// each time from records Workbench already keeps; nothing is stored for it.
+// A person sees the crews they belong to; platform engineers and auditors
+// see every crew.
+service FleetGraphService {
+  rpc GetFleetGraph(GetFleetGraphRequest) returns (GetFleetGraphResponse);
+  // GetGoalGraph draws what one goal's deliverables depend on (P6.6): the
+  // data sources and Library packages behind them, the connectors their
+  // bots may use, the deliverables themselves and the people who have to
+  // say yes. Like the fleet graph it is computed from records Workbench
+  // already keeps. Whoever may open the goal's board may read it.
+  rpc GetGoalGraph(GetGoalGraphRequest) returns (GetGoalGraphResponse);
+}
+
+enum FleetNodeKind {
+  FLEET_NODE_KIND_UNSPECIFIED = 0;
+  // A crew. Every other node but a source, a rule and a tool server
+  // belongs to one, so a canvas can group by it.
+  FLEET_NODE_KIND_CREW = 1;
+  // Where work comes in: an integration (ADR 0017), or a source that
+  // delivered work without one (ref_id is then the source's name).
+  FLEET_NODE_KIND_SOURCE = 2;
+  // A routing rule, or the rules' catch-all (ref_id "default").
+  FLEET_NODE_KIND_RULE = 3;
+  FLEET_NODE_KIND_BOT = 4;
+  // An MCP server (a RemoteMCPServer) a crew or a bot was granted.
+  FLEET_NODE_KIND_TOOL_SERVER = 5;
+  // What a crew's bots write back: comments, or draft merge requests.
+  FLEET_NODE_KIND_OUTPUT = 6;
+}
+
+enum FleetEdgeKind {
+  FLEET_EDGE_KIND_UNSPECIFIED = 0;
+  // Work goes from a source to a rule or a bot (its default bot), or from a
+  // rule to its bot.
+  FLEET_EDGE_KIND_ROUTE = 1;
+  // A bot handed work items on to another bot of its crew.
+  FLEET_EDGE_KIND_HANDOFF = 2;
+  // A crew or a bot may call tools on a server.
+  FLEET_EDGE_KIND_TOOL_GRANT = 3;
+  // A goal task assigned to one bot waits on a task assigned to another.
+  FLEET_EDGE_KIND_DEPENDS_ON = 4;
+  // A bot writes back to where the work came from.
+  FLEET_EDGE_KIND_WRITE_BACK = 5;
+}
+
+// FleetCounts are live counts over the request's window. For a source and
+// a route, they count work items received in the window by their status
+// now, as the Inbox shows them: routed (routed or started, and not waiting
+// for a start slot), waiting (received, unrouted, or queued for a start
+// slot) and failed. Ignored items are not counted. For a handoff, routed
+// counts the items handed on; for depends_on, the dependencies between
+// tasks created in the window.
+message FleetCounts {
+  int32 routed = 1;
+  int32 waiting = 2;
+  int32 failed = 3;
+}
+
+message FleetNode {
+  // Unique within the graph, e.g. "bot:<crew id>/<name>".
+  string id = 1;
+  FleetNodeKind kind = 2;
+  // What people read.
+  string label = 3;
+  // The crew it belongs to; empty for a source without a crew, a rule, and
+  // a tool server.
+  string crew_id = 4;
+  // What its page is opened by: a crew's, integration's or bot's ID, a
+  // rule's name, a server's name, or an output's kind (comments or
+  // merge_requests).
+  string ref_id = 5;
+  // One line under the label: an integration's kind and target, a bot's
+  // goal, a rule's match.
+  string detail = 6;
+  // Bots only: suggest, draft or ready.
+  string autonomy = 7;
+  // Bots only: the model it runs on (the default when it names none).
+  string model = 8;
+  // Bots: active, paused or draft. Sources: the integration's status.
+  string status = 9;
+  // Sources only: every item the source brought in during the window.
+  FleetCounts counts = 10;
+}
+
+message FleetEdge {
+  string id = 1;
+  FleetEdgeKind kind = 2;
+  string from = 3;
+  string to = 4;
+  // What people read: "default bot", a tool list, a rule's name.
+  string label = 5;
+  FleetCounts counts = 6;
+}
+
+message GetFleetGraphRequest {
+  // One crew, which the caller must be able to see. Empty draws every
+  // crew the caller can see.
+  string crew_id = 1;
+  // The window for live counts, in days; 0 means 7, and at most 90.
+  int32 window_days = 2;
+}
+
+message GetFleetGraphResponse {
+  repeated FleetNode nodes = 1;
+  repeated FleetEdge edges = 2;
+  int32 window_days = 3;
+}
+
+// GoalNodeKind is what a step of a goal's dependency graph is. The screen
+// draws them left to right in this order.
+enum GoalNodeKind {
+  GOAL_NODE_KIND_UNSPECIFIED = 0;
+  // A data source (a BigQuery table or dataset, an API) that a request
+  // raised by one of the goal's sessions said it reads.
+  GOAL_NODE_KIND_DATA_SOURCE = 1;
+  // A Library MCP server entry installed in the goal's crew, which one of
+  // the graph's connectors runs from.
+  GOAL_NODE_KIND_PACKAGE = 2;
+  // An MCP server a bot working on a deliverable was granted tools on.
+  GOAL_NODE_KIND_CONNECTOR = 3;
+  // A task that is one of the goal's deliverables (WorkTask.deliverable).
+  GOAL_NODE_KIND_DELIVERABLE = 4;
+  // A person's decision: a sign-off that finishes a task, or an approval
+  // one of the goal's sessions asked for.
+  GOAL_NODE_KIND_GATE = 5;
+}
+
+// GoalNodeState is where a deliverable or a gate stands. Data sources,
+// packages and connectors have none; their status line says what is known.
+enum GoalNodeState {
+  GOAL_NODE_STATE_UNSPECIFIED = 0;
+  // Waiting for the steps before it.
+  GOAL_NODE_STATE_WAITING = 1;
+  GOAL_NODE_STATE_READY = 2;
+  GOAL_NODE_STATE_RUNNING = 3;
+  // Reported; waiting for its independent check.
+  GOAL_NODE_STATE_CHECKING = 4;
+  GOAL_NODE_STATE_DONE = 5;
+  GOAL_NODE_STATE_FAILED = 6;
+  GOAL_NODE_STATE_CANCELLED = 7;
+  // Gates only: a person has been asked and has not answered.
+  GOAL_NODE_STATE_WAITING_FOR_PERSON = 8;
+  // Gates only: the person said no.
+  GOAL_NODE_STATE_REJECTED = 9;
+}
+
+message GoalNode {
+  // Unique within the graph, e.g. "deliverable:<task id>".
+  string id = 1;
+  GoalNodeKind kind = 2;
+  // What people read: a task's title, a server's or a package's name.
+  string label = 3;
+  // One line under the label: who works on it and what checks it, a
+  // package's versions, who a gate waits for.
+  string detail = 4;
+  // A few words on where it stands: "Checking", "Waiting for Dana".
+  string status = 5;
+  GoalNodeState state = 6;
+  // It cannot move on by itself: a failed or cancelled deliverable, one
+  // waiting on a step that failed, or a gate waiting for a person.
+  bool blocked = 7;
+  // Deliverables only.
+  DeliverableKind deliverable = 8;
+  // What its page is opened by: a deliverable's task ID, an approval's ID,
+  // a connector's server name, a package's Library entry ID.
+  string ref_id = 9;
+  // Deliverables, and gates raised in a session: the session to open.
+  string session_id = 10;
+  // Packages only: the merge request that installs or updates it.
+  string url = 11;
+}
+
+// GoalEdge points from what is needed to what it unblocks.
+message GoalEdge {
+  string id = 1;
+  string from = 2;
+  string to = 3;
+  // Not a hard dependency: a bot working on the deliverable may call the
+  // connector's tools, which does not say that it has to.
+  bool optional = 4;
+  // Holding up a blocked step: `to` is blocked and `from` is not done.
+  bool blocked = 5;
+  // What people read: the bots a grant is for.
+  string label = 6;
+}
+
+// GoalMaintainerRun is the Dependency maintainer's latest scheduled run.
+message GoalMaintainerRun {
+  google.protobuf.Timestamp started_at = 1;
+  google.protobuf.Timestamp finished_at = 2;
+  // running, succeeded or failed.
+  string outcome = 3;
+  string summary = 4;
+  string session_id = 5;
+}
+
+// GoalMaintainer is the Dependency maintainer bot of the goal's crew and
+// its schedule (P1.22).
+message GoalMaintainer {
+  string bot_id = 1;
+  string name = 2;
+  // The schedule's name, cron expression and time zone, as on the bot.
+  string schedule = 3;
+  string cron = 4;
+  string time_zone = 5;
+  // When the schedule next fires; unset when the bot is not active or the
+  // expression could not be read.
+  google.protobuf.Timestamp next_run = 6;
+  // suggest (report only), draft or ready.
+  string autonomy = 7;
+  // active, paused or draft.
+  string status = 8;
+  // Unset when it has not run on this schedule yet.
+  GoalMaintainerRun last_run = 9;
+  // What the bot is for, in its own record's words.
+  string goal = 10;
+}
+
+message GetGoalGraphRequest {
+  string goal_id = 1;
+}
+
+message GetGoalGraphResponse {
+  Goal goal = 1;
+  // The goal's crew, for the trail; empty for a goal of no crew.
+  string crew_name = 2;
+  repeated GoalNode nodes = 3;
+  repeated GoalEdge edges = 4;
+  // Unset when the goal has no crew, the crew has no Dependency
+  // maintainer, or the caller may not see the crew's bots.
+  GoalMaintainer maintainer = 5;
+}

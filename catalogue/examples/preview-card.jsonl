@@ -1,0 +1,2 @@
+{"version":"v0.9.1","createSurface":{"surfaceId":"preview-app_01","catalogId":"https://workbench.dev/catalogs/workbench/v1/catalog.json"}}
+{"version":"v0.9.1","updateComponents":{"surfaceId":"preview-app_01","components":[{"id":"root","component":"PreviewCard","appId":"app_01","environment":"preview","title":"Supplier issues tracker"}]}}

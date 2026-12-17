@@ -1,0 +1,80 @@
+{
+  "attachments": [
+    {
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "body": [
+          {
+            "items": [
+              {
+                "size": "Large",
+                "text": "Your app is ready to try",
+                "type": "TextBlock",
+                "weight": "Bolder",
+                "wrap": true
+              },
+              {
+                "items": [
+                  {
+                    "text": "expense-tracker",
+                    "type": "TextBlock",
+                    "weight": "Bolder",
+                    "wrap": true
+                  },
+                  {
+                    "actions": [
+                      {
+                        "title": "Open app",
+                        "type": "Action.OpenUrl",
+                        "url": "https://wb.example.com/apps/app_01"
+                      }
+                    ],
+                    "type": "ActionSet"
+                  }
+                ],
+                "style": "emphasis",
+                "type": "Container"
+              },
+              {
+                "items": [
+                  {
+                    "text": "This build (this conversation)",
+                    "type": "TextBlock",
+                    "weight": "Bolder",
+                    "wrap": true
+                  },
+                  {
+                    "facts": [
+                      {
+                        "title": "Model",
+                        "value": "$3.88"
+                      },
+                      {
+                        "title": "Cloud Run preview",
+                        "value": "$0.24"
+                      },
+                      {
+                        "title": "Total",
+                        "value": "$4.12"
+                      }
+                    ],
+                    "type": "FactSet"
+                  }
+                ],
+                "type": "Container"
+              }
+            ],
+            "type": "Container"
+          }
+        ],
+        "msteams": {
+          "width": "Full"
+        },
+        "type": "AdaptiveCard",
+        "version": "1.5"
+      },
+      "contentType": "application/vnd.microsoft.card.adaptive"
+    }
+  ],
+  "type": "message"
+}

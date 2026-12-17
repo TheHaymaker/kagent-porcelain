@@ -1,0 +1,278 @@
+{{- $sb := dig "integrations" "setupBrowser" (dict) (.Values.config | default (dict)) }}
+{{- if $sb }}
+{{- $sa := .Values.crews.serviceAccount | default (printf "%s-controller" .Values.kagent.fullname) }}
+{{- $ns := $sb.namespace | default "workbench-setup" }}
+{{- $v := .Values.setupBrowser }}
+{{- $drafts := .Values.connectors.drafts.namespace | default "workbench-connector-drafts" }}
+{{- if or (hasPrefix "crew-" $ns) (hasPrefix "kube-" $ns) (eq $ns .Release.Namespace) (eq $ns "default") (eq $ns $drafts) }}
+{{- fail "config.integrations.setupBrowser.namespace must be a namespace of its own: not a crew's, Workbench's, the connector drafts', default or a kube- one" }}
+{{- end }}
+{{- if not $v.egress.image }}
+{{- fail "setupBrowser.egress.image is required with config.integrations.setupBrowser: the setup-egress image, pinned by digest" }}
+{{- end }}
+{{- /* The hosts a tunnel may open: GitLab's, and the company's sign-in hosts. */}}
+{{- $hosts := list }}
+{{- range $v.gitlabHosts }}{{ $hosts = append $hosts . }}{{ end }}
+{{- with dig "integrations" "gitlabConnect" "baseUrl" "" (.Values.config | default (dict)) }}
+{{- $h := (urlParse .).hostname | lower }}
+{{- if and $h (not (has $h $hosts)) }}{{ $hosts = append $hosts $h }}{{ end }}
+{{- end }}
+{{- range ($sb.signInHosts | default list) }}{{ if not (has . $hosts) }}{{ $hosts = append $hosts . }}{{ end }}{{ end }}
+{{- $blocked := concat $v.blockedRanges ($v.extraBlockedRanges | default list) }}
+{{- $replicas := int $v.egress.replicas }}
+# The setup browser (ADR 0022, phase 2): one pod per guided setup run,
+# a headless Chromium the person signs in to GitLab with, and the setup
+# egress proxy, its only way out. It renders only when
+# config.integrations.setupBrowser is set, so the server never starts a
+# browser in a namespace these rules don't guard.
+#
+# The server, running as kagent's controller, may start, read, list and
+# remove pods here, and make and remove each pod's relay-key Secret. It
+# has no other rights in this namespace, and none in crew namespaces from
+# this file. NetworkPolicy is enforced only once the cluster has network
+# policy on (Calico): until then, leave config.integrations.setupBrowser
+# unset. Both the browser and the proxy check at start that what these
+# rules close is closed, and refuse to run if it is not.
+#
+# Turning it off again (unsetting config.integrations.setupBrowser) deletes
+# this namespace, and with it any browser in use: a setup run in progress
+# ends and the person starts it again.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $ns }}
+  labels:
+    app.kubernetes.io/part-of: workbench
+    workbench.dev/purpose: setup-browser
+    # The pods run as a non-root user with no capabilities and no token.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: workbench-setup-browser
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create, get, list, delete]
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: workbench-setup-browser
+  namespace: {{ $ns }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: workbench-setup-browser}
+subjects:
+  - {kind: ServiceAccount, name: {{ $sa }}, namespace: {{ .Release.Namespace }}}
+---
+# Every container here has CPU, memory and disk limits, set or defaulted,
+# and none may ask for more than a browser's.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: setup-browser-limits
+  namespace: {{ $ns }}
+spec:
+  limits:
+    - type: Container
+      default: {cpu: 500m, memory: 256Mi, ephemeral-storage: 64Mi}
+      defaultRequest: {cpu: 50m, memory: 64Mi, ephemeral-storage: 16Mi}
+      max: {cpu: "1", memory: 2Gi, ephemeral-storage: 256Mi}
+---
+# At most this many browsers at once, each at most 1 CPU and 2 GiB (its
+# /tmp included), plus the egress proxies.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: setup-browsers
+  namespace: {{ $ns }}
+spec:
+  hard:
+    pods: {{ add (int $v.maxBrowsers) $replicas | quote }}
+    limits.cpu: {{ printf "%dm" (add (mul (int $v.maxBrowsers) 1000) (mul $replicas 500)) | quote }}
+    limits.memory: {{ printf "%dMi" (add (mul (int $v.maxBrowsers) 2048) (mul $replicas 256)) | quote }}
+    limits.ephemeral-storage: {{ printf "%dMi" (add (mul (int $v.maxBrowsers) 256) (mul $replicas 64)) | quote }}
+---
+# The setup egress proxy: HTTP CONNECT to the hosts below on port 443, to
+# public addresses only. It looks names up itself and dials the address it
+# checked.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: setup-egress
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/name: setup-egress
+    app.kubernetes.io/part-of: workbench
+spec:
+  replicas: {{ $replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: setup-egress
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: setup-egress
+        app.kubernetes.io/part-of: workbench
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: egress
+          image: {{ $v.egress.image }}
+          env:
+            - {name: LISTEN_ADDR, value: ":3128"}
+            - {name: SETUP_EGRESS_HOSTS, value: {{ join "," $hosts | quote }}}
+            - {name: SETUP_EGRESS_BLOCKED, value: {{ join "," $blocked | quote }}}
+          ports:
+            - {name: proxy, containerPort: 3128}
+          readinessProbe:
+            httpGet: {path: /healthz, port: proxy}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: proxy}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 64Mi, ephemeral-storage: 16Mi}
+            limits: {cpu: 500m, memory: 256Mi, ephemeral-storage: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: setup-egress
+  namespace: {{ $ns }}
+  labels:
+    app.kubernetes.io/name: setup-egress
+    app.kubernetes.io/part-of: workbench
+spec:
+  selector:
+    app.kubernetes.io/name: setup-egress
+  ports:
+    - {name: proxy, port: 3128, targetPort: proxy}
+---
+# Nothing in or out unless a policy below lets it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ $ns }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+# Only the Workbench server reaches a browser, on its relay port. (The same
+# labels as connectors' callerPodLabels: kagent's controller pods.)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: setup-browser-from-server
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: setup-browser
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Release.Namespace }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kagent
+              app.kubernetes.io/component: controller
+      ports:
+        - {protocol: TCP, port: 8080}
+---
+# A browser reaches the egress proxy and nothing else: no DNS (the server
+# hands it the proxy's address), no internet, no cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: setup-browser-egress
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: setup-browser
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: setup-egress
+      ports:
+        - {protocol: TCP, port: 3128}
+---
+# Only browsers reach the egress proxy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: setup-egress-from-browsers
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: setup-egress
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: setup-browser
+      ports:
+        - {protocol: TCP, port: 3128}
+---
+# The egress proxy looks names up (kube-dns, or NodeLocal DNSCache and
+# Cloud DNS at their link-local addresses, on port 53 only) and opens HTTPS
+# to public addresses only: never the cluster, its API server, the VPC,
+# other private or reserved ranges or the metadata server. With NodeLocal
+# DNSCache, node-local-dns answers on kube-dns's Service IP itself, with no
+# DNAT to the kube-dns pods, so that Service IP is allowed too
+# (extraDnsAddresses, which up.sh fills in from the cluster).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: setup-egress-out
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: setup-egress
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+        {{- range concat $v.dnsAddresses ($v.extraDnsAddresses | default list) }}
+        - ipBlock: {cidr: {{ . }}}
+        {{- end }}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml $blocked | nindent 14 }}
+      ports:
+        - {protocol: TCP, port: 443}
+{{- end }}

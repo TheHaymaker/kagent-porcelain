@@ -1,0 +1,317 @@
+# Workbench's own configuration. kagent's controller.yaml sits beside it and
+# is exactly what kagent documents; see deploy/controller.example.yaml.
+publicUrl: https://workbench.example.com
+
+identity:
+  issuers:
+    # People sign in with the company account on every surface.
+    - kind: company
+      url: https://accounts.google.com
+      # The CLI's device-flow client is one more audience of the same issuer,
+      # so `wb login` and the web app sign in the same person (ADR 0014).
+      audiences: ["workbench-web.apps.googleusercontent.com", "workbench-mobile.apps.googleusercontent.com", "workbench-cli.apps.googleusercontent.com"]
+      groupsClaim: groups
+      surface: web
+    # Teams users present a Microsoft token; it resolves to a company person
+    # through an identity link made once from the web app.
+    - kind: linked
+      url: https://login.microsoftonline.com/00000000-0000-0000-0000-000000000000/v2.0
+      audiences: ["api://workbench"]
+      subjectClaim: oid
+      surface: teams
+  internalKeyFile: /var/run/secrets/workbench/internal-key
+
+authorization:
+  platformGroups: [workbench-platform]
+  requesterGroups: [workbench-requesters]
+  auditorGroups: [workbench-audit]
+  agentNamespaces: [workbench]
+
+# Strict and narrow to start: five always-ask kinds, one approver group.
+defaultApproverGroup: workbench-approvers
+
+hooks:
+  bindAddress: ":8090"
+  callbackUrl: http://workbench-hooks.workbench.svc.cluster.local:8090/hooks/a2a
+  pushIssuer: https://workbench.example.com
+  usageSecretFile: /var/run/secrets/workbench/usage-secret
+
+production:
+  deployer: cloudrun
+  cloudRun:
+    project: acme-apps-prod
+    region: europe-west1
+    serviceAccountTemplate: "wb-{app}@acme-apps-prod.iam.gserviceaccount.com"
+    ingress: INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER
+
+audit:
+  bigQuery:
+    project: acme-platform
+    dataset: workbench_audit
+    table: events
+    interval: 30s
+
+notifications:
+  smtp:
+    addr: smtp-relay.gmail.com:587
+    from: Workbench <workbench@example.com>
+  # Teams notifications go out through the built-in bot (messaging.teams
+  # below). notifications.teams is only for an external bot that receives
+  # signed webhooks; the two cannot both be set.
+  fcmProject: acme-workbench-mobile
+
+# Crews (ADR 0007). Omit to keep crews as records only (they stay pending).
+# With kubernetes: true the server creates crew-<slug> namespaces, a "crew"
+# service account and the key secret in each; its ServiceAccount needs RBAC
+# for namespaces, and for serviceaccounts, secrets and kagent ModelConfigs
+# in crew-* namespaces.
+crews:
+  kubernetes: true
+  gcpProject: acme-workbench
+  liteLLM:
+    url: http://litellm.workbench-gateway.svc.cluster.local:4000
+    masterKeyFile: /var/run/secrets/workbench/litellm-master-key
+    # Every crew's namespace gets ModelConfig workbench-gemini calling this
+    # gateway alias with the crew's key, so its bots are metered and stop
+    # at the crew's budget (the key's monthly budget at the gateway).
+    agentModel: gemini-3.8-flash
+    # The organisation's model list (ADR 0019; deploy/model/models.yaml):
+    # the gateway aliases the bot form offers, each priced at the gateway.
+    # Every crew's namespace also gets a ModelConfig for each
+    # (workbench-model-<alias>) with the crew's key. Omit to offer every
+    # chat model the gateway serves.
+    models: [gemini-3.8-flash, gemini-3.5-flash-lite, gemini-4-neon, gpt-oss-120b]
+  # A crew without a budget of its own may spend this much a month; omit
+  # to leave such crews uncapped.
+  defaultMonthlyBudgetCents: 2000
+  # A crew Workbench creates when someone presses Create for a crew a
+  # routing rule names (P1.24) gets this monthly budget; a platform
+  # engineer raises it on the crew page. Default 2000 ($20). The
+  # environment variable WORKBENCH_CREATED_CREW_BUDGET_CENTS overrides it.
+  createdCrewBudgetCents: 2000
+  # Provisioning adds each crew's namespace to Substrate's credential
+  # provider policy (ConfigMap k8s-credential-provider-namespace-policy in
+  # ate-system) and restarts the provider when it changed, as up.sh
+  # crew-credentials does; the chart's crews.credentialProvider grants it.
+  # Skipped where Substrate is not installed. These are the defaults.
+  credentialProvider:
+    namespace: ate-system
+    configMap: k8s-credential-provider-namespace-policy
+    deployment: k8s-credential-provider
+  # Every crew's namespace gets a copy of what the bot pack (agents/bots)
+  # needs from kagent's: the Harness kagent-default, the WorkerPool it runs
+  # on, and the RemoteMCPServers workbench-api, gitlab-mcp, build-mcp and,
+  # where kagent's namespace has them, cloudrun-mcp and jira-mcp.
+  botPrerequisites:
+    from: kagent
+  # Then the server applies each bot's kagent Agent there itself, in the
+  # shape up.sh bots applies the pack (P1.29), when the bot is created,
+  # changed, paused, resumed or retired, and every syncInterval. The chart's
+  # crews.rbac grants it. On by default; false leaves Agents to up.sh bots.
+  # botAgents: true
+  # The server creates the default crews and bots (agents/crews/defaults.yaml,
+  # P1.25) that are missing each time it starts: the Platform crew, owned by
+  # authorization.platformGroups, and its bots; and each person's "My work"
+  # crew (the Concierge and the Analyst) at their first sign-in. Existing
+  # ones are never changed. On by default with Kubernetes.
+  # seedDefaults: true
+# The work ledger (ADR 0008) runs without this section. phaseAgents turns on
+# the builder phase template: planner, builder, tester, reviewer and Verifier
+# each run as their own task session. Leave tester, reviewer or verifier out
+# and that check is left out of each phase.
+work:
+  phaseAgents:
+    planner: workbench/planner
+    builder: workbench/builder
+    tester: workbench/tester
+    reviewer: workbench/reviewer
+  # The agent that runs scheduled reports ("Send every Monday"). Left out,
+  # it is workbench-analyst in the namespace of the agent a report was
+  # scheduled from.
+  # reportAgent: workbench/workbench-analyst
+  maxAttempts: 3
+  sweepInterval: 30s
+# Work ingestion (ADR 0009): tickets, CI events, alerts and Teams mentions
+# become work items, routed to bots by deploy/routing/rules.yaml. Omit the
+# whole block to turn it off; omit a source to leave it unmounted.
+ingest:
+  routingRulesFile: /etc/workbench/routing-rules.yaml
+  queue: pubsub
+  pubsub:
+    project: acme-platform
+    topic: workbench-work-items
+    subscription: workbench-work-items-consumer
+  # The waker's activity endpoint: starts the paused workload pool first.
+  wakerUrl: http://workbench-waker.workbench.svc.cluster.local:8081/activity
+  # Each integration's webhook secret is derived from this key (ADR 0017);
+  # the receivers serve /hooks/ingest/<source>/<id>.<generation> with it.
+  integrationKeyFile: /var/run/secrets/workbench-ingest/integration-key
+  gitlab:
+    tokenFile: /var/run/secrets/workbench-ingest/gitlab-token
+  jira:
+    secretFile: /var/run/secrets/workbench-ingest/jira-secret
+    pollJql: project = OPS
+    pollInterval: 5m
+    baseUrl: https://acme.atlassian.net
+    email: workbench-bot@example.com
+    tokenFile: /var/run/secrets/workbench/ingest-jira-token
+  cloudMonitoring:
+    tokenFile: /var/run/secrets/workbench-ingest/cloudmonitoring-token
+  grafana:
+    secretFile: /var/run/secrets/workbench-ingest/grafana-secret
+
+# Integrations (ADR 0017): people connect a Jira or GitLab project, or an
+# alert source, from the app. Omit to turn the page off.
+integrations:
+  # How sources reach /hooks/ingest; defaults to publicUrl.
+  publicUrl: https://workbench.example.com
+  # Encrypts the credentials people give (32 bytes, raw, hex or base64).
+  credentialKeyFile: /var/run/secrets/workbench/integration-credential-key
+  # Hosts Workbench may call with a credential; empty means any public host.
+  allowedHosts: ["*.atlassian.net", "gitlab.com"]
+  # The Setup card's Connect button (ADR 0022): Workbench's OAuth
+  # application on GitLab, registered with the redirect
+  # <publicUrl>/integrations/setup/gitlab/callback and the api scope.
+  # Omit to have setup runs done by hand on the Integrations page.
+  # gitlabConnect:
+  #   baseUrl: https://gitlab.com
+  #   clientId: <application ID>
+  #   clientSecretFile: /var/run/secrets/workbench/gitlab-oauth-secret
+  # The Setup card's guided browser (ADR 0022, phase 2), for GitLab hosts
+  # without Connect: a browser pod per run in its own namespace, whose only
+  # way out is the setup egress proxy there, which opens HTTPS only to the
+  # GitLab host and the sign-in hosts below. Turn it on only once the
+  # cluster enforces NetworkPolicy, with setupBrowser.egress.image set in
+  # the Helm chart. Needs crews.kubernetes. List sign-in hosts exactly
+  # (acme.okta.com, not *.okta.com): a wildcard lets the browser reach
+  # every other company's sign-in page too.
+  # setupBrowser:
+  #   namespace: workbench-setup
+  #   image: us-docker.pkg.dev/acme-workbench/workbench/setup-browser@sha256:<digest>
+  #   signInHosts: ["sso.acme.example"]
+  #   # Default: setup-egress.<namespace>.svc:3128, the chart's Service.
+  #   # egressProxy: setup-egress.workbench-setup.svc:3128
+
+# Write-back: bots reply where the work came from, with attribution.
+writeBack:
+  gitlab:
+    baseUrl: https://gitlab.com
+    tokenFile: /var/run/secrets/workbench/writeback/gitlab-token
+  jira:
+    baseUrl: https://acme.atlassian.net
+    email: workbench-bot@example.com
+    tokenFile: /var/run/secrets/workbench/writeback/jira-token
+
+# Full chat in Teams (ADR 0015). Register an Azure Bot with the messaging
+# endpoint https://<publicUrl host>/bot/teams/messages and install the app
+# from deploy/teams/manifest.json. People link their Microsoft account once
+# in Workbench's Settings; until then the bot only tells them how.
+messaging:
+  bindAddress: ":8091"
+  defaultAgent: workbench-builders/workbench-builder
+  # Redraw a growing reply every few seconds; 0 posts it when the agent stops.
+  streamInterval: 3s
+  teams:
+    appId: 11111111-2222-3333-4444-555555555555
+    appPasswordFile: /var/run/secrets/workbench/teams-app-password
+    # A single-tenant app registration; omit for multi-tenant.
+    appTenant: 00000000-0000-0000-0000-000000000000
+    # Only these tenants' people may talk to the bot. Each needs the linked
+    # Microsoft issuer above.
+    tenants: ["00000000-0000-0000-0000-000000000000"]
+
+# The preview proxy (requirement 32): apps' test versions framed inside
+# Workbench. It listens on its own port and must be reached on an origin of
+# its own, never publicUrl's (Helm: preview.enabled and preview.host). With
+# {app} each app has its own host, which needs wildcard DNS and certificate;
+# without it every app shares one host. It fetches only an app's own test
+# version (the Cloud Run service <servicePrefix><app name>), with a JWT
+# signed as the server's service account for that one service. The account
+# needs roles/iam.serviceAccountTokenCreator on itself to sign, and
+# cloudrun-mcp lets it through IAP on each test version it deploys
+# (CLOUDRUN_PREVIEW_PROXY_SERVICE_ACCOUNT). With it on, no other address
+# can be recorded as an app's preview. Omit to open test versions in a new
+# tab.
+# preview:
+#   bindAddress: ":8092"
+#   origin: https://{app}.preview.workbench.example.com
+#   servicePrefix: wb-preview-
+#   # jwt (the default), or metadata to send a Google ID token instead, which
+#   # IAP accepts only with audience set to its OAuth client ID. Prefer jwt:
+#   # the ID token is good for every test version behind that client.
+#   idToken: jwt
+#   audience: ""
+#   sessionTtl: 8h
+
+# The Library (ADR 0012): agents, skills, MCP servers, workflows and app
+# views, versioned as digest-pinned OCI artifacts. Publishing is a
+# library_publish approval (organisation scope: the platform groups);
+# installing opens a merge request into the crew's GitOps path. Omit to turn
+# the Library off; `inMemory: true` is for development only.
+library:
+  repository: europe-docker.pkg.dev/acme-platform/workbench-library
+  reviewerGroups: [workbench-approvers]
+  gitops:
+    gitlab:
+      baseUrl: https://gitlab.example.com
+      project: platform/crews-gitops
+      targetBranch: main
+      tokenFile: /var/run/secrets/workbench/gitops-token
+    pathTemplate: "crews/{crew}"
+  reconcileInterval: 30s
+
+# Connector test copies (P4.5, ADR 0018). The connector builder runs each
+# connector it builds here, apart from the crew's real tools, and tries its
+# tools so the person sees real results in chat. Images come only from the
+# connector projects' own CI builds: merge requests' (the -mr repository)
+# and reviewed code's. A real deploy takes reviewed code's only. Needs
+# crews.kubernetes, and the chart's connectors.drafts for the namespace and
+# the server's Role there. Omit to leave the connector tools out.
+connectors:
+  draftNamespace: workbench-connector-drafts
+  testImagePrefixes:
+    - europe-west1-docker.pkg.dev/acme-platform/workbench-apps-mr/
+    - europe-west1-docker.pkg.dev/acme-platform/workbench-apps/
+  deployImagePrefixes:
+    - europe-west1-docker.pkg.dev/acme-platform/workbench-apps/
+  # Only the Workbench server (kagent's controller) may call a test copy.
+  callerNamespace: kagent
+  callerPodLabels:
+    app.kubernetes.io/name: kagent
+    app.kubernetes.io/component: controller
+
+# The learning loop (ADR 0011). Omit gateway to recall lessons by text search
+# with no model; the models named must be served by the model gateway.
+lessons:
+  gateway:
+    url: http://model-gateway.workbench-system.svc.cluster.local:4000/v1
+    apiKeyFile: /var/run/secrets/workbench/gateway-key
+    embeddingModel: text-embedding-005
+    chatModel: gemini-3.5-flash-lite
+  consolidateInterval: 1h
+  promoteAfter: 3
+
+# The Designer's images (plan P0.14). Omit and no agent can make images. The
+# key is under the model gateway's image-spend team, whose monthly budget is
+# the cap; the gateway refuses an image that would go past it.
+images:
+  gateway: http://model-gateway.workbench-system.svc.cluster.local:4000/v1
+  apiKeyFile: /var/run/secrets/workbench/image-key
+  model: gemini-nano-banana-3
+  priceUsd: 0.034
+  agents: [kagent/workbench-designer, kagent/workbench-concierge]
+
+# Bots (ADR 0010). Omit to define bots without running them. Heartbeat
+# watchers read GitLab and Jira with these read-only credentials; bot
+# definitions never hold credentials.
+bots:
+  run: true
+  heartbeatTick: 30s
+  trackInterval: 1m
+  gitlab:
+    baseUrl: https://gitlab.example.com
+    tokenFile: /var/run/secrets/workbench/bots-gitlab-token
+  jira:
+    baseUrl: https://example.atlassian.net
+    email: workbench-bots@example.com
+    tokenFile: /var/run/secrets/workbench/bots-jira-token

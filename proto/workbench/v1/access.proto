@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/thehaymaker/kagent-porcelain/server/gen/workbench/v1;workbenchv1";
+
+// AccessService is behind the "CLI and /mcp" screen (P5.14): the tools a
+// person's own coding agent or wb can call on /mcp, and the personal tokens
+// and CI keys that let a client in without a browser sign-in. A token acts
+// as the person who made it, within its scope; it works on /mcp only, and
+// never on this API.
+service AccessService {
+  // What /mcp offers a person: the person-facing tools and the limits on
+  // tokens.
+  rpc GetAccess(GetAccessRequest) returns (GetAccessResponse);
+  // The caller's personal tokens and the CI keys of their crews, newest
+  // first, including expired and revoked ones.
+  rpc ListAccessTokens(ListAccessTokensRequest) returns (ListAccessTokensResponse);
+  // Makes a token. The response carries its secret, which is not kept and
+  // cannot be read again. A CI key is for one crew and only its maintainers
+  // make one.
+  rpc CreateAccessToken(CreateAccessTokenRequest) returns (CreateAccessTokenResponse);
+  // Ends a token at once and for good: its owner, a maintainer of a CI
+  // key's crew, or a platform engineer.
+  rpc RevokeAccessToken(RevokeAccessTokenRequest) returns (RevokeAccessTokenResponse);
+  // The caller's own recent person-facing tool calls on /mcp, newest first.
+  rpc ListRecentCalls(ListRecentCallsRequest) returns (ListRecentCallsResponse);
+}
+
+enum AccessTokenKind {
+  ACCESS_TOKEN_KIND_UNSPECIFIED = 0;
+  // Acts as its owner in all of their crews.
+  ACCESS_TOKEN_KIND_PERSONAL = 1;
+  // Acts as the maintainer who made it, in one crew.
+  ACCESS_TOKEN_KIND_CI = 2;
+}
+
+enum AccessScope {
+  ACCESS_SCOPE_UNSPECIFIED = 0;
+  // Look only.
+  ACCESS_SCOPE_READ = 1;
+  // Also start bots and create goals.
+  ACCESS_SCOPE_RUN = 2;
+}
+
+enum AccessTokenStatus {
+  ACCESS_TOKEN_STATUS_UNSPECIFIED = 0;
+  ACCESS_TOKEN_STATUS_ACTIVE = 1;
+  ACCESS_TOKEN_STATUS_EXPIRED = 2;
+  ACCESS_TOKEN_STATUS_REVOKED = 3;
+}
+
+message AccessToken {
+  string id = 1;
+  AccessTokenKind kind = 2;
+  string name = 3;
+  AccessScope scope = 4;
+  // The person it acts as.
+  Person person = 5;
+  // A CI key's crew.
+  string crew_id = 6;
+  string crew_slug = 7;
+  string crew_name = 8;
+  // The first characters of the secret, to tell tokens apart.
+  string hint = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp expires_at = 11;
+  google.protobuf.Timestamp last_used_at = 12;
+  google.protobuf.Timestamp revoked_at = 13;
+  AccessTokenStatus status = 14;
+  // Whether the caller may revoke it.
+  bool can_revoke = 15;
+}
+
+// A tool on /mcp a person may call.
+message PersonTool {
+  string name = 1;
+  string title = 2;
+  string description = 3;
+  // The least scope a token needs to call it.
+  AccessScope scope = 4;
+}
+
+message GetAccessRequest {}
+
+message GetAccessResponse {
+  repeated PersonTool tools = 1;
+  // The longest a token may last, in days.
+  int32 max_days = 2;
+  // The crews the caller may make CI keys for.
+  repeated CrewRef key_crews = 3;
+}
+
+// A crew by its names.
+message CrewRef {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+}
+
+message ListAccessTokensRequest {}
+
+message ListAccessTokensResponse {
+  repeated AccessToken tokens = 1;
+}
+
+message CreateAccessTokenRequest {
+  AccessTokenKind kind = 1;
+  string name = 2;
+  AccessScope scope = 3;
+  // The CI key's crew, by ID or slug. Empty for a personal token.
+  string crew = 4;
+  // How long it lasts; 0 means the longest allowed.
+  int32 days = 5;
+}
+
+message CreateAccessTokenResponse {
+  AccessToken token = 1;
+  // The secret to give the client. Shown this once.
+  string secret = 2;
+}
+
+message RevokeAccessTokenRequest {
+  string id = 1;
+}
+
+message RevokeAccessTokenResponse {
+  AccessToken token = 1;
+}
+
+message ListRecentCallsRequest {
+  // How many to return; 20 unless given, 100 at most.
+  int32 limit = 1;
+}
+
+// One person-facing tool call on /mcp.
+message RecentCall {
+  google.protobuf.Timestamp time = 1;
+  string tool = 2;
+  // mcp (an MCP client) or wb.
+  string surface = 3;
+  // The token the call was made with; empty for a sign-in.
+  string token_name = 4;
+  AccessTokenKind token_kind = 5;
+  // False when the call was refused or failed.
+  bool ok = 6;
+}
+
+message ListRecentCallsResponse {
+  repeated RecentCall calls = 1;
+}

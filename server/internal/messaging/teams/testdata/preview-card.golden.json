@@ -1,0 +1,46 @@
+{
+  "attachments": [
+    {
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "body": [
+          {
+            "items": [
+              {
+                "text": "Supplier issues tracker",
+                "type": "TextBlock",
+                "weight": "Bolder",
+                "wrap": true
+              },
+              {
+                "isSubtle": true,
+                "text": "The preview version, to try in Workbench.",
+                "type": "TextBlock",
+                "wrap": true
+              },
+              {
+                "actions": [
+                  {
+                    "title": "Open the app",
+                    "type": "Action.OpenUrl",
+                    "url": "https://wb.example.com/apps/app_01"
+                  }
+                ],
+                "type": "ActionSet"
+              }
+            ],
+            "style": "emphasis",
+            "type": "Container"
+          }
+        ],
+        "msteams": {
+          "width": "Full"
+        },
+        "type": "AdaptiveCard",
+        "version": "1.5"
+      },
+      "contentType": "application/vnd.microsoft.card.adaptive"
+    }
+  ],
+  "type": "message"
+}

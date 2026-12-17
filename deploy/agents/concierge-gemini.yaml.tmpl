@@ -1,0 +1,119 @@
+# The Workbench Concierge (ADR 0021, decision 1) on Gemini, for the GKE test
+# cluster. Rendered by deploy/gcp/up.sh (apply_concierge): ${NAMESPACE}.
+#
+# The default chat agent: it turns a request into a goal on the work ledger
+# (work_plan) and shows it as a GoalCard; the person's Start runs the goal's
+# tasks as their own sessions (the builder, then the Verifier). It runs on
+# kagent's default harness and the workbench-gemini ModelConfig, which
+# up.sh model routes through the model gateway, so its calls are metered on
+# the platform agents' key until P0.3 attributes them to the requester.
+#
+# Skills: shaping-a-goal and explaining-in-plain-words (agents/skills), loaded
+# from the skills image, rendered by up.sh (render_agent, skills_image;
+# P2.26).
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-concierge
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Workbench's first agent: turns what a person wants into a goal they can
+    start, and says how it is going. Starts nothing and builds nothing itself.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-concierge-prompt
+    key: concierge.md
+  # Skills from agents/skills, in the skills image pinned by digest (up.sh
+  # skills_image) and read only when the agent asks (load_skill).
+  skills:
+    - name: shaping-a-goal
+      source:
+        oci: "${SKILLS_IMAGE}"
+        path: skills/shaping-a-goal
+    - name: explaining-in-plain-words
+      source:
+        oci: "${SKILLS_IMAGE}"
+        path: skills/explaining-in-plain-words
+  tools:
+    # Only what shaping and following a goal needs. work_plan creates a goal
+    # for the requester and never starts it without autoStart, which the
+    # prompt forbids; Start is the person's (decision 8).
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - workbench_get_requester
+          - workbench_get_app
+          - workbench_show
+          - work_plan
+          - work_board
+          - library_offers
+          # The requester's Inbox from chat (P2.11): these act as the
+          # requester and are refused unless they could do the same in the
+          # web app. The server makes the first start in a conversation, and
+          # every bulk action, wait for the requester's yes (decision 8).
+          - work_items_list
+          - work_item_start
+          - work_item_ignore
+          # Words to graph (P6.5): saves a workflow as the requester's draft
+          # in a crew they belong to. Neither tool publishes or runs one.
+          - workflow_blocks
+          - workflow_draft
+          # Integration setup (ADR 0022): offers a setup run and shows it as
+          # a SetupCard. A crew maintainer starts it from the card; the
+          # Concierge never sees or handles a token.
+          - integration_setup_offer
+          - memory_recall
+          - lesson_propose
+    # Report questions go to the Analyst in the same conversation
+    # (transfer_to_agent), so its table and chart cards appear in the
+    # person's chat. A Shared subagent (ADR 0006): kagent compiles it into
+    # the Concierge's runtime with only its own tools.
+    - subAgent:
+        name: analyst
+        description: >-
+          Answers a question about company data with read-only BigQuery
+          queries, shown as table and chart cards. Use for figures, counts,
+          trends and lists from data, asked for now.
+        templateRef: {name: workbench-analyst}
+    # "Make me a bot" goes to the agent builder, which interviews the
+    # person in this chat and saves the bot as a draft they own in their
+    # crew. It turns nothing on and grants only the crew's own tools.
+    - subAgent:
+        name: agent-builder
+        description: >-
+          Helps the person make a bot of their own for their crew: one job
+          done the same way each time, such as drafting release notes or
+          checking merge requests. Works out its tools and instructions,
+          checks it and saves it as a draft they own. Use when they ask for
+          a new bot or agent, or to change one they are drafting.
+        templateRef: {name: workbench-agent-builder}
+    # Questions about how an app looks or reads go to the Designer, which
+    # reviews the test version and comments; it changes nothing. It also
+    # makes images on request (plan P0.14).
+    - subAgent:
+        name: designer
+        description: >-
+          Reviews one of the person's apps (its words, forms, flow, and its
+          styles in the code) and says what would make it clearer. Use when
+          they ask how their app looks or reads, or want it to look different.
+          Also designs reports: offers two or three ways to lay out and word
+          a table or chart, and checks a built one reads plainly. Use when
+          they ask how a report should look or to make one easier to read.
+          Also makes an image (a mock-up, an illustration, an icon) when
+          they ask for one, shown in the chat; images come from a monthly
+          budget, so only when they ask.
+        templateRef: {name: workbench-designer}
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-concierge
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-concierge}
+  harnessRef: {name: kagent-default}

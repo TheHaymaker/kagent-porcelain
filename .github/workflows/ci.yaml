@@ -1,0 +1,348 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API contract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Breaking-change checks need an API on the base branch to compare
+      # against; the first PR into main has none.
+      - name: Base branch has an API
+        id: base
+        run: |
+          if git cat-file -e "origin/${{ github.base_ref || 'main' }}:proto/workbench/v1" 2>/dev/null; then
+            echo "has_api=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_api=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: bufbuild/buf-action@v1
+        with:
+          lint: true
+          format: false
+          breaking: ${{ github.event_name == 'pull_request' && steps.base.outputs.has_api == 'true' }}
+          breaking_against: "${{ github.event.repository.clone_url }}#branch=${{ github.base_ref }}"
+          pr_comment: false
+          push: false
+      - name: Catalogue copy is current
+        run: cmp catalogue/catalog.json server/internal/components/catalog.json
+      - name: Scaffold stylesheet copies are current
+        # Each web scaffold vendors scaffolds/_shared/workbench-app.css, so an
+        # app copied from it is self-contained.
+        run: |
+          cmp scaffolds/_shared/workbench-app.css scaffolds/python-fastapi-cloudrun/app/static/workbench-app.css
+          cmp scaffolds/_shared/workbench-app.css scaffolds/node-react-cloudrun/web/src/workbench-app.css
+
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # Lessons need pgvector (ADR 0011); the migration installs it.
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: workbench_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      WORKBENCH_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/workbench_test?sslmode=disable
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: The database image has pgvector, and the deploy grants install it
+        # Lessons need pgvector (ADR 0011). Run the provisioning script
+        # deploy/gcp/up.sh runs, twice (it must be idempotent), on a scratch
+        # database, as a database administrator would.
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE grants_check"
+          psql -h localhost -U postgres -d grants_check -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE kagent_owner" -c "CREATE ROLE kagent_readwrite"
+          for i in 1 2; do
+            psql -h localhost -U postgres -d grants_check -v ON_ERROR_STOP=1 -q -f "$GITHUB_WORKSPACE/deploy/database/grants.sql"
+          done
+          test "$(psql -h localhost -U postgres -d grants_check -Atc "SELECT extnamespace::regnamespace FROM pg_extension WHERE extname = 'vector'")" = extensions
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - name: Binary builds and validates the example configuration
+        run: |
+          go build -o bin/workbench ./cmd/workbench
+          mkdir -p /tmp/smoke/secrets && cd /tmp/smoke
+          cp $GITHUB_WORKSPACE/deploy/controller.example.yaml controller.yaml
+          cp $GITHUB_WORKSPACE/deploy/workbench.example.yaml workbench.yaml
+          echo "$WORKBENCH_TEST_DATABASE_URL" | tee secrets/database-owner-url > secrets/database-readwrite-url
+          openssl genpkey -algorithm ED25519 -out secrets/push-private-key.pem
+          $GITHUB_WORKSPACE/server/bin/workbench --config controller.yaml --workbench-config workbench.yaml --check-config
+      - name: BigQuery schema in deploy/ matches the exporter's
+        # up.sh platform creates and migrates the audit table from
+        # deploy/gcp/audit-schema.json; audit.TableSchema is what the
+        # exporter writes (ADR 0013).
+        run: |
+          python3 - <<'PY'
+          import json, re
+          src = open("internal/audit/bigquery.go").read()
+          want = json.loads(re.search(r"const TableSchema = `(.*?)`", src, re.S).group(1))
+          have = json.load(open("../deploy/gcp/audit-schema.json"))
+          assert have == want, "deploy/gcp/audit-schema.json differs from audit.TableSchema"
+          PY
+
+  tools:
+    name: GCP tool servers
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/go.mod
+          cache-dependency-path: tools/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  tool-images:
+    name: Tool image ${{ matrix.server }}
+    # The images deploy/gcp/cloudbuild.yaml builds, built here without
+    # pushing, so a Dockerfile change cannot break only the deploy.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [gitlab-mcp, cloudrun-mcp, artifactregistry-mcp, build-mcp, bigquery-mcp, jira-mcp, browser-mcp, setup-browser, setup-egress, waker]
+    steps:
+      - uses: actions/checkout@v4
+      - name: docker build
+        run: |
+          target=()
+          # browser-mcp and setup-browser carry Chromium: their own Dockerfile targets.
+          case "${{ matrix.server }}" in browser-mcp) target=(--target browser) ;; setup-browser) target=(--target setup-browser) ;; esac
+          docker build --build-arg SERVER=${{ matrix.server }} "${target[@]}" -t ${{ matrix.server }}:ci tools
+
+  model-gateway:
+    name: Model gateway
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: agents/model-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The image guard's tests read litellm-config.yaml.
+      - run: pip install pyyaml
+      - run: python3 -m unittest -v
+      - name: The gateway serves the models Workbench's configuration names
+        # lessons.gateway's embedding and chat models (ADR 0011) and every
+        # model up.sh may pick for the agents' ModelConfig (GEMINI_CANDIDATES)
+        # must be in LiteLLM's model_list.
+        run: |
+          python3 - <<'PY'
+          import re, yaml
+          names = {m["model_name"] for m in yaml.safe_load(open("litellm-config.yaml"))["model_list"]}
+          ex = yaml.safe_load(open("../../deploy/workbench.example.yaml"))
+          want = {ex["lessons"]["gateway"]["embeddingModel"], ex["lessons"]["gateway"]["chatModel"]}
+          up = open("../../deploy/gcp/up.sh").read()
+          candidates = re.search(r'GEMINI_CANDIDATES:-"([^"]+)"', up).group(1).split()
+          assert candidates, "up.sh names no GEMINI_CANDIDATES"
+          want.update(candidates)
+          missing = want - names
+          assert not missing, f"litellm-config.yaml lacks {sorted(missing)}"
+          PY
+
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Browser tests of the built app in mock mode: pages, the Home to
+      # conversation journey, the phone menu, and an axe scan of every page.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-e2e-results
+          path: web/test-results
+          retention-days: 7
+
+  scaffolds:
+    name: Scaffold ${{ matrix.scaffold }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scaffold: [python-fastapi-cloudrun, streamlit-bigquery, node-react-cloudrun, python-mcp-server]
+    defaults:
+      run:
+        working-directory: scaffolds/${{ matrix.scaffold }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: make lint test
+
+  deploy:
+    name: Helm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # test_render_agent.sh pins skills to the last commit that
+          # changed agents/skills/skills, as up.sh does.
+          fetch-depth: 0
+      - uses: azure/setup-helm@v4
+      - name: Lint the Workbench chart with the example configuration
+        run: |
+          python3 -c "import yaml; yaml.safe_dump({'config': yaml.safe_load(open('deploy/workbench.example.yaml'))}, open('/tmp/values.yaml','w'))"
+          helm lint deploy/helm/workbench -f /tmp/values.yaml
+          helm template wb deploy/helm/workbench -f /tmp/values.yaml > /dev/null
+      - name: The chart with every optional part on (GKE, waker, ingest, crews, Teams)
+        run: |
+          python3 - <<'PY'
+          import yaml
+          v = {"config": yaml.safe_load(open("deploy/workbench.example.yaml")),
+               "web": {"gke": {"staticIPName": "ip", "managedCertificate": True,
+                               "backendConfig": {"securityPolicy": "workbench-allowlist"}},
+                       "waker": {"enabled": True, "image": "waker:ci"}},
+               "ingest": {"enabled": True, "image": "workbench-ingest:ci", "gke": {"securityPolicy": "workbench-ingest"}},
+               "crews": {"rbac": True}, "messaging": {"enabled": True},
+               "connectors": {"drafts": {"enabled": True}},
+               "preview": {"enabled": True, "host": "preview.workbench.example.com"},
+               "setupBrowser": {"egress": {"image": "setup-egress:ci"}, "extraBlockedRanges": ["34.1.2.3/32"], "extraDnsAddresses": ["34.118.224.10/32"]}}
+          v["web"]["host"] = "workbench.example.com"
+          v["config"]["preview"] = {"origin": "https://preview.workbench.example.com"}
+          v["config"]["integrations"]["setupBrowser"] = {"image": "setup-browser:ci", "signInHosts": ["sso.acme.example"]}
+          yaml.safe_dump(v, open("/tmp/all.yaml", "w"))
+          PY
+          helm lint deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml
+          helm template wb deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml > /tmp/all-out.yaml
+          # Only /hooks/ingest/ may reach the receivers from outside.
+          python3 - <<'PY'
+          import yaml
+          docs = [d for d in yaml.safe_load_all(open("/tmp/all-out.yaml")) if d]
+          ing = [d for d in docs if d["kind"] == "Ingress"][0]
+          main = [r for r in ing["spec"]["rules"] if r["host"] == "workbench.example.com"]
+          paths = {p["path"]: p["backend"]["service"]["name"] for r in main for p in r["http"]["paths"]}
+          assert paths == {"/hooks/ingest/": "workbench-ingest", "/": "workbench-web"}, paths
+          # The preview host (requirement 32) reaches only the web app's
+          # nginx, has a certificate of its own, and the web app frames it.
+          preview = [r for r in ing["spec"]["rules"] if r["host"] == "preview.workbench.example.com"]
+          assert [p["backend"]["service"]["name"] for r in preview for p in r["http"]["paths"]] == ["workbench-web"], preview
+          assert ing["metadata"]["annotations"]["networking.gke.io/managed-certificates"] == "workbench-web,workbench-preview"
+          certs = {d["metadata"]["name"]: d["spec"]["domains"] for d in docs if d["kind"] == "ManagedCertificate"}
+          assert certs == {"workbench-web": ["workbench.example.com"], "workbench-preview": ["preview.workbench.example.com"]}, certs
+          import json
+          cfg = [d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "workbench-web-config"][0]
+          assert json.loads(cfg["data"]["config.json"])["previewOrigin"] == "https://preview.workbench.example.com"
+          # The setup browser (ADR 0022): its namespace is restricted and
+          # denies everything; browsers reach only the egress proxy, the
+          # proxy only DNS and public HTTPS, and only the server reaches a
+          # browser.
+          sb = [d for d in docs if d["metadata"].get("namespace") == "workbench-setup"]
+          ns = [d for d in docs if d["kind"] == "Namespace" and d["metadata"]["name"] == "workbench-setup"][0]
+          assert ns["metadata"]["labels"]["pod-security.kubernetes.io/enforce"] == "restricted"
+          pols = {d["metadata"]["name"]: d["spec"] for d in sb if d["kind"] == "NetworkPolicy"}
+          assert set(pols) == {"default-deny", "setup-browser-from-server", "setup-browser-egress",
+                               "setup-egress-from-browsers", "setup-egress-out"}, sorted(pols)
+          assert pols["default-deny"] == {"podSelector": {}, "policyTypes": ["Ingress", "Egress"]}, pols
+          assert pols["setup-browser-egress"]["egress"] == [{"to": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "setup-egress"}}}],
+                                                             "ports": [{"protocol": "TCP", "port": 3128}]}], pols["setup-browser-egress"]
+          assert pols["setup-egress-from-browsers"]["ingress"] == [{"from": [{"podSelector": {"matchLabels": {"app.kubernetes.io/name": "setup-browser"}}}],
+                                                                    "ports": [{"protocol": "TCP", "port": 3128}]}]
+          out = pols["setup-egress-out"]["egress"]
+          dns = [r for r in out if {"protocol": "UDP", "port": 53} in r["ports"]][0]
+          assert [t["ipBlock"]["cidr"] for t in dns["to"] if "ipBlock" in t] == ["169.254.20.10/32", "169.254.169.254/32", "34.118.224.10/32"], dns
+          assert all(p["port"] == 53 for p in dns["ports"]), dns
+          https = [r for r in out if r["ports"] == [{"protocol": "TCP", "port": 443}]][0]
+          block = https["to"][0]["ipBlock"]
+          assert block["cidr"] == "0.0.0.0/0" and {"10.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+                  "100.64.0.0/10", "198.18.0.0/15", "224.0.0.0/4", "240.0.0.0/4", "34.1.2.3/32"} <= set(block["except"]), block
+          assert len(out) == 2, out
+          frm = pols["setup-browser-from-server"]["ingress"][0]
+          assert frm["ports"] == [{"protocol": "TCP", "port": 8080}]
+          assert frm["from"] == [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "default"}},
+                                  "podSelector": {"matchLabels": {"app.kubernetes.io/name": "kagent", "app.kubernetes.io/component": "controller"}}}], frm
+          role = [d for d in sb if d["kind"] == "Role"][0]
+          assert role["rules"] == [{"apiGroups": [""], "resources": ["pods"], "verbs": ["create", "get", "list", "delete"]},
+                                   {"apiGroups": [""], "resources": ["secrets"], "verbs": ["create", "delete"]}], role
+          dep = [d for d in sb if d["kind"] == "Deployment"][0]["spec"]["template"]["spec"]
+          env = {e["name"]: e["value"] for e in dep["containers"][0]["env"]}
+          assert env["SETUP_EGRESS_HOSTS"].split(",") == ["gitlab.com", "*.gitlab-static.net", "challenges.cloudflare.com", "*.challenges.cloudflare.com", "accounts.google.com", "ssl.gstatic.com", "www.gstatic.com", "fonts.gstatic.com", "fonts.googleapis.com", "sso.acme.example"], env
+          assert "34.1.2.3/32" in env["SETUP_EGRESS_BLOCKED"].split(","), env
+          assert dep["automountServiceAccountToken"] is False and dep["containers"][0]["image"] == "setup-egress:ci"
+          svc = [d for d in sb if d["kind"] == "Service"][0]
+          assert svc["metadata"]["name"] == "setup-egress" and svc["spec"]["ports"][0]["port"] == 3128
+          quota = [d for d in sb if d["kind"] == "ResourceQuota"][0]["spec"]["hard"]
+          assert quota == {"pods": "7", "limits.cpu": "6000m", "limits.memory": "10752Mi", "limits.ephemeral-storage": "1408Mi"}, quota
+          assert [d for d in sb if d["kind"] == "LimitRange"], "no LimitRange"
+          PY
+          # Without the egress image, or in a namespace that is not its own,
+          # it does not render at all.
+          python3 -c "import yaml; v = yaml.safe_load(open('/tmp/all.yaml')); v['setupBrowser']['egress']['image'] = ''; yaml.safe_dump(v, open('/tmp/noegress.yaml', 'w'))"
+          if helm template wb deploy/helm/workbench -f /tmp/noegress.yaml --set-file routingRules=deploy/routing/rules.yaml > /dev/null 2>&1; then
+            echo "the setup browser rendered without an egress image" >&2; exit 1
+          fi
+          for bad in default kube-public workbench-connector-drafts crew-a; do
+            if helm template wb deploy/helm/workbench -f /tmp/all.yaml --set-file routingRules=deploy/routing/rules.yaml \
+                 --set "config.integrations.setupBrowser.namespace=$bad" > /dev/null 2>&1; then
+              echo "the setup browser rendered in namespace $bad" >&2; exit 1
+            fi
+          done
+          # Without config.integrations.setupBrowser, none of it renders.
+          if helm template wb deploy/helm/workbench -f /tmp/values.yaml | grep -q 'workbench-setup'; then
+            echo "the setup browser rendered without config.integrations.setupBrowser" >&2; exit 1
+          fi
+      - name: Kustomizations render
+        run: |
+          for k in agents/model-gateway agents/bots tools/deploy deploy/gateway; do
+            echo "== $k"; kubectl kustomize "$k" > /dev/null
+          done
+      - name: Deploy scripts parse
+        run: |
+          bash -n deploy/gcp/up.sh
+          bash deploy/gcp/test_secret_missing.sh
+          bash deploy/gcp/test_network_policy.sh
+          bash deploy/gcp/test_render_agent.sh
+          bash deploy/gcp/test_atelet_values.sh
+          bash -n deploy/teams/package.sh
+          python3 -m py_compile deploy/gitlab/setup.py deploy/gitlab/sample.py deploy/gitlab/connector_ci.py deploy/teams/icons.py
+          python3 -m unittest discover -s deploy/gitlab
+          python3 -c "import yaml; [list(yaml.safe_load_all(open(f))) for f in ['deploy/gcp/cloudbuild.yaml', 'deploy/routing/rules.yaml']]"

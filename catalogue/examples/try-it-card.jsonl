@@ -1,0 +1,2 @@
+{"version":"v0.9.1","createSurface":{"surfaceId":"try-app_01-phase-1","catalogId":"https://workbench.dev/catalogs/workbench/v1/catalog.json"}}
+{"version":"v0.9.1","updateComponents":{"surfaceId":"try-app_01-phase-1","components":[{"id":"root","component":"TryItCard","appId":"app_01","goalId":"g_01","taskId":"t_01","title":"Phase 1: log and see supplier issues","steps":["Add an issue for Acme: \"Late delivery\"","See it at the top of the open issues","Mark it resolved and see it leave the list"]}]}}

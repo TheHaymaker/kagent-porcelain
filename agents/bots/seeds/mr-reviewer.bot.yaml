@@ -1,0 +1,39 @@
+# Workbench bot record for the merge request reviewer.
+apiVersion: workbench.dev/v1
+kind: Bot
+metadata:
+  name: mr-reviewer
+  displayName: MR reviewer
+spec:
+  goal: >-
+    Give every merge request a prompt first review against the crew's
+    lessons and decisions. Comment and request changes; never approve or
+    merge.
+  agent: crew-pilot/mr-reviewer
+  triggers: [merge-requests]
+  heartbeat:
+    interval: 10m
+    watcher: gitlab_merge_requests
+    config:
+      project: workbench/apps/pilot-app
+      targetBranch: main
+  milestones:
+    - {id: first-review, title: First review within 30 minutes of opening}
+  # It hands a merge request on a bot's own branch back to that bot when
+  # its review requests changes (P1.28). The hand-back does not give that
+  # bot the merge request: its next update comes back here for review, and
+  # Workbench allows two review/fix rounds before a person takes over.
+  handoff: true
+  memoryScope: crew
+  toolGrants:
+    - server: workbench-api
+      tools: [bot_request_change, bot_milestone, memory_recall, lesson_propose, work_item_handoff, workbench_reply_to_work_item]
+    - server: gitlab-mcp
+      tools:
+        - gitlab_get_project
+        - gitlab_list_files
+        - gitlab_get_file
+        - gitlab_get_pipeline_status
+        - gitlab_list_merge_requests
+        - gitlab_get_merge_request
+        - gitlab_comment_merge_request

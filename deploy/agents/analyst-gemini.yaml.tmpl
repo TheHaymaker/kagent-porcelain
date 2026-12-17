@@ -1,0 +1,64 @@
+# The Workbench Analyst (P3.1, ADR 0021) on Gemini, for the GKE test
+# cluster. Rendered by deploy/gcp/up.sh (apply_analyst): ${NAMESPACE}.
+#
+# Answers questions from BigQuery with read-only queries and shows the
+# result as Table and Chart cards. The Concierge hands a report question to
+# it as a Shared subagent (transfer_to_agent), so its cards appear in the
+# person's chat; it is also its own Agent, for a goal's report task and,
+# later, scheduled reports (P3.2). Default harness, workbench-gemini through
+# the gateway. Its skill (building-reports) loads from the skills
+# image, rendered by up.sh (render_agent, skills_image; P2.26).
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: AgentTemplate
+metadata:
+  name: workbench-analyst
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  description: >-
+    Answers questions from company data in BigQuery with read-only queries,
+    shown as table and chart cards. Changes no data.
+  modelConfig: {name: workbench-gemini}
+  systemPromptFrom:
+    name: workbench-analyst-prompt
+    key: analyst.md
+  # Skills from agents/skills, in the skills image pinned by digest (up.sh
+  # skills_image) and read only when the agent asks (load_skill).
+  skills:
+    - name: building-reports
+      source:
+        oci: "${SKILLS_IMAGE}"
+        path: skills/building-reports
+  tools:
+    # Read-only: the create and delete tools are left out, and the default
+    # harness enforces this list. bigquery-mcp's own identity can only read.
+    - mcp:
+        server: {kind: RemoteMCPServer, name: bigquery-mcp}
+        tools:
+          - bigquery_list_datasets
+          - bigquery_list_tables
+          - bigquery_get_schema
+          - bigquery_dry_run_query
+          - bigquery_run_query
+    - mcp:
+        server: {kind: RemoteMCPServer, name: workbench-api}
+        tools:
+          - workbench_get_requester
+          - workbench_show
+          - work_report
+          - report_schedule
+          - report_make_dashboard
+          - memory_recall
+          - lesson_propose
+---
+apiVersion: api.kagent.dev/v1alpha3
+kind: Agent
+metadata:
+  name: workbench-analyst
+  namespace: ${NAMESPACE}
+  labels: {app.kubernetes.io/part-of: workbench}
+spec:
+  template:
+    ref: {name: workbench-analyst}
+  harnessRef: {name: kagent-default}

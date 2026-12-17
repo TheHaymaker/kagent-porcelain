@@ -1,0 +1,219 @@
+# The kagent release this chart sits beside.
+kagent:
+  # helm release name of kagent's chart
+  release: kagent
+  # kagent's fullname (the release name when it contains "kagent")
+  fullname: kagent
+
+# Rendered as /etc/workbench/workbench.yaml. See deploy/workbench.example.yaml.
+config: {}
+
+hooks:
+  port: 8090
+  # Where the model gateway runs; its usage reporter posts to the hooks port.
+  gatewayNamespace: workbench-system
+
+# The channel webhook listener (messaging.bindAddress): the Teams bot's
+# endpoint, proxied from the web app's public host at /bot/teams/messages
+# (ADR 0015). Enable with messaging.teams in config.
+messaging:
+  enabled: false
+  port: 8091
+
+# The preview proxy (requirement 32): apps' test versions framed inside
+# Workbench. The server serves it on its own listener (config.preview, which
+# must be set too, with origin https://<host>, "*" written as {app}); the web
+# app's nginx sends the preview host's requests there, and the Ingress routes
+# the host to the web app. The host must never be web.host.
+preview:
+  enabled: false
+  port: 8092
+  # preview.workbench.example.com: one host for every app (a browser then
+  # shows one app's preview at a time). *.preview.workbench.example.com: one
+  # host per app, which keeps apps' cookies and storage apart; it needs
+  # wildcard DNS and a wildcard certificate (tlsSecretName).
+  host: ""
+  # The TLS secret for the preview host. Not needed with
+  # web.gke.managedCertificate and a single host: a second Google-managed
+  # certificate is then made for it. Google-managed certificates cannot be
+  # wildcards, so a *. host always needs a secret.
+  tlsSecretName: ""
+
+# deploy/routing/rules.yaml, as text (helm --set-file routingRules=...).
+# Mounted beside the configuration as /etc/workbench/routing-rules.yaml;
+# point config.ingest.routingRulesFile there.
+routingRules: ""
+
+# The work-ingestion webhook receivers on their own (ADR 0009), on the web
+# app's always-on pool unless placed otherwise. With web.ingress enabled the
+# Ingress routes /hooks/ingest/ (only) to them. config.ingest must use
+# queue: pubsub, and its secret files must live under
+# /var/run/secrets/workbench-ingest (the Secret below, which the server
+# mounts too: deploy/helm/values-workbench.yaml).
+ingest:
+  enabled: false
+  image: ""
+  replicas: 1
+  port: 8090
+  secretName: workbench-ingest
+  # e.g. iam.gke.io/gcp-service-account; up.sh grants this account's
+  # Workload Identity principal Pub/Sub publish on the topic directly.
+  serviceAccountAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  gke:
+    # Cloud Armor policy for /hooks/ingest/* (the sources' egress ranges).
+    securityPolicy: ""
+
+# Crew provisioning (ADR 0007): RBAC for the server's service account (kagent's
+# controller) to create crew-* namespaces and their service accounts and Secrets.
+crews:
+  rbac: false
+  # Default: <kagent.fullname>-controller.
+  serviceAccount: ""
+  # A ValidatingAdmissionPolicy (Kubernetes 1.30+) limiting the namespaces
+  # the server may create or change to crew-*.
+  restrictNamespaces: true
+  # Substrate's credential provider (P1.24): with rbac, the server may read
+  # and patch its namespace policy ConfigMap and restart its Deployment,
+  # and nothing else in that namespace, so a crew created at runtime can
+  # use its gateway key without a deploy. Match the server's
+  # crews.credentialProvider settings (the defaults are these).
+  credentialProvider:
+    rbac: true
+    namespace: ate-system
+    configMap: k8s-credential-provider-namespace-policy
+    deployment: k8s-credential-provider
+
+# Connector test copies (P4.5): a namespace of their own and a Role there
+# for the server (templates/connector-drafts.yaml). Match config.connectors:
+# draftNamespace is the same name.
+connectors:
+  drafts:
+    enabled: false
+    namespace: workbench-connector-drafts
+
+# The setup browser (ADR 0022, phase 2): its namespace, the server's rights
+# there and its network rules (templates/setup-browser.yaml). It renders
+# only when config.integrations.setupBrowser is set.
+setupBrowser:
+  # Browsers running at once.
+  maxBrowsers: 5
+  # The setup egress proxy, the browsers' only way out: its image (pinned by
+  # digest; required) and how many run.
+  egress:
+    image: ""
+    replicas: 2
+  # The hosts a browser may open besides the company's sign-in hosts
+  # (config.integrations.setupBrowser.signInHosts) and
+  # config.integrations.gitlabConnect's host: GitLab.com, its assets and
+  # the Cloudflare check GitLab.com shows before sign-in.
+  gitlabHosts:
+    - gitlab.com
+    - "*.gitlab-static.net"
+    - challenges.cloudflare.com
+    # The check loads from subdomains too, such as brunhild.challenges.cloudflare.com.
+    - "*.challenges.cloudflare.com"
+    # GitLab.com's "Sign in with Google": Google's sign-in page and the
+    # files it loads.
+    - accounts.google.com
+    - ssl.gstatic.com
+    - www.gstatic.com
+    - fonts.gstatic.com
+    - fonts.googleapis.com
+  # Where the egress proxy may look names up besides kube-dns, on port 53
+  # only: NodeLocal DNSCache and Cloud DNS (the metadata server's resolver).
+  dnsAddresses:
+    - 169.254.20.10/32
+    - 169.254.169.254/32
+  # Addresses the egress proxy may never open (it also refuses them
+  # itself): private ranges (the cluster, the VPC, peered networks),
+  # carrier NAT, loopback, link-local (the metadata server,
+  # 169.254.169.254), and the reserved, benchmarking, multicast and
+  # documentation ranges.
+  blockedRanges:
+    - 0.0.0.0/8
+    - 10.0.0.0/8
+    - 100.64.0.0/10
+    - 127.0.0.0/8
+    - 169.254.0.0/16
+    - 172.16.0.0/12
+    - 192.0.0.0/24
+    - 192.0.2.0/24
+    - 192.88.99.0/24
+    - 192.168.0.0/16
+    - 198.18.0.0/15
+    - 198.51.100.0/24
+    - 203.0.113.0/24
+    - 224.0.0.0/4
+    - 240.0.0.0/4
+  # The cluster's own ranges when they are public: its API server's
+  # address, and pod or service ranges outside the private ones. up.sh
+  # fills these in from the cluster. The egress proxy will not start while
+  # it can reach the API server.
+  extraBlockedRanges: []
+  # More addresses the egress proxy may look names up at, on port 53 only:
+  # kube-dns's Service IP, which node-local-dns answers on itself when
+  # NodeLocal DNSCache is on (the packets are never DNATed to the kube-dns
+  # pods, so the pod rule above doesn't match them). up.sh fills it in.
+  extraDnsAddresses: []
+
+web:
+  enabled: true
+  replicas: 2
+  image: europe-docker.pkg.dev/acme-platform/workbench/workbench-web:0.1.0
+  host: workbench.example.com
+  # Served to the browser as /config.json.
+  runtimeConfig:
+    oidcIssuer: https://accounts.google.com
+    oidcClientId: workbench-web.apps.googleusercontent.com
+    apiBaseUrl: /api
+    defaultAgent: workbench-builders/workbench-builder
+    # Read by `wb login --server <host>` (ADR 0014). The client must offer
+    # the device authorization grant, and identity.issuers must list it
+    # among the issuer's audiences. Google's secret for such a client is
+    # not confidential; omit it for issuers that do not ask for one.
+    # cli:
+    #   issuer: https://accounts.google.com
+    #   clientId: workbench-cli.apps.googleusercontent.com
+    #   clientSecret: ""
+    # The preview proxy's own origin, never Workbench's; {app} becomes the
+    # app's name. Unset, the preview panel offers "open in a new tab".
+    # previewOrigin: https://{app}.preview.workbench.example.com
+  # Proxy /mcp to the server so engineers' own coding agents reach the crew
+  # (ADR 0005 amendment). Authentication is the server's, as for /api/.
+  publicMCP: true
+  ingress:
+    enabled: true
+    className: gce
+    annotations: {}
+    tlsSecretName: workbench-tls
+  # GKE-specific load balancer settings (ADR 0005). Omit on other clusters.
+  # gke:
+  #   staticIPName: workbench-web        # a reserved global address
+  #   managedCertificate: true           # Google-managed TLS for web.host
+  #   backendConfig:
+  #     timeoutSec: 3600                 # chat turns stream for minutes
+  #     securityPolicy: workbench-allowlist   # Cloud Armor
+  gke: {}
+  # https://<project>.firebaseapp.com when the web app signs in with Identity
+  # Platform: nginx serves its handler at /__/ on the app's own host.
+  authHandlerUpstream: ""
+  # Pods' placement, e.g. the small always-on node pool when the waker is on.
+  nodeSelector: {}
+  tolerations: []
+  # Pause the workload node pool after an idle period and start it on the next
+  # request (tools/internal/waker). Runs beside nginx; needs a Kubernetes
+  # service account with Workload Identity rights to resize the pool.
+  waker:
+    enabled: false
+    image: ""
+    project: ""
+    location: ""
+    cluster: ""
+    pool: workload
+    nodes: 2
+    idle: 1h
+    # Served on the pod (Service workbench-waker) for the server's ingest
+    # consumer and the ingest receivers; nginx uses loopback.
+    port: 8081

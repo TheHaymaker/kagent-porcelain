@@ -1,0 +1,317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://workbench.dev/catalogs/workbench/v1/catalog.json",
+  "title": "Workbench component catalogue",
+  "description": "The A2UI (v0.9.1) components Workbench agents may emit. Every surface (web, Teams, iOS, Android) renders exactly these. Layout components follow the A2UI basic catalogue; domain components carry Workbench meaning. A string property may be a literal or a data binding {\"path\": \"/json/pointer\"}.",
+  "catalogId": "https://workbench.dev/catalogs/workbench/v1/catalog.json",
+  "a2uiVersion": "v0.9.1",
+  "$defs": {
+    "DynamicString": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "object", "properties": { "path": { "type": "string", "pattern": "^/" } }, "required": ["path"], "additionalProperties": false }
+      ]
+    },
+    "DynamicNumber": {
+      "oneOf": [
+        { "type": "number" },
+        { "type": "object", "properties": { "path": { "type": "string", "pattern": "^/" } }, "required": ["path"], "additionalProperties": false }
+      ]
+    },
+    "Binding": {
+      "type": "object", "properties": { "path": { "type": "string", "pattern": "^/" } }, "required": ["path"], "additionalProperties": false
+    },
+    "NumberFormat": { "enum": ["number", "cents", "percent"] },
+    "ComponentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "Action": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "context": { "type": "object" }
+          },
+          "required": ["name"]
+        }
+      },
+      "required": ["event"]
+    },
+    "StepState": { "enum": ["pending", "running", "done", "failed", "skipped"] },
+    "Environment": { "enum": ["preview", "production"] }
+  },
+  "components": {
+    "Text": {
+      "description": "A run of text. Markdown is allowed in body variant.",
+      "properties": {
+        "text": { "$ref": "#/$defs/DynamicString" },
+        "variant": { "enum": ["h1", "h2", "h3", "body", "caption"] }
+      },
+      "required": ["text"]
+    },
+    "Column": {
+      "description": "Children stacked vertically.",
+      "properties": {
+        "children": { "type": "array", "items": { "$ref": "#/$defs/ComponentId" }, "maxItems": 50 },
+        "align": { "enum": ["start", "center", "end", "stretch"] }
+      },
+      "required": ["children"]
+    },
+    "Row": {
+      "description": "Children laid out horizontally; wraps on narrow surfaces.",
+      "properties": {
+        "children": { "type": "array", "items": { "$ref": "#/$defs/ComponentId" }, "maxItems": 20 },
+        "justify": { "enum": ["start", "center", "end", "spaceBetween"] },
+        "align": { "enum": ["start", "center", "end"] }
+      },
+      "required": ["children"]
+    },
+    "Card": {
+      "description": "A bordered container for one child.",
+      "properties": { "child": { "$ref": "#/$defs/ComponentId" } },
+      "required": ["child"]
+    },
+    "Divider": { "description": "A horizontal rule.", "properties": {}, "required": [] },
+    "Link": {
+      "description": "A link that opens in a new tab or the system browser. Only https URLs.",
+      "properties": {
+        "label": { "$ref": "#/$defs/DynamicString" },
+        "url": { "type": "string", "pattern": "^https://" }
+      },
+      "required": ["label", "url"]
+    },
+    "Button": {
+      "description": "Sends an action event back to the agent through Workbench.",
+      "properties": {
+        "label": { "$ref": "#/$defs/DynamicString" },
+        "variant": { "enum": ["primary", "secondary", "danger"] },
+        "action": { "$ref": "#/$defs/Action" }
+      },
+      "required": ["label", "action"]
+    },
+    "ApprovalCard": {
+      "description": "Points at a Workbench approval. The card's buttons, state and who may decide come from the ApprovalService, never from the agent, so an agent cannot draw an approval that the server would not honour.",
+      "properties": {
+        "approvalId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "summary": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["approvalId"]
+    },
+    "Progress": {
+      "description": "A build's steps and where it has reached.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "steps": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": { "type": "string" },
+              "state": { "$ref": "#/$defs/StepState" },
+              "detail": { "type": "string" }
+            },
+            "required": ["label", "state"]
+          }
+        },
+        "percent": { "$ref": "#/$defs/DynamicNumber" }
+      },
+      "required": ["steps"]
+    },
+    "DeployPreview": {
+      "description": "A deployment of an app to one environment, with a link to try it.",
+      "properties": {
+        "appId": { "type": "string" },
+        "appName": { "$ref": "#/$defs/DynamicString" },
+        "environment": { "$ref": "#/$defs/Environment" },
+        "url": { "type": "string", "pattern": "^https://" },
+        "revision": { "type": "string" },
+        "status": { "enum": ["deploying", "ready", "failed"] },
+        "logsUrl": { "type": "string", "pattern": "^https://" }
+      },
+      "required": ["appName", "environment", "status"]
+    },
+    "AppCard": {
+      "description": "An app from the registry. Clients refresh owner, status and URLs from the AppService by appId.",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1 },
+        "name": { "$ref": "#/$defs/DynamicString" },
+        "description": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["appId"]
+    },
+    "PreviewCard": {
+      "description": "A small live thumbnail of an app's preview (or production) site, with a link to open it. The address, version and when it last changed come from the AppService by appId, never from the agent, so an agent cannot point the thumbnail at another site.",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1 },
+        "environment": { "$ref": "#/$defs/Environment" },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["appId"]
+    },
+    "TryItCard": {
+      "description": "A phase ready to try: the phase's \"You can try\" steps, an Open the preview button, an Ask for a change button, and how many of the phase's checks passed. The preview address comes from the AppService by appId and the checks from the WorkService by goalId and taskId, never from the agent. Ask for a change sends the action ask_for_change back to the conversation.",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1 },
+        "goalId": { "type": "string", "minLength": 1 },
+        "taskId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "steps": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 200 } }
+      },
+      "required": ["appId", "steps"]
+    },
+    "GoalCard": {
+      "description": "Points at a goal on the work board. Its steps, status, whether its crew is ready, and the Start button come from the WorkService and ReadinessService, never from the agent. Start is the person's confirmation: one click starts the goal's ready tasks.",
+      "properties": {
+        "goalId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "summary": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["goalId"]
+    },
+    "BoardCard": {
+      "description": "A goal's board inline in the conversation: its steps in lanes (to do, doing, being checked, done, needs attention) with each step's checks, live from the WorkService. The agent names the goal; the lanes come from the server.",
+      "properties": {
+        "goalId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["goalId"]
+    },
+    "SetupCard": {
+      "description": "A setup run the Concierge offered for connecting a project (integration setup, ADR 0022). The agent names the run with the setupId integration_setup_offer returned; the plan, the steps and the Start and Cancel buttons come from the IntegrationService, never from the agent. Start is a crew maintainer's confirmation. It never shows a token.",
+      "properties": {
+        "setupId": { "type": "string", "minLength": 1 },
+        "title": { "$ref": "#/$defs/DynamicString" }
+      },
+      "required": ["setupId"]
+    },
+    "CostSummary": {
+      "description": "What something cost, against a limit if one applies.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "period": { "type": "string" },
+        "totalCents": { "$ref": "#/$defs/DynamicNumber" },
+        "limitCents": { "$ref": "#/$defs/DynamicNumber" },
+        "lines": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": { "label": { "type": "string" }, "cents": { "type": "number" } },
+            "required": ["label", "cents"]
+          }
+        }
+      },
+      "required": ["totalCents"]
+    },
+    "Table": {
+      "description": "Rows of figures under named columns, for a short list a person should read rather than a chart. Rows are a literal list or a binding into the data model; each row is an object keyed by the columns' keys, and every cell is shown as text. Long tables show their first rows and a Show all button.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "columns": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "label": { "type": "string" },
+              "format": { "enum": ["text", "number", "cents", "percent", "date"] }
+            },
+            "required": ["key", "label"],
+            "additionalProperties": false
+          }
+        },
+        "rows": {
+          "oneOf": [
+            { "type": "array", "maxItems": 200, "items": { "type": "object" } },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "emptyText": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["columns", "rows"]
+    },
+    "Chart": {
+      "description": "A bar or line chart of one to six series over shared labels (one value per label per series), on one axis that starts at zero. The same figures are always one click away as a table.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "kind": { "enum": ["bar", "line"] },
+        "labels": {
+          "oneOf": [
+            { "type": "array", "maxItems": 120, "items": { "type": "string" } },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "series": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+                  "values": {
+                    "oneOf": [
+                      { "type": "array", "maxItems": 120, "items": { "type": "number" } },
+                      { "$ref": "#/$defs/Binding" }
+                    ]
+                  }
+                },
+                "required": ["name", "values"],
+                "additionalProperties": false
+              }
+            },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "format": { "$ref": "#/$defs/NumberFormat" },
+        "emptyText": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["kind", "labels", "series"]
+    },
+    "ReportCard": {
+      "description": "A report the Analyst ran: a bar or line chart of one to six series over shared labels, with the place the figures were read from and two buttons the client draws, Send every Monday (action send_every_monday) and Make it a dashboard (action make_dashboard). The same figures are one click away as a table. Only the Analyst's read-only reports use it.",
+      "properties": {
+        "title": { "$ref": "#/$defs/DynamicString" },
+        "source": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "question": { "type": "string", "maxLength": 500 },
+        "kind": { "enum": ["bar", "line"] },
+        "labels": {
+          "oneOf": [
+            { "type": "array", "maxItems": 120, "items": { "type": "string" } },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "series": {
+          "oneOf": [
+            {
+              "type": "array",
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+                  "values": {
+                    "oneOf": [
+                      { "type": "array", "maxItems": 120, "items": { "type": "number" } },
+                      { "$ref": "#/$defs/Binding" }
+                    ]
+                  }
+                },
+                "required": ["name", "values"],
+                "additionalProperties": false
+              }
+            },
+            { "$ref": "#/$defs/Binding" }
+          ]
+        },
+        "format": { "$ref": "#/$defs/NumberFormat" },
+        "emptyText": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["title", "source", "kind", "labels", "series"]
+    }
+  }
+}
