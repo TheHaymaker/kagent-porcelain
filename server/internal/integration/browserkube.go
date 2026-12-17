@@ -70,6 +70,9 @@ type KubeBrowsers struct {
 	// EgressProxy is the setup egress proxy as host:port. Its name is
 	// looked up here, so the browser is handed an address and needs no DNS.
 	EgressProxy string
+	// Headless starts each browser without its virtual screen (the image
+	// runs Chrome on Xvfb by default). Only for a test of bot checks.
+	Headless bool
 	// Resolve looks a name up; nil means the system resolver (tests).
 	Resolve func(ctx context.Context, host string) ([]netip.Addr, error)
 }
@@ -147,6 +150,7 @@ func (k KubeBrowsers) Launch(ctx context.Context, l BrowserLaunch) (string, erro
 					// capabilities apply.
 					{Name: "BROWSER_NO_SANDBOX", Value: "true"},
 				},
+				// SETUP_BROWSER_XVFB is set below only for a headless test.
 				ReadinessProbe: &corev1.Probe{ProbeHandler: corev1.ProbeHandler{HTTPGet: &corev1.HTTPGetAction{Path: "/healthz",
 					Port: intstr.FromString("http")}}, PeriodSeconds: 2},
 				// /tmp is memory: its 512Mi counts against the memory limit,
@@ -168,6 +172,11 @@ func (k KubeBrowsers) Launch(ctx context.Context, l BrowserLaunch) (string, erro
 					DefaultMode: ref(int32(0o440))}}},
 			},
 		},
+	}
+	if k.Headless {
+		// An empty Xvfb path overrides the image's: Chrome runs headless.
+		c := &pod.Spec.Containers[0]
+		c.Env = append(c.Env, corev1.EnvVar{Name: "SETUP_BROWSER_XVFB", Value: ""})
 	}
 	if err := k.Client.Create(ctx, pod); err != nil {
 		return "", fmt.Errorf("starting the setup browser: %w", err)

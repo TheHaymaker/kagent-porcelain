@@ -187,6 +187,9 @@ jobs:
           # company's SSO hosts, comma separated (GitLab's own needs none).
           SETUP_BROWSER: ${{ vars.SETUP_BROWSER }}
           SETUP_BROWSER_SIGN_IN_HOSTS: ${{ vars.SETUP_BROWSER_SIGN_IN_HOSTS }}
+          # "true" runs setup browsers headless, only to test whether a bot
+          # check passes one; leave it unset otherwise.
+          SETUP_BROWSER_HEADLESS: ${{ vars.SETUP_BROWSER_HEADLESS }}
         run: |
           if [ -n "$INPUT_TAG" ]; then export TAG="$INPUT_TAG"; fi
           deploy/gcp/up.sh ${{ inputs.phase }}
