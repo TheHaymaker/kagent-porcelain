@@ -5,11 +5,12 @@ A person signs in with their company account, asks for an app in plain
 language, watches an agent build it in a sandbox, approves the steps that
 matter, and gets a running app with a record of everything that happened.
 
-Start with the [PRD](docs/prd.md). [docs/status.md](docs/status.md) says what
-is built, what is tested, and what is still missing.
-[docs/architecture.md](docs/architecture.md) describes the whole stack: every
-component, every Google Cloud product, the identities and their permissions,
-and how a request flows from idea to running test version.
+Start with [docs/README.md](docs/README.md), the index to the developer docs
+and the platform and infra docs, including the
+[Google Cloud setup map](docs/platform/gcp-setup-map.md). The
+[PRD](docs/prd.md) says what the product is for.
+[docs/architecture.md](docs/architecture.md) and [docs/status.md](docs/status.md)
+were written during the build and are partly out of date.
 
 ```
                 ┌─────────── web (React) ── later: Teams bot, iOS/Android
@@ -29,9 +30,10 @@ and how a request flows from idea to running test version.
 └───────────────┬───────────────────────────────────────────────┬───────────────────┘
                 │ PostgreSQL: kagent schema + workbench schema  │ production deploys
                 ▼                                               ▼ (approved only)
-   builder agents (Claude Code in Substrate sandboxes) ──► tools/: GitLab, Cloud Run
+   platform agents and crew bots (Gemini, on kagent) ──► tools/: GitLab, Cloud Run
    via model gateway (LiteLLM → Vertex AI)                 preview, Artifact Registry,
-                                                           BigQuery MCP servers
+                                                           BigQuery, build, Jira, browser
+                                                           MCP servers
 ```
 
 ## Repository
@@ -43,8 +45,8 @@ and how a request flows from idea to running test version.
 | [`server/`](server) | The Workbench server: kagent's controller as a library, plus Workbench's parts |
 | [`web/`](web) | The requester web app (React, Vite); runs fully in mock mode |
 | [`tools/`](tools) | GCP and GitLab MCP tool servers, preview-only, with kagent manifests |
-| [`agents/`](agents) | The Claude Code builder agent pack: templates, skills, sandbox image, egress, model gateway |
-| [`scaffolds/`](scaffolds) | Golden paths: FastAPI on Cloud Run, Streamlit on BigQuery, React + Express |
+| [`agents/`](agents) | The crew bot pack, crew templates, skills, prompts, the skills image and model gateway config (the platform agents' templates are in [`deploy/agents`](deploy/agents)) |
+| [`scaffolds/`](scaffolds) | Golden paths: FastAPI on Cloud Run, Streamlit on BigQuery, React + Express, Python MCP server |
 | [`deploy/`](deploy) | Example configuration, Helm overlay on kagent's chart, Workbench chart, database grants |
 | [`docs/`](docs) | PRD, architecture and tech stack, decision records, status |
 
@@ -82,16 +84,14 @@ buf lint && buf generate
 
 ## Deploy
 
-1. Provision PostgreSQL roles as kagent documents, then run
-   [`deploy/database/grants.sql`](deploy/database/grants.sql).
-2. Install kagent's own chart with
-   [`deploy/helm/values-workbench.yaml`](deploy/helm/values-workbench.yaml):
-   it swaps the controller image for `server/Dockerfile`'s and mounts the
-   Workbench configuration.
-3. Install [`deploy/helm/workbench`](deploy/helm/workbench) with your
-   configuration (start from
-   [`deploy/workbench.example.yaml`](deploy/workbench.example.yaml)).
-4. Apply [`tools/deploy`](tools/deploy) and [`agents/`](agents) (see their
-   READMEs).
+Workbench is deployed to Google Cloud by [`deploy/gcp/up.sh`](deploy/gcp/up.sh),
+one phase at a time, through the `deploy` GitHub workflow
+([`.github/workflows/deploy.yaml`](.github/workflows/deploy.yaml)). The
+platform docs cover it end to end:
 
-Nothing here has run on a cluster yet. That is phase 1.
+- [Deploy pipeline](docs/platform/deploy-pipeline.md): the workflow, its
+  variables and secrets, each phase, and how to roll back.
+- [Google Cloud setup map](docs/platform/gcp-setup-map.md): every Google Cloud
+  resource the system needs and how to check it.
+- [Cluster](docs/platform/cluster.md), [access and security](docs/platform/access-and-security.md)
+  and [operations](docs/platform/operations.md).

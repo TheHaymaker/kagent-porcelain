@@ -29,7 +29,7 @@ deploy/gcp/up.sh smoke       # end-to-end smoke test
 | Phase | Creates | Checks |
 |---|---|---|
 | `infra` | APIs; Artifact Registry repo `workbench`; GKE Standard cluster on the rapid channel, 3 × e2-standard-8, Workload Identity, with `certificates.k8s.io/v1beta1` ClusterTrustBundle and PodCertificateRequest | the cluster serves both certificate APIs Substrate needs |
-| `images` | twelve images tagged with the git commit (`deploy/gcp/cloudbuild.yaml`), among them `workbench-ingest`, `jira-mcp` and `browser-mcp` | Cloud Build succeeds |
+| `images` | fifteen images tagged with the git commit (`deploy/gcp/cloudbuild.yaml`), among them `workbench-ingest`, `jira-mcp` and `browser-mcp` | Cloud Build succeeds |
 | `kagent` | kagent CLI built at the pinned commit; `kagent install`: CRDs, PodCertificate controller, bundled PostgreSQL (with pgvector: `BUNDLED_POSTGRES_IMAGE`), Substrate, kagent | the controller rolls out |
 | `workbench` | generated secrets (in `.state/secrets`, git-ignored); the Workbench chart (config, hooks Service, web app); database grants; kagent's chart again with `deploy/helm/values-workbench.yaml` | the Workbench controller rolls out, migrations apply |
 | `platform` | see [below](#crews-ingestion-audit-library-lessons-and-teams) | |
