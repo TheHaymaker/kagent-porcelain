@@ -42,6 +42,8 @@
 .a2-browser-screen { position: relative; display: grid; place-items: center; background: var(--surface-3); border-radius: var(--radius); overflow: hidden; aspect-ratio: 3 / 2; outline: none; user-select: none; }
 .a2-browser.layout-expanded .a2-browser-screen { aspect-ratio: auto; min-height: 0; }
 .a2-browser-screen img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+/* The hidden box phone keyboards type into; 16px so phones do not zoom to it. */
+.a2-browser-ime { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; pointer-events: none; caret-color: transparent; }
 .a2-browser-screen.live { cursor: default; box-shadow: inset 0 0 0 2px var(--accent); touch-action: none; }
 .a2-browser-screen.live:focus-visible { box-shadow: inset 0 0 0 3px var(--accent); }
 .a2-browser-screen.watching { cursor: not-allowed; }

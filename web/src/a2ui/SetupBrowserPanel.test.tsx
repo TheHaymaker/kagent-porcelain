@@ -221,6 +221,54 @@ describe("SetupCard on the browser way in", () => {
     expect(screen.queryByRole("region", { name: "Setup browser" })).toBeNull();
   });
 
+  it("takes a phone keyboard's typing as text", async () => {
+    const inputs: SendSetupBrowserInputRequest[] = [];
+    useServices((r) =>
+      r.service(IntegrationService, {
+        getIntegrationSetup() {
+          return { setup: run({ status: IntegrationSetupStatus.STARTED, browserLive: true }) };
+        },
+        async *watchSetupBrowser(_req, ctx) {
+          yield { event: { case: "state" as const, value: browserState({ driver: SetupBrowserDriver.PERSON }) } };
+          yield { event: { case: "frame" as const, value: { jpeg: new Uint8Array([0xff, 0xd8]), width: 1280, height: 800, seq: 1n } } };
+          await untilAborted(ctx.signal);
+        },
+        sendSetupBrowserInput(req) {
+          inputs.push(req);
+          return {};
+        },
+      }),
+    );
+    card();
+    const box = (await screen.findByLabelText("Type into the page on gitlab.com")) as HTMLTextAreaElement;
+    const page = screen.getByRole("application");
+    // A tap on the page puts the typing in the box, which opens a phone's keyboard.
+    fireEvent.pointerDown(page, { clientX: 10, clientY: 10, button: 0 });
+    expect(document.activeElement).toBe(box);
+
+    // A phone keyboard's key press says nothing about the key: skip it.
+    fireEvent.keyDown(box, { key: "Unidentified", keyCode: 229 });
+    fireEvent.keyUp(box, { key: "Unidentified", keyCode: 229 });
+    // Its text arrives as input, then backspace, a composed word and Enter.
+    fireEvent(box, new InputEvent("input", { bubbles: true, inputType: "insertText", data: "b" }));
+    fireEvent(box, new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+    fireEvent(box, new InputEvent("input", { bubbles: true, inputType: "insertCompositionText", data: "bre" }));
+    fireEvent.compositionEnd(box, { data: "brett@example.com" });
+    fireEvent(box, new InputEvent("input", { bubbles: true, inputType: "insertLineBreak" }));
+    await waitFor(() => expect(inputs.length).toBeGreaterThanOrEqual(7));
+    const sent = inputs.filter((i) => i.input?.kind !== "mouse").map((i) => [i.input?.kind, i.input?.type, i.input?.key, i.input?.text]);
+    expect(sent).toEqual([
+      ["text", "", "", "b"],
+      ["key", "down", "Backspace", ""],
+      ["key", "up", "Backspace", ""],
+      ["text", "", "", "brett@example.com"],
+      ["key", "down", "Enter", "\r"],
+      ["key", "up", "Enter", ""],
+    ]);
+    // The box is reset after each edit, so backspace always has something to delete.
+    expect(box.value).toBe(" ");
+  });
+
   it("says when a page was refused and what Workbench asks", async () => {
     useServices((r) =>
       r.service(IntegrationService, {

@@ -7,7 +7,7 @@
  * them (to sign in or press Create) or when they take control. Frames and
  * input pass through the Workbench server; nothing typed is kept.
  */
-import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type WheelEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type CompositionEvent, type FormEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type WheelEvent } from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { Lock, LockOpen, Maximize2, Minimize2, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { api } from "@/api/clients";
@@ -22,6 +22,11 @@ export const RECONNECT_MS = 2000;
 export const MOVE_MS = 33;
 /** A paste is cut to what the browser takes in one go. */
 const MAX_PASTE_BYTES = 4096;
+/**
+ * What the hidden typing box holds between edits, so a phone keyboard's
+ * backspace still has something to delete (and so still tells us).
+ */
+const IME_REST = " ";
 
 type Frame = { url: string; width: number; height: number };
 type Layout = "float" | "docked" | "expanded";
@@ -81,6 +86,10 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const frameRef = useRef<Frame | undefined>(undefined);
   const screenRef = useRef<HTMLDivElement>(null);
+  // Phone keyboards (and tools that type for someone) send text, not key
+  // presses, and only to a box that takes text. This hidden box is where
+  // the person's typing lands; what arrives is passed on and the box reset.
+  const imeRef = useRef<HTMLTextAreaElement>(null);
   const onEndedRef = useRef(onEnded);
   // Whether the browser has answered yet: until it has, "not ready" is
   // the pod still starting, not something to show.
@@ -177,6 +186,60 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
     send(m);
   }, [send]);
 
+  /** Puts the person's typing on the page: the hidden box if there is one. */
+  function focusScreen() {
+    const ime = imeRef.current;
+    if (ime) {
+      ime.focus({ preventScroll: true });
+      resetIme();
+    } else screenRef.current?.focus();
+  }
+
+  function resetIme() {
+    const ime = imeRef.current;
+    if (!ime) return;
+    ime.value = IME_REST;
+    ime.setSelectionRange(IME_REST.length, IME_REST.length);
+  }
+
+  function pressKey(key: string, code: string, keyCode: number, text = "") {
+    send({ kind: "key", type: "down", key, code, keyCode, text, modifiers: 0 });
+    send({ kind: "key", type: "up", key, code, keyCode, text: "", modifiers: 0 });
+  }
+
+  function onImeInput(e: FormEvent<HTMLTextAreaElement>) {
+    if (!yourTurn) {
+      resetIme();
+      return;
+    }
+    const ne = e.nativeEvent as InputEvent;
+    switch (ne.inputType) {
+      case "insertCompositionText":
+        // A word still being composed: it comes whole at compositionend.
+        return;
+      case "insertLineBreak":
+      case "insertParagraph":
+        pressKey("Enter", "Enter", 13, "\r");
+        break;
+      case "deleteContentBackward":
+        pressKey("Backspace", "Backspace", 8);
+        break;
+      case "deleteContentForward":
+        pressKey("Delete", "Delete", 46);
+        break;
+      default: {
+        const text = ne.data ?? "";
+        if (text) send({ kind: "text", text: cutUtf8(text, MAX_PASTE_BYTES) });
+      }
+    }
+    resetIme();
+  }
+
+  function onImeCompositionEnd(e: CompositionEvent<HTMLTextAreaElement>) {
+    if (yourTurn && e.data) send({ kind: "text", text: cutUtf8(e.data, MAX_PASTE_BYTES) });
+    resetIme();
+  }
+
   function point(e: { clientX: number; clientY: number }) {
     const el = screenRef.current;
     const f = frameRef.current;
@@ -188,7 +251,7 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
     if (!yourTurn) return;
     const p = point(e);
     if (!p) return;
-    screenRef.current?.focus();
+    focusScreen();
     // A move waiting to go would land after the press.
     if (moveTimer.current) {
       clearTimeout(moveTimer.current);
@@ -224,6 +287,9 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
 
   function onKey(e: KeyboardEvent<HTMLDivElement>, type: "down" | "up") {
     if (!yourTurn) return;
+    // A phone keyboard's key, or one mid-word: what it types arrives as
+    // text in the hidden box instead.
+    if (e.key === "Unidentified" || e.keyCode === 229 || e.nativeEvent.isComposing) return;
     // Paste is the browser's own: it arrives as text below.
     if (type === "down" && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return;
     e.preventDefault();
@@ -252,7 +318,7 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
     try {
       const res = await api.integrations.setSetupBrowserControl({ id: setupId, take });
       if (res.state) setState(res.state);
-      if (take) screenRef.current?.focus();
+      if (take) focusScreen();
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -336,6 +402,21 @@ export function SetupBrowserPanel({ setupId, onStop, onEnded }: { setupId: strin
         onPaste={onPaste}
         onContextMenu={(e: MouseEvent) => yourTurn && e.preventDefault()}
       >
+        {yourTurn && (
+          <textarea
+            ref={imeRef}
+            className="a2-browser-ime"
+            aria-label={`Type into the page on ${host}`}
+            tabIndex={-1}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            defaultValue={IME_REST}
+            onInput={onImeInput}
+            onCompositionEnd={onImeCompositionEnd}
+          />
+        )}
         {frame ? (
           <img src={frame.url} width={frame.width} height={frame.height} alt={state?.title || "The setup browser's page"} draggable={false} />
         ) : (

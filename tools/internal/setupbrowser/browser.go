@@ -309,7 +309,9 @@ func (b *Browser) start() error {
 }
 
 // watchRequests lets requests to the allowed hosts through and fails all
-// others.
+// others. Only a refused page (the tab or a frame in it) is shown to the
+// person: a site's own analytics, ads and the like are refused quietly,
+// since nothing they need is missing.
 func (b *Browser) watchRequests() {
 	for ev, err := range chromedp.Events(b.ctx, fetch.RequestPaused) {
 		if err != nil {
@@ -324,7 +326,11 @@ func (b *Browser) watchRequests() {
 			if u != nil {
 				host = u.Hostname()
 			}
-			b.update(func(s *State) { s.Blocked = host })
+			if ev.ResourceType == network.ResourceTypeDocument {
+				b.update(func(s *State) { s.Blocked = host })
+			} else {
+				b.log.Debug("refused a page's request", "host", host, "type", ev.ResourceType.String())
+			}
 			_, _ = chromedp.Call(b.ctx, fetch.FailRequest, fetch.FailRequestParams{RequestID: ev.RequestID, ErrorReason: network.ErrorReasonBlockedByClient})
 		}
 	}
