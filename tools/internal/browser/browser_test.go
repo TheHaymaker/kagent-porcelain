@@ -171,7 +171,8 @@ func TestToolsAndAnnotations(t *testing.T) {
 	cs := mcpxtest.Connect(t, s, "")
 	tools := mcpxtest.ToolMap(t, cs)
 	want := []string{"browser_open_page", "browser_click_element", "browser_fill_field", "browser_read_text",
-		"browser_take_screenshot", "browser_wait_for", "browser_close_session"}
+		"browser_take_screenshot", "browser_wait_for", "browser_set_screen_size", "browser_check_accessibility",
+		"browser_close_session"}
 	if len(tools) != len(want) {
 		t.Fatalf("got %d tools", len(tools))
 	}

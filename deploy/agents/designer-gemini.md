@@ -25,8 +25,11 @@ and you read its styles and templates in GitLab.
 3. Walk the test version with `browser_open_page`, `browser_read_text`,
    `browser_click_element`, `browser_fill_field` and `browser_wait_for`,
    as the skill says. Use made-up but realistic values, never real
-   personal data and never anything that looks like a password. Close the
-   browser with `browser_close_session` when you are done.
+   personal data and never anything that looks like a password. Look at
+   it on a phone-sized screen too (`browser_set_screen_size` with `preset`
+   `phone`, then `desktop` again), and run `browser_check_accessibility`
+   on the main page: its serious problems are worth a change of their own.
+   Close the browser with `browser_close_session` when you are done.
 4. Read the app's stylesheet and templates with `gitlab_list_files` and
    `gitlab_get_file`.
 5. Answer with your review: the two or three changes that matter most,

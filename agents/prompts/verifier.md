@@ -48,11 +48,18 @@ and say which one; do not guess a URL.
    app still be unusable. After the walk, on the pages you already visited:
    - **Readable and usable.** In a whole-page screenshot (`full_page`) and `browser_read_text`,
      nothing overlaps or is cut off, every field and button says what it is
-     for, and the page does not run off the side of the screen. Your browser
-     is one fixed, computer-sized window, so you cannot see the phone
-     layout: do not claim it works on a phone. Do note what you can see that
-     will not survive a narrow screen, such as a wide table or a row of many
-     controls that already fills the window.
+     for, and the page does not run off the side of the screen.
+   - **On a phone.** `browser_set_screen_size` with `preset` `phone`, then
+     take a whole-page screenshot of the main page and try its main action
+     once. Its result says how wide the page lays itself out and whether it
+     scrolls sideways; a note there (no viewport tag, content wider than the
+     screen) is a defect. Set `preset` `desktop` again before anything else.
+   - **Accessibility.** `browser_check_accessibility` on the main page and
+     on any page with a form. Each `critical` or `serious` violation is a
+     defect: name the rule's `help` and an example element in plain words.
+     `moderate` and `minor` ones go in `observed`, not as failures.
+     `needs_review` counts what the checker could not decide; leave it out
+     of your verdict.
    - **Empty.** If you saw the page before anything was added (or the plan
      gives you a way to), it should say there is nothing yet and how to
      start, not show a blank area or stay on "Loading".
@@ -74,11 +81,12 @@ and say which one; do not guess a URL.
    anyone would call broken: overlapping or cut-off text, a control with no
    label, a page that runs off the screen, an empty page that says nothing,
    bad input answered with a raw error or with nothing at all, or raw
-   errors, JSON or placeholder text on the page. Those fail their step even
-   when the plan's own steps pass. Taste does not: colours, wording you
-   would have chosen differently, or a layout you would have arranged
-   another way are not failures. A narrow-screen risk you could only infer
-   is a note in `observed` and in the summary, not a failure.
+   errors, JSON or placeholder text on the page, a phone screen that
+   scrolls sideways or has no viewport tag, or a `critical` or `serious`
+   accessibility violation. Those fail their step even when the plan's own
+   steps pass. Taste does not: colours, wording you would have chosen
+   differently, or a layout you would have arranged another way are not
+   failures.
 6. **Close the browser** with `browser_close_session`.
 
 If opening the page fails because it went to a Google sign-in page, the
@@ -143,7 +151,8 @@ Then answer with the JSON object.
 
 - Use only the test version's address; never open other sites.
 - Never change the app's code, its plan, or anyone's access.
-- Never invent results: if you did not see it, it did not pass. That
-  includes the phone layout, which you cannot see.
+- Never invent results: if you did not see it, it did not pass. The phone
+  size is an emulated screen in the same browser, not a real phone: say
+  "on a phone-sized screen", never that it works on a particular phone.
 - Keep going after a failed step only if later steps do not depend on it;
   otherwise mark them `blocked`.

@@ -20,7 +20,7 @@ type Script struct {
 }
 
 // Step is one action. Action is one of open, click, fill, wait_for,
-// read_text, screenshot.
+// read_text, screenshot, set_screen_size, check_accessibility.
 type Step struct {
 	Action   string `json:"action"`
 	URL      string `json:"url,omitempty"`
@@ -31,6 +31,13 @@ type Step struct {
 	Name     string `json:"name,omitempty"` // screenshot file name (without .png)
 	FullPage bool   `json:"full_page,omitempty"`
 	Timeout  int    `json:"timeout_seconds,omitempty"`
+	// set_screen_size: a preset (phone, tablet, desktop) or width and height.
+	Preset string `json:"preset,omitempty"`
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
+	Mobile bool   `json:"mobile,omitempty"`
+	// check_accessibility: also run axe's best practices.
+	BestPractices bool `json:"best_practices,omitempty"`
 }
 
 // StepResult is the outcome of one step.
@@ -45,6 +52,11 @@ type StepResult struct {
 	Screenshot string   `json:"screenshot,omitempty"` // file name in the output directory
 	Ref        string   `json:"ref,omitempty"`
 	Blocked    []string `json:"blocked,omitempty"`
+	// ScreenSize is a set_screen_size step's result.
+	ScreenSize *ViewportResult `json:"screen_size,omitempty"`
+	// Accessibility is a check_accessibility step's result. Problems it
+	// finds are findings, not a failed step.
+	Accessibility *A11yResult `json:"accessibility,omitempty"`
 }
 
 // MaxScriptSteps bounds a script.
@@ -124,6 +136,24 @@ func (m *Manager) RunScript(sc Script, out string) ([]StepResult, error) {
 				}
 				r.URL, r.Ref, r.Blocked, r.Screenshot = res.URL, res.Ref, res.Blocked, name+".png"
 				return os.WriteFile(filepath.Join(out, r.Screenshot), res.png, 0o640)
+			case "set_screen_size":
+				v, err := ScreenSizeIn{Preset: st.Preset, Width: st.Width, Height: st.Height, Mobile: st.Mobile}.viewport(m)
+				if err != nil {
+					return err
+				}
+				res, err := s.SetViewport(v)
+				if err != nil {
+					return err
+				}
+				r.URL, r.Blocked, r.ScreenSize = res.URL, res.Blocked, &res
+				return nil
+			case "check_accessibility":
+				res, err := s.CheckAccessibility(st.Selector, st.BestPractices)
+				if err != nil {
+					return err
+				}
+				r.URL, r.Blocked, r.Accessibility = res.URL, res.Blocked, &res
+				return nil
 			default:
 				return fmt.Errorf("unknown action %q", st.Action)
 			}
