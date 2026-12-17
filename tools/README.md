@@ -316,10 +316,15 @@ account IAP access on each preview (`CLOUDRUN_VERIFIER_SERVICE_ACCOUNT`).
 | `browser_read_text` | visible text of the page or an element (≤32 KiB) | yes | no | yes | no | no |
 | `browser_take_screenshot` | PNG (viewport or full page, ≤4 MiB) as base64 with a `sha256:` ref; a copy in `BROWSER_ARTIFACT_DIR` if set | yes | no | yes | no | no |
 | `browser_wait_for` | wait ≤30 s for text or a visible selector; `found: false` on timeout | yes | no | yes | no | no |
+| `browser_set_screen_size` | emulate a `phone` (390×844, mobile, touch), `tablet` (820×1180) or `desktop` screen, or a width and height (320 to 2560); reports the layout width, sideways scrolling and a missing viewport tag | no | no | yes | no | no |
+| `browser_check_accessibility` | run [axe-core](internal/browser/axe/README.md) for WCAG 2.2 A and AA (and best practices on ask) over the page or one element, in an isolated world the page's scripts cannot touch; rules broken, most serious first, ≤40, with three examples each | yes | no | yes | no | no |
 | `browser_close_session` | close the browser and its profile | no | no | yes | no | no |
 
 `browser-mcp -run steps.json -out DIR` runs the same actions from a script
-and writes `results.json` and the screenshots, for scripted checks. The
+(`open`, `click`, `fill`, `wait_for`, `read_text`, `screenshot`,
+`set_screen_size`, `check_accessibility`) and writes `results.json` and the
+screenshots, for scripted checks. Accessibility problems are findings in
+the result, not a failed step. The
 SandboxTemplate that ran it for the Claude-harness Verifier was retired with
 that pack on 15 Dec 2026 (`agents/README.md`).
 

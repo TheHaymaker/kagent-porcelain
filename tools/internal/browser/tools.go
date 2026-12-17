@@ -25,6 +25,7 @@ const MaxRequestBytes = 256 << 10
 // Instructions is advertised to MCP clients.
 const Instructions = `A headless browser for trying a Workbench app's test version the way its requester would.
 Start with browser_open_page (it returns a session id), then browser_click_element, browser_fill_field, browser_wait_for and browser_read_text, and browser_take_screenshot for evidence. Close the session when done.
+Use browser_set_screen_size to try the app on a phone or tablet screen, and browser_check_accessibility to find WCAG problems on the page.
 Only the app's preview origin can be opened; anything else the page tries to load is refused and listed under "blocked".
 Prefer finding things by the text a person sees (a button's label, a field's label) over CSS selectors.`
 
@@ -61,6 +62,18 @@ func Register(s *mcpx.Server, m *Manager) {
 		Description: "Wait until some text appears on the page, or a CSS selector is visible (up to 30 seconds). Returns found: false on timeout rather than failing.",
 		Annotations: mcpx.ReadOnly("Wait for", false),
 	}, m.waitFor)
+	mcpx.AddTool(s, &mcp.Tool{
+		Name: "browser_set_screen_size",
+		Description: "Resize the browser's screen to a phone, tablet or desktop, or to a width and height, and report how the page fits " +
+			"(its layout width, whether it scrolls sideways, a missing viewport tag). The size holds until it is set again.",
+		Annotations: mcpx.Mutating("Set screen size", false, true, false),
+	}, m.setViewport)
+	mcpx.AddTool(s, &mcp.Tool{
+		Name: "browser_check_accessibility",
+		Description: fmt.Sprintf("Check the page, or one element by CSS selector, for WCAG 2.2 A and AA problems with axe-core %s. "+
+			"Returns the rules it breaks, most serious first, with a few example elements each. Some issues need a person's eye; needs_review counts them.", AxeVersion),
+		Annotations: mcpx.ReadOnly("Check accessibility", false),
+	}, m.checkA11y)
 	mcpx.AddTool(s, &mcp.Tool{
 		Name:        "browser_close_session",
 		Description: "Close a browser session and throw away its cookies and storage.",
@@ -231,6 +244,75 @@ func (m *Manager) waitFor(_ context.Context, _ mcpx.Call, in WaitIn) (WaitResult
 		return WaitResult{}, err
 	}
 	return s.WaitFor(t, time.Duration(validate.Bounded(in.TimeoutSeconds, 10, 30))*time.Second)
+}
+
+// ScreenSizeIn are the arguments of browser_set_screen_size.
+type ScreenSizeIn struct {
+	Session string `json:"session" jsonschema:"session id from browser_open_page"`
+	Preset  string `json:"preset,omitempty" jsonschema:"phone (390x844), tablet (820x1180) or desktop; or give width and height instead"`
+	Width   int    `json:"width,omitempty" jsonschema:"screen width in CSS pixels, 320 to 2560"`
+	Height  int    `json:"height,omitempty" jsonschema:"screen height in CSS pixels, 320 to 2560"`
+	Mobile  bool   `json:"mobile,omitempty" jsonschema:"with width and height: tell the page it is on a phone or tablet (touch, mobile layout)"`
+}
+
+// viewport turns the arguments into a Viewport.
+func (in ScreenSizeIn) viewport(m *Manager) (Viewport, error) {
+	if in.Preset != "" {
+		if in.Width != 0 || in.Height != 0 || in.Mobile {
+			return Viewport{}, validate.Errorf("preset", "give a preset or a width and height, not both")
+		}
+		v, err := m.ViewportPreset(in.Preset)
+		if err != nil {
+			return Viewport{}, validate.Errorf("preset", "%v", err)
+		}
+		return v, nil
+	}
+	if in.Width == 0 || in.Height == 0 {
+		return Viewport{}, validate.Errorf("preset", "give a preset (%s) or both width and height", presetNames())
+	}
+	if in.Width < MinViewport || in.Width > MaxViewport || in.Height < MinViewport || in.Height > MaxViewport {
+		return Viewport{}, validate.Errorf("width", "width and height must each be %d to %d", MinViewport, MaxViewport)
+	}
+	return Viewport{Width: in.Width, Height: in.Height, Mobile: in.Mobile, Touch: in.Mobile}, nil
+}
+
+func (m *Manager) setViewport(_ context.Context, _ mcpx.Call, in ScreenSizeIn) (ViewportResult, error) {
+	if err := (SessionIn{in.Session}).check(); err != nil {
+		return ViewportResult{}, err
+	}
+	if err := validate.Text("preset", in.Preset, false, 20); err != nil {
+		return ViewportResult{}, err
+	}
+	v, err := in.viewport(m)
+	if err != nil {
+		return ViewportResult{}, err
+	}
+	s, err := m.Get(in.Session)
+	if err != nil {
+		return ViewportResult{}, err
+	}
+	return s.SetViewport(v)
+}
+
+// A11yIn are the arguments of browser_check_accessibility.
+type A11yIn struct {
+	Session       string `json:"session" jsonschema:"session id from browser_open_page"`
+	Selector      string `json:"selector,omitempty" jsonschema:"CSS selector of one part of the page; omit for the whole page"`
+	BestPractices bool   `json:"best_practices,omitempty" jsonschema:"also check axe's best practices, beyond WCAG"`
+}
+
+func (m *Manager) checkA11y(_ context.Context, _ mcpx.Call, in A11yIn) (A11yResult, error) {
+	if err := (SessionIn{in.Session}).check(); err != nil {
+		return A11yResult{}, err
+	}
+	if err := validate.Text("selector", in.Selector, false, 500); err != nil {
+		return A11yResult{}, err
+	}
+	s, err := m.Get(in.Session)
+	if err != nil {
+		return A11yResult{}, err
+	}
+	return s.CheckAccessibility(in.Selector, in.BestPractices)
 }
 
 // CloseOut is the result of browser_close_session.
