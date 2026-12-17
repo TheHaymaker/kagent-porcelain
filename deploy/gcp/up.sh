@@ -2109,7 +2109,7 @@ for p in json.load(sys.stdin)["items"]:
     for cs in st.get("containerStatuses", []) + st.get("initContainerStatuses", []):
         print("  %s ready=%s restarts=%s state=%s last=%s" % (cs["name"], cs.get("ready"), cs.get("restartCount"), json.dumps(cs.get("state"))[:600], json.dumps(cs.get("lastState"))[:400]))
 '
-  local since=${SETUP_CHECK_SINCE:-2h}
+  local since=${SETUP_CHECK_SINCE:-12h}
   say "DNS the setup pods would use"
   kubectl -n kube-system get svc kube-dns -o wide 2>&1 || true
   kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide --show-labels 2>&1 | cut -c1-300 || true
@@ -2148,11 +2148,11 @@ for metric in ("kubernetes.io/container/memory/used_bytes", "kubernetes.io/conta
 PY
   say "Cloud Logging: setup-browser containers in $ns, last $since"
   gc logging read "resource.type=k8s_container AND resource.labels.namespace_name=$ns AND NOT resource.labels.container_name=egress" \
-    --freshness "$since" --order asc --limit 200 \
-    --format 'value(timestamp,resource.labels.pod_name,resource.labels.container_name,severity,textPayload,jsonPayload)' 2>&1 | cut -c1-500 || true
+    --freshness "$since" --order asc --limit 1500 \
+    --format 'value(timestamp,resource.labels.pod_name,resource.labels.container_name,severity,textPayload,jsonPayload)' 2>&1 | cut -c1-900 || true
   say "Cloud Logging: setup-egress lines other than its start, last $since"
   gc logging read "resource.type=k8s_container AND resource.labels.namespace_name=$ns AND resource.labels.container_name=egress AND NOT jsonPayload.msg=\"setup egress started\"" \
-    --freshness "$since" --order asc --limit 100 \
+    --freshness "$since" --order asc --limit 1000 \
     --format 'value(timestamp,resource.labels.pod_name,severity,textPayload,jsonPayload)' 2>&1 | cut -c1-500 || true
   say "Cloud Logging: Kubernetes events in $ns, last $since"
   gc logging read "logName=\"projects/$PROJECT_ID/logs/events\" AND jsonPayload.involvedObject.namespace=$ns" \
