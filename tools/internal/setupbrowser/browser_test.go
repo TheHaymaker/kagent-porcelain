@@ -36,6 +36,7 @@ const testPage = `<!doctype html><html><head><title>Access tokens</title></head>
 <input id="pw" type="password" value="hunter2">
 <div id="out"></div>
 <img src="https://not-allowed.example/pixel.png">
+<iframe src="https://not-a-page.example/"></iframe>
 </body></html>`
 
 func startTest(t *testing.T) *Browser {
@@ -86,7 +87,16 @@ func TestBrowserStreamsAndRefusesOtherHosts(t *testing.T) {
 			t.Fatal("no frame arrived")
 		}
 	}
-	waitFor(t, "the refused host", func() bool { return b.State().Blocked == "not-allowed.example" })
+	// The refused frame is shown; the refused picture is refused quietly.
+	waitFor(t, "the refused page", func() bool { return b.State().Blocked == "not-a-page.example" })
+	time.Sleep(500 * time.Millisecond)
+	if got := b.State().Blocked; got != "not-a-page.example" {
+		t.Errorf("Blocked = %q: only refused pages should be shown", got)
+	}
+	var loaded bool
+	if err := b.eval(context.Background(), `document.querySelector('img').naturalWidth > 0`, &loaded); err != nil || loaded {
+		t.Errorf("the picture from a refused host loaded (%v, %v)", loaded, err)
+	}
 	st := b.State()
 	if !strings.HasSuffix(st.URL, "/tokens") || st.Host != "127.0.0.1" || st.Secure {
 		t.Errorf("state = %+v", st)
