@@ -56,11 +56,16 @@ type Config struct {
 	// testOrigin, set only by tests, is one more origin (an httptest
 	// server on loopback) the browser may load.
 	testOrigin string
+	// testFrameOrigin, set only by tests, is a second loopback origin, for
+	// a cross-site frame like the Cloudflare check's.
+	testFrameOrigin string
 }
 
 func (c *Config) allows(u *url.URL) bool {
-	if c.testOrigin != "" && u != nil && u.Scheme+"://"+u.Host == c.testOrigin {
-		return true
+	if u != nil && u.Host != "" {
+		if o := u.Scheme + "://" + u.Host; (c.testOrigin != "" && o == c.testOrigin) || (c.testFrameOrigin != "" && o == c.testFrameOrigin) {
+			return true
+		}
 	}
 	return c.Hosts.Allows(u)
 }
