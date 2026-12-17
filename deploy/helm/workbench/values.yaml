@@ -114,6 +114,13 @@ setupBrowser:
     - challenges.cloudflare.com
     # The check loads from subdomains too, such as brunhild.challenges.cloudflare.com.
     - "*.challenges.cloudflare.com"
+    # GitLab.com's "Sign in with Google": Google's sign-in page and the
+    # files it loads.
+    - accounts.google.com
+    - ssl.gstatic.com
+    - www.gstatic.com
+    - fonts.gstatic.com
+    - fonts.googleapis.com
   # Where the egress proxy may look names up besides kube-dns, on port 53
   # only: NodeLocal DNSCache and Cloud DNS (the metadata server's resolver).
   dnsAddresses:
