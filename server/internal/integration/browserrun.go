@@ -81,6 +81,12 @@ func or[T comparable](v, d T) T {
 // its assets, and the Cloudflare check it puts in front of sign-in.
 var gitlabStaticHosts = []string{"*.gitlab-static.net", "challenges.cloudflare.com", "*.challenges.cloudflare.com"}
 
+// googleSignInHosts are the hosts GitLab.com's "Sign in with Google" goes
+// through: Google's sign-in page and the files it loads. Other requests
+// Google's page makes (its own analytics, profile pictures) are refused
+// quietly; the sign-in doesn't need them.
+var googleSignInHosts = []string{"accounts.google.com", "ssl.gstatic.com", "www.gstatic.com", "fonts.gstatic.com", "fonts.googleapis.com"}
+
 func (s *Service) browserReady(kind string) bool {
 	b := s.SetupBrowser
 	return kind == KindGitLab && b != nil && b.Pods != nil && s.CrewSecrets != nil && s.Sealer != nil
@@ -97,6 +103,7 @@ func (s *Service) browserHosts(baseURL string) ([]string, error) {
 	hosts := []string{strings.ToLower(u.Hostname())}
 	if hosts[0] == "gitlab.com" {
 		hosts = append(hosts, gitlabStaticHosts...)
+		hosts = append(hosts, googleSignInHosts...)
 	}
 	for _, h := range s.SetupBrowser.SignInHosts {
 		if !slices.Contains(hosts, h) {

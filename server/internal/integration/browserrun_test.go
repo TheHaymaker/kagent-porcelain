@@ -523,7 +523,8 @@ func TestBrowserHostsTakeCloudflareChecks(t *testing.T) {
 	}
 	// GitLab.com's check loads from challenges.cloudflare.com and from
 	// its subdomains, such as brunhild.challenges.cloudflare.com.
-	for _, want := range []string{"gitlab.com", "challenges.cloudflare.com", "*.challenges.cloudflare.com", "sso.acme.example"} {
+	// Its "Sign in with Google" goes to accounts.google.com.
+	for _, want := range []string{"gitlab.com", "challenges.cloudflare.com", "*.challenges.cloudflare.com", "accounts.google.com", "ssl.gstatic.com", "sso.acme.example"} {
 		if !slices.Contains(hosts, want) {
 			t.Errorf("hosts %v lack %s", hosts, want)
 		}
@@ -532,7 +533,7 @@ func TestBrowserHostsTakeCloudflareChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if slices.Contains(own, "*.challenges.cloudflare.com") {
+	if slices.Contains(own, "*.challenges.cloudflare.com") || slices.Contains(own, "accounts.google.com") {
 		t.Errorf("a company's own GitLab got GitLab.com's hosts: %v", own)
 	}
 }
